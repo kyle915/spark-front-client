@@ -9,8 +9,10 @@ import { TrackerListQuery } from "@/api/queries/TrackerListQuery";
 import { RecapListKindsQuery } from "@/api/queries/RecapListKindsQuery";
 import type { RecapListKindsQuery as RecapListKindsQueryType } from "@api/queries/__generated__/RecapListKindsQuery.graphql";
 import { ApprovalsListQuery } from "@/api/queries/ApprovalsListQuery";
+import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
+import { accountMapPageSize } from "@/components/pages/map/accountMapPages";
 import {
   fetchUnifiedRecapsPage,
   unifiedRecapsPageVariables,
@@ -220,6 +222,17 @@ export function prefetchRouteDataOnIntent(
       environment,
       TenantConversionKpisQuery,
       programReportsConversionVariables(tenantId),
+    )
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/map") {
+    void fetchQuery(
+      environment,
+      AccountMapQuery,
+      { first: accountMapPageSize(isClient), offset: 0, tenantId },
     )
       .toPromise()
       .catch(() => {});

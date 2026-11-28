@@ -24,8 +24,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import { fetchQuery, useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
+import environment from "@/api/relay/environment";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkSheet from "@/shared/SparkSheet";
 import Layout from "@/layout/Layout";
@@ -37,7 +38,6 @@ import type { TenantRequestsRollupQuery as TenantRequestsRollupQueryType } from 
 
 import WeeklySummaryCard from "@/components/ai/WeeklySummaryCard";
 import StoreInsightsCards from "@/components/ai/StoreInsightsCards";
-import { InsightsBody } from "@/components/pages/insights/SparkInsights";
 import { requestDateKey } from "@/lib/requestDateKey";
 import type { RankedRetailer } from "@/components/pages/client-dashboard/topRetailers";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -55,14 +55,27 @@ import { useBrandView } from "@/components/brandGroup/useBrandView";
 import { CountReel } from "@/motion/CountReel";
 import { ConsumersPerWeekTrend } from "@/components/charts/ConsumerCharts";
 
+const loadInsightsModule = () =>
+  import("@/components/pages/insights/SparkInsights");
+const loadAccountMapModule = () =>
+  import("@/components/pages/map/SparkAccountMap");
+const loadClientApprovalsModule = () =>
+  import("@/components/pages/approvals/SparkClientApprovals");
+
+const InsightsBody = lazy(() =>
+  loadInsightsModule().then((m) => ({
+    default: m.InsightsBody,
+  })),
+);
+
 const AccountMapBody = lazy(() =>
-  import("@/components/pages/map/SparkAccountMap").then((m) => ({
+  loadAccountMapModule().then((m) => ({
     default: m.AccountMapBody,
   })),
 );
 
 const ClientApprovalsBody = lazy(() =>
-  import("@/components/pages/approvals/SparkClientApprovals").then((m) => ({
+  loadClientApprovalsModule().then((m) => ({
     default: m.ClientApprovalsBody,
   })),
 );
@@ -254,16 +267,38 @@ const WeekAheadPanel: React.FC<{
           </p>
           <div className="flex items-center gap-2">
             <div className="pill-group" role="group" aria-label="Schedule horizon">
-              {([7, 30, 90] as AheadHorizon[]).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => onHorizonDays(d)}
-                  className={`pill-btn !py-1 !px-2.5 !text-xs ${horizonDays === d ? "on" : ""}`}
-                >
-                  {d}d
-                </button>
-              ))}
+              {([7, 30, 90] as AheadHorizon[]).map((d) => {
+                const warmHorizon = () => {
+                  if (d === horizonDays) return;
+                  const today = startOfDay(new Date());
+                  const end = new Date(today);
+                  end.setDate(today.getDate() + d);
+                  void fetchQuery<TenantRequestsRollupQueryType>(
+                    environment,
+                    TenantRequestsRollupQuery,
+                    {
+                      tenantId: tenantId || null,
+                      startDate: isoDay(today),
+                      endDate: isoDay(end),
+                      dateField: "date",
+                    },
+                  )
+                    .toPromise()
+                    .catch(() => {});
+                };
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onPointerEnter={warmHorizon}
+                    onFocus={warmHorizon}
+                    onClick={() => onHorizonDays(d)}
+                    className={`pill-btn !py-1 !px-2.5 !text-xs ${horizonDays === d ? "on" : ""}`}
+                  >
+                    {d}d
+                  </button>
+                );
+              })}
             </div>
             <button
               type="button"
@@ -458,6 +493,50 @@ const ClientInner: React.FC = () => {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+  const warmHubTab = useCallback(
+    (next: TabKey) => {
+      if (next === activeTab) return;
+      if (next === "performance") {
+        void loadInsightsModule();
+        if (tenantId) {
+          void import("@/lib/prefetchHotRelayData")
+            .then((m) =>
+              m.prefetchRouteDataOnIntent(environment, tenantId, "/reports", {
+                isClient: true,
+              }),
+            )
+            .catch(() => {});
+        }
+      } else if (next === "approvals") {
+        void loadClientApprovalsModule();
+        if (tenantId) {
+          void import("@/lib/prefetchHotRelayData")
+            .then((m) =>
+              m.prefetchRouteDataOnIntent(
+                environment,
+                tenantId,
+                "/my-approvals",
+                { isClient: true },
+              ),
+            )
+            .catch(() => {});
+        }
+      } else if (next === "map") {
+        void loadAccountMapModule();
+        if (tenantId) {
+          void import("@/lib/prefetchHotRelayData")
+            .then((m) =>
+              m.prefetchRouteDataOnIntent(environment, tenantId, "/map", {
+                isClient: true,
+              }),
+            )
+            .catch(() => {});
+        }
+      }
+    },
+    [activeTab, tenantId],
+  );
+
   const switchTab = (next: TabKey) => {
     setActiveTab(next);
     // Use replaceState — no extra back-stack entry per tab click; the
@@ -542,6 +621,8 @@ const ClientInner: React.FC = () => {
               type="button"
               role="tab"
               aria-selected={active}
+              onPointerEnter={() => warmHubTab(t.key)}
+              onFocus={() => warmHubTab(t.key)}
               onClick={() => switchTab(t.key)}
               className={`spark-hub-tab whitespace-nowrap ${active ? "is-active" : ""}`}
             >

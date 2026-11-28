@@ -14,7 +14,12 @@ import {
   scheduleCountsRefresh,
   startCountsHeartbeat,
 } from "./countsRefresh";
+import {
+  clearGraphQLQueryCache,
+  fetchWithQueryResponseCache,
+} from "./queryResponseCache";
 import type {
+  CacheConfig,
   RequestParameters,
   Variables,
   GraphQLResponse,
@@ -236,6 +241,16 @@ export interface AuthenticatedGraphQLResult<
 export interface ExecuteAuthenticatedGraphQLOptions {
   operationName?: string;
   operationKind?: "query" | "mutation";
+  bypassCache?: boolean;
+}
+
+function currentScopeCacheKey(): string {
+  const { tenantUuid, membershipUuid, token } = useAuthStore.getState();
+  const resolvedTenant = tenantUuid ?? readLocalStorage("@tenantUuid") ?? "";
+  const resolvedMembership =
+    membershipUuid ?? readLocalStorage("@membershipUuid") ?? "";
+  const resolvedToken = readLocalStorage("@token") ?? token ?? "";
+  return `${resolvedTenant}|${resolvedMembership}|${resolvedToken.slice(-16)}`;
 }
 
 function inferOperationKind(query: string): "query" | "mutation" {
@@ -256,24 +271,58 @@ export async function executeAuthenticatedGraphQL<
   options: ExecuteAuthenticatedGraphQLOptions = {},
 ): Promise<AuthenticatedGraphQLResult<TData>> {
   const operationKind = options.operationKind ?? inferOperationKind(query);
-  const raw = await fetchGraphQLRaw(query, variables);
+  if (operationKind === "mutation") {
+    clearGraphQLQueryCache();
+  }
+  const raw =
+    operationKind === "query"
+      ? await fetchWithQueryResponseCache({
+          scopeKey: currentScopeCacheKey(),
+          query,
+          variables,
+          force: Boolean(options.bypassCache),
+          execute: () => fetchGraphQLRaw(query, variables),
+        })
+      : await fetchGraphQLRaw(query, variables);
   const checked = surfaceGuardrail(operationKind, raw);
   const typed = checked as unknown as AuthenticatedGraphQLResult<TData>;
   if (operationKind === "mutation" && !typed.errors?.length && typed.data != null) {
+    clearGraphQLQueryCache();
     scheduleCountsRefresh(environment);
   }
   return typed;
 }
 
-function fetchRelay(params: RequestParameters, variables: Variables) {
-  const pending = fetchGraphQLRaw(params.text ?? "", variables).then(
-    (response) => surfaceGuardrail(params.operationKind, response),
+function fetchRelay(
+  params: RequestParameters,
+  variables: Variables,
+  cacheConfig?: CacheConfig,
+) {
+  const queryText = params.text ?? "";
+  if (params.operationKind === "mutation") {
+    clearGraphQLQueryCache();
+  }
+  const rawPromise =
+    params.operationKind === "query"
+      ? fetchWithQueryResponseCache({
+          scopeKey: currentScopeCacheKey(),
+          query: queryText,
+          variables,
+          force: Boolean(cacheConfig?.force),
+          execute: () => fetchGraphQLRaw(queryText, variables),
+        })
+      : fetchGraphQLRaw(queryText, variables);
+  const pending = rawPromise.then((response) =>
+    surfaceGuardrail(params.operationKind, response),
   );
   // Anything that changed data may have changed a count somewhere: re-read
   // the shared counts so badges, tabs and tiles match without a reload.
   void pending
     .then((response) => {
-      if (isSettledMutation(params, response)) scheduleCountsRefresh(environment);
+      if (isSettledMutation(params, response)) {
+        clearGraphQLQueryCache();
+        scheduleCountsRefresh(environment);
+      }
     })
     .catch(() => {
       /* the caller handles the failure; nothing to refresh */
@@ -328,6 +377,7 @@ export function useWorkspaceEpoch(): number {
  * queries, and refresh sidebar counts — zero full-tab reload required.
  */
 export function resetRelayStore(): void {
+  clearGraphQLQueryCache();
   recordSource.clear();
   resetHotRelayDataPrefetch();
   workspaceEpoch += 1;
