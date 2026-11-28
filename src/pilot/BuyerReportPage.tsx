@@ -12,6 +12,7 @@ import {
   type StoreActionTypeKind,
 } from "./pilotHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import {
   PilotQueriesBuyerReportPageQuery,
   PilotQueriesExportBuyerReportQuery,
@@ -794,7 +795,7 @@ export const BuyerReportPage: React.FC = () => {
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={STORE_BUYER_SUBTABS} ariaLabel="Store & buyer views" />
       </div>
-      <Suspense fallback={<p className="text-sm" style={META}>Loading buyer report…</p>}>
+      <Suspense fallback={<PanelSkeleton label="Loading buyer report" />}>
         <BuyerReportBody
           key={tenantId ?? "none"}
           range={range}

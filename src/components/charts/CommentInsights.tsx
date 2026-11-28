@@ -3,6 +3,7 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { Bar } from "react-chartjs-2";
 import "@/lib/sparkChartRegister";
 import ChartBlock from "@/components/charts/ChartBlock";
+import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
 import type { TenantCompetitorMentionsQuery as MentionsQueryType } from "@api/queries/__generated__/TenantCompetitorMentionsQuery.graphql";
@@ -68,7 +69,7 @@ const Guard: React.FC<Window & { title: string; children: ReactNode }> = ({
     <Suspense
       fallback={
         <Quiet title={title}>
-          <span className="sr-only">Loading</span>
+          <SparkWorkingIndicator label={title || "Reading field notes"} compact />
         </Quiet>
       }
     >

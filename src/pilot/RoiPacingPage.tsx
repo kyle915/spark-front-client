@@ -8,6 +8,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { syncedTargetEditorAmount } from "./roiPacingHelpers";
 
@@ -444,7 +445,7 @@ export const RoiPacingPage: React.FC = () => {
         <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />
       </div>
       <ErrorBoundary key={tenantId ?? "none"}>
-        <Suspense fallback={<p className="text-sm" style={META}>Loading pacing…</p>}>
+        <Suspense fallback={<PanelSkeleton label="Loading pacing" />}>
           <PacingBody
             key={tenantId ?? "none"}
             month={month}

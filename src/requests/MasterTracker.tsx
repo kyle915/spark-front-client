@@ -14,6 +14,7 @@ import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate, fetchQuery } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
+import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import { TrackerListQuery } from "@/api/queries/TrackerListQuery";
 import type { TrackerListQuery as TrackerListQueryType } from "@api/queries/__generated__/TrackerListQuery.graphql";
 import { TrackerStatusCountsQuery } from "@/api/queries/TrackerStatusCountsQuery";
@@ -2722,11 +2723,8 @@ export default function MasterTracker() {
         ) : null}
         <Suspense
           fallback={
-            <div
-              className="spark-card p-8 text-center text-sm"
-              style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
-            >
-              Loading events…
+            <div className="spark-card p-8 flex items-center justify-center">
+              <SparkWorkingIndicator label="Loading schedule" delayMs={150} />
             </div>
           }
         >

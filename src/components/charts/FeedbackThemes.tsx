@@ -3,6 +3,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Bar } from "react-chartjs-2";
 import "@/lib/sparkChartRegister";
 import ChartBlock from "@/components/charts/ChartBlock";
+import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useSparkRole from "@/hooks/useSparkRole";
 import { TenantFeedbackThemesQuery } from "@/api/queries/TenantFeedbackThemesQuery";
@@ -196,7 +197,7 @@ export const FeedbackThemes: React.FC<Window> = (props) => (
     <Suspense
       fallback={
         <Quiet>
-          <span className="sr-only">Loading</span>
+          <SparkWorkingIndicator label="Reading field notes" compact />
         </Quiet>
       }
     >

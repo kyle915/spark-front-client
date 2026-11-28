@@ -1,19 +1,28 @@
 import type { CSSProperties, ReactNode } from "react";
+import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 
 /**
- * Layout-shaped loading chrome. Route changes and tenant resolve used to
- * flash a full-page "LOADING…" on a black screen for several seconds.
- * These keep the sidebar + topbar silhouette visible and fill the content
- * pane with shimmering blocks that match the page that's arriving.
+ * Layout-shaped loading chrome with progressive status feedback.
+ *
+ * Fast cached transitions (<280ms) stay quiet so nothing flickers; whenever a
+ * rollup, map, or recap query takes a moment, `SparkWorkingIndicator` fades in
+ * a 4-bar telemetry pulse + contextual copy ("One second — crunching the
+ * numbers…") inside the fixed-height skeleton box (zero CLS).
  */
 
 const Block = ({
   className,
   style,
+  children,
 }: {
   className?: string;
   style?: CSSProperties;
-}) => <div className={`skeleton-block ${className ?? ""}`} style={style} />;
+  children?: ReactNode;
+}) => (
+  <div className={`skeleton-block ${className ?? ""}`} style={style}>
+    {children}
+  </div>
+);
 
 /** Fake sidebar + topbar so the app shell never collapses to a black page. */
 export function AppShellSkeleton({
@@ -23,13 +32,13 @@ export function AppShellSkeleton({
 }) {
   return (
     <div
-      className="flex h-screen spark-mesh"
+      className="flex min-h-[100dvh] spark-mesh"
       style={{ background: "var(--spark-bg)", color: "var(--spark-text)" }}
       aria-busy="true"
       aria-label="Loading"
     >
       <aside
-        className="w-64 shrink-0 hidden md:flex flex-col h-screen"
+        className="w-64 shrink-0 hidden md:flex flex-col min-h-[100dvh]"
         style={{
           background: "rgba(var(--spark-bg-rgb),0.85)",
           borderRight: "1px solid var(--spark-border)",
@@ -74,11 +83,9 @@ export function AppShellSkeleton({
 }
 
 /**
- * Content-pane fallback for a lazy route inside the signed-in shell. The
- * real sidebar + topbar are already on screen, so this draws only a
- * neutral page silhouette (no fake chrome, which used to nest a second
- * sidebar inside the page). It stays invisible for the first ~150ms so a
- * cached chunk swaps in without a skeleton flash.
+ * Content-pane fallback for a lazy route inside the signed-in shell.
+ * Hidden for the first ~150ms via `.spark-delayed-fallback`, then reveals the
+ * page silhouette + route-aware working copy if the route takes a moment.
  */
 export function RouteContentSkeleton() {
   return (
@@ -91,7 +98,12 @@ export function RouteContentSkeleton() {
         <Block style={{ height: 32, width: "36%" }} />
         <Block style={{ height: 14, width: "24%", marginTop: 12 }} />
       </div>
-      <Block style={{ height: 56 }} />
+      <Block
+        className="flex items-center justify-center px-4"
+        style={{ height: 56 }}
+      >
+        <SparkWorkingIndicator usePathname delayMs={180} />
+      </Block>
       <div className="space-y-3">
         {[0, 1, 2, 3].map((i) => (
           <Block key={i} style={{ height: 64 }} />
@@ -110,7 +122,12 @@ export function PanelSkeleton({ label = "Loading" }: { label?: string }) {
       aria-label={label}
     >
       <div className="skeleton-block" style={{ height: 12, width: 160 }} />
-      <div className="skeleton-block" style={{ height: 96 }} />
+      <div
+        className="skeleton-block flex items-center justify-center px-4"
+        style={{ height: 96 }}
+      >
+        <SparkWorkingIndicator label={label} />
+      </div>
       <div className="skeleton-block" style={{ height: 14, width: "55%" }} />
     </div>
   );
@@ -118,7 +135,7 @@ export function PanelSkeleton({ label = "Loading" }: { label?: string }) {
 
 export function DashboardSkeleton() {
   return (
-    <div className="space-y-6 lg:space-y-8 max-w-7xl" aria-hidden="true">
+    <div className="space-y-6 lg:space-y-8 max-w-7xl" aria-busy="true" aria-label="Loading dashboard">
       <div>
         <Block style={{ height: 10, width: 180, marginBottom: 12 }} />
         <Block style={{ height: 36, width: "42%" }} />
@@ -129,7 +146,12 @@ export function DashboardSkeleton() {
           <Block key={i} style={{ height: 96 }} />
         ))}
       </div>
-      <Block style={{ height: 220 }} />
+      <Block
+        className="flex items-center justify-center px-4"
+        style={{ height: 220 }}
+      >
+        <SparkWorkingIndicator label="Loading program KPIs" />
+      </Block>
       <div className="grid md:grid-cols-2 gap-4">
         <Block style={{ height: 180 }} />
         <Block style={{ height: 180 }} />
@@ -140,12 +162,15 @@ export function DashboardSkeleton() {
 
 export function RecapsListSkeleton() {
   return (
-    <div className="space-y-4 max-w-7xl" aria-hidden="true">
+    <div className="space-y-4 max-w-7xl" aria-busy="true" aria-label="Loading recaps">
       <div className="spark-card p-3 flex flex-wrap gap-2 items-center">
         <Block style={{ height: 40, width: 100 }} />
         <Block style={{ height: 40, flex: 1, minWidth: 180 }} />
         <Block style={{ height: 40, width: 140 }} />
         <Block style={{ height: 40, width: 160 }} />
+      </div>
+      <div className="flex justify-center py-1">
+        <SparkWorkingIndicator label="Loading recaps" />
       </div>
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <div
@@ -166,7 +191,7 @@ export function RecapsListSkeleton() {
 
 export function RecapDetailSkeleton() {
   return (
-    <div className="max-w-7xl space-y-5" aria-hidden="true">
+    <div className="max-w-7xl space-y-5" aria-busy="true" aria-label="Loading recap">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div className="space-y-2 flex-1">
           <Block style={{ height: 10, width: 120 }} />
@@ -177,7 +202,12 @@ export function RecapDetailSkeleton() {
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 space-y-4">
-          <Block style={{ height: 220 }} />
+          <Block
+            className="flex items-center justify-center px-4"
+            style={{ height: 220 }}
+          >
+            <SparkWorkingIndicator label="Loading recap" />
+          </Block>
           <div className="grid grid-cols-3 gap-3">
             <Block style={{ height: 120 }} />
             <Block style={{ height: 120 }} />

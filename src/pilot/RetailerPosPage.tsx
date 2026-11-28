@@ -2,6 +2,7 @@ import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { formatCoveragePercent, formatHonestMoney } from "./pilotHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { REPORTS_HUB_TABS, STORE_BUYER_SUBTABS } from "@/shared/sparkHubNav";
@@ -831,7 +832,7 @@ export const RetailerPosPage: React.FC = () => {
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={STORE_BUYER_SUBTABS} ariaLabel="Store & buyer views" />
       </div>
-      <Suspense fallback={<p className="text-sm" style={META}>Loading POS analytics…</p>}>
+      <Suspense fallback={<PanelSkeleton label="Loading POS analytics" />}>
         <PosBody
           key={tenantId ?? "none"}
           periodStart={periodStart}

@@ -748,6 +748,85 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
   animation: spark-live-dot-pulse 2.2s ease-in-out infinite;
 }
 
+/* 16. Progressive Working Indicator ("One second — crunching the numbers…") */
+@keyframes spark-working-bar-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.38);
+    opacity: 0.45;
+  }
+  45% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.spark-working-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: var(--spark-surface);
+  border: 1px solid var(--spark-hairline, var(--spark-border));
+  box-shadow: 0 1px 2px rgba(20, 22, 15, 0.04);
+  max-width: 100%;
+  animation: spark-ops-status-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.spark-working-pill.is-compact {
+  padding: 0.25rem 0.65rem;
+  gap: 0.45rem;
+}
+
+.spark-working-bars {
+  color: var(--spark-ok-ink, var(--spark-lime));
+  overflow: visible;
+}
+
+.spark-working-bar {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: spark-working-bar-pulse 1.05s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+.spark-working-bar-1 {
+  animation-delay: 0ms;
+}
+.spark-working-bar-2 {
+  animation-delay: 140ms;
+}
+.spark-working-bar-3 {
+  animation-delay: 280ms;
+}
+.spark-working-bar-4 {
+  animation-delay: 420ms;
+}
+
+.spark-working-copy {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--spark-ink-rgb, 20, 22, 15), 0.56) 0%,
+    rgba(var(--spark-ink-rgb, 20, 22, 15), 0.96) 45%,
+    rgba(var(--spark-ink-rgb, 20, 22, 15), 0.56) 90%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    spark-ops-status-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both,
+    spark-ops-shimmer 1.8s linear infinite;
+}
+
+.spark-working-pill.is-compact .spark-working-copy {
+  font-size: 0.75rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spark-ops-spinner,
   .spark-ops-check-path,
@@ -772,7 +851,10 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
   .spark-like-burst-ring,
   .spark-like-pop,
   .spark-kpi-skeleton-bar,
-  .spark-live-clock-dot {
+  .spark-live-clock-dot,
+  .spark-working-pill,
+  .spark-working-bar,
+  .spark-working-copy {
     animation: none !important;
   }
   .spark-ink-switch,
@@ -786,8 +868,9 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
   .spark-strength-seg {
     transition: none !important;
   }
-  .spark-ops-thinking {
-    color: var(--spark-text-meta);
+  .spark-ops-thinking,
+  .spark-working-copy {
+    color: var(--spark-text-secondary);
     background: none;
   }
   .spark-ops-check-path {

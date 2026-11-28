@@ -10,6 +10,7 @@ import {
 } from "./pilotHelpers";
 import { ArrowUpRight } from "lucide-react";
 import { PlanGateCallout } from "./PlanGateCallout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
@@ -611,7 +612,7 @@ export const DemoCostsPage: React.FC = () => {
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />
       </div>
-      <Suspense fallback={<p className="text-sm" style={META}>Loading demo costs…</p>}>
+      <Suspense fallback={<PanelSkeleton label="Loading demo costs" />}>
         <DemoCostsBody
           key={tenantId ?? "none"}
           groupBy={groupBy}

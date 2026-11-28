@@ -1,6 +1,7 @@
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import { TenantMentionTrendsQuery } from "@/api/queries/TenantMentionTrendsQuery";
 import type { TenantMentionTrendsQuery as TrendsQueryType } from "@api/queries/__generated__/TenantMentionTrendsQuery.graphql";
 import {
@@ -380,7 +381,7 @@ const MentionTrends: React.FC<Props> = (props) => (
     <Suspense
       fallback={
         <Quiet>
-          <span className="sr-only">Loading</span>
+          <SparkWorkingIndicator label="Reading field mentions" compact />
         </Quiet>
       }
     >

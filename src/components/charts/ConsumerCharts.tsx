@@ -4,6 +4,7 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { Bar, Line } from "react-chartjs-2";
 import "@/lib/sparkChartRegister";
 import ChartBlock from "@/components/charts/ChartBlock";
+import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import AskAboutChart from "@/components/explain/AskAboutChart";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { StoreChartLinks } from "@/components/store/StoreLinks";
@@ -91,7 +92,15 @@ const Guard: React.FC<Window & { title: string; height: number; children: ReactN
     <Suspense
       fallback={
         <ChartBlock title={title} height={height}>
-          <span className="sr-only">Loading</span>
+          <div
+            className="flex items-center justify-center rounded-lg px-4"
+            style={{
+              height,
+              background: "rgba(var(--spark-ink-rgb, 20, 22, 15), 0.025)",
+            }}
+          >
+            <SparkWorkingIndicator label={title || "Loading chart"} compact />
+          </div>
         </ChartBlock>
       }
     >
