@@ -137,6 +137,7 @@ import {
   RecapFieldStack,
   RecapShareFieldSections,
 } from "@/recap/RecapFieldRows";
+import { isCompactRecapMetricRow } from "@/recap/recapFieldLayout";
 import {
   formatRecapFieldLabel,
   formatRecapProductName,
@@ -2481,7 +2482,11 @@ const RecapCustomViewInner = ({
                     const displayValue = isEditingValues
                       ? (editedValues[fieldId] ?? field.value ?? "")
                       : (field.value ?? "");
-                    return displayValue.length <= 50;
+                    return isCompactRecapMetricRow(displayValue, {
+                      label: field.name,
+                      sectionName: section.name,
+                      fieldKind: kind,
+                    });
                   });
                   const blockFields = visibleFields.filter(
                     (field) => !metricFields.includes(field),
@@ -2842,7 +2847,12 @@ const RecapCustomViewInner = ({
 
                     // ── TEXT / NUMBER / LONGTEXT field ─────────────
                     const isLongText =
-                      displayValue && displayValue.length > 50;
+                      Boolean(displayValue) &&
+                      !isCompactRecapMetricRow(displayValue, {
+                        label: field.name,
+                        sectionName: section.name,
+                        fieldKind: kind,
+                      });
                     // Render a multiline textarea for long values
                     // (notes / observations) and a single-line input
                     // for short ones (numbers / labels). Both bound
@@ -3662,7 +3672,7 @@ const RecapCustomViewInner = ({
               {clientPhotoTiles}
             </div>
 
-            <div className="order-2 xl:order-1 flex-1 min-w-0 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="order-2 xl:order-1 flex-1 min-w-0 grid grid-cols-1 lg:grid-cols-2 gap-6">
               <RecapShareFieldSections
                 className="contents"
                 sections={customFieldsBySection.map((section) => ({
@@ -3676,7 +3686,7 @@ const RecapCustomViewInner = ({
                 }))}
               />
 
-              <div className="md:col-span-2">
+              <div className="lg:col-span-2">
                 <RecapClientSignoff
                   existingStatus={recap.clientSignoffStatus}
                   existingComment={recap.clientSignoffComment}
