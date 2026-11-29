@@ -14,6 +14,59 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-11-28am",
+    date: "November 28, 2026",
+    title: "Account Map Co-Pilot: Storefront Previews, Route Optimization & Unpitched Doors",
+    items: [
+      "Ask your Account Map in plain English — like 'unvisited WI & MN liquor stores' or 'FL stores not visited in 45 days with OOS leads' — to filter states, coverage, overdue doors, and store signals or pre-select a demo wave in one step.",
+      "Click any store pin to preview its verified Google Street View storefront, live open status, today's hours, Google rating, closed-store alerts, and a 2-sentence AI Store Brief built from your filed recaps.",
+      "Select 2 or more stores and click Optimize route to sequence your market blitz with driving miles, minutes, and numbered road stops — or toggle Unpitched nearby to discover net-new retail doors within 8 miles and add them straight to your account list.",
+      "Uploading a distributor CSV automatically expands abbreviated store names, separates combined street/city/state/ZIP columns, extracts retail chain banners, and removes duplicates — while US state coordinate verification keeps every pin accurately placed.",
+    ],
+  },
+  {
+    id: "2026-11-28pf",
+    date: "November 28, 2026",
+    title: "Faster Page Loads, Instant Tab Switching & Smoother Transitions",
+    items: [
+      "Dashboards, maps, photo walls, and reports open dramatically faster thanks to a lighter initial app load, direct thumbnail delivery, and instant hover preloading across navigation tabs.",
+      "Switching back to a recently viewed dashboard, schedule, or report reuses fresh cached results immediately while refreshing quietly in the background, paired with smooth cross-fade page transitions.",
+      "Longer shopper quotes and recap notes now stack cleanly for effortless reading on both desktop and mobile screens.",
+    ],
+  },
+  {
+    id: "2026-11-28fc",
+    date: "November 28, 2026",
+    title: "Admin Ops Cockpit, Live Check-In Sync Pill & Shift Completion Receipt",
+    staffOnly: true,
+    items: [
+      "Home's Ops Cockpit adds inline triage actions on Today's attention, live on-the-clock sync on the Clock Summary card, a 7-day staffing strip, and slide-over Event Quick-Peek sheets right from the dashboard and Calendar.",
+      "Field check-in links now display a live connection and upload sync pill while BAs work, and end with a clean Shift Receipt card summarizing clock-in/out times, logged hours, and submitted recap confirmation.",
+      "Inbox adds unread, brand, and status triage filters so staffing leads can clear ambassador threads faster, and recap-approval notifications run asynchronously via Cloud Tasks for instant approval clicks.",
+    ],
+  },
+  {
+    id: "2026-11-28cd",
+    date: "November 28, 2026",
+    title: "30d / 90d / YTD Program Snapshot, Present Mode & Photo Deck Builder",
+    items: [
+      "Switch your Dashboard Program Snapshot between Last 30 Days, Last 90 Days, and Year-to-Date with exact prior-period numbers, sales and conversion KPIs, and an archive stepper to browse past weekly summaries.",
+      "Turn on Present Mode from your Dashboard, Reports, or shared recaps for a clean, distraction-free full-screen view tailored for leadership reviews and retail buyer meetings.",
+      "Select standout shots in the Photo Gallery using the floating deck dock to assemble a Buyer Pitch Deck right as you browse, and preview recap photos instantly inside the Quick-Peek filmstrip.",
+      "Click any event on your Calendar to open its Quick-Peek summary with schedule details, store history, and recap links without leaving your week or month view.",
+    ],
+  },
+  {
+    id: "2026-11-28af",
+    date: "November 28, 2026",
+    title: "Active Filter Chips, Ask Spark Data Grounding & Shared Report ROI Bars",
+    items: [
+      "Active filters across your requests, recaps, and reports appear as removable chips with a one-click Clear all action so you can always see what is narrowing your view.",
+      "Ask Spark now displays a live data-grounding bar showing the exact date window and approved recap scope behind each answer.",
+      "Shared campaign report and recap links highlight headline ROI and conversion bars up top for fast executive and buyer scanning.",
+    ],
+  },
+  {
     id: "2026-11-27hk",
     date: "November 27, 2026",
     title: "Admin Help Knowledge Base, OpenAI Embeddings & Chat AI Assist",

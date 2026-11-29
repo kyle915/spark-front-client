@@ -264,7 +264,7 @@ describe("whatsNewFor", () => {
     }
   });
 
-  it("includes November 27 releases at the top for both brand and staff audiences", () => {
+  it("includes November 27 releases for both brand and staff audiences", () => {
     const clientIds = new Set(whatsNewFor(true).map((e) => e.id));
     const staffIds = new Set(whatsNewFor(false).map((e) => e.id));
 
@@ -282,14 +282,38 @@ describe("whatsNewFor", () => {
       expect(staffIds.has(id)).toBe(true);
       expect(WHATS_NEW.find((e) => e.id === id)?.staffOnly).toBeFalsy();
     }
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-11-27er");
-    expect(WHATS_NEW[0]?.id).toBe("2026-11-27hk");
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-27hk")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-11-27er"),
+    );
     // Admin-only Help Knowledge & Sandbox preview stay hidden from brand clients
     for (const adminId of ["2026-11-27hk", "2026-11-27sb"] as const) {
       expect(clientIds.has(adminId)).toBe(false);
       expect(staffIds.has(adminId)).toBe(true);
       expect(WHATS_NEW.find((e) => e.id === adminId)?.staffOnly).toBe(true);
     }
+  });
+
+  it("includes November 28 Account Map, performance, dashboard, and ops releases at the top", () => {
+    const clientIds = new Set(whatsNewFor(true).map((e) => e.id));
+    const staffIds = new Set(whatsNewFor(false).map((e) => e.id));
+
+    for (const id of [
+      "2026-11-28am",
+      "2026-11-28pf",
+      "2026-11-28cd",
+      "2026-11-28af",
+    ] as const) {
+      expect(clientIds.has(id)).toBe(true);
+      expect(staffIds.has(id)).toBe(true);
+      expect(WHATS_NEW.find((e) => e.id === id)?.staffOnly).toBeFalsy();
+    }
+
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-11-28am");
+    expect(WHATS_NEW[0]?.id).toBe("2026-11-28am");
+
+    expect(clientIds.has("2026-11-28fc")).toBe(false);
+    expect(staffIds.has("2026-11-28fc")).toBe(true);
+    expect(WHATS_NEW.find((e) => e.id === "2026-11-28fc")?.staffOnly).toBe(true);
   });
 
   it("tracks unseen state per audience so staff and client tips stay independent", () => {
