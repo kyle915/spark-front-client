@@ -71,8 +71,18 @@ export function prefersReducedMotionSafe(
 }
 
 export interface ViewTransitionHandle {
+  ready?: Promise<unknown>;
+  updateCallbackDone?: Promise<unknown>;
   finished?: Promise<unknown>;
   skipTransition?: () => void;
+}
+
+export function swallowViewTransitionAbort(
+  handle: ViewTransitionHandle | null | undefined,
+): void {
+  handle?.ready?.catch(() => {});
+  handle?.updateCallbackDone?.catch(() => {});
+  handle?.finished?.catch(() => {});
 }
 
 export interface DocumentWithViewTransition {

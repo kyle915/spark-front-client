@@ -1,23 +1,20 @@
 import { useLayoutEffect, useState } from "react";
+import { readAppearance, setAppearance } from "@/theme/appearance";
 
-const LIGHT = "fantajia";
-const DARK = "spark-v2";
+const SPARK_THEME = "spark-v2";
 
 const getIsDark = () => {
   if (typeof window === "undefined") return false;
   const root = document.documentElement;
   if (root.getAttribute("data-spark-mode") === "light") return false;
   const dataTheme = root.getAttribute("data-theme");
-  if (dataTheme) {
-    if (dataTheme === "dark") return true;
-    if (dataTheme === "light") return false;
-    return dataTheme === DARK;
+  if (dataTheme === "light") return false;
+  if (dataTheme === "dark") return true;
+  if (dataTheme === SPARK_THEME) {
+    return readAppearance() === "dark";
   }
 
-  const stored = localStorage.getItem("@theme");
-  if (stored) return stored === DARK;
-
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  return readAppearance() === "dark";
 };
 
 export function useThemeMode() {
@@ -25,11 +22,9 @@ export function useThemeMode() {
 
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (!root.getAttribute("data-theme")) {
-      const stored = localStorage.getItem("@theme");
-      if (stored === DARK || stored === LIGHT) {
-        root.setAttribute("data-theme", stored);
-      }
+    const current = root.getAttribute("data-theme");
+    if (!current || current === "fantajia" || current === "bijinesu") {
+      root.setAttribute("data-theme", SPARK_THEME);
     }
 
     const observer = new MutationObserver(() => {
@@ -46,9 +41,13 @@ export function useThemeMode() {
 
   const toggleTheme = () => {
     const nextIsDark = !isDark;
-    const nextTheme = nextIsDark ? DARK : LIGHT;
-    document.documentElement.setAttribute("data-theme", nextTheme);
-    localStorage.setItem("@theme", nextTheme);
+    document.documentElement.setAttribute("data-theme", SPARK_THEME);
+    try {
+      localStorage.setItem("@theme", SPARK_THEME);
+    } catch {
+      /* ignore */
+    }
+    setAppearance(nextIsDark ? "dark" : "light");
     setIsDark(nextIsDark);
   };
 

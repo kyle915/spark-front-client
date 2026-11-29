@@ -12,7 +12,7 @@
   padding: 48px 16px;
   background: var(--spark-bg, #f6f6f2);
   color: var(--spark-text, #14160f);
-  font-family: var(--font-body, 'Inter', 'Helvetica Neue', Arial, sans-serif);
+  font-family: var(--font-body, 'Space Grotesk', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   font-size: 15px;
   line-height: 1.55;
 }

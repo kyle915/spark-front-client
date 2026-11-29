@@ -18,6 +18,11 @@ import {
   clearGraphQLQueryCache,
   fetchWithQueryResponseCache,
 } from "./queryResponseCache";
+import {
+  inferOperationName,
+  isPersistedQueryNotFoundErrors,
+  sha256Hex,
+} from "./persistedQuery";
 import type {
   CacheConfig,
   RequestParameters,
@@ -130,23 +135,49 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   return refreshInFlight;
 }
 
-function isTokenExpiredErrors(errors: unknown): boolean {
+function sanitizeToken(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "null" || trimmed === "undefined") {
+    return null;
+  }
+  return trimmed;
+}
+
+export function isAuthErrorMessage(rawMessage: unknown): boolean {
+  const msg = String(rawMessage ?? "").toLowerCase();
+  return (
+    msg.includes("signature has expired") ||
+    msg.includes("introspection is disabled") ||
+    msg.includes("error decoding signature") ||
+    msg.includes("authentication required") ||
+    msg.includes("not authenticated") ||
+    msg.includes("invalid token") ||
+    msg.includes("token has expired") ||
+    msg.includes("token is invalid") ||
+    msg.includes("unauthenticated")
+  );
+}
+
+export function isAuthErrors(errors: unknown): boolean {
   if (!Array.isArray(errors)) return false;
-  return errors.some((error) => {
-    const msg = String(
-      (error as { message?: unknown } | null)?.message ?? "",
-    ).toLowerCase();
-    return (
-      msg.includes("signature has expired") ||
-      msg.includes("introspection is disabled") ||
-      msg.includes("error decoding signature")
-    );
-  });
+  return errors.some((error) =>
+    isAuthErrorMessage((error as { message?: unknown } | null)?.message),
+  );
+}
+
+function clearStaleSession(hadToken: boolean): void {
+  clearGraphQLQueryCache();
+  useAuthStore.getState().logout();
+  if (hadToken) {
+    useAlertStore
+      .getState()
+      .showAlert("Session expired. Please login again.", "error");
+  }
 }
 
 async function postGraphQLOnce(
-  query: string,
-  variables: Variables,
+  payload: Record<string, unknown>,
   token: string | null,
 ): Promise<GraphQLResponse> {
   const response = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
@@ -156,10 +187,7 @@ async function postGraphQLOnce(
       ...(token ? { Authorization: `JWT ${token}` } : {}),
       ...selectedTenantHeader(),
     },
-    body: JSON.stringify({
-      query,
-      variables,
-    }),
+    body: JSON.stringify(payload),
   });
 
   // A bare HTTP 429 (no JSON body) reads as the GraphQL-level refusal.
@@ -179,27 +207,97 @@ async function postGraphQLOnce(
     } as unknown as GraphQLResponse;
   }
 
+  if (response.status === 401) {
+    const parsed = (await response.json().catch(() => null)) as
+      | { data?: unknown; errors?: unknown }
+      | null;
+    if (parsed && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+      return parsed as unknown as GraphQLResponse;
+    }
+    return {
+      data: null,
+      errors: [{ message: "Authentication required" }],
+    } as unknown as GraphQLResponse;
+  }
+
   return (await response.json()) as GraphQLResponse;
+}
+
+async function postGraphQLWithApq(
+  query: string,
+  variables: Variables,
+  token: string | null,
+  operationName?: string,
+): Promise<GraphQLResponse> {
+  const sha256Hash = await sha256Hex(query);
+  const opName = operationName || inferOperationName(query);
+  const persistedQuery = { version: 1, sha256Hash };
+
+  const first = await postGraphQLOnce(
+    {
+      ...(opName ? { operationName: opName } : {}),
+      variables,
+      extensions: { persistedQuery },
+    },
+    token,
+  );
+
+  const firstBody = first as { errors?: unknown };
+  if (isPersistedQueryNotFoundErrors(firstBody.errors)) {
+    return postGraphQLOnce(
+      {
+        query,
+        ...(opName ? { operationName: opName } : {}),
+        variables,
+        extensions: { persistedQuery },
+      },
+      token,
+    );
+  }
+
+  return first;
 }
 
 async function fetchGraphQLRaw(
   query: string,
   variables: Variables,
+  operationName?: string,
 ): Promise<GraphQLResponse> {
   const token =
-    readLocalStorage("@token") ?? useAuthStore.getState().token ?? null;
-  const result = await postGraphQLOnce(query, variables, token);
+    sanitizeToken(readLocalStorage("@token")) ??
+    sanitizeToken(useAuthStore.getState().token);
+  const result = await postGraphQLWithApq(query, variables, token, operationName);
 
   // Terms not accepted yet (LEGAL_ACCEPTANCE_REQUIRED): show the clickwrap.
   noteLegalGate(result);
 
   const body = result as { errors?: unknown };
-  if (isTokenExpiredErrors(body.errors)) {
-    const newToken = await refreshAccessTokenSingleFlight();
-    if (!newToken) return result;
+  if (isAuthErrors(body.errors)) {
+    const refreshToken =
+      sanitizeToken(useAuthStore.getState().refreshToken) ??
+      sanitizeToken(readLocalStorage("@refreshToken"));
+    if (!refreshToken) {
+      clearStaleSession(Boolean(token));
+      return result;
+    }
 
-    const retried = await postGraphQLOnce(query, variables, newToken);
+    const newToken = await refreshAccessTokenSingleFlight();
+    if (!newToken) {
+      clearGraphQLQueryCache();
+      return result;
+    }
+
+    const retried = await postGraphQLWithApq(
+      query,
+      variables,
+      newToken,
+      operationName,
+    );
     noteLegalGate(retried);
+    const retriedBody = retried as { errors?: unknown };
+    if (isAuthErrors(retriedBody.errors)) {
+      clearStaleSession(true);
+    }
     return retried;
   }
 
@@ -249,7 +347,8 @@ function currentScopeCacheKey(): string {
   const resolvedTenant = tenantUuid ?? readLocalStorage("@tenantUuid") ?? "";
   const resolvedMembership =
     membershipUuid ?? readLocalStorage("@membershipUuid") ?? "";
-  const resolvedToken = readLocalStorage("@token") ?? token ?? "";
+  const resolvedToken =
+    sanitizeToken(readLocalStorage("@token")) ?? sanitizeToken(token) ?? "";
   return `${resolvedTenant}|${resolvedMembership}|${resolvedToken.slice(-16)}`;
 }
 
@@ -281,9 +380,9 @@ export async function executeAuthenticatedGraphQL<
           query,
           variables,
           force: Boolean(options.bypassCache),
-          execute: () => fetchGraphQLRaw(query, variables),
+          execute: () => fetchGraphQLRaw(query, variables, options.operationName),
         })
-      : await fetchGraphQLRaw(query, variables);
+      : await fetchGraphQLRaw(query, variables, options.operationName);
   const checked = surfaceGuardrail(operationKind, raw);
   const typed = checked as unknown as AuthenticatedGraphQLResult<TData>;
   if (operationKind === "mutation" && !typed.errors?.length && typed.data != null) {
@@ -309,12 +408,24 @@ function fetchRelay(
           query: queryText,
           variables,
           force: Boolean(cacheConfig?.force),
-          execute: () => fetchGraphQLRaw(queryText, variables),
+          execute: () => fetchGraphQLRaw(queryText, variables, params.name),
         })
-      : fetchGraphQLRaw(queryText, variables);
-  const pending = rawPromise.then((response) =>
-    surfaceGuardrail(params.operationKind, response),
-  );
+      : fetchGraphQLRaw(queryText, variables, params.name);
+  const pending = rawPromise.then((response) => {
+    const checked = surfaceGuardrail(params.operationKind, response);
+    const body = checked as { errors?: unknown };
+    if (
+      isAuthErrors(body.errors) &&
+      !useAuthStore.getState().token &&
+      !import.meta.env.VITEST
+    ) {
+      // Stale session already cleared and PrivateRoute is navigating to /login;
+      // keep Relay suspended for the microtask so the unmounting tree does not
+      // throw "Authentication required" into ErrorBoundary.
+      return new Promise<GraphQLResponse>(() => {});
+    }
+    return checked;
+  });
   // Anything that changed data may have changed a count somewhere: re-read
   // the shared counts so badges, tabs and tiles match without a reload.
   void pending

@@ -7,6 +7,7 @@ import type { TenantWeeklySummaryQuery as TenantWeeklySummaryQueryType } from "@
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import {
   summaryIsStale,
@@ -212,6 +213,15 @@ const Body: React.FC<{
               border: "1px solid var(--spark-border)",
               background: "var(--spark-surface-2)",
               color: "var(--spark-text)",
+            }}
+          />
+          <CopyBrandedCardButton
+            card={{
+              kind: "weekly-summary",
+              weekLabel: weekLabel(summary.weekStart, summary.weekEnd),
+              headline: summaryParagraphs(summary.text)[0] ?? null,
+              bullets: summaryParagraphs(summary.text).slice(1),
+              isArchive: isArchiveView,
             }}
           />
           <button

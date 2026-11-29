@@ -21,6 +21,7 @@ import { LeafTabs } from "@/motion/LeafTabs";
 import { useAuthStore } from "@/store/authStore";
 import NotificationBell from "./NotificationBell";
 import useSparkRole from "@/hooks/useSparkRole";
+import { shouldRedirectRootToClientDashboard } from "@/hooks/sparkRoleAccess";
 import { looksLikeRouteId, usePageCrumb } from "./pageCrumb";
 import { dispatchOpenJump } from "@/motion/opsMotion";
 import { PublicFormPill, publicFormCtaLabel } from "./PublicFormPill";
@@ -120,22 +121,23 @@ export const SparkTopbar: React.FC = () => {
   const { pathname } = useLocation();
   const { role, isClient, setRole, canToggleRole } = useSparkRole();
   const crumb = useBreadcrumb(isClient);
+  const { current: crumbCurrent, parent: crumbParent } = crumb;
   // Browser tab title follows the page, so several Spark tabs are tellable apart.
   useEffect(() => {
     const page =
-      crumb.current === "Detail" ? `${crumb.parent} detail` : crumb.current;
+      crumbCurrent === "Detail" ? `${crumbParent} detail` : crumbCurrent;
     document.title = documentTitleFor(page);
-  }, [crumb.current, crumb.parent]);
+  }, [crumbCurrent, crumbParent]);
   const { toggle: toggleNav } = useMobileNav();
   const initial = (user?.firstName ?? user?.email ?? "U")
     .charAt(0)
     .toUpperCase();
 
   useEffect(() => {
-    if (role === "client" && (pathname === "/" || pathname === "/dashboard")) {
+    if (shouldRedirectRootToClientDashboard(user, role, pathname)) {
       navigate("/client-dashboard", { replace: true });
     }
-  }, [role, pathname, navigate]);
+  }, [user, role, pathname, navigate]);
 
   // Account menu (avatar). On phones it also holds the Admin/Client
   // preview toggle and Logout so the bar stays on one row.

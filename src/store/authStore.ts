@@ -5,6 +5,7 @@ import { themes } from "@/theme/themes";
 import { resetHotRelayDataPrefetch } from "@/lib/hotRelayPrefetchState";
 import { clearAllAdminAskThreads } from "@/components/ai/adminAskThreadStorage";
 import { clearCachedLegalAcceptance } from "@/legal/acceptance/legalAcceptanceCache";
+import { clearGraphQLQueryCache } from "@/api/relay/queryResponseCache";
 
 type TenantMeta = {
   logo?: string | null;
@@ -49,6 +50,20 @@ interface AuthState {
 
 const USER_SNAPSHOT_KEY = "@userSnapshot";
 
+const PERSISTED_SESSION_KEYS = [
+  "@token",
+  "@refreshToken",
+  USER_SNAPSHOT_KEY,
+  "@tenantUuid",
+  "@tenantId",
+  "@tenantSlug",
+  "@membershipUuid",
+  "@workspaceRole",
+  "@tenantLogo",
+  "@tenantRequestUrlName",
+  "@tenantCheckinCode",
+] as const;
+
 function safeGetItem(key: string): string | null {
   if (typeof localStorage === "undefined" || typeof localStorage.getItem !== "function") {
     return null;
@@ -82,6 +97,12 @@ function safeRemoveItem(key: string): void {
   }
 }
 
+export function clearPersistedSessionKeys(): void {
+  for (const key of PERSISTED_SESSION_KEYS) {
+    safeRemoveItem(key);
+  }
+}
+
 function parseUserSnapshot(raw: string | null): MeUser | null {
   if (!raw) return null;
   try {
@@ -107,16 +128,39 @@ function persistUserSnapshot(me: MeUser): void {
   }
 }
 
+function sanitizeToken(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "null" || trimmed === "undefined") {
+    return null;
+  }
+  return trimmed;
+}
+
 function applyStoredTheme(): void {
   if (typeof document === "undefined" || !document.documentElement) return;
-  const theme = safeGetItem("@theme") || themes.light;
-  document.documentElement.setAttribute("data-theme", theme);
+  const rawTheme = safeGetItem("@theme");
+  const normalized =
+    !rawTheme || rawTheme === "fantajia" || rawTheme === "bijinesu"
+      ? themes.light
+      : rawTheme;
+  if (rawTheme && normalized !== rawTheme) {
+    safeSetItem("@theme", normalized);
+  }
+  document.documentElement.setAttribute("data-theme", normalized);
 }
 
 export function readHydratedAuthSnapshot() {
   applyStoredTheme();
-  const token = safeGetItem("@token");
+  const rawToken = safeGetItem("@token");
+  const token = sanitizeToken(rawToken);
   if (!token) {
+    if (
+      rawToken !== null ||
+      PERSISTED_SESSION_KEYS.some((key) => safeGetItem(key) !== null)
+    ) {
+      clearPersistedSessionKeys();
+    }
     return {
       user: null as MeUser | null,
       token: null as string | null,
@@ -134,7 +178,7 @@ export function readHydratedAuthSnapshot() {
   return {
     user: parseUserSnapshot(safeGetItem(USER_SNAPSHOT_KEY)),
     token,
-    refreshToken: safeGetItem("@refreshToken"),
+    refreshToken: sanitizeToken(safeGetItem("@refreshToken")),
     tenantUuid: safeGetItem("@tenantUuid"),
     tenantId: safeGetItem("@tenantId"),
     tenantSlug: safeGetItem("@tenantSlug"),
@@ -222,23 +266,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: () => {
-    safeRemoveItem("@token");
-    safeRemoveItem("@refreshToken");
-    safeRemoveItem(USER_SNAPSHOT_KEY);
-
-    safeRemoveItem("@tenantUuid");
-    safeRemoveItem("@tenantId");
-    safeRemoveItem("@tenantSlug");
-    safeRemoveItem("@membershipUuid");
-    safeRemoveItem("@workspaceRole");
-    safeRemoveItem("@tenantLogo");
-    safeRemoveItem("@tenantRequestUrlName");
-    safeRemoveItem("@tenantCheckinCode");
+    clearPersistedSessionKeys();
 
     // Allow idle Relay warmup again after the next login, clear cached legal
-    // status, and drop session-persisted Admin Ask Spark threads.
+    // status, clear cached GraphQL responses, and drop session-persisted Ask Spark threads.
     resetHotRelayDataPrefetch();
     clearCachedLegalAcceptance();
+    clearGraphQLQueryCache();
     clearAllAdminAskThreads();
 
     set({
@@ -306,18 +340,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (err) {
       const error = err as Error;
       console.error("Error loading user from storage:", error.message);
-      safeRemoveItem("@token");
-      safeRemoveItem("@refreshToken");
-      safeRemoveItem(USER_SNAPSHOT_KEY);
+      clearPersistedSessionKeys();
       clearCachedLegalAcceptance();
+      clearGraphQLQueryCache();
       set({
         user: null,
         token: null,
         refreshToken: null,
         tenantUuid: null,
-        tenantSlug: null,
-        tenantMeta: null,
         tenantId: null,
+        tenantSlug: null,
+        membershipUuid: null,
+        workspaceRole: null,
+        tenantMeta: null,
         isAuthenticated: false,
       });
     }

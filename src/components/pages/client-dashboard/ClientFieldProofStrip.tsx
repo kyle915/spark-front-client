@@ -7,6 +7,7 @@ import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@ap
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkThumb from "@/shared/SparkThumb";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { LikeBurst } from "@/motion/LikeBurst";
 import { RecapQuickPeekSheet } from "@/recap/RecapQuickPeekSheet";
 import { buildPublicRecapShareUrl } from "@/recap/recapQuickPeek";
@@ -368,6 +369,21 @@ export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
                       className="transition-transform duration-300 ease-out group-hover:scale-[1.025]"
                     />
                   </button>
+
+                  {/* 1-click Copy Co-Branded Card (top-left) */}
+                  <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 absolute top-2 left-2 transition-opacity">
+                    <CopyBrandedCardButton
+                      variant="overlay"
+                      card={{
+                        kind: "field-photo",
+                        photoUrl: frame.original,
+                        fallbackPhotoUrl: directThumbUrl(frame.original, 800) || frame.url,
+                        title: frame.storeLabel,
+                        subtitle: frame.dateLabel || null,
+                        caption: frame.categoryLabel || null,
+                      }}
+                    />
+                  </div>
 
                   {/* 1-click Pin to Deck (LikeBurst) */}
                   <div

@@ -97,7 +97,7 @@ export function useSparkRole(): {
     window.dispatchEvent(new Event("spark:role-changed"));
   };
 
-  const effective: SparkRole = canToggleRole ? role : "client";
+  const effective: SparkRole = !user || canToggleRole ? role : "client";
 
   return {
     role: effective,

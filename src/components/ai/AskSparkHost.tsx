@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -29,6 +29,7 @@ export default function AskSparkHost() {
   const location = useLocation();
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const { isClient } = useSparkRole();
+  const reduceMotion = useReducedMotion();
   const handoffTimerRef = useRef<number | null>(null);
   const [state, setState] = useState<{
     open: boolean;
@@ -130,7 +131,7 @@ export default function AskSparkHost() {
 
   return (
     <>
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {!state.open && canRenderPopup ? (
           <motion.button
             key="ask-spark-launcher"
@@ -138,12 +139,25 @@ export default function AskSparkHost() {
             onMouseEnter={warmPopup}
             onFocus={warmPopup}
             onClick={() => openPopup()}
-            initial={{ opacity: 0, y: 12, scale: 0.94 }}
+            initial={
+              reduceMotion ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 12, scale: 0.94 }
+            }
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.94 }}
-            whileHover={{ y: -2, scale: 1.015 }}
-            whileTap={{ scale: 0.975 }}
-            transition={{ type: "spring", stiffness: 420, damping: 28 }}
+            exit={
+              reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.94 }
+            }
+            whileHover={reduceMotion ? undefined : { y: -2, scale: 1.015 }}
+            whileTap={reduceMotion ? undefined : { scale: 0.975 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : {
+                    type: "spring",
+                    stiffness: 420,
+                    damping: 28,
+                    opacity: { duration: 0.14, ease: "easeOut" },
+                  }
+            }
             aria-label="Open Ask Spark (⌘J)"
             title="Ask Spark about your program (⌘J)"
             style={{

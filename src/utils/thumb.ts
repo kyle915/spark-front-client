@@ -1,13 +1,13 @@
 /**
- * Recap photo thumbnails — direct GCS thumbnail URLs (`thumbs/w{w}/{blob}.jpg`)
- * with seamless fallback to the on-demand resize endpoint
- * (spark-api `/api/public/img/thumb`) and then the full-res original.
+ * Recap photo thumbnails — direct GCS WebP thumbnail URLs (`thumbs/w{w}/{blob}.webp`)
+ * with progressive fallback to legacy JPEG thumbs (`thumbs/w{w}/{blob}.jpg`),
+ * the on-demand resize endpoint (spark-api `/api/public/img/thumb`), and then
+ * the full-res original.
  *
- * Pre-generated thumbs on GCS load in 1 HTTP hop from Google CDN/GCS with zero
- * Cloud Run round-trip; if an older historic photo has not been materialized
- * yet, `thumbSources` / `handleThumbError` falls back to `/api/public/img/thumb`
- * (which materializes the thumb in GCS for all future viewers) and then to the
- * original URL.
+ * Pre-generated WebP thumbs on GCS load in 1 HTTP hop from Google CDN/GCS with
+ * zero Cloud Run round-trip; if an older historic photo only has a `.jpg` thumb
+ * or has not been materialized yet, `thumbSources` / `handleThumbError` steps
+ * cleanly through `.jpg` -> `/api/public/img/thumb` -> original URL.
  */
 
 const API_ORIGIN = (() => {
@@ -47,15 +47,10 @@ export function thumbUrl(
   return `${API_ORIGIN}/api/public/img/thumb?path=${encodeURIComponent(url)}&w=${w}`;
 }
 
-/**
- * Direct GCS URL (`https://storage.googleapis.com/<bucket>/thumbs/w<w>/<blob>.jpg`)
- * matching `utils/thumb_views.py:_thumb_blob_name`, skipping the Cloud Run 302
- * redirect hop. Falls back to `thumbUrl(url, w)` for private-media tokens,
- * raw `.heic`/`.heif` paths, PDFs, or non-GCS URLs.
- */
-export function directThumbUrl(
+function directThumbUrlWithExt(
   url: string | null | undefined,
-  w: ThumbWidth = 400,
+  w: ThumbWidth,
+  ext: "webp" | "jpg",
 ): string {
   if (!url) return "";
   if (isPrivateMediaUrl(url)) {
@@ -81,21 +76,51 @@ export function directThumbUrl(
   ) {
     return thumbUrl(url, w);
   }
-  return `https://storage.googleapis.com/${bucket}/thumbs/w${w}/${blob}.jpg`;
+  return `https://storage.googleapis.com/${bucket}/thumbs/w${w}/${blob}.${ext}`;
+}
+
+/**
+ * Direct GCS WebP URL (`https://storage.googleapis.com/<bucket>/thumbs/w<w>/<blob>.webp`)
+ * matching `utils/thumb_views.py:_thumb_blob_name`, skipping the Cloud Run 302
+ * redirect hop. Falls back to `thumbUrl(url, w)` for private-media tokens,
+ * raw `.heic`/`.heif` paths, PDFs, or non-GCS URLs.
+ */
+export function directThumbUrl(
+  url: string | null | undefined,
+  w: ThumbWidth = 400,
+): string {
+  return directThumbUrlWithExt(url, w, "webp");
+}
+
+/**
+ * Legacy direct GCS JPEG URL (`https://storage.googleapis.com/<bucket>/thumbs/w<w>/<blob>.jpg`)
+ * used as fallback for historic photos materialized prior to WebP thumbnails.
+ */
+export function directJpgThumbUrl(
+  url: string | null | undefined,
+  w: ThumbWidth = 400,
+): string {
+  return directThumbUrlWithExt(url, w, "jpg");
 }
 
 /**
  * Ordered candidate URLs for `<SparkThumb sources={thumbSources(url, 400)} />`:
- *   1. Direct GCS pre-generated thumb (`thumbs/w{w}/{blob}.jpg`)
- *   2. On-demand API thumb (`/api/public/img/thumb?...`, materializes on miss)
- *   3. Full-resolution original URL
+ *   1. Direct GCS WebP thumb (`thumbs/w{w}/{blob}.webp`)
+ *   2. Direct GCS JPEG thumb (`thumbs/w{w}/{blob}.jpg`)
+ *   3. On-demand API thumb (`/api/public/img/thumb?...`, materializes on miss)
+ *   4. Full-resolution original URL
  */
 export function thumbSources(
   url: string | null | undefined,
   w: ThumbWidth = 400,
 ): string[] {
   if (!url) return [];
-  const candidates = [directThumbUrl(url, w), thumbUrl(url, w), url];
+  const candidates = [
+    directThumbUrl(url, w),
+    directJpgThumbUrl(url, w),
+    thumbUrl(url, w),
+    url,
+  ];
   const out: string[] = [];
   for (const candidate of candidates) {
     if (candidate && !out.includes(candidate)) {
@@ -107,8 +132,10 @@ export function thumbSources(
 
 /**
  * Progressive `onError` handler for plain `<img>` elements using `directThumbUrl`:
- *   miss #1 -> retry `thumbUrl(rawUrl, w)` (materializes thumb in GCS)
- *   miss #2 -> retry `rawUrl` (full-res original)
+ *   miss #1 -> retry `directJpgThumbUrl(rawUrl, w)` (legacy .jpg thumb)
+ *   miss #2 -> retry `thumbUrl(rawUrl, w)` (on-demand API resize)
+ *   miss #3 -> retry `rawUrl` (full-res original)
+ *   terminal -> sets `dataset.sparkThumbStep = "done"` to prevent infinite loops
  */
 export function handleThumbError(
   img: HTMLImageElement | null,
@@ -117,18 +144,20 @@ export function handleThumbError(
 ): void {
   if (!img || !rawUrl) return;
   const step = img.dataset.sparkThumbStep;
-  if (!step) {
-    img.dataset.sparkThumbStep = "1";
-    const apiThumb = thumbUrl(rawUrl, w);
-    if (apiThumb && apiThumb !== img.src) {
-      img.src = apiThumb;
+  if (step === "done") return;
+
+  const candidates = thumbSources(rawUrl, w);
+  const parsed = step ? Number(step) : 0;
+  const startIdx = Number.isFinite(parsed) && parsed >= 0 ? parsed + 1 : 1;
+
+  for (let i = startIdx; i < candidates.length; i += 1) {
+    const candidate = candidates[i];
+    if (candidate && candidate !== img.src) {
+      img.dataset.sparkThumbStep = String(i);
+      img.src = candidate;
       return;
     }
   }
-  if (img.dataset.sparkThumbStep !== "2") {
-    img.dataset.sparkThumbStep = "2";
-    if (rawUrl !== img.src) {
-      img.src = rawUrl;
-    }
-  }
+
+  img.dataset.sparkThumbStep = "done";
 }

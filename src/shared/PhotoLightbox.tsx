@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { thumbUrl } from "@/utils/thumb";
+import { handleThumbError, thumbUrl } from "@/utils/thumb";
+import { CopyBrandedCardButton } from "./CopyBrandedCardButton";
 
 export type PhotoLightboxItem = {
   name?: string;
@@ -32,6 +33,7 @@ export function PhotoLightbox({
   onStep,
   loop = false,
   headerAction,
+  hideCopyCard = false,
 }: {
   photos: ReadonlyArray<PhotoLightboxItem>;
   index: number;
@@ -39,6 +41,7 @@ export function PhotoLightbox({
   onStep: (next: number) => void;
   loop?: boolean;
   headerAction?: ReactNode;
+  hideCopyCard?: boolean;
 }) {
   const photo = photos[index];
   const last = photos.length - 1;
@@ -108,11 +111,23 @@ export function PhotoLightbox({
       aria-modal="true"
       aria-label={photo.caption || photo.name || `Photo ${index + 1} of ${photos.length}`}
     >
-      {headerAction ? (
+      {!hideCopyCard || headerAction ? (
         <div
           onClick={(e) => e.stopPropagation()}
           className="fixed top-4 right-16 z-[71] flex items-center gap-2"
         >
+          {!hideCopyCard ? (
+            <CopyBrandedCardButton
+              variant="lightbox"
+              card={{
+                kind: "field-photo",
+                photoUrl: photo.url,
+                fallbackPhotoUrl: photo.thumb ?? null,
+                title: photo.name || "Field activation",
+                caption: photo.caption ?? null,
+              }}
+            />
+          ) : null}
           {headerAction}
         </div>
       ) : null}
@@ -266,6 +281,7 @@ export function PhotoLightbox({
               >
                 <img
                   src={p.thumb || thumbUrl(p.url, 400) || p.url}
+                  onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
                   alt=""
                   loading="lazy"
                   style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}

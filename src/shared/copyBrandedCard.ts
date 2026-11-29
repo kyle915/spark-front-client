@@ -1,0 +1,1020 @@
+/**
+ * Zero-dependency 2× retina `<canvas>` compositor for 1-click co-branded
+ * (`Brand × Spark`) PNG cards across KPI Snapshot, Weekly Summary, Store
+ * Profile, and Field Photo surfaces.
+ *
+ * Designed for:
+ *  - Strict CSP / Tailwind v4 `oklch()` compatibility (no DOM-to-SVG foreignObject)
+ *  - Zero tainted-canvas `SecurityError` (CORS load + reload fetch + image-free fallback)
+ *  - Safari transient user activation (`new ClipboardItem({ "image/png": pngPromise })`
+ *    created synchronously before any `await`, with PNG download fallback)
+ */
+
+export interface BrandedCardHeader {
+  brandName?: string | null;
+  brandLogoUrl?: string | null;
+  brandLogoCandidates?: readonly string[];
+  accentColor?: string | null;
+  fileSlug?: string;
+}
+
+export interface KpiSnapshotCardTile {
+  label: string;
+  value: string;
+  delta?: string | null;
+  direction?: "up" | "down" | "flat";
+  sublabel?: string | null;
+}
+
+export interface KpiSnapshotCardSpec extends BrandedCardHeader {
+  kind: "kpi-snapshot";
+  periodLabel: string;
+  comparisonLabel?: string | null;
+  tiles: ReadonlyArray<KpiSnapshotCardTile>;
+  footerNote?: string;
+}
+
+export interface WeeklySummaryCardSpec extends BrandedCardHeader {
+  kind: "weekly-summary";
+  weekLabel: string;
+  headline?: string | null;
+  bullets: ReadonlyArray<string>;
+  isArchive?: boolean;
+  footerNote?: string;
+}
+
+export interface StoreProfileCardMetric {
+  label: string;
+  value: string;
+  note?: string | null;
+}
+
+export interface StoreProfileCardSpec extends BrandedCardHeader {
+  kind: "store-profile";
+  storeName: string;
+  location?: string | null;
+  metrics: ReadonlyArray<StoreProfileCardMetric>;
+  latestDemo?: string | null;
+  summary?: string | null;
+}
+
+export interface FieldPhotoCardSpec extends BrandedCardHeader {
+  kind: "field-photo";
+  photoUrl: string;
+  fallbackPhotoUrl?: string | null;
+  title: string;
+  subtitle?: string | null;
+  caption?: string | null;
+  badge?: string | null;
+}
+
+export type BrandedCardSpec =
+  | KpiSnapshotCardSpec
+  | WeeklySummaryCardSpec
+  | StoreProfileCardSpec
+  | FieldPhotoCardSpec;
+
+export type BrandedCardCopyOutcome = "copied" | "downloaded";
+
+export interface BrandedCardCopyResult {
+  outcome: BrandedCardCopyOutcome;
+  filename: string;
+}
+
+export type LoadedImageAsset = {
+  image: CanvasImageSource;
+  width: number;
+  height: number;
+  cleanup?: () => void;
+};
+
+export interface RenderBrandedCardOptions {
+  dpr?: number;
+  allowExternalImages?: boolean;
+  createCanvas?: (width: number, height: number) => HTMLCanvasElement;
+  loadImage?: (url: string, timeoutMs?: number) => Promise<LoadedImageAsset | null>;
+  waitForFonts?: () => Promise<void>;
+}
+
+export interface CopyBrandedCardDeps {
+  renderPng?: (spec: BrandedCardSpec) => Promise<Blob>;
+  createClipboardItem?: (items: Record<string, Blob | PromiseLike<Blob>>) => ClipboardItem;
+  clipboardWrite?: (items: ClipboardItem[]) => Promise<void>;
+  downloadBlob?: (blob: Blob, filename: string) => void;
+}
+
+const PALETTE = {
+  canvasBg: "#FAF9F5",
+  surface: "#FFFFFF",
+  surfaceMuted: "#F2F1EA",
+  border: "#DCDDD5",
+  borderStrong: "#C6C8BD",
+  ink: "#14160F",
+  secondary: "#4F5447",
+  meta: "#767B6C",
+  accent: "#C4D82E",
+  upInk: "#2B4C08",
+  upBg: "#E7F2D4",
+  downInk: "#A8340F",
+  downBg: "#FCECE6",
+  flatInk: "#4F5447",
+  flatBg: "#EFEFE9",
+  photoStage: "#14160F",
+} as const;
+
+const DISPLAY_FONT = '"Space Grotesk", system-ui, -apple-system, sans-serif';
+const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
+const SPARK_LOGO_PATH = "/legal/spark-logo.png";
+
+export function cardDimensionsFor(spec: BrandedCardSpec): { width: number; height: number } {
+  switch (spec.kind) {
+    case "kpi-snapshot":
+    case "store-profile":
+      return { width: 1200, height: 675 };
+    case "weekly-summary":
+      return { width: 1200, height: 720 };
+    case "field-photo":
+      return { width: 1200, height: 860 };
+  }
+}
+
+function slugifySegment(raw: string | null | undefined): string {
+  return (raw ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
+export function buildCardFilename(spec: BrandedCardSpec): string {
+  const explicit = slugifySegment(spec.fileSlug);
+  if (explicit) return `${explicit}-spark-card.png`;
+
+  const brand = slugifySegment(spec.brandName);
+  const subject =
+    spec.kind === "kpi-snapshot"
+      ? slugifySegment(spec.periodLabel) || "kpi-snapshot"
+      : spec.kind === "weekly-summary"
+        ? slugifySegment(spec.weekLabel) || "weekly-summary"
+        : spec.kind === "store-profile"
+          ? slugifySegment(spec.storeName) || "store-profile"
+          : slugifySegment(spec.title) || "field-photo";
+
+  const combined = [brand, subject].filter(Boolean).join("-");
+  return `${combined || "spark-program"}-spark-card.png`;
+}
+
+async function defaultWaitForFonts(): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts?.ready) return;
+  await Promise.race([
+    document.fonts.ready.then(() => undefined),
+    new Promise<void>((resolve) => globalThis.setTimeout(resolve, 250)),
+  ]);
+}
+
+function isSameOriginUrl(url: string): boolean {
+  if (url.startsWith("/") && !url.startsWith("//")) return true;
+  if (url.startsWith("data:") || url.startsWith("blob:")) return true;
+  if (typeof window === "undefined" || !window.location?.origin) return false;
+  try {
+    return new URL(url, window.location.origin).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function loadImageElement(
+  src: string,
+  crossOrigin: "anonymous" | null,
+  timeoutMs: number,
+): Promise<HTMLImageElement | null> {
+  if (typeof Image === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    let settled = false;
+    const finish = (result: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      globalThis.clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(result);
+    };
+    const timer = globalThis.setTimeout(() => finish(null), timeoutMs);
+    if (crossOrigin) {
+      img.crossOrigin = crossOrigin;
+    }
+    img.onload = () => {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      finish(w > 0 && h > 0 ? img : null);
+    };
+    img.onerror = () => finish(null);
+    img.src = src;
+  });
+}
+
+/**
+ * Loads an image without tainting `<canvas>`. Cross-origin URLs use
+ * `crossOrigin = "anonymous"`, and if a browser serves a cached non-CORS copy,
+ * falls back to `fetch(url, { mode: "cors", cache: "reload" })` -> Blob URL.
+ */
+export async function loadCorsSafeImage(
+  url: string | null | undefined,
+  timeoutMs = 3500,
+): Promise<LoadedImageAsset | null> {
+  const trimmed = url?.trim() ?? "";
+  if (!trimmed || typeof Image === "undefined") return null;
+
+  const sameOrigin = isSameOriginUrl(trimmed);
+  const direct = await loadImageElement(
+    trimmed,
+    sameOrigin ? null : "anonymous",
+    timeoutMs,
+  );
+  if (direct) {
+    return {
+      image: direct,
+      width: direct.naturalWidth || direct.width,
+      height: direct.naturalHeight || direct.height,
+    };
+  }
+
+  if (
+    !sameOrigin &&
+    /^https?:\/\//i.test(trimmed) &&
+    typeof fetch === "function" &&
+    typeof URL !== "undefined" &&
+    typeof URL.createObjectURL === "function"
+  ) {
+    let objectUrl: string | null = null;
+    try {
+      const controller =
+        typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller
+        ? globalThis.setTimeout(() => controller.abort(), timeoutMs)
+        : null;
+      const res = await fetch(trimmed, {
+        mode: "cors",
+        cache: "reload",
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (timer != null) globalThis.clearTimeout(timer);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      objectUrl = URL.createObjectURL(blob);
+      const viaBlob = await loadImageElement(objectUrl, null, timeoutMs);
+      if (viaBlob) {
+        const toRevoke = objectUrl;
+        return {
+          image: viaBlob,
+          width: viaBlob.naturalWidth || viaBlob.width,
+          height: viaBlob.naturalHeight || viaBlob.height,
+          cleanup: () => {
+            try {
+              URL.revokeObjectURL(toRevoke);
+            } catch {
+              /* ignore */
+            }
+          },
+        };
+      }
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      if (objectUrl) {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function fillRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill: string,
+  stroke?: string,
+  lineWidth = 1,
+): void {
+  drawRoundedRect(ctx, x, y, w, h, r);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  }
+}
+
+export function wrapCanvasLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number,
+): string[] {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (!cleaned || maxLines <= 0) return [];
+  const words = cleaned.split(" ");
+  const lines: string[] = [];
+  let current = "";
+
+  const truncateToFit = (line: string) => {
+    let out = line;
+    while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+      out = out.slice(0, -1).trimEnd();
+    }
+    return `${out}…`;
+  };
+
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+
+    if (!current) {
+      lines.push(truncateToFit(word));
+    } else {
+      lines.push(current);
+      current = word;
+    }
+
+    if (lines.length === maxLines) {
+      lines[maxLines - 1] = truncateToFit(lines[maxLines - 1]);
+      return lines;
+    }
+  }
+
+  if (current) {
+    if (lines.length >= maxLines) {
+      lines[maxLines - 1] = truncateToFit(lines[maxLines - 1]);
+    } else {
+      lines.push(current);
+    }
+  }
+  return lines;
+}
+
+function drawWrappedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+  maxLines: number,
+): number {
+  const lines = wrapCanvasLines(ctx, text, maxWidth, maxLines);
+  for (let i = 0; i < lines.length; i += 1) {
+    ctx.fillText(lines[i], x, y + i * lineHeight);
+  }
+  return y + lines.length * lineHeight;
+}
+
+function drawImageContain(
+  ctx: CanvasRenderingContext2D,
+  asset: LoadedImageAsset,
+  x: number,
+  y: number,
+  boxW: number,
+  boxH: number,
+): void {
+  const scale = Math.min(boxW / asset.width, boxH / asset.height);
+  const drawW = asset.width * scale;
+  const drawH = asset.height * scale;
+  const dx = x + (boxW - drawW) / 2;
+  const dy = y + (boxH - drawH) / 2;
+  ctx.drawImage(asset.image, dx, dy, drawW, drawH);
+}
+
+function drawImageCover(
+  ctx: CanvasRenderingContext2D,
+  asset: LoadedImageAsset,
+  x: number,
+  y: number,
+  boxW: number,
+  boxH: number,
+): void {
+  const scale = Math.max(boxW / asset.width, boxH / asset.height);
+  const drawW = asset.width * scale;
+  const drawH = asset.height * scale;
+  const dx = x + (boxW - drawW) / 2;
+  const dy = y + (boxH - drawH) / 2;
+  ctx.drawImage(asset.image, dx, dy, drawW, drawH);
+}
+
+async function resolveFirstImage(
+  urls: ReadonlyArray<string | null | undefined>,
+  loadImage: (url: string, timeoutMs?: number) => Promise<LoadedImageAsset | null>,
+): Promise<LoadedImageAsset | null> {
+  for (const raw of urls) {
+    const url = raw?.trim();
+    if (!url) continue;
+    const loaded = await loadImage(url, 3500);
+    if (loaded) return loaded;
+  }
+  return null;
+}
+
+function collectBrandLogoUrls(spec: BrandedCardSpec): string[] {
+  const list: string[] = [];
+  if (spec.brandLogoUrl?.trim()) list.push(spec.brandLogoUrl.trim());
+  for (const candidate of spec.brandLogoCandidates ?? []) {
+    const trimmed = candidate.trim();
+    if (trimmed && !list.includes(trimmed)) list.push(trimmed);
+  }
+  return list;
+}
+
+function drawCardFrameAndHeader(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: BrandedCardSpec,
+  eyebrow: string,
+  brandAsset: LoadedImageAsset | null,
+  sparkAsset: LoadedImageAsset | null,
+): void {
+  // Base warm editorial canvas
+  ctx.fillStyle = PALETTE.canvasBg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle machined outer hairline frame
+  fillRoundedRect(ctx, 18, 18, width - 36, height - 36, 22, PALETTE.canvasBg, PALETTE.border, 1.5);
+
+  // Top accent hairline bar
+  const accent = spec.accentColor?.trim() || PALETTE.ink;
+  fillRoundedRect(ctx, 52, 46, 42, 4, 2, accent);
+
+  // Eyebrow label
+  ctx.font = `600 13px ${MONO_FONT}`;
+  ctx.fillStyle = PALETTE.meta;
+  ctx.textBaseline = "middle";
+  ctx.fillText(eyebrow.toUpperCase(), 106, 48);
+
+  // Right-aligned Co-branded lockup: [Brand Logo or Wordmark] × [Spark]
+  const rightEdge = width - 52;
+  const lockupY = 34;
+  const lockupH = 36;
+  let cursorX = rightEdge;
+
+  if (sparkAsset) {
+    const pillW = 92;
+    cursorX -= pillW;
+    fillRoundedRect(ctx, cursorX, lockupY, pillW, lockupH, 10, PALETTE.ink);
+    drawImageContain(ctx, sparkAsset, cursorX + 12, lockupY + 7, pillW - 24, lockupH - 14);
+  } else {
+    ctx.font = `700 15px ${DISPLAY_FONT}`;
+    const sparkLabel = "SPARK";
+    const textW = ctx.measureText(sparkLabel).width;
+    const pillW = Math.ceil(textW + 24);
+    cursorX -= pillW;
+    fillRoundedRect(ctx, cursorX, lockupY, pillW, lockupH, 10, PALETTE.ink);
+    ctx.fillStyle = "#F2F3EE";
+    ctx.textBaseline = "middle";
+    ctx.fillText(sparkLabel, cursorX + 12, lockupY + lockupH / 2 + 1);
+  }
+
+  // Multiplication glyph
+  cursorX -= 22;
+  ctx.font = `600 16px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.meta;
+  ctx.textBaseline = "middle";
+  ctx.fillText("×", cursorX + 4, lockupY + lockupH / 2);
+
+  const brandName = (spec.brandName || "").trim() || "Brand Partner";
+  if (brandAsset) {
+    const logoBoxW = 112;
+    cursorX -= logoBoxW + 8;
+    fillRoundedRect(ctx, cursorX, lockupY, logoBoxW, lockupH, 10, PALETTE.surface, PALETTE.border, 1);
+    drawImageContain(ctx, brandAsset, cursorX + 10, lockupY + 5, logoBoxW - 20, lockupH - 10);
+  } else {
+    ctx.font = `700 15px ${DISPLAY_FONT}`;
+    const maxNameW = 260;
+    const clipped = wrapCanvasLines(ctx, brandName, maxNameW, 1)[0] || brandName;
+    const pillW = Math.ceil(ctx.measureText(clipped).width + 24);
+    cursorX -= pillW + 8;
+    fillRoundedRect(ctx, cursorX, lockupY, pillW, lockupH, 10, PALETTE.surface, PALETTE.border, 1);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textBaseline = "middle";
+    ctx.fillText(clipped, cursorX + 12, lockupY + lockupH / 2 + 1);
+  }
+}
+
+function drawFooter(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  leftNote: string,
+  brandName?: string | null,
+): void {
+  const y = height - 48;
+  ctx.strokeStyle = PALETTE.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(52, y - 18);
+  ctx.lineTo(width - 52, y - 18);
+  ctx.stroke();
+
+  ctx.font = `500 13px ${MONO_FONT}`;
+  ctx.fillStyle = PALETTE.meta;
+  ctx.textBaseline = "middle";
+  ctx.fillText(leftNote, 52, y);
+
+  const rightLabel = `${(brandName || "Ignite Partner").trim()} · Powered by Spark`;
+  const rightW = ctx.measureText(rightLabel).width;
+  ctx.fillText(rightLabel, width - 52 - rightW, y);
+}
+
+function renderKpiSnapshot(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: KpiSnapshotCardSpec,
+): void {
+  ctx.font = `700 40px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  ctx.fillText(spec.periodLabel, 52, 92);
+
+  if (spec.comparisonLabel) {
+    ctx.font = `500 16px ${MONO_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    ctx.fillText(spec.comparisonLabel, 52, 144);
+  }
+
+  const tiles = spec.tiles.slice(0, 5);
+  const gridX = 52;
+  const gridY = 196;
+  const gridW = width - 104;
+  const gridH = 360;
+  const gap = 16;
+  const count = Math.max(1, tiles.length);
+  const tileW = (gridW - gap * (count - 1)) / count;
+
+  tiles.forEach((tile, idx) => {
+    const tx = gridX + idx * (tileW + gap);
+    fillRoundedRect(ctx, tx, gridY, tileW, gridH, 16, PALETTE.surface, PALETTE.border, 1.2);
+
+    ctx.font = `600 15px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    ctx.textBaseline = "top";
+    drawWrappedText(ctx, tile.label, tx + 20, gridY + 24, tileW - 40, 20, 2);
+
+    ctx.font = `700 ${count >= 5 ? 42 : 48}px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText(tile.value || "—", tx + 20, gridY + 112, tileW - 40);
+
+    if (tile.delta) {
+      const badgeBg =
+        tile.direction === "up"
+          ? PALETTE.upBg
+          : tile.direction === "down"
+            ? PALETTE.downBg
+            : PALETTE.flatBg;
+      const badgeInk =
+        tile.direction === "up"
+          ? PALETTE.upInk
+          : tile.direction === "down"
+            ? PALETTE.downInk
+            : PALETTE.flatInk;
+      const arrow =
+        tile.direction === "up" ? "↑ " : tile.direction === "down" ? "↓ " : "";
+      const deltaLabel = `${arrow}${tile.delta}`;
+      ctx.font = `600 14px ${MONO_FONT}`;
+      const badgeW = Math.min(tileW - 40, Math.ceil(ctx.measureText(deltaLabel).width + 22));
+      fillRoundedRect(ctx, tx + 20, gridY + 208, badgeW, 30, 999, badgeBg);
+      ctx.fillStyle = badgeInk;
+      ctx.textBaseline = "middle";
+      ctx.fillText(deltaLabel, tx + 31, gridY + 223);
+    }
+
+    if (tile.sublabel) {
+      ctx.font = `500 13px ${MONO_FONT}`;
+      ctx.fillStyle = PALETTE.meta;
+      ctx.textBaseline = "top";
+      drawWrappedText(ctx, tile.sublabel, tx + 20, gridY + 266, tileW - 40, 18, 3);
+    }
+  });
+
+  drawFooter(
+    ctx,
+    width,
+    height,
+    spec.footerNote || "PROGRAM PERFORMANCE SNAPSHOT",
+    spec.brandName,
+  );
+}
+
+function renderWeeklySummary(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: WeeklySummaryCardSpec,
+): void {
+  ctx.font = `700 38px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  ctx.fillText("Weekly program summary", 52, 92);
+
+  ctx.font = `500 16px ${MONO_FONT}`;
+  ctx.fillStyle = PALETTE.secondary;
+  const sub = spec.isArchive ? `${spec.weekLabel} · Archive` : spec.weekLabel;
+  ctx.fillText(sub, 52, 142);
+
+  const cardX = 52;
+  const cardY = 186;
+  const cardW = width - 104;
+  const cardH = 430;
+  fillRoundedRect(ctx, cardX, cardY, cardW, cardH, 18, PALETTE.surface, PALETTE.border, 1.2);
+
+  let cursorY = cardY + 34;
+  const contentW = cardW - 72;
+  const contentX = cardX + 36;
+
+  if (spec.headline) {
+    ctx.font = `600 22px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textBaseline = "top";
+    cursorY = drawWrappedText(ctx, spec.headline, contentX, cursorY, contentW, 31, 4);
+    cursorY += 18;
+  }
+
+  const bullets = spec.bullets.slice(0, 4);
+  for (const bullet of bullets) {
+    if (cursorY > cardY + cardH - 56) break;
+    fillRoundedRect(ctx, contentX, cursorY + 9, 8, 8, 4, PALETTE.ink);
+    ctx.font = `400 18px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    ctx.textBaseline = "top";
+    cursorY = drawWrappedText(ctx, bullet, contentX + 22, cursorY, contentW - 22, 26, 3);
+    cursorY += 12;
+  }
+
+  drawFooter(
+    ctx,
+    width,
+    height,
+    spec.footerNote || "COMPILED FROM APPROVED FIELD RECAPS",
+    spec.brandName,
+  );
+}
+
+function renderStoreProfile(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: StoreProfileCardSpec,
+): void {
+  ctx.font = `700 38px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  drawWrappedText(ctx, spec.storeName, 52, 92, width - 104, 44, 1);
+
+  const metaParts = [spec.location, spec.latestDemo ? `Latest demo ${spec.latestDemo}` : null].filter(
+    Boolean,
+  );
+  if (metaParts.length > 0) {
+    ctx.font = `500 15px ${MONO_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    drawWrappedText(ctx, metaParts.join(" · "), 52, 144, width - 104, 22, 1);
+  }
+
+  const metrics = spec.metrics.slice(0, 4);
+  const gridX = 52;
+  const gridY = 196;
+  const gridW = width - 104;
+  const gridH = spec.summary ? 236 : 340;
+  const gap = 16;
+  const count = Math.max(1, metrics.length);
+  const tileW = (gridW - gap * (count - 1)) / count;
+
+  metrics.forEach((metric, idx) => {
+    const tx = gridX + idx * (tileW + gap);
+    fillRoundedRect(ctx, tx, gridY, tileW, gridH, 16, PALETTE.surface, PALETTE.border, 1.2);
+
+    ctx.font = `600 15px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    ctx.textBaseline = "top";
+    drawWrappedText(ctx, metric.label, tx + 22, gridY + 24, tileW - 44, 20, 2);
+
+    ctx.font = `700 46px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText(metric.value || "—", tx + 22, gridY + 92);
+
+    if (metric.note) {
+      ctx.font = `500 13px ${MONO_FONT}`;
+      ctx.fillStyle = PALETTE.meta;
+      drawWrappedText(ctx, metric.note, tx + 22, gridY + gridH - 56, tileW - 44, 18, 2);
+    }
+  });
+
+  if (spec.summary) {
+    const sumY = gridY + gridH + 20;
+    fillRoundedRect(ctx, 52, sumY, width - 104, 114, 14, PALETTE.surfaceMuted, PALETTE.border, 1);
+    ctx.font = `400 16px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    ctx.textBaseline = "top";
+    drawWrappedText(ctx, spec.summary, 74, sumY + 22, width - 148, 24, 3);
+  }
+
+  drawFooter(ctx, width, height, "STORE PERFORMANCE PROFILE", spec.brandName);
+}
+
+function renderFieldPhoto(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: FieldPhotoCardSpec,
+  photoAsset: LoadedImageAsset | null,
+): void {
+  const frameX = 52;
+  const frameY = 92;
+  const frameW = width - 104;
+  const frameH = 588;
+
+  ctx.save();
+  drawRoundedRect(ctx, frameX, frameY, frameW, frameH, 18);
+  ctx.clip();
+  ctx.fillStyle = PALETTE.photoStage;
+  ctx.fillRect(frameX, frameY, frameW, frameH);
+
+  if (photoAsset) {
+    drawImageCover(ctx, photoAsset, frameX, frameY, frameW, frameH);
+  } else {
+    // Clean editorial fallback when external photo lacks CORS headers
+    ctx.fillStyle = "#1B1E16";
+    ctx.fillRect(frameX, frameY, frameW, frameH);
+    ctx.font = `600 15px ${MONO_FONT}`;
+    ctx.fillStyle = "rgba(242, 243, 238, 0.72)";
+    ctx.textBaseline = "middle";
+    const label = "FIELD ACTIVATION PROOF";
+    const lw = ctx.measureText(label).width;
+    ctx.fillText(label, frameX + (frameW - lw) / 2, frameY + frameH / 2 - 14);
+    ctx.font = `700 28px ${DISPLAY_FONT}`;
+    ctx.fillStyle = "#F2F3EE";
+    const titleLine = wrapCanvasLines(ctx, spec.title, frameW - 120, 1)[0] || spec.title;
+    const tw = ctx.measureText(titleLine).width;
+    ctx.fillText(titleLine, frameX + (frameW - tw) / 2, frameY + frameH / 2 + 22);
+  }
+  ctx.restore();
+
+  // Crisp hairline border around photo frame
+  drawRoundedRect(ctx, frameX, frameY, frameW, frameH, 18);
+  ctx.strokeStyle = PALETTE.borderStrong;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  if (spec.badge) {
+    ctx.font = `600 13px ${MONO_FONT}`;
+    const bw = Math.ceil(ctx.measureText(spec.badge.toUpperCase()).width + 24);
+    fillRoundedRect(ctx, frameX + 20, frameY + 20, bw, 30, 999, "rgba(20, 22, 15, 0.82)");
+    ctx.fillStyle = "#F6F6F2";
+    ctx.textBaseline = "middle";
+    ctx.fillText(spec.badge.toUpperCase(), frameX + 32, frameY + 35);
+  }
+
+  // Editorial caption bar below frame
+  ctx.font = `700 28px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  drawWrappedText(ctx, spec.title, 52, 702, width - 104, 34, 1);
+
+  const subline = [spec.subtitle, spec.caption].filter(Boolean).join(" · ");
+  if (subline) {
+    ctx.font = `400 16px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    drawWrappedText(ctx, subline, 52, 744, width - 104, 22, 2);
+  }
+
+  drawFooter(ctx, width, height, "VERIFIED FIELD PROOF", spec.brandName);
+}
+
+function defaultCreateCanvas(width: number, height: number): HTMLCanvasElement {
+  if (typeof document === "undefined") {
+    throw new Error("Canvas rendering requires a browser document");
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+function eyebrowFor(spec: BrandedCardSpec): string {
+  switch (spec.kind) {
+    case "kpi-snapshot":
+      return "Program Snapshot";
+    case "weekly-summary":
+      return "Weekly Brief";
+    case "store-profile":
+      return "Store Profile";
+    case "field-photo":
+      return "Field Proof";
+  }
+}
+
+export async function renderBrandedCardCanvas(
+  spec: BrandedCardSpec,
+  options: RenderBrandedCardOptions = {},
+): Promise<HTMLCanvasElement> {
+  const dpr = options.dpr ?? 2;
+  const allowExternal = options.allowExternalImages ?? true;
+  const createCanvas = options.createCanvas ?? defaultCreateCanvas;
+  const loadImage = options.loadImage ?? loadCorsSafeImage;
+  const waitForFonts = options.waitForFonts ?? defaultWaitForFonts;
+
+  const { width, height } = cardDimensionsFor(spec);
+  const canvas = createCanvas(width * dpr, height * dpr);
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("2D canvas context unavailable");
+  }
+
+  await waitForFonts();
+
+  const logoUrls = allowExternal ? collectBrandLogoUrls(spec) : [];
+  const [brandAsset, sparkAsset, photoAsset] = await Promise.all([
+    allowExternal ? resolveFirstImage(logoUrls, loadImage) : Promise.resolve(null),
+    loadImage(SPARK_LOGO_PATH, 2500),
+    spec.kind === "field-photo" && allowExternal
+      ? resolveFirstImage([spec.photoUrl, spec.fallbackPhotoUrl], loadImage)
+      : Promise.resolve(null),
+  ]);
+
+  try {
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    drawCardFrameAndHeader(
+      ctx,
+      width,
+      height,
+      spec,
+      eyebrowFor(spec),
+      brandAsset,
+      sparkAsset,
+    );
+
+    if (spec.kind === "kpi-snapshot") {
+      renderKpiSnapshot(ctx, width, height, spec);
+    } else if (spec.kind === "weekly-summary") {
+      renderWeeklySummary(ctx, width, height, spec);
+    } else if (spec.kind === "store-profile") {
+      renderStoreProfile(ctx, width, height, spec);
+    } else {
+      renderFieldPhoto(ctx, width, height, spec, photoAsset);
+    }
+
+    ctx.restore();
+  } finally {
+    brandAsset?.cleanup?.();
+    sparkAsset?.cleanup?.();
+    photoAsset?.cleanup?.();
+  }
+
+  return canvas;
+}
+
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    try {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error("Canvas PNG encoding returned null"));
+        }
+      }, "image/png");
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+function isTaintedCanvasError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const name = (err as { name?: unknown }).name;
+  const msg = String((err as { message?: unknown }).message ?? "").toLowerCase();
+  return name === "SecurityError" || msg.includes("tainted") || msg.includes("security");
+}
+
+export async function renderBrandedCardPng(
+  spec: BrandedCardSpec,
+  options: RenderBrandedCardOptions = {},
+): Promise<Blob> {
+  const canvas = await renderBrandedCardCanvas(spec, options);
+  try {
+    return await canvasToPngBlob(canvas);
+  } catch (err) {
+    if (options.allowExternalImages !== false && isTaintedCanvasError(err)) {
+      const cleanCanvas = await renderBrandedCardCanvas(spec, {
+        ...options,
+        allowExternalImages: false,
+      });
+      return await canvasToPngBlob(cleanCanvas);
+    }
+    throw err;
+  }
+}
+
+export function defaultDownloadPngBlob(blob: Blob, filename: string): void {
+  if (typeof document === "undefined" || typeof URL === "undefined") {
+    throw new Error("Download requires browser document and URL");
+  }
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  link.style.display = "none";
+  document.body?.appendChild(link);
+  link.click();
+  document.body?.removeChild(link);
+  globalThis.setTimeout(() => {
+    try {
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      /* ignore */
+    }
+  }, 1500);
+}
+
+/**
+ * Copies a crisp 2× retina PNG of `spec` to the clipboard using a synchronous
+ * `new ClipboardItem({ "image/png": pngPromise })` (preserving Safari user
+ * activation), falling back cleanly to downloading `<slug>-spark-card.png`.
+ */
+export async function copyOrDownloadBrandedCard(
+  spec: BrandedCardSpec,
+  deps: CopyBrandedCardDeps = {},
+): Promise<BrandedCardCopyResult> {
+  const filename = buildCardFilename(spec);
+  const renderPng = deps.renderPng ?? ((s) => renderBrandedCardPng(s));
+
+  // Start rendering synchronously inside the click tick BEFORE any `await`
+  // so macOS/iOS Safari preserves transient user activation.
+  const pngPromise = renderPng(spec);
+
+  const clipboardWrite =
+    deps.clipboardWrite ??
+    (typeof navigator !== "undefined" && typeof navigator.clipboard?.write === "function"
+      ? (items: ClipboardItem[]) => navigator.clipboard.write(items)
+      : null);
+
+  const createClipboardItem =
+    deps.createClipboardItem ??
+    (typeof ClipboardItem !== "undefined"
+      ? (items: Record<string, Blob | PromiseLike<Blob>>) => new ClipboardItem(items)
+      : null);
+
+  const downloadBlob = deps.downloadBlob ?? defaultDownloadPngBlob;
+
+  if (clipboardWrite && createClipboardItem) {
+    try {
+      const item = createClipboardItem({ "image/png": pngPromise });
+      await clipboardWrite([item]);
+      return { outcome: "copied", filename };
+    } catch {
+      // Clipboard blocked or unsupported in this context — fall through to PNG download.
+    }
+  }
+
+  const blob = await pngPromise;
+  downloadBlob(blob, filename);
+  return { outcome: "downloaded", filename };
+}

@@ -6,6 +6,7 @@ import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { LikeBurst } from "@/motion/LikeBurst";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
@@ -220,6 +221,20 @@ const Grid: React.FC<{
                     <Maximize2 size={13} strokeWidth={2} />
                   </span>
                 </button>
+                <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 absolute top-2 right-2 z-10 transition-opacity">
+                  <CopyBrandedCardButton
+                    variant="overlay"
+                    card={{
+                      kind: "field-photo",
+                      photoUrl: p.url,
+                      fallbackPhotoUrl: directThumbUrl(p.url, 800),
+                      title: photoCaption(p) || p.category || "Field activation",
+                      subtitle: p.category || null,
+                      caption: p.caption || null,
+                      badge: p.isPick ? "Best photo" : null,
+                    }}
+                  />
+                </div>
                 <LikeBurst
                   active={on}
                   className="absolute top-2 left-2 z-10 rounded-lg"

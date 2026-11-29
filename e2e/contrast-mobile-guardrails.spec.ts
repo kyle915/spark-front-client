@@ -176,11 +176,19 @@ async function openSparkRoute(
             if (!create) return "missing-create";
             const cs = getComputedStyle(create);
             const opacity = Number.parseFloat(cs.opacity);
-            return `${lime}|${opacity}|${cs.color}|${cs.backgroundColor}`;
+            const askBtn = document.querySelector<HTMLElement>(
+              'button[aria-label="Open Ask Spark (⌘J)"]',
+            );
+            const askStyle = askBtn ? getComputedStyle(askBtn) : null;
+            const askReady =
+              !askStyle ||
+              askStyle.display === "none" ||
+              Number.parseFloat(askStyle.opacity) >= 0.999;
+            return `${lime}|${opacity}|${cs.color}|${cs.backgroundColor}|${askReady}`;
           }),
         { timeout: 8_000 },
       )
-      .toMatch(/#14160f\|1\|rgb\(255,\s*255,\s*255\)\|rgb\(20,\s*22,\s*15\)/);
+      .toMatch(/#14160f\|1\|rgb\(255,\s*255,\s*255\)\|rgb\(20,\s*22,\s*15\)\|true/);
   } else {
     await page.waitForTimeout(150);
   }

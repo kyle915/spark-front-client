@@ -16,6 +16,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import ChartBlock from "@/components/charts/ChartBlock";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import useSparkRole from "@/hooks/useSparkRole";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAuthStore } from "@/store/authStore";
@@ -357,6 +358,46 @@ export const StoreProfileContent: React.FC<{
         <Sparkles size={13} strokeWidth={1.85} />
         Ask Spark
       </button>
+
+      <CopyBrandedCardButton
+        card={{
+          kind: "store-profile",
+          storeName: store.name || "Store",
+          location: where || null,
+          latestDemo: totals.lastVisit ? dayLabel(totals.lastVisit) : null,
+          summary: store.summary ?? null,
+          metrics: [
+            {
+              label: "Visits",
+              value: count(totals.visits),
+              note: totals.upcoming ? `${count(totals.upcoming)} upcoming` : null,
+            },
+            {
+              label: "Consumers sampled",
+              value: count(totals.consumers),
+              note:
+                totals.averageConsumers != null
+                  ? `${count(totals.averageConsumers)} per recap`
+                  : null,
+            },
+            {
+              label: "Units sold",
+              value: count(totals.unitsSold),
+              note:
+                totals.averageUnitsSold != null
+                  ? `${count(totals.averageUnitsSold)} per recap`
+                  : null,
+            },
+            {
+              label: "Conversion",
+              value: percent(totals.conversion),
+              note: `${count(totals.approvedRecaps)} approved ${
+                totals.approvedRecaps === 1 ? "recap" : "recaps"
+              }`,
+            },
+          ],
+        }}
+      />
     </div>
   );
 

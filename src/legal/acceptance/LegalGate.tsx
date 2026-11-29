@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 import { useAuthStore } from "@/store/authStore";
 import { useThemeMode } from "@/hooks/useThemeMode";
 import { holdAppearance } from "@/theme/appearance";
@@ -73,9 +73,12 @@ export function LegalGate({ children }: { children: ReactNode }) {
   // Verify once per session token instead of re-blocking & double-fetching
   // when `user.id` hydrates from `fetchMe()`.
   useEffect(() => {
-    const tokenKey = token ?? "__anon__";
-    if (checkedTokenRef.current === tokenKey) return;
-    checkedTokenRef.current = tokenKey;
+    if (!token) {
+      checkedTokenRef.current = null;
+      return;
+    }
+    if (checkedTokenRef.current === token) return;
+    checkedTokenRef.current = token;
 
     const currentUid = useAuthStore.getState().user?.id ?? null;
     if (useLegalGateStore.getState().required || !hasCachedLegalAcceptance(currentUid)) {
@@ -130,9 +133,10 @@ export function LegalGate({ children }: { children: ReactNode }) {
     clearCachedLegalAcceptance();
     clearFlag();
     logout();
-    navigate("/login");
+    navigate("/login", { replace: true });
   }, [clearFlag, logout, navigate]);
 
+  if (!token) return <Navigate to="/login" replace />;
   if (phase === "checking") return <AppShellSkeleton />;
   if (phase === "gate" && status) {
     return (

@@ -11,7 +11,13 @@ function readStoredToken(): string | null {
     return null;
   }
   try {
-    return localStorage.getItem("@token");
+    const raw = localStorage.getItem("@token");
+    if (!raw) return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === "null" || trimmed === "undefined") {
+      return null;
+    }
+    return trimmed;
   } catch {
     return null;
   }
@@ -26,7 +32,7 @@ const PrivateRoute = ({ component }: PrivateRouteProps) => {
   if (isAuth) {
     return component;
   }
-  return <Navigate to="/login" state={{ from: location }} />;
+  return <Navigate to="/login" state={{ from: location }} replace />;
 };
 
 export default PrivateRoute;

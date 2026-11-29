@@ -52,146 +52,6 @@
   --noise: 0;
 }
 
-/* @plugin "daisyui/theme" {
-  name: "fantajia";
-  default: true;
-  prefersdark: true;
-  color-scheme: "light";
-  --color-base-100: oklch(98% 0 0);
-  --color-base-200: oklch(96% 0.001 286.375);
-  --color-base-300: oklch(92.0% 0.000 286.3);
-  --color-base-content: oklch(27% 0.006 286.033);
-  --color-primary: oklch(80% 0.114 19.571);
-  --color-primary-content: oklch(27% 0.006 286.033);
-  --color-secondary: oklch(78% 0.115 274.713);
-  --color-secondary-content: oklch(0% 0 0);
-  --color-accent: oklch(70% 0.183 293.541);
-  --color-accent-content: oklch(27% 0.006 286.033);
-  --color-neutral: oklch(78% 0.115 274.713);
-  --color-neutral-content: oklch(100% 0 0);
-  --color-info: oklch(73.0% 0.196 266.3);
-  --color-info-content: oklch(27% 0.006 286.033);
-  --color-success: oklch(88.0% 0.106 124.3);
-  --color-success-content: oklch(27% 0.006 286.033);
-  --color-warning: #E86431;
-  --color-warning-content: oklch(27% 0.006 286.033);
-  --color-error: #DC142C;
-  --color-error-content: oklch(98% 0.001 106.423);
-  --radius-selector: 0rem;
-  --radius-field: 1rem;
-  --radius-box: 1rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 0;
-  --noise: 0;
-}
-
-@plugin "daisyui/theme" {
-  name: "bijinesu";
-  default: false;
-  prefersdark: false;
-  color-scheme: "dark";
-  --color-base-100: oklch(16.0% 0.040 264.7);
-  --color-base-200: oklch(0% 0 0);
-  --color-base-300: oklch(21.4% 0.028 261.7);
-  --color-base-content: #EEEEEE;
-  --color-primary: #12439B;
-  --color-primary-content: oklch(88.34% 0.019 251.473);
-  --color-secondary: oklch(64.092% 0.027 229.389);
-  --color-secondary-content: oklch(12.818% 0.005 229.389);
-  --color-accent: #9442E6;
-  --color-accent-content: oklch(13.454% 0.033 35.791);
-  --color-neutral: oklch(27.441% 0.013 253.041);
-  --color-neutral-content: #EEEEEE;
-  --color-info: oklch(62.616% 0.143 240.033);
-  --color-info-content: oklch(12.523% 0.028 240.033);
-  --color-success: #C0E430;
-  --color-success-content: oklch(14.045% 0.018 156.596);
-  --color-warning: #E86431;
-  --color-warning-content: oklch(15.496% 0.023 81.519);
-  --color-error: #DC142C;
-  --color-error-content: oklch(90.322% 0.029 29.674);
-  --radius-selector: 0rem;
-  --radius-field: 1rem;
-  --radius-box: 1rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 1;
-  --noise: 0;
-} */
-
-/* Liquid death */
-@plugin "daisyui/theme" {
-  name: "bijinesu";
-  default: false;
-  prefersdark: false;
-  color-scheme: "dark";
-  --color-base-100: oklch(14% 0 0);
-  --color-base-200: oklch(20% 0 0);
-  --color-base-300: oklch(26% 0 0);
-  --color-base-content: oklch(97% 0 0);
-  --color-primary: oklch(88.7% 0.182 95.352);
-  --color-primary-content: oklch(24.3% 0.049 266.472);
-  --color-secondary: oklch(100% 0 0);
-  --color-secondary-content: oklch(76.7% 0.14 91.177);
-  --color-accent: hsl(358, 96%, 42%);
-  --color-accent-content: hsl(358, 93%, 94%);
-  --color-neutral: oklch(24.3% 0.049 266.472);
-  --color-neutral-content: oklch(76.7% 0.14 91.177);
-  --color-info: hsl(246, 60%, 42%);
-  --color-info-content: hsl(247, 61%, 80%);
-  --color-success: oklch(59% 0.145 163.225);
-  --color-success-content: oklch(97% 0.021 166.113);
-  --color-warning: hsl(35, 96%, 50%);
-  --color-warning-content: hsl(36, 96%, 20%);
-  --color-error: oklch(41.2% 0.154 9.509);
-  --color-error-content: hsl(358, 100%, 80%);
-  --radius-selector: 0.25rem;
-  --radius-field: 1rem;
-  --radius-box: 1rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 1;
-  --noise: 0;
-}
-@plugin "daisyui/theme" {
-  name: "fantajia";
-  default: false;
-  prefersdark: false;
-  color-scheme: "light";
-  --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(98% 0 0);
-  --color-base-300: oklch(95% 0 0);
-  --color-base-content: oklch(21% 0.006 285.885);
-  --color-primary: oklch(76.7% 0.14 91.177);
-  --color-primary-content: hsl(45, 65%, 90%);
-  --color-secondary: oklch(14% 0 0);
-  --color-secondary-content: oklch(88.7% 0.182 95.352);
-  --color-accent: hsl(274, 99%, 31%);
-  --color-accent-content: oklch(88.5% 0.075 309.65);
-  --color-neutral: oklch(24.3% 0.049 266.472);
-  --color-neutral-content: hsl(46, 65%, 52%);
-  --color-info: oklch(63.2% 0.202 254.088);
-  --color-info-content: hsl(208, 100%, 10%);
-  --color-success: hsl(109, 64%, 43%);
-  --color-success-content: hsl(109, 65%, 10%);
-  --color-warning: hsl(31, 100%, 47%);
-  --color-warning-content: hsl(31, 100%, 94%);
-  --color-error: hsl(358, 100%, 64%);
-  --color-error-content: oklch(27% 0.105 12.094);
-  --radius-selector: 0.25rem;
-  --radius-field: 1rem;
-  --radius-box: 1rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 1;
-  --noise: 0;
-}
-
 body {
   margin: 0;
   padding: 0;
@@ -426,12 +286,13 @@ code, kbd, samp, pre, .mono-code {
   --spark-elev-1: 0 8px 24px rgba(0, 0, 0, 0.28);
   --spark-elev-2: 0 18px 36px rgba(0, 0, 0, 0.35);
   --spark-elev-3: 0 24px 48px rgba(0, 0, 0, 0.4);
+  --spark-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
   --spark-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --spark-spring-duration: 0.35s;
   --spark-hit: 44px;
   /* Type tokens matching the Spark Login Creative design file. */
-  --font-display: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
-  --font-body: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Space Grotesk', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: 'Space Grotesk', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
   --font-stencil: 'Bungee', 'Impact', sans-serif;
   /* Milestone 2 standalone onboarding & subscription tokens (WCAG AA+ >= 4.5:1; zero neon lime) */
@@ -506,6 +367,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-elev-1: 0 8px 24px rgba(20, 22, 15, 0.08);
   --spark-elev-2: 0 18px 36px rgba(20, 22, 15, 0.1);
   --spark-elev-3: 0 24px 48px rgba(20, 22, 15, 0.12);
+  --spark-card-shadow: 0 1px 2px rgba(20, 22, 15, 0.04), 0 6px 20px -4px rgba(20, 22, 15, 0.05);
   --spark-toast-bg: #14160f;
   /* The toast stays a dark slab in light mode, so its text cannot use the
      page's ink (near-black here): it was dark on dark and read as blank. */
@@ -648,6 +510,7 @@ code, kbd, samp, pre, .mono-code {
   --spark-faint: rgba(255, 255, 255, 0.52);
   --spark-muted: rgba(255, 255, 255, 0.66);
   --spark-hairline: rgba(255, 255, 255, 0.08);
+  --spark-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
   --color-base-100: #141416;
   --color-base-200: #0A0B0D;
   --color-base-300: #1c1c1f;
@@ -785,13 +648,14 @@ textarea::placeholder {
 }
 
 /* === Card === */
-/* Flat by design: one surface, a hairline, no drop shadow. Elevation is
-   reserved for things that float (menus, dialogs, toasts). */
+/* Subtle surface depth: top inner specular highlight in dark mode, warm-tinted
+   ambient elevation in light mode (overridden to flat inside .recap-doc and print). */
 .spark-card {
   background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
   border-radius: var(--spark-radius-card, 14px);
-  transition: border-color 0.2s ease;
+  box-shadow: var(--spark-card-shadow);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
 }
 .spark-card.hov:hover {
@@ -2179,6 +2043,9 @@ body { background: var(--spark-bg); }
   --spark-surface-2: #ffffff;
   --spark-border: #e2e4d8;
   --spark-text: #14160f;
+  --spark-ink-rgb: 20, 22, 15;
+  --spark-accent-rgb: 20, 22, 15;
+  --spark-field-bg: #ffffff;
   --recap-bg: #f6f6f2;
   --recap-surface: #ffffff;
   --recap-text: #14160f;
@@ -2374,6 +2241,12 @@ body { background: var(--spark-bg); }
 .recap-doc .spark-input:focus {
   background: #ffffff;
 }
+.recap-doc .spark-input::placeholder,
+.recap-doc input::placeholder,
+.recap-doc textarea::placeholder {
+  color: var(--recap-muted, #5c6154);
+  opacity: 1;
+}
 
 /* Photo upload status. Dark ops: orange is the only chromatic mark.
    Light recap paper overrides below with a green "Uploaded" chip —
@@ -2508,7 +2381,7 @@ body { background: var(--spark-bg); }
 
   body {
     background: #ffffff !important;
-    color: var(--spark-on-accent) !important;
+    color: #0a0d09 !important;
   }
 
   /* Hide chrome: sidebar, admin headers, anything tagged no-print.
@@ -2550,7 +2423,7 @@ body { background: var(--spark-bg); }
 
   /* All text → near-black for legibility on paper */
   body * {
-    color: var(--spark-on-accent) !important;
+    color: #0a0d09 !important;
     text-shadow: none !important;
   }
 
@@ -2563,7 +2436,7 @@ body { background: var(--spark-bg); }
   .chip {
     background: transparent !important;
     border: 1px solid #6b7280 !important;
-    color: var(--spark-on-accent) !important;
+    color: #0a0d09 !important;
     box-shadow: none !important;
   }
 

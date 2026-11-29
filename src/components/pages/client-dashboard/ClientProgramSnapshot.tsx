@@ -15,6 +15,7 @@ import type { TenantConversionKpisQuery as TenantConversionKpisQueryType } from 
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import type { TenantRequestsRollupQuery as TenantRequestsRollupQueryType } from "@api/queries/__generated__/TenantRequestsRollupQuery.graphql";
 import { conversionFigure } from "@/components/pages/reports/conversionTile";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import {
   formatPercentDelta,
   formatPointDelta,
@@ -330,16 +331,34 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
             </span>
           ) : null}
         </div>
-        <Link
-          to="/reports"
-          className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline transition hover:opacity-90"
-          style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
-          }}
-        >
-          Open program report
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <CopyBrandedCardButton
+            card={{
+              kind: "kpi-snapshot",
+              periodLabel: heading,
+              comparisonLabel: showComparisonSubtitle
+                ? `vs ${priorLabel}${priorRangeDisplay ? ` (${priorRangeDisplay})` : ""}`
+                : null,
+              tiles: tiles.map((t) => ({
+                label: t.label,
+                value: t.value,
+                delta: t.delta ? splitDeltaLabel(t.delta.text).figure : null,
+                direction: t.delta?.direction,
+                sublabel: t.priorFigure ?? t.sub,
+              })),
+            }}
+          />
+          <Link
+            to="/reports"
+            className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline transition hover:opacity-90"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+            }}
+          >
+            Open program report
+          </Link>
+        </div>
       </div>
 
       <dl className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">

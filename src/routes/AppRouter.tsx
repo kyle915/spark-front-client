@@ -26,6 +26,7 @@ import {
   canStartViewTransition,
   hubRootSegment,
   isHubSwitch,
+  swallowViewTransitionAbort,
   type DocumentWithViewTransition,
   type ViewTransitionHandle,
 } from "@/layout/routeViewTransition";
@@ -109,9 +110,14 @@ const HubViewTransitionRoutes = ({ children }: { children: ReactNode }) => {
   const liveLocation = useLocation();
   const [renderedLocation, setRenderedLocation] = useState<Location>(liveLocation);
   const activeVtRef = useRef<ViewTransitionHandle | null>(null);
+  const pendingPathnameRef = useRef<string | null>(null);
+  const latestLocationRef = useRef<Location>(liveLocation);
+  latestLocationRef.current = liveLocation;
 
   const vtEligible =
     renderedLocation.key !== liveLocation.key &&
+    renderedLocation.pathname !== liveLocation.pathname &&
+    liveLocation.pathname !== "/login" &&
     isHubSwitch(renderedLocation.pathname, liveLocation.pathname) &&
     canStartViewTransition();
 
@@ -120,22 +126,44 @@ const HubViewTransitionRoutes = ({ children }: { children: ReactNode }) => {
   useLayoutEffect(() => {
     if (renderedLocation.key === liveLocation.key) return;
     if (!vtEligible) {
+      pendingPathnameRef.current = null;
       setRenderedLocation(liveLocation);
+      return;
+    }
+    if (
+      activeVtRef.current &&
+      pendingPathnameRef.current === liveLocation.pathname
+    ) {
       return;
     }
     const doc = document as unknown as DocumentWithViewTransition;
     activeVtRef.current?.skipTransition?.();
     try {
+      pendingPathnameRef.current = liveLocation.pathname;
       const handle = doc.startViewTransition?.(() => {
         flushSync(() => {
-          setRenderedLocation(liveLocation);
+          setRenderedLocation(latestLocationRef.current);
         });
       });
       activeVtRef.current = handle ?? null;
-      handle?.finished?.catch(() => {
-        /* aborted or superseded transition */
-      });
+      swallowViewTransitionAbort(handle);
+      if (handle?.finished) {
+        void handle.finished
+          .catch(() => {
+            /* aborted or superseded transition */
+          })
+          .finally(() => {
+            if (activeVtRef.current === handle) {
+              activeVtRef.current = null;
+              pendingPathnameRef.current = null;
+            }
+          });
+      } else {
+        activeVtRef.current = null;
+        pendingPathnameRef.current = null;
+      }
     } catch {
+      pendingPathnameRef.current = null;
       setRenderedLocation(liveLocation);
     }
   }, [liveLocation, renderedLocation.key, vtEligible]);

@@ -91,14 +91,14 @@ describe("Spark performance upgrades", () => {
     expect(hasCachedLegalAcceptance("UserNode:1")).toBe(false);
   });
 
-  it("rewrites public GCS URLs directly to thumbs/w{w}/{blob}.jpg while preserving HEIC/PDF/private-media safety", () => {
+  it("rewrites public GCS URLs directly to thumbs/w{w}/{blob}.webp while preserving .jpg/API/original fallback and HEIC/PDF/private-media safety", () => {
     const jpg =
       "https://storage.googleapis.com/sparkio-production/recaps/2026/photo-1.jpg";
     expect(directThumbUrl(jpg, 400)).toBe(
-      "https://storage.googleapis.com/sparkio-production/thumbs/w400/recaps/2026/photo-1.jpg.jpg",
+      "https://storage.googleapis.com/sparkio-production/thumbs/w400/recaps/2026/photo-1.jpg.webp",
     );
     expect(directThumbUrl(jpg, 800)).toBe(
-      "https://storage.googleapis.com/sparkio-production/thumbs/w800/recaps/2026/photo-1.jpg.jpg",
+      "https://storage.googleapis.com/sparkio-production/thumbs/w800/recaps/2026/photo-1.jpg.webp",
     );
 
     // Already-thumbed URLs are never double-prefixed.
@@ -119,20 +119,33 @@ describe("Spark performance upgrades", () => {
     expect(isPrivateMediaUrl(priv)).toBe(true);
     expect(directThumbUrl(priv, 400)).toBe(`${priv}?w=400`);
 
-    // Candidate chain starts with direct GCS thumb and ends with full-res original.
+    // Candidate chain starts with WebP thumb, falls back through .jpg -> original.
     const chain = thumbSources(jpg, 400);
     expect(chain[0]).toBe(alreadyThumbed);
+    expect(chain[1]).toBe(
+      "https://storage.googleapis.com/sparkio-production/thumbs/w400/recaps/2026/photo-1.jpg.jpg",
+    );
     expect(chain[chain.length - 1]).toBe(jpg);
 
-    // Progressive error handler steps from direct thumb -> API thumb -> original.
+    // Progressive error handler steps from WebP -> legacy JPG -> (API thumb if distinct) -> original -> done.
     const fakeImg = {
       src: alreadyThumbed,
       dataset: {} as Record<string, string | undefined>,
     } as unknown as HTMLImageElement;
     handleThumbError(fakeImg, jpg, 400);
     expect(fakeImg.dataset.sparkThumbStep).toBe("1");
+    expect(fakeImg.src).toBe(chain[1]);
+    while (fakeImg.dataset.sparkThumbStep !== "done") {
+      const prev = fakeImg.src;
+      handleThumbError(fakeImg, jpg, 400);
+      if (fakeImg.dataset.sparkThumbStep === "done") {
+        expect(prev).toBe(jpg);
+      }
+    }
+    expect(fakeImg.src).toBe(jpg);
+    // Repeated error after terminal step is a strict no-op (no infinite loop).
     handleThumbError(fakeImg, jpg, 400);
-    expect(fakeImg.dataset.sparkThumbStep).toBe("2");
+    expect(fakeImg.dataset.sparkThumbStep).toBe("done");
     expect(fakeImg.src).toBe(jpg);
   });
 

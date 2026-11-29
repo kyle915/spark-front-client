@@ -1172,9 +1172,47 @@ function buildGraphqlData(
   if (queryText.includes("eventDashboard")) {
     return {
       eventDashboard: {
-        kpis: null,
+        globalKpis: {
+          singleCansSold: 0,
+          multiPacksSold: 0,
+          packCansEquivalent: 0,
+          productsSold: 0,
+          byRmm: [],
+        },
+        metrics: {
+          totalEvents: 0,
+          consumersSampled: 0,
+          brandAwareness: 0,
+          purchaseIntent: 0,
+          brandAwarenessBase: 0,
+          purchaseIntentBase: 0,
+          comparisonPeriod: "prior 30d",
+          comparisonValues: {
+            totalEvents: 0,
+            consumersSampled: 0,
+            brandAwareness: 0,
+            purchaseIntent: 0,
+          },
+        },
+        monthlyTrends: {
+          dataPoints: [],
+        },
+        performanceInsights: {
+          knewAboutBrand: 0,
+          knewAboutBrandPercentage: 0,
+          willingToPurchase: 0,
+          willingToPurchasePercentage: 0,
+          bestMonth: null,
+          growthRate: 0,
+        },
+        goalsProgress: [],
         recentEvents: [],
-        timeline: [],
+      },
+      eventDashboardFilterOptions: {
+        distributors: [],
+        rmms: [],
+        quarters: [],
+        tenants: [],
       },
     };
   }
@@ -1354,6 +1392,7 @@ export async function installMockGraphql(
   const state = {
     activeTenantUuid: options.activeTenantUuid ?? TENANT_A.uuid,
   };
+  const persistedQueries = new Map<string, string>();
 
   const handleGraphql = async (route: Route) => {
     const req = route.request();
@@ -1366,6 +1405,12 @@ export async function installMockGraphql(
       query?: string;
       operationName?: string;
       variables?: Record<string, unknown>;
+      extensions?: {
+        persistedQuery?: {
+          version?: number;
+          sha256Hash?: string;
+        };
+      };
     } = {};
     try {
       payload = req.postDataJSON() as typeof payload;
@@ -1373,7 +1418,31 @@ export async function installMockGraphql(
       payload = {};
     }
 
-    const queryText = payload.query ?? "";
+    const hash = payload.extensions?.persistedQuery?.sha256Hash;
+    let queryText = payload.query ?? "";
+    if (queryText && hash) {
+      persistedQueries.set(hash, queryText);
+    } else if (!queryText && hash) {
+      const cached = persistedQueries.get(hash);
+      if (cached) {
+        queryText = cached;
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            errors: [
+              {
+                message: "PersistedQueryNotFound",
+                extensions: { code: "PERSISTED_QUERY_NOT_FOUND" },
+              },
+            ],
+          }),
+        });
+        return;
+      }
+    }
+
     const operationName = extractOperationName(queryText, payload.operationName);
 
     if (

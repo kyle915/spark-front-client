@@ -28,3 +28,19 @@ export function roleGrantsSparkAdminToggle(
     name === "admin"
   );
 }
+
+/**
+ * Guard root/dashboard → /client-dashboard redirects so cold-boot sessions
+ * never redirect while `user` is still null (before `fetchMe()` settles).
+ */
+export function shouldRedirectRootToClientDashboard(
+  user: unknown,
+  role: "admin" | "client",
+  pathname: string,
+): boolean {
+  return Boolean(
+    user &&
+      role === "client" &&
+      (pathname === "/" || pathname === "/dashboard"),
+  );
+}

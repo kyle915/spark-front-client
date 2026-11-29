@@ -1,5 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Navigate } from "react-router";
 import { isGuardrailError } from "@/api/relay/guardrailErrors";
+import { isAuthErrorMessage } from "@/api/relay/environment";
+import { useAuthStore } from "@/store/authStore";
 
 interface Props {
   children: ReactNode;
@@ -33,6 +36,10 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    if (isAuthErrorMessage(error.message)) {
+      useAuthStore.getState().logout();
+      return;
+    }
     // The page no longer black-screens, so the console is the only signal
     // we'd otherwise keep. Log it for debugging.
     console.error("[ErrorBoundary] caught render error:", error, info);
@@ -43,6 +50,10 @@ class ErrorBoundary extends Component<Props, State> {
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
+
+    if (isAuthErrorMessage(error.message)) {
+      return <Navigate to="/login" replace />;
+    }
 
     // Caller-supplied degraded UI (e.g. sidebar nav without counts).
     if (this.props.fallback !== undefined) return this.props.fallback;
