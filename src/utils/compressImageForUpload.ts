@@ -1,4 +1,5 @@
 import { isHeicUpload } from "@/components/pages/checkin/heicUpload";
+import { decodeHeicToJpegBlob } from "@/utils/heicDecode";
 
 /** Admin/recap uploads — keep detail for gallery + PDF. */
 const DEFAULT_MAX_EDGE = 2048;
@@ -21,11 +22,14 @@ export type PrepareImageOptions = {
   minBytes?: number;
 };
 
-async function convertHeicToJpeg(file: File): Promise<File> {
-  const { default: heic2any } = await import("heic2any");
-  const out = await heic2any({ blob: file, toType: "image/jpeg" });
-  const blob = Array.isArray(out) ? out[0] : out;
-  if (!blob) throw new Error("HEIC conversion produced no frames");
+async function convertHeicToJpeg(
+  file: File,
+  opts: Required<PrepareImageOptions>,
+): Promise<File> {
+  const blob = await decodeHeicToJpegBlob(file, {
+    quality: opts.quality,
+    maxEdge: opts.maxEdge,
+  });
   const base = file.name.replace(/\.[^.]+$/, "") || "photo";
   return new File([blob], `${base}.jpg`, { type: "image/jpeg" });
 }
@@ -105,18 +109,17 @@ export async function prepareImageForUpload(
     minBytes: options.minBytes ?? DEFAULT_MIN_BYTES,
   };
 
-  let prepared = file;
   if (isHeicUpload(file)) {
     try {
-      prepared = await convertHeicToJpeg(file);
+      return await convertHeicToJpeg(file, opts);
     } catch {
       return file;
     }
   }
 
   try {
-    return await downscaleImage(prepared, opts);
+    return await downscaleImage(file, opts);
   } catch {
-    return prepared;
+    return file;
   }
 }

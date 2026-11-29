@@ -308,12 +308,55 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === id)?.staffOnly).toBeFalsy();
     }
 
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-11-28am");
-    expect(WHATS_NEW[0]?.id).toBe("2026-11-28am");
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-29op")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-11-28am"),
+    );
 
     expect(clientIds.has("2026-11-28fc")).toBe(false);
     expect(staffIds.has("2026-11-28fc")).toBe(true);
     expect(WHATS_NEW.find((e) => e.id === "2026-11-28fc")?.staffOnly).toBe(true);
+  });
+
+  it("includes November 29 live sprint releases at the top with staffOnly separation and zero dropped R1 mentions", () => {
+    const clientIds = new Set(whatsNewFor(true).map((e) => e.id));
+    const staffIds = new Set(whatsNewFor(false).map((e) => e.id));
+
+    for (const id of [
+      "2026-11-29ce",
+      "2026-11-29bk",
+      "2026-11-29ui",
+    ] as const) {
+      expect(clientIds.has(id)).toBe(true);
+      expect(staffIds.has(id)).toBe(true);
+      expect(WHATS_NEW.find((e) => e.id === id)?.staffOnly).toBeFalsy();
+    }
+
+    expect(clientIds.has("2026-11-29op")).toBe(false);
+    expect(staffIds.has("2026-11-29op")).toBe(true);
+    expect(WHATS_NEW.find((e) => e.id === "2026-11-29op")?.staffOnly).toBe(true);
+
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-11-29ce");
+    expect(WHATS_NEW[0]?.id).toBe("2026-11-29ce");
+
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-29ce")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-11-29bk"),
+    );
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-29bk")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-11-29ui"),
+    );
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-29ui")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-11-29op"),
+    );
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-29op")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-11-28am"),
+    );
+
+    for (const entry of WHATS_NEW) {
+      const text = `${entry.title}\n${entry.items.join("\n")}`;
+      expect(text).not.toMatch(
+        /double-bezel|SparkLoginCreative|fantajia|bijinesu|og\.svg/i,
+      );
+    }
   });
 
   it("tracks unseen state per audience so staff and client tips stay independent", () => {

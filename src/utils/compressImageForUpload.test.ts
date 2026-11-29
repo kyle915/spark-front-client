@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isHeicUpload } from "@/components/pages/checkin/heicUpload";
 
-const heic2any = vi.fn();
+const decodeHeicToJpegBlob = vi.fn();
 
-vi.mock("heic2any", () => ({
-  default: (...args: unknown[]) => heic2any(...args),
+vi.mock("@/utils/heicDecode", () => ({
+  decodeHeicToJpegBlob: (...args: unknown[]) => decodeHeicToJpegBlob(...args),
 }));
 
 describe("isHeicUpload", () => {
@@ -17,26 +17,26 @@ describe("isHeicUpload", () => {
 
 describe("prepareImageForUpload", () => {
   beforeEach(() => {
-    heic2any.mockReset();
+    decodeHeicToJpegBlob.mockReset();
   });
 
   it("passes PDFs through unchanged", async () => {
     const { prepareImageForUpload } = await import("./compressImageForUpload");
     const pdf = new File(["%PDF"], "receipt.pdf", { type: "application/pdf" });
     await expect(prepareImageForUpload(pdf)).resolves.toBe(pdf);
-    expect(heic2any).not.toHaveBeenCalled();
+    expect(decodeHeicToJpegBlob).not.toHaveBeenCalled();
   });
 
   it("passes small JPEGs through without re-encoding", async () => {
     const { prepareImageForUpload } = await import("./compressImageForUpload");
     const jpeg = new File(["tiny"], "shot.jpg", { type: "image/jpeg" });
     await expect(prepareImageForUpload(jpeg)).resolves.toBe(jpeg);
-    expect(heic2any).not.toHaveBeenCalled();
+    expect(decodeHeicToJpegBlob).not.toHaveBeenCalled();
   });
 
-  it("converts HEIC to JPEG via heic2any before upload", async () => {
+  it("converts HEIC to JPEG via decodeHeicToJpegBlob with default maxEdge and quality", async () => {
     const jpegBlob = new Blob(["jpeg-bytes"], { type: "image/jpeg" });
-    heic2any.mockResolvedValue(jpegBlob);
+    decodeHeicToJpegBlob.mockResolvedValue(jpegBlob);
 
     const { prepareImageForUpload } = await import("./compressImageForUpload");
     const heic = new File(["heic-bytes"], "IMG_1234.HEIC", {
@@ -44,26 +44,35 @@ describe("prepareImageForUpload", () => {
     });
     const out = await prepareImageForUpload(heic);
 
-    expect(heic2any).toHaveBeenCalledTimes(1);
+    expect(decodeHeicToJpegBlob).toHaveBeenCalledWith(heic, {
+      quality: 0.85,
+      maxEdge: 2048,
+    });
     expect(out).not.toBe(heic);
     expect(out.type).toBe("image/jpeg");
     expect(out.name).toBe("IMG_1234.jpg");
   });
 
-  it("uses the first frame when heic2any returns an array", async () => {
-    const frame = new Blob(["frame0"], { type: "image/jpeg" });
-    heic2any.mockResolvedValue([frame, new Blob(["frame1"], { type: "image/jpeg" })]);
+  it("forwards FIELD_PHOTO_PREP maxEdge and quality to decodeHeicToJpegBlob", async () => {
+    const jpegBlob = new Blob(["field-jpeg"], { type: "image/jpeg" });
+    decodeHeicToJpegBlob.mockResolvedValue(jpegBlob);
 
-    const { prepareImageForUpload } = await import("./compressImageForUpload");
-    const heic = new File(["heic"], "burst.heif", { type: "image/heif" });
-    const out = await prepareImageForUpload(heic);
+    const { FIELD_PHOTO_PREP, prepareImageForUpload } = await import(
+      "./compressImageForUpload"
+    );
+    const heic = new File(["heic"], "field.heif", { type: "image/heif" });
+    const out = await prepareImageForUpload(heic, FIELD_PHOTO_PREP);
 
+    expect(decodeHeicToJpegBlob).toHaveBeenCalledWith(heic, {
+      quality: FIELD_PHOTO_PREP.quality,
+      maxEdge: FIELD_PHOTO_PREP.maxEdge,
+    });
     expect(out.type).toBe("image/jpeg");
-    expect(out.name).toBe("burst.jpg");
+    expect(out.name).toBe("field.jpg");
   });
 
-  it("falls back to the original HEIC when conversion fails", async () => {
-    heic2any.mockRejectedValue(new Error("wasm boom"));
+  it("falls back to the original HEIC when conversion fails or times out", async () => {
+    decodeHeicToJpegBlob.mockRejectedValue(new Error("HEIC conversion timed out"));
 
     const { prepareImageForUpload } = await import("./compressImageForUpload");
     const heic = new File(["heic"], "fail.heic", { type: "image/heic" });

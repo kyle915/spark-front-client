@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { decodeHeicToJpegBlob } from "@/utils/heicDecode";
 
 /**
  * Best-effort in-browser HEIC → JPEG converter. Renders as an <img>
@@ -6,8 +7,8 @@ import { useEffect, useState } from "react";
  * `<a target="_blank">` opens the original on click).
  *
  * Conversion is intentionally lazy — we only fetch + transcode when the
- * tile actually mounts. heic2any pulls libheif WASM (~700KB) so we want
- * users who never open the recaps view to skip the download.
+ * tile actually mounts. libheif-js WASM is ~1.5MB so we want users who
+ * never open the recaps view to skip the download.
  */
 export const HeicImage: React.FC<{
   url: string;
@@ -27,11 +28,7 @@ export const HeicImage: React.FC<{
         const res = await fetch(url, { mode: "cors", credentials: "omit" });
         if (!res.ok) throw new Error(`fetch ${res.status}`);
         const blob = await res.blob();
-        const { default: heic2any } = await import("heic2any");
-        const out = (await heic2any({
-          blob,
-          toType: "image/jpeg",
-        })) as Blob;
+        const out = await decodeHeicToJpegBlob(blob, { quality: 0.92 });
         if (cancelled) return;
         revokeUrl = URL.createObjectURL(out);
         setSrc(revokeUrl);

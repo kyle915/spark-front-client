@@ -1,7 +1,7 @@
 /**
  * iPhone camera-roll photos often arrive as HEIC/HEIF. Safari cannot
  * decode those in `new Image()` + canvas, so upload prep converts via
- * heic2any (WASM) to JPEG first, then downscales — see
+ * libheif-js (WASM) to JPEG first, then downscales — see
  * prepareImageForUpload.
  *
  * Android Chrome is worse: MimeTypeMap misses `.heic` on a lot of phones

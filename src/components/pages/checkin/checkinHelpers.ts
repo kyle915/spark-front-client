@@ -72,7 +72,7 @@ export async function fileIsReadable(file: File): Promise<boolean> {
 }
 
 /**
- * Parallel heic2any WASM OOMs iPhone Safari when a BA picks a big Camera Roll
+ * Parallel libheif-js WASM OOMs iPhone Safari when a BA picks a big Camera Roll
  * batch. JPEG/PNG downscale can still run concurrent with PUTs; HEIC decode
  * waits its turn.
  */

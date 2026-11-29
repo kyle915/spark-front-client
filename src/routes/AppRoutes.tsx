@@ -32,7 +32,7 @@ import { Palette, PencilIcon, TagIcon, Archive } from "lucide-react";
 // Bundle math: entry ~557KB (~170KB gzip) + vendor-react ~194KB (~61KB
 // gzip) + icons at first paint; ~20–300KB per visited route after.
 //
-// Heavy libraries (xlsx, papaparse, heic2any, maps, etc.) ride
+// Heavy libraries (xlsx, papaparse, libheif-js, maps, etc.) ride
 // inside their owning lazy chunk, so users who never open Bulk Upload
 // or a recap with HEIC photos never download them.
 

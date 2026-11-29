@@ -14,6 +14,50 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-11-29ce",
+    date: "November 29, 2026",
+    title: "Program Pacing, Happening Today Live View, My Territory & Streamlined Client Home",
+    items: [
+      "Track your active program commitment right on Home with the new Program Pacing Bar — see completed, scheduled, and remaining demos at a glance, spot 85%+ milestone progress, and click Book remaining to open Account Map pre-loaded with recommended doors.",
+      "On active event days, a live Happening Today banner on Home shows how many demos are on the floor or starting soon across states — click it to inspect a live store map, floor status updates, and incoming field photos.",
+      "Regional managers can pin states and key retail chains under My Territory in the top bar and toggle between My Territory and All National in one click across Home, Approvals, Schedule, Photos, and Account Map.",
+      "A persistent + Request Demos button stays pinned at the top of the client sidebar, while unused multi-agency tools stay tucked away and Dashboard tabs streamline around Overview and Performance.",
+    ],
+  },
+  {
+    id: "2026-11-29bk",
+    date: "November 29, 2026",
+    title: "Brand Kit Hub, Flavor SKU Scorecard & One-Click Co-Branded Cards",
+    items: [
+      "Open Brand Kit from the sidebar to review your live active SKUs, target MSRP, field talking points, shopper FAQs, and ambassador prep guides in one hub — and click Propose update to submit pricing or messaging updates for review.",
+      "Compare flavors and SKUs side by side on SKU Scorecard under Reports & ROI, including units per demo, conversion rate, first-time buyers, top retailers, grouped shopper taste and price feedback, and CSV export.",
+      "Click Copy card on your Program Snapshot, Weekly Summary, Store Profiles, or standout field photos to copy a crisp co-branded PNG card straight to your clipboard (or save it as a PNG) for Slack, Keynote, and buyer decks.",
+    ],
+  },
+  {
+    id: "2026-11-29ui",
+    date: "November 29, 2026",
+    title: "Interactive Chart Scrubbing, Google Maps, Faster ⌘K Actions & Refined Card Surfaces",
+    items: [
+      "Hover or scrub across weekly trend charts to preview each week's exact totals and period-over-period change right in the headline readout, snapping back smoothly when your pointer leaves.",
+      "Today and store location maps now run on Google Maps for consistent zooming, pin inspection, and cleaner map performance across devices.",
+      "Command Palette (⌘K / Ctrl K) adds instant action verbs to jump to pending approvals, export request CSVs, ask Spark a typed question, copy public request links, or switch brands and open a target page in one step.",
+      "Leaner data requests, faster edge-cached WebP photo thumbnails, subtle machined depth across cards in light and dark mode, and cleaner sign-out redirects keep every session fast and reliable.",
+    ],
+  },
+  {
+    id: "2026-11-29op",
+    date: "November 29, 2026",
+    title: "Master Tracker Keyboard Nav & Quick-Edit, Brand Kit Sign-Off, Security & Infra Hardening",
+    staffOnly: true,
+    items: [
+      "On Master Tracker, press j / k (or Arrow keys) to focus rows, Space or Enter to open Quick Peek, and x to select rows — or open the inline quick-edit popover to update date, time window, and status with instant feedback.",
+      "On Brand Kit, Ignite admins see a Pending Ignite review queue with side-by-side proposal diffs and one-click Approve & publish or Decline controls that update the live Store Prep Kit.",
+      "Security hardening across spark-api and Firebase Hosting adds GraphQL schema guardrails across all four schemas, per-IP rate limiting (with a high-burst tier for BA walk-up photo uploads), 15MB upload caps with direct GCS PDF support, strict CSP and Permissions-Policy headers (preserving camera, microphone, and GPS for check-in), and MultiFernet token encryption rotation.",
+      "Infrastructure & performance updates ship Automatic Persisted Queries across client and server, WebP thumbnail generation with edge CDN caching, multi-stage Docker builds, scoped immutable asset caching, and automated Cloud Scheduler syncing for internal cron jobs.",
+    ],
+  },
+  {
     id: "2026-11-28am",
     date: "November 28, 2026",
     title: "Account Map Co-Pilot: Storefront Previews, Route Optimization & Unpitched Doors",

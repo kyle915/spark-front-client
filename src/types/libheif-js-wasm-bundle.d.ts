@@ -10,11 +10,13 @@ declare module "libheif-js/wasm-bundle" {
   }
 
   export interface HeifDecoder {
+    decoder?: number | null;
     decode(data: Uint8Array | ArrayBuffer): HeifDecodedImage[];
   }
 
   export interface LibHeifModule {
     HeifDecoder: new () => HeifDecoder;
+    heif_context_free?(ctx: number): void;
   }
 
   const libheif: LibHeifModule;

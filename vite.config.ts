@@ -161,8 +161,8 @@ export default defineConfig({
           if (id.includes("/@heroicons/") || id.includes("/lucide-react/")) {
             return "vendor-icons";
           }
-          // heic2any + jszip are loaded via dynamic import in
-          // HeicImage / SparkRecapView — let Rollup handle them.
+          // libheif-js + jszip are loaded via dynamic import in
+          // heicDecode / SparkRecapView — let Rollup handle them.
           return undefined;
         },
       },
