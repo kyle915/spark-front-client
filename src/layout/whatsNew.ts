@@ -14,12 +14,13 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "2026-11-29es",
+    id: "2026-11-29ws",
     date: "November 29, 2026",
-    title: "Press Escape Anywhere, Full Recap Dates & One-Click Store Profiles on Account Map",
+    title: "Press Escape Anywhere, Full Recap Dates, Auto-Refreshing Weekly Summaries & Account Map Store Profiles",
     items: [
       "Press Esc anywhere to close the top-most menu, filter panel, picker, drawer, or modal step by step — even when your cursor is inside a search or filter box — without losing edits while saving, and click outside menus or date pickers to dismiss them cleanly.",
       "Recap cards now show the full event date alongside store, retailer, and state details without clipping long store names, and display dates on the exact local calendar day.",
+      "Weekly summaries now catch up automatically when a finished week's first recaps are approved after Monday morning, and refresh automatically as additional recaps for that week are approved — while locking any summary your team manually edited or emailed.",
       "Every pin on Account Map opens its Store Profile drawer and dedicated store page directly — even stores added without prior request rows — while pins needing coordinates repair and refresh automatically.",
     ],
   },
