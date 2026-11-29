@@ -23,6 +23,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { WorkspaceWebhooksQuery } from "@/api/queries/SavedViewsWebhooksQueries";
 import {
   CreateWebhookEndpointMutation,
@@ -73,6 +74,11 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [expandedUuid, setExpandedUuid] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEscapeClose(formOpen, () => setFormOpen(false), {
+    priority: LAYER_PRIORITY.FILTER,
+    saving: creating,
+  });
 
   if (!ws) return null;
 

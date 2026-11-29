@@ -2,6 +2,7 @@ import { Component, Suspense, useState, type ReactNode } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link } from "react-router";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { TenantKpiExplanationQuery } from "@/api/queries/TenantKpiExplanationQuery";
 import type { TenantKpiExplanationQuery as ExplanationQueryType } from "@api/queries/__generated__/TenantKpiExplanationQuery.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -173,6 +174,7 @@ export const KpiExplainTrigger: React.FC<{
   children: ReactNode;
 }> = ({ tenantId, metric, year, label, className, children }) => {
   const [open, setOpen] = useState(false);
+  useEscapeClose(open, () => setOpen(false), { priority: LAYER_PRIORITY.MENU });
   if (!metric) return <div className={className}>{children}</div>;
   return (
     <Popover open={open} onOpenChange={setOpen}>

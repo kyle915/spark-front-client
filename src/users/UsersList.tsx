@@ -370,11 +370,13 @@ const UsersList = () => {
   const password1Value = watchPassword("password1");
 
   const closeModal = () => {
+    if (isSaving || isUploading) return;
     setIsModalOpen(false);
     setEditingUser(null);
   };
 
   const closePasswordModal = () => {
+    if (isChangingPassword) return;
     setIsPasswordModalOpen(false);
     setPasswordUser(null);
   };
@@ -585,7 +587,12 @@ const UsersList = () => {
       </div>
 
       {isModalOpen && editingUser ? (
-        <SparkOverlay onClose={closeModal} size="lg" label="Edit User">
+        <SparkOverlay
+          onClose={closeModal}
+          saving={isSaving || isUploading}
+          size="lg"
+          label="Edit User"
+        >
           <div>
             <h3 className="font-bold text-lg mb-2">Edit User</h3>
             <p className="text-sm text-base-content/70 mb-4">
@@ -703,7 +710,12 @@ const UsersList = () => {
       ) : null}
 
       {isPasswordModalOpen && passwordUser ? (
-        <SparkOverlay onClose={closePasswordModal} size="md" label="Change Password">
+        <SparkOverlay
+          onClose={closePasswordModal}
+          saving={isChangingPassword}
+          size="md"
+          label="Change Password"
+        >
           <div>
             <h3 className="font-bold text-lg mb-2">Change Password</h3>
             <p className="text-sm text-base-content/70 mb-4">

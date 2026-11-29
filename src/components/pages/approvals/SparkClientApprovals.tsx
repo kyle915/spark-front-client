@@ -7,6 +7,9 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router";
+import { Calendar } from "lucide-react";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { formatEventDate } from "@/utils/eventLabel";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { commitLocalUpdate, commitMutation } from "relay-runtime";
 import environment from "@/api/relay/environment";
@@ -146,18 +149,8 @@ type PendingRecap = {
   numbers: ApprovalNumbers;
 };
 
-const fmtDate = (raw: string | null | undefined): string => {
-  if (!raw) return "—";
-  try {
-    return new Date(raw).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return raw;
-  }
-};
+const fmtDate = (raw: string | null | undefined): string =>
+  formatEventDate(raw) || "—";
 
 const toMs = (raw: string | null | undefined): number => {
   if (!raw) return 0;
@@ -196,6 +189,10 @@ const ApprovalRow: React.FC<{
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = legacyInFlight || customInFlight;
+  useEscapeClose(confirming, () => setConfirming(false), {
+    priority: LAYER_PRIORITY.MENU,
+    saving: inFlight,
+  });
   const hasPhotos = Boolean(row.heroImage) || row.fileCount > 0;
   const numberParts = approvalNumberParts(row.numbers);
 
@@ -268,7 +265,7 @@ const ApprovalRow: React.FC<{
           {row.fileCount > 0 ? `${row.fileCount} PHOTOS` : "NO PHOTOS"}
         </div>
       )}
-      <div className="min-w-0">
+      <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-semibold truncate">{row.name}</span>
           <span className="chip chip-orange">AWAITING SIGN-OFF</span>
@@ -286,7 +283,27 @@ const ApprovalRow: React.FC<{
             </span>
           )}
         </div>
-        <p className="text-[13px] mt-1" style={{ color: "var(--spark-text-meta)" }}>
+        {row.date ? (
+          <div
+            className="mt-1 flex items-center gap-1.5 text-[12px] font-medium shrink-0 whitespace-nowrap tab-num"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            <Calendar
+              size={12}
+              strokeWidth={1.85}
+              className="shrink-0 opacity-75"
+              aria-hidden
+            />
+            <span className="mono text-[10px] uppercase tracking-[0.1em] opacity-75">
+              Event
+            </span>
+            <span aria-hidden className="opacity-50">
+              ·
+            </span>
+            <span className="shrink-0 whitespace-nowrap">{fmtDate(row.date)}</span>
+          </div>
+        ) : null}
+        <p className="text-[13px] mt-1 truncate" style={{ color: "var(--spark-text-meta)" }}>
           {row.venue ? (
             <>
               <button
@@ -317,8 +334,6 @@ const ApprovalRow: React.FC<{
           ) : (
             row.where
           )}
-          <span style={{ opacity: 0.5 }}> · </span>
-          {fmtDate(row.date)}
         </p>
         {numberParts.length > 0 && (
           <p className="text-sm mt-1.5 flex items-center gap-4 flex-wrap">
@@ -700,6 +715,10 @@ const ClientApprovalsMerged: React.FC<{
   const [bulkConfirming, setBulkConfirming] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNote, setBulkNote] = useState<string | null>(null);
+  useEscapeClose(bulkConfirming, () => setBulkConfirming(false), {
+    priority: LAYER_PRIORITY.MENU,
+    saving: bulkBusy,
+  });
   const toggleSelected = useCallback((key: string) => {
     setBulkNote(null);
     setSelected((prev) => {
@@ -998,7 +1017,7 @@ const ClientApprovalsMerged: React.FC<{
             recap={peekRecap}
             open={peekRecap !== null}
             onOpenChange={(next) => {
-              if (!next) setPeekIndex(null);
+              if (!next && !peekApproving) setPeekIndex(null);
             }}
             index={clampedIdx ?? 0}
             total={filteredRows.length}
@@ -1105,6 +1124,15 @@ const RequestApprovalRow: React.FC<{
   const [mode, setMode] = useState<null | "approve" | "decline">(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useEscapeClose(
+    mode !== null,
+    () => {
+      setMode(null);
+      setReason("");
+      setError(null);
+    },
+    { priority: LAYER_PRIORITY.MENU, saving: inFlight },
+  );
 
   const fail = (msg?: string | null) =>
     setError(msg ?? "Something went wrong. Please try again.");
@@ -1148,7 +1176,7 @@ const RequestApprovalRow: React.FC<{
       }}
     >
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="min-w-0">
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span
               className="mono text-[10px]"
@@ -1197,9 +1225,26 @@ const RequestApprovalRow: React.FC<{
               row.venue
             )}
           </p>
-          <p className="text-[13px]" style={{ color: "var(--spark-text-meta)" }}>
-            {[row.where, row.date].filter(Boolean).join(" · ") || "—"}
-          </p>
+          <div
+            className="text-[13px] flex items-center gap-1.5 min-w-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {row.where ? (
+              <span className="truncate min-w-0">{row.where}</span>
+            ) : !row.date ? (
+              <span>—</span>
+            ) : null}
+            {row.where && row.date ? (
+              <span aria-hidden className="shrink-0 opacity-50">
+                ·
+              </span>
+            ) : null}
+            {row.date ? (
+              <span className="shrink-0 whitespace-nowrap font-medium tab-num">
+                {row.date}
+              </span>
+            ) : null}
+          </div>
           <p
             className="text-[12px] mt-0.5"
             style={{ color: "var(--spark-text-meta)" }}

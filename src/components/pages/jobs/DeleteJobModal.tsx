@@ -1,4 +1,5 @@
 import { useState } from "react";
+import SparkOverlay from "@/shared/SparkOverlay";
 
 /**
  * Admin confirmation modal for removing a job posting from the Jobs board.
@@ -92,18 +93,15 @@ export default function DeleteJobModal({
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[12vh]"
-      style={{ background: "rgba(var(--spark-bg-rgb),0.7)", backdropFilter: "blur(8px)" }}
+    <SparkOverlay
+      onClose={onClose}
+      saving={submitting}
+      size="md"
+      label="Delete this job?"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md spark-card overflow-hidden"
-        style={{ borderRadius: 20 }}
-      >
+      <div className="overflow-hidden">
         <div
-          className="p-5"
+          className="pb-4"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
@@ -165,6 +163,6 @@ export default function DeleteJobModal({
           </button>
         </div>
       </div>
-    </div>
+    </SparkOverlay>
   );
 }

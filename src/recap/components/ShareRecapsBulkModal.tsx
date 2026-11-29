@@ -5,6 +5,7 @@ import type { ShareRecapsByEmailMutation as ShareRecapsByEmailMutationType } fro
 import { recapShareUrl } from "@/utils/recapShare";
 import { EMAIL_RE, parseRecipients } from "@/utils/emailRecipients";
 import { useAlertStore } from "@/store/alertStore";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Bulk sibling of ShareRecapModal — the Recaps list multi-select
@@ -65,6 +66,17 @@ export default function ShareRecapsBulkModal({
 
   const [commitShare, isSending] =
     useMutation<ShareRecapsByEmailMutationType>(ShareRecapsByEmailMutation);
+
+  const handleClose = () => {
+    if (isSending) return;
+    onClose();
+    if (sentTo !== null) onSent();
+  };
+
+  useEscapeClose(true, handleClose, {
+    priority: LAYER_PRIORITY.SHEET,
+    saving: isSending,
+  });
 
   const copyLinks = async () => {
     const links = shareable.map((r) => recapShareUrl(r.shareToken!));
@@ -138,7 +150,7 @@ export default function ShareRecapsBulkModal({
 
   return (
     <div
-      onClick={onClose}
+      onClick={handleClose}
       className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[8vh]"
       style={{
         background: "rgba(var(--spark-bg-rgb),0.7)",

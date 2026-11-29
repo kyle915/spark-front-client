@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useController } from "react-hook-form";
 import type {
   Control,
@@ -6,6 +6,7 @@ import type {
   Path,
   RegisterOptions,
 } from "react-hook-form";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import type { PhotonResult } from "./mapSearch";
 import { searchPhotonLocations } from "./mapSearch";
 
@@ -41,6 +42,13 @@ const FormAddressSearch = <T extends FieldValues>({
   const [loading, setLoading] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const menuVisible =
+    showResults && !disabled && (results.length > 0 || Boolean(searchError));
+  useDismissableLayer(menuVisible, () => setShowResults(false), containerRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   const query = typeof field.value === "string" ? field.value : "";
   const canSearch = useMemo(
@@ -96,7 +104,7 @@ const FormAddressSearch = <T extends FieldValues>({
         <span className="label-text">{label}</span>
       </label>
 
-      <div className="relative">
+      <div className="relative" ref={containerRef}>
         <input
           value={query}
           onChange={(e) => {

@@ -13,6 +13,8 @@ import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkConfirm from "@/shared/SparkConfirm";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -291,6 +293,11 @@ const MemberCard: React.FC<{
     setEditing(false);
   };
 
+  useEscapeClose(editing, cancelEdit, {
+    priority: LAYER_PRIORITY.FILTER,
+    saving: isInFlight,
+  });
+
   const trimmedFirst = firstName.trim();
   const trimmedLast = lastName.trim();
   const trimmedEmail = email.trim();
@@ -497,88 +504,29 @@ const MemberCard: React.FC<{
         )}
       </div>
 
-      {confirming && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4"
-          style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
-          }}
-          onClick={() => !removeBusy && setConfirming(false)}
-        >
-          <div
-            className="spark-card p-5 w-full"
-            style={{ maxWidth: 420, borderRadius: 20 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-orange)",
-              }}
-            >
-              REMOVE FROM WORKSPACE
-            </p>
-            <h3
-              className="display text-xl font-bold mt-2"
-              style={{ letterSpacing: "-0.02em" }}
-            >
-              Remove {displayName(user)}?
-            </h3>
-            <p
-              className="text-sm mt-1"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              {user.email ?? "—"} · {(user.role?.name ?? "—").toUpperCase()}
-            </p>
-            <div
-              className="mt-4 p-3 text-xs leading-relaxed"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                borderRadius: 12,
-                color: "var(--spark-text-secondary)",
-              }}
-            >
-              They lose access immediately. Their past recaps, requests, and
-              events stay for the record. You can re-invite them later with the
-              same email and they'll keep their history.
+      {confirming ? (
+        <SparkConfirm
+          tone="danger"
+          kicker="Remove from workspace"
+          title={`Remove ${displayName(user)}?`}
+          body={
+            <div className="space-y-2">
+              <p>
+                {user.email ?? "—"} · {(user.role?.name ?? "—").toUpperCase()}
+              </p>
+              <p>
+                They lose access immediately. Their past recaps, requests, and
+                events stay for the record. You can re-invite them later with
+                the same email and they'll keep their history.
+              </p>
             </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                disabled={removeBusy}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
-                  opacity: removeBusy ? 0.5 : 1,
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={remove}
-                disabled={removeBusy}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-orange)",
-                  color: "var(--spark-on-accent)",
-                  border: "none",
-                  opacity: removeBusy ? 0.6 : 1,
-                  cursor: removeBusy ? "not-allowed" : "pointer",
-                }}
-              >
-                {removeBusy ? "Removing…" : "Remove from workspace"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          }
+          confirmLabel="Remove from workspace"
+          busy={removeBusy}
+          onConfirm={() => void remove()}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : null}
     </div>
   );
 };

@@ -3,9 +3,9 @@
  * the month. No Relay types here, so this is testable on its own.
  */
 
-const STORE_KEY = /^s\d{1,18}$/;
+const STORE_KEY = /^[se]\d{1,18}$/;
 
-/** True for a key the server will look up (a request-backed store). */
+/** True for a key the server will look up (request-backed `s<pk>` or recap-derived `e<pk>` store). */
 export function isStoreKey(key: string | null | undefined): key is string {
   return STORE_KEY.test((key ?? "").trim());
 }

@@ -17,6 +17,7 @@ import type { DistributorsQuery as DistributorsQueryType } from "@/api/queries/_
 import { RmmClientsQuery } from "@/api/queries/RmmClientsQuery";
 import type { RmmClientsQuery as RmmClientsQueryType } from "@/api/queries/__generated__/RmmClientsQuery.graphql";
 import FormMultiAutocomplete from "@/shared/FormMultiAutocomplete";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 export type DashboardFilters = {
   distributorIds: string[] | null;
@@ -56,11 +57,18 @@ export default function FiltersPanel({ onApplyFilters }: FiltersPanelProps) {
   );
   const overflowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const closePanel = useCallback(() => {
+    if (overflowTimerRef.current) clearTimeout(overflowTimerRef.current);
+    setBodyOverflow("hidden");
+    setIsOpen(false);
+  }, []);
+
+  useEscapeClose(isOpen, closePanel, { priority: LAYER_PRIORITY.FILTER });
+
   const handleToggle = () => {
     if (overflowTimerRef.current) clearTimeout(overflowTimerRef.current);
     if (isOpen) {
-      setBodyOverflow("hidden");
-      setIsOpen(false);
+      closePanel();
     } else {
       setIsOpen(true);
       overflowTimerRef.current = setTimeout(

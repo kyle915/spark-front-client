@@ -24,6 +24,7 @@ import type { DeleteInvoiceMutation as DeleteInvoiceMutationType } from "@api/mu
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkOverlay from "@/shared/SparkOverlay";
 import { invoicePublicUrl } from "@/utils/publicHosts";
 
 /**
@@ -507,26 +508,25 @@ const InvoiceFormModal: React.FC<{
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4"
-      style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(4px)" }}
-      onClick={onClose}
+    <SparkOverlay
+      onClose={onClose}
+      saving={inFlight}
+      size="lg"
+      label={existing ? `Edit invoice ${existing.number}` : "New invoice"}
     >
-      <div
-        className="spark-card w-full max-w-2xl my-8"
-        style={{ background: "var(--spark-surface, #0f1310)" }}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="max-h-[82vh] overflow-y-auto">
         <div
-          className="flex items-center justify-between px-6 py-4"
+          className="flex items-center justify-between pb-4"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <h2 className="display text-xl font-bold">
             {existing ? `Edit invoice ${existing.number}` : "New invoice"}
           </h2>
           <button
+            type="button"
+            disabled={inFlight}
             onClick={onClose}
-            className="mono text-[11px]"
+            className="mono text-[11px] disabled:opacity-50"
             style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
           >
             ✕ CLOSE
@@ -593,8 +593,9 @@ const InvoiceFormModal: React.FC<{
         >
           <button
             type="button"
+            disabled={inFlight}
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
             style={ghostButton}
           >
             Cancel
@@ -614,7 +615,7 @@ const InvoiceFormModal: React.FC<{
           </button>
         </div>
       </div>
-    </div>
+    </SparkOverlay>
   );
 };
 

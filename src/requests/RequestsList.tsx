@@ -57,6 +57,7 @@ import { DeclineRequestMutation } from "@/api/mutations/DeclineRequestMutation";
 import { ApproveRequestMutation } from "@/api/mutations/ApproveRequestMutation";
 import FormDatePicker from "@/shared/FormDatePicker";
 import { cn } from "@/lib/utils";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 const PAGE_SIZE = 10;
 
@@ -388,6 +389,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         onConfirm={handleConfirmDecline}
+        busy={isDeclineInFlight}
         title="Decline Request"
         message={`Are you sure you want to decline the request "${
           requestToDecline?.name || ""
@@ -452,6 +454,16 @@ const RequestsList = ({ fixedFilters }: RequestsListProps) => {
     "hidden",
   );
   const filtersTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEscapeClose(
+    isFiltersOpen,
+    () => {
+      if (filtersTimerRef.current) clearTimeout(filtersTimerRef.current);
+      setFiltersOverflow("hidden");
+      setIsFiltersOpen(false);
+    },
+    { priority: LAYER_PRIORITY.FILTER },
+  );
 
   // Quick date-filter chips + Date sort, per the tracker-findability fix.
   // Default: no date filter ("all") + OLDEST-first ("asc"), so the board

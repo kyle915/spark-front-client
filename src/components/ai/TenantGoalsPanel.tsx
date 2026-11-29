@@ -5,6 +5,7 @@ import type { TenantGoalsQuery as TenantGoalsQueryType } from "@api/queries/__ge
 import { SetTenantGoalsMutation } from "@/api/mutations/SetTenantGoalsMutation";
 import type { SetTenantGoalsMutation as SetTenantGoalsMutationType } from "@api/mutations/__generated__/SetTenantGoalsMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import SparkOverlay from "@/shared/SparkOverlay";
 
 /**
  * Goals & pace-to-target panel for the dashboards.
@@ -268,16 +269,13 @@ const EditGoalsModal: React.FC<{
   };
 
   return (
-    <div
-      onClick={() => !isSaving && onClose()}
-      className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
-      style={{ background: "rgba(var(--spark-bg-rgb),0.7)", backdropFilter: "blur(8px)" }}
+    <SparkOverlay
+      onClose={onClose}
+      saving={isSaving}
+      size="md"
+      label={`Edit goals ${year}`}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md spark-card p-6"
-        style={{ borderRadius: 20 }}
-      >
+      <div>
         <p
           className="mono text-[10px] mb-1"
           style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
@@ -323,10 +321,12 @@ const EditGoalsModal: React.FC<{
 
         <div className="flex items-center justify-between gap-2 mt-5">
           <button
+            type="button"
+            disabled={isSaving}
             onClick={() => {
               if (!isSaving) onClose();
             }}
-            className="mono text-[11px]"
+            className="mono text-[11px] disabled:opacity-50"
             style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
           >
             CANCEL
@@ -341,6 +341,7 @@ const EditGoalsModal: React.FC<{
               </span>
             )}
             <button
+              type="button"
               onClick={handleSave}
               disabled={isSaving}
               className="px-5 py-2.5 rounded-xl text-sm font-semibold"
@@ -355,7 +356,7 @@ const EditGoalsModal: React.FC<{
           </div>
         </div>
       </div>
-    </div>
+    </SparkOverlay>
   );
 };
 

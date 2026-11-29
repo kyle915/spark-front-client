@@ -24,6 +24,7 @@ import {
   type RecapPreviewPayload,
 } from "./recapPreviewModel";
 import { timedFetch } from "./timedFetch";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 const ink = "#1c1917";
 const muted = "#57534e";
@@ -383,21 +384,18 @@ export function RecapPreviewSheet({
     };
   }, [code, picked, payload]);
 
+  useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.SHEET });
+
   useEffect(() => {
     const prior = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
       prior?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div

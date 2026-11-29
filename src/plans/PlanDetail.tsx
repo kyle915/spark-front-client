@@ -41,6 +41,7 @@ import { requestDateKey } from "@/lib/requestDateKey";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton, { SparkPrimaryLink } from "@/shared/SparkPrimaryButton";
 import { SparkGhostButton, SparkGhostLink } from "@/shared/SparkGhostButton";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import "@/plans/plans.css";
 
 type PlanRequestNode = NonNullable<
@@ -449,12 +450,18 @@ const AttachUnplannedPanel: React.FC<{
   refreshKey: number;
   createHref: string;
   onAttached: () => void;
-}> = ({ planId, tenantId, refreshKey, createHref, onAttached }) => {
+  onClose: () => void;
+}> = ({ planId, tenantId, refreshKey, createHref, onAttached, onClose }) => {
   const { showAlert } = useAlertStore();
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [commit, inFlight] =
     useMutation<AttachRequestsToPlanMutationType>(AttachRequestsToPlanMutation);
+
+  useEscapeClose(true, onClose, {
+    priority: LAYER_PRIORITY.FILTER,
+    saving: inFlight,
+  });
 
   const data = useLazyLoadQuery<PlanRequestsQueryType>(
     PlanRequestsQuery,
@@ -639,6 +646,11 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
     useMutation<UpdateActivationPlanMutationType>(UpdateActivationPlanMutation);
   const [commitDelete, deleting] =
     useMutation<DeleteActivationPlanMutationType>(DeleteActivationPlanMutation);
+
+  useEscapeClose(editing && isAdmin, () => setEditing(false), {
+    priority: LAYER_PRIORITY.FILTER,
+    saving: updating,
+  });
 
   const bump = () => {
     if (!plan) {
@@ -967,6 +979,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
               refreshKey={refreshKey}
               createHref={createHref}
               onAttached={bump}
+              onClose={() => setShowAttach(false)}
             />
           </Suspense>
         </div>

@@ -6,6 +6,7 @@ import { ReassignRecapEventMutation } from "@/api/mutations/ReassignRecapEventMu
 import type { ReassignRecapEventMutation as ReassignRecapEventMutationType } from "@api/mutations/__generated__/ReassignRecapEventMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Move a recap to a different Event when it was filed against the
@@ -70,6 +71,11 @@ const Inner: React.FC<Props> = ({
   const [commitReassign, isReassigning] =
     useMutation<ReassignRecapEventMutationType>(ReassignRecapEventMutation);
 
+  useEscapeClose(true, onClose, {
+    priority: LAYER_PRIORITY.SHEET,
+    saving: isReassigning,
+  });
+
   const reassign = (eventId: string, label: string) => {
     if (isReassigning) return;
     commitReassign({
@@ -90,7 +96,9 @@ const Inner: React.FC<Props> = ({
 
   return (
     <div
-      onClick={onClose}
+      onClick={() => {
+        if (!isReassigning) onClose();
+      }}
       className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[8vh]"
       style={{
         background: "rgba(var(--spark-bg-rgb),0.7)",
@@ -227,8 +235,10 @@ const Inner: React.FC<Props> = ({
           style={{ borderTop: "1px solid var(--spark-border)" }}
         >
           <button
+            type="button"
+            disabled={isReassigning}
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-sm font-semibold"
+            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
             style={{
               background: "transparent",
               color: "var(--spark-text)",
@@ -243,27 +253,30 @@ const Inner: React.FC<Props> = ({
   );
 };
 
+function ReassignRecapFallback({ onClose }: { onClose: () => void }) {
+  useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.SHEET });
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-center justify-center"
+      style={{
+        background: "rgba(var(--spark-bg-rgb),0.7)",
+        backdropFilter: "blur(8px)",
+      }}
+    >
+      <div
+        className="spark-card p-6"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        Loading events…
+      </div>
+    </div>
+  );
+}
+
 export default function ReassignRecapModal(props: Props) {
   return (
-    <Suspense
-      fallback={
-        <div
-          onClick={props.onClose}
-          className="fixed inset-0 z-[60] flex items-center justify-center"
-          style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
-          }}
-        >
-          <div
-            className="spark-card p-6"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading events…
-          </div>
-        </div>
-      }
-    >
+    <Suspense fallback={<ReassignRecapFallback onClose={props.onClose} />}>
       <Inner {...props} />
     </Suspense>
   );

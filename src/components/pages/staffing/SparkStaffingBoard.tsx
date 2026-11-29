@@ -16,6 +16,7 @@ import InviteBAModal from "@/requests/InviteBAModal";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkOverlay from "@/shared/SparkOverlay";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -171,22 +172,13 @@ export const BulkBaPicker: React.FC<{
   const search = useDebouncedValue(q.trim(), 250);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onClick={busy ? undefined : onClose}
-    >
+    <SparkOverlay onClose={onClose} saving={busy} size="md" label="Assign a BA">
       <div
-        className="w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
-        style={{
-          background: "var(--spark-panel, #14181a)",
-          border: "1px solid var(--spark-border)",
-          maxHeight: "80vh",
-        }}
-        onClick={(e) => e.stopPropagation()}
+        className="overflow-hidden flex flex-col"
+        style={{ maxHeight: "80vh" }}
       >
         <div
-          className="px-5 py-4"
+          className="pb-4"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <h3 className="text-base font-bold">Assign a BA</h3>
@@ -195,7 +187,7 @@ export const BulkBaPicker: React.FC<{
             {count === 1 ? "" : "s"}.
           </p>
         </div>
-        <div className="px-5 pt-3 pb-2">
+        <div className="pt-3 pb-2">
           <input
             autoFocus
             value={q}
@@ -211,7 +203,7 @@ export const BulkBaPicker: React.FC<{
             }}
           />
         </div>
-        <div className="overflow-y-auto px-3 pb-3" style={{ minHeight: 80 }}>
+        <div className="overflow-y-auto pb-3" style={{ minHeight: 80 }}>
           <Suspense
             fallback={
               <p className="p-6 text-center text-sm" style={{ color: "var(--spark-text-meta)" }}>
@@ -223,13 +215,14 @@ export const BulkBaPicker: React.FC<{
           </Suspense>
         </div>
         <div
-          className="px-5 py-3 flex justify-end"
+          className="pt-3 flex justify-end"
           style={{ borderTop: "1px solid var(--spark-border)" }}
         >
           <button
+            type="button"
             onClick={onClose}
             disabled={busy}
-            className="px-4 py-2 rounded-xl text-sm font-semibold"
+            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
             style={{
               background: "transparent",
               color: "var(--spark-text)",
@@ -240,7 +233,7 @@ export const BulkBaPicker: React.FC<{
           </button>
         </div>
       </div>
-    </div>
+    </SparkOverlay>
   );
 };
 

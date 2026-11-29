@@ -1,12 +1,12 @@
 import {
   Suspense,
   useDeferredValue,
-  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { RecapBaRosterQuery } from "@/api/queries/RecapBaRosterQuery";
 import type { RecapBaRosterQuery as RecapBaRosterQueryType } from "@/api/queries/__generated__/RecapBaRosterQuery.graphql";
 
@@ -98,16 +98,12 @@ export const BaNameFilter: React.FC<{
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, []);
-
   const q = value.trim();
   const showSuggestions = open && q.length > 0 && Boolean(tenantId);
+
+  useDismissableLayer(showSuggestions, () => setOpen(false), wrapRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
 
   return (
     <div ref={wrapRef} className="relative">

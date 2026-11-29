@@ -45,6 +45,7 @@ import {
   parseSnapshotMonthKey,
   recentSnapshotMonths,
 } from "./executiveSnapshotHelpers";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 const TEXT = { color: "var(--spark-text)" } as const;
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -136,6 +137,15 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
   const [commitPdf, exportingPdf] = useMutation<ExportPdfType>(
     ExportExecutiveSnapshotPdfMutation,
   );
+
+  useEscapeClose(
+    settingsOpen && Boolean(snap?.canManage),
+    () => setSettingsOpen(false),
+    { priority: LAYER_PRIORITY.FILTER, saving },
+  );
+  useEscapeClose(previewOpen, () => setPreviewOpen(false), {
+    priority: LAYER_PRIORITY.BASE,
+  });
 
   if (!snap) return null;
 
@@ -493,8 +503,9 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => setSettingsOpen(false)}
-                className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg cursor-pointer"
+                className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>

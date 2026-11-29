@@ -3,7 +3,9 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useNavigate, useParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPromptOverlay from "@/shared/SparkPromptOverlay";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import WalkupCodePanel from "@/requests/WalkupCodePanel";
 import { JobsQuery } from "@/api/queries/JobsQuery";
 import type { JobsQuery as JobsQueryType } from "@api/queries/__generated__/JobsQuery.graphql";
@@ -503,6 +505,11 @@ const BABriefingCard: React.FC<{
     setTitle(initialTitle);
     setBody(initialBody);
   }, [initialTitle, initialBody]);
+
+  useEscapeClose(open, () => setOpen(false), {
+    priority: LAYER_PRIORITY.FILTER,
+    saving: inFlight || savingTemplate,
+  });
 
   const dirty = title !== initialTitle || body !== initialBody;
   const hasContent = title.trim() !== "" || body.trim() !== "";
@@ -1214,20 +1221,18 @@ const PostJobModal: React.FC<{
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
-      style={{ background: "rgba(var(--spark-bg-rgb),0.7)", backdropFilter: "blur(8px)" }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md spark-card overflow-hidden"
-        style={{ borderRadius: 20 }}
+    <>
+      <SparkOverlay
+        onClose={onClose}
+        saving={posting || savingTemplate}
+        size="md"
+        label="Post job"
       >
-        <div
-          className="p-5"
-          style={{ borderBottom: "1px solid var(--spark-border)" }}
-        >
+        <div className="max-h-[82vh] overflow-y-auto">
+          <div
+            className="pb-4"
+            style={{ borderBottom: "1px solid var(--spark-border)" }}
+          >
           <p
             className="mono text-[10px] mb-1"
             style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
@@ -1445,7 +1450,8 @@ const PostJobModal: React.FC<{
             </button>
           </div>
         </div>
-      </div>
+        </div>
+      </SparkOverlay>
       <SparkPromptOverlay
         open={gigTemplatePromptOpen}
         kicker="Gig template"
@@ -1458,7 +1464,7 @@ const PostJobModal: React.FC<{
         onConfirm={confirmSaveGigTemplate}
         onCancel={() => setGigTemplatePromptOpen(false)}
       />
-    </div>
+    </>
   );
 };
 
@@ -1561,18 +1567,15 @@ const EditJobModal: React.FC<{
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[8vh] pb-8 overflow-y-auto"
-      style={{ background: "rgba(var(--spark-bg-rgb),0.7)", backdropFilter: "blur(8px)" }}
+    <SparkOverlay
+      onClose={onClose}
+      saving={saving}
+      size="lg"
+      label="Edit job"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg spark-card overflow-hidden"
-        style={{ borderRadius: 20 }}
-      >
+      <div className="max-h-[82vh] overflow-y-auto">
         <div
-          className="p-5"
+          className="pb-4"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
           <p
@@ -1722,7 +1725,7 @@ const EditJobModal: React.FC<{
           </button>
         </div>
       </div>
-    </div>
+    </SparkOverlay>
   );
 };
 
@@ -1746,6 +1749,11 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
   // bulkCloneRequest the Master Tracker uses; the admin picks the new date.
   const [commitClone, cloning] =
     useMutation<BulkCloneRequestMutationType>(BulkCloneRequestMutation);
+
+  useEscapeClose(dupOpen, () => setDupOpen(false), {
+    priority: LAYER_PRIORITY.MENU,
+    saving: cloning,
+  });
 
   useEffect(() => {
     setBrief(loadBrief(uuid));

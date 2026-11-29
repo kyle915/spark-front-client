@@ -22,6 +22,7 @@ import type { SavedViewsWebhooksMutationsUpsertSavedReportViewMutation as Upsert
 import type { SavedViewsWebhooksMutationsDeleteSavedReportViewMutation as DeleteType } from "@/api/mutations/__generated__/SavedViewsWebhooksMutationsDeleteSavedReportViewMutation.graphql";
 import type { SavedViewsWebhooksMutationsSendSavedReportViewNowMutation as SendNowType } from "@/api/mutations/__generated__/SavedViewsWebhooksMutationsSendSavedReportViewNowMutation.graphql";
 import { ChipInput } from "@/motion/ChipInput";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 export type SavedViewFilters = Record<string, string>;
 
@@ -73,6 +74,11 @@ const SavedViewsInner: React.FC<{
   const [exportFormat, setExportFormat] = useState("csv");
   const [recipients, setRecipients] = useState("");
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEscapeClose(editorOpen, () => setEditorOpen(false), {
+    priority: LAYER_PRIORITY.FILTER,
+    saving,
+  });
 
   const openCreate = () => {
     setEditingUuid(null);

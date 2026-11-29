@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   cleanEventName,
   formatEventDate,
+  formatEventDateLong,
+  formatRecapDisplayDate,
   formatTimelineDay,
   joinDistinct,
   timelineKind,
@@ -34,6 +36,28 @@ describe("formatEventDate", () => {
   it("prints one consistent date with no UTC day shift", () => {
     expect(formatEventDate("2026-11-23")).toBe("Nov 23, 2026");
     expect(formatEventDate("2026-11-23T02:00:00Z")).toBe("Nov 23, 2026");
+    expect(formatEventDate("2026-11-15")).toBe("Nov 15, 2026");
+  });
+
+  it("formats long calendar-safe event dates without UTC shift", () => {
+    expect(formatEventDateLong("2026-11-15")).toBe("Sun, Nov 15, 2026");
+    expect(formatEventDateLong("")).toBe("");
+    expect(formatEventDateLong(null)).toBe("");
+  });
+
+  it("prefers calendar-safe eventDate and falls back cleanly to createdAt", () => {
+    expect(formatRecapDisplayDate("2026-11-15", "2026-11-16T18:00:00Z")).toBe(
+      "Nov 15, 2026",
+    );
+    expect(formatRecapDisplayDate(null, "2026-11-15")).toBe("Nov 15, 2026");
+    expect(formatRecapDisplayDate(null, "2026-11-15T18:00:00Z")).toBe(
+      new Date("2026-11-15T18:00:00Z").toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+    );
+    expect(formatRecapDisplayDate(null, null)).toBe("");
   });
 });
 

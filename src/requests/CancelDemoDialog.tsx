@@ -211,6 +211,7 @@ export default function CancelDemoDialog({
       onClose={() => {
         if (!busy) onClose();
       }}
+      saving={busy}
       size="lg"
       label="Cancel event"
     >

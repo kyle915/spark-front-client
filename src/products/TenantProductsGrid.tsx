@@ -334,7 +334,14 @@ const EditProductModal = ({
   };
 
   return (
-    <SparkOverlay onClose={onClose} size="md" label="Edit product">
+    <SparkOverlay
+      onClose={() => {
+        if (!isBusy) onClose();
+      }}
+      saving={isBusy}
+      size="md"
+      label="Edit product"
+    >
       <div>
         <h3 className="font-bold text-lg">Edit product</h3>
         <form className="space-y-4 mt-4" onSubmit={handleSubmit(onSubmit)}>
@@ -427,7 +434,8 @@ const EditProductModal = ({
             </button>
             <button
               type="button"
-              className="spark-overlay-action spark-overlay-action-cancel"
+              disabled={isBusy}
+              className="spark-overlay-action spark-overlay-action-cancel disabled:opacity-50"
               onClick={onClose}
             >
               Cancel

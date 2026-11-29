@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import SparkFormLayout from "./layout/FormLayout";
+import SparkOverlay from "@/shared/SparkOverlay";
 import { PublicFormTenantContext } from "./layout/publicFormTenantContext";
 import {
   usePublicProducts,
@@ -1714,23 +1715,13 @@ function ExpressFormBody() {
       {/* Submission-success modal. Routed-to RMM name pulled from the
           createRequestByUrl response. */}
       {confirmation && (
-        <div
-          onClick={() => setConfirmation(null)}
-          className="fixed inset-0 z-[60] flex items-center justify-center px-4"
-          style={{
-            background: "rgba(20, 22, 15, 0.45)",
-            backdropFilter: "blur(6px)",
-          }}
+        <SparkOverlay
+          open
+          onClose={() => setConfirmation(null)}
+          size="md"
+          label="Request confirmation"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl overflow-hidden"
-            style={{
-              background: "#ffffff",
-              border: "1px solid var(--spark-border, #dcddd5)",
-              boxShadow: "0 24px 64px rgba(20, 22, 15, 0.18)",
-            }}
-          >
+          <div className="overflow-hidden -m-6 rounded-xl" style={{ background: "#ffffff" }}>
             {/* Status band */}
             <div
               style={{
@@ -1923,7 +1914,7 @@ function ExpressFormBody() {
               </button>
             </div>
           </div>
-        </div>
+        </SparkOverlay>
       )}
     </>
   );

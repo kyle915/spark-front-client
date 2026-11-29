@@ -6,9 +6,10 @@ import type {
   RegisterOptions,
 } from "react-hook-form";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { XMarkIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
 import { CheckIcon } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 type SelectOption = {
   value: string;
@@ -65,16 +66,9 @@ const FormMultiAutocomplete = <T extends FieldValues>({
     o.label.toLowerCase().includes(search.toLowerCase()),
   );
 
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (!dropdownRef.current?.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  useDismissableLayer(isOpen && !disabled, () => setIsOpen(false), dropdownRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   const toggleOption = (option: SelectOption) => {
     let next: string[];

@@ -1,5 +1,6 @@
 import { Drawer } from "vaul";
 import type { ReactNode } from "react";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Mobile-first bottom sheet or desktop right-edge slide-over drawer (vaul).
@@ -12,6 +13,7 @@ export function SparkSheet({
   eyebrow,
   side = "bottom",
   size = "md",
+  dismissDisabled = false,
   headerActions,
   children,
 }: {
@@ -21,9 +23,15 @@ export function SparkSheet({
   eyebrow?: string;
   side?: "bottom" | "right";
   size?: "md" | "lg";
+  dismissDisabled?: boolean;
   headerActions?: ReactNode;
   children: ReactNode;
 }) {
+  useEscapeClose(open, () => onOpenChange(false), {
+    priority: LAYER_PRIORITY.SHEET,
+    saving: dismissDisabled,
+  });
+
   const isRight = side === "right";
   const contentClass = isRight
     ? `spark-sheet-content spark-sheet-content--right${
@@ -34,15 +42,20 @@ export function SparkSheet({
   return (
     <Drawer.Root
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next && dismissDisabled) return;
+        onOpenChange(next);
+      }}
       direction={isRight ? "right" : "bottom"}
       shouldScaleBackground={!isRight}
       handleOnly={isRight}
+      dismissible={!dismissDisabled}
     >
       <Drawer.Portal>
         <Drawer.Overlay className="spark-sheet-scrim" />
         <Drawer.Content
           className={contentClass}
+          onEscapeKeyDown={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => {
             if (
               typeof document !== "undefined" &&
@@ -75,9 +88,13 @@ export function SparkSheet({
             ) : null}
             <button
               type="button"
-              className="spark-sheet-close inline-flex items-center gap-1.5 text-xs font-medium shrink-0 px-2.5 py-1.5 rounded-lg"
+              className="spark-sheet-close inline-flex items-center gap-1.5 text-xs font-medium shrink-0 px-2.5 py-1.5 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="Close"
-              onClick={() => onOpenChange(false)}
+              disabled={dismissDisabled}
+              aria-disabled={dismissDisabled}
+              onClick={() => {
+                if (!dismissDisabled) onOpenChange(false);
+              }}
             >
               <span aria-hidden className="text-sm leading-none">
                 ✕

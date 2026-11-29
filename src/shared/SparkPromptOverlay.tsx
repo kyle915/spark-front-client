@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import SparkOverlay from "./SparkOverlay";
+import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 
 export interface SparkPromptOverlayProps {
   open: boolean;
@@ -59,6 +60,8 @@ export const SparkPromptOverlay: React.FC<SparkPromptOverlayProps> = ({
         if (!busy) onCancel();
       }}
       size="sm"
+      priority={LAYER_PRIORITY.TOP}
+      saving={busy}
       label={title}
     >
       <form onSubmit={handleSubmit}>

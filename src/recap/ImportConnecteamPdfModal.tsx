@@ -32,6 +32,7 @@ import { TimezonesQuery } from "@/api/queries/TimezonesQuery";
 import type { TimezonesQuery as TimezonesQueryType } from "@api/queries/__generated__/TimezonesQuery.graphql";
 import { buildDateTimeWithOffset } from "@/utils";
 import { inputColorScheme } from "@/theme/inputColorScheme";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Drop a Connecteam-exported recap PDF onto a Spark event and turn it
@@ -291,6 +292,16 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
       CreateEventWithRequestMutation,
     );
 
+  const busy = isImporting || uploadPhase !== "idle" || isCreatingEvent;
+  useEscapeClose(true, onClose, {
+    priority: LAYER_PRIORITY.SHEET,
+    saving: busy,
+  });
+  useEscapeClose(showCreate, () => setShowCreate(false), {
+    priority: LAYER_PRIORITY.SHEET + 1,
+    saving: isCreatingEvent,
+  });
+
   const onCreateEvent = () => {
     if (!tenantId) {
       showAlert("Pick a tenant first (top-left switcher).", "warning");
@@ -513,7 +524,9 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
 
   return (
     <div
-      onClick={onClose}
+      onClick={() => {
+        if (!busy) onClose();
+      }}
       className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[8vh]"
       style={{
         background: "rgba(10,11,13,0.7)",
@@ -1039,7 +1052,8 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
         >
           <button
             type="button"
-            className="px-4 py-2 rounded-lg text-sm"
+            disabled={busy}
+            className="px-4 py-2 rounded-lg text-sm disabled:opacity-50"
             style={{
               background: "transparent",
               border: "1px solid rgba(var(--spark-ink-rgb),0.18)",
@@ -1079,19 +1093,25 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
   );
 };
 
-const ImportConnecteamPdfModal: React.FC<Props> = (props) => (
-  <Suspense
-    fallback={
-      <div
-        className="fixed inset-0 z-[60] flex items-center justify-center"
-        style={{ background: "rgba(10,11,13,0.7)" }}
-      >
-        <div className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
-          Loading…
-        </div>
+const ImportConnecteamFallback: React.FC<{ onClose: () => void }> = ({
+  onClose,
+}) => {
+  useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.SHEET });
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-center justify-center"
+      style={{ background: "rgba(10,11,13,0.7)" }}
+    >
+      <div className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+        Loading…
       </div>
-    }
-  >
+    </div>
+  );
+};
+
+const ImportConnecteamPdfModal: React.FC<Props> = (props) => (
+  <Suspense fallback={<ImportConnecteamFallback onClose={props.onClose} />}>
     <Inner {...props} />
   </Suspense>
 );

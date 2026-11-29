@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   CalendarIcon,
   ChevronDownIcon,
@@ -145,16 +146,9 @@ export function DateRangePicker({
   const [viewMonth, setViewMonth] = useState<Date>(value?.from ?? new Date());
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Close on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  useDismissableLayer(isOpen, () => setIsOpen(false), containerRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   const handleDayClick = (day: Date) => {
     if (!value?.from || (value.from && value.to)) {

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import environment from "@/api/relay/environment";
+import SparkOverlay from "@/shared/SparkOverlay";
 import { providerSubmitUrl } from "@/utils/publicHosts";
 import {
   computeVisitMeterProgress,
@@ -1165,15 +1166,14 @@ const PlansAndBillingBody: React.FC<{
 
       {/* Pre-Confirmation Disclosure Modal */}
       {previewModal ? (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div
-            className="max-w-lg w-full rounded-2xl p-6 space-y-4"
-            style={{
-              background: "var(--spark-surface)",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
+        <SparkOverlay
+          open
+          onClose={() => setPreviewModal(null)}
+          saving={startingCheckout || changingPlan}
+          size="md"
+          label="Confirm Plan and Billing Terms"
+        >
+          <div className="space-y-4">
             <div className="flex items-center justify-between">
               <p
                 className="text-xs uppercase tracking-wider mono font-semibold"
@@ -1183,8 +1183,9 @@ const PlansAndBillingBody: React.FC<{
               </p>
               <button
                 type="button"
+                disabled={startingCheckout || changingPlan}
                 onClick={() => setPreviewModal(null)}
-                className="text-xs hover:opacity-100 opacity-80"
+                className="text-xs hover:opacity-100 opacity-80 disabled:opacity-40"
                 style={META}
               >
                 Close ✕
@@ -1235,8 +1236,9 @@ const PlansAndBillingBody: React.FC<{
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={startingCheckout || changingPlan}
                 onClick={() => setPreviewModal(null)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold"
+                className="px-4 py-2 rounded-lg text-xs font-semibold disabled:opacity-40"
                 style={BORDER}
               >
                 Cancel
@@ -1257,7 +1259,7 @@ const PlansAndBillingBody: React.FC<{
               </button>
             </div>
           </div>
-        </div>
+        </SparkOverlay>
       ) : null}
     </div>
   );

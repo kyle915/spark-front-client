@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minimize2, MonitorPlay } from "lucide-react";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import {
   isPresentModeActive,
   PRESENT_EVENT,
@@ -32,6 +33,10 @@ export const PresentModeControl: React.FC<{
     };
   }, []);
 
+  useEscapeClose(presenting, () => setPresentMode(false), {
+    priority: LAYER_PRIORITY.BASE,
+  });
+
   useEffect(() => {
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
@@ -52,10 +57,9 @@ export const PresentModeControl: React.FC<{
         isPresent: isPresentModeActive(),
         isTypingTarget: isTypingTarget(e.target),
       });
-      if (!action) return;
+      if (action !== "toggle") return;
       e.preventDefault();
-      if (action === "toggle") togglePresentMode();
-      else setPresentMode(false);
+      togglePresentMode();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

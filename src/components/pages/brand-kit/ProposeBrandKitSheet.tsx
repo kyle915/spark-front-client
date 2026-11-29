@@ -132,7 +132,11 @@ export const ProposeBrandKitSheet: React.FC<{
   return (
     <SparkSheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next && inFlight) return;
+        onOpenChange(next);
+      }}
+      dismissDisabled={inFlight}
       side="right"
       size="lg"
       title="Propose Brand Kit update"

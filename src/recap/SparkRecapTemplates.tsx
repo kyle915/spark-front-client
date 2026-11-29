@@ -18,6 +18,7 @@ import { DeleteRecapSectionMutation } from "@/api/mutations/DeleteRecapSectionMu
 import type { DeleteRecapSectionMutation as DeleteRecapSectionMutationType } from "@api/mutations/__generated__/DeleteRecapSectionMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Spark v2 — Recap Templates.
@@ -500,6 +501,29 @@ const ManageFieldsModal: React.FC<{
     string | null
   >(null);
 
+  const busy =
+    isRemoving ||
+    isCreating ||
+    isUpdatingTemplate ||
+    isMoving ||
+    isDeletingSection;
+  useEscapeClose(true, onClose, {
+    priority: LAYER_PRIORITY.SHEET,
+    saving: busy,
+  });
+  useEscapeClose(Boolean(confirmingId), () => setConfirmingId(null), {
+    priority: LAYER_PRIORITY.SHEET + 1,
+    saving: isRemoving,
+  });
+  useEscapeClose(
+    Boolean(confirmingSectionId),
+    () => setConfirmingSectionId(null),
+    {
+      priority: LAYER_PRIORITY.SHEET + 1,
+      saving: isDeletingSection,
+    },
+  );
+
   // How many of THIS template's fields currently live in each section.
   // Drives the delete-section guard: a section that still holds fields
   // here can't be deleted (the backend refuses it too), so we disable
@@ -660,7 +684,9 @@ const ManageFieldsModal: React.FC<{
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.65)" }}
-      onClick={onClose}
+      onClick={() => {
+        if (!busy) onClose();
+      }}
     >
       <div
         className="spark-card max-w-lg w-full p-6 space-y-4"
@@ -685,8 +711,10 @@ const ManageFieldsModal: React.FC<{
             </h2>
           </div>
           <button
+            type="button"
+            disabled={busy}
             onClick={onClose}
-            className="text-sm opacity-60 hover:opacity-100"
+            className="text-sm opacity-60 hover:opacity-100 disabled:opacity-30"
           >
             ✕
           </button>

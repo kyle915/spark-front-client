@@ -82,6 +82,12 @@ import InviteBAModal from "./InviteBAModal";
 import PostToBoardModal from "./PostToBoardModal";
 import DeleteRequestModal from "./DeleteRequestModal";
 import CancelDemoDialog from "./CancelDemoDialog";
+import SparkOverlay from "@/shared/SparkOverlay";
+import {
+  LAYER_PRIORITY,
+  useDismissableLayer,
+  useEscapeClose,
+} from "@/hooks/useEscapeClose";
 import ProgramSwitch from "@/field/ProgramSwitch";
 import { isTorchTenant } from "@/field/torch";
 import { isRecapDue } from "../lib/recapDue";
@@ -1311,7 +1317,7 @@ const TrackerTable: React.FC<{
       <RequestQuickPeekSheet
         open={Boolean(peekItem)}
         onOpenChange={(open) => {
-          if (!open) setPeekUuid(null);
+          if (!open && !approvingId) setPeekUuid(null);
         }}
         item={peekItem}
         index={peekIndex}
@@ -2384,7 +2390,9 @@ export default function MasterTracker() {
   const { url: linkedSheetUrl, setUrl: persistLinkedSheet } =
     useLinkedSheetUrl();
   const [editingSheet, setEditingSheet] = useState(false);
+  const [savingSheet, setSavingSheet] = useState(false);
   const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
+  const sheetMenuRef = useRef<HTMLDivElement | null>(null);
   // Secondary filters (when / market / plan / staffing / sort, grouping,
   // RMM, duplicates) sit behind "More filters" so the tracker opens on one
   // filter row instead of a three-row stack. Opens itself when a refine
@@ -2400,15 +2408,29 @@ export default function MasterTracker() {
     groupBy !== "none",
   ].filter(Boolean).length;
   const refineOpen = moreFiltersOpen || refineActiveCount > 0;
+  useDismissableLayer(sheetMenuOpen, () => setSheetMenuOpen(false), sheetMenuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+  useEscapeClose(
+    moreFiltersOpen && refineActiveCount === 0,
+    () => setMoreFiltersOpen(false),
+    { priority: LAYER_PRIORITY.FILTER },
+  );
   const [sheetDraft, setSheetDraft] = useState(linkedSheetUrl);
   useEffect(() => {
     setSheetDraft(linkedSheetUrl);
   }, [linkedSheetUrl]);
 
-  const saveLinkedSheet = async (raw: string) => {
-    const res = await persistLinkedSheet(raw);
-    if (!res.ok && res.message) {
-      useAlertStore.getState().showAlert(res.message, "error");
+  const saveLinkedSheet = async (raw: string): Promise<boolean> => {
+    setSavingSheet(true);
+    try {
+      const res = await persistLinkedSheet(raw);
+      if (!res.ok && res.message) {
+        useAlertStore.getState().showAlert(res.message, "error");
+      }
+      return res.ok;
+    } finally {
+      setSavingSheet(false);
     }
   };
 
@@ -2421,7 +2443,7 @@ export default function MasterTracker() {
           title={isClient ? "My requests" : "Master tracker"}
           action={
             <>
-            <div className="relative">
+            <div ref={sheetMenuRef} className="relative">
               <SparkGhostButton
                 onClick={() => setSheetMenuOpen((open) => !open)}
                 aria-expanded={sheetMenuOpen}
@@ -2989,6 +3011,7 @@ export default function MasterTracker() {
             onToggleSelect={toggleSelect}
             selectionEnabled={isAdmin}
             blockingOverlayOpen={
+              sheetMenuOpen ||
               editingSheet ||
               cancelDemoOpen ||
               Boolean(
@@ -3121,125 +3144,120 @@ export default function MasterTracker() {
       {/* Linked-sheet config modal. URL persists per-tenant in
           localStorage. Backend round-trip lands when the sheets-
           sync integration ships. */}
-      {editingSheet && (
-        <div
-          onClick={() => setEditingSheet(false)}
-          className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
+      <SparkOverlay
+        open={editingSheet}
+        onClose={() => setEditingSheet(false)}
+        saving={savingSheet}
+        size="md"
+        label="Linked Google Sheet"
+      >
+        <p
+          className="mono text-[10px] mb-1"
           style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
+            letterSpacing: "0.18em",
+            color: "var(--spark-sky)",
           }}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Linked Google Sheet"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl spark-card p-6"
-            style={{ borderRadius: 20 }}
+          LINKED GOOGLE SHEET
+        </p>
+        <h2
+          className="display text-2xl font-bold"
+          style={{ letterSpacing: "-0.03em" }}
+        >
+          Tie this brand to a Sheet.
+        </h2>
+        <p
+          className="text-sm mt-2"
+          style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
+        >
+          Paste the full Google Sheets URL for this brand's
+          tracker. The whole team will see the deep-link in the
+          tracker header. To push fresh data to the sheet, use{" "}
+          <strong>Export CSV</strong> and File → Import in Sheets.
+          Auto-append status (last sync, errors) lives in{" "}
+          <Link to="/settings" className="underline" style={{ color: "var(--spark-lime)" }}>
+            Settings
+          </Link>
+          .
+        </p>
+        <input
+          autoFocus
+          type="url"
+          value={sheetDraft}
+          onChange={(e) => setSheetDraft(e.target.value)}
+          placeholder="https://docs.google.com/spreadsheets/d/.../edit"
+          className="w-full mt-4 rounded-xl px-3 py-2 text-sm"
+          style={{
+            background: "var(--spark-bg)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
+        />
+        {sheetDraft && !sheetDraft.includes("docs.google.com") && (
+          <p
+            className="mono text-[10px] mt-2"
+            style={{
+              letterSpacing: "0.14em",
+              color: "var(--spark-orange)",
+            }}
           >
-            <p
-              className="mono text-[10px] mb-1"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-sky)",
-              }}
-            >
-              LINKED GOOGLE SHEET
-            </p>
-            <h2
-              className="display text-2xl font-bold"
-              style={{ letterSpacing: "-0.03em" }}
-            >
-              Tie this brand to a Sheet.
-            </h2>
-            <p
-              className="text-sm mt-2"
-              style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
-            >
-              Paste the full Google Sheets URL for this brand's
-              tracker. The whole team will see the deep-link in the
-              tracker header. To push fresh data to the sheet, use{" "}
-              <strong>Export CSV</strong> and File → Import in Sheets.
-              Auto-append status (last sync, errors) lives in{" "}
-              <Link to="/settings" className="underline" style={{ color: "var(--spark-lime)" }}>
-                Settings
-              </Link>
-              .
-            </p>
-            <input
-              autoFocus
-              type="url"
-              value={sheetDraft}
-              onChange={(e) => setSheetDraft(e.target.value)}
-              placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-              className="w-full mt-4 rounded-xl px-3 py-2 text-sm"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            />
-            {sheetDraft && !sheetDraft.includes("docs.google.com") && (
-              <p
-                className="mono text-[10px] mt-2"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-orange)",
-                }}
-              >
-                THAT DOESN'T LOOK LIKE A GOOGLE SHEETS URL
-              </p>
-            )}
-            <div className="flex justify-between gap-2 mt-5 flex-wrap">
-              {linkedSheetUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    saveLinkedSheet("");
+            THAT DOESN'T LOOK LIKE A GOOGLE SHEETS URL
+          </p>
+        )}
+        <div className="flex justify-between gap-2 mt-5 flex-wrap">
+          {linkedSheetUrl && (
+            <button
+              type="button"
+              disabled={savingSheet}
+              onClick={() => {
+                void saveLinkedSheet("").then((ok) => {
+                  if (ok) {
                     setSheetDraft("");
                     setEditingSheet(false);
-                  }}
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-orange)",
-                  }}
-                >
-                  × REMOVE LINK
-                </button>
-              )}
-              <div className="flex gap-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={() => setEditingSheet(false)}
-                  className="mono text-[11px] px-3"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                  }}
-                >
-                  CANCEL
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    saveLinkedSheet(sheetDraft);
-                    setEditingSheet(false);
-                  }}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                  style={{
-                    background: "var(--spark-sky)",
-                    color: "var(--spark-on-accent)",
-                  }}
-                >
-                  Save link
-                </button>
-              </div>
-            </div>
+                  }
+                });
+              }}
+              className="mono text-[10px] disabled:opacity-50"
+              style={{
+                letterSpacing: "0.14em",
+                color: "var(--spark-orange)",
+              }}
+            >
+              × REMOVE LINK
+            </button>
+          )}
+          <div className="flex gap-2 ml-auto">
+            <button
+              type="button"
+              disabled={savingSheet}
+              onClick={() => setEditingSheet(false)}
+              className="mono text-[11px] px-3 disabled:opacity-50"
+              style={{
+                letterSpacing: "0.14em",
+                color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+              }}
+            >
+              CANCEL
+            </button>
+            <button
+              type="button"
+              disabled={savingSheet}
+              onClick={() => {
+                void saveLinkedSheet(sheetDraft).then((ok) => {
+                  if (ok) setEditingSheet(false);
+                });
+              }}
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
+              style={{
+                background: "var(--spark-sky)",
+                color: "var(--spark-on-accent)",
+              }}
+            >
+              {savingSheet ? "Saving…" : "Save link"}
+            </button>
           </div>
         </div>
-      )}
+      </SparkOverlay>
       <CancelDemoDialog
         open={cancelDemoOpen}
         onClose={() => setCancelDemoOpen(false)}

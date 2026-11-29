@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocation } from "react-router";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 export const COLLAPSE_KEY = "spark-sidebar-collapsed";
 
@@ -65,12 +66,10 @@ export function MobileNavProvider({ children }: { children: ReactNode }) {
     setOpen(false);
   }, [pathname]);
 
+  useEscapeClose(open, () => setOpen(false), { priority: LAYER_PRIORITY.SHEET });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) {
-        setOpen(false);
-        return;
-      }
       if (
         e.key === "[" &&
         !e.metaKey &&
@@ -84,7 +83,7 @@ export function MobileNavProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, toggleCollapsed]);
+  }, [toggleCollapsed]);
 
   const toggle = useCallback(() => setOpen((v) => !v), []);
 

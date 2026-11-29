@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useRelayEnvironment } from "react-relay/hooks";
 import { X } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   buildQuickEditStatusOptions,
   computePopoverPosition,
@@ -70,35 +71,11 @@ export const TrackerQuickEditPopover: React.FC<TrackerQuickEditPopoverProps> = (
     dateInputRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !saving) {
-        if (
-          typeof document !== "undefined" &&
-          document.querySelector('[data-spark-command-palette-open="true"]')
-        ) {
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    const onPointerDown = (e: PointerEvent | MouseEvent) => {
-      if (saving) return;
-      const target = e.target as Node | null;
-      if (!target) return;
-      if (popoverRef.current?.contains(target)) return;
-      if (anchorEl && anchorEl.contains(target)) return;
-      onClose();
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      document.removeEventListener("pointerdown", onPointerDown, true);
-    };
-  }, [onClose, anchorEl, saving]);
+  useDismissableLayer(true, onClose, popoverRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+    saving,
+    ignoreElements: [anchorEl ?? null],
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

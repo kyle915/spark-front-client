@@ -3,6 +3,7 @@ import { useMutation } from "react-relay/hooks";
 import { EmailCampaignReportMutation } from "@/api/mutations/EmailCampaignReportMutation";
 import type { EmailCampaignReportMutation as EmailCampaignReportMutationType } from "@api/mutations/__generated__/EmailCampaignReportMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Compose-style modal for the "✉ Email Report" button in the Recaps
@@ -51,6 +52,11 @@ export default function EmailCampaignReportModal({
   const [commitEmail, isSending] =
     useMutation<EmailCampaignReportMutationType>(EmailCampaignReportMutation);
 
+  useEscapeClose(true, onClose, {
+    priority: LAYER_PRIORITY.SHEET,
+    saving: isSending,
+  });
+
   const recipients = splitRecipients(recipientsText);
   const invalid = recipients.filter((r) => !EMAIL_RE.test(r));
   const ready = recipients.length > 0 && invalid.length === 0;
@@ -83,7 +89,9 @@ export default function EmailCampaignReportModal({
 
   return (
     <div
-      onClick={onClose}
+      onClick={() => {
+        if (!isSending) onClose();
+      }}
       className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[8vh]"
       style={{
         background: "rgba(var(--spark-bg-rgb),0.7)",

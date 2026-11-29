@@ -16,6 +16,7 @@ import { RecapReviewFlagBadges } from "./RecapReviewFlagBadges";
 import type { ReviewFlagSummary } from "./reviewCheckDisplay";
 import { resolveRecapQuickPeekKey } from "./recapQuickPeek";
 import { useQuickPeekPhotos } from "./useQuickPeekPhotos";
+import { formatEventDateLong } from "@/utils/eventLabel";
 
 export interface RecapQuickPeekItem {
   kind: "legacy" | "custom";
@@ -50,19 +51,8 @@ export interface RecapQuickPeekItem {
   archivedAt: string | null;
 }
 
-const fmtDate = (raw: string | null | undefined) => {
-  if (!raw) return "—";
-  try {
-    return new Date(raw).toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return raw;
-  }
-};
+const fmtDate = (raw: string | null | undefined) =>
+  formatEventDateLong(raw) || "—";
 
 export function RecapQuickPeekSheet({
   recap,
@@ -239,6 +229,7 @@ export function RecapQuickPeekSheet({
     <SparkSheet
       open={open}
       onOpenChange={onOpenChange}
+      dismissDisabled={approving}
       side="right"
       eyebrow={`Recap quick peek · ${shortCode}`}
       title={recap.name}
@@ -504,12 +495,18 @@ export function RecapQuickPeekSheet({
           ) : null}
 
           <div className="spark-inset-group">
-            <div className="spark-inset-row justify-between text-sm">
-              <span style={{ color: "var(--spark-text-meta)" }}>Event date</span>
-              <span className="font-medium tab-num">{fmtDate(recap.date)}</span>
+            <div className="spark-inset-row justify-between gap-3 text-sm">
+              <span className="shrink-0" style={{ color: "var(--spark-text-meta)" }}>
+                Event date
+              </span>
+              <span className="font-medium tab-num shrink-0 whitespace-nowrap">
+                {fmtDate(recap.date)}
+              </span>
             </div>
-            <div className="spark-inset-row justify-between text-sm">
-              <span style={{ color: "var(--spark-text-meta)" }}>Store</span>
+            <div className="spark-inset-row justify-between gap-3 text-sm">
+              <span className="shrink-0" style={{ color: "var(--spark-text-meta)" }}>
+                Store
+              </span>
               {hasRetailer ? (
                 <button
                   type="button"
@@ -520,11 +517,16 @@ export function RecapQuickPeekSheet({
                       fallbackTitle: recap.retailerName,
                     });
                   }}
-                  className="font-medium underline underline-offset-2 text-right truncate max-w-[65%]"
+                  className="font-medium underline underline-offset-2 text-right inline-flex items-center justify-end min-w-0 max-w-[70%]"
                   style={{ color: "var(--spark-text)" }}
                 >
-                  {recap.retailerName}
-                  {recap.stateCode ? ` · ${recap.stateCode}` : ""}
+                  <span className="truncate min-w-0">{recap.retailerName}</span>
+                  {recap.stateCode ? (
+                    <span className="shrink-0 whitespace-nowrap">
+                      {" · "}
+                      {recap.stateCode}
+                    </span>
+                  ) : null}
                 </button>
               ) : (
                 <span className="font-medium">

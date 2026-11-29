@@ -35,6 +35,7 @@ import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkFilterBar from "@/shared/SparkFilterBar";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import "@/plans/plans.css";
 
 type PlanRow = NonNullable<
@@ -83,6 +84,11 @@ const CreatePlanSheet: React.FC<{
   const [endDate, setEndDate] = useState("");
   const [targetCount, setTargetCount] = useState("");
   const [markets, setMarkets] = useState("");
+
+  useEscapeClose(open, onClose, {
+    priority: LAYER_PRIORITY.FILTER,
+    saving: inFlight,
+  });
 
   useEffect(() => {
     if (!open || !initialPreset) return;

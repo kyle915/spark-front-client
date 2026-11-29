@@ -33,6 +33,7 @@ import { parseCsvTokens } from "./regionalAlertsHelpers";
 import { BellToggle, InkSwitch } from "@/motion/InkSwitch";
 import { ChipInput } from "@/motion/ChipInput";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 const TEXT = { color: "var(--spark-text)" } as const;
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -88,6 +89,11 @@ export const RegionalAlertsCard: React.FC<{
   const [webhookUrl, setWebhookUrl] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [testingUuid, setTestingUuid] = useState<string | null>(null);
+
+  useEscapeClose(editorOpen, () => setEditorOpen(false), {
+    priority: LAYER_PRIORITY.FILTER,
+    saving,
+  });
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
@@ -374,8 +380,9 @@ export const RegionalAlertsCard: React.FC<{
             </h3>
             <button
               type="button"
+              disabled={saving}
               onClick={() => setEditorOpen(false)}
-              className="p-1 rounded-lg cursor-pointer"
+              className="p-1 rounded-lg cursor-pointer disabled:opacity-50"
               style={{ background: "transparent", border: "none", ...META }}
               aria-label="Close alert editor"
             >
@@ -563,8 +570,9 @@ export const RegionalAlertsCard: React.FC<{
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
+              disabled={saving}
               onClick={() => setEditorOpen(false)}
-              className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg cursor-pointer"
+              className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>

@@ -24,6 +24,7 @@ import { useAuthStore } from "@/store/authStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { useMobileNav } from "./MobileNavContext";
 import { TenantLogo } from "./TenantLogo.tsx";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   groupTenantsByLetter,
   loadTenantFavorites,
@@ -102,21 +103,9 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
     [onOpenChange],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const onClick = (e: MouseEvent) => {
-      if (!wrapperRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, setOpen]);
+  useDismissableLayer(open, () => setOpen(false), wrapperRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
 
   useEffect(() => {
     if (!open) {

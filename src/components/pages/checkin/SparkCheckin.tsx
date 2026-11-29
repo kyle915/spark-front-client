@@ -4,6 +4,7 @@ import CheckinStepBar from "./CheckinStepBar";
 import { checkinSteps } from "./checkinSteps";
 import { SwipeToConfirm } from "@/motion/ConfirmGestures";
 import { CodeShakeBox } from "@/motion/CopyMorphButton";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import TimesheetIdentify from "./TimesheetIdentify";
 import {
   TIMESHEET_CLOCKED_IN_HINT,
@@ -225,19 +226,16 @@ function QrViewer({
   resource: CheckinResource;
   onClose: () => void;
 }) {
-  // Esc to close, and don't let the page behind scroll under the viewer.
+  useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.SHEET });
+
+  // Don't let the page behind scroll under the viewer.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div

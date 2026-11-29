@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import SparkSheet from "@/shared/SparkSheet";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { useAuthStore } from "@/store/authStore";
 import { useTerritory } from "@/store/territoryStore";
 import {
@@ -362,6 +363,7 @@ export const TerritoryControl: React.FC = () => {
     clearTerritory,
   } = useTerritory();
   const [open, setOpen] = useState(false);
+  useEscapeClose(open, () => setOpen(false), { priority: LAYER_PRIORITY.MENU });
 
   const handleSave = (states: string[], chains: string[]) => {
     const hasAny = states.length > 0 || chains.length > 0;

@@ -100,10 +100,16 @@ export async function fetchNearbyProspects(params: {
   }
 }
 
+export type AccountMapPinRepairResult = {
+  repaired: number;
+  remaining: number;
+  lookupAvailable: boolean;
+};
+
 export async function repairAccountMapPins(
   tenantId: string | null,
   limit = 25,
-): Promise<{ repaired: number; remaining: number; lookupAvailable: boolean }> {
+): Promise<AccountMapPinRepairResult> {
   try {
     const res = await mutate<RepairAccountMapPinsMutationType>(
       RepairAccountMapPinsMutation,
@@ -113,6 +119,41 @@ export async function repairAccountMapPins(
   } catch {
     return { repaired: 0, remaining: 0, lookupAvailable: false };
   }
+}
+
+export async function runAccountMapPinRepair(options: {
+  tenantId: string | null;
+  limit?: number;
+  maxPasses?: number;
+  isActive?: () => boolean;
+  repairFn?: (
+    tenantId: string | null,
+    limit: number,
+  ) => Promise<AccountMapPinRepairResult>;
+  onRepaired: () => void;
+}): Promise<boolean> {
+  const {
+    tenantId,
+    limit = 25,
+    maxPasses = 3,
+    isActive = () => true,
+    repairFn = repairAccountMapPins,
+    onRepaired,
+  } = options;
+  let anyRepaired = false;
+  for (let pass = 0; pass < maxPasses; pass += 1) {
+    const res = await repairFn(tenantId, limit);
+    if (!isActive()) return false;
+    if (res.repaired > 0) anyRepaired = true;
+    if (!res.lookupAvailable || res.remaining === 0 || res.repaired === 0) {
+      break;
+    }
+  }
+  if (isActive() && anyRepaired) {
+    onRepaired();
+    return true;
+  }
+  return false;
 }
 
 export async function optimizeAccountMapRoute(

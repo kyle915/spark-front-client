@@ -7,6 +7,7 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { inputColorScheme } from "@/theme/inputColorScheme";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Month-end expense receipts export — drop-in button + modal, mirroring
@@ -69,6 +70,11 @@ export const ExportReceiptsButton: React.FC<Props> = ({
     useMutation<ExportExpenseReceiptsMutationType>(
       ExportExpenseReceiptsMutation,
     );
+
+  useEscapeClose(open, () => setOpen(false), {
+    priority: LAYER_PRIORITY.SHEET,
+    saving: isExporting,
+  });
 
   if (!isAdmin) return null;
 
@@ -134,7 +140,9 @@ export const ExportReceiptsButton: React.FC<Props> = ({
 
       {open && (
         <div
-          onClick={() => setOpen(false)}
+          onClick={() => {
+            if (!isExporting) setOpen(false);
+          }}
           className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[16vh]"
           style={{
             background: "rgba(10,11,13,0.7)",
@@ -198,7 +206,8 @@ export const ExportReceiptsButton: React.FC<Props> = ({
             >
               <button
                 type="button"
-                className="px-4 py-2 rounded-lg text-sm"
+                disabled={isExporting}
+                className="px-4 py-2 rounded-lg text-sm disabled:opacity-50"
                 style={{
                   background: "transparent",
                   border: "1px solid rgba(var(--spark-ink-rgb),0.18)",

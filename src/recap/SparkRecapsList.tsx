@@ -2,6 +2,9 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { Calendar } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
+import { formatRecapDisplayDate } from "@/utils/eventLabel";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
@@ -201,7 +204,7 @@ function toStateCode(input: string | null | undefined): string | null {
   return null;
 }
 
-type Recap = {
+export type Recap = {
   // Discriminator. "legacy" rows come from the Recap model + the
   // `recaps` GraphQL resolver. "custom" rows come from the CustomRecap
   // model + the `customRecaps` resolver — used by tenants on a Custom
@@ -217,6 +220,7 @@ type Recap = {
   uuid: string;
   name: string;
   date: string;
+  eventDate: string | null;
   retailerName: string;
   stateCode: string | null;
   approved: boolean;
@@ -307,19 +311,6 @@ function demoteEngWhenConvIsLime<
   );
 }
 
-const formatDate = (raw: string | null | undefined) => {
-  if (!raw) return "";
-  try {
-    return new Date(raw).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return raw;
-  }
-};
-
 const SlaHours: React.FC<{ since: string }> = ({ since }) => {
   const ms = Date.now() - new Date(since).getTime();
   if (!Number.isFinite(ms) || ms < 0) return null;
@@ -390,6 +381,7 @@ const mapLegacyRecap = (n: LegacyRecapNode): Recap => {
     uuid: String(n.uuid),
     name: n.name ?? "Untitled recap",
     date: n.eventDate ?? n.createdAt ?? "",
+    eventDate: n.eventDate ?? null,
     retailerName,
     stateCode,
     approved: Boolean(n.approved),
@@ -433,6 +425,7 @@ const mapCustomRecap = (n: CustomRecapNode): Recap => ({
   uuid: String(n.uuid),
   name: n.name ?? n.customRecapTemplate?.name ?? "Custom recap",
   date: n.eventDate ?? n.createdAt ?? "",
+  eventDate: n.eventDate ?? null,
   retailerName: n.eventRetailer || "—",
   stateCode: toStateCode(n.eventState) ?? toStateCode(n.eventAddress),
   approved: Boolean(n.approved),
@@ -485,7 +478,7 @@ const recapsFromConnection = <
     ?.filter((n): n is TNode => Boolean(n))
     ?.map(mapNode) ?? [];
 
-const RecapCard: React.FC<{
+export const RecapCard: React.FC<{
   recap: Recap;
   // Destination URL for this recap. Rendered as a real <a href> (see the
   // stretched-link overlay below) so right-click → "Open in new tab",
@@ -525,6 +518,8 @@ const RecapCard: React.FC<{
   const statusText = status.text;
   const convValue = conversionStr(recap, "—");
   const convLive = convValue !== "—";
+  const displayDate = formatRecapDisplayDate(recap.eventDate, recap.date);
+  const dateKindLabel = recap.eventDate ? "Event" : "Filed";
   const completeness = emptyShell
     ? "Not filed"
     : [
@@ -683,6 +678,27 @@ const RecapCard: React.FC<{
       <p className="font-bold text-sm truncate" title={recap.name}>
         {recap.name}
       </p>
+      {displayDate ? (
+        <div
+          className="mt-1 flex items-center gap-1.5 text-[11px] font-medium shrink-0 whitespace-nowrap tab-num"
+          style={{ color: "var(--spark-text-secondary)" }}
+          data-testid="recap-card-event-date"
+        >
+          <Calendar
+            size={12}
+            strokeWidth={1.85}
+            className="shrink-0 opacity-75"
+            aria-hidden
+          />
+          <span className="mono text-[10px] uppercase tracking-[0.1em] opacity-75">
+            {dateKindLabel}
+          </span>
+          <span aria-hidden className="opacity-50">
+            ·
+          </span>
+          <span className="shrink-0 whitespace-nowrap">{displayDate}</span>
+        </div>
+      ) : null}
       {recap.isThirdParty ? (
         <div className="mt-2 flex items-center gap-2 flex-wrap">
           <ThirdPartyRecapBadge notInTotals={recap.excludeFromAggregates} />
@@ -697,51 +713,57 @@ const RecapCard: React.FC<{
           <RecapSourceBadge label={recap.sourceLabel} />
         </div>
       ) : null}
-      <p
-        className="mono text-[10px] uppercase mt-1 truncate"
+      <div
+        className="mono text-[10px] uppercase mt-1 flex items-center min-w-0"
         style={{
           letterSpacing: "0.14em",
           color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
         }}
       >
-        {/* BA FIRST. "Who filed this" is the first thing ops asks of a
-            recap, and on a walk-in event there's no retailer, so the line
-            used to open with a bare em-dash. Retailer is kept but only when
-            it's real. */}
-        {baLabel(recap.baName) || "Unattributed"}
-        {recap.retailerName && recap.retailerName !== "—" ? (
-          <>
+        <span className="truncate min-w-0">
+          {/* BA FIRST. "Who filed this" is the first thing ops asks of a
+              recap, and on a walk-in event there's no retailer, so the line
+              used to open with a bare em-dash. Retailer is kept but only when
+              it's real. */}
+          {baLabel(recap.baName) || "Unattributed"}
+          {recap.retailerName && recap.retailerName !== "—" ? (
+            <>
+              {" · "}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  useStoreSheetStore.getState().openStoreSheet({
+                    recapId: recap.uuid,
+                    storeName: recap.retailerName,
+                    fallbackTitle: recap.retailerName,
+                  });
+                }}
+                title={`Open store profile for ${recap.retailerName}`}
+                className="relative z-20 underline underline-offset-2 cursor-pointer uppercase mono text-[10px]"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  background: "none",
+                  border: 0,
+                  padding: 0,
+                  letterSpacing: "0.14em",
+                }}
+              >
+                {recap.retailerName}
+              </button>
+            </>
+          ) : (
+            ""
+          )}
+        </span>
+        {recap.stateCode ? (
+          <span className="shrink-0 whitespace-nowrap">
             {" · "}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                useStoreSheetStore.getState().openStoreSheet({
-                  recapId: recap.uuid,
-                  storeName: recap.retailerName,
-                  fallbackTitle: recap.retailerName,
-                });
-              }}
-              title={`Open store profile for ${recap.retailerName}`}
-              className="relative z-20 underline underline-offset-2 cursor-pointer uppercase mono text-[10px]"
-              style={{
-                color: "var(--spark-text-secondary)",
-                background: "none",
-                border: 0,
-                padding: 0,
-                letterSpacing: "0.14em",
-              }}
-            >
-              {recap.retailerName}
-            </button>
-          </>
-        ) : (
-          ""
-        )}
-        {recap.stateCode ? ` · ${recap.stateCode}` : ""}
-        {recap.date ? ` · ${formatDate(recap.date)}` : ""}
-      </p>
+            {recap.stateCode}
+          </span>
+        ) : null}
+      </div>
       <p
         className="mono text-[10px] mt-1"
         style={{
@@ -933,7 +955,7 @@ const RecapCompactRow: React.FC<{
   const line = scanRecapLine({
     who: baLabel(recap.baName) || "Unattributed",
     activation: recapActivationFilterLabel(recap.recapType),
-    date: formatDate(recap.date),
+    date: formatRecapDisplayDate(recap.eventDate, recap.date),
     status: status.text,
     engagements: recap.engagements,
   });
@@ -2332,28 +2354,31 @@ export default function SparkRecapsList() {
     if (baFromNav) setBaName(baFromNav);
   }, [baFromNav]);
   const [opsOpen, setOpsOpen] = useState(false);
+  const opsPanelRef = useRef<HTMLDivElement | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null);
   // Date-window chip menu (30 / 60 / 90 days / All time).
   const [windowMenuOpen, setWindowMenuOpen] = useState(false);
   const windowMenuRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!windowMenuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (!windowMenuRef.current?.contains(e.target as Node)) {
-        setWindowMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setWindowMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [windowMenuOpen]);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  useDismissableLayer(toolsOpen, () => setToolsOpen(false), toolsMenuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+  useDismissableLayer(opsOpen, () => setOpsOpen(false), opsPanelRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+  useDismissableLayer(
+    windowMenuOpen,
+    () => setWindowMenuOpen(false),
+    windowMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+  useEscapeClose(moreFiltersOpen, () => setMoreFiltersOpen(false), {
+    priority: LAYER_PRIORITY.FILTER,
+  });
+  useEscapeClose(showHelp, () => setShowHelp(false), {
+    priority: LAYER_PRIORITY.SHEET,
+  });
   const activeFilterCount =
     Number(retailerFilter !== "all") +
     Number(stateFilter !== "all") +
@@ -2701,6 +2726,8 @@ export default function SparkRecapsList() {
     if (focusedIdx >= visibleRecaps.length) setFocusedIdx(visibleRecaps.length - 1);
   }, [visibleRecaps.length, focusedIdx]);
 
+  const modalOpenRef = useRef(false);
+
   useEffect(() => {
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
@@ -2713,9 +2740,9 @@ export default function SparkRecapsList() {
       );
     };
     const onKey = (e: KeyboardEvent) => {
-      if (peekUuid) return;
+      if (peekUuid || modalOpenRef.current) return;
       if (showHelp) {
-        if (e.key === "Escape" || e.key === "?") {
+        if (e.key === "?") {
           e.preventDefault();
           setShowHelp(false);
         }
@@ -3191,6 +3218,9 @@ export default function SparkRecapsList() {
     }
   });
   const [pinViewPromptOpen, setPinViewPromptOpen] = useState(false);
+  modalOpenRef.current = Boolean(
+    emailReportOpen || bulkShareOpen || pinViewPromptOpen || confirmArchiveTargets,
+  );
   const persistViews = (next: SavedView[]) => {
     setSavedViews(next);
     localStorage.setItem(viewsKey, JSON.stringify(next));
@@ -3748,7 +3778,7 @@ export default function SparkRecapsList() {
               onChange={setActivationFilter}
             />
             {/* Cards, scan, dates, export, map, select, pin, and jump live in one menu. */}
-            <div>
+            <div ref={toolsMenuRef}>
               <button
                 type="button"
                 onClick={() => {
@@ -3944,6 +3974,7 @@ export default function SparkRecapsList() {
           {/* Export menu when opened from More */}
           {opsOpen && (
             <div
+              ref={opsPanelRef}
               className="flex flex-col gap-1 p-2 rounded-2xl"
               style={{
                 background: "rgba(var(--spark-bg-rgb),0.98)",
@@ -4613,7 +4644,9 @@ export default function SparkRecapsList() {
             recap={peekRecap}
             open={Boolean(peekRecap)}
             onOpenChange={(next) => {
-              if (!next) setPeekUuid(null);
+              if (!next && !(isBulkApproving || approvePhase !== "idle")) {
+                setPeekUuid(null);
+              }
             }}
             index={Math.max(0, peekIdx)}
             total={visibleRecaps.length}

@@ -7,6 +7,7 @@ import type {
 } from "react-hook-form";
 import { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 type SelectOption = {
   value: string | number;
@@ -87,21 +88,15 @@ const FormAutocomplete = <T extends FieldValues>({
     option.label.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-        setSearchTerm("");
-      }
-    };
+  const closeMenu = () => {
+    setIsOpen(false);
+    setSearchTerm("");
+    setHighlightedIndex(-1);
+  };
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  useDismissableLayer(isOpen && !disabled, closeMenu, dropdownRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   const handleSelect = (option: SelectOption) => {
     field.onChange(String(option.value));
@@ -135,11 +130,6 @@ const FormAutocomplete = <T extends FieldValues>({
         if (highlightedIndex >= 0 && filteredOptions[highlightedIndex]) {
           handleSelect(filteredOptions[highlightedIndex]);
         }
-        break;
-      case "Escape":
-        setIsOpen(false);
-        setSearchTerm("");
-        setHighlightedIndex(-1);
         break;
     }
   };

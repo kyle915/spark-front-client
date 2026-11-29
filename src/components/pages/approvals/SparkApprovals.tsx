@@ -23,6 +23,7 @@ import {
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 import { AlertTriangle, ArrowUpRight, Check, X } from "lucide-react";
 import RequestQuickPeekSheet from "@/requests/RequestQuickPeekSheet";
 import { type QuickPeekItem } from "@/requests/quickPeekNav";
@@ -871,7 +872,7 @@ const ApprovalsInner: React.FC = () => {
       );
     };
     const onKey = (e: KeyboardEvent) => {
-      // Modal-open guards
+      // Modal-open guards (Escape dismissal is handled by SparkOverlay LIFO)
       if (
         approving ||
         declining ||
@@ -879,13 +880,6 @@ const ApprovalsInner: React.FC = () => {
         bulkDeclineOpen ||
         showHelp
       ) {
-        if (e.key === "Escape") {
-          setApproving(null);
-          setDeclining(null);
-          setBulkConfirm(false);
-          setBulkDeclineOpen(false);
-          setShowHelp(false);
-        }
         return;
       }
       // "/" focuses search — Gmail/Linear convention
@@ -977,6 +971,7 @@ const ApprovalsInner: React.FC = () => {
     approving,
     declining,
     bulkConfirm,
+    bulkDeclineOpen,
     showHelp,
     selectedIds,
   ]);
@@ -1410,7 +1405,10 @@ const ApprovalsInner: React.FC = () => {
 
       <RequestQuickPeekSheet
         open={peekOpen && Boolean(peekItem)}
-        onOpenChange={setPeekOpen}
+        onOpenChange={(next) => {
+          if (!next && busyId) return;
+          setPeekOpen(next);
+        }}
         item={peekItem}
         index={focusedIdx}
         total={rows.length}
@@ -1443,325 +1441,307 @@ const ApprovalsInner: React.FC = () => {
       {/* Keyboard shortcuts help — appears on '?' key or '?' button click.
           Lifted from the Gmail/Linear playbook: power users want these,
           mouse users never see them. */}
-      {showHelp && (
-        <div
-          onClick={() => setShowHelp(false)}
-          className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
+      <SparkOverlay
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        priority={LAYER_PRIORITY.SHEET}
+        size="md"
+        label="Keyboard shortcuts"
+      >
+        <p
+          className="mono text-[10px] mb-1"
           style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
+            letterSpacing: "0.18em",
+            color: "var(--spark-sky)",
           }}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md spark-card p-6"
-            style={{ borderRadius: 20 }}
-          >
-            <p
-              className="mono text-[10px] mb-1"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-sky)",
-              }}
+          KEYBOARD SHORTCUTS
+        </p>
+        <h2
+          className="display text-2xl font-bold mb-4"
+          style={{ letterSpacing: "-0.03em" }}
+        >
+          Fly through the queue.
+        </h2>
+        <div className="space-y-2 text-sm">
+          {[
+            ["j / ↓", "Next request"],
+            ["k / ↑", "Previous request"],
+            ["a", "Approve focused (confirm)"],
+            ["shift + a", "Approve focused now"],
+            ["d", "Decline focused (confirm)"],
+            ["shift + d", "Decline focused (reason)"],
+            ["space / x", "Toggle bulk-select"],
+            ["enter", "Open full view"],
+            ["/", "Focus search"],
+            ["esc", "Clear selection / drop focus"],
+            ["?", "This help"],
+          ].map(([key, desc]) => (
+            <div
+              key={key}
+              className="flex items-center justify-between gap-3"
             >
-              KEYBOARD SHORTCUTS
-            </p>
-            <h2
-              className="display text-2xl font-bold mb-4"
-              style={{ letterSpacing: "-0.03em" }}
-            >
-              Fly through the queue.
-            </h2>
-            <div className="space-y-2 text-sm">
-              {[
-                ["j / ↓", "Next request"],
-                ["k / ↑", "Previous request"],
-                ["a", "Approve focused (confirm)"],
-                ["shift + a", "Approve focused now"],
-                ["d", "Decline focused (confirm)"],
-                ["shift + d", "Decline focused (reason)"],
-                ["space / x", "Toggle bulk-select"],
-                ["enter", "Open full view"],
-                ["/", "Focus search"],
-                ["esc", "Clear selection / drop focus"],
-                ["?", "This help"],
-              ].map(([key, desc]) => (
-                <div
-                  key={key}
-                  className="flex items-center justify-between gap-3"
-                >
-                  <span
-                    style={{ color: "var(--spark-text-secondary)" }}
-                  >
-                    {desc}
-                  </span>
-                  <kbd
-                    className="mono px-2 py-0.5 rounded-md text-[11px]"
-                    style={{
-                      letterSpacing: "0.04em",
-                      background: "rgba(var(--spark-ink-rgb),0.05)",
-                      border: "1px solid rgba(var(--spark-ink-rgb),0.15)",
-                      color: "var(--spark-text)",
-                    }}
-                  >
-                    {key}
-                  </kbd>
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-end mt-5">
-              <button
-                onClick={() => setShowHelp(false)}
-                className="mono text-[11px] px-3"
+              <span
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {desc}
+              </span>
+              <kbd
+                className="mono px-2 py-0.5 rounded-md text-[11px]"
                 style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+                  letterSpacing: "0.04em",
+                  background: "rgba(var(--spark-ink-rgb),0.05)",
+                  border: "1px solid rgba(var(--spark-ink-rgb),0.15)",
+                  color: "var(--spark-text)",
                 }}
               >
-                ESC
-              </button>
+                {key}
+              </kbd>
             </div>
-          </div>
+          ))}
         </div>
-      )}
+        <div className="flex justify-end mt-5">
+          <button
+            type="button"
+            onClick={() => setShowHelp(false)}
+            className="mono text-[11px] px-3"
+            style={{
+              letterSpacing: "0.14em",
+              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+            }}
+          >
+            ESC
+          </button>
+        </div>
+      </SparkOverlay>
 
       {/* Bulk approve confirmation. Selected rows get approved sequentially
           so backend errors don't blast all at once and the user gets a
           clean success/fail count. */}
-      {bulkConfirm && (
-        <div
-          onClick={() => !bulkBusy && setBulkConfirm(false)}
-          className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
+      <SparkOverlay
+        open={bulkConfirm}
+        onClose={() => !bulkBusy && setBulkConfirm(false)}
+        priority={LAYER_PRIORITY.TOP}
+        saving={bulkBusy}
+        size="md"
+        label={`Approve ${selectedCount} requests`}
+      >
+        <p
+          className="mono text-[10px] mb-1"
           style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
+            letterSpacing: "0.18em",
+            color: "var(--spark-lime)",
           }}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg spark-card p-6"
-            style={{ borderRadius: 20 }}
-          >
-            <p
-              className="mono text-[10px] mb-1"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-lime)",
-              }}
-            >
-              BULK APPROVE
-            </p>
-            <h2
-              className="display text-2xl font-bold"
-              style={{ letterSpacing: "-0.03em" }}
-            >
-              Approve {selectedCount} request{selectedCount === 1 ? "" : "s"}?
-            </h2>
-            <p
-              className="text-sm mt-2"
-              style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
-            >
-              Each one creates an Event row and triggers the branded
-              approval email to its requestor. Failures (if any) get
-              surfaced in the toast — successes are removed from the
-              queue.
-            </p>
-            <div
-              className="mt-4 p-4 rounded-xl text-xs max-h-48 overflow-y-auto"
-              style={{
-                background: "rgba(var(--spark-accent-rgb),0.06)",
-                border: "1px solid rgba(var(--spark-accent-rgb),0.18)",
-                color: "var(--spark-text-secondary)",
-                lineHeight: 1.5,
-              }}
-            >
-              {rows
-                .filter((r) => selectedIds.has(r.id))
-                .slice(0, 20)
-                .map((r) => (
-                  <div key={r.id}>
-                    <span
-                      className="mono text-[10px]"
-                      style={{
-                        letterSpacing: "0.14em",
-                        color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                      }}
-                    >
-                      {r.reqId}
-                    </span>{" "}
-                    · {r.venue}
-                  </div>
-                ))}
-              {selectedCount > 20 && (
-                <div
-                  className="mono text-[10px] mt-1"
+          BULK APPROVE
+        </p>
+        <h2
+          className="display text-2xl font-bold"
+          style={{ letterSpacing: "-0.03em" }}
+        >
+          Approve {selectedCount} request{selectedCount === 1 ? "" : "s"}?
+        </h2>
+        <p
+          className="text-sm mt-2"
+          style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
+        >
+          Each one creates an Event row and triggers the branded
+          approval email to its requestor. Failures (if any) get
+          surfaced in the toast — successes are removed from the
+          queue.
+        </p>
+        <div
+          className="mt-4 p-4 rounded-xl text-xs max-h-48 overflow-y-auto"
+          style={{
+            background: "rgba(var(--spark-accent-rgb),0.06)",
+            border: "1px solid rgba(var(--spark-accent-rgb),0.18)",
+            color: "var(--spark-text-secondary)",
+            lineHeight: 1.5,
+          }}
+        >
+          {rows
+            .filter((r) => selectedIds.has(r.id))
+            .slice(0, 20)
+            .map((r) => (
+              <div key={r.id}>
+                <span
+                  className="mono text-[10px]"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
                   }}
                 >
-                  …and {selectedCount - 20} more
-                </div>
-              )}
+                  {r.reqId}
+                </span>{" "}
+                · {r.venue}
+              </div>
+            ))}
+          {selectedCount > 20 && (
+            <div
+              className="mono text-[10px] mt-1"
+              style={{
+                letterSpacing: "0.14em",
+                color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+              }}
+            >
+              …and {selectedCount - 20} more
             </div>
-            <div className="flex justify-end gap-2 mt-5">
-              <button
-                onClick={() => {
-                  if (bulkBusy) return;
-                  setBulkConfirm(false);
-                }}
-                className="mono text-[11px] px-3"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                }}
-              >
-                CANCEL
-              </button>
-              <button
-                onClick={confirmBulkApprove}
-                disabled={bulkBusy}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                  opacity: bulkBusy ? 0.5 : 1,
-                }}
-              >
-                {bulkBusy
-                  ? `Approving… (${selectedCount})`
-                  : `✓ Approve ${selectedCount} + notify`}
-              </button>
-            </div>
-          </div>
+          )}
         </div>
-      )}
+        <div className="flex justify-end gap-2 mt-5">
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onClick={() => {
+              if (bulkBusy) return;
+              setBulkConfirm(false);
+            }}
+            className="mono text-[11px] px-3 disabled:opacity-50"
+            style={{
+              letterSpacing: "0.14em",
+              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+            }}
+          >
+            CANCEL
+          </button>
+          <button
+            type="button"
+            onClick={confirmBulkApprove}
+            disabled={bulkBusy}
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+              opacity: bulkBusy ? 0.5 : 1,
+            }}
+          >
+            {bulkBusy
+              ? `Approving… (${selectedCount})`
+              : `✓ Approve ${selectedCount} + notify`}
+          </button>
+        </div>
+      </SparkOverlay>
 
       {/* Bulk decline modal. Shared reason for the whole batch — each
           requestor still gets a personalised email via the branded
           template, only the reason text is shared. ≥8 chars enforced
           per the single-row decline pattern. */}
-      {bulkDeclineOpen && (
-        <div
-          onClick={() => !bulkBusy && setBulkDeclineOpen(false)}
-          className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
+      <SparkOverlay
+        open={bulkDeclineOpen}
+        onClose={() => !bulkBusy && setBulkDeclineOpen(false)}
+        priority={LAYER_PRIORITY.TOP}
+        saving={bulkBusy}
+        size="md"
+        label={`Decline ${selectedCount} requests`}
+      >
+        <p
+          className="mono text-[10px] mb-1"
           style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
+            letterSpacing: "0.18em",
+            color: "var(--spark-orange)",
           }}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg spark-card p-6"
-            style={{ borderRadius: 20 }}
-          >
-            <p
-              className="mono text-[10px] mb-1"
+          BULK DECLINE
+        </p>
+        <h2
+          className="display text-2xl font-bold"
+          style={{ letterSpacing: "-0.03em" }}
+        >
+          Decline {selectedCount} request{selectedCount === 1 ? "" : "s"}?
+        </h2>
+        <p
+          className="text-sm mt-2"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          One reason for the whole batch. Each requestor gets their
+          own branded email with this note.
+        </p>
+        {/* Common-reason chips — same presets as the single-row
+            decline. Speed up the common case of inventory/timing. */}
+        <div className="flex flex-wrap gap-2 mt-4">
+          {[
+            "No inventory in these markets right now — please re-pitch for Q3.",
+            "Dates don't work for this batch — could you push by 1-2 weeks?",
+            "These accounts aren't on our priority list this quarter.",
+          ].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => setBulkDeclineReason(preset)}
+              className="mono text-[10px] px-2.5 py-1.5 rounded-lg transition"
               style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-orange)",
+                letterSpacing: "0.12em",
+                background: "rgba(239,90,42,0.08)",
+                border: "1px solid rgba(239,90,42,0.25)",
+                color: "var(--spark-text-secondary)",
               }}
             >
-              BULK DECLINE
-            </p>
-            <h2
-              className="display text-2xl font-bold"
-              style={{ letterSpacing: "-0.03em" }}
-            >
-              Decline {selectedCount} request{selectedCount === 1 ? "" : "s"}?
-            </h2>
-            <p
-              className="text-sm mt-2"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              One reason for the whole batch. Each requestor gets their
-              own branded email with this note.
-            </p>
-            {/* Common-reason chips — same presets as the single-row
-                decline. Speed up the common case of inventory/timing. */}
-            <div className="flex flex-wrap gap-2 mt-4">
-              {[
-                "No inventory in these markets right now — please re-pitch for Q3.",
-                "Dates don't work for this batch — could you push by 1-2 weeks?",
-                "These accounts aren't on our priority list this quarter.",
-              ].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setBulkDeclineReason(preset)}
-                  className="mono text-[10px] px-2.5 py-1.5 rounded-lg transition"
-                  style={{
-                    letterSpacing: "0.12em",
-                    background: "rgba(239,90,42,0.08)",
-                    border: "1px solid rgba(239,90,42,0.25)",
-                    color: "var(--spark-text-secondary)",
-                  }}
-                >
-                  {preset.split(" — ")[0].toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <textarea
-              autoFocus
-              value={bulkDeclineReason}
-              onChange={(e) => setBulkDeclineReason(e.target.value)}
-              rows={4}
-              placeholder="e.g., We don't have inventory in these markets until Q3."
-              className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            />
-            <p
-              className="mono text-[10px] mt-1.5"
-              style={{
-                letterSpacing: "0.14em",
-                color:
-                  bulkDeclineReason.trim().length < 8
-                    ? "var(--spark-orange)"
-                    : "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-              }}
-            >
-              {bulkDeclineReason.trim().length < 8
-                ? "AT LEAST A SENTENCE — REQUIRED"
-                : `${bulkDeclineReason.trim().length} CHARS · WILL SEND TO ${selectedCount} REQUESTORS`}
-            </p>
-            <div className="flex justify-end gap-2 mt-5">
-              <button
-                onClick={() => {
-                  if (bulkBusy) return;
-                  setBulkDeclineOpen(false);
-                  setBulkDeclineReason("");
-                }}
-                className="mono text-[11px] px-3"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                }}
-              >
-                CANCEL
-              </button>
-              <button
-                onClick={confirmBulkDecline}
-                disabled={bulkBusy || bulkDeclineReason.trim().length < 8}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-orange)",
-                  color: "var(--spark-on-accent)",
-                  opacity:
-                    bulkBusy || bulkDeclineReason.trim().length < 8 ? 0.5 : 1,
-                }}
-              >
-                {bulkBusy
-                  ? `Declining… (${selectedCount})`
-                  : `✗ Decline ${selectedCount} + send comment`}
-              </button>
-            </div>
-          </div>
+              {preset.split(" — ")[0].toUpperCase()}
+            </button>
+          ))}
         </div>
-      )}
+        <textarea
+          autoFocus
+          value={bulkDeclineReason}
+          onChange={(e) => setBulkDeclineReason(e.target.value)}
+          rows={4}
+          placeholder="e.g., We don't have inventory in these markets until Q3."
+          className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
+          style={{
+            background: "var(--spark-bg)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
+        />
+        <p
+          className="mono text-[10px] mt-1.5"
+          style={{
+            letterSpacing: "0.14em",
+            color:
+              bulkDeclineReason.trim().length < 8
+                ? "var(--spark-orange)"
+                : "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+          }}
+        >
+          {bulkDeclineReason.trim().length < 8
+            ? "AT LEAST A SENTENCE — REQUIRED"
+            : `${bulkDeclineReason.trim().length} CHARS · WILL SEND TO ${selectedCount} REQUESTORS`}
+        </p>
+        <div className="flex justify-end gap-2 mt-5">
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onClick={() => {
+              if (bulkBusy) return;
+              setBulkDeclineOpen(false);
+              setBulkDeclineReason("");
+            }}
+            className="mono text-[11px] px-3 disabled:opacity-50"
+            style={{
+              letterSpacing: "0.14em",
+              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+            }}
+          >
+            CANCEL
+          </button>
+          <button
+            type="button"
+            onClick={confirmBulkDecline}
+            disabled={bulkBusy || bulkDeclineReason.trim().length < 8}
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+            style={{
+              background: "var(--spark-orange)",
+              color: "var(--spark-on-accent)",
+              opacity:
+                bulkBusy || bulkDeclineReason.trim().length < 8 ? 0.5 : 1,
+            }}
+          >
+            {bulkBusy
+              ? `Declining… (${selectedCount})`
+              : `✗ Decline ${selectedCount} + send comment`}
+          </button>
+        </div>
+      </SparkOverlay>
 
       {/* Approve confirmation — in Spark chrome instead of browser-native
           confirm(). Surfaces what actually happens downstream so kyle
@@ -1771,6 +1751,8 @@ const ApprovalsInner: React.FC = () => {
           onClose={() => {
             if (!busyId) setApproving(null);
           }}
+          priority={LAYER_PRIORITY.TOP}
+          saving={Boolean(busyId)}
           size="md"
           label={`Approve ${approving.reqId}?`}
         >
@@ -1812,11 +1794,12 @@ const ApprovalsInner: React.FC = () => {
                 {busyId ? "Approving…" : "Approve + notify"}
               </button>
               <button
+                disabled={busyId !== null}
                 onClick={() => {
                   if (busyId) return;
                   setApproving(null);
                 }}
-                className="spark-overlay-action spark-overlay-action-cancel"
+                className="spark-overlay-action spark-overlay-action-cancel disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -1828,139 +1811,135 @@ const ApprovalsInner: React.FC = () => {
           comment goes back to the requestor in the branded decline
           email so they can revise/resubmit. */}
       {declining && (
-        <div
-          onClick={() => !busyId && setDeclining(null)}
-          className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
-          style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
-          }}
+        <SparkOverlay
+          onClose={() => !busyId && setDeclining(null)}
+          priority={LAYER_PRIORITY.TOP}
+          saving={Boolean(busyId)}
+          size="md"
+          label={`Decline ${declining.reqId}?`}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg spark-card p-6"
-            style={{ borderRadius: 20 }}
+          <p
+            className="mono text-[10px] mb-1"
+            style={{
+              letterSpacing: "0.18em",
+              color: "var(--spark-orange)",
+            }}
           >
-            <p
-              className="mono text-[10px] mb-1"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-orange)",
+            DECLINE REQUEST
+          </p>
+          <h2
+            className="display text-2xl font-bold"
+            style={{ letterSpacing: "-0.03em" }}
+          >
+            Why are you declining {declining.reqId}?
+          </h2>
+          <p
+            className="text-sm mt-2"
+            style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
+          >
+            This goes to <strong>{declining.requester}</strong> in the
+            decline email so they can revise and resubmit. Be specific —
+            "out of inventory in this market" beats "no".
+          </p>
+          {/* Common-reason chips — kyle can tap one to seed the textarea
+              and tweak from there. Speeds up the "no inventory in market"
+              case (the most common decline) without skipping the required
+              comment. */}
+          <div className="flex flex-wrap gap-2 mt-4">
+            {[
+              "No inventory in this market right now — please re-pitch for Q3.",
+              "Date doesn't work — could you push by 1–2 weeks?",
+              "Wrong activation type for this account — let's regroup.",
+              "Account isn't on our priority list this quarter.",
+            ].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setDeclineReason(preset)}
+                className="mono text-[10px] px-2.5 py-1.5 rounded-lg transition"
+                style={{
+                  letterSpacing: "0.12em",
+                  background: "rgba(239,90,42,0.08)",
+                  border: "1px solid rgba(239,90,42,0.25)",
+                  color: "var(--spark-text-secondary)",
+                }}
+                onMouseEnter={(e) =>
+                  (e.currentTarget.style.background =
+                    "rgba(239,90,42,0.16)")
+                }
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.background =
+                    "rgba(239,90,42,0.08)")
+                }
+              >
+                {preset.split(" — ")[0].toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <textarea
+            autoFocus
+            value={declineReason}
+            onChange={(e) => setDeclineReason(e.target.value)}
+            rows={4}
+            placeholder="e.g., We don't have inventory in this market until Q3, please push the date."
+            className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          />
+          <p
+            className="mono text-[10px] mt-1.5"
+            style={{
+              letterSpacing: "0.14em",
+              color:
+                declineReason.trim().length < 8
+                  ? "var(--spark-orange)"
+                  : "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+            }}
+          >
+            {declineReason.trim().length < 8
+              ? "AT LEAST A SENTENCE — REQUIRED"
+              : `${declineReason.trim().length} CHARS`}
+          </p>
+          <div className="flex justify-end gap-2 mt-5">
+            <button
+              type="button"
+              disabled={busyId !== null}
+              onClick={() => {
+                if (busyId) return;
+                setDeclining(null);
+                setDeclineReason("");
               }}
-            >
-              DECLINE REQUEST
-            </p>
-            <h2
-              className="display text-2xl font-bold"
-              style={{ letterSpacing: "-0.03em" }}
-            >
-              Why are you declining {declining.reqId}?
-            </h2>
-            <p
-              className="text-sm mt-2"
-              style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
-            >
-              This goes to <strong>{declining.requester}</strong> in the
-              decline email so they can revise and resubmit. Be specific —
-              "out of inventory in this market" beats "no".
-            </p>
-            {/* Common-reason chips — kyle can tap one to seed the textarea
-                and tweak from there. Speeds up the "no inventory in market"
-                case (the most common decline) without skipping the required
-                comment. */}
-            <div className="flex flex-wrap gap-2 mt-4">
-              {[
-                "No inventory in this market right now — please re-pitch for Q3.",
-                "Date doesn't work — could you push by 1–2 weeks?",
-                "Wrong activation type for this account — let's regroup.",
-                "Account isn't on our priority list this quarter.",
-              ].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setDeclineReason(preset)}
-                  className="mono text-[10px] px-2.5 py-1.5 rounded-lg transition"
-                  style={{
-                    letterSpacing: "0.12em",
-                    background: "rgba(239,90,42,0.08)",
-                    border: "1px solid rgba(239,90,42,0.25)",
-                    color: "var(--spark-text-secondary)",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      "rgba(239,90,42,0.16)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background =
-                      "rgba(239,90,42,0.08)")
-                  }
-                >
-                  {preset.split(" — ")[0].toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <textarea
-              autoFocus
-              value={declineReason}
-              onChange={(e) => setDeclineReason(e.target.value)}
-              rows={4}
-              placeholder="e.g., We don't have inventory in this market until Q3, please push the date."
-              className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            />
-            <p
-              className="mono text-[10px] mt-1.5"
+              className="mono text-[11px] px-3 disabled:opacity-50"
               style={{
                 letterSpacing: "0.14em",
-                color:
-                  declineReason.trim().length < 8
-                    ? "var(--spark-orange)"
-                    : "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+                color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
               }}
             >
-              {declineReason.trim().length < 8
-                ? "AT LEAST A SENTENCE — REQUIRED"
-                : `${declineReason.trim().length} CHARS`}
-            </p>
-            <div className="flex justify-end gap-2 mt-5">
-              <button
-                onClick={() => {
-                  if (busyId) return;
-                  setDeclining(null);
-                  setDeclineReason("");
-                }}
-                className="mono text-[11px] px-3"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                }}
-              >
-                CANCEL
-              </button>
-              <button
-                onClick={submitDecline}
-                disabled={
+              CANCEL
+            </button>
+            <button
+              type="button"
+              onClick={submitDecline}
+              disabled={
+                busyId !== null || declineReason.trim().length < 8
+              }
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+              style={{
+                background: "var(--spark-orange)",
+                color: "var(--spark-on-accent)",
+                opacity:
                   busyId !== null || declineReason.trim().length < 8
-                }
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-orange)",
-                  color: "var(--spark-on-accent)",
-                  opacity:
-                    busyId !== null || declineReason.trim().length < 8
-                      ? 0.5
-                      : 1,
-                }}
-              >
-                {busyId ? "Sending…" : "Decline + send comment"}
-              </button>
-            </div>
+                    ? 0.5
+                    : 1,
+              }}
+            >
+              {busyId ? "Sending…" : "Decline + send comment"}
+            </button>
           </div>
-        </div>
+        </SparkOverlay>
       )}
     </div>
   );
@@ -2243,7 +2222,6 @@ class ApprovalsErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // eslint-disable-next-line no-console
     console.error("[SparkApprovals] query threw:", error, info.componentStack);
   }
 

@@ -314,12 +314,13 @@ describe("TrackerQuickEditPopover & MasterTracker integration", () => {
     expect(tracker).toContain("TRACKER_EXPORT_CSV_EVENT");
     expect(tracker).toContain('exportParam !== "csv"');
     expect(tracker).toContain("setFocusedUuid(rows[nextIdx].uuid)");
-    expect(tracker).toContain('aria-label="Linked Google Sheet"');
+    expect(tracker).toContain('label="Linked Google Sheet"');
 
     const quickPeek = readRel("./RequestQuickPeekSheet.tsx");
     expect(quickPeek).toContain('from "./trackerKeyboardNav"');
 
     const popover = readRel("./TrackerQuickEditPopover.tsx");
-    expect(popover).toContain('[data-spark-command-palette-open="true"]');
+    expect(popover).toContain("useDismissableLayer");
+    expect(popover).toContain("LAYER_PRIORITY.POPOVER");
   });
 });

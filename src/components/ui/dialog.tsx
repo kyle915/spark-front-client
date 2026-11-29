@@ -3,6 +3,7 @@
 import React from "react";
 import { XIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 interface DialogProps {
   open: boolean;
@@ -11,6 +12,10 @@ interface DialogProps {
 }
 
 export function Dialog({ open, onOpenChange, children }: DialogProps) {
+  useEscapeClose(open, () => onOpenChange(false), {
+    priority: LAYER_PRIORITY.SHEET,
+  });
+
   return (
     <>
       {open && (

@@ -14,6 +14,25 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-11-29es",
+    date: "November 29, 2026",
+    title: "Press Escape Anywhere, Full Recap Dates & One-Click Store Profiles on Account Map",
+    items: [
+      "Press Esc anywhere to close the top-most menu, filter panel, picker, drawer, or modal step by step — even when your cursor is inside a search or filter box — without losing edits while saving, and click outside menus or date pickers to dismiss them cleanly.",
+      "Recap cards now show the full event date alongside store, retailer, and state details without clipping long store names, and display dates on the exact local calendar day.",
+      "Every pin on Account Map opens its Store Profile drawer and dedicated store page directly — even stores added without prior request rows — while pins needing coordinates repair and refresh automatically.",
+    ],
+  },
+  {
+    id: "2026-11-29eo",
+    date: "November 29, 2026",
+    title: "Consistent Escape Handling Across Admin Trackers, Staffing & Ops Modals",
+    staffOnly: true,
+    items: [
+      "Extended LIFO Escape and outside-click dismissal across Master Tracker menus and quick-edit overlays, Staffing Board pickers, Job, Plan, Goal, Receipt, Billing, Team, Knowledge Base, and Weekly Summary dialogs — each guarding in-flight saves so active mutations cannot be dismissed mid-request.",
+    ],
+  },
+  {
     id: "2026-11-29ce",
     date: "November 29, 2026",
     title: "Program Pacing, Happening Today Live View, My Territory & Streamlined Client Home",

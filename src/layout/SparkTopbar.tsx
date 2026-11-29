@@ -29,6 +29,7 @@ import { usePublicFormLink } from "@/hooks/usePublicFormLink";
 import { useMobileNav } from "./MobileNavContext";
 import { TenantLogo } from "./TenantLogo.tsx";
 import { setAppearance, useAppearance } from "@/theme/appearance";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   TerritoryControl,
   TerritoryMobileMenuSection,
@@ -149,21 +150,9 @@ export const SparkTopbar: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const appearance = useAppearance();
   const menuRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
   const clientName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
   const [territorySheetOpen, setTerritorySheetOpen] = useState(false);
   const [panel, setPanel] = useState<null | "whatsNew" | "shortcuts">(null);

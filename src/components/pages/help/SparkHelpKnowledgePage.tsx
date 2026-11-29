@@ -25,6 +25,7 @@ import {
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
@@ -802,22 +803,18 @@ const KnowledgeConsoleBody: React.FC<{
 
       {/* Create / Edit / Resolve Gap Modal */}
       {editor ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(20, 22, 15, 0.48)" }}
-          onClick={() => setEditor(null)}
+        <SparkOverlay
+          open
+          onClose={() => setEditor(null)}
+          saving={busySave}
+          size="lg"
+          label={
+            editor.resolvingGapUuid
+              ? "Answer Knowledge Gap"
+              : "Edit Help Knowledge Article"
+          }
         >
-          <div
-            role="dialog"
-            aria-label={editor.resolvingGapUuid ? "Answer Knowledge Gap" : "Edit Help Knowledge Article"}
-            className="w-full max-w-xl rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
-            style={{
-              background: "var(--spark-surface, #ffffff)",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="space-y-4 max-h-[82vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="mono text-[10px] uppercase tracking-widest" style={META}>
@@ -837,9 +834,10 @@ const KnowledgeConsoleBody: React.FC<{
               </div>
               <button
                 type="button"
+                disabled={busySave}
                 onClick={() => setEditor(null)}
                 aria-label="Close"
-                className="p-1.5 rounded-lg"
+                className="p-1.5 rounded-lg disabled:opacity-40"
                 style={FIELD}
               >
                 <X size={15} />
@@ -968,8 +966,9 @@ const KnowledgeConsoleBody: React.FC<{
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={busySave}
                   onClick={() => setEditor(null)}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold"
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold disabled:opacity-40"
                   style={FIELD}
                 >
                   Cancel
@@ -992,7 +991,7 @@ const KnowledgeConsoleBody: React.FC<{
               </div>
             </form>
           </div>
-        </div>
+        </SparkOverlay>
       ) : null}
 
       {pendingDelete ? (

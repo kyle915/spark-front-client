@@ -1,4 +1,5 @@
 import { useState } from "react";
+import SparkOverlay from "@/shared/SparkOverlay";
 
 /**
  * Admin modal that posts an event's job to the PUBLIC BA job board so
@@ -116,18 +117,15 @@ export default function PostToBoardModal({
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[8vh]"
-      style={{
-        background: "rgba(var(--spark-bg-rgb),0.7)",
-        backdropFilter: "blur(8px)",
-      }}
+    <SparkOverlay
+      onClose={onClose}
+      saving={submitting}
+      size="lg"
+      label="Post to job board"
     >
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg spark-card overflow-hidden"
-        style={{ borderRadius: 20, maxHeight: "80vh", display: "flex", flexDirection: "column" }}
+        className="overflow-hidden"
+        style={{ maxHeight: "80vh", display: "flex", flexDirection: "column" }}
       >
         <div
           className="p-5"
@@ -314,6 +312,6 @@ export default function PostToBoardModal({
           )}
         </div>
       </div>
-    </div>
+    </SparkOverlay>
   );
 }

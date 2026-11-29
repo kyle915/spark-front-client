@@ -279,6 +279,7 @@ const GoalsList = () => {
   };
 
   const closeEditModal = () => {
+    if (isSaving || isMutationInFlight) return;
     setIsEditModalOpen(false);
     setEditingGoal(null);
   };
@@ -404,7 +405,12 @@ const GoalsList = () => {
       </div>
 
       {isEditModalOpen && editingGoal ? (
-        <SparkOverlay onClose={closeEditModal} size="lg" label="Edit Goal">
+        <SparkOverlay
+          onClose={closeEditModal}
+          saving={isSaving || isMutationInFlight}
+          size="lg"
+          label="Edit Goal"
+        >
           <div>
             <h3 className="font-bold text-lg mb-2">Edit Goal</h3>
             <p className="text-sm text-base-content/70 mb-4">
@@ -466,7 +472,7 @@ const GoalsList = () => {
                   type="button"
                   className="spark-overlay-action spark-overlay-action-cancel"
                   onClick={closeEditModal}
-                  disabled={isSaving}
+                  disabled={isSaving || isMutationInFlight}
                 >
                   Cancel
                 </button>

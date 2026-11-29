@@ -1,5 +1,6 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Info } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 /**
  * Subtle ⓘ methodology / scope tooltip so headers stay concise and unadorned
@@ -16,10 +17,18 @@ export function SparkInfoTip({
 }) {
   const [open, setOpen] = useState(false);
   const tipId = useId();
-  if (!note.trim()) return null;
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const hasNote = Boolean(note.trim());
+
+  useDismissableLayer(open && hasNote, () => setOpen(false), wrapRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
+
+  if (!hasNote) return null;
 
   return (
     <span
+      ref={wrapRef}
       className={`relative inline-flex items-center align-middle ${className}`.trim()}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}

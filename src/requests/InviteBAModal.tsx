@@ -604,7 +604,12 @@ const Inner: React.FC<{
   };
 
   return (
-    <SparkOverlay onClose={onClose} size="lg" label="Add a Brand Ambassador">
+    <SparkOverlay
+      onClose={onClose}
+      saving={pendingIds.size > 0 || isInviting}
+      size="lg"
+      label="Add a Brand Ambassador"
+    >
       <div
         className="overflow-hidden"
         style={{ maxHeight: "80vh", display: "flex", flexDirection: "column" }}
@@ -889,7 +894,7 @@ const Inner: React.FC<{
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              disabled={isInviting}
+              disabled={isInviting || pendingIds.size > 0}
               className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
               style={{
                 background: "transparent",

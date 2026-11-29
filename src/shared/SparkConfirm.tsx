@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import SparkOverlay from "./SparkOverlay";
+import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 import type { JumpOrigin } from "@/motion/opsMotion";
 import { HoldToConfirmButton } from "@/motion/ConfirmGestures";
 import { confirmActionClass, type ConfirmTone } from "./sparkConfirmTone";
@@ -40,6 +41,8 @@ export function SparkConfirm({
       }}
       origin={origin}
       size="sm"
+      priority={LAYER_PRIORITY.TOP}
+      saving={Boolean(busy)}
       label={title}
     >
       <p

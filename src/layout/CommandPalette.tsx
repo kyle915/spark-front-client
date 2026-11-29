@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import {
   SPARK_SPRING_EASE,
   jumpOriginCss,
@@ -218,14 +219,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const prevQuery = useRef("");
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  useEscapeClose(open, () => setOpen(false), { priority: LAYER_PRIORITY.TOP });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOrigin(jumpOriginFromEvent(e));
         setOpen((v) => !v);
-      } else if (e.key === "Escape") {
-        setOpen(false);
       }
     };
     const onOpen = (e: Event) => {

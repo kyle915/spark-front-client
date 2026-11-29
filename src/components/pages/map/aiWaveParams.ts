@@ -20,7 +20,7 @@ export function parseAiWaveParams(searchParams: URLSearchParams): AiWavePrefill 
   const storeKeys = rawKeys
     .split(",")
     .map((s) => s.trim())
-    .filter((s) => /^s\d{1,18}$/.test(s));
+    .filter((s) => /^[se]\d{1,18}$/.test(s));
 
   const rawNames = searchParams.get("waveNames") ?? "";
   const storeNames = rawNames

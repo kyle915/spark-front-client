@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { handleThumbError, thumbUrl } from "@/utils/thumb";
 import { CopyBrandedCardButton } from "./CopyBrandedCardButton";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 export type PhotoLightboxItem = {
   name?: string;
@@ -53,12 +54,11 @@ export function PhotoLightbox({
     setZoom(1);
   }, [index]);
 
+  useEscapeClose(Boolean(photo), onClose, { priority: LAYER_PRIORITY.TOP });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === "ArrowLeft" && hasPrev) {
+      if (e.key === "ArrowLeft" && hasPrev) {
         e.preventDefault();
         onStep(loop ? (index - 1 + photos.length) % photos.length : index - 1);
       } else if (e.key === "ArrowRight" && hasNext) {

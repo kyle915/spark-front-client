@@ -5,7 +5,8 @@ import type {
   Path,
   RegisterOptions,
 } from "react-hook-form";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 
 interface FormInputTimeProps<T extends FieldValues> {
   name: Path<T>;
@@ -72,20 +73,9 @@ const FormInputTime = <T extends FieldValues>({
     )} ${period}`;
   };
 
-  // Close on outside click
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
+  useDismissableLayer(isOpen && !disabled, () => setIsOpen(false), popoverRef, {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   // Scroll Pickers
   const ScrollPicker = ({

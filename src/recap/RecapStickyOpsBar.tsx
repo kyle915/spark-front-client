@@ -8,6 +8,11 @@ import {
 } from "react";
 
 import {
+  LAYER_PRIORITY,
+  useDismissableLayer,
+  useEscapeClose,
+} from "@/hooks/useEscapeClose";
+import {
   orderInlineActions,
   orderMenuActions,
   type RecapStickyAction,
@@ -61,17 +66,10 @@ export function RecapStickyOpsBar({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuId = useId();
 
-  // Close on outside press; move focus into the menu when it opens.
+  // Move focus into the menu when it opens; close on Escape (with focus restore) or outside click.
   useEffect(() => {
     if (!menuOpen) return;
     menuItems(menuRef.current)[0]?.focus();
-    const onPointerDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [menuOpen]);
 
   const closeMenu = (refocus: boolean) => {
@@ -79,12 +77,15 @@ export function RecapStickyOpsBar({
     if (refocus) triggerRef.current?.focus();
   };
 
+  useEscapeClose(menuOpen, () => closeMenu(true), {
+    priority: LAYER_PRIORITY.MENU,
+  });
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), rootRef, {
+    priority: LAYER_PRIORITY.MENU,
+    closeOnEscape: false,
+  });
+
   const onMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      closeMenu(true);
-      return;
-    }
     if (e.key === "Tab") {
       setMenuOpen(false);
       return;
@@ -263,9 +264,6 @@ export function RecapStickyOpsBar({
               if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                 e.preventDefault();
                 setMenuOpen(true);
-              } else if (e.key === "Escape" && menuOpen) {
-                e.preventDefault();
-                closeMenu(true);
               }
             }}
             className="recap-sticky-ops-btn recap-sticky-ops-more px-3 sm:px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap shrink-0"

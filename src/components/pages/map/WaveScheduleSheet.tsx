@@ -67,7 +67,15 @@ const WaveScheduleSheetBody: React.FC<{
   onClose: () => void;
   onWaveCreated: (summary: WaveCreatedSummary) => void;
   initialSchedule?: WaveInitialSchedule | null;
-}> = ({ tenantId, stores, onClose, onWaveCreated, initialSchedule }) => {
+  onBusyChange?: (busy: boolean) => void;
+}> = ({
+  tenantId,
+  stores,
+  onClose,
+  onWaveCreated,
+  initialSchedule,
+  onBusyChange,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
 
   const requestTypesData = useLazyLoadQuery<RequestTypesQueryType>(
@@ -87,6 +95,11 @@ const WaveScheduleSheetBody: React.FC<{
   );
   const [commitIgniteStaffing, igniteStaffingBusy] =
     useMutation<RequestIgniteStaffingMutationType>(RequestIgniteStaffingMutation);
+
+  useEffect(() => {
+    onBusyChange?.(isSubmitting || igniteStaffingBusy);
+    return () => onBusyChange?.(false);
+  }, [isSubmitting, igniteStaffingBusy, onBusyChange]);
 
   const requestTypes = useMemo(
     () =>
@@ -973,12 +986,15 @@ export const WaveScheduleSheet: React.FC<WaveScheduleSheetProps> = ({
   onWaveCreated,
   initialSchedule,
 }) => {
+  const [busy, setBusy] = useState(false);
+
   return (
     <SparkSheet
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next && !busy) onClose();
       }}
+      dismissDisabled={busy}
       side="right"
       size="lg"
       eyebrow={`${stores.length.toLocaleString("en-US")} ${
@@ -1002,6 +1018,7 @@ export const WaveScheduleSheet: React.FC<WaveScheduleSheetProps> = ({
             onClose={onClose}
             onWaveCreated={onWaveCreated}
             initialSchedule={initialSchedule}
+            onBusyChange={setBusy}
           />
         </Suspense>
       )}

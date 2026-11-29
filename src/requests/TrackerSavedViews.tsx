@@ -1,5 +1,6 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { Bookmark, X } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { MyPreferencesQuery } from "@/api/queries/MyPreferencesQuery";
 import type { MyPreferencesQuery as MyPreferencesQueryType } from "@api/queries/__generated__/MyPreferencesQuery.graphql";
@@ -61,23 +62,9 @@ const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
     SetMyPreferencesMutation,
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  useDismissableLayer(open, () => setOpen(false), containerRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
 
   const persist = (next: SavedView[]) => {
     setViews(next);

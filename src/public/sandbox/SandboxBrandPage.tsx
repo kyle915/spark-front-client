@@ -35,6 +35,7 @@ import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { PitchFootprintMap } from "@/public/pitch/PitchFootprintMap";
 import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
 import { trendBadgeMeta } from "@/components/pages/reports/shelfVoiceHelpers";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import {
   answerSandboxQuestion,
   buildSandboxPitchPayload,
@@ -132,16 +133,12 @@ export const SandboxBrandPage: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setSelectedStore(null);
-        setAskOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useEscapeClose(Boolean(selectedStore), () => setSelectedStore(null), {
+    priority: LAYER_PRIORITY.SHEET,
+  });
+  useEscapeClose(askOpen, () => setAskOpen(false), {
+    priority: LAYER_PRIORITY.SHEET,
+  });
 
   const targetMsrp = useMemo(() => {
     const cleaned = msrpInput.replace(/[$,\s]/g, "").trim();

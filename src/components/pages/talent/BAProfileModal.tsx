@@ -9,6 +9,8 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { displayEmail, formatPhone } from "./talentDisplay";
 import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
+import SparkOverlay from "@/shared/SparkOverlay";
+import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 
 /**
  * Openable BA TALENT profile pop-up (Search talent page).
@@ -31,28 +33,6 @@ type Props = {
   /** When true, automatically opens the 1:1 DM conversation thread on mount. */
   autoOpenDm?: boolean;
   onClose: () => void;
-};
-
-const overlay: React.CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  background: "rgba(0,0,0,0.6)",
-  backdropFilter: "blur(2px)",
-  zIndex: 60,
-  display: "flex",
-  alignItems: "flex-start",
-  justifyContent: "center",
-  padding: "3rem 1rem",
-  overflowY: "auto",
-};
-
-const panel: React.CSSProperties = {
-  background: "var(--spark-surface, #14181150)",
-  border: "1px solid var(--spark-border)",
-  borderRadius: 18,
-  width: "100%",
-  maxWidth: 640,
-  padding: "1.75rem",
 };
 
 const labelMini: React.CSSProperties = {
@@ -115,10 +95,10 @@ const ProfileInner: React.FC<{
 
   if (!p) {
     return (
-      <div style={panel}>
+      <div>
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-bold text-lg">Profile unavailable</h3>
-          <button onClick={onClose} style={labelMini}>
+          <button type="button" onClick={onClose} style={labelMini}>
             CLOSE
           </button>
         </div>
@@ -178,7 +158,7 @@ const ProfileInner: React.FC<{
   const firstName = fullName.split(/\s+/)[0] || "BA";
 
   return (
-    <div style={panel}>
+    <div className="max-h-[80vh] overflow-y-auto pr-1">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -473,20 +453,21 @@ export default function BAProfileModal({
   onClose,
 }: Props) {
   return (
-    <div
-      style={overlay}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <SparkOverlay
+      open
+      onClose={onClose}
+      priority={LAYER_PRIORITY.TOP}
+      size="lg"
+      label={fallbackName || "Brand Ambassador profile"}
     >
       <Suspense
         fallback={
-          <div style={panel}>
+          <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-bold text-lg truncate">
                 {fallbackName || "Loading profile…"}
               </h3>
-              <button onClick={onClose} style={labelMini}>
+              <button type="button" onClick={onClose} style={labelMini}>
                 CLOSE
               </button>
             </div>
@@ -505,6 +486,6 @@ export default function BAProfileModal({
           onClose={onClose}
         />
       </Suspense>
-    </div>
+    </SparkOverlay>
   );
 }

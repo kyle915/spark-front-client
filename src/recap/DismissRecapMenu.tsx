@@ -1,5 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
+  LAYER_PRIORITY,
+  useDismissableLayer,
+  useEscapeClose,
+} from "@/hooks/useEscapeClose";
+import {
   DISMISS_NOTE_MAX,
   DISMISS_REASONS,
   cleanDismissNote,
@@ -70,19 +75,17 @@ export default function DismissRecapMenu({
   useEffect(() => {
     if (!open) return;
     firstItemRef.current?.focus();
-    const onPointer = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) close();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close(true);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
   }, [open]);
+
+  useEscapeClose(open, () => close(true), {
+    priority: LAYER_PRIORITY.MENU,
+    saving: busy,
+  });
+  useDismissableLayer(open, () => close(false), rootRef, {
+    priority: LAYER_PRIORITY.MENU,
+    closeOnEscape: false,
+    saving: busy,
+  });
 
   const choose = (reason: DismissReason) => {
     const why = dismissNoteProblem(reason, note);

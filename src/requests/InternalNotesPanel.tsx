@@ -3,6 +3,11 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { adminRequestUrl } from "@/utils/publicHosts";
 import { formatNoteBodyHtml } from "./formatNoteBodyHtml";
+import {
+  LAYER_PRIORITY,
+  useDismissableLayer,
+  useEscapeClose,
+} from "@/hooks/useEscapeClose";
 
 /**
  * Internal notes + @mention tagging for a Master Tracker row.
@@ -103,6 +108,7 @@ export const InternalNotesPanel: React.FC<{
   const { user, tenantId } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
   const [notes, setNotes] = useState<Note[]>(() =>
     tenantId ? loadNotes(tenantId, requestUuid) : [],
   );
@@ -136,6 +142,16 @@ export const InternalNotesPanel: React.FC<{
       )
       .slice(0, 6);
   }, [mentionQuery, mentionables]);
+
+  useDismissableLayer(
+    mentionOpen && mentionMatches.length > 0,
+    () => setMentionOpen(false),
+    composerRef,
+    { priority: LAYER_PRIORITY.POPOVER },
+  );
+  useEscapeClose(shipmentMode && !mentionOpen, () => setShipmentMode(false), {
+    priority: LAYER_PRIORITY.POPOVER,
+  });
 
   const onDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const v = e.target.value;
@@ -352,7 +368,7 @@ export const InternalNotesPanel: React.FC<{
       </div>
 
       {/* Composer */}
-      <div className="relative">
+      <div ref={composerRef} className="relative">
         {shipmentMode && (
           <div className="grid sm:grid-cols-2 gap-2 mb-2">
             <input

@@ -1,4 +1,5 @@
 import {
+  startTransition,
   Suspense,
   useCallback,
   useDeferredValue,
@@ -90,7 +91,7 @@ import {
   multiStopDirectionsUrl,
   optimizeAccountMapRoute,
   parseAccountMapNaturalQuery,
-  repairAccountMapPins,
+  runAccountMapPinRepair,
   type OptimizedRoute,
   type ProspectPin,
 } from "./accountMapIntelApi";
@@ -356,24 +357,23 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   }, []);
 
   // Self-healing geocode repair on mount: places any unplaced or cross-state
-  // mismatched request pins (e.g. venue-autocomplete collisions) into RequestMapPoint.
+  // mismatched request/recap pins into RequestMapPoint / EventMapPoint.
   useEffect(() => {
     let active = true;
-    void (async () => {
-      let anyRepaired = false;
-      for (let pass = 0; pass < 3; pass += 1) {
-        const res = await repairAccountMapPins(tenantId || null, 25);
-        if (!active) return;
-        if (res.repaired > 0) anyRepaired = true;
-        if (!res.lookupAvailable || res.remaining === 0 || res.repaired === 0) break;
-      }
-      if (active && anyRepaired) {
-        setExtraPins([]);
-        setScanned(pageSize);
-        autoFilled.current = null;
-        setWaveRefreshKey((k) => k + 1);
-      }
-    })();
+    void runAccountMapPinRepair({
+      tenantId: tenantId || null,
+      limit: 25,
+      maxPasses: 3,
+      isActive: () => active,
+      onRepaired: () => {
+        startTransition(() => {
+          setExtraPins([]);
+          setScanned(pageSize);
+          autoFilled.current = null;
+          setWaveRefreshKey((k) => k + 1);
+        });
+      },
+    });
     return () => {
       active = false;
     };

@@ -5,6 +5,7 @@ import type { WeeklyClientSummaryMutationsSendMutation } from "@/api/mutations/_
 import { EMAIL_RE, parseRecipients } from "@/utils/emailRecipients";
 import { useAlertStore } from "@/store/alertStore";
 import { SparkSheet } from "@/shared/SparkSheet";
+import SparkOverlay from "@/shared/SparkOverlay";
 
 /**
  * Staff send dialog for Client summaries — branded HTML email to brand
@@ -198,8 +199,9 @@ export default function SendWeeklySummaryModal({
       <SparkSheet
         open
         onOpenChange={(next) => {
-          if (!next) onClose();
+          if (!next && !isSending) onClose();
         }}
+        dismissDisabled={isSending}
         eyebrow="SEND SUMMARY"
         title={tenantName}
       >
@@ -209,42 +211,32 @@ export default function SendWeeklySummaryModal({
   }
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
-      style={{
-        background: "rgba(var(--spark-bg-rgb),0.7)",
-        backdropFilter: "saturate(180%) blur(12px)",
-      }}
+    <SparkOverlay
+      open
+      onClose={onClose}
+      saving={isSending}
+      size="md"
+      label="Send weekly summary"
     >
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md spark-card overflow-hidden"
-        style={{ borderRadius: 20 }}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Send weekly summary"
+        className="pb-4 mb-4"
+        style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.08)" }}
       >
-        <div
-          className="p-5"
-          style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.08)" }}
+        <p
+          className="mono text-[10px] mb-1"
+          style={{
+            letterSpacing: "0.18em",
+            color: "var(--spark-text-meta)",
+          }}
         >
-          <p
-            className="mono text-[10px] mb-1"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            SEND SUMMARY
-          </p>
-          <h2 className="display text-xl font-bold truncate">{tenantName}</h2>
-          <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
-            {periodLabel}
-          </p>
-        </div>
-        <div className="p-5">{body}</div>
+          SEND SUMMARY
+        </p>
+        <h2 className="display text-xl font-bold truncate">{tenantName}</h2>
+        <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
+          {periodLabel}
+        </p>
       </div>
-    </div>
+      <div>{body}</div>
+    </SparkOverlay>
   );
 }

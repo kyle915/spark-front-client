@@ -250,6 +250,7 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
       <SparkSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
+        dismissDisabled={lightboxIdx !== null}
         side="right"
         size="lg"
         title="Happening today"

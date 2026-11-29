@@ -6,6 +6,7 @@ import { recapShareUrl } from "@/utils/recapShare";
 import { EMAIL_RE, parseRecipients } from "@/utils/emailRecipients";
 import { useAlertStore } from "@/store/alertStore";
 import { SparkSheet } from "@/shared/SparkSheet";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { ChipInput } from "@/motion/ChipInput";
 import { PaperPlaneSendButton } from "@/motion/FeedbackActionButton";
@@ -52,6 +53,14 @@ export default function ShareRecapModal({
 
   const [commitShare, isSending] =
     useMutation<ShareRecapByEmailMutationType>(ShareRecapByEmailMutation);
+
+  useEscapeClose(
+    !mobile,
+    () => {
+      if (!isSending) onClose();
+    },
+    { priority: LAYER_PRIORITY.SHEET, saving: isSending },
+  );
 
   const copyLink = async () => {
     try {
@@ -254,8 +263,9 @@ export default function ShareRecapModal({
     return (
       <SparkSheet
         open
+        dismissDisabled={isSending}
         onOpenChange={(next) => {
-          if (!next) onClose();
+          if (!next && !isSending) onClose();
         }}
         eyebrow="SHARE RECAP"
         title={recapName || "Activation recap"}
@@ -267,7 +277,9 @@ export default function ShareRecapModal({
 
   return (
     <div
-      onClick={onClose}
+      onClick={() => {
+        if (!isSending) onClose();
+      }}
       className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
       style={{
         background: "rgba(var(--spark-bg-rgb),0.7)",

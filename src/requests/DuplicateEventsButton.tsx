@@ -8,6 +8,8 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkOverlay from "@/shared/SparkOverlay";
+import { useEffect } from "react";
 
 /**
  * Duplicate-event finder & merge — the "five identical Albertsons"
@@ -31,9 +33,14 @@ type Entry = {
 };
 type Cluster = { key: string; events: Entry[] };
 
-const Inner: React.FC<{ tenantId: string; onClose: () => void }> = ({
+const Inner: React.FC<{
+  tenantId: string;
+  onClose: () => void;
+  onMergingChange?: (merging: boolean) => void;
+}> = ({
   tenantId,
   onClose,
+  onMergingChange,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const data = useLazyLoadQuery<DuplicateEventClustersQueryType>(
@@ -65,6 +72,11 @@ const Inner: React.FC<{ tenantId: string; onClose: () => void }> = ({
   });
   const [mergingIdx, setMergingIdx] = useState<number | null>(null);
   const [confirmIdx, setConfirmIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    onMergingChange?.(mergingIdx !== null);
+    return () => onMergingChange?.(false);
+  }, [mergingIdx, onMergingChange]);
 
   const [commit] = useMutation<MergeEventsMutationType>(MergeEventsMutation);
 
@@ -182,8 +194,9 @@ const Inner: React.FC<{ tenantId: string; onClose: () => void }> = ({
       <div className="flex justify-end pt-1">
         <button
           type="button"
+          disabled={mergingIdx !== null}
           onClick={onClose}
-          className="px-4 py-2 rounded-lg text-sm"
+          className="px-4 py-2 rounded-lg text-sm disabled:opacity-50"
           style={{
             background: "transparent",
             border: "1px solid rgba(var(--spark-ink-rgb),0.18)",
@@ -213,6 +226,7 @@ const DuplicateEventsButton: React.FC = () => {
   const { isAdmin } = useSparkRole();
   const { tenantId } = useAuthStore();
   const [open, setOpen] = useState(false);
+  const [isMerging, setIsMerging] = useState(false);
 
   if (!isAdmin) return null;
 
@@ -229,49 +243,46 @@ const DuplicateEventsButton: React.FC = () => {
       >
         ⧉ Duplicates
       </button>
-      {open && tenantId && (
+      <SparkOverlay
+        open={open && Boolean(tenantId)}
+        onClose={() => setOpen(false)}
+        saving={isMerging}
+        size="lg"
+        label="Duplicate events"
+      >
         <div
-          onClick={() => setOpen(false)}
-          className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
-          style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
-          }}
+          className="p-4 border-b"
+          style={{ borderColor: "var(--spark-border, #1f2418)" }}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl spark-card overflow-hidden"
-            style={{ borderRadius: 20 }}
+          <h2 className="text-lg font-semibold">Duplicate events</h2>
+          <p
+            className="text-xs mt-1"
+            style={{ color: "var(--spark-text-secondary)" }}
           >
-            <div
-              className="p-4 border-b"
-              style={{ borderColor: "var(--spark-border, #1f2418)" }}
-            >
-              <h2 className="text-lg font-semibold">Duplicate events</h2>
-              <p
-                className="text-xs mt-1"
+            Same name, same/adjacent dates. Pick the keeper (the one
+            with the recaps usually) and merge — everything repoints,
+            the copies are deleted.
+          </p>
+        </div>
+        {tenantId ? (
+          <Suspense
+            fallback={
+              <div
+                className="p-6 text-sm"
                 style={{ color: "var(--spark-text-secondary)" }}
               >
-                Same name, same/adjacent dates. Pick the keeper (the one
-                with the recaps usually) and merge — everything repoints,
-                the copies are deleted.
-              </p>
-            </div>
-            <Suspense
-              fallback={
-                <div
-                  className="p-6 text-sm"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  Scanning for duplicates…
-                </div>
-              }
-            >
-              <Inner tenantId={tenantId} onClose={() => setOpen(false)} />
-            </Suspense>
-          </div>
-        </div>
-      )}
+                Scanning for duplicates…
+              </div>
+            }
+          >
+            <Inner
+              tenantId={tenantId}
+              onClose={() => setOpen(false)}
+              onMergingChange={setIsMerging}
+            />
+          </Suspense>
+        ) : null}
+      </SparkOverlay>
     </>
   );
 };

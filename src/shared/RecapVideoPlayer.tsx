@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { recapVideoMime } from "@/utils/recapFileUrl";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 const CANT_PLAY =
   "This clip can't play in Chrome — open in Safari or download.";
@@ -27,15 +28,7 @@ export function RecapVideoPlayer({
     setMessage(null);
   }, [src]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.TOP });
 
   useEffect(() => {
     const el = videoRef.current;

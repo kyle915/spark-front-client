@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "react-router";
 import { fetchQuery, useRelayEnvironment } from "react-relay";
 import FilterChips from "@/components/filters/FilterChips";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { ListSearchQuery } from "@/api/queries/ListSearchQuery";
 import type {
   ListSearchQuery as ListSearchQueryType,
@@ -91,6 +92,11 @@ export default function ListSearch({
   const [notice, setNotice] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const latest = useRef(0);
+
+  useEscapeClose(boxesOpen, () => setBoxesOpen(false), {
+    priority: LAYER_PRIORITY.FILTER,
+    saving: loading,
+  });
 
   const run = async (
     variables: Pick<ListSearchQuery$variables, "question" | "filter">,

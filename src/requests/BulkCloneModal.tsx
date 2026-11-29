@@ -3,6 +3,7 @@ import { useMutation } from "react-relay/hooks";
 import { BulkCloneRequestMutation } from "@/api/mutations/BulkCloneRequestMutation";
 import type { BulkCloneRequestMutation as BulkCloneRequestMutationType } from "@api/mutations/__generated__/BulkCloneRequestMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import SparkOverlay from "@/shared/SparkOverlay";
 
 /**
  * Compose-style modal for the "⎘ Clone ×N" action on Master Tracker.
@@ -113,20 +114,16 @@ export default function BulkCloneModal({
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[8vh]"
-      style={{
-        background: "rgba(var(--spark-bg-rgb),0.7)",
-        backdropFilter: "blur(8px)",
-      }}
+    <SparkOverlay
+      onClose={onClose}
+      saving={isCloning}
+      size="lg"
+      label="Clone to new dates"
     >
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg spark-card overflow-hidden"
+        className="overflow-hidden"
         style={{
-          borderRadius: 20,
-          maxHeight: "85vh",
+          maxHeight: "80vh",
           display: "flex",
           flexDirection: "column",
         }}
@@ -277,6 +274,6 @@ export default function BulkCloneModal({
           </div>
         </div>
       </div>
-    </div>
+    </SparkOverlay>
   );
 }

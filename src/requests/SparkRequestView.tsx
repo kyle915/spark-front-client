@@ -32,6 +32,7 @@ import InviteBAModal from "./InviteBAModal";
 import EventRosterPanel from "./EventRosterPanel";
 import SmartStaffingPanel from "./SmartStaffingPanel";
 import CancelDemoDialog from "./CancelDemoDialog";
+import SparkOverlay from "@/shared/SparkOverlay";
 import { pickHeroImage } from "@/utils/recapFileUrl";
 import { displayBaCount } from "@/public/form/eventActivationSchedule";
 import { recapTypeForRow, type RecapTypeKey } from "@/lib/activationBucket";
@@ -1533,162 +1534,150 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
       </div>
 
       {/* Approve confirm modal */}
-      {approveOpen && (
-        <div
-          onClick={() => !busy && setApproveOpen(false)}
-          className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
+      <SparkOverlay
+        open={approveOpen}
+        onClose={() => !busy && setApproveOpen(false)}
+        saving={busy}
+        size="md"
+        label={`Approve ${reqId}`}
+      >
+        <p
+          className="mono text-[10px] mb-1"
           style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
+            letterSpacing: "0.18em",
+            color: "var(--spark-lime)",
           }}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg spark-card p-6"
-            style={{ borderRadius: 20 }}
+          APPROVE REQUEST
+        </p>
+        <h2
+          className="display text-2xl font-bold"
+          style={{ letterSpacing: "-0.03em" }}
+        >
+          Approve {reqId}?
+        </h2>
+        <p
+          className="text-sm mt-2"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <strong>{venue}</strong>
+          {market ? ` · ${market}` : ""}
+          {primaryDateLabel !== "—" ? ` · ${primaryDateLabel}` : ""}
+        </p>
+        <div className="flex justify-end gap-2 mt-5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => !busy && setApproveOpen(false)}
+            className="mono text-[11px] px-3 disabled:opacity-50"
+            style={{
+              letterSpacing: "0.14em",
+              color: "var(--spark-text-meta)",
+            }}
           >
-            <p
-              className="mono text-[10px] mb-1"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-lime)",
-              }}
-            >
-              APPROVE REQUEST
-            </p>
-            <h2
-              className="display text-2xl font-bold"
-              style={{ letterSpacing: "-0.03em" }}
-            >
-              Approve {reqId}?
-            </h2>
-            <p
-              className="text-sm mt-2"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              <strong>{venue}</strong>
-              {market ? ` · ${market}` : ""}
-              {primaryDateLabel !== "—" ? ` · ${primaryDateLabel}` : ""}
-            </p>
-            <div className="flex justify-end gap-2 mt-5">
-              <button
-                onClick={() => !busy && setApproveOpen(false)}
-                className="mono text-[11px] px-3"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-text-meta)",
-                }}
-              >
-                CANCEL
-              </button>
-              <button
-                onClick={confirmApprove}
-                disabled={busy}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                  opacity: busy ? 0.5 : 1,
-                }}
-              >
-                {busy ? "Approving…" : "✓ Approve + notify"}
-              </button>
-            </div>
-          </div>
+            CANCEL
+          </button>
+          <button
+            type="button"
+            onClick={confirmApprove}
+            disabled={busy}
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+              opacity: busy ? 0.5 : 1,
+            }}
+          >
+            {busy ? "Approving…" : "✓ Approve + notify"}
+          </button>
         </div>
-      )}
+      </SparkOverlay>
 
       {/* Decline modal */}
-      {decliningOpen && (
-        <div
-          onClick={() => !busy && setDecliningOpen(false)}
-          className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]"
+      <SparkOverlay
+        open={decliningOpen}
+        onClose={() => !busy && setDecliningOpen(false)}
+        saving={busy}
+        size="md"
+        label={`Decline ${reqId}`}
+      >
+        <p
+          className="mono text-[10px] mb-1"
           style={{
-            background: "rgba(var(--spark-bg-rgb),0.7)",
-            backdropFilter: "blur(8px)",
+            letterSpacing: "0.18em",
+            color: "var(--spark-orange)",
           }}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg spark-card p-6"
-            style={{ borderRadius: 20 }}
+          DECLINE REQUEST
+        </p>
+        <h2
+          className="display text-2xl font-bold"
+          style={{ letterSpacing: "-0.03em" }}
+        >
+          Why are you declining {reqId}?
+        </h2>
+        <p
+          className="text-sm mt-2"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          This goes to <strong>{requestorName}</strong> in the decline
+          email so they can revise.
+        </p>
+        <textarea
+          autoFocus
+          value={declineReason}
+          onChange={(e) => setDeclineReason(e.target.value)}
+          rows={4}
+          placeholder="e.g., We don't have inventory in this market until Q3."
+          className="w-full mt-4 rounded-xl px-3 py-2 text-sm"
+          style={{
+            background: "var(--spark-bg)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
+        />
+        <p
+          className="mono text-[10px] mt-1.5"
+          style={{
+            letterSpacing: "0.14em",
+            color:
+              declineReason.trim().length < 8
+                ? "var(--spark-orange)"
+                : "rgba(var(--spark-ink-rgb),0.45)",
+          }}
+        >
+          {declineReason.trim().length < 8
+            ? "AT LEAST A SENTENCE — REQUIRED"
+            : `${declineReason.trim().length} CHARS`}
+        </p>
+        <div className="flex justify-end gap-2 mt-5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => !busy && setDecliningOpen(false)}
+            className="mono text-[11px] px-3 disabled:opacity-50"
+            style={{
+              letterSpacing: "0.14em",
+              color: "var(--spark-text-meta)",
+            }}
           >
-            <p
-              className="mono text-[10px] mb-1"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-orange)",
-              }}
-            >
-              DECLINE REQUEST
-            </p>
-            <h2
-              className="display text-2xl font-bold"
-              style={{ letterSpacing: "-0.03em" }}
-            >
-              Why are you declining {reqId}?
-            </h2>
-            <p
-              className="text-sm mt-2"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              This goes to <strong>{requestorName}</strong> in the decline
-              email so they can revise.
-            </p>
-            <textarea
-              autoFocus
-              value={declineReason}
-              onChange={(e) => setDeclineReason(e.target.value)}
-              rows={4}
-              placeholder="e.g., We don't have inventory in this market until Q3."
-              className="w-full mt-4 rounded-xl px-3 py-2 text-sm"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            />
-            <p
-              className="mono text-[10px] mt-1.5"
-              style={{
-                letterSpacing: "0.14em",
-                color:
-                  declineReason.trim().length < 8
-                    ? "var(--spark-orange)"
-                    : "rgba(var(--spark-ink-rgb),0.45)",
-              }}
-            >
-              {declineReason.trim().length < 8
-                ? "AT LEAST A SENTENCE — REQUIRED"
-                : `${declineReason.trim().length} CHARS`}
-            </p>
-            <div className="flex justify-end gap-2 mt-5">
-              <button
-                onClick={() => !busy && setDecliningOpen(false)}
-                className="mono text-[11px] px-3"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-text-meta)",
-                }}
-              >
-                CANCEL
-              </button>
-              <button
-                onClick={submitDecline}
-                disabled={busy || declineReason.trim().length < 8}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                style={{
-                  background: "var(--spark-orange)",
-                  color: "var(--spark-on-accent)",
-                  opacity: busy || declineReason.trim().length < 8 ? 0.5 : 1,
-                }}
-              >
-                {busy ? "Sending…" : "Decline + send comment"}
-              </button>
-            </div>
-          </div>
+            CANCEL
+          </button>
+          <button
+            type="button"
+            onClick={submitDecline}
+            disabled={busy || declineReason.trim().length < 8}
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+            style={{
+              background: "var(--spark-orange)",
+              color: "var(--spark-on-accent)",
+              opacity: busy || declineReason.trim().length < 8 ? 0.5 : 1,
+            }}
+          >
+            {busy ? "Sending…" : "Decline + send comment"}
+          </button>
         </div>
-      )}
+      </SparkOverlay>
 
       {/* Cancel event modal */}
       <CancelDemoDialog

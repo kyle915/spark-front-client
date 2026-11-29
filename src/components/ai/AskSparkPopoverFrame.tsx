@@ -1,6 +1,7 @@
-import React, { memo, useEffect, useState, type ReactNode } from "react";
+import React, { memo, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Maximize2, Minimize2, X } from "lucide-react";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 /**
  * Crisp 4-point Spark emblem — optically balanced geometric star + subtle
@@ -91,16 +92,7 @@ export default function AskSparkPopoverFrame({
 }: AskSparkPopoverFrameProps) {
   const [expanded, setExpanded] = useState(false);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.SHEET });
 
   const widthClass = expanded
     ? "md:w-[560px] md:h-[min(760px,calc(100dvh-4.25rem))]"

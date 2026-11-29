@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BellIcon } from "@heroicons/react/24/outline";
 import useSparkRole from "@/hooks/useSparkRole";
+import {
+  LAYER_PRIORITY,
+  useDismissableLayer,
+  useEscapeClose,
+} from "@/hooks/useEscapeClose";
 
 /**
  * Admin notification center — a header bell that surfaces shift events the
@@ -107,15 +112,23 @@ export default function NotificationBell() {
     return () => clearInterval(t);
   }, [isAdmin, refreshCount]);
 
-  // Close on outside click.
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+  // Close on Escape and outside click; inner reason confirmation closes before outer popover.
+  useDismissableLayer(open, () => setOpen(false), ref, {
+    priority: LAYER_PRIORITY.MENU,
+    saving: Boolean(busy),
+  });
+  useEscapeClose(
+    open && confirm !== null,
+    () => {
+      setConfirm(null);
+      setReasonText("");
+      setErr(null);
+    },
+    {
+      priority: LAYER_PRIORITY.MENU + 1,
+      saving: Boolean(busy),
+    },
+  );
 
   const load = useCallback(async () => {
     setLoading(true);

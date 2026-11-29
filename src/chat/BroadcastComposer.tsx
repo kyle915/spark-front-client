@@ -6,6 +6,7 @@ import { BroadcastChatMessageMutation } from "@/api/mutations/BroadcastChatMessa
 import type { BroadcastChatMessageMutation as BroadcastChatMessageMutationType } from "@api/mutations/__generated__/BroadcastChatMessageMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import SparkOverlay from "@/shared/SparkOverlay";
 import {
   CHAT_ATTACHMENT_ACCEPT,
   humanSize,
@@ -237,20 +238,17 @@ const BroadcastComposer: React.FC<{
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onClick={onClose}
+    <SparkOverlay
+      onClose={onClose}
+      saving={isSending || uploading}
+      size="lg"
+      label="New or group message"
     >
       <div
-        className="rounded-2xl w-full max-w-lg p-5"
         style={{
-          background: "var(--spark-surface)",
-          border: "1px solid var(--spark-border)",
-          maxHeight: "90vh",
+          maxHeight: "82vh",
           overflowY: "auto",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
           <div>
@@ -263,8 +261,10 @@ const BroadcastComposer: React.FC<{
             <h3 className="display text-xl font-bold mt-0.5">New / group message</h3>
           </div>
           <button
+            type="button"
+            disabled={isSending || uploading}
             onClick={onClose}
-            className="text-sm px-2 py-1 rounded-lg"
+            className="text-sm px-2 py-1 rounded-lg disabled:opacity-40"
             style={{ color: "var(--spark-text-secondary)" }}
           >
             ✕
@@ -406,7 +406,7 @@ const BroadcastComposer: React.FC<{
           </>
         )}
       </div>
-    </div>
+    </SparkOverlay>
   );
 };
 

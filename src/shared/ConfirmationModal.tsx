@@ -11,6 +11,7 @@ interface ConfirmationModalProps {
   cancelText?: string;
   /** Kept for callers; danger tone when class includes error/warning. */
   confirmButtonClass?: string;
+  busy?: boolean;
   children?: ReactNode;
 }
 
@@ -26,6 +27,7 @@ const ConfirmationModal = ({
   confirmText = "Confirm",
   cancelText = "Cancel",
   confirmButtonClass = "btn-primary",
+  busy = false,
   children,
 }: ConfirmationModalProps) => {
   if (!isOpen) return null;
@@ -49,6 +51,7 @@ const ConfirmationModal = ({
       confirmLabel={confirmText}
       cancelLabel={cancelText}
       tone={tone}
+      busy={busy}
       onConfirm={onConfirm}
       onCancel={onClose}
     />

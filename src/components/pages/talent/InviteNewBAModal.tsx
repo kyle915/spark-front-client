@@ -77,7 +77,12 @@ export default function InviteNewBAModal({ onClose, onInvited }: Props) {
   };
 
   return (
-    <SparkOverlay onClose={onClose} size="md" label="Invite a Brand Ambassador">
+    <SparkOverlay
+      onClose={onClose}
+      saving={isInviting}
+      size="md"
+      label="Invite a Brand Ambassador"
+    >
       <div className="overflow-hidden">
         <div
           className="p-5"

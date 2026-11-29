@@ -4,6 +4,7 @@ import { commitMutation } from "relay-runtime";
 import environment from "@/api/relay/environment";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
+import SparkOverlay from "@/shared/SparkOverlay";
 import {
   DistillChatToHelpKnowledgeMutation,
   UpsertSparkHelpArticleMutation,
@@ -128,22 +129,13 @@ export const TeachSparkModal: React.FC<{
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(20, 22, 15, 0.48)" }}
-      onClick={onClose}
+    <SparkOverlay
+      onClose={onClose}
+      saving={saving}
+      size="lg"
+      label="Teach Spark Knowledge"
     >
-      <div
-        role="dialog"
-        aria-label="Teach Spark Knowledge"
-        className="w-full max-w-xl rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
-        style={{
-          background: "var(--spark-surface, #ffffff)",
-          color: "var(--spark-text)",
-          border: "1px solid var(--spark-border)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="space-y-4 max-h-[82vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p
@@ -328,8 +320,9 @@ export const TeachSparkModal: React.FC<{
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={saving}
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold disabled:opacity-50"
                 style={{
                   background: "transparent",
                   color: "var(--spark-text)",
@@ -354,7 +347,7 @@ export const TeachSparkModal: React.FC<{
           </form>
         )}
       </div>
-    </div>
+    </SparkOverlay>
   );
 };
 

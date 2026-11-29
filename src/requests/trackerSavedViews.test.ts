@@ -11,8 +11,8 @@ describe("TrackerSavedViews light/dark theme polish", () => {
     expect(src).toContain("var(--spark-border)");
     expect(src).toContain("var(--spark-elev-2)");
     expect(src).toContain("right-0");
-    expect(src).toContain('e.key === "Escape"');
-    expect(src).toContain("mousedown");
+    expect(src).toContain("useDismissableLayer");
+    expect(src).toContain("LAYER_PRIORITY.MENU");
 
     expect(src).not.toContain("#11150f");
     expect(src).not.toContain("#1f2418");

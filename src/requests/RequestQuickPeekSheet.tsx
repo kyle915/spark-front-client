@@ -77,6 +77,7 @@ export const RequestQuickPeekSheet: React.FC<{
         onStep(-1);
       } else if (
         action === "approve" &&
+        !approving &&
         item.canApprove &&
         !item.isApprovedOptimistic &&
         onApprove
@@ -93,7 +94,7 @@ export const RequestQuickPeekSheet: React.FC<{
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, item, enableHotkeys, onStep, onApprove, onDecline, onOpenFull]);
+  }, [open, item, enableHotkeys, approving, onStep, onApprove, onDecline, onOpenFull]);
 
   if (!item) return null;
 
@@ -110,6 +111,7 @@ export const RequestQuickPeekSheet: React.FC<{
     <SparkSheet
       open={open}
       onOpenChange={onOpenChange}
+      dismissDisabled={approving}
       side="right"
       size="md"
       eyebrow={eyebrow}

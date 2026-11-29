@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import {
   SPARK_SPRING_DURATION_S,
   SPARK_SPRING_EASE,
@@ -26,6 +27,8 @@ export function SparkOverlay({
   origin = null,
   size = "md",
   closeOnScrim = true,
+  priority = LAYER_PRIORITY.SHEET,
+  saving = false,
   labelledBy,
   label,
   children,
@@ -35,21 +38,13 @@ export function SparkOverlay({
   origin?: JumpOrigin | null;
   size?: SparkOverlaySize;
   closeOnScrim?: boolean;
+  priority?: number;
+  saving?: boolean;
   labelledBy?: string;
   label?: string;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  useEscapeClose(open, onClose, { priority, saving });
 
   return (
     <AnimatePresence>
@@ -57,7 +52,7 @@ export function SparkOverlay({
         <motion.div
           className="spark-overlay-scrim"
           onClick={() => {
-            if (closeOnScrim) onClose();
+            if (closeOnScrim && !saving) onClose();
           }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

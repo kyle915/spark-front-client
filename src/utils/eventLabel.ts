@@ -32,6 +32,56 @@ export function formatEventDate(iso: string | null | undefined): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+/** "2026-11-23" (or an ISO datetime) → "Mon, Nov 23, 2026", in the reader's calendar. */
+export function formatEventDateLong(iso: string | null | undefined): string {
+  const raw = (iso ?? "").trim();
+  if (!raw) return "";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  if (m) {
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return d.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/**
+ * Formats a recap's display date: prefers calendar-safe `eventDate` (no UTC
+ * shift), falling back to `fallbackIso` (parsing zoned timestamps in local
+ * time when no explicit eventDate exists).
+ */
+export function formatRecapDisplayDate(
+  eventDate: string | null | undefined,
+  fallbackIso?: string | null,
+): string {
+  const explicit = (eventDate ?? "").trim();
+  if (explicit) return formatEventDate(explicit);
+  const fallback = (fallbackIso ?? "").trim();
+  if (!fallback) return "";
+  if (/T\d{2}:\d{2}.*(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(fallback)) {
+    const d = new Date(fallback);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+    }
+  }
+  return formatEventDate(fallback);
+}
+
 /**
  * Join label parts, dropping blanks and any part already contained in an
  * earlier one ("42nd St, New York, NY 10036" then "42nd St, New York, NY").

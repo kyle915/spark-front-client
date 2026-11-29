@@ -15,10 +15,13 @@ import {
 } from "./storeProfile";
 
 describe("store links", () => {
-  it("links only a key with the shape of a store key", () => {
+  it("links only a key with the shape of a store key (request s<pk> or recap e<pk>)", () => {
     expect(storeHref("s42")).toBe("/store/s42");
     expect(storeHref(" s42 ")).toBe("/store/s42");
-    for (const bad of ["list:abc", "42", "s", "s4/../x", "", null, undefined]) {
+    expect(storeHref("e42")).toBe("/store/e42");
+    expect(storeHref(" e42 ")).toBe("/store/e42");
+    expect(isStoreKey("e42")).toBe(true);
+    for (const bad of ["list:abc", "42", "s", "e", "x42", "s4/../x", "e4/../x", "", null, undefined]) {
       expect(storeHref(bad)).toBeNull();
       expect(isStoreKey(bad)).toBe(false);
     }
