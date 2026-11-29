@@ -31,6 +31,18 @@ export const COMMAND_PALETTE_ROUTES: readonly CommandPaletteRouteTarget[] = [
     aliases: ["reports", "report", "analytics", "charts", "roi"],
   },
   {
+    id: "sku-scorecard",
+    label: "SKU Scorecard",
+    to: "/reports/sku-scorecard",
+    aliases: ["sku scorecard", "sku", "scorecard", "flavor", "conversion"],
+  },
+  {
+    id: "brand-kit",
+    label: "Brand Kit",
+    to: "/brand-kit",
+    aliases: ["brand kit", "talking points", "msrp", "faqs", "prep"],
+  },
+  {
     id: "today",
     label: "Today",
     to: "/today",

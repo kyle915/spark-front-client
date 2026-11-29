@@ -201,6 +201,8 @@ export const toFilterInput = (
     picksOnly: boolean;
     startDate: string | null;
     endDate: string | null;
+    territoryStates?: readonly string[];
+    territoryChains?: readonly string[];
   },
 ) => ({
   text: f.text || null,
@@ -209,7 +211,12 @@ export const toFilterInput = (
   settings: f.settings.length ? f.settings : null,
   productIds: f.productIds.length ? f.productIds : null,
   store: f.store || null,
-  states: f.states.length ? f.states : null,
+  states: f.states.length
+    ? f.states
+    : opts.territoryStates?.length
+      ? [...opts.territoryStates]
+      : null,
+  chains: opts.territoryChains?.length ? [...opts.territoryChains] : null,
   // A date the search named wins over the page's date range.
   startDate: f.startDate ?? opts.startDate,
   endDate: f.startDate || f.endDate ? f.endDate : opts.endDate,

@@ -2020,6 +2020,12 @@ const PhotoWallPage = lazyDefault(() => import("@/pilot/PhotoWallPage"));
 const ShelfVoicePage = lazyDefault(
   () => import("@/components/pages/reports/ShelfVoicePage"),
 );
+const SkuScorecardPage = lazyDefault(
+  () => import("@/components/pages/reports/SkuScorecardPage"),
+);
+const BrandKitPage = lazyDefault(
+  () => import("@/components/pages/brand-kit/BrandKitPage"),
+);
 const SparkHelpKnowledgePage = lazyDefault(
   () => import("@/components/pages/help/SparkHelpKnowledgePage"),
 );
@@ -2106,6 +2112,16 @@ const PilotLinks = {
     {
       path: "/shelf-voice",
       component: <ShelfVoicePage />,
+      isPublic: false,
+    },
+    {
+      path: "/reports/sku-scorecard",
+      component: <SkuScorecardPage />,
+      isPublic: false,
+    },
+    {
+      path: "/brand-kit",
+      component: <BrandKitPage />,
       isPublic: false,
     },
   ],

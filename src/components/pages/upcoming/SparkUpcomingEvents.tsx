@@ -15,6 +15,13 @@ import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import LinkedSheetChip from "@/components/inputs/LinkedSheetChip";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import { matchesTerritoryEvent } from "@/shared/usStates";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+} from "@/store/territoryStore";
 import UpcomingList, { UpcomingSkeleton, type UpcomingRow } from "./UpcomingList";
 import {
   filterUpcomingRows,
@@ -71,6 +78,9 @@ const Inner: React.FC<{
 }> = ({ isClient, horizonDays, onHorizonChange }) => {
   const { tenantId } = useAuthStore();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [rescheduleRow, setRescheduleRow] = useState<UpcomingRow | null>(null);
   const [attentionFilter, setAttentionFilter] =
@@ -101,6 +111,7 @@ const Inner: React.FC<{
           ...(tenantId ? { tenantId } : {}),
           startDate: addDaysIso(today, -1),
           endDate: addDaysIso(end, 1),
+          ...territoryArgs,
         },
       },
       (response) => response.requests,
@@ -111,6 +122,7 @@ const Inner: React.FC<{
     const out: UpcomingRow[] = [];
 
     for (const n of events) {
+      if (isClient && scope.active && !matchesTerritoryEvent(n, scope)) continue;
       const day = venueDayOf(n);
       if (!day || day < today || day > end) continue;
       const name = n.name ?? "Untitled";
@@ -162,7 +174,7 @@ const Inner: React.FC<{
     return out.sort(
       (a, b) => a.date.localeCompare(b.date) || a.sortAt.localeCompare(b.sortAt),
     );
-  }, [events, requests, today, end]);
+  }, [events, requests, today, end, isClient, scope]);
 
   const attentionCount = useMemo(
     () => rows.filter(rowNeedsAttention).length,
@@ -176,6 +188,11 @@ const Inner: React.FC<{
   return (
     <>
       <UpcomingHeader horizonDays={horizonDays} count={visibleRows.length} />
+
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={() => setMode("national")}
+      />
 
       <div className="spark-card p-3 flex flex-wrap items-center gap-2.5">
         <div className="pill-group" role="group" aria-label="Upcoming window">
@@ -225,14 +242,29 @@ const Inner: React.FC<{
 
       {rows.length === 0 ? (
         <SparkEmptyState
-          title={`Nothing scheduled in the next ${horizonDays} days`}
+          title={
+            isClient && scope.active && scope.summaryLabel
+              ? `Nothing scheduled in ${scope.summaryLabel} in the next ${horizonDays} days`
+              : `Nothing scheduled in the next ${horizonDays} days`
+          }
           body={
-            isClient
-              ? "Your requests show here once they're approved or waiting for approval."
-              : "Approved events and pending requests show here."
+            isClient && scope.active
+              ? "Switch to All National to view upcoming activations outside your pinned territory."
+              : isClient
+                ? "Your requests show here once they're approved or waiting for approval."
+                : "Approved events and pending requests show here."
           }
           action={
             <>
+              {isClient && scope.active ? (
+                <button
+                  type="button"
+                  onClick={() => setMode("national")}
+                  className="spark-btn-ghost"
+                >
+                  Switch to All National
+                </button>
+              ) : null}
               <Link to="/requests/create" className="spark-btn-primary">
                 Create a request
               </Link>

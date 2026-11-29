@@ -1,6 +1,7 @@
 export interface HubTabItem {
   label: string;
   to: string;
+  exact?: boolean;
   adminOnly?: boolean;
   matchPaths?: readonly string[];
 }
@@ -15,7 +16,8 @@ export const SCHEDULE_HUB_TABS: readonly HubTabItem[] = [
 ];
 
 export const REPORTS_HUB_TABS: readonly HubTabItem[] = [
-  { label: "Program", to: "/reports" },
+  { label: "Program", to: "/reports", exact: true },
+  { label: "SKU Scorecard", to: "/reports/sku-scorecard" },
   {
     label: "Store & Buyer",
     to: "/buyer-report",

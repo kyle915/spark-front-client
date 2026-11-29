@@ -1,9 +1,17 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchQuery, useLazyLoadQuery } from "react-relay/hooks";
 import type { IEnvironment } from "relay-runtime";
+import environment from "@/api/relay/environment";
 import { SidebarCountsQuery } from "@/api/queries/SidebarCountsQuery";
 import type { SidebarCountsQuery as SidebarCountsQueryType } from "@api/queries/__generated__/SidebarCountsQuery.graphql";
+import { ApprovalsTerritoryCountQuery } from "@/api/queries/ApprovalsTerritoryCountQuery";
+import type { ApprovalsTerritoryCountQuery as ApprovalsTerritoryCountQueryType } from "@api/queries/__generated__/ApprovalsTerritoryCountQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import useSparkRole from "@/hooks/useSparkRole";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 
 /**
  * Live chip badges in the sidebar. Server scalars for tracker / approvals /
@@ -55,11 +63,55 @@ export function refreshSidebarCounts(
 
 export function useSidebarCounts(): SidebarCounts {
   const { tenantId } = useAuthStore();
+  const { isClient } = useSparkRole();
+  const scope = useActiveTerritoryScope();
   const data = useLazyLoadQuery<SidebarCountsQueryType>(
     SidebarCountsQuery,
     sidebarCountsVariables(tenantId),
     { fetchPolicy: "store-or-network" },
   );
+
+  const scopeKey = scope.active
+    ? `${tenantId ?? ""}:${scope.states.join(",")}:${scope.chains.join(",")}`
+    : "";
+  const [territoryApprovals, setTerritoryApprovals] = useState<{
+    key: string;
+    count: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isClient || !scope.active || !scopeKey) {
+      return;
+    }
+    let cancelled = false;
+    const args = territoryFilterArgs(scope);
+    fetchQuery<ApprovalsTerritoryCountQueryType>(
+      environment,
+      ApprovalsTerritoryCountQuery,
+      {
+        filters: {
+          ...(tenantId ? { tenantId } : {}),
+          statusSlugs: ["pending", "queue"],
+          ...args,
+        },
+      },
+    )
+      .toPromise()
+      .then((res) => {
+        if (cancelled) return;
+        const count = res?.requests?.totalCount;
+        if (typeof count === "number") {
+          setTerritoryApprovals({ key: scopeKey, count });
+        }
+      })
+      .catch(() => {
+        /* keep server fallback count if offline/mocked */
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isClient, scopeKey, tenantId]);
 
   return useMemo(() => {
     const counts = data?.sidebarRequestCounts;
@@ -79,9 +131,14 @@ export function useSidebarCounts(): SidebarCounts {
         if (!readKeys.has(key)) alertsUnread += 1;
       }
     }
+    const baseApprovals = counts?.approvals ?? 0;
+    const approvals =
+      isClient && scope.active && territoryApprovals?.key === scopeKey
+        ? territoryApprovals.count
+        : baseApprovals;
     return {
       tracker: counts?.tracker ?? 0,
-      approvals: counts?.approvals ?? 0,
+      approvals,
       approvalsSlaBreach: counts?.approvalsSlaBreach ?? 0,
       upcoming: counts?.upcoming ?? 0,
       done30d: counts?.done30d ?? 0,
@@ -90,7 +147,7 @@ export function useSidebarCounts(): SidebarCounts {
       recapsNeedsReview: data?.recapsNeedsReview?.total ?? 0,
       pendingWalkups: data?.pendingWalkupCount ?? 0,
     };
-  }, [data]);
+  }, [data, isClient, scope.active, scopeKey, territoryApprovals]);
 }
 
 export default useSidebarCounts;

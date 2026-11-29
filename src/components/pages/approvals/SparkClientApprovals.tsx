@@ -32,6 +32,13 @@ import {
 import { stepQuickPeekIndex } from "@/requests/quickPeekNav";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { RecapsListQuery } from "@/api/queries/RecapsListQuery";
 import type { RecapsListQuery as RecapsListQueryType } from "@api/queries/__generated__/RecapsListQuery.graphql";
 import { CustomRecapsListQuery } from "@/api/queries/CustomRecapsListQuery";
@@ -488,7 +495,10 @@ const ApprovalsCustomGate: React.FC<{
 
 /* ─────────────────── inner ─────────────────── */
 
-const ClientApprovalsInner: React.FC = () => {
+const ClientApprovalsInner: React.FC<{
+  scope: ActiveTerritoryScope;
+  onResetToNational: () => void;
+}> = ({ scope, onResetToNational }) => {
   const { tenantId } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -541,7 +551,12 @@ const ClientApprovalsInner: React.FC = () => {
   // Empty probe → still hit both so a brand mid-migration is not blank.
   const enableLegacy = hasLegacy || (!hasLegacy && !hasCustom);
   const enableCustom = hasCustom || (!hasLegacy && !hasCustom);
-  const listFilters = tenantId ? { tenantId, approved: false } : null;
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const listFilters = useMemo(
+    () =>
+      tenantId ? { tenantId, approved: false, ...territoryArgs } : null,
+    [tenantId, territoryArgs],
+  );
 
   return (
     <ApprovalsLegacyGate
@@ -561,6 +576,8 @@ const ClientApprovalsInner: React.FC = () => {
               customData={customData}
               approvedKeys={approvedKeys}
               onApproved={handleApproved}
+              scope={scope}
+              onResetToNational={onResetToNational}
             />
           )}
         </ApprovalsCustomGate>
@@ -574,7 +591,9 @@ const ClientApprovalsMerged: React.FC<{
   customData: CustomRecapsListQueryType["response"];
   approvedKeys: Set<string>;
   onApproved: (key: string) => void;
-}> = ({ data, customData, approvedKeys, onApproved }) => {
+  scope: ActiveTerritoryScope;
+  onResetToNational: () => void;
+}> = ({ data, customData, approvedKeys, onApproved, scope, onResetToNational }) => {
   const navigate = useNavigate();
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
   const [peekApproving, setPeekApproving] = useState(false);
@@ -745,9 +764,28 @@ const ClientApprovalsMerged: React.FC<{
   if (visibleRows.length === 0) {
     return (
       <SparkEmptyState
-        done
-        title="You're all caught up."
-        body="Nothing awaiting your approval."
+        done={!scope.active}
+        title={
+          scope.active && scope.summaryLabel
+            ? `No pending recaps in ${scope.summaryLabel}`
+            : "You're all caught up."
+        }
+        body={
+          scope.active
+            ? "Switch to All National to review recaps outside your pinned territory."
+            : "Nothing awaiting your approval."
+        }
+        action={
+          scope.active ? (
+            <button
+              type="button"
+              onClick={onResetToNational}
+              className="spark-btn-ghost"
+            >
+              Switch to All National
+            </button>
+          ) : undefined
+        }
       />
     );
   }
@@ -1302,7 +1340,10 @@ const RequestApprovalRow: React.FC<{
   );
 };
 
-const ClientRequestApprovalsInner: React.FC = () => {
+const ClientRequestApprovalsInner: React.FC<{
+  scope: ActiveTerritoryScope;
+  onResetToNational: () => void;
+}> = ({ scope, onResetToNational }) => {
   const { tenantId } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
   const [decidedIds, setDecidedIds] = useState<Set<string>>(() => new Set());
@@ -1345,6 +1386,7 @@ const ClientRequestApprovalsInner: React.FC = () => {
   // Only pending requests are listed, so ask the server for just those
   // (statusSlug) rather than the newest-dated 300 of everything. Brand users
   // get 200 rows a request; the hook walks the rest by cursor.
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const { nodes: pendingNodes } = useAllConnectionPages<
     RequestsQueryType,
     PendingRequestNode
@@ -1352,7 +1394,11 @@ const ClientRequestApprovalsInner: React.FC = () => {
     RequestsQuery,
     {
       first: 300,
-      filters: { ...(tenantId ? { tenantId } : {}), statusSlug: "pending" },
+      filters: {
+        ...(tenantId ? { tenantId } : {}),
+        statusSlug: "pending",
+        ...territoryArgs,
+      },
     },
     (response) => response.requests,
     {
@@ -1397,9 +1443,28 @@ const ClientRequestApprovalsInner: React.FC = () => {
   if (visible.length === 0) {
     return (
       <SparkEmptyState
-        done
-        title="You're all caught up."
-        body="No requests awaiting your approval."
+        done={!scope.active}
+        title={
+          scope.active && scope.summaryLabel
+            ? `No pending requests in ${scope.summaryLabel}`
+            : "You're all caught up."
+        }
+        body={
+          scope.active
+            ? "Switch to All National to review requests outside your pinned territory."
+            : "No requests awaiting your approval."
+        }
+        action={
+          scope.active ? (
+            <button
+              type="button"
+              onClick={onResetToNational}
+              className="spark-btn-ghost"
+            >
+              Switch to All National
+            </button>
+          ) : undefined
+        }
       />
     );
   }
@@ -1428,6 +1493,9 @@ export const ClientApprovalsBody: React.FC = () => {
   //    (the REQ-1481 report) — so it's the DEFAULT tab.
   //  • Recaps — post-event reports awaiting sign-off (the original page).
   const [tab, setTab] = useState<"requests" | "recaps">("requests");
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
+  const resetToNational = useCallback(() => setMode("national"), [setMode]);
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -1451,6 +1519,11 @@ export const ClientApprovalsBody: React.FC = () => {
             : "Recaps from your events that are waiting on your sign-off. Open one to review the details and approve it."}
         </p>
       </div>
+
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={resetToNational}
+      />
 
       {/* Stage toggle. */}
       <div className="flex gap-2">
@@ -1481,9 +1554,15 @@ export const ClientApprovalsBody: React.FC = () => {
 
       <Suspense fallback={<PanelSkeleton label="Loading your approvals" />}>
         {tab === "requests" ? (
-          <ClientRequestApprovalsInner />
+          <ClientRequestApprovalsInner
+            scope={scope}
+            onResetToNational={resetToNational}
+          />
         ) : (
-          <ClientApprovalsInner />
+          <ClientApprovalsInner
+            scope={scope}
+            onResetToNational={resetToNational}
+          />
         )}
       </Suspense>
     </div>

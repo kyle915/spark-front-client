@@ -213,6 +213,9 @@ export const LibraryGrid: React.FC<{
   tenantId: string;
   filters: LibraryFilters;
   dates: { startDate: string | null; endDate: string | null };
+  territoryStates?: readonly string[];
+  territoryChains?: readonly string[];
+  onResetToNational?: () => void;
   approvedOnly: boolean;
   picksOnly: boolean;
   showApproval: boolean;
@@ -227,6 +230,9 @@ export const LibraryGrid: React.FC<{
   tenantId,
   filters,
   dates,
+  territoryStates,
+  territoryChains,
+  onResetToNational,
   approvedOnly,
   picksOnly,
   showApproval,
@@ -242,7 +248,13 @@ export const LibraryGrid: React.FC<{
     PhotoLibraryQuery,
     {
       tenantId,
-      filters: toFilterInput(filters, { approvedOnly, picksOnly, ...dates }),
+      filters: toFilterInput(filters, {
+        approvedOnly,
+        picksOnly,
+        ...dates,
+        territoryStates,
+        territoryChains,
+      }),
       first: PAGE_SIZE,
       offset: page * PAGE_SIZE,
     },
@@ -275,6 +287,17 @@ export const LibraryGrid: React.FC<{
             ? ` ${notTagged.toLocaleString("en-US")} photo${notTagged === 1 ? " is" : "s are"} still being tagged and only show in a search once tagged.`
             : ""}
         </p>
+        {onResetToNational && (territoryStates?.length || territoryChains?.length) ? (
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={onResetToNational}
+              className="spark-btn-ghost"
+            >
+              Switch to All National
+            </button>
+          </div>
+        ) : null}
       </div>
     );
   }

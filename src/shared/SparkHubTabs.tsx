@@ -30,23 +30,45 @@ export const SparkHubTabs: React.FC<{
 
   const fullUrl = `${pathname}${search}`;
 
-  const isTabActive = useCallback(
-    (tab: HubTabItem): boolean => {
+  const tabMatchScore = useCallback(
+    (tab: HubTabItem): number => {
       if (tab.to.includes("?")) {
-        return fullUrl === tab.to;
+        return fullUrl === tab.to ? tab.to.length + 1000 : -1;
       }
       if (tab.to === "/photo-wall" && search.includes("pinned=1")) {
-        return false;
+        return -1;
       }
       const candidates = tab.matchPaths ?? [tab.to];
-      return candidates.some(
-        (p) => pathname === p || pathname.startsWith(`${p}/`),
-      );
+      let best = -1;
+      for (const p of candidates) {
+        if (pathname === p) {
+          best = Math.max(best, p.length + 500);
+        } else if (!tab.exact && pathname.startsWith(`${p}/`)) {
+          best = Math.max(best, p.length);
+        }
+      }
+      return best;
     },
     [fullUrl, pathname, search],
   );
 
-  const activeKey = visible.find(isTabActive)?.to ?? null;
+  const activeKey = useMemo(() => {
+    let bestTo: string | null = null;
+    let bestScore = -1;
+    for (const tab of visible) {
+      const score = tabMatchScore(tab);
+      if (score > bestScore) {
+        bestScore = score;
+        bestTo = tab.to;
+      }
+    }
+    return bestTo;
+  }, [visible, tabMatchScore]);
+
+  const isTabActive = useCallback(
+    (tab: HubTabItem): boolean => activeKey !== null && tab.to === activeKey,
+    [activeKey],
+  );
 
   const measure = useCallback(() => {
     const el = activeKey ? linkRefs.current[activeKey] : null;

@@ -1,0 +1,528 @@
+import React, { Suspense, useState } from "react";
+import { useLazyLoadQuery } from "react-relay/hooks";
+import {
+  BookOpen,
+  Clock,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  HelpCircle,
+  Image as ImageIcon,
+  Link2,
+  Package,
+  PencilLine,
+} from "lucide-react";
+import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkThumb from "@/shared/SparkThumb";
+import { directThumbUrl } from "@/utils/thumb";
+import useSparkRole from "@/hooks/useSparkRole";
+import { useAuthStore } from "@/store/authStore";
+import { BrandKitQuery } from "@/api/queries/BrandKitQuery";
+import type { BrandKitQuery as BrandKitQueryType } from "@api/queries/__generated__/BrandKitQuery.graphql";
+import ProposeBrandKitSheet from "./ProposeBrandKitSheet";
+import BrandKitReviewQueue from "./BrandKitReviewQueue";
+import {
+  formatMsrpDisplay,
+  formatPrepKindLabel,
+} from "./brandKitHelpers";
+
+const BrandKitSkeleton: React.FC = () => (
+  <div aria-busy="true" aria-label="Loading Brand Kit" className="space-y-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="lg:col-span-7 space-y-5">
+        <div className="spark-card p-6 space-y-3">
+          <div className="skeleton-block h-4 w-44" />
+          <div className="skeleton-block h-24 w-full" />
+        </div>
+        <div className="spark-card p-6 space-y-3">
+          <div className="skeleton-block h-4 w-36" />
+          <div className="skeleton-block h-16 w-full" />
+        </div>
+      </div>
+      <div className="lg:col-span-5 space-y-5">
+        <div className="spark-card p-6 space-y-3">
+          <div className="skeleton-block h-4 w-40" />
+          <div className="skeleton-block h-20 w-full" />
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+function proposalStatusChip(status: string): {
+  label: string;
+  className: string;
+} {
+  const s = status.trim().toLowerCase();
+  if (s === "approved" || s === "published") {
+    return { label: "Published", className: "chip chip-sm chip-lime" };
+  }
+  if (s === "declined" || s === "rejected") {
+    return { label: "Declined", className: "chip chip-sm chip-orange" };
+  }
+  return { label: "Pending Ignite review", className: "chip chip-sm chip-gold" };
+}
+
+function formatDate(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function PrepKindIcon({ kind }: { kind: string }) {
+  const k = kind.trim().toLowerCase();
+  if (k === "pdf") return <FileText size={15} strokeWidth={1.85} />;
+  if (k === "image") return <ImageIcon size={15} strokeWidth={1.85} />;
+  return <Link2 size={15} strokeWidth={1.85} />;
+}
+
+const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+  const { isAdmin } = useSparkRole();
+  const [fetchKey, setFetchKey] = useState(0);
+  const [proposeOpen, setProposeOpen] = useState(false);
+
+  const data = useLazyLoadQuery<BrandKitQueryType>(
+    BrandKitQuery,
+    { tenantId },
+    {
+      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
+      fetchKey,
+    },
+  );
+  const kit = data.brandKit;
+  const combinedHistory = [...kit.pendingProposals, ...kit.recentProposals];
+
+  return (
+    <>
+      <SparkPageHeader
+        eyebrow="Brand Kit & Field Guide"
+        title="Brand Kit"
+        support="Live SKUs, target MSRP, talking points, and BA prep materials shown at check-in."
+        action={
+          <SparkPrimaryButton onClick={() => setProposeOpen(true)}>
+            <PencilLine size={14} strokeWidth={1.9} />
+            Propose update
+          </SparkPrimaryButton>
+        }
+      />
+
+      {isAdmin && kit.canReview ? (
+        <BrandKitReviewQueue
+          brandKit={kit}
+          onReviewed={() => setFetchKey((k) => k + 1)}
+        />
+      ) : kit.pendingProposals.length > 0 ? (
+        <div
+          className="spark-card p-4 flex flex-wrap items-center justify-between gap-3"
+          style={{ border: "1px solid var(--spark-border)" }}
+        >
+          <div className="flex items-center gap-2.5">
+            <Clock
+              size={16}
+              strokeWidth={1.85}
+              style={{ color: "var(--spark-text-secondary)" }}
+            />
+            <div>
+              <p className="text-sm font-semibold">
+                {kit.pendingProposals.length} update
+                {kit.pendingProposals.length === 1 ? "" : "s"} awaiting Ignite
+                sign-off
+              </p>
+              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                Live ambassador materials remain unchanged until approved.
+              </p>
+            </div>
+          </div>
+          <span className="chip chip-sm chip-gold">Pending Ignite review</span>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Primary Column */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Talking Points + Target MSRP */}
+          <section className="spark-card p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <BookOpen
+                  size={17}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-secondary)" }}
+                />
+                <h2 className="text-base font-semibold">
+                  Live field talking points
+                </h2>
+              </div>
+              <div
+                className="rounded-xl px-3.5 py-2 text-right"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <span
+                  className="block text-[10px] font-semibold uppercase tracking-wide"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Target MSRP
+                </span>
+                <span className="text-lg font-bold tab-num">
+                  {formatMsrpDisplay(kit.targetMsrp)}
+                </span>
+              </div>
+            </div>
+
+            {kit.talkingPoints.trim() ? (
+              <p
+                className="text-sm leading-relaxed whitespace-pre-wrap"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {kit.talkingPoints}
+              </p>
+            ) : (
+              <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                No field talking points published yet. Click{" "}
+                <button
+                  type="button"
+                  onClick={() => setProposeOpen(true)}
+                  className="underline font-semibold cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Propose update
+                </button>{" "}
+                to share key flavor callouts and promo messaging with Ignite.
+              </p>
+            )}
+          </section>
+
+          {/* Shopper FAQs */}
+          <section className="spark-card p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <HelpCircle
+                  size={17}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-secondary)" }}
+                />
+                <h2 className="text-base font-semibold">Shopper FAQs</h2>
+              </div>
+              <span
+                className="text-xs tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {kit.shopperFaqs.length} live
+              </span>
+            </div>
+
+            {kit.shopperFaqs.length === 0 ? (
+              <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                No shopper FAQs added yet. Propose common questions shoppers ask
+                at sampling tables.
+              </p>
+            ) : (
+              <dl
+                className="divide-y"
+                style={{ borderColor: "var(--spark-border)" }}
+              >
+                {kit.shopperFaqs.map((faq, idx) => (
+                  <div
+                    key={`${faq.question}-${idx}`}
+                    className={idx === 0 ? "pb-3" : "py-3"}
+                  >
+                    <dt className="text-sm font-semibold">{faq.question}</dt>
+                    <dd
+                      className="text-sm mt-1 leading-relaxed"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {faq.answer}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+
+          {/* Active SKUs */}
+          <section className="spark-card p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Package
+                  size={17}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-secondary)" }}
+                />
+                <h2 className="text-base font-semibold">Active SKUs</h2>
+              </div>
+              <span
+                className="text-xs tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {kit.activeSkus.length} active
+              </span>
+            </div>
+
+            {kit.activeSkus.length === 0 ? (
+              <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                No active SKUs configured for this workspace yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {kit.activeSkus.map((sku) => {
+                  const initials = sku.name
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w.charAt(0).toUpperCase())
+                    .join("");
+                  return (
+                    <div
+                      key={sku.id}
+                      className="rounded-xl p-3 flex items-start gap-3"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <div
+                        className="w-12 h-12 rounded-lg overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text-secondary)",
+                        }}
+                      >
+                        {sku.imageUrl ? (
+                          <SparkThumb
+                            sources={[
+                              directThumbUrl(sku.imageUrl, 400),
+                              sku.imageUrl,
+                            ]}
+                            alt={sku.name}
+                            unavailableLabel={initials || "SKU"}
+                          />
+                        ) : (
+                          <span>{initials || "SKU"}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold truncate" title={sku.name}>
+                          {sku.name}
+                        </p>
+                        {sku.category ? (
+                          <span className="chip chip-sm chip-muted mt-1">
+                            {sku.category}
+                          </span>
+                        ) : null}
+                        {sku.description ? (
+                          <p
+                            className="text-xs mt-1 line-clamp-2"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {sku.description}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Secondary Column */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* BA Prep PDFs & Materials */}
+          <section className="spark-card p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FileText
+                  size={17}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-secondary)" }}
+                />
+                <h2 className="text-base font-semibold">
+                  BA prep PDFs & links
+                </h2>
+              </div>
+              <span
+                className="text-xs tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {kit.prepLinks.length} attached
+              </span>
+            </div>
+
+            {kit.trainingUrl ? (
+              <a
+                href={kit.trainingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-3 rounded-xl p-3 text-sm transition hover:opacity-90 no-underline"
+                style={{
+                  background: "var(--spark-ok-bg)",
+                  border: "1px solid var(--spark-ok-border)",
+                  color: "var(--spark-ok-ink)",
+                }}
+              >
+                <span className="inline-flex items-center gap-2 font-semibold min-w-0">
+                  <GraduationCap size={16} strokeWidth={1.85} />
+                  <span className="truncate">Ambassador training guide</span>
+                </span>
+                <ExternalLink size={14} strokeWidth={1.85} className="shrink-0" />
+              </a>
+            ) : null}
+
+            {kit.prepLinks.length === 0 ? (
+              <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                No sell sheets or prep PDFs attached yet. Propose a link to
+                attach one to the Store Prep Kit.
+              </p>
+            ) : (
+              <ul className="space-y-2 list-none p-0 m-0">
+                {kit.prepLinks.map((link, idx) => (
+                  <li key={`${link.url}-${idx}`}>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-start justify-between gap-3 rounded-xl p-3 transition hover:opacity-95 no-underline"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className="mt-0.5 shrink-0"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          <PrepKindIcon kind={link.kind} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-semibold truncate">
+                              {link.label}
+                            </span>
+                            <span className="chip chip-sm chip-muted">
+                              {formatPrepKindLabel(link.kind)}
+                            </span>
+                          </div>
+                          {link.note ? (
+                            <p
+                              className="text-xs mt-0.5"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {link.note}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                      <ExternalLink
+                        size={14}
+                        strokeWidth={1.85}
+                        className="shrink-0 mt-1"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Proposal History */}
+          <section className="spark-card p-6 space-y-4">
+            <h2 className="text-base font-semibold">Proposal history</h2>
+            {combinedHistory.length === 0 ? (
+              <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                No Brand Kit update proposals yet.
+              </p>
+            ) : (
+              <ul className="space-y-2.5 list-none p-0 m-0">
+                {combinedHistory.map((p) => {
+                  const chip = proposalStatusChip(p.status);
+                  return (
+                    <li
+                      key={p.id}
+                      className="rounded-xl p-3 space-y-1.5"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className={chip.className}>{chip.label}</span>
+                        <span
+                          className="text-xs"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {formatDate(p.reviewedAt || p.createdAt)}
+                        </span>
+                      </div>
+                      {p.summaryNote ? (
+                        <p className="text-xs font-medium">{p.summaryNote}</p>
+                      ) : null}
+                      <p
+                        className="text-xs"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Submitted by {p.createdByName || "Brand team"}
+                        {p.reviewedByName
+                          ? ` · Reviewed by ${p.reviewedByName}`
+                          : ""}
+                      </p>
+                      {p.reviewNote ? (
+                        <p
+                          className="text-xs italic"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          Note: {p.reviewNote}
+                        </p>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <ProposeBrandKitSheet
+        open={proposeOpen}
+        onOpenChange={setProposeOpen}
+        brandKit={kit}
+        onSubmitted={() => setFetchKey((k) => k + 1)}
+      />
+    </>
+  );
+};
+
+export default function BrandKitPage() {
+  const { tenantId } = useAuthStore();
+  return (
+    <Layout>
+      <div className="space-y-6 max-w-7xl spark-scale">
+        {tenantId ? (
+          <Suspense fallback={<BrandKitSkeleton />}>
+            <BrandKitBody tenantId={String(tenantId)} />
+          </Suspense>
+        ) : (
+          <SparkEmptyState
+            title="Select a workspace"
+            body="Choose a brand workspace to view its Brand Kit, talking points, and BA prep materials."
+          />
+        )}
+      </div>
+    </Layout>
+  );
+}

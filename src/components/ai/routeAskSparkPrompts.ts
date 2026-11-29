@@ -8,6 +8,22 @@ export function routeAskSparkPrompts(
 ): readonly string[] {
   const clean = (pathname || "/").split("?")[0].replace(/\/+$/, "") || "/";
 
+  if (clean === "/brand-kit") {
+    return [
+      "What are the most common shopper objections we should address in our FAQs?",
+      "Which active SKUs have the lowest conversion or need sharper talking points?",
+      "Summarize recent field pricing observations compared to our target MSRP",
+    ];
+  }
+
+  if (clean === "/reports/sku-scorecard") {
+    return [
+      "Compare our top flavors by units per demo and conversion rate",
+      "What are shoppers saying about taste and pricing across our SKUs?",
+      "Which retail chains are driving the strongest SKU velocity?",
+    ];
+  }
+
   if (clean === "/shelf-voice") {
     return [
       "Which stores had missing price tags or MSRP price drift this period?",
@@ -91,6 +107,22 @@ export function routeSparkHelpPrompts(
       "How do I connect Claude or ChatGPT via Spark MCP?",
     ];
   }
+  if (clean === "/brand-kit") {
+    return [
+      "What are the most common shopper objections we should address in our FAQs?",
+      "Which active SKUs have the lowest conversion or need sharper talking points?",
+      "Summarize recent field pricing observations compared to our target MSRP",
+    ];
+  }
+
+  if (clean === "/reports/sku-scorecard") {
+    return [
+      "Compare our top flavors by units per demo and conversion rate",
+      "What are shoppers saying about taste and pricing across our SKUs?",
+      "Which retail chains are driving the strongest SKU velocity?",
+    ];
+  }
+
   if (clean === "/shelf-voice") {
     return [
       "How does MSRP price drift and Shelf OSA auditing work?",
@@ -144,6 +176,8 @@ export function routeContextLabel(pathname: string): string {
   if (clean === "/retailer-pos") return "Retailer POS";
   if (clean === "/roi-pacing") return "Budget Pacing";
   if (clean === "/demo-costs") return "Demo Costs";
+  if (clean === "/reports/sku-scorecard") return "SKU Scorecard";
+  if (clean === "/brand-kit") return "Brand Kit";
   if (clean === "/reports" || clean.startsWith("/reports/")) return "Reports & ROI";
   if (clean === "/account-map") return "Account Map";
   if (clean.startsWith("/store/")) return "Store Profile";

@@ -47,12 +47,21 @@ export const EventsQuery = graphql`
           coordinates
           isNational
           notes
+          retailer {
+            id
+            name
+          }
           request {
             __typename
             id
             uuid
             name
             date
+            retailerName
+            state {
+              id
+              code
+            }
             retailer {
               __typename
               id
@@ -69,9 +78,14 @@ export const EventsQuery = graphql`
           }
           location {
             id
+            state {
+              id
+              code
+            }
           }
           state {
             id
+            code
           }
           status {
             __typename

@@ -38,6 +38,7 @@ import {
   Sparkles,
   CalendarPlus,
   Download,
+  BookOpen,
 } from "lucide-react";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { fetchSwitchableTenants } from "@/hooks/useAdoptRecordTenant";
@@ -112,6 +113,8 @@ const ENTRIES: CommandEntry[] = [
   { id: "recaps-this-week", label: "This week", hint: "Recaps from the last 7 days", to: "/recaps/list?range=week", Icon: Calendar, keywords: "this week recaps filter" },
   { id: "templates", label: "Recap Templates", hint: "Custom recap shapes", to: "/recaps/templates", Icon: Star, keywords: "templates", adminOnly: true },
   { id: "reports", label: "Reports", hint: "Analytics dashboards", to: "/reports", Icon: BarChart3, keywords: "analytics charts" },
+  { id: "sku-scorecard", label: "SKU Scorecard", hint: "Flavor launch conversion & shopper feedback", to: "/reports/sku-scorecard", Icon: BarChart3, keywords: "sku scorecard flavor launch conversion taste" },
+  { id: "brand-kit", label: "Brand Kit", hint: "Live SKUs, target MSRP, talking points & BA prep", to: "/brand-kit", Icon: BookOpen, keywords: "brand kit talking points msrp faqs prep pdf" },
   { id: "inbox", label: "Inbox", hint: "Messages with BAs", to: "/inbox", Icon: Mail, keywords: "messages chat" },
   { id: "alerts", label: "Alerts", hint: "Notifications feed", to: "/alerts", Icon: Bell, keywords: "notifications" },
   { id: "settings", label: "Settings", hint: "Workspace + integrations", to: "/settings", Icon: Settings, keywords: "preferences workspace" },

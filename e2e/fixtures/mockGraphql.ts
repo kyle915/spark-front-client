@@ -152,11 +152,44 @@ function extractOperationName(queryText: string, explicitOp?: string): string {
   return match ? match[1] : "";
 }
 
+interface MockBrandKitState {
+  tenantId: string;
+  tenantName: string;
+  targetMsrp: string | null;
+  talkingPoints: string;
+  trainingUrl: string;
+  canReview: boolean;
+  activeSkus: Array<{
+    id: string;
+    uuid: string;
+    name: string;
+    description: string;
+    category: string;
+    imageUrl: string | null;
+  }>;
+  shopperFaqs: Array<{ question: string; answer: string }>;
+  prepLinks: Array<{
+    label: string;
+    kind: string;
+    url: string;
+    note: string | null;
+  }>;
+  pendingProposals: Array<Record<string, unknown>>;
+  recentProposals: Array<Record<string, unknown>>;
+}
+
+interface MockGraphqlState {
+  activeTenantUuid: string;
+  prefs: Record<string, unknown>;
+  brandKit: MockBrandKitState;
+}
+
 function buildGraphqlData(
   queryText: string,
   operationName: string,
   persona: MockPersona,
-  state: { activeTenantUuid: string },
+  state: MockGraphqlState,
+  variables: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const op = operationName;
 
@@ -1322,6 +1355,403 @@ function buildGraphqlData(
       },
     };
   }
+  if (
+    op === "MyPreferencesQuery" ||
+    queryText.includes("myPreferences")
+  ) {
+    return {
+      myPreferences: {
+        prefs: state.prefs,
+      },
+    };
+  }
+
+  if (
+    op === "SetMyPreferencesMutation" ||
+    queryText.includes("setMyPreferences")
+  ) {
+    const input = (variables.input ?? {}) as {
+      prefs?: Record<string, unknown>;
+    };
+    const incoming = input.prefs ?? {};
+    const nextPrefs = { ...state.prefs, ...incoming };
+    if (
+      incoming.territoriesByTenant &&
+      typeof incoming.territoriesByTenant === "object" &&
+      !Array.isArray(incoming.territoriesByTenant)
+    ) {
+      const prevMap =
+        state.prefs.territoriesByTenant &&
+        typeof state.prefs.territoriesByTenant === "object"
+          ? { ...(state.prefs.territoriesByTenant as Record<string, unknown>) }
+          : {};
+      for (const [k, v] of Object.entries(
+        incoming.territoriesByTenant as Record<string, unknown>,
+      )) {
+        if (v === null || v === undefined) {
+          delete prevMap[k];
+        } else {
+          prevMap[k] = v;
+        }
+      }
+      nextPrefs.territoriesByTenant = prevMap;
+    }
+    state.prefs = nextPrefs;
+    return {
+      setMyPreferences: {
+        success: true,
+        message: "Preferences saved.",
+        preferences: {
+          prefs: state.prefs,
+        },
+      },
+    };
+  }
+
+  if (
+    op === "RetailersQuery" ||
+    /\bretailers\s*\(/.test(queryText)
+  ) {
+    return {
+      retailers: {
+        totalCount: 2,
+        pageInfo: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          startCursor: "r0",
+          endCursor: "r1",
+        },
+        edges: [
+          {
+            cursor: "r0",
+            node: {
+              __typename: "Retailer",
+              id: "UmV0YWlsZXI6MTAx",
+              uuid: "ret-101",
+              name: "Whole Foods #104",
+              address: "525 N Lamar Blvd, Austin, TX 78703",
+              storeContact: null,
+              location: {
+                state: { id: "U3RhdGU6VFg=", name: "Texas", code: "TX" },
+              },
+            },
+          },
+          {
+            cursor: "r1",
+            node: {
+              __typename: "Retailer",
+              id: "UmV0YWlsZXI6MTAy",
+              uuid: "ret-102",
+              name: "Sprouts #218",
+              address: "3555 E 1st Ave, Denver, CO 80206",
+              storeContact: null,
+              location: {
+                state: { id: "U3RhdGU6Q08=", name: "Colorado", code: "CO" },
+              },
+            },
+          },
+        ],
+      },
+    };
+  }
+
+  if (
+    op === "ApprovalsTerritoryCountQuery"
+  ) {
+    return {
+      requests: {
+        totalCount: 2,
+      },
+    };
+  }
+
+  if (
+    op === "PhotoLibraryQuery" ||
+    queryText.includes("photoLibrary(")
+  ) {
+    return {
+      photoLibrary: {
+        total: 0,
+        inScope: 0,
+        tagged: 0,
+        states: [],
+        approvedOnly: true,
+        products: [],
+        showOptions: [],
+        crowdOptions: [],
+        settingOptions: [],
+        photos: [],
+      },
+    };
+  }
+
+  if (
+    op === "TenantPhotoGalleryQuery" ||
+    queryText.includes("tenantPhotoGallery(")
+  ) {
+    return {
+      tenantPhotoGallery: {
+        total: 0,
+        categories: [],
+        states: [],
+        photos: [],
+      },
+    };
+  }
+
+  if (
+    op === "BrandKitQuery" ||
+    queryText.includes("brandKit(")
+  ) {
+    return {
+      brandKit: {
+        ...state.brandKit,
+        canReview: persona !== "client-single",
+      },
+    };
+  }
+
+  if (
+    op === "BrandKitMutationsProposeMutation" ||
+    queryText.includes("proposeBrandKitUpdate(")
+  ) {
+    const input = (variables.input ?? {}) as Record<string, unknown>;
+    const proposal = {
+      id: `QnJhbmRLaXRQcm9wb3NhbDox`,
+      uuid: `prop-${Date.now()}`,
+      status: "pending",
+      proposedTalkingPoints:
+        (input.proposedTalkingPoints as string | null) ?? null,
+      proposedShopperFaqs:
+        (input.proposedShopperFaqs as Array<{
+          question: string;
+          answer: string;
+        }> | null) ?? null,
+      proposedTargetMsrp: (input.proposedTargetMsrp as string | null) ?? null,
+      clearTargetMsrp: Boolean(input.clearTargetMsrp),
+      proposedPrepLinks:
+        (input.proposedPrepLinks as Array<{
+          label: string;
+          kind: string;
+          url: string;
+          note: string | null;
+        }> | null) ?? null,
+      summaryNote: String(input.summaryNote ?? ""),
+      createdByName: persona === "client-single" ? "Maya Brand" : "Kyle Ops",
+      createdByEmail:
+        persona === "client-single"
+          ? "brand@sparkdemo.example"
+          : "admin@sparkdemo.example",
+      createdAt: "2026-11-29T18:00:00Z",
+      reviewedByName: "",
+      reviewedAt: null,
+      reviewNote: "",
+    };
+    state.brandKit = {
+      ...state.brandKit,
+      pendingProposals: [proposal, ...state.brandKit.pendingProposals],
+    };
+    return {
+      proposeBrandKitUpdate: {
+        success: true,
+        message: "Brand Kit update submitted for Ignite review.",
+        proposal,
+        brandKit: {
+          ...state.brandKit,
+          canReview: persona !== "client-single",
+        },
+      },
+    };
+  }
+
+  if (
+    op === "BrandKitMutationsReviewMutation" ||
+    queryText.includes("reviewBrandKitProposal(")
+  ) {
+    const input = (variables.input ?? {}) as {
+      proposalId?: string;
+      decision?: string;
+      reviewNote?: string | null;
+    };
+    const target = state.brandKit.pendingProposals.find(
+      (p) => p.id === input.proposalId,
+    );
+    const remaining = state.brandKit.pendingProposals.filter(
+      (p) => p.id !== input.proposalId,
+    );
+    const approved = input.decision === "APPROVE";
+    const reviewed = target
+      ? {
+          ...target,
+          status: approved ? "approved" : "declined",
+          reviewedByName: "Kyle Ops",
+          reviewedAt: "2026-11-29T18:05:00Z",
+          reviewNote: input.reviewNote ?? "",
+        }
+      : null;
+    if (approved && target) {
+      state.brandKit = {
+        ...state.brandKit,
+        talkingPoints:
+          typeof target.proposedTalkingPoints === "string"
+            ? target.proposedTalkingPoints
+            : state.brandKit.talkingPoints,
+        targetMsrp: target.clearTargetMsrp
+          ? null
+          : typeof target.proposedTargetMsrp === "string"
+            ? target.proposedTargetMsrp
+            : state.brandKit.targetMsrp,
+        shopperFaqs: Array.isArray(target.proposedShopperFaqs)
+          ? (target.proposedShopperFaqs as Array<{
+              question: string;
+              answer: string;
+            }>)
+          : state.brandKit.shopperFaqs,
+        prepLinks: Array.isArray(target.proposedPrepLinks)
+          ? (target.proposedPrepLinks as Array<{
+              label: string;
+              kind: string;
+              url: string;
+              note: string | null;
+            }>)
+          : state.brandKit.prepLinks,
+        pendingProposals: remaining,
+        recentProposals: reviewed
+          ? [reviewed, ...state.brandKit.recentProposals]
+          : state.brandKit.recentProposals,
+      };
+    } else {
+      state.brandKit = {
+        ...state.brandKit,
+        pendingProposals: remaining,
+        recentProposals: reviewed
+          ? [reviewed, ...state.brandKit.recentProposals]
+          : state.brandKit.recentProposals,
+      };
+    }
+    return {
+      reviewBrandKitProposal: {
+        success: true,
+        message: approved ? "Published to BAs." : "Proposal declined.",
+        proposal: reviewed,
+        brandKit: {
+          ...state.brandKit,
+          canReview: persona !== "client-single",
+        },
+      },
+    };
+  }
+
+  if (
+    op === "TenantSkuScorecardQuery" ||
+    queryText.includes("tenantSkuScorecard(")
+  ) {
+    return {
+      tenantSkuScorecard: {
+        totalSkus: 2,
+        totalDemos: 18,
+        totalSamples: 1420,
+        totalUnitsSold: 386,
+        startDate: "2026-08-31",
+        endDate: "2026-11-29",
+        items: [
+          {
+            productId: "UHJvZHVjdDo1MDE=",
+            productName: "Citrus Spark 12oz",
+            category: "Sparkling Functional",
+            imageUrl: null,
+            demosCount: 12,
+            samplesCount: 920,
+            unitsSold: 254,
+            unitsPerDemo: 21.2,
+            conversionPct: 27.6,
+            firstTimePct: 68.4,
+            themesSource: "keyword",
+            topRetailers: [
+              {
+                retailerName: "Whole Foods",
+                demosCount: 7,
+                samplesCount: 540,
+                unitsSold: 158,
+                unitsPerDemo: 22.6,
+              },
+              {
+                retailerName: "Sprouts",
+                demosCount: 5,
+                samplesCount: 380,
+                unitsSold: 96,
+                unitsPerDemo: 19.2,
+              },
+            ],
+            feedbackThemes: [
+              {
+                category: "taste",
+                label: "Crisp citrus finish",
+                sentiment: "positive",
+                mentionCount: 19,
+                quote: "Super refreshing and not overly sweet.",
+              },
+              {
+                category: "price",
+                label: "Promo price appeal",
+                sentiment: "positive",
+                mentionCount: 8,
+                quote: "Great value at 2 for $6.",
+              },
+            ],
+            sampleQuotes: [
+              {
+                text: "Super refreshing and not overly sweet — grabbed two cans for the week.",
+                retailerName: "Whole Foods",
+                state: "TX",
+                eventDate: "2026-11-16",
+              },
+            ],
+          },
+          {
+            productId: "UHJvZHVjdDo1MDI=",
+            productName: "Berry Reserve 12oz",
+            category: "Sparkling Functional",
+            imageUrl: null,
+            demosCount: 10,
+            samplesCount: 500,
+            unitsSold: 132,
+            unitsPerDemo: 13.2,
+            conversionPct: 26.4,
+            firstTimePct: 72.1,
+            themesSource: "keyword",
+            topRetailers: [
+              {
+                retailerName: "Sprouts",
+                demosCount: 6,
+                samplesCount: 310,
+                unitsSold: 84,
+                unitsPerDemo: 14.0,
+              },
+            ],
+            feedbackThemes: [
+              {
+                category: "taste",
+                label: "Bold berry aroma",
+                sentiment: "positive",
+                mentionCount: 14,
+                quote: "Love the tart berry note.",
+              },
+            ],
+            sampleQuotes: [
+              {
+                text: "Love the tart berry note without artificial aftertaste.",
+                retailerName: "Sprouts",
+                state: "CO",
+                eventDate: "2026-11-18",
+              },
+            ],
+          },
+        ],
+      },
+    };
+  }
+
   if (queryText.includes("attention") || queryText.includes("Attention")) {
     return {
       homeAttention: null,
@@ -1389,8 +1819,52 @@ export async function installMockGraphql(
   options: MockGraphqlOptions = {},
 ): Promise<void> {
   const persona = options.persona ?? "admin-multi";
-  const state = {
+  const state: MockGraphqlState = {
     activeTenantUuid: options.activeTenantUuid ?? TENANT_A.uuid,
+    prefs: {},
+    brandKit: {
+      tenantId: TENANT_A.id,
+      tenantName: TENANT_A.name,
+      targetMsrp: "4.99",
+      talkingPoints:
+        "Zero added sugar, cold-pressed citrus blend, best served chilled from the grab-and-go cooler.",
+      trainingUrl: "https://example.com/spark-ba-guide",
+      canReview: persona !== "client-single",
+      activeSkus: [
+        {
+          id: "UHJvZHVjdDo1MDE=",
+          uuid: "prod-501",
+          name: "Citrus Spark 12oz",
+          description: "Bright yuzu and blood orange functional sparkling beverage.",
+          category: "Sparkling Functional",
+          imageUrl: null,
+        },
+        {
+          id: "UHJvZHVjdDo1MDI=",
+          uuid: "prod-502",
+          name: "Berry Reserve 12oz",
+          description: "Tart blackberry and hibiscus infusion with electrolytes.",
+          category: "Sparkling Functional",
+          imageUrl: null,
+        },
+      ],
+      shopperFaqs: [
+        {
+          question: "How much sugar is in each can?",
+          answer: "Zero grams of added sugar and 15 calories per 12oz can.",
+        },
+      ],
+      prepLinks: [
+        {
+          label: "Q4 Field Playbook",
+          kind: "pdf",
+          url: "https://example.com/q4-playbook.pdf",
+          note: "Check endcap cooler placement on arrival.",
+        },
+      ],
+      pendingProposals: [],
+      recentProposals: [],
+    },
   };
   const persistedQueries = new Map<string, string>();
 
@@ -1452,7 +1926,13 @@ export async function installMockGraphql(
       state.activeTenantUuid = payload.variables.tenantUuid;
     }
 
-    const data = buildGraphqlData(queryText, operationName, persona, state);
+    const data = buildGraphqlData(
+      queryText,
+      operationName,
+      persona,
+      state,
+      payload.variables ?? {},
+    );
     await route.fulfill({
       status: 200,
       contentType: "application/json",

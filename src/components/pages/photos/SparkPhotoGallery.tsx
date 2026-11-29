@@ -12,6 +12,14 @@ import { LeafTabs } from "@/motion/LeafTabs";
 import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
 import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
 import type { TenantPhotoGalleryQuery as QueryType } from "@api/queries/__generated__/TenantPhotoGalleryQuery.graphql";
+import { PhotoLibraryQuery } from "@/api/queries/PhotoLibraryQuery";
+import type { PhotoLibraryQuery as LibraryQueryType } from "@api/queries/__generated__/PhotoLibraryQuery.graphql";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import {
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
@@ -40,6 +48,7 @@ import {
   EMPTY_LIBRARY_FILTERS,
   EMPTY_OPTIONS,
   isSearching,
+  toGalleryPhoto,
   type LibraryFilters,
   type LibraryOptions,
 } from "./photoLibrary";
@@ -328,6 +337,286 @@ const Grid: React.FC<{
   );
 };
 
+const TerritoryPhotoGrid: React.FC<{
+  tenantId: string;
+  filters: Filters;
+  scope: ActiveTerritoryScope;
+  view: GalleryViewState;
+  onNoBestPhotos: () => void;
+  onResetToNational: () => void;
+  page: number;
+  onPage: (p: number) => void;
+  onChoices: (c: { categories: readonly string[]; states: readonly string[] }) => void;
+  selected: Map<string, GalleryPhoto>;
+  onToggle: (p: GalleryPhoto) => void;
+  onSelectMany: (photos: readonly GalleryPhoto[], on: boolean) => void;
+  onPreview: (photos: readonly GalleryPhoto[], index: number) => void;
+}> = ({
+  tenantId,
+  filters,
+  scope,
+  view,
+  onNoBestPhotos,
+  onResetToNational,
+  page,
+  onPage,
+  onChoices,
+  selected,
+  onToggle,
+  onSelectMany,
+  onPreview,
+}) => {
+  const dates = useMemo(() => rangeDates(filters.range), [filters.range]);
+  const data = useLazyLoadQuery<LibraryQueryType>(
+    PhotoLibraryQuery,
+    {
+      tenantId,
+      filters: {
+        states: filters.state
+          ? [filters.state]
+          : scope.states.length
+            ? scope.states
+            : null,
+        chains: scope.chains.length ? scope.chains : null,
+        picksOnly: view.view === "best",
+        approvedOnly: true,
+        store: filters.store || null,
+        startDate: dates.startDate,
+        endDate: dates.endDate,
+        sort: "newest",
+        hideIssues: false,
+      },
+      first: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
+    },
+    { fetchPolicy: "store-and-network" },
+  );
+  const lib = data.photoLibrary;
+
+  const categories = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          lib.photos
+            .map((p) => (p.category ?? "").trim())
+            .filter(Boolean),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
+    [lib.photos],
+  );
+
+  useEffect(() => {
+    onChoices({ categories, states: lib.states });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categories.join("|"), lib.states.join("|")]);
+
+  const fallBack = fallBackToAll(view, lib.total, page);
+  useEffect(() => {
+    if (fallBack) onNoBestPhotos();
+  }, [fallBack, onNoBestPhotos]);
+
+  const visiblePhotos = useMemo(() => {
+    const raw = filters.category
+      ? lib.photos.filter((p) => p.category === filters.category)
+      : lib.photos;
+    return raw.map(toGalleryPhoto);
+  }, [lib.photos, filters.category]);
+
+  if (fallBack) return null;
+
+  if (lib.total === 0 || visiblePhotos.length === 0) {
+    return (
+      <div className="spark-empty">
+        <h2 className="spark-title text-2xl font-semibold">
+          {view.view === "best"
+            ? `No best photos in ${scope.summaryLabel || "My Territory"}.`
+            : `No photos in ${scope.summaryLabel || "My Territory"}.`}
+        </h2>
+        <p className="spark-support mt-2 mx-auto">
+          Switch to All National to view approved photos outside your pinned territory, or try a wider date range.
+        </p>
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={onResetToNational}
+            className="spark-btn-ghost"
+          >
+            Switch to All National
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const totalDisplay = filters.category ? visiblePhotos.length : lib.total;
+  const pages = Math.ceil(lib.total / PAGE_SIZE);
+  const allOnPage =
+    visiblePhotos.length > 0 && visiblePhotos.every((p) => selected.has(p.id));
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3 flex-wrap mb-3 text-sm">
+        <span style={{ color: "var(--spark-text-meta)" }}>
+          {totalDisplay.toLocaleString("en-US")}{" "}
+          {view.view === "best" ? "best " : ""}photo
+          {totalDisplay === 1 ? "" : "s"}
+          {pages > 1 ? ` · page ${page + 1} of ${pages}` : ""}
+        </span>
+        <button
+          type="button"
+          className="underline cursor-pointer"
+          style={{ color: "var(--spark-text-secondary)" }}
+          onClick={() => onSelectMany(visiblePhotos, !allOnPage)}
+        >
+          {allOnPage ? "Clear this page" : "Select this page"}
+        </button>
+      </div>
+      <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 list-none p-0 m-0">
+        {visiblePhotos.map((p, idx) => {
+          const on = selected.has(p.id);
+          return (
+            <li key={p.id}>
+              <div
+                className="group relative overflow-hidden"
+                style={{
+                  borderRadius: 12,
+                  border: on
+                    ? "2px solid var(--spark-text)"
+                    : "1px solid var(--spark-hairline, var(--spark-border))",
+                  background: "var(--spark-surface-2)",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => onPreview(visiblePhotos, idx)}
+                  aria-label={`Inspect photo: ${p.caption || p.category || "field photo"}`}
+                  className="block w-full text-left cursor-zoom-in"
+                >
+                  <img
+                    src={directThumbUrl(p.url, 400)}
+                    onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                    alt={p.caption || p.category || "Field photo"}
+                    loading="lazy"
+                    className="w-full aspect-[4/3] object-cover block transition duration-200 group-hover:scale-[1.02]"
+                  />
+                  <span
+                    aria-hidden
+                    className="absolute bottom-2 right-2 w-7 h-7 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                    style={{
+                      background: "rgba(20, 22, 15, 0.72)",
+                      color: "#ffffff",
+                    }}
+                  >
+                    <Maximize2 size={13} strokeWidth={2} />
+                  </span>
+                </button>
+                <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 absolute top-2 right-2 z-10 transition-opacity">
+                  <CopyBrandedCardButton
+                    variant="overlay"
+                    card={{
+                      kind: "field-photo",
+                      photoUrl: p.url,
+                      fallbackPhotoUrl: directThumbUrl(p.url, 800),
+                      title: photoCaption(p) || p.category || "Field activation",
+                      subtitle: p.category || null,
+                      caption: p.caption || null,
+                      badge: p.isPick ? "Best photo" : null,
+                    }}
+                  />
+                </div>
+                <LikeBurst
+                  active={on}
+                  className="absolute top-2 left-2 z-10 rounded-lg"
+                >
+                  <label
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-lg cursor-pointer transition"
+                    style={{
+                      background: on ? "var(--spark-lime)" : "rgba(255, 255, 255, 0.92)",
+                      border: on
+                        ? "1px solid var(--spark-lime)"
+                        : "1px solid rgba(20, 22, 15, 0.18)",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => onToggle(p)}
+                      aria-label={`Select photo: ${p.category || "field photo"}, ${photoCaption(p)}`}
+                      className="sr-only"
+                    />
+                    {on ? (
+                      <Check size={14} strokeWidth={2.5} style={{ color: "var(--spark-on-accent)" }} />
+                    ) : (
+                      <span
+                        aria-hidden
+                        className="w-3.5 h-3.5 rounded-[4px]"
+                        style={{ border: "1.5px solid rgba(20, 22, 15, 0.45)" }}
+                      />
+                    )}
+                  </label>
+                </LikeBurst>
+              </div>
+              <p className="text-xs mt-1.5 font-semibold truncate" title={p.category}>
+                {p.category || "Field photo"}
+                {p.isPick && view.view === "all" ? (
+                  <span className="font-normal" style={{ color: "var(--spark-text-meta)" }}>
+                    {" · Best photo"}
+                  </span>
+                ) : null}
+              </p>
+              {p.caption ? (
+                <p
+                  className="text-xs truncate"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                  title={p.caption}
+                >
+                  {p.caption}
+                </p>
+              ) : null}
+              <p
+                className="text-xs truncate"
+                style={{ color: "var(--spark-text-meta)" }}
+                title={photoCaption(p)}
+              >
+                <Link
+                  to={`/recap/view-custom/${p.recapUuid}`}
+                  style={{ color: "inherit" }}
+                  className="hover:underline"
+                >
+                  {photoCaption(p) || "Open recap"}
+                </Link>
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      {pages > 1 ? (
+        <div className="flex items-center justify-center gap-3 mt-6 text-sm">
+          <button
+            type="button"
+            disabled={page === 0}
+            onClick={() => onPage(page - 1)}
+            className="px-3 py-1.5 rounded-xl disabled:opacity-40"
+            style={{ border: "1px solid var(--spark-border)" }}
+          >
+            ← Newer
+          </button>
+          <button
+            type="button"
+            disabled={page + 1 >= pages}
+            onClick={() => onPage(page + 1)}
+            className="px-3 py-1.5 rounded-xl disabled:opacity-40"
+            style={{ border: "1px solid var(--spark-border)" }}
+          >
+            Older →
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+};
+
 /**
  * Every approved field photo for the brand in one place: search in plain
  * words or by tag, filter, select in a tactile bottom filmstrip dock,
@@ -336,7 +625,10 @@ const Grid: React.FC<{
 const SparkPhotoGallery: React.FC = () => {
   const { tenantId, tenantMeta, tenantSlug } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
-  const { isAdmin } = useSparkRole();
+  const { isAdmin, isClient } = useSparkRole();
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
+  const resetToNational = useCallback(() => setMode("national"), [setMode]);
   const [library, setLibrary] = useState<LibraryFilters>(EMPTY_LIBRARY_FILTERS);
   const [libraryOptions, setLibraryOptions] = useState<LibraryOptions>(EMPTY_OPTIONS);
   const [includePending, setIncludePending] = useState(false);
@@ -491,6 +783,11 @@ const SparkPhotoGallery: React.FC = () => {
           infoTip="Approved recap photos, best shots first. Search by content, curate an ordered filmstrip, or export an editorial buyer deck."
         />
 
+        <TerritoryScopeBadge
+          scope={scope}
+          onResetToNational={resetToNational}
+        />
+
         {tenantId ? (
           <LibrarySearchBar
             tenantId={String(tenantId)}
@@ -589,12 +886,31 @@ const SparkPhotoGallery: React.FC = () => {
                 tenantId={String(tenantId)}
                 filters={library}
                 dates={rangeDates(filters.range)}
+                territoryStates={isClient && scope.active ? scope.states : undefined}
+                territoryChains={isClient && scope.active ? scope.chains : undefined}
+                onResetToNational={resetToNational}
                 approvedOnly={!(isAdmin && includePending)}
                 picksOnly={false}
                 showApproval={isAdmin}
                 page={page}
                 onPage={setPage}
                 onOptions={setLibraryOptions}
+                selected={selected}
+                onToggle={toggle}
+                onSelectMany={selectMany}
+                onPreview={(photos, index) => setPreview({ photos, index })}
+              />
+            ) : isClient && scope.active ? (
+              <TerritoryPhotoGrid
+                tenantId={String(tenantId)}
+                filters={filters}
+                scope={scope}
+                view={view}
+                onNoBestPhotos={showAll}
+                onResetToNational={resetToNational}
+                page={page}
+                onPage={setPage}
+                onChoices={setChoices}
                 selected={selected}
                 onToggle={toggle}
                 onSelectMany={selectMany}

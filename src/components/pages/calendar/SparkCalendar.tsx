@@ -9,6 +9,12 @@ import { useAllEventPages } from "@/hooks/useAllEventPages";
 import { venueDayOf } from "@/utils/venueDay";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import { matchesTerritoryEvent } from "@/shared/usStates";
+import {
+  useActiveTerritoryScope,
+  useTerritoryStore,
+} from "@/store/territoryStore";
 import EventQuickPeekSheet from "@/components/dashboard/EventQuickPeekSheet";
 import {
   fetchCalendarShiftSignals,
@@ -708,6 +714,7 @@ const SparkCalendarInner: React.FC<{
 }> = ({ anchor, view, onSelectDay }) => {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
+  const scope = useActiveTerritoryScope();
   const { visibleDays, startDate, endDate } = useMemo(
     () => calendarQueryWindow(anchor, view),
     [anchor, view],
@@ -753,6 +760,7 @@ const SparkCalendarInner: React.FC<{
 
   const shifts: Shift[] = useMemo(() => {
     return events
+      .filter((n) => !isClient || !scope.active || matchesTerritoryEvent(n, scope))
       .map((n) => {
         const day = venueDayOf(n);
         const dayIndex = day ? dayKeys.indexOf(day) : -1;
@@ -789,7 +797,7 @@ const SparkCalendarInner: React.FC<{
         } as Shift;
       })
       .filter((s): s is Shift => s !== null);
-  }, [events, dayKeys, signals, isClient, todayKey]);
+  }, [events, dayKeys, signals, isClient, todayKey, scope]);
 
   // Chronological order for j / k quick-peek stepping.
   const orderedShifts = useMemo(
@@ -925,6 +933,8 @@ const SparkCalendarInner: React.FC<{
 export default function SparkCalendar() {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
   const [view, setView] = useState<CalendarViewMode>("week");
   const [anchor, setAnchor] = useState(new Date());
 
@@ -1006,6 +1016,10 @@ export default function SparkCalendar() {
         />
 
         {/* Grid */}
+        <TerritoryScopeBadge
+          scope={scope}
+          onResetToNational={() => setMode("national")}
+        />
         <Suspense fallback={<CalendarGridSkeleton />}>
           <SparkCalendarInner
             anchor={anchor}

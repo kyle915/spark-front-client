@@ -20,6 +20,9 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/recaps/list": () => import("@/recap/SparkRecapsList"),
   "/recaps/missing": () => import("@/recap/SparkRecapsMissing"),
   "/reports": () => import("@/components/pages/reports/SparkReports"),
+  "/reports/sku-scorecard": () =>
+    import("@/components/pages/reports/SkuScorecardPage"),
+  "/brand-kit": () => import("@/components/pages/brand-kit/BrandKitPage"),
   "/shelf-voice": () => import("@/components/pages/reports/ShelfVoicePage"),
   "/buyer-report": () => import("@/pilot/BuyerReportPage"),
   "/retailer-pos": () => import("@/pilot/RetailerPosPage"),

@@ -265,6 +265,7 @@ type ActivationPlanType {
   markets: [String!]!
   requestCount: Int!
   pipeline: ActivationPlanPipeline!
+  targetCount: Int
   ownerId: ID
   ownerName: String
   ownerEmail: String
@@ -1645,6 +1646,79 @@ type BrandInsightReviewItem {
   reviewedAt: String
 }
 
+input BrandKitFaqInput {
+  question: String!
+  answer: String!
+}
+
+type BrandKitFaqType {
+  question: String!
+  answer: String!
+}
+
+type BrandKitMutationResponse {
+  success: Boolean!
+  message: String!
+  proposal: BrandKitProposalType
+  brandKit: BrandKitType
+  clientMutationId: ID
+}
+
+input BrandKitPrepLinkInput {
+  label: String!
+  url: String!
+  kind: String! = "pdf"
+  note: String = null
+}
+
+type BrandKitPrepLinkType {
+  label: String!
+  kind: String!
+  url: String!
+  note: String
+}
+
+type BrandKitProposalType {
+  id: ID!
+  uuid: String!
+  status: String!
+  proposedTalkingPoints: String
+  proposedShopperFaqs: [BrandKitFaqType!]
+  proposedTargetMsrp: String
+  clearTargetMsrp: Boolean!
+  proposedPrepLinks: [BrandKitPrepLinkType!]
+  summaryNote: String!
+  createdByName: String!
+  createdByEmail: String!
+  createdAt: String!
+  reviewedByName: String!
+  reviewedAt: String
+  reviewNote: String!
+}
+
+type BrandKitSkuType {
+  id: ID!
+  uuid: String!
+  name: String!
+  description: String
+  category: String
+  imageUrl: String
+}
+
+type BrandKitType {
+  tenantId: ID!
+  tenantName: String!
+  activeSkus: [BrandKitSkuType!]!
+  targetMsrp: String
+  talkingPoints: String!
+  shopperFaqs: [BrandKitFaqType!]!
+  prepLinks: [BrandKitPrepLinkType!]!
+  trainingUrl: String!
+  pendingProposals: [BrandKitProposalType!]!
+  recentProposals: [BrandKitProposalType!]!
+  canReview: Boolean!
+}
+
 """
 BriefingTemplate(id, uuid, tenant, name, title, body, is_archived, created_by, updated_by, created_at, updated_at)
 """
@@ -2239,6 +2313,38 @@ type ClientInviteRowResult {
   email: String!
   status: String!
   message: String!
+}
+
+type ClientLiveActivation {
+  eventUuid: String!
+  store: String!
+  retailerName: String
+  city: String
+  state: String
+  startLocal: String
+  endLocal: String
+  clockInLocal: String
+  status: String!
+}
+
+type ClientLivePhoto {
+  id: String!
+  url: String!
+  store: String!
+  state: String!
+  category: String!
+  eventDate: String!
+}
+
+type ClientLiveSummary {
+  date: String!
+  totalToday: Int!
+  onFloorCount: Int!
+  startingSoonCount: Int!
+  wrappedCount: Int!
+  states: [String!]!
+  activations: [ClientLiveActivation!]!
+  photos: [ClientLivePhoto!]!
 }
 
 type ClientRecapBar {
@@ -2878,6 +2984,7 @@ input CreateActivationPlanInput {
   startDate: String = null
   endDate: String = null
   markets: [String!] = null
+  targetCount: Int = null
   ownerId: ID = null
 }
 
@@ -3932,6 +4039,8 @@ input CustomRecapFiltersInput {
   edited: Boolean = null
   retailerName: String = null
   stateCode: String = null
+  states: [String!] = null
+  chains: [String!] = null
   shared: Boolean = null
   archived: Boolean = null
   activationBucket: String = null
@@ -4690,6 +4799,8 @@ input EventDashboardFiltersInput {
   stateIds: [ID!] = null
   retailerId: ID = null
   retailerIds: [ID!] = null
+  states: [String!] = null
+  chains: [String!] = null
   year: Int = null
   sections: [String!] = null
   clientView: Boolean = null
@@ -7173,6 +7284,8 @@ type Mutation {
 
   "Verify user account.\n\nReceive the token that was sent by email. If the token is valid,\nmake the user verified by making the `user.status.verified` field\ntrue.\n"
   verifyAccount(input: VerifyAccountInput!): MutationNormalOutput!
+  proposeBrandKitUpdate(input: ProposeBrandKitUpdateInput!): BrandKitMutationResponse!
+  reviewBrandKitProposal(input: ReviewBrandKitProposalInput!): BrandKitMutationResponse!
   createAmbassadorJob(input: CreateAmbassadorJobInput!): AmbassadorJobDetailResponse!
   updateAmbassadorJob(input: UpdateAmbassadorJobInput!): AmbassadorJobDetailResponse!
   acceptAmbassadorJobInvitation(input: AcceptAmbassadorJobInvitationInput!): AmbassadorJobDetailResponse!
@@ -7684,7 +7797,8 @@ type PageInfo {
 
 input ParseConnecteamRecapPdfInput {
   clientMutationId: ID = null
-  pdfBase64: String!
+  pdfGcsPath: String = null
+  pdfBase64: String = null
 }
 
 type ParseConnecteamRecapPdfResponse {
@@ -7839,6 +7953,7 @@ input PhotoLibraryFilterInput {
   productIds: [String!] = null
   store: String = null
   states: [String!] = null
+  chains: [String!] = null
   startDate: String = null
   endDate: String = null
   minQuality: Int = null
@@ -7857,6 +7972,7 @@ type PhotoLibraryFilters {
   productIds: [String!]!
   store: String!
   states: [String!]!
+  chains: [String!]!
   startDate: String
   endDate: String
   minQuality: Int
@@ -8347,6 +8463,17 @@ type ProgramBriefView {
   brief: ProgramBrief
 }
 
+type ProgramPacingType {
+  completed: Int!
+  scheduled: Int!
+  target: Int
+  remaining: Int
+  pacePct: Float
+  planName: String
+  startDate: String
+  endDate: String
+}
+
 type ProgramShareLink {
   enabled: Boolean!
   token: String
@@ -8354,6 +8481,17 @@ type ProgramShareLink {
   expired: Boolean!
   views: Int!
   lastViewedAt: String
+}
+
+input ProposeBrandKitUpdateInput {
+  clientMutationId: ID = null
+  tenantId: ID!
+  proposedTalkingPoints: String = null
+  proposedShopperFaqs: [BrandKitFaqInput!] = null
+  proposedTargetMsrp: String = null
+  clearTargetMsrp: Boolean! = false
+  proposedPrepLinks: [BrandKitPrepLinkInput!] = null
+  summaryNote: String = null
 }
 
 type ProviderAgreementItem {
@@ -8455,6 +8593,7 @@ type Query {
   clientLiveToken(tenantId: ID!): String!
   sheetShifts(date: String = null, tenantId: ID = null): [SheetShiftRow!]!
   liveShiftBoard(date: String = null, tenantId: ID = null): [LiveBoardShift!]!
+  clientLiveActivations(tenantId: ID = null, date: String = null, states: [String!] = null, chains: [String!] = null): ClientLiveSummary!
   accountListEntries(tenantId: ID!): [AccountListEntryType!]!
   accountMapPlaceIntel(storeKey: String!, name: String!, address: String!, lat: Float!, lng: Float!, tenantId: ID = null): AccountMapPlaceIntelType!
   accountMapNearbyProspects(lat: Float!, lng: Float!, radiusMiles: Float! = 8, category: String! = "all", tenantId: ID = null): [AccountMapProspectType!]!
@@ -8470,13 +8609,14 @@ type Query {
   campaignCost(startDate: String!, endDate: String!, tenantId: ID = null): CampaignCostReport!
   activationPlans(tenantId: ID = null, first: Int = 50): [ActivationPlanType!]!
   activationPlan(id: ID = null, uuid: String = null): ActivationPlanType
+  programPacing(tenantId: ID!, startDate: String = null, endDate: String = null, activationPlanId: ID = null, states: [String!] = null, chains: [String!] = null): ProgramPacingType!
   fieldMarketing(month: String = null, tenantId: ID = null, market: String = null, quarter: String = null, activity: String = null, includeDeleted: Boolean! = false): FieldMarketingBoard!
   recapPlanPicker(recapId: ID!, kind: String!, query: String = null): RecapPlanPicker!
   planRecapSuggestions(planId: String!): [PlanRecapSuggestion!]!
   fieldMarketingPlanResults(planId: String!): PlanResults!
   fieldMarketingEventRecaps(tenantId: ID = null, month: String = null, start: String = null, end: String = null, markets: [String!] = null, types: [String!] = null, attached: String = null): FieldMarketingEventRecaps!
   jumpSearch(q: String!, tenantId: ID = null, first: Int = null): JumpSearchResult!
-  tenantRequestsRollup(tenantId: ID = null, startDate: Date = null, endDate: Date = null, dateField: String! = "date"): TenantRequestsRollup!
+  tenantRequestsRollup(tenantId: ID = null, startDate: Date = null, endDate: Date = null, dateField: String! = "date", states: [String!] = null, chains: [String!] = null): TenantRequestsRollup!
   eventTypes(first: Int = null, after: String = null, last: Int = null, before: String = null, q: String = null, filters: EventTypeFiltersInput = null): EventTypeCountableConnection!
   eventType(id: ID = null, uuid: ID = null): EventType
   eventStatuses(first: Int = null, after: String = null, last: Int = null, before: String = null, filters: EventStatusFiltersInput = null): EventStatusCountableConnection!
@@ -8554,7 +8694,7 @@ type Query {
   tenantKpis(tenantId: ID!, year: Int = null): TenantKpis!
   tenantActivationBreakdown(tenantId: ID!, startDate: String = null, endDate: String = null): TenantActivationBreakdown!
   tenantProgramHealth(tenantId: ID!, startDate: String = null, endDate: String = null): TenantProgramHealth!
-  tenantConversionKpis(tenantId: ID!, startDate: String!, endDate: String!): TenantConversionKpis!
+  tenantConversionKpis(tenantId: ID!, startDate: String!, endDate: String!, states: [String!] = null, chains: [String!] = null): TenantConversionKpis!
   tenantSkuPulse(tenantId: ID!, startDate: String!, endDate: String!): TenantSkuPulse!
   tenantFieldCadence(tenantId: ID!): TenantFieldCadence!
   clientTodayCompletion(tenantId: ID!, lookbackDays: Int = null): ClientTodayCompletion!
@@ -8600,6 +8740,7 @@ type Query {
   storeProfile(tenantId: ID!, storeKey: String!): StoreProfile
   recapStoreKey(tenantId: ID!, recapId: ID!): String
   tenantStoreLinks(tenantId: ID!): [StoreLink!]!
+  tenantSkuScorecard(tenantId: ID!, startDate: String = null, endDate: String = null, states: [String!] = null, chains: [String!] = null, productIds: [ID!] = null, limit: Int = null): TenantSkuScorecard!
   monthHighlight(tenantId: ID!, month: String!): MonthHighlight
   myNotificationPreferences: [NotificationPreferenceItem!]!
   recapReviewerSummary(recapId: ID!, isCustom: Boolean! = false, generateIfMissing: Boolean! = false): RecapReviewerSummary
@@ -8700,6 +8841,7 @@ type Query {
   tenant(id: ID = null, uuid: ID = null): TenantType!
   users(filters: UserFiltersInput = null, first: Int = null, after: String = null, last: Int = null, before: String = null): CustomUserTypeCountableConnection!
   tenants(userUuid: ID = null, filters: TenantFiltersInput = null, first: Int = null, after: String = null, last: Int = null, before: String = null): TenantTypeCountableConnection!
+  brandKit(tenantId: ID!): BrandKitType!
   ambassadorJobStatuses(first: Int = null, after: String = null, last: Int = null, before: String = null, q: String = null): StatusCountableConnection!
   ambassadorJobStatus(id: ID = null, uuid: ID = null): Status
   companyFiles(first: Int = null, after: String = null, last: Int = null, before: String = null, q: String = null): CompanyFileCountableConnection!
@@ -9265,6 +9407,8 @@ input RecapFiltersInput {
   edited: Boolean = null
   retailerName: String = null
   stateCode: String = null
+  states: [String!] = null
+  chains: [String!] = null
   shared: Boolean = null
   archived: Boolean = null
   activationBucket: String = null
@@ -10035,6 +10179,8 @@ input RequestFiltersInput {
   activationPlanId: ID = null
   hasActivationPlan: Boolean = null
   stateCode: String = null
+  states: [String!] = null
+  chains: [String!] = null
   createdWithinHours: Int = null
   edited: Boolean = null
   reviewed: Boolean = null
@@ -10412,6 +10558,13 @@ type RetailerProposalType {
   sourceLabel: String!
   reason: String!
   isNewRetailer: Boolean!
+}
+
+input ReviewBrandKitProposalInput {
+  clientMutationId: ID = null
+  proposalId: ID!
+  decision: String!
+  reviewNote: String = null
 }
 
 input ReviewReceiptInput {
@@ -11185,6 +11338,46 @@ type SkuBreakdown {
   items: [SkuTotal!]!
 }
 
+type SkuFeedbackTheme {
+  category: String!
+  label: String!
+  sentiment: String!
+  mentionCount: Int!
+  quote: String
+}
+
+type SkuRetailerPerformance {
+  retailerName: String!
+  demosCount: Int!
+  samplesCount: Int!
+  unitsSold: Int!
+  unitsPerDemo: Float
+}
+
+type SkuSampleQuote {
+  text: String!
+  retailerName: String
+  state: String
+  eventDate: String
+}
+
+type SkuScorecardItem {
+  productId: ID!
+  productName: String!
+  category: String!
+  imageUrl: String
+  demosCount: Int!
+  samplesCount: Int!
+  unitsSold: Int!
+  unitsPerDemo: Float
+  conversionPct: Float
+  firstTimePct: Float
+  themesSource: String!
+  topRetailers: [SkuRetailerPerformance!]!
+  feedbackThemes: [SkuFeedbackTheme!]!
+  sampleQuotes: [SkuSampleQuote!]!
+}
+
 type SkuTotal {
   product: String!
   total: Int!
@@ -11676,6 +11869,14 @@ type StorePrepKit {
   resources: [StorePrepKitResource!]!
   lastShelfVisit: StorePrepKitLastShelf
   stockRisk: StorePrepKitStockRisk
+  talkingPoints: String!
+  targetMsrp: String
+  shopperFaqs: [StorePrepKitFaq!]!
+}
+
+type StorePrepKitFaq {
+  question: String!
+  answer: String!
 }
 
 type StorePrepKitLastShelf {
@@ -12264,6 +12465,16 @@ type TenantSkuPulseItem {
   samples: Int!
 }
 
+type TenantSkuScorecard {
+  items: [SkuScorecardItem!]!
+  totalSkus: Int!
+  totalDemos: Int!
+  totalSamples: Int!
+  totalUnitsSold: Int!
+  startDate: String
+  endDate: String
+}
+
 type TenantStoreInsights {
   recommendations: [StoreInsight!]!
   alerts: [StoreInsight!]!
@@ -12292,7 +12503,7 @@ type TenantThemeType implements Node {
 }
 
 """
-Tenant(id, uuid, name, image, request_url_name, slug, checkin_code, retail_sheet_id, checkin_recap_code, checkin_recap_excludes_aggregates, checkin_team_code, checkin_team_label, checkin_team_title, insights_trend_series, activation_mix_includes_walkups, default_track_mileage, default_mileage_rate, checkin_location_mode, checkin_markets, checkin_storage_units, checkin_event_type, checkin_program_picker, checkin_training_url, checkin_photo_buckets, checkin_resources, checkin_timesheet_only, ba_product_notes, brand_website_url, linked_sheet_url, recap_export_sheet_url, master_tracker_tab_name, master_tracker_insert_by_date, master_tracker_layout, linked_sheet_last_sync_at, linked_sheet_last_sync_error, linked_sheet_last_request_id, recap_export_tab_name, recap_export_on_submit, suppress_job_reminder_emails, recap_summary_tab_name, default_external_rmm, recap_recipient_emails, recap_skip_emails, auto_approve_requests, request_approved_cc_emails, program_share_enabled, count_one_recap_per_booth_day, program_share_expires_at, program_share_views, program_share_last_viewed_at, scheduled_report_enabled, client_weekly_digest_enabled, brand_group, created_by, updated_by, created_at, updated_at)
+Tenant(id, uuid, name, image, request_url_name, slug, checkin_code, retail_sheet_id, checkin_recap_code, checkin_recap_excludes_aggregates, checkin_team_code, checkin_team_label, checkin_team_title, insights_trend_series, activation_mix_includes_walkups, default_track_mileage, default_mileage_rate, checkin_location_mode, checkin_markets, checkin_storage_units, checkin_event_type, checkin_program_picker, checkin_training_url, checkin_photo_buckets, checkin_resources, checkin_timesheet_only, ba_product_notes, target_msrp, shopper_faqs, brand_website_url, linked_sheet_url, recap_export_sheet_url, master_tracker_tab_name, master_tracker_insert_by_date, master_tracker_layout, linked_sheet_last_sync_at, linked_sheet_last_sync_error, linked_sheet_last_request_id, recap_export_tab_name, recap_export_on_submit, suppress_job_reminder_emails, recap_summary_tab_name, default_external_rmm, recap_recipient_emails, recap_skip_emails, auto_approve_requests, request_approved_cc_emails, program_share_enabled, count_one_recap_per_booth_day, program_share_expires_at, program_share_views, program_share_last_viewed_at, scheduled_report_enabled, client_weekly_digest_enabled, brand_group, created_by, updated_by, created_at, updated_at)
 """
 type TenantType implements Node {
   """The Globally Unique ID of this object"""
@@ -12579,6 +12790,8 @@ input UpdateActivationPlanInput {
   startDate: String = null
   endDate: String = null
   markets: [String!] = null
+  targetCount: Int = null
+  clearTargetCount: Boolean = null
   ownerId: ID = null
   clearOwner: Boolean = null
 }
@@ -13467,13 +13680,13 @@ type UserType {
   isActive: Boolean!
   dateJoined: DateTime!
   status: UserStatusType!
-  firstName: String
+  email: String!
+  id: ID!
   lastName: String
 
   """Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only."""
   username: String!
-  id: ID!
-  email: String!
+  firstName: String
   archived: Boolean!
   verified: Boolean!
 }

@@ -29,6 +29,11 @@ import { usePublicFormLink } from "@/hooks/usePublicFormLink";
 import { useMobileNav } from "./MobileNavContext";
 import { TenantLogo } from "./TenantLogo.tsx";
 import { setAppearance, useAppearance } from "@/theme/appearance";
+import {
+  TerritoryControl,
+  TerritoryMobileMenuSection,
+  TerritoryMobileSheet,
+} from "./TerritoryControl";
 
 /**
  * Spark v2 topbar — wireframe-faithful version of spark-demo/index.html
@@ -160,6 +165,7 @@ export const SparkTopbar: React.FC = () => {
     };
   }, [menuOpen]);
   const clientName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
+  const [territorySheetOpen, setTerritorySheetOpen] = useState(false);
   const [panel, setPanel] = useState<null | "whatsNew" | "shortcuts">(null);
   const [unseenNews, setUnseenNews] = useState(() => hasUnseenWhatsNew(isClient));
   // Staff vs client feeds can tip on different ids; recompute when Admin/Client toggles.
@@ -267,6 +273,8 @@ export const SparkTopbar: React.FC = () => {
             <PublicFormPillSlot className="ml-2" />
           </Suspense>
         </div>
+
+        {isClient ? <TerritoryControl /> : null}
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -405,6 +413,15 @@ export const SparkTopbar: React.FC = () => {
                   />
                 </div>
               ) : null}
+              {isClient ? (
+                <TerritoryMobileMenuSection
+                  onEdit={() => {
+                    setMenuOpen(false);
+                    setTerritorySheetOpen(true);
+                  }}
+                  onToggleDone={() => setMenuOpen(false)}
+                />
+              ) : null}
               <button
                 type="button"
                 role="menuitem"
@@ -490,70 +507,78 @@ export const SparkTopbar: React.FC = () => {
       </div>
 
       {/* Portal: the header's backdrop blur would otherwise trap a fixed overlay. */}
-      {createPortal(
-      <SparkOverlay
-        open={panel !== null}
-        onClose={() => setPanel(null)}
-        size="md"
-        label={panel === "shortcuts" ? "Keyboard shortcuts" : "What's new"}
-      >
-        <div className="p-6 max-h-[75vh] overflow-y-auto">
-          {panel === "whatsNew" ? (
-            <>
-              <h2 className="text-xl font-semibold">What's new in Spark</h2>
-              {whatsNewFor(isClient).map((entry) => (
-                <section key={entry.id} className="mt-4">
-                  <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                    {entry.date}
-                  </p>
-                  <p className="text-base font-semibold mt-0.5">{entry.title}</p>
-                  <ul className="mt-2 space-y-1.5 list-disc pl-5 text-sm">
-                    {entry.items.map((item) => (
-                      <li key={item} style={{ color: "var(--spark-text-secondary)" }}>
-                        {item}
-                      </li>
+      {typeof document !== "undefined"
+        ? createPortal(
+            <SparkOverlay
+              open={panel !== null}
+              onClose={() => setPanel(null)}
+              size="md"
+              label={panel === "shortcuts" ? "Keyboard shortcuts" : "What's new"}
+            >
+              <div className="p-6 max-h-[75vh] overflow-y-auto">
+                {panel === "whatsNew" ? (
+                  <>
+                    <h2 className="text-xl font-semibold">What's new in Spark</h2>
+                    {whatsNewFor(isClient).map((entry) => (
+                      <section key={entry.id} className="mt-4">
+                        <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                          {entry.date}
+                        </p>
+                        <p className="text-base font-semibold mt-0.5">{entry.title}</p>
+                        <ul className="mt-2 space-y-1.5 list-disc pl-5 text-sm">
+                          {entry.items.map((item) => (
+                            <li key={item} style={{ color: "var(--spark-text-secondary)" }}>
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
                     ))}
-                  </ul>
-                </section>
-              ))}
-            </>
-          ) : panel === "shortcuts" ? (
-            <>
-              <h2 className="text-xl font-semibold">Keyboard shortcuts</h2>
-              {SHORTCUTS.map((group) => (
-                <section key={group.scope} className="mt-4">
-                  <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                    {group.scope}
-                  </p>
-                  <div className="mt-1.5 space-y-1.5">
-                    {group.keys.map(([key, what]) => (
-                      <div key={key} className="flex items-center justify-between gap-4 text-sm">
-                        <span style={{ color: "var(--spark-text-secondary)" }}>{what}</span>
-                        <kbd
-                          className="text-xs px-2 py-1 rounded-md shrink-0"
-                          style={{ border: "1px solid var(--spark-border)" }}
-                        >
-                          {key}
-                        </kbd>
-                      </div>
+                  </>
+                ) : panel === "shortcuts" ? (
+                  <>
+                    <h2 className="text-xl font-semibold">Keyboard shortcuts</h2>
+                    {SHORTCUTS.map((group) => (
+                      <section key={group.scope} className="mt-4">
+                        <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                          {group.scope}
+                        </p>
+                        <div className="mt-1.5 space-y-1.5">
+                          {group.keys.map(([key, what]) => (
+                            <div key={key} className="flex items-center justify-between gap-4 text-sm">
+                              <span style={{ color: "var(--spark-text-secondary)" }}>{what}</span>
+                              <kbd
+                                className="text-xs px-2 py-1 rounded-md shrink-0"
+                                style={{ border: "1px solid var(--spark-border)" }}
+                              >
+                                {key}
+                              </kbd>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
                     ))}
-                  </div>
-                </section>
-              ))}
-            </>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => setPanel(null)}
-            className="mt-6 px-4 py-2 rounded-xl text-sm font-semibold"
-            style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
-          >
-            Close
-          </button>
-        </div>
-      </SparkOverlay>,
-      document.body,
-      )}
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setPanel(null)}
+                  className="mt-6 px-4 py-2 rounded-xl text-sm font-semibold"
+                  style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
+                >
+                  Close
+                </button>
+              </div>
+            </SparkOverlay>,
+            document.body,
+          )
+        : null}
+      {isClient ? (
+        <TerritoryMobileSheet
+          open={territorySheetOpen}
+          onOpenChange={setTerritorySheetOpen}
+        />
+      ) : null}
     </header>
   );
 };

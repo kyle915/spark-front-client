@@ -1,0 +1,387 @@
+import { useEffect } from "react";
+import { commitMutation, fetchQuery } from "react-relay";
+import { create } from "zustand";
+import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
+import { MyPreferencesQuery } from "@/api/queries/MyPreferencesQuery";
+import type { MyPreferencesQuery as MyPreferencesQueryType } from "@api/queries/__generated__/MyPreferencesQuery.graphql";
+import { SetMyPreferencesMutation } from "@/api/mutations/SetMyPreferencesMutation";
+import type { SetMyPreferencesMutation as SetMyPreferencesMutationType } from "@api/mutations/__generated__/SetMyPreferencesMutation.graphql";
+import useSparkRole from "@/hooks/useSparkRole";
+import { useAuthStore } from "@/store/authStore";
+import {
+  formatTerritorySummary,
+  normalizeTerritoryChains,
+  normalizeTerritoryStates,
+} from "@/shared/usStates";
+
+export type TerritoryMode = "territory" | "national";
+
+export interface TerritoryConfig {
+  states: string[];
+  chains: string[];
+  mode: TerritoryMode;
+}
+
+export interface ActiveTerritoryScope {
+  active: boolean;
+  states: string[];
+  chains: string[];
+  mode: TerritoryMode;
+  summaryLabel: string;
+}
+
+export const EMPTY_TERRITORY: TerritoryConfig = {
+  states: [],
+  chains: [],
+  mode: "national",
+};
+
+const STORAGE_PREFIX = "@spark.territory.v1";
+
+export function buildTerritoryStorageKey(
+  userId: string | null | undefined,
+  tenantKey: string,
+): string {
+  return `${STORAGE_PREFIX}:${(userId ?? "").trim() || "anon"}:${tenantKey || "default"}`;
+}
+
+export function resolveTenantTerritoryKey(
+  tenantUuid: string | null | undefined,
+  tenantId: string | null | undefined,
+): string {
+  return (tenantUuid ?? "").trim() || (tenantId ?? "").trim() || "default";
+}
+
+export function normalizeTerritoryConfig(
+  raw: Partial<TerritoryConfig> | null | undefined,
+): TerritoryConfig {
+  if (!raw || typeof raw !== "object") {
+    return { ...EMPTY_TERRITORY };
+  }
+  const states = Array.isArray(raw.states)
+    ? normalizeTerritoryStates(raw.states)
+    : [];
+  const chains = Array.isArray(raw.chains)
+    ? normalizeTerritoryChains(raw.chains)
+    : [];
+  const hasSaved = states.length > 0 || chains.length > 0;
+  const mode: TerritoryMode =
+    hasSaved && raw.mode === "territory" ? "territory" : "national";
+  return { states, chains, mode };
+}
+
+function readLocalTerritory(storageKey: string): TerritoryConfig | null {
+  if (
+    typeof localStorage === "undefined" ||
+    typeof localStorage.getItem !== "function"
+  ) {
+    return null;
+  }
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<TerritoryConfig>;
+    return normalizeTerritoryConfig(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalTerritory(storageKey: string, cfg: TerritoryConfig): void {
+  if (
+    typeof localStorage === "undefined" ||
+    typeof localStorage.setItem !== "function"
+  ) {
+    return;
+  }
+  try {
+    if (cfg.states.length === 0 && cfg.chains.length === 0) {
+      localStorage.removeItem(storageKey);
+      return;
+    }
+    localStorage.setItem(storageKey, JSON.stringify(cfg));
+  } catch {
+    /* ignore storage quota / private mode */
+  }
+}
+
+function removeLocalTerritory(storageKey: string): void {
+  if (
+    typeof localStorage === "undefined" ||
+    typeof localStorage.removeItem !== "function"
+  ) {
+    return;
+  }
+  try {
+    localStorage.removeItem(storageKey);
+  } catch {
+    /* ignore */
+  }
+}
+
+function persistTerritoryToServer(
+  tenantKey: string,
+  payload: TerritoryConfig | null,
+): void {
+  const token = useAuthStore.getState().token;
+  if (!token) return;
+  try {
+    commitMutation<SetMyPreferencesMutationType>(environment, {
+      mutation: SetMyPreferencesMutation,
+      variables: {
+        input: {
+          prefs: {
+            territoriesByTenant: {
+              [tenantKey]: payload,
+            },
+          },
+        },
+      },
+      onError: () => {
+        /* graceful fallback — localStorage already saved */
+      },
+    });
+  } catch {
+    /* graceful fallback in offline/test environments */
+  }
+}
+
+interface TerritoryStoreState {
+  activeContextKey: string | null;
+  activeTenantKey: string;
+  territory: TerritoryConfig;
+  hydratedKeys: Record<string, boolean>;
+  dirtyKeys: Record<string, boolean>;
+  syncContext: (userId: string | null | undefined, tenantKey: string) => void;
+  setTerritory: (next: {
+    states: readonly string[];
+    chains: readonly string[];
+    mode?: TerritoryMode;
+  }) => void;
+  setMode: (mode: TerritoryMode) => void;
+  clearTerritory: () => void;
+  hydrateFromServer: (
+    userId: string | null | undefined,
+    tenantKey: string,
+  ) => Promise<void>;
+  resetForTests: () => void;
+}
+
+const inFlightHydrations = new Map<string, Promise<void>>();
+
+export const useTerritoryStore = create<TerritoryStoreState>((set, get) => ({
+  activeContextKey: null,
+  activeTenantKey: "default",
+  territory: { ...EMPTY_TERRITORY },
+  hydratedKeys: {},
+  dirtyKeys: {},
+
+  syncContext: (userId, tenantKey) => {
+    const contextKey = buildTerritoryStorageKey(userId, tenantKey);
+    if (get().activeContextKey === contextKey) return;
+    const local = readLocalTerritory(contextKey) ?? { ...EMPTY_TERRITORY };
+    set({
+      activeContextKey: contextKey,
+      activeTenantKey: tenantKey,
+      territory: local,
+    });
+  },
+
+  setTerritory: (next) => {
+    const { user, tenantUuid, tenantId } = useAuthStore.getState();
+    const tenantKey = resolveTenantTerritoryKey(tenantUuid, tenantId);
+    const contextKey =
+      get().activeContextKey ?? buildTerritoryStorageKey(user?.id, tenantKey);
+    const states = normalizeTerritoryStates(next.states);
+    const chains = normalizeTerritoryChains(next.chains);
+    const hasSaved = states.length > 0 || chains.length > 0;
+    const mode: TerritoryMode = hasSaved
+      ? next.mode === "national"
+        ? "national"
+        : "territory"
+      : "national";
+    const normalized: TerritoryConfig = { states, chains, mode };
+
+    writeLocalTerritory(contextKey, normalized);
+    set((state) => ({
+      activeContextKey: contextKey,
+      activeTenantKey: tenantKey,
+      territory: normalized,
+      dirtyKeys: { ...state.dirtyKeys, [contextKey]: true },
+    }));
+    persistTerritoryToServer(tenantKey, hasSaved ? normalized : null);
+  },
+
+  setMode: (mode) => {
+    const cur = get().territory;
+    const hasSaved = cur.states.length > 0 || cur.chains.length > 0;
+    const nextMode: TerritoryMode =
+      hasSaved && mode === "territory" ? "territory" : "national";
+    if (cur.mode === nextMode) return;
+    const { user, tenantUuid, tenantId } = useAuthStore.getState();
+    const tenantKey = resolveTenantTerritoryKey(tenantUuid, tenantId);
+    const contextKey =
+      get().activeContextKey ?? buildTerritoryStorageKey(user?.id, tenantKey);
+    const updated: TerritoryConfig = {
+      states: cur.states,
+      chains: cur.chains,
+      mode: nextMode,
+    };
+    writeLocalTerritory(contextKey, updated);
+    set((state) => ({
+      territory: updated,
+      dirtyKeys: { ...state.dirtyKeys, [contextKey]: true },
+    }));
+    persistTerritoryToServer(tenantKey, hasSaved ? updated : null);
+  },
+
+  clearTerritory: () => {
+    const { user, tenantUuid, tenantId } = useAuthStore.getState();
+    const tenantKey = resolveTenantTerritoryKey(tenantUuid, tenantId);
+    const contextKey =
+      get().activeContextKey ?? buildTerritoryStorageKey(user?.id, tenantKey);
+    removeLocalTerritory(contextKey);
+    set((state) => ({
+      activeContextKey: contextKey,
+      activeTenantKey: tenantKey,
+      territory: { ...EMPTY_TERRITORY },
+      dirtyKeys: { ...state.dirtyKeys, [contextKey]: true },
+    }));
+    persistTerritoryToServer(tenantKey, null);
+  },
+
+  hydrateFromServer: async (userId, tenantKey) => {
+    const token = useAuthStore.getState().token;
+    if (!token) return;
+    const contextKey = buildTerritoryStorageKey(userId, tenantKey);
+    if (get().hydratedKeys[contextKey]) return;
+    const existing = inFlightHydrations.get(contextKey);
+    if (existing) return existing;
+
+    const promise = (async () => {
+      try {
+        const res = await fetchQuery<MyPreferencesQueryType>(
+          environment,
+          MyPreferencesQuery,
+          {},
+        ).toPromise();
+        const rawPrefs = res?.myPreferences?.prefs as
+          | {
+              territoriesByTenant?: Record<string, Partial<TerritoryConfig> | null>;
+              territory?: Partial<TerritoryConfig> | null;
+            }
+          | null
+          | undefined;
+        const serverRaw =
+          rawPrefs?.territoriesByTenant?.[tenantKey] ??
+          rawPrefs?.territory ??
+          null;
+        set((state) => ({
+          hydratedKeys: { ...state.hydratedKeys, [contextKey]: true },
+        }));
+        // Preserve local optimistic edits made while fetch was in flight.
+        if (get().dirtyKeys[contextKey]) return;
+        if (!serverRaw) return;
+        const normalized = normalizeTerritoryConfig(serverRaw);
+        const hasSaved =
+          normalized.states.length > 0 || normalized.chains.length > 0;
+        if (!hasSaved) return;
+        writeLocalTerritory(contextKey, normalized);
+        if (get().activeContextKey === contextKey) {
+          set({ territory: normalized });
+        }
+      } catch {
+        // Fail silently when offline or in unit/E2E mocks without MyPreferences.
+      } finally {
+        inFlightHydrations.delete(contextKey);
+      }
+    })();
+    inFlightHydrations.set(contextKey, promise);
+    return promise;
+  },
+
+  resetForTests: () => {
+    inFlightHydrations.clear();
+    set({
+      activeContextKey: null,
+      activeTenantKey: "default",
+      territory: { ...EMPTY_TERRITORY },
+      hydratedKeys: {},
+      dirtyKeys: {},
+    });
+  },
+}));
+
+export function useTerritory() {
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const token = useAuthStore((s) => s.token);
+  const tenantUuid = useAuthStore((s) => s.tenantUuid);
+  const tenantId = useAuthStore((s) => s.tenantId);
+  const epoch = useWorkspaceEpoch();
+  const tenantKey = resolveTenantTerritoryKey(tenantUuid, tenantId);
+  const contextKey = buildTerritoryStorageKey(userId, tenantKey);
+
+  const activeContextKey = useTerritoryStore((s) => s.activeContextKey);
+  const storedTerritory = useTerritoryStore((s) => s.territory);
+  const syncContext = useTerritoryStore((s) => s.syncContext);
+  const hydrateFromServer = useTerritoryStore((s) => s.hydrateFromServer);
+  const setTerritory = useTerritoryStore((s) => s.setTerritory);
+  const setMode = useTerritoryStore((s) => s.setMode);
+  const clearTerritory = useTerritoryStore((s) => s.clearTerritory);
+
+  useEffect(() => {
+    syncContext(userId, tenantKey);
+    if (token) {
+      void hydrateFromServer(userId, tenantKey);
+    }
+  }, [userId, tenantKey, token, epoch, syncContext, hydrateFromServer]);
+
+  const territory =
+    activeContextKey === contextKey
+      ? storedTerritory
+      : (readLocalTerritory(contextKey) ?? EMPTY_TERRITORY);
+
+  const hasSaved = territory.states.length > 0 || territory.chains.length > 0;
+  const summaryLabel = formatTerritorySummary(territory.states, territory.chains);
+
+  return {
+    territory,
+    hasSaved,
+    summaryLabel,
+    setTerritory,
+    setMode,
+    clearTerritory,
+  };
+}
+
+export function useActiveTerritoryScope(): ActiveTerritoryScope {
+  const { isClient } = useSparkRole();
+  const { territory, hasSaved, summaryLabel } = useTerritory();
+  if (!isClient || !hasSaved || territory.mode !== "territory") {
+    return {
+      active: false,
+      states: [],
+      chains: [],
+      mode: "national",
+      summaryLabel: "",
+    };
+  }
+  return {
+    active: true,
+    states: territory.states,
+    chains: territory.chains,
+    mode: "territory",
+    summaryLabel,
+  };
+}
+
+export function territoryFilterArgs(scope: ActiveTerritoryScope): {
+  states?: string[];
+  chains?: string[];
+} {
+  if (!scope.active) return {};
+  return {
+    ...(scope.states.length > 0 ? { states: scope.states } : {}),
+    ...(scope.chains.length > 0 ? { chains: scope.chains } : {}),
+  };
+}
