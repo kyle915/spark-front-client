@@ -43,7 +43,11 @@ describe("thumbUrl & WebP direct thumbnails", () => {
     );
   });
 
-  it("routes GCS fallback thumbnails same-origin on Firebase Hosting domains for edge CDN caching", () => {
+  it("routes GCS fallback thumbnails to API_ORIGIN on Firebase Hosting domains without requiring Hosting Cloud Run IAM", async () => {
+    vi.stubEnv("VITE_GRAPHQL_ENDPOINT", "https://api.igniteproductions.co/graphql");
+    vi.resetModules();
+    const { thumbUrl: freshThumbUrl } = await import("./thumb");
+
     const src =
       "https://storage.googleapis.com/sparkio-production/recaps/foo.jpg";
     for (const hostname of [
@@ -55,11 +59,11 @@ describe("thumbUrl & WebP direct thumbnails", () => {
       vi.stubGlobal("window", {
         location: { hostname },
       });
-      expect(thumbUrl(src, 400)).toBe(
-        `/api/public/img/thumb?path=${encodeURIComponent(src)}&w=400`,
+      expect(freshThumbUrl(src, 400)).toBe(
+        `https://api.igniteproductions.co/api/public/img/thumb?path=${encodeURIComponent(src)}&w=400`,
       );
-      expect(thumbUrl(src, 800)).toBe(
-        `/api/public/img/thumb?path=${encodeURIComponent(src)}&w=800`,
+      expect(freshThumbUrl(src, 800)).toBe(
+        `https://api.igniteproductions.co/api/public/img/thumb?path=${encodeURIComponent(src)}&w=800`,
       );
     }
 
@@ -67,11 +71,11 @@ describe("thumbUrl & WebP direct thumbnails", () => {
     vi.stubGlobal("window", {
       location: { hostname: "client.igniteproductions.co" },
     });
-    expect(thumbUrl("https://example.com/foo.jpg", 400)).toBe(
+    expect(freshThumbUrl("https://example.com/foo.jpg", 400)).toBe(
       "https://example.com/foo.jpg",
     );
     const priv = "https://api.test/api/public/media/o/k1.abc.def/IMG_1.jpg";
-    expect(thumbUrl(priv, 400)).toBe(`${priv}?w=400`);
+    expect(freshThumbUrl(priv, 400)).toBe(`${priv}?w=400`);
   });
 
   it("passes through empty / non-GCS URLs", () => {

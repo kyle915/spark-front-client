@@ -238,26 +238,21 @@ describe("firebase.json R3 security headers, R4 split caching & R6b edge CDN", (
     }
   });
 
-  it("configures R4 split caching and R6b /api/public/img/thumb Cloud Run rewrite ordering", () => {
+  it("configures R4 split caching and clean SPA rewrites compatible with firebase-adminsdk Hosting IAM", () => {
     const config = loadFirebaseJson();
 
     for (const targetName of ["admin", "client"] as const) {
       const target = config.hosting.find((h) => h.target === targetName);
       expect(target).toBeDefined();
 
-      // R6b rewrite ordering: /api/public/img/thumb -> spark-api-new BEFORE ** -> /index.html
+      // Rewrites must only contain ** -> /index.html (no Cloud Run rewrite requiring run.services.get)
       const rewrites = target?.rewrites ?? [];
-      const thumbRewriteIdx = rewrites.findIndex(
-        (r) =>
-          r.source === "/api/public/img/thumb" &&
-          r.run?.serviceId === "spark-api-new" &&
-          r.run?.region === "us-central1",
-      );
-      const spaFallbackIdx = rewrites.findIndex(
-        (r) => r.source === "**" && r.destination === "/index.html",
-      );
-      expect(thumbRewriteIdx).toBeGreaterThanOrEqual(0);
-      expect(spaFallbackIdx).toBeGreaterThan(thumbRewriteIdx);
+      expect(rewrites).toEqual([
+        {
+          source: "**",
+          destination: "/index.html",
+        },
+      ]);
 
       // R4 split caching
       const rules = target?.headers ?? [];

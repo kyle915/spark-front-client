@@ -12,13 +12,6 @@
       ],
       "rewrites": [
         {
-          "source": "/api/public/img/thumb",
-          "run": {
-            "serviceId": "spark-api-new",
-            "region": "us-central1"
-          }
-        },
-        {
           "source": "**",
           "destination": "/index.html"
         }
@@ -190,13 +183,6 @@
         "**/.eslintrc*"
       ],
       "rewrites": [
-        {
-          "source": "/api/public/img/thumb",
-          "run": {
-            "serviceId": "spark-api-new",
-            "region": "us-central1"
-          }
-        },
         {
           "source": "**",
           "destination": "/index.html"

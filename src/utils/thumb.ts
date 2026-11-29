@@ -31,22 +31,6 @@ const GCS_PUBLIC_URL_RE =
 export const isPrivateMediaUrl = (url: string | null | undefined): boolean =>
   !!url && url.includes("/api/public/media/o/");
 
-const FIREBASE_HOSTING_HOSTS = new Set([
-  "admin.igniteproductions.co",
-  "client.igniteproductions.co",
-]);
-
-function isFirebaseHostingOrigin(): boolean {
-  if (typeof window === "undefined") return false;
-  const host = window.location?.hostname?.toLowerCase() ?? "";
-  if (!host) return false;
-  return (
-    FIREBASE_HOSTING_HOSTS.has(host) ||
-    host.endsWith(".web.app") ||
-    host.endsWith(".firebaseapp.com")
-  );
-}
-
 export function thumbUrl(
   url: string | null | undefined,
   w: ThumbWidth = 400,
@@ -60,12 +44,8 @@ export function thumbUrl(
   // Only our own GCS objects can be thumbed; anything else (data URIs,
   // already-thumbed URLs, foreign hosts) passes through untouched.
   if (!url.includes("storage.googleapis.com/")) return url;
-  const pathAndQuery = `/api/public/img/thumb?path=${encodeURIComponent(url)}&w=${w}`;
-  if (isFirebaseHostingOrigin()) {
-    return pathAndQuery;
-  }
   if (!API_ORIGIN) return url;
-  return `${API_ORIGIN}${pathAndQuery}`;
+  return `${API_ORIGIN}/api/public/img/thumb?path=${encodeURIComponent(url)}&w=${w}`;
 }
 
 function directThumbUrlWithExt(

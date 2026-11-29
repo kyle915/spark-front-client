@@ -1138,18 +1138,14 @@ test.describe("R3/R4: firebase.json security headers, CSP SHA-256 & split Cache-
 
       expect(directives.get("object-src")).toEqual(["'none'"]);
 
-      // R6b Edge CDN rewrite: /api/public/img/thumb -> spark-api-new (us-central1), NO /_thumbs/**
+      // Rewrites stay strictly SPA-only (** -> /index.html) without Cloud Run run.services.get IAM dependency
       const rewrites = target?.rewrites ?? [];
-      const thumbRewriteIdx = rewrites.findIndex(
-        (r) => r.source === "/api/public/img/thumb",
-      );
-      const spaFallbackIdx = rewrites.findIndex((r) => r.source === "**");
-      expect(thumbRewriteIdx).toBeGreaterThanOrEqual(0);
-      expect(spaFallbackIdx).toBeGreaterThan(thumbRewriteIdx);
-      expect(rewrites[thumbRewriteIdx]?.run).toEqual({
-        serviceId: "spark-api-new",
-        region: "us-central1",
-      });
+      expect(rewrites).toEqual([
+        {
+          source: "**",
+          destination: "/index.html",
+        },
+      ]);
       expect(
         rewrites.some((r) => r.source.includes("_thumbs")),
         `Unexpected /_thumbs rewrite on ${targetName}`,
