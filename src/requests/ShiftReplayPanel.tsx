@@ -1,13 +1,17 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import {
-  APIProvider,
-  Map as GMap,
-  AdvancedMarker,
-  InfoWindow,
-} from "@vis.gl/react-google-maps";
+import { InfoWindow, Map as GMap, useMap } from "@vis.gl/react-google-maps";
 import { EventLocationTrailQuery } from "@/api/queries/EventLocationTrailQuery";
 import type { EventLocationTrailQuery as EventLocationTrailQueryType } from "@api/queries/__generated__/EventLocationTrailQuery.graphql";
+import {
+  SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
+  SparkMapFallback,
+  SparkMapProvider,
+  getGoogleMapsApiKey,
+  useMapsAuthFailure,
+} from "@/shared/map/SparkMapProvider";
+import { STATUS_COLOR } from "@/shared/map/sparkMapTokens";
+import { SvgMarker } from "@/shared/map/SvgMarker";
 import { useAppearance } from "@/theme/appearance";
 
 /**
@@ -32,7 +36,24 @@ type TrailPoint = {
 
 const TRAIL_DARK = "#f2f3ee";
 const TRAIL_LIGHT = "#14160f";
-const TRAIL_TRANSLUCENT = "rgba(var(--spark-accent-rgb),0.35)";
+
+const startPinSvg = (fill: string, ring: string, size = 18): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 28 28" aria-hidden="true" focusable="false">` +
+  `<circle cx="14" cy="14" r="10.5" fill="none" stroke="rgba(20,22,15,0.7)" stroke-width="4.5"/>` +
+  `<circle cx="14" cy="14" r="9.5" fill="${fill}" stroke="${ring}" stroke-width="3"/>` +
+  `</svg>`;
+
+const endPinSvg = (ring: string, size = 18): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 28 28" aria-hidden="true" focusable="false">` +
+  `<circle cx="14" cy="14" r="10.5" fill="none" stroke="rgba(20,22,15,0.7)" stroke-width="4.5"/>` +
+  `<circle cx="14" cy="14" r="9.5" fill="${STATUS_COLOR.unvisited}" stroke="${ring}" stroke-width="3"/>` +
+  `<circle cx="14" cy="14" r="3.2" fill="#ffffff"/>` +
+  `</svg>`;
+
+const pingDotSvg = (fill: string, size = 10): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 20 20" aria-hidden="true" focusable="false">` +
+  `<circle cx="10" cy="10" r="6.5" fill="${fill}" fill-opacity="0.35" stroke="${fill}" stroke-width="2.5"/>` +
+  `</svg>`;
 
 const DARK_MAP_STYLES = [
   { elementType: "geometry", stylers: [{ color: "#0a0d09" }] },
@@ -117,6 +138,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
   apiKey,
 }) => {
   const appearance = useAppearance();
+  const authFailed = useMapsAuthFailure();
   const data = useLazyLoadQuery<EventLocationTrailQueryType>(
     EventLocationTrailQuery,
     { eventUuid },
@@ -164,6 +186,16 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
       lng: lngs[Math.floor(lngs.length / 2)],
     };
   }, [points]);
+
+  const isLight = appearance === "light";
+  const trailInk = isLight ? TRAIL_LIGHT : TRAIL_DARK;
+  const pinRing = isLight ? "#ffffff" : "#0a0d09";
+  const startSvg = useMemo(
+    () => startPinSvg(trailInk, pinRing),
+    [trailInk, pinRing],
+  );
+  const endSvg = useMemo(() => endPinSvg(pinRing), [pinRing]);
+  const pingSvg = useMemo(() => pingDotSvg(trailInk), [trailInk]);
 
   if (points.length === 0) return null;
 
@@ -215,130 +247,105 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
         className="spark-card overflow-hidden relative"
         style={{ borderRadius: 12, height: 360 }}
       >
-        <APIProvider apiKey={apiKey}>
-          {(() => {
-            const isLight = appearance === "light";
-            const trailInk = isLight ? TRAIL_LIGHT : TRAIL_DARK;
-            const pinRing = isLight ? "#ffffff" : "#0a0d09";
-            return (
-          <GMap
-            key={appearance}
-            defaultCenter={center}
-            defaultZoom={15}
-            mapId="spark-v2-shift-replay"
-            styles={(isLight ? LIGHT_MAP_STYLES : DARK_MAP_STYLES) as never}
-            gestureHandling="greedy"
-            style={{ width: "100%", height: "100%" }}
-          >
-            {/* Start + end markers */}
-            <AdvancedMarker
-              key="start"
-              position={{ lat: points[0].lat, lng: points[0].lng }}
-              onClick={() => setOpenIdx(0)}
+        {authFailed ? (
+          <SparkMapFallback
+            coordinates={center}
+            authFailed
+            className="h-full w-full"
+          />
+        ) : (
+          <SparkMapProvider apiKey={apiKey}>
+            <GMap
+              key={appearance}
+              defaultCenter={center}
+              defaultZoom={15}
+              internalUsageAttributionIds={SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS}
+              styles={(isLight ? LIGHT_MAP_STYLES : DARK_MAP_STYLES) as never}
+              backgroundColor={isLight ? "#f6f6f2" : "#0a0d09"}
+              gestureHandling="greedy"
+              style={{ width: "100%", height: "100%" }}
             >
-              <div
-                style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: 9,
-                  background: trailInk,
-                  border: `3px solid ${pinRing}`,
-                  boxShadow: isLight
-                    ? "0 2px 6px rgba(20, 22, 15, 0.25)"
-                    : `0 0 14px ${trailInk}`,
-                }}
+              {/* Start + end markers */}
+              <SvgMarker
+                key="start"
+                position={{ lat: points[0].lat, lng: points[0].lng }}
+                svg={startSvg}
+                size={18}
+                zIndex={20}
                 title="Clock-in"
+                onClick={() => setOpenIdx(0)}
               />
-            </AdvancedMarker>
-            {points.length > 1 && (
-              <AdvancedMarker
-                key="end"
-                position={{
-                  lat: points[points.length - 1].lat,
-                  lng: points[points.length - 1].lng,
-                }}
-                onClick={() => setOpenIdx(points.length - 1)}
-              >
-                <div
-                  style={{
-                    width: 18,
-                    height: 18,
-                    borderRadius: 9,
-                    background: "var(--spark-orange)",
-                    border: `3px solid ${pinRing}`,
-                    boxShadow: isLight
-                      ? "0 2px 6px rgba(210, 72, 27, 0.3)"
-                      : "0 0 14px var(--spark-orange)",
+              {points.length > 1 && (
+                <SvgMarker
+                  key="end"
+                  position={{
+                    lat: points[points.length - 1].lat,
+                    lng: points[points.length - 1].lng,
                   }}
+                  svg={endSvg}
+                  size={18}
+                  zIndex={25}
                   title="Clock-out"
+                  onClick={() => setOpenIdx(points.length - 1)}
                 />
-              </AdvancedMarker>
-            )}
+              )}
 
-            {/* Intermediate pings */}
-            {points.slice(1, -1).map((p, i) => (
-              <AdvancedMarker
-                key={p.uuid}
-                position={{ lat: p.lat, lng: p.lng }}
-                onClick={() => setOpenIdx(i + 1)}
-              >
-                <div
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
-                    background: TRAIL_TRANSLUCENT,
-                    border: `1px solid ${trailInk}`,
-                  }}
+              {/* Intermediate pings */}
+              {points.slice(1, -1).map((p, i) => (
+                <SvgMarker
+                  key={p.uuid}
+                  position={{ lat: p.lat, lng: p.lng }}
+                  svg={pingSvg}
+                  size={10}
+                  zIndex={10}
+                  onClick={() => setOpenIdx(i + 1)}
                 />
-              </AdvancedMarker>
-            ))}
+              ))}
 
-            {openIdx != null && points[openIdx] && (
-              <InfoWindow
-                position={{
-                  lat: points[openIdx].lat,
-                  lng: points[openIdx].lng,
-                }}
-                onCloseClick={() => setOpenIdx(null)}
-              >
-                <div
-                  style={{
-                    fontFamily: "Space Grotesk, sans-serif",
-                    color: "#14160f",
-                    minWidth: 160,
+              {openIdx != null && points[openIdx] && (
+                <InfoWindow
+                  position={{
+                    lat: points[openIdx].lat,
+                    lng: points[openIdx].lng,
                   }}
+                  onCloseClick={() => setOpenIdx(null)}
                 >
-                  <p style={{ fontWeight: 700 }}>
-                    {openIdx === 0
-                      ? "Clock-in"
-                      : openIdx === points.length - 1
-                        ? "Clock-out"
-                        : `Ping ${openIdx + 1} / ${points.length}`}
-                  </p>
-                  <p
+                  <div
                     style={{
-                      fontSize: 11,
-                      marginTop: 2,
-                      fontFamily: "JetBrains Mono, monospace",
-                      letterSpacing: "0.14em",
-                      textTransform: "uppercase",
+                      fontFamily: "Space Grotesk, sans-serif",
+                      color: "#14160f",
+                      minWidth: 160,
                     }}
                   >
-                    {fmtTimeLabel(points[openIdx].recordedAt)}
-                  </p>
-                </div>
-              </InfoWindow>
-            )}
+                    <p style={{ fontWeight: 700 }}>
+                      {openIdx === 0
+                        ? "Clock-in"
+                        : openIdx === points.length - 1
+                          ? "Clock-out"
+                          : `Ping ${openIdx + 1} / ${points.length}`}
+                    </p>
+                    <p
+                      style={{
+                        fontSize: 11,
+                        marginTop: 2,
+                        fontFamily: "JetBrains Mono, monospace",
+                        letterSpacing: "0.14em",
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      {fmtTimeLabel(points[openIdx].recordedAt)}
+                    </p>
+                  </div>
+                </InfoWindow>
+              )}
 
-            <PolylineLayer
-              points={points.map((p) => ({ lat: p.lat, lng: p.lng }))}
-              strokeColor={trailInk}
-            />
-          </GMap>
-            );
-          })()}
-        </APIProvider>
+              <PolylineLayer
+                points={points.map((p) => ({ lat: p.lat, lng: p.lng }))}
+                strokeColor={trailInk}
+              />
+            </GMap>
+          </SparkMapProvider>
+        )}
       </div>
     </div>
   );
@@ -348,8 +355,6 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
 // the map instance via @vis.gl/react-google-maps' useMap hook. The
 // library's declarative API doesn't cover polylines, so we drop one
 // level lower and call .setMap() / .setMap(null) on lifecycle.
-import { useEffect } from "react";
-import { useMap } from "@vis.gl/react-google-maps";
 
 const PolylineLayer: React.FC<{
   points: { lat: number; lng: number }[];
@@ -382,13 +387,18 @@ const PolylineLayer: React.FC<{
 
 void Polyline; // legacy export kept for stable diff (Polyline is unused).
 
-export default function ShiftReplayPanel({ eventUuid }: { eventUuid: string }) {
-  const apiKey = (import.meta as { env?: Record<string, string> }).env
-    ?.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
-  if (!apiKey || !eventUuid) return null;
+export default function ShiftReplayPanel({
+  eventUuid,
+  apiKey,
+}: {
+  eventUuid: string;
+  apiKey?: string;
+}) {
+  const resolvedApiKey = apiKey ?? getGoogleMapsApiKey();
+  if (!resolvedApiKey || !eventUuid) return null;
   return (
     <Suspense fallback={null}>
-      <Inner eventUuid={eventUuid} apiKey={apiKey} />
+      <Inner eventUuid={eventUuid} apiKey={resolvedApiKey} />
     </Suspense>
   );
 }

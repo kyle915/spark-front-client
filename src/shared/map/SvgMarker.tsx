@@ -16,7 +16,9 @@ export function SvgMarker({
   title,
   zIndex,
   opacity,
+  draggable,
   onClick,
+  onDragEnd,
 }: {
   position: { lat: number; lng: number };
   svg: string;
@@ -24,7 +26,9 @@ export function SvgMarker({
   title?: string;
   zIndex?: number;
   opacity?: number;
+  draggable?: boolean;
   onClick?: () => void;
+  onDragEnd?: (pos: { lat: number; lng: number }) => void;
 }) {
   // Size and Point only exist once the Maps library has loaded.
   const core = useMapsLibrary("core");
@@ -49,7 +53,17 @@ export function SvgMarker({
       title={title}
       zIndex={zIndex}
       opacity={opacity}
+      draggable={draggable}
       onClick={onClick}
+      onDragEnd={
+        onDragEnd
+          ? (e) => {
+              if (e.latLng) {
+                onDragEnd({ lat: e.latLng.lat(), lng: e.latLng.lng() });
+              }
+            }
+          : undefined
+      }
     />
   );
 }

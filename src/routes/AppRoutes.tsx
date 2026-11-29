@@ -26,13 +26,13 @@ import { Palette, PencilIcon, TagIcon, Archive } from "lucide-react";
 // via prefetchHotRoutes() below — typically while the user is still on
 // the login screen — so they open instantly without being eagerly
 // bundled into the entry (eager bundling put ~700KB+ of page code and,
-// transitively, the 340KB leaflet vendor chunk into every first paint,
+// transitively, the maps vendor chunk into every first paint,
 // login page included).
 //
 // Bundle math: entry ~557KB (~170KB gzip) + vendor-react ~194KB (~61KB
 // gzip) + icons at first paint; ~20–300KB per visited route after.
 //
-// Heavy libraries (xlsx, papaparse, heic2any, leaflet, etc.) ride
+// Heavy libraries (xlsx, papaparse, heic2any, maps, etc.) ride
 // inside their owning lazy chunk, so users who never open Bulk Upload
 // or a recap with HEIC photos never download them.
 
@@ -112,13 +112,13 @@ import AdminOnly from "@/layout/AdminOnly";
 // ─── Hot paths: lazy chunks + idle-time prefetch ──────────────────────
 // These were eagerly bundled into the entry "so the initial bundle is hot",
 // but that dragged ~700KB into EVERY first paint — including the login
-// screen — and SparkRequestView's LocationMap pulled the whole 340KB
-// leaflet vendor chunk in with it. Lazy + prefetch keeps first paint
+// screen — and SparkRequestView's LocationMap pulled the whole maps
+// vendor chunk in with it. Lazy + prefetch keeps first paint
 // light while the tracker/dashboard still open instantly: those loaders
 // below are kicked off during browser idle right after boot (see
 // prefetchHotRoutes), so by the time anyone clicks, the chunk is cached.
 // SparkRequestView stays out of that idle list — its LocationMap import
-// would download the Leaflet vendor chunk on every admin boot.
+// would download the maps vendor chunk on every admin boot.
 const loadDashboardEvents = () =>
   import("@/components/pages/dashboard-event/DashboardEvent");
 const loadMasterTracker = () => import("@/requests/MasterTracker");
@@ -150,7 +150,7 @@ const SparkRequestCreate = lazyDefault(loadSparkRequestCreate);
 
 /** Warm dashboard and tracker chunks during browser idle so the first
  * click hits a cached module instead of the network. Request view is
- * omitted: it statically imports Leaflet. Fired once from App boot,
+ * omitted: it statically imports Google Maps. Fired once from App boot,
  * AFTER first paint — failures are irrelevant (the route falls back to
  * loading on demand). */
 export function prefetchHotRoutes(): void {

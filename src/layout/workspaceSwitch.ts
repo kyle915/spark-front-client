@@ -174,6 +174,10 @@ export interface WorkspaceSwitchNavigationOptions {
   isClient?: boolean;
   membershipUuid?: string | null;
   workspaceRole?: string | null;
+  /** Optional explicit destination route when switching + jumping in one command. */
+  targetPath?: string | null;
+  /** Defaults to `true` to match existing switchWorkspace behavior. */
+  replace?: boolean;
   navigate: (to: string, opts?: { replace?: boolean }) => void;
 }
 
@@ -211,14 +215,27 @@ export function switchWorkspace(
       target.checkinCode ?? null,
     );
 
-  const nextTo = resolveWorkspaceSwitchPath(options.pathname, {
-    search: options.search,
-    hash: options.hash,
-    isClient: options.isClient,
-  });
+  const rawTarget = options.targetPath?.trim() ?? "";
+  let explicitTarget: string | null = null;
+  if (rawTarget) {
+    const normalizedTarget = rawTarget.startsWith("/")
+      ? rawTarget
+      : `/${rawTarget}`;
+    explicitTarget =
+      options.isClient && normalizedTarget === "/"
+        ? "/client-dashboard"
+        : normalizedTarget;
+  }
+  const nextTo = explicitTarget
+    ? explicitTarget
+    : resolveWorkspaceSwitchPath(options.pathname, {
+        search: options.search,
+        hash: options.hash,
+        isClient: options.isClient,
+      });
   const currentFull = `${options.pathname}${options.search ?? ""}${options.hash ?? ""}`;
   if (nextTo !== currentFull) {
-    options.navigate(nextTo, { replace: true });
+    options.navigate(nextTo, { replace: options.replace ?? true });
   }
 
   resetRelayStore();

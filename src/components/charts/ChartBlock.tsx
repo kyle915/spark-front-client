@@ -14,6 +14,9 @@ export default function ChartBlock({
   title,
   height,
   headerAction,
+  headline,
+  onModeChange,
+  onPlotMouseLeave,
   tableRows,
   categoryHeader = "Item",
   valueHeader = "Value",
@@ -24,6 +27,10 @@ export default function ChartBlock({
   /** Height of the plot in px. Chart.js needs a sized, positioned box. */
   height: number;
   headerAction?: ReactNode;
+  /** Optional scrubbable KPI readout rendered above the plot/table. */
+  headline?: ReactNode;
+  onModeChange?: (mode: "chart" | "table") => void;
+  onPlotMouseLeave?: () => void;
   tableRows?: ReadonlyArray<ChartTableRow>;
   categoryHeader?: string;
   valueHeader?: string;
@@ -36,6 +43,11 @@ export default function ChartBlock({
   const hasSecondary = Boolean(
     secondaryHeader && tableRows?.some((r) => r.secondary != null && r.secondary !== ""),
   );
+
+  const switchMode = (next: "chart" | "table") => {
+    setMode(next);
+    onModeChange?.(next);
+  };
 
   const copyTable = async () => {
     if (!tableRows?.length) return;
@@ -92,14 +104,14 @@ export default function ChartBlock({
               <div className="pill-group" role="group" aria-label={`${title} view`}>
                 <button
                   type="button"
-                  onClick={() => setMode("chart")}
+                  onClick={() => switchMode("chart")}
                   className={`pill-btn ${mode === "chart" ? "on" : ""}`}
                 >
                   Chart
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMode("table")}
+                  onClick={() => switchMode("table")}
                   className={`pill-btn ${mode === "table" ? "on" : ""}`}
                 >
                   Table
@@ -109,6 +121,8 @@ export default function ChartBlock({
           </div>
         ) : null}
       </div>
+
+      {headline ? <div className="mb-2">{headline}</div> : null}
 
       {hasTable && mode === "table" ? (
         <div
@@ -189,7 +203,11 @@ export default function ChartBlock({
           </table>
         </div>
       ) : (
-        <div className="relative w-full" style={{ height }}>
+        <div
+          className="relative w-full"
+          style={{ height }}
+          onMouseLeave={onPlotMouseLeave}
+        >
           {children}
         </div>
       )}

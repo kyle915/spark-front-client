@@ -80,3 +80,12 @@ export function phoneDotSvg(size = 14): string {
       `<circle cx="14" cy="14" r="10" fill="#1f7fc0" stroke="#ffffff" stroke-width="4"/>`,
   );
 }
+
+/** A crisp dot pin with a white halo and dark keyline for single/clustered pins. */
+export function dotPinSvg(color: string, size = 18): string {
+  return svg(
+    size,
+    `<circle cx="14" cy="14" r="10.5" fill="none" stroke="${KEYLINE}" stroke-width="4.5"/>` +
+      `<circle cx="14" cy="14" r="9.5" fill="${color}" stroke="#ffffff" stroke-width="2.5"/>`,
+  );
+}

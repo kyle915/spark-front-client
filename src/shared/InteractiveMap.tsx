@@ -1,120 +1,153 @@
-import type { FC, ReactNode } from "react";
-import { useEffect, useState } from "react";
-import { MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
-import "leaflet/dist/leaflet.css";
-import type { LatLngExpression, Map as LeafletMap } from "leaflet";
-import { themes } from "@utils/index";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type FC,
+  type ReactNode,
+} from "react";
+import { Map as GMap, useMap } from "@vis.gl/react-google-maps";
 import MapSearchControl from "./MapSearchControl";
-import { CARTO_DARK_TILE, OSM_LIGHT_TILE } from "./map/sparkMap";
+import type { LatLng } from "./map/mapFit";
+import {
+  SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
+  SparkMapFallback,
+  SparkMapProvider,
+  getGoogleMapsApiKey,
+  useMapsAuthFailure,
+} from "./map/SparkMapProvider";
+import { useSparkMapStyle } from "./map/useSparkMapStyle";
 
-const TILE_LAYERS = {
-  light: OSM_LIGHT_TILE,
-  dark: CARTO_DARK_TILE,
-} as const;
+export type LatLngInput =
+  | readonly [number, number]
+  | { readonly lat: number; readonly lng: number };
 
-const getThemeVariant = (themeName: string | null): keyof typeof TILE_LAYERS =>
-  themeName === themes.dark ? "dark" : "light";
-
-interface MapClickHandlerProps {
-  onMapClick?: (lat: number, lng: number) => void;
+function normalizeLatLng(input: LatLngInput): LatLng {
+  if (Array.isArray(input)) {
+    return { lat: input[0], lng: input[1] };
+  }
+  const obj = input as { readonly lat: number; readonly lng: number };
+  return { lat: obj.lat, lng: obj.lng };
 }
 
-const MapClickHandler: FC<MapClickHandlerProps> = ({ onMapClick }) => {
-  useMapEvents({
-    click: (e) => {
-      if (onMapClick) {
-        onMapClick(e.latlng.lat, e.latlng.lng);
-      }
-    },
-  });
-  return null;
-};
-
-const FlyToCenter: FC<{ center: LatLngExpression }> = ({ center }) => {
+const PanToCenter: FC<{ lat: number; lng: number; minZoom?: number }> = ({
+  lat,
+  lng,
+  minZoom = 12,
+}) => {
   const map = useMap();
+  const initialRef = useRef<LatLng>({ lat, lng });
+  const prevRef = useRef<LatLng | null>(null);
 
   useEffect(() => {
-    const nextZoom = Math.max(map.getZoom(), 12);
-    map.flyTo(center, nextZoom);
-  }, [map, center]);
+    if (!map) return;
+    const prev = prevRef.current;
+    if (!prev) {
+      if (lat !== initialRef.current.lat || lng !== initialRef.current.lng) {
+        const currentZoom = map.getZoom() ?? 0;
+        if (currentZoom < minZoom) {
+          map.setZoom(minZoom);
+        }
+        map.panTo({ lat, lng });
+      }
+      prevRef.current = { lat, lng };
+      return;
+    }
+    if (prev.lat === lat && prev.lng === lng) return;
+
+    const currentZoom = map.getZoom() ?? 0;
+    if (currentZoom < minZoom) {
+      map.setZoom(minZoom);
+    }
+    map.panTo({ lat, lng });
+    prevRef.current = { lat, lng };
+  }, [map, lat, lng, minZoom]);
 
   return null;
 };
 
 interface InteractiveMapProps {
-  center: LatLngExpression;
+  center: LatLngInput;
   zoom?: number;
   height?: string;
   children?: ReactNode;
   onMapClick?: (lat: number, lng: number) => void;
   className?: string;
+  showSearch?: boolean;
+  apiKey?: string;
 }
 
 const InteractiveMap: FC<InteractiveMapProps> = ({
   center,
   zoom = 12,
-  height = "h-full",
+  height = "h-full min-h-[240px]",
   children,
   onMapClick,
   className = "",
+  showSearch = true,
+  apiKey,
 }) => {
-  const [themeVariant, setThemeVariant] =
-    useState<keyof typeof TILE_LAYERS>("light");
-  const [mapInstance, setMapInstance] = useState<LeafletMap | null>(null);
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    const updateTheme = () =>
-      setThemeVariant(getThemeVariant(root.getAttribute("data-theme")));
-
-    updateTheme();
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (
-          mutation.type === "attributes" &&
-          mutation.attributeName === "data-theme"
-        ) {
-          updateTheme();
-        }
-      }
-    });
-    observer.observe(root, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  const tileLayer = TILE_LAYERS[themeVariant];
+  const mapStyle = useSparkMapStyle();
+  const authFailed = useMapsAuthFailure();
+  const resolvedApiKey = apiKey ?? getGoogleMapsApiKey();
+  const hasAuthFailure = Boolean(resolvedApiKey && authFailed);
+  const centerLatLng = useMemo(() => normalizeLatLng(center), [center]);
 
   return (
     <div
-      className={`relative rounded-2xl overflow-hidden border border-base-100/20 ${
-        themeVariant === "dark" ? "leaflet-theme-dark" : ""
-      } ${height} ${className}`}
+      className={`relative rounded-2xl overflow-hidden border border-base-100/20 ${height} ${className}`}
     >
-      <MapContainer
-        center={center}
-        zoom={zoom}
-        scrollWheelZoom
-        className="h-full w-full"
-        ref={setMapInstance}
-      >
-        <TileLayer
-          key={tileLayer.url}
-          attribution={tileLayer.attribution}
-          url={tileLayer.url}
-        />
-        {onMapClick && <MapClickHandler onMapClick={onMapClick} />}
-        <FlyToCenter center={center} />
-        {children}
-      </MapContainer>
-      <MapSearchControl
-        map={mapInstance}
-        onSelect={(result) => onMapClick?.(result.lat, result.lng)}
-        placeholder="Search location"
-      />
+      {!resolvedApiKey || hasAuthFailure ? (
+        <>
+          <SparkMapFallback
+            coordinates={centerLatLng}
+            authFailed={hasAuthFailure}
+            className="h-full w-full min-h-[240px] pt-14"
+          />
+          {showSearch && (
+            <MapSearchControl
+              onSelect={(result) => onMapClick?.(result.lat, result.lng)}
+              placeholder="Search location"
+            />
+          )}
+        </>
+      ) : (
+        <SparkMapProvider apiKey={resolvedApiKey}>
+          <GMap
+            defaultCenter={centerLatLng}
+            defaultZoom={zoom}
+            onClick={
+              onMapClick
+                ? (e) => {
+                    if (e.detail.latLng) {
+                      onMapClick(e.detail.latLng.lat, e.detail.latLng.lng);
+                    }
+                  }
+                : undefined
+            }
+            internalUsageAttributionIds={SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS}
+            styles={mapStyle.styles as never}
+            backgroundColor={mapStyle.backgroundColor}
+            gestureHandling="greedy"
+            mapTypeControl={false}
+            streetViewControl={false}
+            clickableIcons={false}
+            style={{ width: "100%", height: "100%" }}
+          >
+            <PanToCenter
+              lat={centerLatLng.lat}
+              lng={centerLatLng.lng}
+              minZoom={Math.min(zoom, 12)}
+            />
+            {children}
+            {showSearch && (
+              <MapSearchControl
+                onSelect={(result) => onMapClick?.(result.lat, result.lng)}
+                placeholder="Search location"
+              />
+            )}
+          </GMap>
+        </SparkMapProvider>
+      )}
     </div>
   );
 };

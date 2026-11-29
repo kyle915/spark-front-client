@@ -5,6 +5,7 @@ import { MyPreferencesQuery } from "@/api/queries/MyPreferencesQuery";
 import type { MyPreferencesQuery as MyPreferencesQueryType } from "@api/queries/__generated__/MyPreferencesQuery.graphql";
 import { SetMyPreferencesMutation } from "@/api/mutations/SetMyPreferencesMutation";
 import type { SetMyPreferencesMutation as SetMyPreferencesMutationType } from "@api/mutations/__generated__/SetMyPreferencesMutation.graphql";
+import { useWorkspaceEpoch } from "@/api/relay/environment";
 import { useAlertStore } from "@/store/alertStore";
 
 /**
@@ -37,13 +38,14 @@ type Props = {
 
 const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const workspaceEpoch = useWorkspaceEpoch();
   const data = useLazyLoadQuery<MyPreferencesQueryType>(
     MyPreferencesQuery,
     {},
-    { fetchPolicy: "store-or-network" },
+    { fetchPolicy: "store-or-network", fetchKey: workspaceEpoch },
   );
 
-  const stored = (data.myPreferences?.prefs ?? {}) as {
+  const stored = (data?.myPreferences?.prefs ?? {}) as {
     trackerViews?: SavedView[];
   };
   // Local working copy so saves/deletes reflect instantly; the backend
@@ -238,10 +240,13 @@ const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
 };
 
 // Suspense-isolated so a slow prefs fetch can never block the tracker.
-const TrackerSavedViews: React.FC<Props> = (props) => (
-  <Suspense fallback={null}>
-    <Inner {...props} />
-  </Suspense>
-);
+const TrackerSavedViews: React.FC<Props> = (props) => {
+  const workspaceEpoch = useWorkspaceEpoch();
+  return (
+    <Suspense fallback={null}>
+      <Inner key={workspaceEpoch} {...props} />
+    </Suspense>
+  );
+};
 
 export default TrackerSavedViews;

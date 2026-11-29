@@ -1,20 +1,22 @@
-import type { FC } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
-import "leaflet/dist/leaflet.css";
-import type { LatLngExpression, Map as LeafletMap } from "leaflet";
-import { themes } from "../utils";
+import { useEffect, useMemo, useRef, useState, type FC } from "react";
+import { InfoWindow, Map as GMap, useMap } from "@vis.gl/react-google-maps";
 import MapSearchControl from "./MapSearchControl";
-import { CARTO_DARK_TILE, OSM_LIGHT_TILE, STATUS_COLOR, sparkDotIcon } from "./map/sparkMap";
+import type { LatLng } from "./map/mapFit";
+import { PIN_INK, dotPinSvg } from "./map/markerIcons";
+import {
+  SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
+  SparkMapFallback,
+  SparkMapProvider,
+  getGoogleMapsApiKey,
+  useMapsAuthFailure,
+} from "./map/SparkMapProvider";
+import { STATUS_COLOR } from "./map/sparkMapTokens";
+import { SvgMarker } from "./map/SvgMarker";
+import { useSparkMapStyle } from "./map/useSparkMapStyle";
 
 type CoordinateValue = number | string | null | undefined;
 
-const markerIcon = sparkDotIcon(STATUS_COLOR.recent);
-
-const TILE_LAYERS = {
-  light: OSM_LIGHT_TILE,
-  dark: CARTO_DARK_TILE,
-} as const;
+const markerSvg = dotPinSvg(STATUS_COLOR.recent, 18);
 
 const toNumber = (value: CoordinateValue): number => {
   if (typeof value === "number") {
@@ -34,81 +36,86 @@ interface Props {
   label?: string | null;
   address?: string | null;
   zoom?: number;
+  apiKey?: string;
 }
 
-const getThemeVariant = (themeName: string | null): keyof typeof TILE_LAYERS =>
-  themeName === themes.dark ? "dark" : "light";
-
-const FlyToMarker: FC<{ position: LatLngExpression }> = ({ position }) => {
+const PanToMarker: FC<{ lat: number; lng: number; minZoom?: number }> = ({
+  lat,
+  lng,
+  minZoom = 13,
+}) => {
   const map = useMap();
+  const initialRef = useRef<LatLng>({ lat, lng });
+  const prevRef = useRef<LatLng | null>(null);
 
   useEffect(() => {
-    const nextZoom = Math.max(map.getZoom(), 13);
-    map.flyTo(position, nextZoom);
-  }, [map, position]);
+    if (!map) return;
+    const prev = prevRef.current;
+    if (!prev) {
+      if (lat !== initialRef.current.lat || lng !== initialRef.current.lng) {
+        const currentZoom = map.getZoom() ?? 0;
+        if (currentZoom < minZoom) {
+          map.setZoom(minZoom);
+        }
+        map.panTo({ lat, lng });
+      }
+      prevRef.current = { lat, lng };
+      return;
+    }
+    if (prev.lat === lat && prev.lng === lng) return;
+
+    const currentZoom = map.getZoom() ?? 0;
+    if (currentZoom < minZoom) {
+      map.setZoom(minZoom);
+    }
+    map.panTo({ lat, lng });
+    prevRef.current = { lat, lng };
+  }, [map, lat, lng, minZoom]);
 
   return null;
 };
 
-const LocationMap: FC<Props> = ({ coordinates, label, address, zoom = 13 }) => {
-  const [themeVariant, setThemeVariant] = useState<keyof typeof TILE_LAYERS>(
-    () =>
-      getThemeVariant(
-        typeof document !== "undefined"
-          ? document.documentElement.getAttribute("data-theme")
-          : null,
-      ),
-  );
-  const [mapInstance, setMapInstance] = useState<LeafletMap | null>(null);
-
-  useEffect(() => {
-    if (typeof document === "undefined") {
-      return;
-    }
-
-    const root = document.documentElement;
-    const updateTheme = () => {
-      setThemeVariant(getThemeVariant(root.getAttribute("data-theme")));
-    };
-
-    updateTheme();
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (
-          mutation.type === "attributes" &&
-          mutation.attributeName === "data-theme"
-        ) {
-          updateTheme();
-        }
-      }
-    });
-    observer.observe(root, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-
-    return () => observer.disconnect();
-  }, []);
+const LocationMap: FC<Props> = ({
+  coordinates,
+  label,
+  address,
+  zoom = 13,
+  apiKey,
+}) => {
+  const mapStyle = useSparkMapStyle();
+  const authFailed = useMapsAuthFailure();
+  const resolvedApiKey = apiKey ?? getGoogleMapsApiKey();
+  const hasAuthFailure = Boolean(resolvedApiKey && authFailed);
 
   const lat = toNumber(coordinates?.[0]);
   const lng = toNumber(coordinates?.[1]);
-  const position: LatLngExpression = useMemo(() => [lat, lng], [lat, lng]);
+  const hasValidCoordinates =
+    Boolean(coordinates) &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180;
 
-  const [markerPosition, setMarkerPosition] =
-    useState<LatLngExpression>(position);
+  const position = useMemo<LatLng>(
+    () => (hasValidCoordinates ? { lat, lng } : { lat: 0, lng: 0 }),
+    [hasValidCoordinates, lat, lng],
+  );
+
+  const [markerPosition, setMarkerPosition] = useState<LatLng>(position);
   const [activeLabel, setActiveLabel] = useState<string | null>(label ?? null);
   const [activeAddress, setActiveAddress] = useState<string | null>(
     address ?? null,
   );
+  const [infoOpen, setInfoOpen] = useState(false);
 
   useEffect(() => {
     setMarkerPosition(position);
     setActiveLabel(label ?? null);
     setActiveAddress(address ?? null);
+    setInfoOpen(false);
   }, [position, label, address]);
-
-  const hasValidCoordinates =
-    !!coordinates && !Number.isNaN(lat) && !Number.isNaN(lng);
 
   if (!hasValidCoordinates) {
     return (
@@ -118,53 +125,78 @@ const LocationMap: FC<Props> = ({ coordinates, label, address, zoom = 13 }) => {
     );
   }
 
-  const tileLayer = TILE_LAYERS[themeVariant];
+  if (!resolvedApiKey || hasAuthFailure) {
+    return (
+      <div className="spark-map-print-hide relative rounded-2xl overflow-hidden border border-base-100/20">
+        <SparkMapFallback
+          label={activeLabel}
+          address={activeAddress}
+          coordinates={markerPosition}
+          authFailed={hasAuthFailure}
+          className="h-64 w-full"
+        />
+      </div>
+    );
+  }
 
   return (
-    <div
-      className={`relative rounded-2xl overflow-hidden border border-base-100/20 ${themeVariant === "dark" ? "leaflet-theme-dark" : ""}`}
-    >
-      <MapContainer
-        center={markerPosition}
-        zoom={zoom}
-        scrollWheelZoom
-        className="h-64 w-full"
-        ref={setMapInstance}
-      >
-        <TileLayer
-          key={tileLayer.url}
-          attribution={tileLayer.attribution}
-          url={tileLayer.url}
-        />
-        <FlyToMarker position={markerPosition} />
-        <Marker position={markerPosition} icon={markerIcon}>
-          {(activeLabel || activeAddress) && (
-            <Popup>
-              <div className="space-y-1">
-                {activeLabel && <p className="font-semibold">{activeLabel}</p>}
+    <div className="spark-map-print-hide relative h-64 w-full rounded-2xl overflow-hidden border border-base-100/20">
+      <SparkMapProvider apiKey={resolvedApiKey}>
+        <GMap
+          defaultCenter={markerPosition}
+          defaultZoom={zoom}
+          internalUsageAttributionIds={SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS}
+          styles={mapStyle.styles as never}
+          backgroundColor={mapStyle.backgroundColor}
+          gestureHandling="cooperative"
+          mapTypeControl={false}
+          streetViewControl={false}
+          clickableIcons={false}
+          style={{ width: "100%", height: "100%" }}
+        >
+          <PanToMarker
+            lat={markerPosition.lat}
+            lng={markerPosition.lng}
+            minZoom={Math.max(zoom, 13)}
+          />
+          <SvgMarker
+            position={markerPosition}
+            svg={markerSvg}
+            size={18}
+            title={activeLabel ?? undefined}
+            onClick={
+              activeLabel || activeAddress
+                ? () => setInfoOpen((prev) => !prev)
+                : undefined
+            }
+          />
+          {infoOpen && (activeLabel || activeAddress) && (
+            <InfoWindow
+              position={markerPosition}
+              pixelOffset={[0, -10]}
+              onCloseClick={() => setInfoOpen(false)}
+            >
+              <div className="space-y-1" style={{ color: PIN_INK }}>
+                {activeLabel && (
+                  <p className="font-semibold text-sm m-0">{activeLabel}</p>
+                )}
                 {activeAddress && (
-                  <p className="text-sm text-base-content/70">
-                    {activeAddress}
-                  </p>
+                  <p className="text-xs opacity-80 m-0">{activeAddress}</p>
                 )}
               </div>
-            </Popup>
+            </InfoWindow>
           )}
-        </Marker>
-      </MapContainer>
-      <MapSearchControl
-        map={mapInstance}
-        onSelect={(result) => {
-          setMarkerPosition([result.lat, result.lng]);
-          setActiveLabel(result.label);
-          setActiveAddress(result.description || activeAddress);
-          if (mapInstance) {
-            const nextZoom = Math.max(mapInstance.getZoom(), 13);
-            mapInstance.flyTo([result.lat, result.lng], nextZoom);
-          }
-        }}
-        placeholder="Search on map"
-      />
+          <MapSearchControl
+            onSelect={(result) => {
+              setMarkerPosition({ lat: result.lat, lng: result.lng });
+              setActiveLabel(result.label);
+              setActiveAddress(result.description || activeAddress);
+              setInfoOpen(true);
+            }}
+            placeholder="Search on map"
+          />
+        </GMap>
+      </SparkMapProvider>
     </div>
   );
 };

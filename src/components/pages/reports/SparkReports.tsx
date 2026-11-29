@@ -32,7 +32,7 @@ import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import { useAuthStore } from "@/store/authStore";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
-import { Suspense, createContext, useContext, useMemo, useState } from "react";
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
@@ -47,7 +47,10 @@ import type { TenantSkuPulseQuery as TenantSkuPulseQueryType } from "@api/querie
 import FieldEfficiencySectionQueryNode from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import type { FieldEfficiencySectionQuery as FieldEfficiencySectionQueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import "@/lib/sparkChartRegister";
+import type { Chart as ChartJS, ChartOptions } from "chart.js";
 import { Bar } from "react-chartjs-2";
+import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
+import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { labelsEveryRow, mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
 import { barSeries, chartOptions, foldToOther, valueLabels } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
@@ -201,10 +204,62 @@ const useReportsRequestsRollup = () => {
   ).tenantRequestsRollup;
 };
 
-const EventsPerWeekChart: React.FC = () => {
-  useAppearance();
+const EventsPerWeekChart: React.FC<{
+  labels: string[];
+  values: number[];
+  options: ChartOptions<"bar">;
+  attachBarRef: (instance: ChartJS<"bar", number[], string> | null | undefined) => void;
+}> = ({ labels, values, options, attachBarRef }) => {
+  const appearance = useAppearance();
+  const data = useMemo(() => {
+    void appearance;
+    return {
+      labels,
+      datasets: [barSeries({ label: "Requests created", data: values })],
+    };
+  }, [labels, values, appearance]);
+
+  if (values.every((v) => v === 0)) {
+    return <ChartEmpty>No requests created in this window.</ChartEmpty>;
+  }
+  return <Bar ref={attachBarRef} data={data} options={options} />;
+};
+
+const RequestsPerWeekCard: React.FC = () => {
+  const appearance = useAppearance();
   const rollup = useReportsRequestsRollup();
   const range = useReportsRange();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const lastHoveredIndexRef = useRef<number | null>(null);
+  const canvasCleanupRef = useRef<(() => void) | null>(null);
+
+  const setHoveredIndexSafe = useCallback((next: number | null) => {
+    if (lastHoveredIndexRef.current === next) return;
+    lastHoveredIndexRef.current = next;
+    setHoveredIndex(next);
+  }, []);
+
+  const resetHover = useCallback(() => {
+    setHoveredIndexSafe(null);
+  }, [setHoveredIndexSafe]);
+
+  const attachBarRef = useCallback(
+    (instance: ChartJS<"bar", number[], string> | null | undefined) => {
+      canvasCleanupRef.current?.();
+      canvasCleanupRef.current = null;
+      const canvas = instance?.canvas;
+      if (!canvas) return;
+      const onLeave = () => resetHover();
+      canvas.addEventListener("mouseleave", onLeave);
+      canvasCleanupRef.current = () => {
+        canvas.removeEventListener("mouseleave", onLeave);
+      };
+    },
+    [resetHover],
+  );
+
+  useEffect(() => () => canvasCleanupRef.current?.(), []);
+
   const { labels, values } = useMemo(() => {
     const buckets = weekBuckets(range);
     const idxByKey = new Map(buckets.map((b, i) => [b.key, i]));
@@ -222,14 +277,53 @@ const EventsPerWeekChart: React.FC = () => {
     };
   }, [rollup.byDay, range]);
 
-  if (values.every((v) => v === 0)) {
-    return <ChartEmpty>No requests created in this window.</ChartEmpty>;
-  }
+  useEffect(() => {
+    resetHover();
+  }, [labels.length, values, resetHover]);
+
+  const barOptions = useMemo<ChartOptions<"bar">>(() => {
+    void appearance;
+    const base = chartOptions<"bar">();
+    return {
+      ...base,
+      onHover: (event, elements) => {
+        if (event.type === "mouseout" || elements.length === 0) {
+          setHoveredIndexSafe(null);
+          return;
+        }
+        const idx = elements[0]?.index;
+        setHoveredIndexSafe(typeof idx === "number" ? idx : null);
+      },
+    };
+  }, [appearance, setHoveredIndexSafe]);
+
+  const hasRequests = values.some((v) => v > 0);
+  const readout = useMemo(
+    () =>
+      computeWeeklyScrubReadout({
+        labels,
+        values,
+        hoveredIndex,
+        restingContextLabel:
+          values.length === 1 ? labels[0] || "1 week" : `${values.length}-week total`,
+      }),
+    [labels, values, hoveredIndex],
+  );
+
   return (
-    <Bar
-      data={{ labels, datasets: [barSeries({ label: "Requests created", data: values })] }}
-      options={chartOptions<"bar">()}
-    />
+    <ChartCard
+      title="Requests per week"
+      subtitle="Inbound activation volume."
+      headline={hasRequests ? <ChartHeadlineMetric readout={readout} /> : undefined}
+      onPlotMouseLeave={resetHover}
+    >
+      <EventsPerWeekChart
+        labels={labels}
+        values={values}
+        options={barOptions}
+        attachBarRef={attachBarRef}
+      />
+    </ChartCard>
   );
 };
 
@@ -381,21 +475,28 @@ const FieldPhotos: React.FC = () => {
 const ChartCard: React.FC<{
   title: string;
   subtitle: string;
+  headline?: React.ReactNode;
+  onPlotMouseLeave?: () => void;
   tall?: boolean;
   empty?: boolean;
   children: React.ReactNode;
-}> = ({ title, subtitle, tall, empty, children }) => (
+}> = ({ title, subtitle, headline, onPlotMouseLeave, tall, empty, children }) => (
   <div className="spark-card p-5 spark-print-keep">
     <h3 className="spark-title font-semibold mb-1">{title}</h3>
-    <p className="text-xs mb-3" style={{ color: "var(--spark-text-meta)" }}>
+    <p
+      className={headline ? "text-xs mb-2.5" : "text-xs mb-3"}
+      style={{ color: "var(--spark-text-meta)" }}
+    >
       {subtitle}
     </p>
+    {headline ? <div className="mb-3">{headline}</div> : null}
     <div
       className={
         tall
           ? "relative h-[200px] sm:h-[260px] md:h-[300px]"
           : "relative h-[180px] sm:h-[240px] md:h-[260px]"
       }
+      onMouseLeave={onPlotMouseLeave}
     >
       {empty ? (
         <ChartEmpty>No data for this range yet.</ChartEmpty>
@@ -424,9 +525,7 @@ const RequestChartsRow: React.FC = () => {
     <div className="space-y-2">
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2">
-          <ChartCard title="Requests per week" subtitle="Inbound activation volume.">
-            <EventsPerWeekChart />
-          </ChartCard>
+          <RequestsPerWeekCard />
         </div>
         <ChartCard title="Activation mix" subtitle="Requests by type in this range.">
           <ActivationMixChart />

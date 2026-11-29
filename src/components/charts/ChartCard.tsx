@@ -13,6 +13,10 @@ interface ChartCardProps {
   emptyMessage?: string;
   /** Optional dense subtitle under the title (Tremor chart-card pattern). */
   subtitle?: string;
+  /** Optional scrubbable KPI readout rendered under the header. */
+  headline?: ReactNode;
+  /** Optional leave handler on the plot body container. */
+  onPlotMouseLeave?: () => void;
 }
 
 /**
@@ -29,6 +33,8 @@ export default function ChartCard({
   empty = false,
   emptyMessage = "No data for this range yet.",
   subtitle,
+  headline,
+  onPlotMouseLeave,
 }: ChartCardProps) {
   const heightCls = fixedHeight
     ? "h-[220px] sm:h-[280px] md:h-[340px] lg:h-[400px]"
@@ -39,7 +45,12 @@ export default function ChartCard({
       className={cn("spark-card p-5 w-full", className)}
       style={{ borderRadius: 20 }}
     >
-      <div className="mb-4 flex items-start justify-between gap-3">
+      <div
+        className={cn(
+          "flex items-start justify-between gap-3",
+          headline ? "mb-2.5" : "mb-4",
+        )}
+      >
         <div className="min-w-0">
           <div className="flex items-center gap-3">
             {Icon ? (
@@ -60,6 +71,8 @@ export default function ChartCard({
         </div>
       </div>
 
+      {headline ? <div className="mb-3">{headline}</div> : null}
+
       {empty ? (
         <div className={cn("spark-chart-empty", heightCls)}>
           <div className="flex flex-col items-center gap-2 max-w-[220px]">
@@ -77,6 +90,7 @@ export default function ChartCard({
             "w-full",
             fixedHeight && `${heightCls} overflow-y-auto pr-1`,
           )}
+          onMouseLeave={onPlotMouseLeave}
         >
           {children}
         </div>

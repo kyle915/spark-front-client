@@ -1,8 +1,13 @@
 import { useState } from "react";
-import { APIProvider, InfoWindow, Map as GMap } from "@vis.gl/react-google-maps";
+import { InfoWindow, Map as GMap } from "@vis.gl/react-google-maps";
 import { MapCamera } from "@/shared/map/MapCamera";
 import { FIT_PADDING } from "@/shared/map/mapFit";
 import { PIN_INK, phoneDotSvg } from "@/shared/map/markerIcons";
+import {
+  SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
+  SparkMapProvider,
+  useMapsAuthFailure,
+} from "@/shared/map/SparkMapProvider";
 import { SvgMarker } from "@/shared/map/SvgMarker";
 import { useSparkMapStyle } from "@/shared/map/useSparkMapStyle";
 import {
@@ -179,12 +184,26 @@ export default function TodayMapView({
 }) {
   const [openBa, setOpenBa] = useState<string | null>(null);
   const mapStyle = useSparkMapStyle();
+  const authFailed = useMapsAuthFailure();
+  const hasAuthFailure = Boolean(apiKey && authFailed);
 
   if (!apiKey) {
     return (
       <div className="absolute inset-0 grid place-items-center px-6">
         <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
           The map is off: no Google Maps key is set for this build.
+        </p>
+      </div>
+    );
+  }
+
+  if (hasAuthFailure) {
+    return (
+      <div className="absolute inset-0 grid place-items-center px-6 text-center">
+        <p className="text-sm max-w-sm" style={{ color: "var(--spark-text-meta)" }}>
+          Google rejected this site&rsquo;s Maps key, so the map can&rsquo;t
+          draw. An admin needs to allow this origin on the Maps key in Google
+          Cloud.
         </p>
       </div>
     );
@@ -200,7 +219,7 @@ export default function TodayMapView({
   const ba = openBa ? (bas.find((b) => b.key === openBa) ?? null) : null;
 
   return (
-    <APIProvider apiKey={apiKey} libraries={["marker"]}>
+    <SparkMapProvider apiKey={apiKey}>
       <GMap
         {...(initial.kind === "bounds"
           ? {
@@ -218,6 +237,7 @@ export default function TodayMapView({
               defaultZoom:
                 initial.kind === "single" ? initial.zoom : US_DEFAULT.zoom,
             })}
+        internalUsageAttributionIds={SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS}
         styles={mapStyle.styles as never}
         backgroundColor={mapStyle.backgroundColor}
         gestureHandling="greedy"
@@ -311,6 +331,6 @@ export default function TodayMapView({
         }
         showAllLabel={pins.length > 0 ? "Show all events" : "Show everyone"}
       />
-    </APIProvider>
+    </SparkMapProvider>
   );
 }

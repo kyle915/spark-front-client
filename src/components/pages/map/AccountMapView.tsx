@@ -21,6 +21,11 @@ import {
   coveragePinSvg,
 } from "@/shared/map/markerIcons";
 import { SparkGoogleClusters } from "@/shared/map/SparkGoogleClusters";
+import {
+  SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
+  SPARK_GOOGLE_MAPS_LIBRARIES,
+  useMapsAuthFailure,
+} from "@/shared/map/SparkMapProvider";
 import { SvgMarker } from "@/shared/map/SvgMarker";
 import { useSparkMapStyle } from "@/shared/map/useSparkMapStyle";
 import type { CoverageClass } from "@/shared/map/accountCoverage";
@@ -101,22 +106,6 @@ function MapRoutePolyline({
       })}
     </>
   );
-}
-
-function useMapsAuthFailure(): boolean {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const w = window as unknown as { gm_authFailure?: () => void };
-    const previous = w.gm_authFailure;
-    w.gm_authFailure = () => {
-      setFailed(true);
-      previous?.();
-    };
-    return () => {
-      w.gm_authFailure = previous;
-    };
-  }, []);
-  return failed;
 }
 
 const LEGEND: ReadonlyArray<CoverageClass> = ["never_visited", "sampled", "repeat"];
@@ -572,7 +561,7 @@ export default function AccountMapView({
   const focusStore = focus ? placed.find((s) => s.key === focus.key) : null;
 
   return (
-    <APIProvider apiKey={apiKey} libraries={["marker"]}>
+    <APIProvider apiKey={apiKey} libraries={SPARK_GOOGLE_MAPS_LIBRARIES}>
       <GMap
         {...(initial.kind === "bounds"
           ? {
@@ -590,7 +579,7 @@ export default function AccountMapView({
               defaultZoom:
                 initial.kind === "single" ? initial.zoom : US_DEFAULT.zoom,
             })}
-        internalUsageAttributionIds={["gmp_git_agentskills_v1"]}
+        internalUsageAttributionIds={SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS}
         styles={mapStyle.styles as never}
         backgroundColor={mapStyle.backgroundColor}
         gestureHandling="greedy"

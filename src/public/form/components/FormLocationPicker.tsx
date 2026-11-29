@@ -1,18 +1,17 @@
 import { useEffect, useState } from "react";
 import { Controller } from "react-hook-form";
-import type { LatLngExpression } from "leaflet";
-import { Marker, useMap } from "react-leaflet";
 import type { Control, UseFormSetValue } from "react-hook-form";
 import type { SparkFormData } from "../schema/schema";
 
 import InteractiveMap from "@/shared/InteractiveMap";
-import MapSearchControl from "@/shared/MapSearchControl";
-import { STATUS_COLOR, sparkDotIcon } from "@/shared/map/sparkMap";
+import { dotPinSvg } from "@/shared/map/markerIcons";
+import { STATUS_COLOR } from "@/shared/map/sparkMapTokens";
+import { SvgMarker } from "@/shared/map/SvgMarker";
 
 // Fallback to Times Square, NY
 const FALLBACK_POSITION: [number, number] = [40.758, -73.9855];
 
-const defaultMarkerIcon = sparkDotIcon(STATUS_COLOR.scheduled);
+const defaultMarkerSvg = dotPinSvg(STATUS_COLOR.scheduled, 18);
 
 interface Props {
   control: Control<SparkFormData>;
@@ -23,21 +22,6 @@ interface Props {
   height?: string;
 }
 
-const MapSearchControlWrapper = ({
-  onSelect,
-}: {
-  onSelect: (lat: number, lng: number) => void;
-}) => {
-  const map = useMap();
-
-  return (
-    <MapSearchControl
-      map={map}
-      onSelect={(result) => onSelect(result.lat, result.lng)}
-    />
-  );
-};
-
 export default function FormLocationPicker({
   control,
   nameLat,
@@ -47,7 +31,7 @@ export default function FormLocationPicker({
   setValue,
 }: Props) {
   const [initialPosition, setInitialPosition] =
-    useState<LatLngExpression>(FALLBACK_POSITION);
+    useState<[number, number]>(FALLBACK_POSITION);
 
   // Detect real user location
   useEffect(() => {
@@ -71,7 +55,7 @@ export default function FormLocationPicker({
         setValue(nameLat, FALLBACK_POSITION[0]);
         setValue(nameLng, FALLBACK_POSITION[1]);
         setInitialPosition(FALLBACK_POSITION);
-      }
+      },
     );
   }, [nameLat, nameLng, setValue]);
 
@@ -90,13 +74,13 @@ export default function FormLocationPicker({
               const lat = parseFloat(String(latField.value ?? ""));
               const lng = parseFloat(String(lngField.value ?? ""));
 
-              const center: LatLngExpression =
+              const center: [number, number] =
                 !isNaN(lat) && !isNaN(lng) ? [lat, lng] : initialPosition;
 
-              const handleClick = (lat: number, lng: number) => {
-                latField.onChange(lat);
-                lngField.onChange(lng);
-                setInitialPosition([lat, lng]);
+              const handleClick = (nextLat: number, nextLng: number) => {
+                latField.onChange(nextLat);
+                lngField.onChange(nextLng);
+                setInitialPosition([nextLat, nextLng]);
               };
 
               return (
@@ -107,8 +91,13 @@ export default function FormLocationPicker({
                     height={height}
                     onMapClick={handleClick}
                   >
-                    <MapSearchControlWrapper onSelect={handleClick} />
-                    <Marker position={center} icon={defaultMarkerIcon} />
+                    <SvgMarker
+                      position={{ lat: center[0], lng: center[1] }}
+                      svg={defaultMarkerSvg}
+                      size={18}
+                      draggable
+                      onDragEnd={(pos) => handleClick(pos.lat, pos.lng)}
+                    />
                   </InteractiveMap>
 
                   {error && (

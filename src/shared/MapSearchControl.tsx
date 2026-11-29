@@ -1,10 +1,25 @@
-import type { FC, SyntheticEvent } from "react";
-import { useEffect, useMemo, useState } from "react";
-import type { Map as LeafletMap } from "leaflet";
+/// <reference types="google.maps" />
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type FC,
+  type SyntheticEvent,
+} from "react";
+import {
+  APIProviderContext,
+  GoogleMapsContext,
+} from "@vis.gl/react-google-maps";
 import { type PhotonResult, searchPhotonLocations } from "./mapSearch";
 
+const FALLBACK_CONTEXT = createContext<null>(null);
+const SafeAPIProviderContext = APIProviderContext ?? FALLBACK_CONTEXT;
+const SafeGoogleMapsContext = GoogleMapsContext ?? FALLBACK_CONTEXT;
+
 interface MapSearchControlProps {
-  map: LeafletMap | null;
+  map?: google.maps.Map | null;
   onSelect?: (result: PhotonResult) => void;
   placeholder?: string;
   minLength?: number;
@@ -12,12 +27,21 @@ interface MapSearchControlProps {
 }
 
 const MapSearchControl: FC<MapSearchControlProps> = ({
-  map,
+  map: mapProp,
   onSelect,
   placeholder = "Search a place...",
   minLength = 3,
   debounceMs = 450,
 }) => {
+  const apiCtx = useContext(SafeAPIProviderContext);
+  const googleMapsCtx = useContext(SafeGoogleMapsContext);
+  const map =
+    mapProp ??
+    (googleMapsCtx && "map" in googleMapsCtx ? googleMapsCtx.map : null) ??
+    (apiCtx && "mapInstances" in apiCtx
+      ? (apiCtx.mapInstances["default"] ?? null)
+      : null);
+
   const stopPropagation = (event: SyntheticEvent) => {
     event.stopPropagation();
   };
@@ -30,11 +54,12 @@ const MapSearchControl: FC<MapSearchControlProps> = ({
 
   const canSearch = useMemo(
     () => query.trim().length >= minLength,
-    [query, minLength]
+    [query, minLength],
   );
 
   useEffect(() => {
     if (!canSearch) {
+      setLoading(false);
       setResults([]);
       setError(null);
       return;
@@ -47,15 +72,19 @@ const MapSearchControl: FC<MapSearchControlProps> = ({
         setError(null);
 
         const parsed = await searchPhotonLocations(query, controller.signal);
-        setResults(parsed);
+        if (!controller.signal.aborted) {
+          setResults(parsed);
+        }
       } catch (err) {
         if (controller.signal.aborted) return;
         setError(
-          err instanceof Error ? err.message : "Unable to search location"
+          err instanceof Error ? err.message : "Unable to search location",
         );
         setResults([]);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }, debounceMs);
 
@@ -66,15 +95,11 @@ const MapSearchControl: FC<MapSearchControlProps> = ({
   }, [canSearch, query, debounceMs]);
 
   useEffect(() => {
-    if (!map) {
-      return;
-    }
+    if (!map) return;
 
-    const handleClick = () => setShowResults(false);
-    map.on("click", handleClick);
-
+    const listener = map.addListener("click", () => setShowResults(false));
     return () => {
-      map.off("click", handleClick);
+      listener.remove();
     };
   }, [map]);
 
@@ -83,8 +108,11 @@ const MapSearchControl: FC<MapSearchControlProps> = ({
     setShowResults(false);
 
     if (map) {
-      const nextZoom = Math.max(map.getZoom(), 13);
-      map.flyTo([result.lat, result.lng], nextZoom);
+      const currentZoom = map.getZoom() ?? 0;
+      if (currentZoom < 13) {
+        map.setZoom(13);
+      }
+      map.panTo({ lat: result.lat, lng: result.lng });
     }
 
     onSelect?.(result);
@@ -92,14 +120,14 @@ const MapSearchControl: FC<MapSearchControlProps> = ({
 
   return (
     <div
-      className="absolute top-3 right-3 z-[1000] w-72"
+      className="absolute top-3 right-3 z-20 w-72 max-w-[calc(100%-1.5rem)]"
       onClick={stopPropagation}
       onMouseDown={stopPropagation}
       onDoubleClick={stopPropagation}
       onTouchStart={stopPropagation}
       onWheel={stopPropagation}
     >
-      <div className="rounded-xl bg-base-100/90 backdrop-blur shadow-lg border border-base-200 p-3 space-y-2">
+      <div className="rounded-xl bg-base-100/90 backdrop-blur shadow-lg border border-base-200 p-2.5 space-y-2">
         <div className="relative">
           <input
             className="input input-sm input-bordered w-full pr-10"
@@ -107,6 +135,7 @@ const MapSearchControl: FC<MapSearchControlProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setShowResults(true)}
             placeholder={placeholder}
+            aria-label={placeholder}
             autoComplete="off"
           />
           {loading && (
@@ -115,13 +144,13 @@ const MapSearchControl: FC<MapSearchControlProps> = ({
         </div>
 
         {showResults && (results.length > 0 || error) && (
-          <div className="max-h-60 overflow-y-auto rounded-lg border border-base-200 bg-base-100 shadow-sm divide-y divide-base-200">
+          <div className="max-h-44 overflow-y-auto rounded-lg border border-base-200 bg-base-100 shadow-sm divide-y divide-base-200">
             {error && <div className="p-3 text-sm text-error">{error}</div>}
             {results.map((result, idx) => (
               <button
                 key={`${result.lat}-${result.lng}-${result.label}-${idx}`}
                 type="button"
-                className="w-full text-left p-3 hover:bg-base-200 focus:bg-base-200 focus:outline-none transition-colors"
+                className="w-full text-left p-2.5 hover:bg-base-200 focus:bg-base-200 focus:outline-none transition-colors"
                 onClick={() => handleSelect(result)}
               >
                 <p className="font-semibold text-sm">{result.label}</p>

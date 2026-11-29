@@ -37,11 +37,13 @@ import {
   Store,
   Sparkles,
   CalendarPlus,
+  Download,
 } from "lucide-react";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { fetchSwitchableTenants } from "@/hooks/useAdoptRecordTenant";
 import useSparkRole from "@/hooks/useSparkRole";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
+import { dispatchTrackerExportCsv } from "@/requests/trackerExportSignal";
 import type { SwitchableTenant } from "@/lib/tenantDeepLink";
 import { storeHref } from "@/lib/storeProfile";
 import { useAlertStore } from "@/store/alertStore";
@@ -57,6 +59,10 @@ import {
 } from "./jumpRecents";
 import { tenantMatchesQuery } from "./tenantPickerPrefs";
 import { switchWorkspace } from "./workspaceSwitch";
+import {
+  parseBrandRouteSwitchCommands,
+  resolveTenantPublicLinks,
+} from "./commandPaletteActions";
 import {
   resolveCommandCopyUrl,
   splitHighlightSegments,
@@ -433,20 +439,69 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     () => tenants.find((t) => t.uuid === tenantUuid) ?? null,
     [tenants, tenantUuid],
   );
-  const activeCheckinCode = (
-    tenantMeta?.checkinCode ??
-    activeTenantNode?.checkinCode ??
-    ""
-  ).trim();
-  const activeRequestSlug = (
-    tenantMeta?.requestUrlName ??
-    activeTenantNode?.requestUrlName ??
-    ""
-  ).trim();
+  const { checkinCode: activeCheckinCode, requestSlug: activeRequestSlug } =
+    useMemo(
+      () => resolveTenantPublicLinks(tenantMeta, activeTenantNode),
+      [tenantMeta, activeTenantNode],
+    );
 
   const actionEntries = useMemo(() => {
     const q = query.toLowerCase().trim();
     const out: CommandEntry[] = [];
+
+    const approvePendingEntry: CommandEntry = {
+      id: "action-approve-pending",
+      label: "Approve pending requests",
+      hint: isClient
+        ? "Action · Open My Approvals queue"
+        : "Action · Open Approvals queue",
+      to: "",
+      Icon: CheckCircle2,
+      keywords: "approve pending requests review approvals queue",
+      actionBadge: "↵ OPEN",
+      run: () => navigate(isClient ? "/my-approvals" : "/approvals"),
+    };
+    if (!q || score(approvePendingEntry, q) > 0) {
+      out.push(approvePendingEntry);
+    }
+
+    const trackerPendingEntry: CommandEntry = {
+      id: "action-tracker-pending",
+      label: "View pending in Master Tracker",
+      hint: "Action · Filter Master Tracker to pending requests",
+      to: "",
+      Icon: ListChecks,
+      keywords: "pending requests tracker filter status",
+      actionBadge: "↵ FILTER",
+      run: () => navigate("/requests/list?status=pending"),
+    };
+    if (q.length >= 2 && score(trackerPendingEntry, q) > 0) {
+      out.push(trackerPendingEntry);
+    }
+
+    const isOnTrackerList =
+      location.pathname.replace(/\/+$/, "") === "/requests/list";
+    const exportCsvEntry: CommandEntry = {
+      id: "action-export-tracker-csv",
+      label: "Export tracker CSV",
+      hint: isOnTrackerList
+        ? "Action · Download visible Master Tracker rows as CSV"
+        : "Action · Open Master Tracker and download CSV",
+      to: "",
+      Icon: Download,
+      keywords: "export tracker csv download spreadsheet requests",
+      actionBadge: "↵ EXPORT",
+      run: () => {
+        if (isOnTrackerList) {
+          dispatchTrackerExportCsv();
+        } else {
+          navigate("/requests/list?export=csv");
+        }
+      },
+    };
+    if (!q || score(exportCsvEntry, q) > 0) {
+      out.push(exportCsvEntry);
+    }
 
     if (activeCheckinCode) {
       const url = checkinUrl(activeCheckinCode);
@@ -461,6 +516,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         run: () => copyLinkToClipboard(url, "Copied standing check-in link."),
       };
       if (!q || score(entry, q) > 0) out.push(entry);
+    } else if (q.length >= 2 && /(copy|check-?in|walkup|qr)/i.test(q)) {
+      out.push({
+        id: "action-copy-checkin-link-unavailable",
+        label: "Copy standing check-in link (unavailable)",
+        hint: "Action · No standing check-in code configured for this brand",
+        to: "",
+        Icon: QrCode,
+        actionBadge: "INFO",
+        run: () =>
+          useAlertStore
+            .getState()
+            .showAlert(
+              "No standing check-in code is configured for this brand.",
+              "info",
+            ),
+      });
     }
 
     if (activeRequestSlug) {
@@ -476,6 +547,71 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         run: () => copyLinkToClipboard(url, "Copied public request link."),
       };
       if (!q || score(entry, q) > 0) out.push(entry);
+    } else if (
+      q.length >= 2 &&
+      /(copy|public\s*request|spark-form|intake)/i.test(q)
+    ) {
+      out.push({
+        id: "action-copy-public-request-link-unavailable",
+        label: "Copy public request link (unavailable)",
+        hint: "Action · No public request link configured for this brand",
+        to: "",
+        Icon: Link2,
+        actionBadge: "INFO",
+        run: () =>
+          useAlertStore
+            .getState()
+            .showAlert(
+              "No public request link is configured for this brand.",
+              "info",
+            ),
+      });
+    }
+
+    const switchablePool: SwitchableTenant[] = [...tenants];
+    const knownPoolUuids = new Set(switchablePool.map((t) => t.uuid));
+    for (const ct of searchBuckets.clientTenants) {
+      if (!knownPoolUuids.has(ct.uuid)) {
+        knownPoolUuids.add(ct.uuid);
+        switchablePool.push({
+          id: ct.id,
+          uuid: ct.uuid,
+          name: ct.name,
+          tenantSlug: ct.slug,
+          requestUrlName: ct.slug,
+          checkinCode: ct.checkinCode,
+        });
+      }
+    }
+
+    const brandRouteMatches = parseBrandRouteSwitchCommands(
+      query,
+      switchablePool,
+      {
+        currentTenantUuid: tenantUuid,
+        isClient,
+      },
+    );
+    for (const match of brandRouteMatches) {
+      out.push({
+        id: match.id,
+        label: match.label,
+        hint: match.hint,
+        to: "",
+        Icon: ArrowLeftRight,
+        keywords: `switch brand ${match.tenant.name ?? ""} ${match.route.label}`,
+        actionBadge: "↵ SWITCH",
+        run: () => {
+          switchWorkspace(match.tenant, {
+            pathname: location.pathname,
+            search: location.search,
+            hash: location.hash,
+            isClient,
+            targetPath: match.targetPath,
+            navigate,
+          });
+        },
+      });
     }
 
     if (
@@ -600,13 +736,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       smartHandoffs.push({
         id: "action-ask-spark-query",
         label: `Ask Spark: “${trimmedPrompt}”`,
-        hint: "Open docked Ask Spark side-panel · grounded in your program data",
+        hint: tenantId
+          ? "Open docked Ask Spark side-panel · grounded in your program data"
+          : "Select a brand workspace first to ask Spark",
         to: "",
         Icon: Sparkles,
         keywords: `ask spark ai question ${trimmedPrompt}`,
         actionBadge: "↵ Ask",
         run: () => {
-          dispatchOpenAskSpark({ question: trimmedPrompt });
+          if (!tenantId) {
+            useAlertStore
+              .getState()
+              .showAlert("Select a brand workspace first to ask Spark.", "info");
+            return;
+          }
+          dispatchOpenAskSpark({ question: trimmedPrompt, tenantId });
         },
       });
       smartHandoffs.push({
@@ -631,6 +775,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     activeCheckinCode,
     activeRequestSlug,
     tenants,
+    tenantId,
     tenantUuid,
     location.pathname,
     location.search,
@@ -718,13 +863,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const onKey: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(filtered.length - 1, a + 1));
+      setActive((a) =>
+        filtered.length === 0 ? 0 : Math.min(filtered.length - 1, a + 1),
+      );
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(0, a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (filtered[active]) select(filtered[active]);
+      const target = filtered[active] ?? filtered[0];
+      if (target) select(target);
     } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c") {
       const el = inputRef.current;
       const hasSelection =
@@ -771,6 +919,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       transition={{ duration: 0.18, ease: SPARK_SPRING_EASE }}
     >
       <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        data-spark-command-palette-open="true"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl overflow-hidden relative spark-overlay-panel"
         style={{

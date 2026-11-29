@@ -43,10 +43,20 @@ import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Pencil } from "lucide-react";
 import { trackerRowDestination } from "./trackerRowDestination";
 import RequestQuickPeekSheet from "./RequestQuickPeekSheet";
 import { stepQuickPeekIndex, type QuickPeekItem } from "./quickPeekNav";
+import { pickHourMinute } from "@/utils/venueTimezone";
+import { TRACKER_EXPORT_CSV_EVENT } from "./trackerExportSignal";
+import TrackerQuickEditPopover from "./TrackerQuickEditPopover";
+import type { TrackerQuickEditPatch } from "./trackerQuickEditSubmit";
+import {
+  resolveTrackerKeyAction,
+  stepTrackerFocusIndex,
+  type AnchorRectLike,
+} from "./trackerKeyboardNav";
+import "./masterTrackerNav.css";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
 import ActiveFilterStrip, {
@@ -110,6 +120,7 @@ const STATUS_CHIP: Record<string, string> = {
   approved: "chip chip-purple",
   queue: "chip chip-gold",
   pending: "chip chip-orange",
+  declined: "chip chip-muted",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -118,6 +129,7 @@ const STATUS_LABEL: Record<string, string> = {
   approved: "Approved",
   queue: "Queue for Ignite",
   pending: "Pending",
+  declined: "Declined",
 };
 
 // Friendly export labels for the two-value schedulingStatus metadata.
@@ -181,6 +193,9 @@ type Row = {
   id: string;
   date: string;
   dateLabel: string;
+  // Raw venue-local HH:MM strings used to seed inline quick-edit inputs.
+  startTime: string;
+  endTime: string;
   // Requested demo/event window from Request.startTime / endTime.
   // Empty string when the request has no start/end (rare legacy rows).
   timeLabel: string;
@@ -418,6 +433,8 @@ const TrackerTable: React.FC<{
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
   selectionEnabled?: boolean;
+  blockingOverlayOpen?: boolean;
+  onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onClone?: (row: Row) => void;
   onAssignBa?: (row: Row) => void;
   onPostBoard?: (row: Row) => void;
@@ -430,6 +447,8 @@ const TrackerTable: React.FC<{
   selectedIds,
   onToggleSelect,
   selectionEnabled,
+  blockingOverlayOpen = false,
+  onRowPatched,
   onClone,
   onAssignBa,
   onPostBoard,
@@ -444,6 +463,13 @@ const TrackerTable: React.FC<{
   const [approvedIds, setApprovedIds] = useState<Set<string>>(new Set());
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [peekUuid, setPeekUuid] = useState<string | null>(null);
+  const [focusedUuid, setFocusedUuid] = useState<string | null>(null);
+  const [quickEdit, setQuickEdit] = useState<{
+    row: Row;
+    anchorRect: AnchorRectLike;
+    anchorEl: HTMLElement | null;
+  } | null>(null);
+  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const colCount = selectionEnabled ? 6 : 5;
 
   // Inline request approval from the Tracker (clients + admins). Backend
@@ -520,6 +546,76 @@ const TrackerTable: React.FC<{
     }
   }, [visibleCount, rows]);
   const visibleRows = rows.slice(0, visibleCount);
+  const focusedIndex = useMemo(
+    () => (focusedUuid ? rows.findIndex((r) => r.uuid === focusedUuid) : -1),
+    [focusedUuid, rows],
+  );
+
+  useEffect(() => {
+    if (focusedUuid && !rows.some((r) => r.uuid === focusedUuid)) {
+      setFocusedUuid(null);
+    }
+  }, [focusedUuid, rows]);
+
+  useEffect(() => {
+    if (!focusedUuid) return;
+    const rowEl = rowRefs.current.get(focusedUuid);
+    if (rowEl && typeof rowEl.scrollIntoView === "function") {
+      rowEl.scrollIntoView({ block: "nearest" });
+    }
+  }, [focusedUuid, visibleCount]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = resolveTrackerKeyAction(e, {
+        selectionEnabled: Boolean(selectionEnabled && onToggleSelect),
+        blockingOverlayOpen: Boolean(
+          blockingOverlayOpen || peekUuid != null || quickEdit != null,
+        ),
+        rowCount: rows.length,
+      });
+      if (!action) return;
+
+      if (action === "next" || action === "prev") {
+        const nextIdx = stepTrackerFocusIndex(
+          focusedIndex,
+          rows.length,
+          action === "next" ? 1 : -1,
+        );
+        if (nextIdx < 0 || !rows[nextIdx]) return;
+        e.preventDefault();
+        if (nextIdx >= visibleCount) {
+          setVisibleCount((c) => Math.max(c, nextIdx + 24));
+        }
+        setFocusedUuid(rows[nextIdx].uuid);
+        return;
+      }
+
+      const activeRow = focusedIndex >= 0 ? rows[focusedIndex] : null;
+      if (!activeRow) return;
+
+      if (action === "peek") {
+        e.preventDefault();
+        setPeekUuid(activeRow.uuid);
+      } else if (action === "toggle_select" && onToggleSelect) {
+        e.preventDefault();
+        onToggleSelect(activeRow.id);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    blockingOverlayOpen,
+    focusedIndex,
+    onToggleSelect,
+    peekUuid,
+    quickEdit,
+    rows,
+    selectionEnabled,
+    visibleCount,
+  ]);
+
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const openRow = (r: Row) => {
     navigate(trackerRowDestination(r), { state: { from: "/requests/list" } });
@@ -679,6 +775,35 @@ const TrackerTable: React.FC<{
           </ul>
         )}
       </div>
+      <div
+        className="spark-tracker-kbd-bar hidden md:flex"
+        aria-label="Keyboard shortcuts"
+      >
+        <div className="spark-tracker-kbd-hints">
+          <span className="spark-tracker-kbd-item">
+            <kbd>j</kbd>
+            <kbd>k</kbd>
+            <span>move</span>
+          </span>
+          <span className="spark-tracker-kbd-item">
+            <kbd>Space</kbd>
+            <span>/</span>
+            <kbd>Enter</kbd>
+            <span>peek</span>
+          </span>
+          {selectionEnabled ? (
+            <span className="spark-tracker-kbd-item">
+              <kbd>x</kbd>
+              <span>select</span>
+            </span>
+          ) : null}
+        </div>
+        {focusedIndex >= 0 ? (
+          <span className="mono text-[10px] tab-num">
+            Row {focusedIndex + 1} of {rows.length}
+          </span>
+        ) : null}
+      </div>
       <div className="hidden md:block overflow-auto max-h-[75vh]">
         {/* Daisy table APIs only (table / table-sm / table-pin-rows) —
             Tabler density + hairlines live in .spark-tracker-table CSS. */}
@@ -769,21 +894,36 @@ const TrackerTable: React.FC<{
               // Every navigation off the Master Tracker stamps
               // `from: "/requests/list"` so the destination's Back link
               // returns HERE, not the legacy "All Events" view.
-              const onClick = () => setPeekUuid(r.uuid);
+              const onClick = () => {
+                setFocusedUuid(r.uuid);
+                setPeekUuid(r.uuid);
+              };
               const selected = Boolean(selectedIds?.has(r.id));
               const isPeeking = peekUuid === r.uuid;
+              const isFocused = focusedUuid === r.uuid;
               const zebra = rowIdx % 2 === 1;
+              const rowClassName = [
+                "cursor-pointer transition-colors",
+                selected || isPeeking
+                  ? "spark-row-selected"
+                  : zebra
+                    ? "spark-zebra spark-row-hover"
+                    : "spark-row-hover",
+                isFocused ? "spark-row-focused" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
               return (
                 <React.Fragment key={r.uuid}>
                 {headerEl}
                 <tr
-                  className={
-                    selected || isPeeking
-                      ? "spark-row-selected cursor-pointer transition-colors"
-                      : zebra
-                        ? "cursor-pointer transition-colors spark-zebra spark-row-hover"
-                        : "cursor-pointer transition-colors spark-row-hover"
-                  }
+                  ref={(el) => {
+                    if (el) rowRefs.current.set(r.uuid, el);
+                    else rowRefs.current.delete(r.uuid);
+                  }}
+                  data-focused={isFocused ? "true" : undefined}
+                  aria-current={isFocused ? "true" : undefined}
+                  className={rowClassName}
                   onClick={onClick}
                 >
                   {selectionEnabled && onToggleSelect ? (
@@ -815,6 +955,27 @@ const TrackerTable: React.FC<{
                       >
                         {r.timeLabel}
                       </p>
+                    ) : null}
+                    {!isClient ? (
+                      <button
+                        type="button"
+                        aria-label="Quick edit"
+                        title="Quick edit"
+                        className="spark-quick-edit-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFocusedUuid(r.uuid);
+                          const anchorEl = e.currentTarget;
+                          setQuickEdit({
+                            row: r,
+                            anchorRect: anchorEl.getBoundingClientRect(),
+                            anchorEl,
+                          });
+                        }}
+                      >
+                        <Pencil size={11} strokeWidth={1.75} />
+                        <span>Quick edit</span>
+                      </button>
                     ) : null}
                   </td>
                   <td>
@@ -1158,7 +1319,11 @@ const TrackerTable: React.FC<{
         onStep={(delta) => {
           const nextIdx = stepQuickPeekIndex(peekIndex, rows.length, delta);
           if (nextIdx >= 0 && rows[nextIdx]) {
+            if (nextIdx >= visibleCount) {
+              setVisibleCount((c) => Math.max(c, nextIdx + 24));
+            }
             setPeekUuid(rows[nextIdx].uuid);
+            setFocusedUuid(rows[nextIdx].uuid);
           }
         }}
         onOpenFull={(item) => {
@@ -1185,6 +1350,18 @@ const TrackerTable: React.FC<{
           ) : null
         }
       />
+      {quickEdit ? (
+        <TrackerQuickEditPopover
+          row={quickEdit.row}
+          anchorRect={quickEdit.anchorRect}
+          anchorEl={quickEdit.anchorEl}
+          formatDateLabel={fmtDateLabel}
+          onClose={() => setQuickEdit(null)}
+          onPatched={(uuid, patch) => {
+            onRowPatched?.(uuid, patch);
+          }}
+        />
+      ) : null}
     </div>
   );
 };
@@ -1339,6 +1516,9 @@ const MasterTrackerInner: React.FC<{
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
   selectionEnabled?: boolean;
+  blockingOverlayOpen?: boolean;
+  rowEdits?: Record<string, TrackerQuickEditPatch>;
+  onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onNotesOpened?: () => void;
   onVisibleRowsChange?: (rows: Row[]) => void;
   onClone?: (row: Row) => void;
@@ -1361,6 +1541,9 @@ const MasterTrackerInner: React.FC<{
   selectedIds,
   onToggleSelect,
   selectionEnabled,
+  blockingOverlayOpen = false,
+  rowEdits,
+  onRowPatched,
   onNotesOpened,
   onVisibleRowsChange,
   onClone,
@@ -1489,6 +1672,8 @@ const MasterTrackerInner: React.FC<{
         id: String(n.id),
         date: activationDate ?? "",
         dateLabel: fmtDateLabel(activationDate),
+        startTime: n.startTime ? pickHourMinute(n.startTime) : "",
+        endTime: n.endTime ? pickHourMinute(n.endTime) : "",
         // Requested window on the Request row (spark-form / Create Request),
         // not event clock-in/out or BA shift times.
         timeLabel: fmtTimeRange(n.startTime, n.endTime),
@@ -1665,19 +1850,29 @@ const MasterTrackerInner: React.FC<{
     return out;
   }, [allRows, sortMode, reqNeedle, groupBy]);
 
+  const patchedRows = useMemo(() => {
+    if (!rowEdits || Object.keys(rowEdits).length === 0) return rows;
+    return rows.map((r) => {
+      const patch = rowEdits[r.uuid];
+      return patch ? { ...r, ...patch } : r;
+    });
+  }, [rows, rowEdits]);
+
   useEffect(() => {
-    if (onVisibleRowsChange) onVisibleRowsChange(rows);
-  }, [rows, onVisibleRowsChange]);
+    if (onVisibleRowsChange) onVisibleRowsChange(patchedRows);
+  }, [patchedRows, onVisibleRowsChange]);
 
   return (
     <div className="space-y-2">
       <TrackerTable
-        rows={rows}
+        rows={patchedRows}
         mentionables={mentionables}
         groupBy={groupBy}
         selectedIds={selectedIds}
         onToggleSelect={onToggleSelect}
         selectionEnabled={selectionEnabled}
+        blockingOverlayOpen={blockingOverlayOpen}
+        onRowPatched={onRowPatched}
         onClone={onClone}
         onAssignBa={onAssignBa}
         onPostBoard={onPostBoard}
@@ -1776,6 +1971,27 @@ export default function MasterTracker() {
   // never open the @-mention panel.
   const [needAdminRoster, setNeedAdminRoster] = useState(false);
   const [visibleRows, setVisibleRows] = useState<Row[]>([]);
+  const [rowsReady, setRowsReady] = useState(false);
+  const [rowEdits, setRowEdits] = useState<Record<string, TrackerQuickEditPatch>>(
+    {},
+  );
+  useEffect(() => {
+    setRowEdits({});
+    setRowsReady(false);
+  }, [tenantId]);
+  const handleVisibleRowsChange = useCallback((nextRows: Row[]) => {
+    setVisibleRows(nextRows);
+    setRowsReady(true);
+  }, []);
+  const handleRowPatched = useCallback(
+    (uuid: string, patch: TrackerQuickEditPatch) => {
+      setRowEdits((prev) => ({
+        ...prev,
+        [uuid]: { ...(prev[uuid] ?? {}), ...patch },
+      }));
+    },
+    [],
+  );
   // Date-range / scheduling filters are applied server-side via
   // RequestFiltersInput (see masterTrackerFilters.ts + trackerStatusCounts).
   const [dateRange, setDateRange] = useState<TrackerDateRange>(
@@ -1937,7 +2153,10 @@ export default function MasterTracker() {
   const [refetchTick, setRefetchTick] = useState(0);
   useEffect(() => {
     return subscribeRequestApprovalChanged(
-      () => setRefetchTick((t) => t + 1),
+      (detail) => {
+        if (detail?.source === "tracker-quick-edit") return;
+        setRefetchTick((t) => t + 1);
+      },
       { ignoreSource: "tracker-bulk" },
     );
   }, []);
@@ -2029,6 +2248,31 @@ export default function MasterTracker() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
+
+  const exportCsvRef = useRef(exportCsv);
+  exportCsvRef.current = exportCsv;
+  const [pendingExport, setPendingExport] = useState(false);
+  const exportParam = searchParams.get("export");
+
+  useEffect(() => {
+    const onExport = () => exportCsvRef.current();
+    window.addEventListener(TRACKER_EXPORT_CSV_EVENT, onExport);
+    return () => window.removeEventListener(TRACKER_EXPORT_CSV_EVENT, onExport);
+  }, []);
+
+  useEffect(() => {
+    if (exportParam !== "csv") return;
+    setPendingExport(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete("export");
+    setSearchParams(next, { replace: true });
+  }, [exportParam, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!pendingExport || !rowsReady) return;
+    setPendingExport(false);
+    exportCsvRef.current();
+  }, [pendingExport, rowsReady, visibleRows]);
 
   // Copy the currently-visible rows to clipboard as TSV (tab-
   // separated). Pasted directly into a Google Sheet cell, Sheets
@@ -2744,12 +2988,21 @@ export default function MasterTracker() {
             selectedIds={selectedIds}
             onToggleSelect={toggleSelect}
             selectionEnabled={isAdmin}
+            blockingOverlayOpen={
+              editingSheet ||
+              cancelDemoOpen ||
+              Boolean(
+                cloneSource || assignBaSource || postBoardSource || deleteSource,
+              )
+            }
+            rowEdits={rowEdits}
+            onRowPatched={handleRowPatched}
             mentionables={[
               ...rmmList,
               ...(adminList.length > 0 ? adminList : ADMIN_ROSTER_FALLBACK),
             ]}
             onNotesOpened={() => setNeedAdminRoster(true)}
-            onVisibleRowsChange={setVisibleRows}
+            onVisibleRowsChange={handleVisibleRowsChange}
             onClone={(row) =>
               setCloneSource({
                 id: row.uuid,
@@ -2878,6 +3131,9 @@ export default function MasterTracker() {
           }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Linked Google Sheet"
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-xl spark-card p-6"
             style={{ borderRadius: 20 }}

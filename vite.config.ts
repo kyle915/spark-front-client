@@ -92,9 +92,6 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
-  optimizeDeps: {
-    exclude: ["leaflet", "react-leaflet"],
-  },
   build: {
     // Lift the warn threshold but more importantly split the giant
     // shared bundle into purpose-built chunks so cold-load only pulls
@@ -123,8 +120,8 @@ export default defineConfig({
           // split that TDZ-crashed). Without this pin, Rollup stashed the
           // base react-dom module inside vendor-maps (its only static
           // importers were the map libs), which made the ENTRY statically
-          // import the whole 340KB maps chunk just to reach createPortal —
-          // putting leaflet in every first paint including the login page.
+          // import the whole maps chunk just to reach createPortal —
+          // putting maps in every first paint including the login page.
           if (
             id.includes("/node_modules/react/") ||
             id.includes("/node_modules/react-dom/") ||
@@ -138,7 +135,10 @@ export default defineConfig({
           ) {
             return "vendor-react";
           }
-          if (id.includes("/@vis.gl/") || id.includes("/leaflet/") || id.includes("/react-leaflet/")) {
+          if (
+            id.includes("/@vis.gl/") ||
+            id.includes("/@googlemaps/markerclusterer/")
+          ) {
             return "vendor-maps";
           }
           // Geo-heatmap leaf libs: d3-geo (+ its d3-array transitive) /
@@ -180,26 +180,6 @@ export default defineConfig({
       "@hooks": path.resolve(__dirname, "./src/hooks"),
       "@utils": path.resolve(__dirname, "./src/utils"),
       "@requests": path.resolve(__dirname, "./src/requests"),
-      "leaflet/dist/leaflet.css": path.resolve(
-        __dirname,
-        "./node_modules/leaflet/dist/leaflet.css"
-      ),
-      "leaflet/dist/images/marker-icon.png?url": path.resolve(
-        __dirname,
-        "./node_modules/leaflet/dist/images/marker-icon.png"
-      ),
-      "leaflet/dist/images/marker-icon-2x.png?url": path.resolve(
-        __dirname,
-        "./node_modules/leaflet/dist/images/marker-icon-2x.png"
-      ),
-      "leaflet/dist/images/marker-shadow.png?url": path.resolve(
-        __dirname,
-        "./node_modules/leaflet/dist/images/marker-shadow.png"
-      ),
-      leaflet: path.resolve(
-        __dirname,
-        "./node_modules/leaflet/dist/leaflet-src.esm.js"
-      ),
     },
   },
 });

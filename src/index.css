@@ -233,42 +233,6 @@ html[color-scheme="light"] .app-logo-public-default {
   filter: brightness(0);
 }
 
-.leaflet-theme-dark {
-  position: relative;
-}
-
-/* Real Carto Dark Matter tiles — do not invert OSM. */
-.spark-map-dot {
-  background: transparent !important;
-  border: none !important;
-}
-.spark-map-dot-core {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 7px;
-  border: 2px solid #0a0d09;
-}
-.spark-map-cluster {
-  background: transparent !important;
-  border: none !important;
-}
-.spark-map-cluster-core {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9999px;
-  background: #f2f3ee;
-  color: #0A0B0D;
-  border: 2px solid #0a0d09;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
 @keyframes border-flow {
   0% {
     background-position: 0% 50%;
@@ -2603,10 +2567,9 @@ body { background: var(--spark-bg); }
     box-shadow: none !important;
   }
 
-  /* Hide the map preview — leaflet tiles don't print clean,
-     and the address is already on the page. */
-  .leaflet-container,
-  .leaflet-container * {
+  /* Hide the map preview when printing — the address is already on the page. */
+  .spark-map-print-hide,
+  .spark-map-print-hide * {
     display: none !important;
   }
 

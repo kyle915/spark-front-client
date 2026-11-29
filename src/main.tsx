@@ -4,7 +4,7 @@ import "./index.css";
 import "./motion/opsMotion.css";
 import { checkinRedirectTarget, isPublicFieldPath } from "@/utils/publicHosts";
 
-// leaflet.css / Chart.js stay out of this file — see the previous
+// Maps SDK / Chart.js stay out of this file — see the previous
 // comments. The split below is the one that keeps aisle/LTE check-in
 // and recap share from downloading Google GSI + the admin shell.
 

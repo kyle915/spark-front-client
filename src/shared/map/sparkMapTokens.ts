@@ -1,4 +1,4 @@
-/** Account Map / Leaflet pin colors — visited / scheduled / needs visit. */
+/** Shared map pin colors — visited / scheduled / needs visit. */
 export const STATUS_COLOR = {
   recent: "#f2f3ee",
   scheduled: "#5fb8ef",
@@ -7,7 +7,7 @@ export const STATUS_COLOR = {
 
 export type StatusColorKey = keyof typeof STATUS_COLOR;
 
-/** Carto Dark Matter — copied from leaflet-providers, URL string only. */
+/** Carto Dark Matter tile metadata URL string. */
 export const CARTO_DARK_TILE = {
   url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
   attribution:

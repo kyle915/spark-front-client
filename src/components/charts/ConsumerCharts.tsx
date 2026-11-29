@@ -1,9 +1,11 @@
-import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Bar, Line } from "react-chartjs-2";
 import "@/lib/sparkChartRegister";
 import ChartBlock from "@/components/charts/ChartBlock";
+import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
+import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import AskAboutChart from "@/components/explain/AskAboutChart";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -35,7 +37,7 @@ import {
   type ReportChartMetric,
 } from "@/components/pages/reports/programReportHelpers";
 import type { ChartKind } from "@/lib/dashboardExplain";
-import type { ChartDataset, ChartOptions, Plugin, TooltipItem } from "chart.js";
+import type { Chart as ChartJS, ChartDataset, ChartOptions, Plugin, TooltipItem } from "chart.js";
 import {
   barSeries,
   chartInk,
@@ -134,7 +136,37 @@ const WeeklyPlot: React.FC<{
 }) => {
   const appearance = useAppearance();
   const [focusTypical, setFocusTypical] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const lastHoveredIndexRef = useRef<number | null>(null);
+  const canvasCleanupRef = useRef<(() => void) | null>(null);
   const axisCopy = metricAxisTitle("week", metric);
+
+  const setHoveredIndexSafe = useCallback((next: number | null) => {
+    if (lastHoveredIndexRef.current === next) return;
+    lastHoveredIndexRef.current = next;
+    setHoveredIndex(next);
+  }, []);
+
+  const resetHover = useCallback(() => {
+    setHoveredIndexSafe(null);
+  }, [setHoveredIndexSafe]);
+
+  const attachChartRef = useCallback(
+    (instance: ChartJS<"line", Array<number | null>, string> | null | undefined) => {
+      canvasCleanupRef.current?.();
+      canvasCleanupRef.current = null;
+      const canvas = instance?.canvas;
+      if (!canvas) return;
+      const onLeave = () => resetHover();
+      canvas.addEventListener("mouseleave", onLeave);
+      canvasCleanupRef.current = () => {
+        canvas.removeEventListener("mouseleave", onLeave);
+      };
+    },
+    [resetHover],
+  );
+
+  useEffect(() => () => canvasCleanupRef.current?.(), []);
 
   const trend = useMemo(
     () => transformWeeklyByMetric(breakdown?.byWeek ?? [], metric),
@@ -159,7 +191,21 @@ const WeeklyPlot: React.FC<{
     [trend.values, trend.labels, metric, alignedPrior],
   );
 
+  useEffect(() => {
+    resetHover();
+  }, [
+    tenantId,
+    startDate,
+    endDate,
+    metric,
+    focusTypical,
+    alignedPrior,
+    trend.values.length,
+    resetHover,
+  ]);
+
   const datasets = useMemo<ChartDataset<"line", Array<number | null>>[]>(() => {
+    void appearance;
     if (!focusTypical || !spikeMeta) {
       const main = lineSeries({
         label: alignedPrior ? "Selected window" : axisCopy.measure,
@@ -225,6 +271,7 @@ const WeeklyPlot: React.FC<{
   ]);
 
   const cappedPeakPlugin = useMemo<Plugin<"line"> | null>(() => {
+    void appearance;
     if (!focusTypical || !spikeMeta) return null;
     const rawValues = trend.values;
     const capVal = spikeMeta.axisMax;
@@ -276,13 +323,28 @@ const WeeklyPlot: React.FC<{
   }, [focusTypical, spikeMeta, trend.values, appearance]);
 
   const lineOptions = useMemo(() => {
+    void appearance;
     const base = chartOptions<"line">({ legend: Boolean(alignedPrior && !focusTypical) });
-    if (!focusTypical || !spikeMeta) return base;
+    const onHover: ChartOptions<"line">["onHover"] = (event, elements) => {
+      if (event.type === "mouseout" || elements.length === 0) {
+        setHoveredIndexSafe(null);
+        return;
+      }
+      const idx = elements[0]?.index;
+      setHoveredIndexSafe(typeof idx === "number" ? idx : null);
+    };
+    if (!focusTypical || !spikeMeta) {
+      return {
+        ...base,
+        onHover,
+      } as ChartOptions<"line">;
+    }
     const tooltip = base.plugins?.tooltip;
     const baseYTicks =
       base.scales?.y && "ticks" in base.scales.y ? base.scales.y.ticks : {};
     return {
       ...base,
+      onHover,
       layout: {
         ...base.layout,
         padding: {
@@ -323,7 +385,46 @@ const WeeklyPlot: React.FC<{
         },
       },
     } as ChartOptions<"line">;
-  }, [focusTypical, spikeMeta, trend.values, alignedPrior, appearance]);
+  }, [focusTypical, spikeMeta, trend.values, alignedPrior, appearance, setHoveredIndexSafe]);
+
+  const restingContextLabel = useMemo(() => {
+    if (metric === "avg") return "Period avg";
+    if (trend.values.length === 1) return trend.labels[0] || "1 week";
+    return `${trend.values.length}-week total`;
+  }, [metric, trend.values.length, trend.labels]);
+
+  const readout = useMemo(
+    () =>
+      computeWeeklyScrubReadout({
+        labels: trend.labels,
+        values: trend.values,
+        rows: breakdown?.byWeek ?? null,
+        metric,
+        hoveredIndex,
+        alignedPrior,
+        priorRows: priorBreakdown?.byWeek ?? null,
+        priorShortLabel,
+        restingContextLabel,
+      }),
+    [
+      trend.labels,
+      trend.values,
+      breakdown?.byWeek,
+      metric,
+      hoveredIndex,
+      alignedPrior,
+      priorBreakdown?.byWeek,
+      priorShortLabel,
+      restingContextLabel,
+    ],
+  );
+
+  const handleModeChange = useCallback(
+    (mode: "chart" | "table") => {
+      if (mode === "table") resetHover();
+    },
+    [resetHover],
+  );
 
   if (!breakdown) {
     return <Nothing title={axisCopy.title}>This chart could not load.</Nothing>;
@@ -347,6 +448,9 @@ const WeeklyPlot: React.FC<{
         valueHeader={axisCopy.measure}
         secondaryHeader={alignedPrior ? `Prior (${priorShortLabel})` : undefined}
         tableRows={tableRows}
+        headline={<ChartHeadlineMetric readout={readout} />}
+        onModeChange={handleModeChange}
+        onPlotMouseLeave={resetHover}
         headerAction={
           spikeMeta ? (
             <div className="pill-group" role="group" aria-label="Y-axis scale">
@@ -370,6 +474,7 @@ const WeeklyPlot: React.FC<{
         }
       >
         <Line
+          ref={attachChartRef}
           key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${focusTypical ? "typical" : "full"}`}
           aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
           data={{
@@ -520,6 +625,7 @@ const RankedSplitChart: React.FC<{
   const { bars, aside } = split;
   const appearance = useAppearance();
   const options = useMemo(() => {
+    void appearance;
     const base = chartOptions<"bar">({ horizontal: true });
     const tooltip = base.plugins?.tooltip;
     return {
