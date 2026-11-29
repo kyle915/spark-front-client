@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import {
+  readClientDashboardTabFromHash,
+  resolveClientDashboardLegacyHash,
+} from "./clientDashboardNav";
+
+describe("clientDashboardNav (R7 tab consolidation & legacy hash redirects)", () => {
+  it("redirects legacy #approvals and #map hashes to dedicated routes", () => {
+    expect(resolveClientDashboardLegacyHash("#approvals")).toBe("/my-approvals");
+    expect(resolveClientDashboardLegacyHash("APPROVALS")).toBe("/my-approvals");
+    expect(resolveClientDashboardLegacyHash("#map")).toBe("/account-map");
+    expect(resolveClientDashboardLegacyHash("#performance")).toBeNull();
+    expect(resolveClientDashboardLegacyHash("")).toBeNull();
+  });
+
+  it("resolves active tab between overview and performance", () => {
+    expect(readClientDashboardTabFromHash("")).toBe("overview");
+    expect(readClientDashboardTabFromHash("#overview")).toBe("overview");
+    expect(readClientDashboardTabFromHash("#performance")).toBe("performance");
+    expect(readClientDashboardTabFromHash("#PERFORMANCE")).toBe("performance");
+    expect(readClientDashboardTabFromHash("#unknown")).toBe("overview");
+  });
+});

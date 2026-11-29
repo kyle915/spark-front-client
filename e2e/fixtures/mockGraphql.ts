@@ -6,6 +6,10 @@ export interface MockGraphqlOptions {
   persona?: MockPersona;
   /** Initial active tenant UUID. */
   activeTenantUuid?: string;
+  /** Optional initial user preferences (e.g. territoriesByTenant). */
+  initialPrefs?: Record<string, unknown>;
+  /** Optional artificial delay (ms) keyed by GraphQL operation name to test async race guards. */
+  operationDelayMs?: Partial<Record<string, number>>;
 }
 
 const TENANT_A = {
@@ -251,6 +255,49 @@ function buildGraphqlData(
         edges: nodes.map((node, idx) => ({
           cursor: `c${idx}`,
           node,
+        })),
+      },
+    };
+  }
+
+  if (op === "SidebarWorkspaceCapabilitiesQuery") {
+    if (persona === "client-single") {
+      return {
+        myWorkspaceContexts: [
+          {
+            tenantUuid: TENANT_A.uuid,
+            providerUuid: null,
+            workspaceRole: "brand_admin",
+          },
+        ],
+        workspaceOverview: {
+          mode: "managed",
+          planTier: "managed_sow",
+          viewerProviderUuid: null,
+          providers: [
+            {
+              uuid: PROVIDER_IGNITE.uuid,
+              isIgniteManaged: true,
+            },
+          ],
+        },
+      };
+    }
+    return {
+      myWorkspaceContexts: [
+        {
+          tenantUuid: TENANT_A.uuid,
+          providerUuid: null,
+          workspaceRole: "brand_admin",
+        },
+      ],
+      workspaceOverview: {
+        mode: WORKSPACE_OVERVIEW.mode,
+        planTier: WORKSPACE_OVERVIEW.planTier,
+        viewerProviderUuid: WORKSPACE_OVERVIEW.viewerProviderUuid,
+        providers: WORKSPACE_OVERVIEW.providers.map((p) => ({
+          uuid: p.uuid,
+          isIgniteManaged: p.isIgniteManaged,
         })),
       },
     };
@@ -1752,6 +1799,352 @@ function buildGraphqlData(
     };
   }
 
+  if (
+    op === "ProgramPacingBarQuery" ||
+    queryText.includes("programPacing(")
+  ) {
+    const states = Array.isArray(variables.states)
+      ? (variables.states as string[])
+      : [];
+    const chains = Array.isArray(variables.chains)
+      ? (variables.chains as string[])
+      : [];
+    const scoped = states.length > 0 || chains.length > 0;
+    const completed = scoped ? 24 : 74;
+    const scheduled = scoped ? 6 : 18;
+    const target = 100;
+    const remaining = Math.max(0, target - completed - scheduled);
+    return {
+      programPacing: {
+        completed,
+        scheduled,
+        target,
+        remaining,
+        pacePct: Number(((completed / target) * 100).toFixed(1)),
+        planName: "Q4 Retail Wave",
+        startDate: "2026-10-01",
+        endDate: "2026-12-31",
+      },
+      activationPlans: [
+        {
+          id: "QWN0aXZhdGlvblBsYW46MQ==",
+          uuid: "plan-q4-1",
+          name: "Q4 Retail Wave",
+          startDate: "2026-10-01",
+          endDate: "2026-12-31",
+          targetCount: 100,
+          requestCount: 92,
+        },
+      ],
+    };
+  }
+
+  if (
+    op === "ClientLiveActivationsQuery" ||
+    queryText.includes("clientLiveActivations(")
+  ) {
+    const statesFilter = Array.isArray(variables.states)
+      ? (variables.states as string[]).map((s) => s.toUpperCase())
+      : [];
+    const chainsFilter = Array.isArray(variables.chains)
+      ? (variables.chains as string[]).map((c) => c.toLowerCase())
+      : [];
+    const allLive = [
+      {
+        eventUuid: "live-ev-1",
+        store: "Whole Foods #104",
+        retailerName: "Whole Foods",
+        city: "Austin",
+        state: "TX",
+        startLocal: "2026-11-29T11:00:00",
+        endLocal: "2026-11-29T15:00:00",
+        clockInLocal: "2026-11-29T10:58:00",
+        status: "on_floor",
+      },
+      {
+        eventUuid: "live-ev-2",
+        store: "Publix #412",
+        retailerName: "Publix",
+        city: "Miami",
+        state: "FL",
+        startLocal: "2026-11-29T14:00:00",
+        endLocal: "2026-11-29T18:00:00",
+        clockInLocal: null,
+        status: "starting_soon",
+      },
+    ];
+    const activations = allLive.filter((a) => {
+      if (statesFilter.length > 0 && !statesFilter.includes(a.state)) {
+        return false;
+      }
+      if (
+        chainsFilter.length > 0 &&
+        !chainsFilter.some((c) => a.store.toLowerCase().includes(c))
+      ) {
+        return false;
+      }
+      return true;
+    });
+    const onFloorCount = activations.filter(
+      (a) => a.status === "on_floor",
+    ).length;
+    const startingSoonCount = activations.filter(
+      (a) => a.status === "starting_soon",
+    ).length;
+    const wrappedCount = activations.filter(
+      (a) => a.status === "wrapped",
+    ).length;
+    return {
+      clientLiveActivations: {
+        date: "2026-11-29",
+        totalToday: activations.length,
+        onFloorCount,
+        startingSoonCount,
+        wrappedCount,
+        states: Array.from(new Set(activations.map((a) => a.state))),
+        activations,
+        photos: [],
+      },
+    };
+  }
+
+  if (
+    op === "ClientLiveEventCoordsQuery" ||
+    /\bevents\s*\(/.test(queryText)
+  ) {
+    return {
+      events: {
+        edges: [
+          { node: { uuid: "live-ev-1", coordinates: [30.2701, -97.7541] } },
+          { node: { uuid: "live-ev-2", coordinates: [25.7617, -80.1918] } },
+        ],
+      },
+    };
+  }
+
+  if (
+    op === "TenantRequestsRollupQuery" ||
+    queryText.includes("tenantRequestsRollup(")
+  ) {
+    const statesFilter = Array.isArray(variables.states)
+      ? (variables.states as string[]).map((s) => s.toUpperCase())
+      : [];
+    const scoped = statesFilter.length > 0;
+    const today = new Date();
+    const d1 = new Date(today);
+    d1.setDate(today.getDate() + 1);
+    const d2 = new Date(today);
+    d2.setDate(today.getDate() + 3);
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return {
+      tenantRequestsRollup: {
+        totalCount: scoped ? 2 : 6,
+        byDay: [
+          { date: fmt(d1), count: scoped ? 1 : 4 },
+          { date: fmt(d2), count: scoped ? 1 : 2 },
+        ],
+        byRequestType: [{ name: "Retail Sampling", count: scoped ? 2 : 6 }],
+        topRetailers: scoped
+          ? [{ name: "Whole Foods #104", count: 2 }]
+          : [
+              { name: "Whole Foods #104", count: 4 },
+              { name: "Sprouts #218", count: 2 },
+            ],
+      },
+    };
+  }
+
+  if (
+    op === "ReportsFieldPhotosQuery" ||
+    queryText.includes("customRecaps(")
+  ) {
+    return {
+      customRecaps: {
+        edges: [],
+      },
+    };
+  }
+
+  if (
+    op === "AccountMapQuery" ||
+    queryText.includes("accountMapPins(")
+  ) {
+    const pins = [
+      {
+        id: "UmVxdWVzdDox",
+        name: "Whole Foods #104",
+        address: "525 N Lamar Blvd, Austin, TX 78703",
+        lat: 30.2701,
+        lng: -97.7541,
+        statusSlug: "done",
+        date: "2026-11-12",
+        retailerName: "Whole Foods #104",
+        locationName: "Austin",
+        stateCode: "TX",
+        coverageClass: "repeat",
+        visitCount: 3,
+        planned: false,
+        storeKey: "store-tx-104",
+        locationSource: "event",
+        lastVisitDate: "2026-11-12",
+      },
+      {
+        id: "UmVxdWVzdDoy",
+        name: "Publix #412",
+        address: "1776 Biscayne Blvd, Miami, FL 33132",
+        lat: 25.7928,
+        lng: -80.1893,
+        statusSlug: "approved",
+        date: "2026-11-18",
+        retailerName: "Publix #412",
+        locationName: "Miami",
+        stateCode: "FL",
+        coverageClass: "never_visited",
+        visitCount: 0,
+        planned: false,
+        storeKey: "store-fl-412",
+        locationSource: "request",
+        lastVisitDate: null,
+      },
+      {
+        id: "UmVxdWVzdDoz",
+        name: "Sprouts #218",
+        address: "3555 E 1st Ave, Denver, CO 80206",
+        lat: 39.7185,
+        lng: -104.9465,
+        statusSlug: "done",
+        date: "2026-11-05",
+        retailerName: "Sprouts #218",
+        locationName: "Denver",
+        stateCode: "CO",
+        coverageClass: "sampled",
+        visitCount: 1,
+        planned: false,
+        storeKey: "store-co-218",
+        locationSource: "event",
+        lastVisitDate: "2026-11-05",
+      },
+      {
+        id: "UmVxdWVzdDo0",
+        name: "H-E-B Mueller",
+        address: "1801 E 51st St, Austin, TX 78723",
+        lat: 30.3016,
+        lng: -97.6994,
+        statusSlug: "pending",
+        date: "2026-11-22",
+        retailerName: "H-E-B Mueller",
+        locationName: "Austin",
+        stateCode: "TX",
+        coverageClass: "never_visited",
+        visitCount: 0,
+        planned: false,
+        storeKey: "store-tx-heb",
+        locationSource: "request",
+        lastVisitDate: null,
+      },
+      {
+        id: "UmVxdWVzdDo1",
+        name: "Whole Foods OOS FL",
+        address: "900 Brickell Ave, Miami, FL 33131",
+        lat: 25.7642,
+        lng: -80.1912,
+        statusSlug: "done",
+        date: "2026-11-20",
+        retailerName: "Whole Foods OOS FL",
+        locationName: "Miami",
+        stateCode: "FL",
+        coverageClass: "sampled",
+        visitCount: 1,
+        planned: false,
+        storeKey: "store-fl-oos",
+        locationSource: "event",
+        lastVisitDate: "2026-11-20",
+      },
+    ];
+    return {
+      accountMapPinTotal: pins.length,
+      accountMapPins: pins,
+      accountMapCoverage: {
+        rosterTotal: pins.length,
+        sampled: 2,
+        repeat: 1,
+        neverVisited: 2,
+        planned: 0,
+      },
+    };
+  }
+
+  if (
+    op === "AccountListQuery" ||
+    queryText.includes("accountListEntries(")
+  ) {
+    return {
+      accountListEntries: [
+        {
+          uuid: "list-fl-onlist",
+          name: "Whole Foods OnList FL",
+          address: "500 Pine St",
+          city: "Orlando",
+          state: "FL",
+          zip: "32801",
+          chain: "Whole Foods",
+          lat: 28.541,
+          lng: -81.371,
+          positionStatus: "ok",
+        },
+      ],
+    };
+  }
+
+  if (
+    op === "AccountMapStoreSignalsQuery" ||
+    queryText.includes("accountMapStoreSignals(")
+  ) {
+    return {
+      accountMapStoreSignals: [
+        {
+          recapUuid: "recap-sig-oos",
+          storeKey: "store-fl-oos",
+          storeName: "Whole Foods OOS FL",
+          address: "900 Brickell Ave, Miami, FL 33131",
+          city: "Miami",
+          stateCode: "FL",
+          eventDate: "2026-11-20",
+          stockoutRisk: "Out of stock on Citrus Spark 12oz",
+          reorderOpportunity: "Buyer requested 8-case reorder",
+          managerContact: "Alex Rivera",
+          managerNote: "Deliveries Tue/Thu",
+          competitorBrand: "",
+          competitorPromo: "",
+          rmmEmail: "",
+          distributorName: "UNFI",
+        },
+      ],
+    };
+  }
+
+  if (
+    op === "TenantSampleNextQuery" ||
+    queryText.includes("tenantSampleNext(")
+  ) {
+    return { tenantSampleNext: null };
+  }
+
+  if (
+    op === "RepairAccountMapPinsMutation" ||
+    queryText.includes("repairAccountMapPins(")
+  ) {
+    return {
+      repairAccountMapPins: {
+        repaired: 0,
+        notFound: 0,
+        remaining: 0,
+        lookupAvailable: false,
+      },
+    };
+  }
+
   if (queryText.includes("attention") || queryText.includes("Attention")) {
     return {
       homeAttention: null,
@@ -1821,7 +2214,7 @@ export async function installMockGraphql(
   const persona = options.persona ?? "admin-multi";
   const state: MockGraphqlState = {
     activeTenantUuid: options.activeTenantUuid ?? TENANT_A.uuid,
-    prefs: {},
+    prefs: options.initialPrefs ? { ...options.initialPrefs } : {},
     brandKit: {
       tenantId: TENANT_A.id,
       tenantName: TENANT_A.name,
@@ -1933,6 +2326,10 @@ export async function installMockGraphql(
       state,
       payload.variables ?? {},
     );
+    const delayMs = options.operationDelayMs?.[operationName] ?? 0;
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
     await route.fulfill({
       status: 200,
       contentType: "application/json",

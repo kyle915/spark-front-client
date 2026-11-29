@@ -6,6 +6,10 @@ import WhatChangedLine from "@/components/explain/WhatChangedLine";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import useSparkRole from "@/hooks/useSparkRole";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { ofAsked } from "@/lib/consumerBreakdown";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { KpiDeltaBadge, type KpiDirection } from "@/motion/StudioKpiCard";
@@ -54,6 +58,9 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
   } = windowInfo;
 
   const { isClient } = useSparkRole();
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+
   const filters: DashboardFilters = useMemo(
     () => ({
       distributorIds: [],
@@ -62,8 +69,9 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
       startDate,
       endDate,
       ...(isClient ? { clientView: true } : {}),
+      ...territoryArgs,
     }),
-    [startDate, endDate, isClient],
+    [startDate, endDate, isClient, territoryArgs],
   );
   const { dashboard } = useEventDashboardData(tenantId, filters, 0);
   const m = dashboard.metrics;
@@ -76,15 +84,16 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
       startDate: priorStart,
       endDate: priorEnd,
       ...(isClient ? { clientView: true } : {}),
+      ...territoryArgs,
     }),
-    [priorStart, priorEnd, isClient],
+    [priorStart, priorEnd, isClient, territoryArgs],
   );
   const prior = useEventDashboardData(tenantId, priorFilters, 0).dashboard
     .metrics;
 
   const convData = useLazyLoadQuery<TenantConversionKpisQueryType>(
     TenantConversionKpisQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   const convKpis = convData.tenantConversionKpis;
@@ -102,6 +111,7 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
       startDate: endDate,
       endDate: windowInfo.upcomingEndDate,
       dateField: "date",
+      ...territoryArgs,
     },
     { fetchPolicy: "store-or-network" },
   ).tenantRequestsRollup;

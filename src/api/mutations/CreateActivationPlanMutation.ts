@@ -15,6 +15,7 @@ export const CreateActivationPlanMutation = graphql`
         endDate
         markets
         requestCount
+        targetCount
         pipeline {
           planned
           approved

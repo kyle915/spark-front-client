@@ -219,10 +219,13 @@ const PlanRequestsRoster: React.FC<{
       fetchKey: `plan-reqs|${planId}|${refreshKey}`,
     },
   );
-  const rows =
-    data.requests?.edges
-      ?.map((e) => e?.node)
-      .filter((n): n is NonNullable<typeof n> => Boolean(n)) ?? [];
+  const rows = useMemo(
+    () =>
+      data.requests?.edges
+        ?.map((e) => e?.node)
+        .filter((n): n is NonNullable<typeof n> => Boolean(n)) ?? [],
+    [data.requests?.edges],
+  );
 
   const statusSig = rows
     .map((r) => `${r.id}:${(r.status?.slug ?? "").toLowerCase()}`)
@@ -624,6 +627,9 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
   const [brief, setBrief] = useState(plan?.conceptBrief ?? "");
   const [startDate, setStartDate] = useState(plan?.startDate ?? "");
   const [endDate, setEndDate] = useState(plan?.endDate ?? "");
+  const [targetCount, setTargetCount] = useState(
+    plan?.targetCount != null ? String(plan.targetCount) : "",
+  );
   const [markets, setMarkets] = useState((plan?.markets ?? []).join(", "));
   const [ownerId, setOwnerId] = useState(plan?.ownerId ?? "");
   const [showAttach, setShowAttach] = useState(false);
@@ -667,6 +673,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
     setBrief(plan.conceptBrief);
     setStartDate(plan.startDate ?? "");
     setEndDate(plan.endDate ?? "");
+    setTargetCount(plan.targetCount != null ? String(plan.targetCount) : "");
     setMarkets(plan.markets.join(", "));
     setOwnerId(plan.ownerId ?? "");
     setEditStep(1);
@@ -677,6 +684,12 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
     e.preventDefault();
     const nextOwner = ownerId.trim();
     const prevOwner = plan.ownerId ?? "";
+    const rawTarget = targetCount.trim();
+    const parsedTarget = rawTarget ? Number(rawTarget) : null;
+    const safeTarget =
+      parsedTarget !== null && Number.isFinite(parsedTarget) && parsedTarget > 0
+        ? Math.round(parsedTarget)
+        : null;
     commitUpdate({
       variables: {
         input: {
@@ -685,6 +698,8 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
           conceptBrief: brief,
           startDate: startDate || null,
           endDate: endDate || null,
+          targetCount: safeTarget,
+          clearTargetCount: safeTarget === null && plan.targetCount != null,
           markets: markets
             .split(",")
             .map((m) => m.trim())
@@ -866,6 +881,20 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                   value={markets}
                   onChange={(e) => setMarkets(e.target.value)}
                 />
+                <label className="text-sm space-y-1.5 block">
+                  <span style={{ color: "var(--plan-muted)" }}>
+                    Target demos (optional)
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    className="plans-input"
+                    placeholder="e.g. 100"
+                    value={targetCount}
+                    onChange={(e) => setTargetCount(e.target.value)}
+                  />
+                </label>
                 <label className="text-sm space-y-1.5 block">
                   <span style={{ color: "var(--plan-muted)" }}>Owner</span>
                   {tenantId ? (

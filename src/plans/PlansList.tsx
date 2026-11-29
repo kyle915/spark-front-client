@@ -81,6 +81,7 @@ const CreatePlanSheet: React.FC<{
   const [brief, setBrief] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [targetCount, setTargetCount] = useState("");
   const [markets, setMarkets] = useState("");
 
   useEffect(() => {
@@ -97,12 +98,18 @@ const CreatePlanSheet: React.FC<{
     setBrief("");
     setStartDate("");
     setEndDate("");
+    setTargetCount("");
     setMarkets("");
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenantId || !name.trim()) return;
+    const parsedTarget = targetCount.trim() ? Number(targetCount.trim()) : null;
+    const safeTarget =
+      parsedTarget !== null && Number.isFinite(parsedTarget) && parsedTarget > 0
+        ? Math.round(parsedTarget)
+        : null;
     commit({
       variables: {
         input: {
@@ -111,6 +118,7 @@ const CreatePlanSheet: React.FC<{
           conceptBrief: brief.trim() || null,
           startDate: startDate || null,
           endDate: endDate || null,
+          targetCount: safeTarget,
           markets: markets
             .split(",")
             .map((m) => m.trim())
@@ -190,6 +198,20 @@ const CreatePlanSheet: React.FC<{
             value={markets}
             onChange={(e) => setMarkets(e.target.value)}
           />
+          <label className="text-sm space-y-1.5 block">
+            <span style={{ color: "var(--plan-muted)" }}>
+              Target demos (optional)
+            </span>
+            <input
+              type="number"
+              min={1}
+              step={1}
+              className="plans-input"
+              placeholder="e.g. 100"
+              value={targetCount}
+              onChange={(e) => setTargetCount(e.target.value)}
+            />
+          </label>
           <textarea
             className="plans-input min-h-[72px]"
             placeholder="Concept brief"
@@ -299,7 +321,10 @@ const PortfolioInner: React.FC<{
       fetchKey: `${tenantId ?? ""}|${refreshKey}`,
     },
   );
-  const plans = data.activationPlans ?? [];
+  const plans = useMemo(
+    () => data.activationPlans ?? [],
+    [data.activationPlans],
+  );
 
   const [search, setSearch] = useState("");
   const [windowFilter, setWindowFilter] = useState<WindowFilter>("all");

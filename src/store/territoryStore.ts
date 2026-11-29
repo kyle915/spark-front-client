@@ -276,9 +276,6 @@ export const useTerritoryStore = create<TerritoryStoreState>((set, get) => ({
           rawPrefs?.territoriesByTenant?.[tenantKey] ??
           rawPrefs?.territory ??
           null;
-        set((state) => ({
-          hydratedKeys: { ...state.hydratedKeys, [contextKey]: true },
-        }));
         // Preserve local optimistic edits made while fetch was in flight.
         if (get().dirtyKeys[contextKey]) return;
         if (!serverRaw) return;
@@ -293,6 +290,11 @@ export const useTerritoryStore = create<TerritoryStoreState>((set, get) => ({
       } catch {
         // Fail silently when offline or in unit/E2E mocks without MyPreferences.
       } finally {
+        set((state) => ({
+          hydratedKeys: state.hydratedKeys[contextKey]
+            ? state.hydratedKeys
+            : { ...state.hydratedKeys, [contextKey]: true },
+        }));
         inFlightHydrations.delete(contextKey);
       }
     })();
@@ -312,6 +314,28 @@ export const useTerritoryStore = create<TerritoryStoreState>((set, get) => ({
   },
 }));
 
+export function selectTerritoryHydrationReady(
+  hydratedKeys: Record<string, boolean>,
+  token: string | null | undefined,
+  userId: string | null | undefined,
+  tenantKey: string,
+): boolean {
+  if (!token) return true;
+  const contextKey = buildTerritoryStorageKey(userId, tenantKey);
+  return Boolean(hydratedKeys[contextKey]);
+}
+
+export function useTerritoryHydrationReady(): boolean {
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const token = useAuthStore((s) => s.token);
+  const tenantUuid = useAuthStore((s) => s.tenantUuid);
+  const tenantId = useAuthStore((s) => s.tenantId);
+  const tenantKey = resolveTenantTerritoryKey(tenantUuid, tenantId);
+  const contextKey = buildTerritoryStorageKey(userId, tenantKey);
+  const hydrated = useTerritoryStore((s) => Boolean(s.hydratedKeys[contextKey]));
+  return !token || hydrated;
+}
+
 export function useTerritory() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const token = useAuthStore((s) => s.token);
@@ -323,6 +347,7 @@ export function useTerritory() {
 
   const activeContextKey = useTerritoryStore((s) => s.activeContextKey);
   const storedTerritory = useTerritoryStore((s) => s.territory);
+  const hydrated = useTerritoryStore((s) => Boolean(s.hydratedKeys[contextKey]));
   const syncContext = useTerritoryStore((s) => s.syncContext);
   const hydrateFromServer = useTerritoryStore((s) => s.hydrateFromServer);
   const setTerritory = useTerritoryStore((s) => s.setTerritory);
@@ -343,11 +368,13 @@ export function useTerritory() {
 
   const hasSaved = territory.states.length > 0 || territory.chains.length > 0;
   const summaryLabel = formatTerritorySummary(territory.states, territory.chains);
+  const territoryHydrated = !token || hydrated;
 
   return {
     territory,
     hasSaved,
     summaryLabel,
+    territoryHydrated,
     setTerritory,
     setMode,
     clearTerritory,

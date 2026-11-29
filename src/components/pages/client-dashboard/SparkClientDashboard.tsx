@@ -13,6 +13,13 @@
 
 import ClientProgramSnapshot from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
+import HappeningTodayBanner from "./HappeningTodayBanner";
+import ProgramPacingBar from "./ProgramPacingBar";
+import {
+  readClientDashboardTabFromHash,
+  resolveClientDashboardLegacyHash,
+  type ClientDashboardTabKey,
+} from "./clientDashboardNav";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
   lazy,
@@ -43,7 +50,13 @@ import type { RankedRetailer } from "@/components/pages/client-dashboard/topReta
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+} from "@/store/territoryStore";
 import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
 import { isTorchTenant } from "@/field/torch";
 import { useDashboardProgram } from "@/field/useDashboardProgram";
@@ -57,8 +70,6 @@ import { ConsumersPerWeekTrend } from "@/components/charts/ConsumerCharts";
 
 const loadInsightsModule = () =>
   import("@/components/pages/insights/SparkInsights");
-const loadAccountMapModule = () =>
-  import("@/components/pages/map/SparkAccountMap");
 const loadClientApprovalsModule = () =>
   import("@/components/pages/approvals/SparkClientApprovals");
 
@@ -68,30 +79,16 @@ const InsightsBody = lazy(() =>
   })),
 );
 
-const AccountMapBody = lazy(() =>
-  loadAccountMapModule().then((m) => ({
-    default: m.AccountMapBody,
-  })),
-);
-
 const ClientApprovalsBody = lazy(() =>
   loadClientApprovalsModule().then((m) => ({
     default: m.ClientApprovalsBody,
   })),
 );
 
-type TabKey = "overview" | "performance" | "approvals" | "map";
+type TabKey = ClientDashboardTabKey;
 type AheadHorizon = 7 | 30 | 90;
 
-// Read the active tab from the URL hash so deep-links (e.g.
-// /client-dashboard#approvals) land on the right tab and the back
-// button works between tabs. Defaults to overview for empty/unknown.
-const readTabFromHash = (): TabKey => {
-  if (typeof window === "undefined") return "overview";
-  const h = (window.location.hash || "").replace(/^#/, "").toLowerCase();
-  if (h === "approvals" || h === "map" || h === "performance") return h;
-  return "overview";
-};
+const readTabFromHash = (): TabKey => readClientDashboardTabFromHash();
 
 type DayBucket = {
   key: string; // YYYY-MM-DD
@@ -136,6 +133,8 @@ const WeekAheadPanel: React.FC<{
   torch: boolean;
 }> = ({ tenantId, horizonDays, onHorizonDays, dateWindow }) => {
   const navigate = useNavigate();
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const rollupData = useLazyLoadQuery<TenantRequestsRollupQueryType>(
     TenantRequestsRollupQuery,
     {
@@ -143,10 +142,11 @@ const WeekAheadPanel: React.FC<{
       startDate: dateWindow.startDate,
       endDate: dateWindow.endDate,
       dateField: "date",
+      ...territoryArgs,
     },
     {
       fetchPolicy: "store-or-network",
-      fetchKey: `${tenantId ?? ""}|${horizonDays}|${dateWindow.startDate}`,
+      fetchKey: `${tenantId ?? ""}|${horizonDays}|${dateWindow.startDate}|${scope.states.join(",")}|${scope.chains.join(",")}`,
     },
   );
   const rollup = rollupData.tenantRequestsRollup;
@@ -281,6 +281,7 @@ const WeekAheadPanel: React.FC<{
                       startDate: isoDay(today),
                       endDate: isoDay(end),
                       dateField: "date",
+                      ...territoryArgs,
                     },
                   )
                     .toPromise()
@@ -445,12 +446,12 @@ const ClientInner: React.FC = () => {
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const { program, choose } = useDashboardProgram(torch);
   const counts = useSidebarCounts();
+  const scope = useActiveTerritoryScope();
+  const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const { view: brandView, choose: chooseBrandView } = useBrandView();
 
-  // Active tab — Overview / Approvals / Account Map. Persists in the
-  // URL hash so deep-links land on the right view and the browser
-  // back button traverses between tabs without unmounting the
-  // dashboard chrome.
+  // Active tab — Overview / Performance. Persists in the URL hash; legacy
+  // #approvals / #map deep-links redirect cleanly to their dedicated routes.
   const [activeTab, setActiveTab] = useState<TabKey>(readTabFromHash);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const tabListRef = useRef<HTMLDivElement | null>(null);
@@ -478,7 +479,7 @@ const ClientInner: React.FC = () => {
 
   useLayoutEffect(() => {
     measureTabIndicator();
-  }, [measureTabIndicator, counts.approvals, brandView]);
+  }, [measureTabIndicator, brandView]);
 
   useEffect(() => {
     const el = tabListRef.current;
@@ -489,10 +490,24 @@ const ClientInner: React.FC = () => {
   }, [measureTabIndicator]);
 
   useEffect(() => {
-    const onHashChange = () => setActiveTab(readTabFromHash());
+    const legacy = resolveClientDashboardLegacyHash(window.location.hash);
+    if (legacy) {
+      navigate(legacy, { replace: true });
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const legacy = resolveClientDashboardLegacyHash(window.location.hash);
+      if (legacy) {
+        navigate(legacy, { replace: true });
+        return;
+      }
+      setActiveTab(readTabFromHash());
+    };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
+  }, [navigate]);
   const warmHubTab = useCallback(
     (next: TabKey) => {
       if (next === activeTab) return;
@@ -502,31 +517,6 @@ const ClientInner: React.FC = () => {
           void import("@/lib/prefetchHotRelayData")
             .then((m) =>
               m.prefetchRouteDataOnIntent(environment, tenantId, "/reports", {
-                isClient: true,
-              }),
-            )
-            .catch(() => {});
-        }
-      } else if (next === "approvals") {
-        void loadClientApprovalsModule();
-        if (tenantId) {
-          void import("@/lib/prefetchHotRelayData")
-            .then((m) =>
-              m.prefetchRouteDataOnIntent(
-                environment,
-                tenantId,
-                "/my-approvals",
-                { isClient: true },
-              ),
-            )
-            .catch(() => {});
-        }
-      } else if (next === "map") {
-        void loadAccountMapModule();
-        if (tenantId) {
-          void import("@/lib/prefetchHotRelayData")
-            .then((m) =>
-              m.prefetchRouteDataOnIntent(environment, tenantId, "/map", {
                 isClient: true,
               }),
             )
@@ -583,7 +573,16 @@ const ClientInner: React.FC = () => {
         <BrandComparePanel tenantId={tenantId} canManageAccess={false} />
       ) : (<>
 
-      {/* Flush underline hub tabs — Overview / Performance / Approvals / Account map. */}
+      {scope.active ? (
+        <div>
+          <TerritoryScopeBadge
+            scope={scope}
+            onResetToNational={() => setTerritoryMode("national")}
+          />
+        </div>
+      ) : null}
+
+      {/* Flush underline hub tabs — Overview / Performance. */}
       <div
         ref={tabListRef}
         role="tablist"
@@ -604,11 +603,6 @@ const ClientInner: React.FC = () => {
           [
             { key: "overview", label: "Overview" },
             { key: "performance", label: "Performance" },
-            {
-              key: "approvals",
-              label: `Approvals${counts.approvals > 0 ? ` · ${counts.approvals}` : ""}`,
-            },
-            { key: "map", label: "Account map" },
           ] as { key: TabKey; label: string }[]
         ).map((t) => {
           const active = activeTab === t.key;
@@ -633,31 +627,15 @@ const ClientInner: React.FC = () => {
       </div>
 
       {/* Tab content */}
-      {activeTab === "approvals" && (
-        <ErrorBoundary
-          fallback={
-            <div
-              className="spark-card p-8 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Approvals couldn&rsquo;t load — the rest of your dashboard
-              still works.
-            </div>
-          }
-        >
-          <Suspense fallback={<PanelSkeleton label="Loading approvals" />}>
-            <ClientApprovalsBody />
-          </Suspense>
-        </ErrorBoundary>
-      )}
-
-      {activeTab === "map" && (
-        <Suspense fallback={<PanelSkeleton label="Loading account map" />}>
-          <AccountMapBody />
-        </Suspense>
-      )}
-
       {activeTab === "overview" && (<>
+        {tenantId ? (
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <HappeningTodayBanner tenantId={tenantId} />
+            </Suspense>
+          </ErrorBoundary>
+        ) : null}
+
         {/* Wide desktop only (xl+): program snapshot left, weekly summary
             right — at lg the w-64 sidebar leaves too little content width
             for three KPI/photo columns beside a 280px summary. Narrower
@@ -669,6 +647,13 @@ const ClientInner: React.FC = () => {
               <Suspense fallback={<PanelSkeleton label="Loading your program" />}>
                 <ClientProgramSnapshot tenantId={tenantId} />
               </Suspense>
+            ) : null}
+            {tenantId ? (
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <ProgramPacingBar tenantId={tenantId} />
+                </Suspense>
+              </ErrorBoundary>
             ) : null}
           </div>
           {tenantId ? (

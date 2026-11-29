@@ -26,6 +26,9 @@ export type DashboardFilters = {
   endDate: string | null;
   /** Staff in Client view: count approved recaps only, like the brand. */
   clientView?: boolean;
+  /** Optional R10 territory scope filters. */
+  states?: string[];
+  chains?: string[];
 };
 
 type FiltersFormValues = {

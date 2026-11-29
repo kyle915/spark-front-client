@@ -2812,6 +2812,37 @@ body { background: var(--spark-bg); }
   padding-right: 0;
 }
 
+.spark-sidebar-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 9999px;
+  background: var(--spark-lime);
+  color: var(--spark-on-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 120ms ease, opacity 150ms ease;
+}
+.spark-sidebar-cta:hover {
+  opacity: 0.92;
+}
+.spark-sidebar-cta:active {
+  transform: scale(0.98);
+}
+.spark-sidebar.is-collapsed .spark-sidebar-cta {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 9999px;
+  gap: 0;
+}
+
 /* Quieter topbar crumb */
 .spark-crumb {
   display: inline-flex;

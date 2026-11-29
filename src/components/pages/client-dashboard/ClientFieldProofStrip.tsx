@@ -12,6 +12,10 @@ import { LikeBurst } from "@/motion/LikeBurst";
 import { RecapQuickPeekSheet } from "@/recap/RecapQuickPeekSheet";
 import { buildPublicRecapShareUrl } from "@/recap/recapQuickPeek";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { cleanEventName, formatEventDate } from "@/utils/eventLabel";
 import { pickFieldPhoto } from "@/utils/fieldPhoto";
 import { directThumbUrl, thumbSources } from "@/utils/thumb";
@@ -89,6 +93,8 @@ const PROOF_RECAP_METRICS_QUERY = `
 export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
   const { startDate, endDate } = useMemo(() => {
     const end = new Date();
@@ -101,7 +107,13 @@ export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
     ReportsFieldPhotosQuery,
     {
       first: 32,
-      filters: { tenantId, startDate, endDate, approved: true },
+      filters: {
+        tenantId,
+        startDate,
+        endDate,
+        approved: true,
+        ...territoryArgs,
+      },
     },
     { fetchPolicy: "store-or-network" },
   );

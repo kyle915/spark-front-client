@@ -22,6 +22,17 @@ describe("collapsible 64px sidebar rail and hub consolidation", () => {
     expect(sidebar).toContain("Expand sidebar ([)");
   });
 
+  it("pins + Request Demos CTA, adds Brand Kit in Workspace, and gates multi-agency links for standard clients", () => {
+    expect(sidebar).toContain('to="/requests/create"');
+    expect(sidebar).toContain("Request Demos");
+    expect(sidebar).toContain("spark-sidebar-cta");
+    expect(sidebar).toContain("spark-sidebar-label");
+    expect(sidebar).toContain('to: "/brand-kit"');
+    expect(sidebar).toContain("Brand Kit");
+    expect(sidebar).toContain("MULTI_AGENCY_SIDEBAR_PATHS");
+    expect(sidebar).toContain("shouldShowMultiAgencySidebarLinks");
+  });
+
   it("persists collapsed preference and binds the `[` keyboard shortcut outside inputs", () => {
     expect(nav).toContain('export const COLLAPSE_KEY = "spark-sidebar-collapsed"');
     expect(nav).toContain("localStorage.getItem(COLLAPSE_KEY)");

@@ -52,7 +52,10 @@ export type AccountListState = {
 /** A brand's uploaded account list, saved on the server. */
 export function useAccountList(tenantId: string | null): AccountListState {
   const [entries, setEntries] = useState<ListEntry[]>([]);
-  const [status, setStatus] = useState<AccountListState["status"]>("off");
+  const [status, setStatus] = useState<AccountListState["status"]>(() =>
+    tenantId ? "loading" : "off",
+  );
+  const [settledTenantId, setSettledTenantId] = useState<string | null>(null);
   const [placing, setPlacing] = useState<AccountListState["placing"]>(null);
   const [lookupOff, setLookupOff] = useState(false);
   // Bumped when the brand changes or the page goes away: any loop still
@@ -103,9 +106,11 @@ export function useAccountList(tenantId: string | null): AccountListState {
     setLookupOff(false);
     if (!tenantId) {
       setStatus("off");
+      setSettledTenantId(null);
       return;
     }
     setStatus("loading");
+    setSettledTenantId(null);
     void (async () => {
       try {
         await sendBrowserList(tenantId).catch(() => undefined);
@@ -113,11 +118,15 @@ export function useAccountList(tenantId: string | null): AccountListState {
         if (run.current !== mine) return;
         setEntries(rows);
         setStatus("ready");
+        setSettledTenantId(tenantId);
         if (rows.some((e) => e.positionStatus === "pending")) {
           await place(tenantId, mine);
         }
       } catch {
-        if (run.current === mine) setStatus("error");
+        if (run.current === mine) {
+          setStatus("error");
+          setSettledTenantId(tenantId);
+        }
       }
     })();
     return () => {
@@ -134,6 +143,7 @@ export function useAccountList(tenantId: string | null): AccountListState {
       if (run.current !== mine) return summary;
       setEntries(saved);
       setStatus("ready");
+      setSettledTenantId(tenantId);
       if (saved.some((e) => e.positionStatus === "pending")) {
         void place(tenantId, mine);
       }
@@ -142,5 +152,11 @@ export function useAccountList(tenantId: string | null): AccountListState {
     [tenantId, place],
   );
 
-  return { entries, status, placing, lookupOff, upload };
+  const effectiveStatus: AccountListState["status"] = !tenantId
+    ? "off"
+    : settledTenantId === tenantId
+      ? status
+      : "loading";
+
+  return { entries, status: effectiveStatus, placing, lookupOff, upload };
 }

@@ -1,6 +1,15 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { fetchQuery } from "react-relay";
+import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
 import { isActive, pickActivePath } from "./navActive";
+import {
+  MULTI_AGENCY_SIDEBAR_PATHS,
+  shouldShowMultiAgencySidebarLinks,
+  type WorkspaceCapabilitySnapshot,
+} from "./clientSidebarNav";
+import { SidebarWorkspaceCapabilitiesQuery } from "@/api/queries/SidebarWorkspaceCapabilitiesQuery";
+import type { SidebarWorkspaceCapabilitiesQuery as SidebarWorkspaceCapabilitiesQueryType } from "@api/queries/__generated__/SidebarWorkspaceCapabilitiesQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
@@ -57,6 +66,7 @@ import {
   MailCheck,
   Plug,
   BookOpen,
+  Palette,
 } from "lucide-react";
 
 /**
@@ -244,6 +254,12 @@ const SECTIONS: NavSection[] = [
         clientLabel: "Finance Queue",
       },
       {
+        label: "Brand Kit",
+        Icon: Palette,
+        to: "/brand-kit",
+        clientLabel: "Brand Kit",
+      },
+      {
         label: "Plans & Billing",
         Icon: CreditCard,
         to: "/plans-billing",
@@ -330,7 +346,6 @@ void Inbox;
 void Route;
 void LayoutGrid;
 void MailCheck;
-void Plus;
 
 // Icons referenced for future expansion / future Billing page — kept
 // imported so the linter doesn't strip them before we wire those entries.
@@ -438,6 +453,7 @@ const NavRow: React.FC<{
   onStub: (label: string) => void;
   isClient?: boolean;
 }> = ({ item, activePath, onStub, isClient }) => {
+  const { setOpen } = useMobileNav();
   const effectiveTo =
     isClient && item.clientTo ? item.clientTo : item.to;
   const active = Boolean(effectiveTo) && effectiveTo === activePath;
@@ -504,6 +520,7 @@ const NavRow: React.FC<{
       className={cls}
       title={label}
       aria-label={label}
+      onClick={() => setOpen(false)}
       onPointerEnter={warmTarget}
       onMouseEnter={warmTarget}
       onFocus={warmTarget}
@@ -635,11 +652,53 @@ const SidebarNav: React.FC<{
 };
 
 export const SparkSidebar: React.FC = () => {
-  const { user, tenantMeta, tenantSlug } = useAuthStore();
+  const { user, token, tenantId, tenantUuid, tenantMeta, tenantSlug, workspaceRole } =
+    useAuthStore();
   const { pathname } = useLocation();
   const { isClient } = useSparkRole();
+  const workspaceEpoch = useWorkspaceEpoch();
   const { open, setOpen, collapsed, toggleCollapsed } = useMobileNav();
-  // Filter sections + items by role.
+  const [capabilities, setCapabilities] = useState<Pick<
+    WorkspaceCapabilitySnapshot,
+    "contexts" | "workspaceOverview"
+  > | null>(null);
+
+  useEffect(() => {
+    if (!isClient || !token) {
+      setCapabilities(null);
+      return;
+    }
+    let cancelled = false;
+    fetchQuery<SidebarWorkspaceCapabilitiesQueryType>(
+      environment,
+      SidebarWorkspaceCapabilitiesQuery,
+      {},
+      { fetchPolicy: "store-or-network" },
+    )
+      .toPromise()
+      .then((res) => {
+        if (cancelled || !res) return;
+        setCapabilities({
+          contexts: res.myWorkspaceContexts ?? undefined,
+          workspaceOverview: res.workspaceOverview ?? null,
+        });
+      })
+      .catch(() => {
+        /* keep conservative client defaults when offline/unmocked */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isClient, token, tenantId, tenantUuid, workspaceEpoch]);
+
+  const showMultiAgencyLinks = shouldShowMultiAgencySidebarLinks({
+    isClient,
+    workspaceRole,
+    contexts: capabilities?.contexts,
+    workspaceOverview: capabilities?.workspaceOverview,
+  });
+
+  // Filter sections + items by role and tenant workspace capabilities.
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const missingRecapsOn = showsMissingRecaps(
     tenantSlug,
@@ -649,6 +708,11 @@ export const SparkSidebar: React.FC = () => {
     (s) => !s.adminOnly || !isClient,
   ).map((s) => {
     let items = s.items.filter((it) => !it.adminOnly || !isClient);
+    if (!showMultiAgencyLinks) {
+      items = items.filter(
+        (it) => !it.to || !MULTI_AGENCY_SIDEBAR_PATHS.has(it.to),
+      );
+    }
     if (s.title === "Recaps") {
       if (!missingRecapsOn) {
         items = items.filter((it) => it.to !== "/recaps/missing");
@@ -809,6 +873,28 @@ export const SparkSidebar: React.FC = () => {
           </Suspense>
         </ErrorBoundary>
       </div>
+
+      {isClient ? (
+        <div
+          className={
+            collapsed
+              ? "px-2 pt-2.5 pb-1 flex justify-center"
+              : "px-3 pt-2.5 pb-1"
+          }
+        >
+          <Link
+            to="/requests/create"
+            title="Request Demos"
+            aria-label="Request Demos"
+            onClick={() => setOpen(false)}
+            onPointerEnter={() => prefetchRouteChunk("/requests/create")}
+            className="spark-sidebar-cta"
+          >
+            <Plus size={16} strokeWidth={2.2} className="shrink-0" />
+            <span className="spark-sidebar-label truncate">Request Demos</span>
+          </Link>
+        </div>
+      ) : null}
 
       {/* Nav — collapsed by default except Workspace and the section
           containing the active route. Counts on chip badges come from

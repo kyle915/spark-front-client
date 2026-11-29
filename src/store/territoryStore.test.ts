@@ -61,6 +61,7 @@ import {
 import {
   buildTerritoryStorageKey,
   resolveTenantTerritoryKey,
+  selectTerritoryHydrationReady,
   useTerritoryStore,
 } from "@/store/territoryStore";
 import { useAuthStore } from "@/store/authStore";
@@ -327,6 +328,41 @@ describe("R10 territoryStore persistence & isolation", () => {
       ),
     ).toBeNull();
     expect(resolveTenantTerritoryKey("uuid-a", "id-a")).toBe("uuid-a");
+  });
+
+  it("marks territory hydrated in finally even if MyPreferencesQuery fails and gates on token", async () => {
+    const contextKey = buildTerritoryStorageKey("user-1", "tenant-uuid-1");
+    expect(
+      selectTerritoryHydrationReady(
+        useTerritoryStore.getState().hydratedKeys,
+        "jwt-1",
+        "user-1",
+        "tenant-uuid-1",
+      ),
+    ).toBe(false);
+    expect(
+      selectTerritoryHydrationReady({}, null, "user-1", "tenant-uuid-1"),
+    ).toBe(true);
+
+    hoisted.fetchQueryMock.mockReturnValue({
+      toPromise: async () => {
+        throw new Error("Offline");
+      },
+    });
+    useTerritoryStore.getState().syncContext("user-1", "tenant-uuid-1");
+    await useTerritoryStore
+      .getState()
+      .hydrateFromServer("user-1", "tenant-uuid-1");
+
+    expect(useTerritoryStore.getState().hydratedKeys[contextKey]).toBe(true);
+    expect(
+      selectTerritoryHydrationReady(
+        useTerritoryStore.getState().hydratedKeys,
+        "jwt-1",
+        "user-1",
+        "tenant-uuid-1",
+      ),
+    ).toBe(true);
   });
 });
 

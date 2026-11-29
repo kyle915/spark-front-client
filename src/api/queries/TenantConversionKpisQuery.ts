@@ -6,11 +6,15 @@ export const TenantConversionKpisQuery = graphql`
     $tenantId: ID!
     $startDate: String!
     $endDate: String!
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantConversionKpis(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       sold
       engagements

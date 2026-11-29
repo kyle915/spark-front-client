@@ -361,6 +361,8 @@ export type StoreFilters = {
   state: string;
   /** Optional multi-state set from Ask-the-Map AI filter (e.g. ["WI", "MN"]). */
   states?: ReadonlyArray<string>;
+  /** Optional multi-chain filter (e.g. My Territory chains). */
+  chains?: ReadonlyArray<string>;
   /** Chain key (casing and light punctuation folded), a raw banner name, or "all". */
   retailer: string;
   /** Market key from `marketKey` ("tempe|AZ"), or "all". Optional for callers
@@ -395,6 +397,10 @@ export function filterStores(
 ): Store[] {
   const stateSet =
     f.states && f.states.length > 0 ? new Set(f.states.map((x) => x.toUpperCase())) : null;
+  const chainNeedles =
+    f.chains && f.chains.length > 0
+      ? f.chains.map((c) => c.trim().toLowerCase()).filter(Boolean)
+      : null;
   return stores.filter((s) => {
     if (f.coverage === "planned" ? !s.planned : f.coverage !== "all" && s.coverage !== f.coverage) {
       return false;
@@ -403,6 +409,10 @@ export function filterStores(
       if (!stateSet.has(s.state)) return false;
     } else if (f.state !== "all" && s.state !== f.state) {
       return false;
+    }
+    if (chainNeedles && chainNeedles.length > 0) {
+      const hay = s.name.trim().toLowerCase();
+      if (!chainNeedles.some((needle) => hay.includes(needle))) return false;
     }
     if (f.market && f.market !== "all" && marketKey(s) !== f.market) return false;
     if (
@@ -420,6 +430,7 @@ export const hasFilters = (f: StoreFilters): boolean =>
   f.coverage !== "all" ||
   f.state !== "all" ||
   Boolean(f.states && f.states.length > 0) ||
+  Boolean(f.chains && f.chains.length > 0) ||
   f.retailer !== "all" ||
   (f.market ?? "all") !== "all";
 

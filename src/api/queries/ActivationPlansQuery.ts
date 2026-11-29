@@ -11,6 +11,7 @@ export const ActivationPlansQuery = graphql`
       endDate
       markets
       requestCount
+      targetCount
       ownerId
       ownerName
       ownerEmail

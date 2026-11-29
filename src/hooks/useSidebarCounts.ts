@@ -8,6 +8,7 @@ import { ApprovalsTerritoryCountQuery } from "@/api/queries/ApprovalsTerritoryCo
 import type { ApprovalsTerritoryCountQuery as ApprovalsTerritoryCountQueryType } from "@api/queries/__generated__/ApprovalsTerritoryCountQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import { subscribeRequestApprovalChanged } from "@/requests/requestApprovalSync";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -71,6 +72,17 @@ export function useSidebarCounts(): SidebarCounts {
     { fetchPolicy: "store-or-network" },
   );
 
+  const baseApprovals = data?.sidebarRequestCounts?.approvals ?? 0;
+  const [approvalEpoch, setApprovalEpoch] = useState(0);
+
+  useEffect(
+    () =>
+      subscribeRequestApprovalChanged(() =>
+        setApprovalEpoch((e) => e + 1),
+      ),
+    [],
+  );
+
   const scopeKey = scope.active
     ? `${tenantId ?? ""}:${scope.states.join(",")}:${scope.chains.join(",")}`
     : "";
@@ -111,7 +123,7 @@ export function useSidebarCounts(): SidebarCounts {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isClient, scopeKey, tenantId]);
+  }, [isClient, scopeKey, tenantId, baseApprovals, approvalEpoch]);
 
   return useMemo(() => {
     const counts = data?.sidebarRequestCounts;
@@ -131,7 +143,6 @@ export function useSidebarCounts(): SidebarCounts {
         if (!readKeys.has(key)) alertsUnread += 1;
       }
     }
-    const baseApprovals = counts?.approvals ?? 0;
     const approvals =
       isClient && scope.active && territoryApprovals?.key === scopeKey
         ? territoryApprovals.count
@@ -147,7 +158,7 @@ export function useSidebarCounts(): SidebarCounts {
       recapsNeedsReview: data?.recapsNeedsReview?.total ?? 0,
       pendingWalkups: data?.pendingWalkupCount ?? 0,
     };
-  }, [data, isClient, scope.active, scopeKey, territoryApprovals]);
+  }, [data, isClient, scope.active, scopeKey, territoryApprovals, baseApprovals]);
 }
 
 export default useSidebarCounts;

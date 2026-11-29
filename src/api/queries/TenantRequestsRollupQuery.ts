@@ -11,12 +11,16 @@ export const TenantRequestsRollupQuery = graphql`
     $startDate: Date
     $endDate: Date
     $dateField: String!
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantRequestsRollup(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
       dateField: $dateField
+      states: $states
+      chains: $chains
     ) {
       totalCount
       byDay {

@@ -15,6 +15,7 @@ export const UpdateActivationPlanMutation = graphql`
         endDate
         markets
         requestCount
+        targetCount
         ownerId
         ownerName
         ownerEmail
