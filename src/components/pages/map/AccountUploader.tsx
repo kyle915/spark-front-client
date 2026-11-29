@@ -2,9 +2,11 @@ import { useRef, useState } from "react";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
 import { parseRowsToAccounts, type UploadedAccount } from "@/lib/accounts";
 import type { AccountListState } from "./useAccountList";
 import { listSummary, storesWord, toListInput } from "./accountStores";
+import { cleanAccountListBeforeUpload } from "./accountMapIntelApi";
 
 /**
  * The brand's account list: upload a CSV or Excel file of stores. The list
@@ -43,7 +45,7 @@ function downloadTemplate() {
     .map((c) => `"${c}"`)
     .join(",");
   // UTF-8 BOM so Excel opens it with the right encoding.
-  const blob = new Blob(["﻿" + csv + "\r\n"], {
+  const blob = new Blob(["\ufeff" + csv + "\r\n"], {
     type: "text/csv;charset=utf-8;",
   });
   const url = URL.createObjectURL(blob);
@@ -90,6 +92,7 @@ export function AccountUploader({
   quiet?: boolean;
 }) {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const { tenantId } = useAuthStore();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const canUpload = list.status === "ready" && !busy;
@@ -103,12 +106,47 @@ export function AccountUploader({
         showAlert("That file has no rows with a store name.", "warning");
         return;
       }
-      const res = await list.upload(rows.map(toListInput));
+      let inputs = rows.map(toListInput);
+      let cleanupNote = "";
+      if (tenantId) {
+        try {
+          const cleaned = await cleanAccountListBeforeUpload(tenantId, inputs);
+          if (cleaned.rows.length > 0) {
+            inputs = cleaned.rows.map((r) => ({
+              name: r.name,
+              address: r.address,
+              city: r.city,
+              state: r.state,
+              zip: r.zip,
+              chain: r.chain,
+              notes: r.notes,
+              lat: r.lat ?? null,
+              lng: r.lng ?? null,
+            }));
+            const fixes: string[] = [];
+            if (cleaned.cleanedNames > 0) {
+              fixes.push(`${cleaned.cleanedNames} store names normalized`);
+            }
+            if (cleaned.splitAddresses > 0) {
+              fixes.push(`${cleaned.splitAddresses} addresses parsed`);
+            }
+            if (cleaned.dedupedInFile > 0) {
+              fixes.push(`${cleaned.dedupedInFile} file duplicates merged`);
+            }
+            if (fixes.length > 0) {
+              cleanupNote = ` (${fixes.join(", ")})`;
+            }
+          }
+        } catch {
+          /* Fall back seamlessly to local parsed rows if AI cleanup is unreachable */
+        }
+      }
+      const res = await list.upload(inputs);
       const skipped = res.duplicates + res.skipped;
       showAlert(
         skipped > 0
-          ? `Added ${storesWord(res.added)}. ${skipped.toLocaleString("en-US")} were already on the list or had no name.`
-          : `Added ${storesWord(res.added)}.`,
+          ? `Added ${storesWord(res.added)}${cleanupNote}. ${skipped.toLocaleString("en-US")} were already on the list or had no name.`
+          : `Added ${storesWord(res.added)}${cleanupNote}.`,
         "success",
       );
     } catch (e) {
@@ -154,7 +192,7 @@ export function AccountUploader({
             cursor: canUpload ? "pointer" : "default",
           }}
         >
-          {busy ? "Saving" : "Upload account list"}
+          {busy ? "Cleaning & saving…" : "Upload account list"}
         </button>
         <button
           type="button"
@@ -195,13 +233,17 @@ export function AccountUploader({
           {statusLine(list)}
         </p>
         <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
-          Upload a CSV or Excel file with the columns name, address, city,
-          state, zip and chain. The list is saved for this brand.
+          Upload a CSV or Excel file with name, address, city, state, zip and chain.
+          Messy distributor names and addresses are automatically normalized before geocoding.
         </p>
       </div>
-      <div className="flex items-center gap-2 flex-wrap">
-        <button type="button" onClick={downloadTemplate} className="spark-btn-ghost">
-          Download template
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={downloadTemplate}
+          className="spark-btn-ghost"
+        >
+          Template
         </button>
         <button
           type="button"
@@ -209,7 +251,7 @@ export function AccountUploader({
           disabled={!canUpload}
           className="spark-btn-primary"
         >
-          {busy ? "Saving" : "Choose file"}
+          {busy ? "Cleaning & saving…" : "Upload file"}
         </button>
       </div>
     </div>

@@ -1,29 +1,21 @@
+/// <reference types="google.maps" />
 import { useEffect, useId, useRef, useState } from "react";
 
 /**
- * Spark v2 — Google Places autocomplete input.
+ * Spark v2 — Google Places API (New) autocomplete input.
  *
- * Lightweight wrapper around `google.maps.places.AutocompleteService` +
- * `PlacesService`. We load the Maps JS SDK once on mount (idempotent —
- * subsequent inputs share the same loaded script) and proxy keystrokes
- * to the suggestion endpoint with a 200ms debounce.
+ * Uses the modern, promise-based Places API (New) JS SDK (`importLibrary("places")`,
+ * `AutocompleteSuggestion.fetchAutocompleteSuggestions`, `AutocompleteSessionToken`,
+ * and `Place.fetchFields`) — zero legacy `AutocompleteService` or `PlacesService`.
  *
- * On selection we resolve the place to its full formatted address + lat
- * /lng, then look up the IANA timezone via the Google Timezone API so
- * parent forms can auto-fill the time-zone field.
- *
- * Props are intentionally minimal so this works as a drop-in replacement
- * for `<input>` — pass `value`, `onChange`, and `onResolved` and forget
- * the rest.
+ * Session tokens bundle all keystrokes in a typing session with the resulting
+ * `Place.fetchFields` call into a single session, then reset automatically.
  */
 
 export type ResolvedPlace = {
-  /** Google's `name` field on a Place (e.g. "Whole Foods Market",
-   *  "7-Eleven"). Empty for raw addresses with no establishment. */
+  /** Google's `displayName` on a Place (e.g. "Whole Foods Market", "7-Eleven"). */
   placeName?: string;
-  /** Canonical retailer / chain name with location suffixes stripped
-   *  (e.g. "Whole Foods Market" from "Whole Foods Market – Brentwood
-   *  #1234"). Falls back to placeName, then the first comma segment. */
+  /** Canonical retailer / chain name with location suffixes stripped. */
   retailerName?: string;
   formattedAddress: string;
   lat: number;
@@ -31,7 +23,7 @@ export type ResolvedPlace = {
   city?: string;
   state?: string;
   zip?: string;
-  /** IANA tz id, e.g. "America/Chicago". Empty if the lookup failed. */
+  /** IANA tz id, e.g. "America/Chicago". Empty if lookup could not determine. */
   timezoneId?: string;
 };
 
@@ -44,23 +36,13 @@ export type ResolvedPlace = {
  */
 export const canonicalRetailerName = (raw: string): string => {
   let s = raw.trim();
-  // Strip everything after an em/en/hyphen separator
   s = s.split(/\s+[-–—]\s+/)[0];
-  // Strip parenthesized location suffixes
   s = s.replace(/\s*\([^)]+\)\s*$/g, "");
-  // Strip store-number suffixes ("#1234", "Store 25448", "T-1234")
   s = s.replace(/\s*[#№]\s*\d+.*$/i, "");
   s = s.replace(/\s*\b(store|location|unit)\s+[\w-]+.*$/i, "");
-  // Final pass — drop trailing whitespace + punctuation
   return s.replace(/[\s,]+$/, "").trim();
 };
 
-/**
- * Loose compare key for typed vs predicted labels. Keeps letters/digits,
- * collapses punctuation (including `&`) to spaces so
- * "Castle Heights Liquors & Wine" ≈ "Castle Heights Liquors Wine".
- * Does NOT mutate the value shown in the input — comparison only.
- */
 export const normalizeForMatch = (s: string): string =>
   s
     .toLowerCase()
@@ -69,14 +51,6 @@ export const normalizeForMatch = (s: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
-/**
- * Should blur auto-resolve the typed string to a Google prediction?
- *
- * The old path always bound preds[0], so "USE AS TYPED" for an unknown
- * independent (e.g. "Castle Heights Liquors & Wine") was overwritten by a
- * fuzzy neighbor ("New Castle Liquors"). Require a close match on the
- * prediction's main label before auto-picking.
- */
 export const shouldAutoResolveTyped = (
   typed: string,
   predictionMain: string,
@@ -86,15 +60,9 @@ export const shouldAutoResolveTyped = (
   const b = normalizeForMatch(predictionMain);
   if (!a || !b) return false;
   if (a === b) return true;
-
-  // Typed is a prefix of the prediction — common while finishing an
-  // address. Require enough typed mass so "Cas" / "New C" do not bind.
   if (b.startsWith(a) && a.length >= 8) return true;
-  // Prediction is a short prefix of a longer typed string.
   if (a.startsWith(b) && b.length / a.length >= threshold) return true;
 
-  // Shared starting characters as a fraction of the longer string
-  // (matches the documented ">=70% of the same starting chars" gate).
   let shared = 0;
   const minLen = Math.min(a.length, b.length);
   for (let i = 0; i < minLen; i++) {
@@ -111,173 +79,220 @@ type Props = {
   placeholder?: string;
   className?: string;
   style?: React.CSSProperties;
-  /**
-   * Prediction bias:
-   * - `address` — street addresses only
-   * - `establishment` — venue/account names; collapses same-chain
-   *   branches and hides street lines (Spark request forms)
-   * - `place` — name OR address, keeps every location distinct with
-   *   secondary address text (payable mileage stops)
-   */
   bias?: "address" | "establishment" | "place";
-  /** Hide "+ USE … AS TYPED" (mileage needs a resolved lat/lng). */
   allowFreeText?: boolean;
-  /** Suggestion panel colors. Check-in cards use `light`. */
   suggestionTheme?: "dark" | "light";
 };
 
 declare global {
   interface Window {
-    google?: {
-      maps?: {
-        places?: {
-          AutocompleteService: new () => {
-            getPlacePredictions: (
-              req: { input: string; types?: string[] },
-              cb: (
-                preds:
-                  | Array<{
-                      place_id: string;
-                      description: string;
-                      structured_formatting?: {
-                        main_text: string;
-                        secondary_text: string;
-                      };
-                    }>
-                  | null,
-                status: string,
-              ) => void,
-            ) => void;
-          };
-          PlacesService: new (attr: HTMLElement) => {
-            getDetails: (
-              req: { placeId: string; fields: string[] },
-              cb: (
-                result:
-                  | {
-                      name?: string;
-                      formatted_address?: string;
-                      geometry?: { location?: { lat: () => number; lng: () => number } };
-                      address_components?: Array<{
-                        long_name: string;
-                        short_name: string;
-                        types: string[];
-                      }>;
-                    }
-                  | null,
-                status: string,
-              ) => void,
-            ) => void;
-          };
-          PlacesServiceStatus?: { OK: string };
-        };
-      };
-    };
-    __sparkMapsLoading?: Promise<void>;
+    __sparkPlacesLibLoading?: Promise<google.maps.PlacesLibrary>;
   }
 }
 
-const loadMapsSdk = (): Promise<void> => {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (window.google?.maps?.places) return Promise.resolve();
-  if (window.__sparkMapsLoading) return window.__sparkMapsLoading;
-  const key = (import.meta as { env?: Record<string, string> }).env?.VITE_GOOGLE_MAPS_API_KEY;
-  if (!key) return Promise.reject(new Error("VITE_GOOGLE_MAPS_API_KEY missing"));
-  window.__sparkMapsLoading = new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places`;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Failed to load Google Maps JS SDK"));
-    document.head.appendChild(script);
-  });
-  return window.__sparkMapsLoading;
+const loadPlacesLibrary = async (): Promise<google.maps.PlacesLibrary> => {
+  if (typeof window === "undefined") {
+    throw new Error("Browser window unavailable");
+  }
+  if (typeof window.google?.maps?.importLibrary === "function") {
+    return (await window.google.maps.importLibrary(
+      "places",
+    )) as google.maps.PlacesLibrary;
+  }
+  if (window.__sparkPlacesLibLoading) {
+    return window.__sparkPlacesLibLoading;
+  }
+  const key = (import.meta as { env?: Record<string, string> }).env
+    ?.VITE_GOOGLE_MAPS_API_KEY;
+  if (!key) {
+    return Promise.reject(new Error("VITE_GOOGLE_MAPS_API_KEY missing"));
+  }
+  window.__sparkPlacesLibLoading = new Promise<google.maps.PlacesLibrary>(
+    (resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>(
+        'script[src*="maps.googleapis.com/maps/api/js"]',
+      );
+      const finish = () => {
+        if (typeof window.google?.maps?.importLibrary === "function") {
+          (window.google.maps.importLibrary("places") as Promise<google.maps.PlacesLibrary>)
+            .then(resolve)
+            .catch(reject);
+        } else if (window.google?.maps?.places) {
+          resolve(window.google.maps.places as unknown as google.maps.PlacesLibrary);
+        } else {
+          reject(new Error("Google Maps Places library unavailable"));
+        }
+      };
+      if (existing) {
+        if (window.google?.maps) {
+          finish();
+        } else {
+          existing.addEventListener("load", finish, { once: true });
+          existing.addEventListener(
+            "error",
+            () => reject(new Error("Failed to load Google Maps JS SDK")),
+            { once: true },
+          );
+        }
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&libraries=places`;
+      script.async = true;
+      script.defer = true;
+      script.onload = finish;
+      script.onerror = () => reject(new Error("Failed to load Google Maps JS SDK"));
+      document.head.appendChild(script);
+    },
+  );
+  return window.__sparkPlacesLibLoading;
 };
 
-const timezoneForLatLng = async (lat: number, lng: number): Promise<string | null> => {
-  const key = (import.meta as { env?: Record<string, string> }).env?.VITE_GOOGLE_MAPS_API_KEY;
-  if (!key) return null;
-  try {
-    const ts = Math.floor(Date.now() / 1000);
-    const res = await fetch(
-      `https://maps.googleapis.com/maps/api/timezone/json?location=${lat},${lng}&timestamp=${ts}&key=${key}`,
-    );
-    const json = await res.json();
-    return typeof json?.timeZoneId === "string" ? json.timeZoneId : null;
-  } catch {
-    return null;
-  }
-};
-
-/** Resolve a known full address (a saved store account) to coordinates +
- * IANA timezone through the same Places services the input uses. Null when
- * the SDK can't load or Google has no match. */
-export const resolveAddressPlace = async (
-  address: string,
-): Promise<{ lat: number; lng: number; timezoneId: string | null } | null> => {
-  try {
-    await loadMapsSdk();
-  } catch {
-    return null;
-  }
-  const places = window.google?.maps?.places;
-  if (!places || !address.trim()) return null;
-  const placeId = await new Promise<string | null>((resolve) => {
-    new places.AutocompleteService().getPlacePredictions(
-      { input: address, types: ["address"] },
-      (preds) => resolve(preds?.[0]?.place_id ?? null),
-    );
-  });
-  if (!placeId) return null;
-  const loc = await new Promise<{ lat: number; lng: number } | null>((resolve) => {
-    new places.PlacesService(document.createElement("div")).getDetails(
-      { placeId, fields: ["geometry"] },
-      (place) => {
-        const l = place?.geometry?.location;
-        resolve(l ? { lat: l.lat(), lng: l.lng() } : null);
-      },
-    );
-  });
-  if (!loc) return null;
-  return { ...loc, timezoneId: await timezoneForLatLng(loc.lat, loc.lng) };
+const STATE_DEFAULT_IANA: Record<string, string> = {
+  AL: "America/Chicago",
+  AK: "America/Anchorage",
+  AZ: "America/Phoenix",
+  AR: "America/Chicago",
+  CA: "America/Los_Angeles",
+  CO: "America/Denver",
+  CT: "America/New_York",
+  DC: "America/New_York",
+  DE: "America/New_York",
+  FL: "America/New_York",
+  GA: "America/New_York",
+  HI: "Pacific/Honolulu",
+  IA: "America/Chicago",
+  ID: "America/Boise",
+  IL: "America/Chicago",
+  IN: "America/Indiana/Indianapolis",
+  KS: "America/Chicago",
+  KY: "America/New_York",
+  LA: "America/Chicago",
+  MA: "America/New_York",
+  MD: "America/New_York",
+  ME: "America/New_York",
+  MI: "America/Detroit",
+  MN: "America/Chicago",
+  MO: "America/Chicago",
+  MS: "America/Chicago",
+  MT: "America/Denver",
+  NC: "America/New_York",
+  ND: "America/Chicago",
+  NE: "America/Chicago",
+  NH: "America/New_York",
+  NJ: "America/New_York",
+  NM: "America/Denver",
+  NV: "America/Los_Angeles",
+  NY: "America/New_York",
+  OH: "America/New_York",
+  OK: "America/Chicago",
+  OR: "America/Los_Angeles",
+  PA: "America/New_York",
+  RI: "America/New_York",
+  SC: "America/New_York",
+  SD: "America/Chicago",
+  TN: "America/Chicago",
+  TX: "America/Chicago",
+  UT: "America/Denver",
+  VA: "America/New_York",
+  VT: "America/New_York",
+  WA: "America/Los_Angeles",
+  WI: "America/Chicago",
+  WV: "America/New_York",
+  WY: "America/Denver",
 };
 
 /**
- * Map a Google IANA tz id (e.g. America/Los_Angeles) to a Spark timezone
- * dropdown option. We pick the DST or STD variant based on whether DST is
- * in effect right now at that location, then find the option whose
- * abbreviation (PDT/PST/…) matches.
- *
- * Two callers feed two different option shapes, and we must match BOTH:
- *  - Internal /requests/create + /event forms hold the raw backend rows,
- *    where `code` is the abbreviation ("PST") and `name` is just the
- *    region ("Pacific").
- *  - The public /spark-form holds rows whose `name` has been rewritten to
- *    a display label ("Pacific-PST (UTC-08:00)") and may not carry `code`.
- *
- * So we match against `code` first (exact abbreviation — the reliable
- * signal on the internal forms), then fall back to substring patterns on
- * the display `name` (for the public form's label). Keying off `name`
- * alone silently failed on the internal form — every region name like
- * "Pacific" lacks the "PDT" token — which left the Time Zone field
- * unset and made NV/CA/etc. fall back to the first row (Alaska).
- *
- * Caller passes the dropdown options so we don't hard-code IDs.
+ * Instant, zero-CORS IANA timezone resolution from coordinates + US state
+ * (handling split-timezone states like FL Panhandle, East TN, El Paso TX,
+ * Northern ID, Western ND/SD/NE/KS, NW/SW Indiana, and Upper Peninsula MI).
  */
+export const ianaFromCoordsAndState = (
+  lat: number,
+  lng: number,
+  stateCode?: string,
+): string | null => {
+  const st = (stateCode ?? "").trim().toUpperCase();
+  if (st === "FL" && lng < -85.0) return "America/Chicago";
+  if (st === "TN" && lng > -85.3) return "America/New_York";
+  if (st === "TX" && lng < -104.85) return "America/Denver";
+  if (st === "ID" && lat >= 45.55) return "America/Los_Angeles";
+  if (st === "OR" && lng >= -117.5 && lat >= 43.2) return "America/Boise";
+  if (st === "KY" && lng < -86.1) return "America/Chicago";
+  if (st === "IN" && ((lat >= 41.1 && lng < -86.8) || (lat < 38.4 && lng < -87.1))) {
+    return "America/Chicago";
+  }
+  if (st === "MI" && lat >= 45.1 && lng < -87.4) return "America/Chicago";
+  if (st === "ND" && lng <= -101.5 && lat < 47.5) return "America/Denver";
+  if (st === "SD" && lng <= -100.8) return "America/Denver";
+  if (st === "NE" && lng <= -101.5) return "America/Denver";
+  if (st === "KS" && lng <= -101.5) return "America/Denver";
+  if (st && STATE_DEFAULT_IANA[st]) return STATE_DEFAULT_IANA[st];
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+    return null;
+  }
+  if (lng <= -150) return "Pacific/Honolulu";
+  if (lng <= -130) return "America/Anchorage";
+  if (lng <= -114.5) return "America/Los_Angeles";
+  if (lng <= -102.0) return "America/Denver";
+  if (lng <= -85.5) return "America/Chicago";
+  return "America/New_York";
+};
+
+const ADDRESS_PRIMARY_TYPES = ["street_address", "premise", "subpremise", "route"];
+
+/** Resolve a known full address to coordinates + IANA timezone via Places API (New). */
+export const resolveAddressPlace = async (
+  address: string,
+): Promise<{ lat: number; lng: number; timezoneId: string | null } | null> => {
+  if (!address.trim()) return null;
+  let placesLib: google.maps.PlacesLibrary;
+  try {
+    placesLib = await loadPlacesLibrary();
+  } catch {
+    return null;
+  }
+  try {
+    const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
+    const sessionToken = new AutocompleteSessionToken();
+    const { suggestions } =
+      await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+        input: address.trim(),
+        includedPrimaryTypes: ADDRESS_PRIMARY_TYPES,
+        region: "us",
+        sessionToken,
+      });
+    const pred = suggestions?.[0]?.placePrediction;
+    if (!pred) return null;
+    const place = pred.toPlace();
+    await place.fetchFields({ fields: ["location", "addressComponents"] });
+    const loc = place.location;
+    if (!loc) return null;
+    const lat = loc.lat();
+    const lng = loc.lng();
+    const state = place.addressComponents?.find((c) =>
+      c.types.includes("administrative_area_level_1"),
+    )?.shortText ?? undefined;
+    return {
+      lat,
+      lng,
+      timezoneId: ianaFromCoordsAndState(lat, lng, state),
+    };
+  } catch {
+    return null;
+  }
+};
+
 export const matchTimezoneOption = <
   T extends { id: string; name: string | null; code?: string | null },
 >(
   ianaId: string,
   options: ReadonlyArray<T | null | undefined>,
 ): T | null => {
-  // DST is observed in most of the lower 48 today if we're between
-  // ~Mar 2nd Sunday and ~Nov 1st Sunday. Pull from a real Date for
-  // the IANA zone to handle Arizona / Hawaii correctly.
   const isDst = (() => {
     try {
       const now = new Date();
-      // Compare the current offset vs January's offset for the IANA tz.
       const jan = new Date(now.getFullYear(), 0, 1).toLocaleString("en-US", {
         timeZone: ianaId,
         timeZoneName: "short",
@@ -290,8 +305,6 @@ export const matchTimezoneOption = <
         timeZone: ianaId,
         timeZoneName: "short",
       });
-      // If the current tz abbr matches Jul's (DST month) and differs
-      // from Jan's, DST is on.
       const curAbbr = cur.split(" ").pop();
       const janAbbr = jan.split(" ").pop();
       const julAbbr = jul.split(" ").pop();
@@ -301,34 +314,28 @@ export const matchTimezoneOption = <
     }
   })();
 
-  // IANA → preferred dropdown name fragment (DST first, STD fallback).
   const map: Record<string, [string, string]> = {
     "America/Los_Angeles": ["PDT", "PST"],
-    "America/Tijuana":     ["PDT", "PST"],
-    "America/Denver":      ["MDT", "MST"],
-    "America/Boise":       ["MDT", "MST"],
-    "America/Phoenix":     ["MST", "MST"], // no DST
-    "America/Chicago":     ["CDT", "CST"],
+    "America/Tijuana": ["PDT", "PST"],
+    "America/Denver": ["MDT", "MST"],
+    "America/Boise": ["MDT", "MST"],
+    "America/Phoenix": ["MST", "MST"],
+    "America/Chicago": ["CDT", "CST"],
     "America/Indiana/Indianapolis": ["EDT", "EST"],
-    "America/Detroit":     ["EDT", "EST"],
-    "America/New_York":    ["EDT", "EST"],
-    "America/Anchorage":   ["AKDT", "AKST"],
-    "America/Juneau":      ["AKDT", "AKST"],
-    "Pacific/Honolulu":    ["HST", "HST"],
-    "America/Adak":        ["HDT", "HST"],
+    "America/Detroit": ["EDT", "EST"],
+    "America/New_York": ["EDT", "EST"],
+    "America/Anchorage": ["AKDT", "AKST"],
+    "America/Juneau": ["AKDT", "AKST"],
+    "Pacific/Honolulu": ["HST", "HST"],
+    "America/Adak": ["HDT", "HST"],
   };
   const target = map[ianaId];
   if (!target) return null;
   const want = (isDst ? target[0] : target[1]).toUpperCase();
-  // Prefer an exact match on the abbreviation `code` ("PDT") — the
-  // reliable signal on the internal forms whose `name` is just the region.
   const byCode = options.find(
     (o) => o && (o.code ?? "").trim().toUpperCase() === want,
   );
   if (byCode) return byCode as T;
-  // Fallback: the public form rewrites `name` into a display label like
-  // "Pacific-PDT (UTC-07:00)" and may drop `code`, so match the
-  // abbreviation as a token inside the label.
   const byName = options.find((o) => {
     if (!o) return false;
     const upper = (o.name ?? "").toUpperCase();
@@ -342,6 +349,13 @@ export const matchTimezoneOption = <
   return (byName as T | undefined) ?? null;
 };
 
+type SuggestionItem = {
+  placeId: string;
+  main: string;
+  sub: string;
+  prediction: google.maps.places.PlacePrediction;
+};
+
 export default function GooglePlacesInput({
   value,
   onChange,
@@ -353,158 +367,165 @@ export default function GooglePlacesInput({
   allowFreeText = true,
   suggestionTheme = "dark",
 }: Props) {
-  const [suggestions, setSuggestions] = useState<
-    Array<{ place_id: string; main: string; sub: string }>
-  >([]);
+  const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
   const [open, setOpen] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [placesLib, setPlacesLib] = useState<google.maps.PlacesLibrary | null>(null);
   const debounceRef = useRef<number | null>(null);
+  const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(
+    null,
+  );
   const inputId = useId();
-  const attrEl = useRef<HTMLDivElement | null>(null);
-  // Set when the user explicitly picks "USE … AS TYPED". Blocks blur
-  // auto-resolve so a fuzzy Google neighbor cannot overwrite free text
-  // (incl. names with `&` / punctuation). Cleared on the next keystroke.
   const freeTextChosenRef = useRef(false);
 
   useEffect(() => {
-    loadMapsSdk()
-      .then(() => setReady(true))
-      .catch(() => setReady(false));
+    let active = true;
+    loadPlacesLibrary()
+      .then((lib) => {
+        if (active) setPlacesLib(lib);
+      })
+      .catch(() => {
+        if (active) setPlacesLib(null);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!placesLib) return;
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     if (!value || value.length < 3) {
       setSuggestions([]);
       return;
     }
     debounceRef.current = window.setTimeout(() => {
-      const svc = new window.google!.maps!.places!.AutocompleteService();
-      // `place` omits `types` so both establishments and street addresses
-      // surface — BAs often type a store name OR a street for mileage.
-      const req: { input: string; types?: string[] } = { input: value };
-      if (bias === "establishment") req.types = ["establishment"];
-      else if (bias === "address") req.types = ["address"];
-      svc.getPlacePredictions(req, (preds) => {
-        const mapped = (preds ?? []).map((p) => ({
-          place_id: p.place_id,
-          main: p.structured_formatting?.main_text ?? p.description,
-          sub: p.structured_formatting?.secondary_text ?? "",
-        }));
-        // When biased to establishments, collapse multiple branches
-        // of the same chain into ONE suggestion keyed by the
-        // canonical retailer brand. Kyle wants "national names"
-        // (Whole Foods Market, 7-Eleven, Target) — not "Whole Foods
-        // Market – South Virginia Street" repeated for every
-        // location in the city.
-        //
-        // `place` (mileage) deliberately skips this — each branch needs
-        // its own address so BAs can pick the store they actually drove to.
-        if (bias === "establishment") {
-          const seen = new Map<string, (typeof mapped)[number]>();
-          for (const s of mapped) {
-            const canon = canonicalRetailerName(s.main).toLowerCase();
-            if (!canon) continue;
-            if (!seen.has(canon)) {
-              seen.set(canon, {
+      const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
+      if (!sessionTokenRef.current) {
+        sessionTokenRef.current = new AutocompleteSessionToken();
+      }
+      const req: google.maps.places.AutocompleteRequest = {
+        input: value,
+        region: "us",
+        sessionToken: sessionTokenRef.current,
+      };
+      if (bias === "address") {
+        req.includedPrimaryTypes = ADDRESS_PRIMARY_TYPES;
+      }
+      AutocompleteSuggestion.fetchAutocompleteSuggestions(req)
+        .then(({ suggestions: raw }) => {
+          const mapped: SuggestionItem[] = [];
+          for (const item of raw ?? []) {
+            const pred = item.placePrediction;
+            if (!pred) continue;
+            mapped.push({
+              placeId: pred.placeId,
+              main: pred.mainText?.text ?? pred.text.text,
+              sub: pred.secondaryText?.text ?? "",
+              prediction: pred,
+            });
+          }
+          if (bias === "establishment") {
+            const seen: Record<string, SuggestionItem> = {};
+            const deduped: SuggestionItem[] = [];
+            for (const s of mapped) {
+              const canon = canonicalRetailerName(s.main).toLowerCase();
+              if (!canon || seen[canon]) continue;
+              const entry: SuggestionItem = {
                 ...s,
                 main: canonicalRetailerName(s.main),
-                sub: "", // hide the street, keep the brand clean
-              });
+                sub: "",
+              };
+              seen[canon] = entry;
+              deduped.push(entry);
             }
+            setSuggestions(deduped);
+          } else {
+            setSuggestions(mapped);
           }
-          setSuggestions(Array.from(seen.values()));
-        } else {
-          setSuggestions(mapped);
-        }
-      });
-    }, 200);
-  }, [value, ready, bias]);
-
-  const pick = (placeId: string, label: string) => {
-    if (!ready) return;
-    if (!attrEl.current) {
-      attrEl.current = document.createElement("div");
-    }
-    const svc = new window.google!.maps!.places!.PlacesService(attrEl.current);
-    svc.getDetails(
-      {
-        placeId,
-        fields: ["name", "formatted_address", "geometry", "address_components"],
-      },
-      async (place) => {
-        if (!place) return;
-        const fa = place.formatted_address ?? label;
-        const placeName = place.name ?? "";
-        const retailerName = canonicalRetailerName(
-          placeName || fa.split(",")[0] || "",
-        );
-        const loc = place.geometry?.location;
-        const lat = loc?.lat() ?? 0;
-        const lng = loc?.lng() ?? 0;
-        const comp = (type: string) =>
-          place.address_components?.find((c) => c.types.includes(type));
-        const city =
-          comp("locality")?.long_name ??
-          comp("sublocality")?.long_name ??
-          comp("postal_town")?.long_name;
-        const state = comp("administrative_area_level_1")?.short_name;
-        const zip = comp("postal_code")?.long_name;
-        const tz = await timezoneForLatLng(lat, lng);
-        // Default onChange (no onResolved override) → write the place
-        // name when biased to establishments (so the venue field shows
-        // "Whole Foods Market"), place mode shows "Name — address" so
-        // the BA can confirm which location they picked, otherwise the
-        // formatted address. Callers can override via onResolved.
-        if (bias === "establishment") {
-          onChange(retailerName || fa);
-        } else if (bias === "place") {
-          const label = placeName && placeName !== fa ? `${placeName} — ${fa}` : fa;
-          onChange(label);
-        } else {
-          onChange(fa);
-        }
-        setOpen(false);
-        setSuggestions([]);
-        onResolved?.({
-          placeName,
-          retailerName,
-          formattedAddress: fa,
-          lat,
-          lng,
-          city,
-          state,
-          zip,
-          timezoneId: tz ?? undefined,
+        })
+        .catch(() => {
+          setSuggestions([]);
         });
-      },
-    );
+    }, 200);
+  }, [value, placesLib, bias]);
+
+  const pick = async (prediction: google.maps.places.PlacePrediction, fallbackLabel: string) => {
+    if (!placesLib) return;
+    try {
+      const place = prediction.toPlace();
+      await place.fetchFields({
+        fields: ["displayName", "formattedAddress", "location", "addressComponents"],
+      });
+      // Reset session token immediately after Place.fetchFields consumes it.
+      sessionTokenRef.current = null;
+
+      const fa = place.formattedAddress ?? fallbackLabel;
+      const placeName = place.displayName ?? "";
+      const retailerName = canonicalRetailerName(
+        placeName || fa.split(",")[0] || "",
+      );
+      const loc = place.location;
+      const lat = loc?.lat() ?? 0;
+      const lng = loc?.lng() ?? 0;
+      const comp = (type: string) =>
+        place.addressComponents?.find((c) => c.types.includes(type));
+      const city =
+        comp("locality")?.longText ??
+        comp("sublocality")?.longText ??
+        comp("postal_town")?.longText ??
+        undefined;
+      const state = comp("administrative_area_level_1")?.shortText ?? undefined;
+      const zip = comp("postal_code")?.longText ?? undefined;
+      const tz = ianaFromCoordsAndState(lat, lng, state);
+
+      if (bias === "establishment") {
+        onChange(retailerName || fa);
+      } else if (bias === "place") {
+        const composed = placeName && placeName !== fa ? `${placeName} — ${fa}` : fa;
+        onChange(composed);
+      } else {
+        onChange(fa);
+      }
+      setOpen(false);
+      setSuggestions([]);
+      onResolved?.({
+        placeName,
+        retailerName,
+        formattedAddress: fa,
+        lat,
+        lng,
+        city,
+        state,
+        zip,
+        timezoneId: tz ?? undefined,
+      });
+    } catch {
+      sessionTokenRef.current = null;
+    }
   };
 
-  // Fallback resolver — fires when the user types an *address* but never
-  // taps a suggestion. We geocode via the Maps SDK so onResolved still
-  // runs (timezone auto-pick). Venue/establishment fields never
-  // auto-resolve: free-text independents must stay exactly as typed.
   const resolveTyped = (raw: string) => {
-    if (!ready || !raw || raw.length < 4) return;
+    if (!placesLib || !raw || raw.length < 4) return;
     if (freeTextChosenRef.current) return;
     if (bias === "establishment") return;
-    if (!attrEl.current) attrEl.current = document.createElement("div");
-    const svc = new window.google!.maps!.places!.AutocompleteService();
-    svc.getPlacePredictions(
-      { input: raw, types: ["address"] },
-      (preds) => {
-        const best = preds?.[0];
+    const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
+    if (!sessionTokenRef.current) {
+      sessionTokenRef.current = new AutocompleteSessionToken();
+    }
+    AutocompleteSuggestion.fetchAutocompleteSuggestions({
+      input: raw,
+      includedPrimaryTypes: ADDRESS_PRIMARY_TYPES,
+      region: "us",
+      sessionToken: sessionTokenRef.current,
+    })
+      .then(({ suggestions: preds }) => {
+        const best = preds?.[0]?.placePrediction;
         if (!best) return;
-        const main =
-          best.structured_formatting?.main_text ?? best.description;
-        // Only auto-pick when typed text closely matches the top hit —
-        // otherwise free-text / mid-type blur would bind a fuzzy neighbor.
+        const main = best.mainText?.text ?? best.text.text;
         if (!shouldAutoResolveTyped(raw, main)) return;
-        pick(best.place_id, best.description);
-      },
-    );
+        void pick(best, best.text.text);
+      })
+      .catch(() => undefined);
   };
 
   const light = suggestionTheme === "light";
@@ -527,8 +548,6 @@ export default function GooglePlacesInput({
         onFocus={() => setOpen(true)}
         onBlur={() => {
           window.setTimeout(() => setOpen(false), 120);
-          // Address fields only: try to resolve so timezone auto-fill
-          // works. Skipped after "USE AS TYPED" and for venue names.
           resolveTyped(value);
         }}
         placeholder={placeholder}
@@ -552,11 +571,11 @@ export default function GooglePlacesInput({
           {suggestions.map((s) => (
             <button
               type="button"
-              key={s.place_id}
+              key={s.placeId}
               onMouseDown={(e) => {
                 e.preventDefault();
                 freeTextChosenRef.current = false;
-                pick(s.place_id, `${s.main}${s.sub ? ", " + s.sub : ""}`);
+                void pick(s.prediction, `${s.main}${s.sub ? ", " + s.sub : ""}`);
               }}
               className="block w-full text-left px-3 py-2.5 transition"
               style={{
@@ -599,16 +618,13 @@ export default function GooglePlacesInput({
               Keep typing, then pick a suggestion so we can map the miles.
             </div>
           ) : null}
-          {/* Free-form fallback: persist exactly what the user typed
-              (incl. `&` and punctuation). Do not call pick()/onResolved. */}
           {allowFreeText ? (
             <button
               type="button"
               onMouseDown={(e) => {
                 e.preventDefault();
                 freeTextChosenRef.current = true;
-                // Re-assert the exact typed string so parent state cannot
-                // race with a stale Places resolve.
+                sessionTokenRef.current = null;
                 onChange(value);
                 setOpen(false);
                 setSuggestions([]);

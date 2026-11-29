@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { MapPin } from "lucide-react";
+import { Compass, MapPin, Route as RouteIcon, Sparkles, X } from "lucide-react";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
@@ -20,6 +20,7 @@ import { AccountMapStoreSignalsQuery } from "@/api/queries/AccountMapStoreSignal
 import type { AccountMapStoreSignalsQuery as AccountMapStoreSignalsQueryType } from "@api/queries/__generated__/AccountMapStoreSignalsQuery.graphql";
 import environment from "@/api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import { prefersReducedMotion } from "@/shared/map/mapFit";
 import { COVERAGE_MARK } from "@/shared/map/markerIcons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -42,6 +43,7 @@ import {
   storeCounts,
   storesFitKey,
   storesWord,
+  toListInput,
   type CoverageFilter,
   type PinRow,
   type Store,
@@ -70,8 +72,17 @@ import { useAccountList } from "./useAccountList";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import WaveScheduleSheet from "./WaveScheduleSheet";
 import type { WaveTargetStore } from "./waveSchedule";
+import {
+  fetchNearbyProspects,
+  multiStopDirectionsUrl,
+  optimizeAccountMapRoute,
+  parseAccountMapNaturalQuery,
+  repairAccountMapPins,
+  type OptimizedRoute,
+  type ProspectPin,
+} from "./accountMapIntelApi";
 
-type MapPin = NonNullable<
+type MapPinRow = NonNullable<
   NonNullable<AccountMapQueryType["response"]["accountMapPins"]>[number]
 >;
 
@@ -261,7 +272,7 @@ const normalizeStateParam = (raw: string | null): string => {
   return STATE_NAME_TO_CODE[t.toLowerCase()] ?? t.toUpperCase();
 };
 
-const isStoreOverdue60d = (store: Store, cutoffMs: number): boolean => {
+const isStoreOverdueBy = (store: Store, cutoffMs: number): boolean => {
   if (store.planned || !store.lastVisitDate) return false;
   const ms = Date.parse(store.lastVisitDate);
   return Number.isFinite(ms) && ms > 0 && ms <= cutoffMs;
@@ -271,6 +282,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { tenantId } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
 
   const [coverage, setCoverage] = useState<CoverageFilter>(() =>
@@ -280,6 +292,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [stateFilter, setStateFilter] = useState(() =>
     normalizeStateParam(searchParams.get("state")),
   );
+  const [aiStates, setAiStates] = useState<string[]>([]);
+  const [aiBanner, setAiBanner] = useState<string | null>(null);
+  const [aiParsing, setAiParsing] = useState(false);
+  const [overdueDaysWindow, setOverdueDaysWindow] = useState<number>(60);
   const [overdueOnly, setOverdueOnly] = useState(
     () => searchParams.get("overdue") === "1",
   );
@@ -288,7 +304,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   );
   const [retailerFilter, setRetailerFilter] = useState("all");
   const [marketFilter, setMarketFilter] = useState("all");
-  const [extraPins, setExtraPins] = useState<MapPin[]>([]);
+  const [extraPins, setExtraPins] = useState<MapPinRow[]>([]);
   const [waveRefreshKey, setWaveRefreshKey] = useState(0);
   const [selectedWaveMap, setSelectedWaveMap] = useState<Map<string, WaveTargetStore>>(
     () => new Map(),
@@ -297,18 +313,50 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [waveInitialSchedule, setWaveInitialSchedule] = useState<AiWavePrefill | null>(
     null,
   );
-  // Brand users (who cannot switch to Admin) get 200 rows a request; ask
-  // for exactly that so each offset step lands where the last page ended.
+
+  // Route optimizer state (Google Routes API)
+  const [activeRoute, setActiveRoute] = useState<OptimizedRoute | null>(null);
+  const [routingBusy, setRoutingBusy] = useState(false);
+
+  // White-space prospects state (Google Places API New)
+  const [showProspects, setShowProspects] = useState(false);
+  const [prospectCategory, setProspectCategory] = useState<string>("all");
+  const [prospects, setProspects] = useState<ReadonlyArray<ProspectPin>>([]);
+  const [prospectsBusy, setProspectsBusy] = useState(false);
+  const [addingProspectId, setAddingProspectId] = useState<string | null>(null);
+
   const { canToggleRole } = useSparkRole();
   const pageSize = accountMapPageSize(!canToggleRole);
   const [scanned, setScanned] = useState(pageSize);
   const [loadingRest, setLoadingRest] = useState(false);
-  // This component only commits after the pin query resolves, so the
-  // effect mounts Maps JS on the following paint — the store list first.
   const [mapsReady, setMapsReady] = useState(false);
   useEffect(() => {
     setMapsReady(true);
   }, []);
+
+  // Self-healing geocode repair on mount: places any unplaced or cross-state
+  // mismatched request pins (e.g. venue-autocomplete collisions) into RequestMapPoint.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      let anyRepaired = false;
+      for (let pass = 0; pass < 3; pass += 1) {
+        const res = await repairAccountMapPins(tenantId || null, 25);
+        if (!active) return;
+        if (res.repaired > 0) anyRepaired = true;
+        if (!res.lookupAvailable || res.remaining === 0 || res.repaired === 0) break;
+      }
+      if (active && anyRepaired) {
+        setExtraPins([]);
+        setScanned(pageSize);
+        autoFilled.current = null;
+        setWaveRefreshKey((k) => k + 1);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [tenantId, pageSize]);
 
   useEffect(() => {
     const q = searchParams.get("q");
@@ -334,6 +382,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setLoadingRest(false);
     setSelectedWaveMap(new Map());
     setWaveSheetOpen(false);
+    setActiveRoute(null);
+    setShowProspects(false);
+    setProspects([]);
+    setAiStates([]);
+    setAiBanner(null);
   }, [tenantId, pageSize]);
 
   const data = useLazyLoadQuery<AccountMapQueryType>(
@@ -349,43 +402,48 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const pinTotal = data?.accountMapPinTotal ?? null;
   const truncation = accountMapTruncation({ total: pinTotal, scanned });
 
-  const loadRest = useCallback(async (upTo: number = Number.POSITIVE_INFINITY) => {
-    if (loadingRest || pinTotal == null || scanned >= pinTotal) return;
-    setLoadingRest(true);
-    const CONCURRENCY = 4;
-    try {
-      let offset = scanned;
-      const accumulated = [...extraPins];
-      const cap = Math.min(pinTotal, upTo);
-      while (offset < cap) {
-        const batchOffsets: number[] = [];
-        for (let i = 0; i < CONCURRENCY && offset < cap; i += 1) {
-          batchOffsets.push(offset);
-          offset += pageSize;
+  const loadRest = useCallback(
+    async (upTo: number = Number.POSITIVE_INFINITY) => {
+      if (loadingRest || pinTotal == null || scanned >= pinTotal) return;
+      setLoadingRest(true);
+      const CONCURRENCY = 4;
+      try {
+        let offset = scanned;
+        const accumulated = [...extraPins];
+        const cap = Math.min(pinTotal, upTo);
+        while (offset < cap) {
+          const batchOffsets: number[] = [];
+          for (let i = 0; i < CONCURRENCY && offset < cap; i += 1) {
+            batchOffsets.push(offset);
+            offset += pageSize;
+          }
+          const pages = await Promise.all(
+            batchOffsets.map((batchOffset) =>
+              fetchQuery<AccountMapQueryType>(
+                environment,
+                AccountMapQuery,
+                { first: pageSize, offset: batchOffset, tenantId: tenantId || null },
+                { fetchPolicy: "network-only" },
+              ).toPromise(),
+            ),
+          );
+          for (const page of pages) {
+            const rows = (page?.accountMapPins ?? []).filter((p): p is MapPinRow =>
+              Boolean(p),
+            );
+            accumulated.push(...rows);
+          }
+          setExtraPins([...accumulated]);
+          setScanned(Math.min(cap, offset));
         }
-        const pages = await Promise.all(
-          batchOffsets.map((batchOffset) =>
-            fetchQuery<AccountMapQueryType>(
-              environment,
-              AccountMapQuery,
-              { first: pageSize, offset: batchOffset, tenantId: tenantId || null },
-              { fetchPolicy: "network-only" },
-            ).toPromise(),
-          ),
-        );
-        for (const page of pages) {
-          const rows = (page?.accountMapPins ?? []).filter((p): p is MapPin => Boolean(p));
-          accumulated.push(...rows);
-        }
-        setExtraPins([...accumulated]);
-        setScanned(Math.min(cap, offset));
+      } catch {
+        // Keep pins we have and leave "Load the rest" to try again.
+      } finally {
+        setLoadingRest(false);
       }
-    } catch {
-      // Keep pins we have and leave "Load the rest" to try again.
-    } finally {
-      setLoadingRest(false);
-    }
-  }, [extraPins, loadingRest, pageSize, pinTotal, scanned, tenantId]);
+    },
+    [extraPins, loadingRest, pageSize, pinTotal, scanned, tenantId],
+  );
 
   const autoFilled = useRef<string | null>(null);
   useEffect(() => {
@@ -397,7 +455,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   }, [loadRest, pageSize, pinTotal, scanned, tenantId]);
 
   const stores = useMemo(() => {
-    const first = (data?.accountMapPins ?? []).filter((p): p is MapPin => Boolean(p));
+    const first = (data?.accountMapPins ?? []).filter((p): p is MapPinRow => Boolean(p));
     const rows: PinRow[] = [...first, ...extraPins];
     return buildStores(rows, list.entries);
   }, [data, extraPins, list.entries]);
@@ -408,15 +466,20 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       q: deferredSearch,
       coverage,
       state: stateFilter,
+      states: aiStates.length > 0 ? aiStates : undefined,
       retailer: retailerFilter,
       market: marketFilter,
     }),
-    [deferredSearch, coverage, stateFilter, retailerFilter, marketFilter],
+    [deferredSearch, coverage, stateFilter, aiStates, retailerFilter, marketFilter],
   );
-  const overdueCutoffMs = useMemo(() => Date.now() - 60 * 86_400_000, []);
+  const overdueCutoffMs = useMemo(
+    () => Date.now() - overdueDaysWindow * 86_400_000,
+    [overdueDaysWindow],
+  );
+  const overdue60CutoffMs = useMemo(() => Date.now() - 60 * 86_400_000, []);
   const overdueCount = useMemo(
-    () => stores.filter((s) => isStoreOverdue60d(s, overdueCutoffMs)).length,
-    [stores, overdueCutoffMs],
+    () => stores.filter((s) => isStoreOverdueBy(s, overdue60CutoffMs)).length,
+    [stores, overdue60CutoffMs],
   );
   const [storeSignals, setStoreSignals] = useState<StoreSignalRow[]>([]);
   useEffect(() => {
@@ -451,7 +514,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const baseFiltered = useMemo(() => filterStores(stores, filters), [stores, filters]);
   const filtered = useMemo(() => {
     let rows = overdueOnly
-      ? baseFiltered.filter((s) => isStoreOverdue60d(s, overdueCutoffMs))
+      ? baseFiltered.filter((s) => isStoreOverdueBy(s, overdueCutoffMs))
       : baseFiltered;
     if (signalsOnly) {
       rows = rows.filter((s) => matchesStoreSignal(s, storeSignals, false));
@@ -462,15 +525,19 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const shown = useMemo(() => storeCounts(filtered), [filtered]);
   const states = useMemo(() => stateOptions(stores), [stores]);
   const retailers = useMemo(() => retailerOptions(stores), [stores]);
-  const markets = useMemo(() => marketOptions(stores, stateFilter), [stores, stateFilter]);
-  const filtering = hasFilters({ ...filters, q: search }) || overdueOnly || signalsOnly;
+  const markets = useMemo(
+    () => marketOptions(stores, stateFilter),
+    [stores, stateFilter],
+  );
+  const filtering =
+    hasFilters({ ...filters, q: search }) || overdueOnly || signalsOnly;
 
   const coverageSummary = useMemo(
     () => computeAccountCoverageSummary(filtering ? shown : counts),
     [filtering, shown, counts],
   );
 
-  const scope = `${tenantId ?? "all"}|${coverage}|${overdueOnly ? "od" : ""}|${signalsOnly ? "sig" : ""}|${stateFilter}|${marketFilter}|${retailerFilter}|${deferredSearch.trim().toLowerCase()}`;
+  const scope = `${tenantId ?? "all"}|${coverage}|${overdueOnly ? `od${overdueDaysWindow}` : ""}|${signalsOnly ? "sig" : ""}|${stateFilter}|${aiStates.join(",")}|${marketFilter}|${retailerFilter}|${deferredSearch.trim().toLowerCase()}`;
   const fitKey = useMemo(() => storesFitKey(scope, filtered), [scope, filtered]);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -501,6 +568,17 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     },
     [navigate],
   );
+  const scheduleProspect = useCallback(
+    (p: ProspectPin) => {
+      const params = new URLSearchParams({
+        venue: p.name,
+        address: p.address,
+      });
+      if (p.stateCode) params.set("state", p.stateCode);
+      navigate(`/requests/create?${params.toString()}`);
+    },
+    [navigate],
+  );
   const openProfile = useCallback(
     (store: Store) => {
       openStoreSheet({
@@ -522,6 +600,78 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       position: s.position,
     }),
     [],
+  );
+
+  // Anchor coordinate for "Unpitched doors nearby" discovery:
+  // Selected store -> top Repeat store in filtered view -> first placed store.
+  const prospectAnchor = useMemo(() => {
+    if (selectedKey) {
+      const sel = stores.find((s) => s.key === selectedKey);
+      if (sel?.position) return { pos: sel.position, label: sel.name };
+    }
+    const topRepeat = filtered.find((s) => s.coverage === "repeat" && s.position);
+    if (topRepeat?.position) return { pos: topRepeat.position, label: topRepeat.name };
+    const firstPlaced = filtered.find((s) => s.position);
+    if (firstPlaced?.position) {
+      return { pos: firstPlaced.position, label: firstPlaced.market || firstPlaced.name };
+    }
+    return null;
+  }, [selectedKey, stores, filtered]);
+
+  useEffect(() => {
+    if (!showProspects || !prospectAnchor) {
+      setProspects([]);
+      return;
+    }
+    let active = true;
+    setProspectsBusy(true);
+    fetchNearbyProspects({
+      tenantId: tenantId || null,
+      lat: prospectAnchor.pos.lat,
+      lng: prospectAnchor.pos.lng,
+      radiusMiles: 8,
+      category: prospectCategory,
+    })
+      .then((rows) => {
+        if (active) setProspects(rows);
+      })
+      .finally(() => {
+        if (active) setProspectsBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [showProspects, prospectAnchor, prospectCategory, tenantId]);
+
+  const handleAddProspectToRoster = useCallback(
+    async (p: ProspectPin) => {
+      if (!tenantId) {
+        showAlert("Choose a brand first to save stores to its account list.", "warning");
+        return;
+      }
+      setAddingProspectId(p.placeId);
+      try {
+        await list.upload([
+          toListInput({
+            name: p.name,
+            address: p.address.split(",")[0] || p.address,
+            city: p.city,
+            state: p.stateCode,
+            zip: p.zipCode,
+            chain: p.name,
+            lat: p.lat,
+            lng: p.lng,
+          }),
+        ]);
+        setProspects((prev) => prev.filter((item) => item.placeId !== p.placeId));
+        showAlert(`Added ${p.name} to account list.`, "success");
+      } catch (err) {
+        showAlert(`Could not add prospect: ${(err as Error).message}`, "error");
+      } finally {
+        setAddingProspectId(null);
+      }
+    },
+    [tenantId, list, showAlert],
   );
 
   useEffect(() => {
@@ -553,7 +703,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     toWaveStore,
     truncation.truncated,
   ]);
+
   const toggleWaveStore = useCallback((target: WaveTargetStore) => {
+    setActiveRoute(null);
     setSelectedWaveMap((prev) => {
       const next = new Map(prev);
       if (next.has(target.key)) next.delete(target.key);
@@ -569,6 +721,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   );
   const selectManyWaveStores = useCallback(
     (targets: ReadonlyArray<WaveTargetStore>) => {
+      setActiveRoute(null);
       setSelectedWaveMap((prev) => {
         const next = new Map(prev);
         const allPresent =
@@ -591,6 +744,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     () => Array.from(selectedWaveMap.values()),
     [selectedWaveMap],
   );
+  const plottableWaveStores = useMemo(
+    () => selectedWaveList.filter((s) => s.position !== null),
+    [selectedWaveList],
+  );
   const waveIsland = useMemo(
     () => summarizeWaveIsland(selectedWaveList),
     [selectedWaveList],
@@ -600,8 +757,96 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const toggleSelectAllFiltered = useCallback(() => {
     selectManyWaveStores(filtered.map(toWaveStore));
   }, [filtered, selectManyWaveStores, toWaveStore]);
+
+  const handlePlanBlitzRoute = useCallback(async () => {
+    if (plottableWaveStores.length < 2) {
+      showAlert("Select at least 2 mapped stores to optimize a driving route.", "warning");
+      return;
+    }
+    setRoutingBusy(true);
+    try {
+      const route = await optimizeAccountMapRoute(
+        plottableWaveStores.map((s) => ({
+          key: s.key,
+          name: s.name,
+          lat: s.position!.lat,
+          lng: s.position!.lng,
+        })),
+        true,
+      );
+      if (!route.ok) {
+        showAlert(route.error || "Could not compute route.", "warning");
+        return;
+      }
+      setActiveRoute(route);
+      // Reorder selectedWaveMap into the optimized stop sequence!
+      setSelectedWaveMap((prev) => {
+        const reordered = new Map<string, WaveTargetStore>();
+        for (const k of route.orderedKeys) {
+          const item = prev.get(k);
+          if (item) reordered.set(k, item);
+        }
+        for (const [k, v] of prev.entries()) {
+          if (!reordered.has(k)) reordered.set(k, v);
+        }
+        return reordered;
+      });
+    } catch (err) {
+      showAlert(`Route planning failed: ${(err as Error).message}`, "error");
+    } finally {
+      setRoutingBusy(false);
+    }
+  }, [plottableWaveStores, showAlert]);
+
+  const handleAskAiSearch = useCallback(
+    async (rawQuery?: string) => {
+      const q = (rawQuery ?? search).trim();
+      if (!q) return;
+      setAiParsing(true);
+      try {
+        const parsed = await parseAccountMapNaturalQuery(q, tenantId || null);
+        setCoverage(
+          parsed.coverage === "never_visited" ||
+            parsed.coverage === "sampled" ||
+            parsed.coverage === "repeat" ||
+            parsed.coverage === "planned"
+            ? parsed.coverage
+            : "all",
+        );
+        if (parsed.states.length === 1) {
+          setStateFilter(parsed.states[0]);
+          setAiStates([]);
+        } else if (parsed.states.length > 1) {
+          setStateFilter("all");
+          setAiStates([...parsed.states]);
+        } else {
+          setStateFilter("all");
+          setAiStates([]);
+        }
+        if (parsed.overdueDays && parsed.overdueDays > 0) {
+          setOverdueDaysWindow(parsed.overdueDays);
+          setOverdueOnly(true);
+        } else {
+          setOverdueDaysWindow(60);
+          setOverdueOnly(false);
+        }
+        setSignalsOnly(Boolean(parsed.signalsOnly));
+        setMarketFilter("all");
+        setRetailerFilter("all");
+        setSearch(parsed.searchText);
+        setAiBanner(parsed.explanation);
+      } catch {
+        // Keep standard instant text filter active if AI endpoint is unreachable.
+      } finally {
+        setAiParsing(false);
+      }
+    },
+    [search, tenantId],
+  );
+
   const handleWaveCreated = useCallback(
     ({ retainStoreKeys }: { createdCount: number; retainStoreKeys: string[] }) => {
+      setActiveRoute(null);
       setSelectedWaveMap((prev) => {
         if (retainStoreKeys.length === 0) return new Map();
         const keep = new Set(retainStoreKeys);
@@ -626,8 +871,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const clearFilters = () => {
     setCoverage("all");
     setOverdueOnly(false);
+    setOverdueDaysWindow(60);
     setSignalsOnly(false);
     setStateFilter("all");
+    setAiStates([]);
+    setAiBanner(null);
     setMarketFilter("all");
     setRetailerFilter("all");
     setSearch("");
@@ -654,6 +902,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       ? "No stores yet: nothing with a map position, and no account list uploaded."
       : "No stores match these filters.";
   const offMap = shown.all - shown.onMap;
+
+  const routeMapsHref = useMemo(() => {
+    if (!activeRoute?.ok) return null;
+    const pts = activeRoute.orderedKeys
+      .map((k) => stores.find((s) => s.key === k)?.position)
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    return multiStopDirectionsUrl(pts);
+  }, [activeRoute, stores]);
 
   return (
     <div
@@ -686,15 +942,36 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       <SparkFilterBar
         label="Stores"
         search={
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by store, city or address"
-            aria-label="Search stores by name, city or address"
-            className="spark-filter-search"
-            style={{ minWidth: 240, maxWidth: 320 }}
-          />
+          <div className="inline-flex items-center gap-1.5">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && search.trim().split(/\s+/).length >= 2) {
+                  e.preventDefault();
+                  void handleAskAiSearch(search);
+                }
+              }}
+              placeholder="Search store, city, or ask AI (e.g. 'unvisited WI & MN')…"
+              aria-label="Search stores by name, city, address, or natural language"
+              className="spark-filter-search"
+              style={{ minWidth: 250, maxWidth: 340 }}
+            />
+            {search.trim().length >= 3 ? (
+              <button
+                type="button"
+                disabled={aiParsing}
+                onClick={() => void handleAskAiSearch(search)}
+                title="Interpret search with AI filters (states, coverage, overdue, OOS leads)"
+                className="chip chip-muted inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <Sparkles size={12} />
+                {aiParsing ? "Thinking…" : "Ask AI"}
+              </button>
+            ) : null}
+          </div>
         }
       >
         {chips.map((c) => {
@@ -725,7 +1002,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         {overdueCount > 0 && (
           <button
             type="button"
-            onClick={() => setOverdueOnly((v) => !v)}
+            onClick={() => {
+              setOverdueDaysWindow(60);
+              setOverdueOnly((v) => !v);
+            }}
             aria-pressed={overdueOnly}
             className="chip chip-muted"
             title="Stores whose last filed demo was 60+ days ago with no upcoming visit planned"
@@ -738,7 +1018,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 : undefined
             }
           >
-            Overdue 60d+ · {overdueCount.toLocaleString("en-US")}
+            Overdue {overdueDaysWindow}d+ · {overdueCount.toLocaleString("en-US")}
           </button>
         )}
         {signalCount > 0 && (
@@ -793,6 +1073,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           value={stateFilter}
           onChange={(e) => {
             setStateFilter(e.target.value);
+            setAiStates([]);
             setMarketFilter("all");
           }}
           aria-label="Filter by state"
@@ -859,12 +1140,139 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         ) : null}
       </SparkFilterBar>
 
+      {aiBanner ? (
+        <div
+          role="status"
+          className="spark-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <Sparkles size={13} style={{ color: "var(--spark-ok-ink)" }} />
+            <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+              AI filter: {aiBanner}
+            </span>
+            <span style={{ color: "var(--spark-text-meta)" }}>
+              ({storesWord(filtered.length)} matched)
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {filtered.length > 0 && filtered.length <= 100 ? (
+              <button
+                type="button"
+                onClick={() => selectManyWaveStores(filtered.map(toWaveStore))}
+                className="spark-btn-ghost text-xs !px-2.5 !py-1"
+              >
+                Select {filtered.length} for wave
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="inline-flex items-center gap-1 underline cursor-pointer"
+              style={{
+                color: "var(--spark-text-secondary)",
+                background: "none",
+                border: 0,
+              }}
+            >
+              <X size={12} />
+              Reset
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {activeRoute?.ok ? (
+        <div
+          role="region"
+          aria-label="Optimized market blitz route"
+          className="spark-card p-4 space-y-2.5 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <RouteIcon size={14} style={{ color: "var(--spark-text)" }} />
+              <span className="font-bold text-sm" style={{ color: "var(--spark-text)" }}>
+                Optimized {activeRoute.orderedKeys.length}-stop blitz route
+              </span>
+              <span className="chip chip-sm chip-muted tab-num">
+                {activeRoute.totalMiles} mi · ~{activeRoute.totalMinutes} min drive
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              {routeMapsHref ? (
+                <a
+                  href={routeMapsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold underline"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Open route in Google Maps ↗
+                </a>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setActiveRoute(null)}
+                className="underline cursor-pointer"
+                style={{
+                  color: "var(--spark-text-meta)",
+                  background: "none",
+                  border: 0,
+                }}
+              >
+                Hide route
+              </button>
+            </div>
+          </div>
+          <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 m-0 p-0 list-none">
+            {activeRoute.orderedKeys.map((k, idx) => {
+              const s = stores.find((item) => item.key === k);
+              const leg = activeRoute.legs[idx];
+              return (
+                <li key={k} className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-grid place-items-center rounded-full font-bold tab-num"
+                    style={{
+                      width: 18,
+                      height: 18,
+                      fontSize: 10,
+                      background: "var(--spark-text)",
+                      color: "var(--spark-surface)",
+                    }}
+                  >
+                    {idx + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => showOnMap(k)}
+                    className="font-medium hover:underline cursor-pointer"
+                    style={{
+                      color: "var(--spark-text)",
+                      background: "none",
+                      border: 0,
+                      padding: 0,
+                    }}
+                  >
+                    {s?.name ?? k}
+                  </button>
+                  {leg ? (
+                    <span style={{ color: "var(--spark-text-meta)" }}>
+                      → {leg.minutes}m
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
+
       <div className="grid gap-5 grid-cols-1 lg:grid-cols-[1fr_380px]">
         <div className="spark-card overflow-hidden order-1 flex flex-col h-[460px] lg:h-[640px]">
           <div className="relative flex-1 min-h-0">
             {mapsReady ? (
               <AccountMapView
                 apiKey={apiKey}
+                tenantId={tenantId || null}
                 stores={filtered}
                 fitKey={fitKey}
                 scope={scope}
@@ -874,20 +1282,72 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 onCloseCard={closeCard}
                 onSchedule={schedule}
                 onOnlyRetailer={onlyRetailer}
+                activeRoute={activeRoute}
+                prospects={showProspects ? prospects : []}
+                onAddProspectToRoster={handleAddProspectToRoster}
+                onScheduleProspect={scheduleProspect}
+                addingProspectId={addingProspectId}
               />
             ) : null}
           </div>
           <div
-            className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5"
+            className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
             style={{ borderTop: "1px solid var(--spark-border)" }}
           >
-            <CoverageLegend />
-            {offMap > 0 ? (
-              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                {storesWord(offMap)} in the list {offMap === 1 ? "has" : "have"} no
-                map position.
-              </p>
-            ) : null}
+            <CoverageLegend showingProspects={showProspects} />
+            <div className="flex flex-wrap items-center gap-2">
+              {prospectAnchor ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowProspects((v) => !v)}
+                    aria-pressed={showProspects}
+                    title={`Find nearby unpitched stores within 8 miles of ${prospectAnchor.label}`}
+                    className="chip chip-sm chip-muted inline-flex items-center gap-1.5 cursor-pointer"
+                    style={
+                      showProspects
+                        ? {
+                            color: "var(--spark-text)",
+                            outline: "1.5px solid #6366f1",
+                          }
+                        : undefined
+                    }
+                  >
+                    <Compass size={12} />
+                    {prospectsBusy
+                      ? "Scanning nearby…"
+                      : showProspects
+                        ? `Unpitched nearby · ${prospects.length}`
+                        : "Discover unpitched doors"}
+                  </button>
+                  {showProspects ? (
+                    <select
+                      value={prospectCategory}
+                      onChange={(e) => setProspectCategory(e.target.value)}
+                      aria-label="Unpitched store category"
+                      className="text-xs py-1 px-2 rounded-lg"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    >
+                      <option value="all">All retail</option>
+                      <option value="liquor">Liquor stores</option>
+                      <option value="grocery">Grocery &amp; supermarket</option>
+                      <option value="convenience">C-stores</option>
+                      <option value="bar">Bars &amp; on-premise</option>
+                    </select>
+                  ) : null}
+                </>
+              ) : null}
+              {offMap > 0 ? (
+                <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                  {storesWord(offMap)} in the list {offMap === 1 ? "has" : "have"} no
+                  map position.
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -1047,10 +1507,13 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
-              onClick={() => setSelectedWaveMap(new Map())}
+              onClick={() => {
+                setActiveRoute(null);
+                setSelectedWaveMap(new Map());
+              }}
               className="underline px-1 cursor-pointer"
               style={{
                 color: "var(--spark-text-secondary)",
@@ -1060,6 +1523,17 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             >
               Clear ({selectedWaveList.length.toLocaleString("en-US")})
             </button>
+            {plottableWaveStores.length >= 2 ? (
+              <button
+                type="button"
+                disabled={routingBusy}
+                onClick={() => void handlePlanBlitzRoute()}
+                className="spark-btn-ghost px-3 py-2 rounded-xl font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RouteIcon size={13} />
+                {routingBusy ? "Optimizing…" : "Plan blitz route"}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setWaveSheetOpen(true)}

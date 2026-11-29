@@ -548,14 +548,23 @@ function ExpressFormBody() {
     // now flow through instead of being overwritten with [0,0], so the
     // Event geocodes correctly and the "new gig nearby" haversine push
     // works.
+    let finalLat = latitude;
+    let finalLng = longitude;
+    if ((finalLat == null || finalLng == null) && address.trim()) {
+      const resolvedFallback = await resolveAddressPlace(address);
+      if (resolvedFallback) {
+        finalLat = resolvedFallback.lat;
+        finalLng = resolvedFallback.lng;
+      }
+    }
     const hasRealGeocode =
-      latitude != null &&
-      longitude != null &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude) &&
-      !(latitude === 0 && longitude === 0);
+      finalLat != null &&
+      finalLng != null &&
+      Number.isFinite(finalLat) &&
+      Number.isFinite(finalLng) &&
+      !(finalLat === 0 && finalLng === 0);
     const coordinates: [number, number] = hasRealGeocode
-      ? [Number(latitude), Number(longitude)]
+      ? [Number(finalLat), Number(finalLng)]
       : [0, 0];
 
     let successes = 0;
@@ -882,23 +891,12 @@ function ExpressFormBody() {
               bias="establishment"
               suggestionTheme="light"
               onResolved={(p) => {
-                // Set the venue to the canonical retailer name (no
-                // location suffix) so metrics aggregate by chain.
-                // The full address goes into the Address field.
+                // Only set the canonical retailer / banner name here. Because
+                // `bias="establishment"` collapses all branches of a chain into
+                // one suggestion, `p.lat`/`p.lng` belong to whichever branch
+                // Google ranked first nationwide (e.g. Minot, ND instead of
+                // Menomonie, WI) — never copy those onto the request!
                 setVenue(p.retailerName || p.placeName || "");
-                if (!address) setAddress(p.formattedAddress);
-                // Capture the resolved establishment's coordinates so the
-                // request carries a real geocode even if the requestor
-                // never touches the Address field. The Address picker (the
-                // more precise locator) overwrites these if used after.
-                if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
-                  setLatitude(p.lat);
-                  setLongitude(p.lng);
-                }
-                if (p.timezoneId) {
-                  const match = matchTimezoneOption(p.timezoneId, timeZones);
-                  if (match) setTimezoneId(String(match.id));
-                }
               }}
               placeholder="e.g., Whole Foods - Brentwood"
               className={inputCls}
@@ -907,7 +905,11 @@ function ExpressFormBody() {
           <Field label="Full Address *">
             <GooglePlacesInput
               value={address}
-              onChange={setAddress}
+              onChange={(val) => {
+                setAddress(val);
+                setLatitude(null);
+                setLongitude(null);
+              }}
               suggestionTheme="light"
               onResolved={(p) => {
                 setAddress(p.formattedAddress);

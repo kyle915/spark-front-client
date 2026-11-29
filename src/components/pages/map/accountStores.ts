@@ -94,7 +94,10 @@ export function marketFromAddress(address: string | null | undefined): {
   city: string;
   state: string;
 } {
-  const raw = String(address || "").trim();
+  const raw = String(address || "")
+    .trim()
+    .replace(/,\s*(?:USA|United States(?: of America)?|U\.S\.A?\.?)\s*$/i, "")
+    .trim();
   const m = raw.match(/^(.*?),\s*([A-Za-z]{2})\s+\d{5}(?:-\d{4})?\s*$/);
   if (!m) return { city: "", state: "" };
   const state = m[2].toUpperCase();
@@ -356,6 +359,8 @@ export type StoreFilters = {
   coverage: CoverageFilter;
   /** Two-letter state code, or "all". */
   state: string;
+  /** Optional multi-state set from Ask-the-Map AI filter (e.g. ["WI", "MN"]). */
+  states?: ReadonlyArray<string>;
   /** Chain key (casing and light punctuation folded), a raw banner name, or "all". */
   retailer: string;
   /** Market key from `marketKey` ("tempe|AZ"), or "all". Optional for callers
@@ -388,11 +393,17 @@ export function filterStores(
   stores: ReadonlyArray<Store>,
   f: StoreFilters,
 ): Store[] {
+  const stateSet =
+    f.states && f.states.length > 0 ? new Set(f.states.map((x) => x.toUpperCase())) : null;
   return stores.filter((s) => {
     if (f.coverage === "planned" ? !s.planned : f.coverage !== "all" && s.coverage !== f.coverage) {
       return false;
     }
-    if (f.state !== "all" && s.state !== f.state) return false;
+    if (stateSet) {
+      if (!stateSet.has(s.state)) return false;
+    } else if (f.state !== "all" && s.state !== f.state) {
+      return false;
+    }
     if (f.market && f.market !== "all" && marketKey(s) !== f.market) return false;
     if (
       f.retailer !== "all" &&
@@ -408,6 +419,7 @@ export const hasFilters = (f: StoreFilters): boolean =>
   f.q.trim() !== "" ||
   f.coverage !== "all" ||
   f.state !== "all" ||
+  Boolean(f.states && f.states.length > 0) ||
   f.retailer !== "all" ||
   (f.market ?? "all") !== "all";
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   canonicalRetailerName,
+  ianaFromCoordsAndState,
   normalizeForMatch,
   shouldAutoResolveTyped,
 } from "./GooglePlacesInput";
@@ -83,5 +84,15 @@ describe("canonicalRetailerName — preserves brand ampersands", () => {
     expect(
       canonicalRetailerName("Whole Foods Market - Brentwood"),
     ).toBe("Whole Foods Market");
+  });
+});
+
+describe("ianaFromCoordsAndState — split-zone US states + Menomonie WI", () => {
+  it("resolves Menomonie WI to America/Chicago and split-zone states accurately", () => {
+    expect(ianaFromCoordsAndState(44.8768, -91.9195, "WI")).toBe("America/Chicago");
+    expect(ianaFromCoordsAndState(30.4213, -87.2169, "FL")).toBe("America/Chicago");
+    expect(ianaFromCoordsAndState(28.5383, -81.3792, "FL")).toBe("America/New_York");
+    expect(ianaFromCoordsAndState(35.9606, -83.9207, "TN")).toBe("America/New_York");
+    expect(ianaFromCoordsAndState(31.7619, -106.485, "TX")).toBe("America/Denver");
   });
 });

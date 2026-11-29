@@ -135,6 +135,16 @@ type AccountListSaveResult {
   awaitingPosition: Int!
 }
 
+type AccountMapAiFilterType {
+  coverage: String!
+  states: [String!]!
+  searchText: String!
+  overdueDays: Int
+  signalsOnly: Boolean!
+  autoSelectWave: Boolean!
+  explanation: String!
+}
+
 type AccountMapCoverage {
   rosterTotal: Int!
   sampled: Int!
@@ -160,6 +170,74 @@ type AccountMapPin {
   storeKey: String!
   locationSource: String!
   lastVisitDate: String
+}
+
+type AccountMapPlaceIntelType {
+  storeKey: String!
+  placeId: String
+  businessStatus: String!
+  openNow: Boolean
+  hoursSummary: String!
+  weekdayHours: [String!]!
+  rating: Float
+  userRatingCount: Int
+  googleMapsUri: String
+  hasStreetView: Boolean!
+  streetViewPanoId: String
+  streetViewHeading: Int
+  aiBrief: String!
+}
+
+type AccountMapProspectType {
+  placeId: String!
+  name: String!
+  address: String!
+  city: String!
+  stateCode: String!
+  zipCode: String!
+  lat: Float!
+  lng: Float!
+  rating: Float
+  userRatingCount: Int
+  primaryType: String!
+  googleMapsUri: String
+}
+
+type AccountMapRepairResult {
+  repaired: Int!
+  notFound: Int!
+  remaining: Int!
+  lookupAvailable: Boolean!
+}
+
+type AccountMapRouteLegType {
+  fromKey: String!
+  toKey: String!
+  miles: Float!
+  minutes: Int!
+}
+
+type AccountMapRoutePointType {
+  lat: Float!
+  lng: Float!
+}
+
+type AccountMapRouteResult {
+  ok: Boolean!
+  source: String!
+  totalMiles: Float!
+  totalMinutes: Int!
+  orderedKeys: [String!]!
+  legs: [AccountMapRouteLegType!]!
+  path: [AccountMapRoutePointType!]!
+  error: String
+}
+
+input AccountMapRouteStopInput {
+  key: String!
+  name: String!
+  lat: Float!
+  lng: Float!
 }
 
 type ActivationPlanDetailResponse {
@@ -2087,6 +2165,27 @@ type CheckoutSessionOutcome {
   mode: String
   alreadyCompleted: Boolean!
   disclosure: String
+}
+
+type CleanAccountListResultType {
+  rows: [CleanedAccountListRowType!]!
+  cleanedNames: Int!
+  extractedChains: Int!
+  splitAddresses: Int!
+  dedupedInFile: Int!
+  usedAi: Boolean!
+}
+
+type CleanedAccountListRowType {
+  name: String!
+  address: String!
+  city: String!
+  state: String!
+  zip: String!
+  chain: String!
+  notes: String!
+  lat: Float
+  lng: Float
 }
 
 """
@@ -6860,6 +6959,10 @@ type Mutation {
   createRequestsWave(input: CreateRequestsWaveInput!): CreateRequestsWaveResponse!
   saveAccountList(tenantId: ID!, accounts: [AccountListEntryInput!]!): AccountListSaveResult!
   placeAccountListEntries(tenantId: ID!, limit: Int = null): AccountListPlaceResult!
+  repairAccountMapPins(tenantId: ID = null, limit: Int = null): AccountMapRepairResult!
+  accountMapOptimizeRoute(stops: [AccountMapRouteStopInput!]!, optimizeOrder: Boolean! = true): AccountMapRouteResult!
+  accountMapParseQuery(query: String!, tenantId: ID = null): AccountMapAiFilterType!
+  cleanAccountListUpload(tenantId: ID!, accounts: [AccountListEntryInput!]!): CleanAccountListResultType!
   decideStoreNameGroup(tenantId: ID!, groupKey: String!, action: String!, canonicalName: String = null, aliasUuids: [ID!] = null): StoreNameDecision!
   undoStoreNameAlias(tenantId: ID!, aliasUuid: ID!): StoreNameDecision!
   checkStoreNames(tenantId: ID!): StoreNameCheck!
@@ -8353,6 +8456,8 @@ type Query {
   sheetShifts(date: String = null, tenantId: ID = null): [SheetShiftRow!]!
   liveShiftBoard(date: String = null, tenantId: ID = null): [LiveBoardShift!]!
   accountListEntries(tenantId: ID!): [AccountListEntryType!]!
+  accountMapPlaceIntel(storeKey: String!, name: String!, address: String!, lat: Float!, lng: Float!, tenantId: ID = null): AccountMapPlaceIntelType!
+  accountMapNearbyProspects(lat: Float!, lng: Float!, radiusMiles: Float! = 8, category: String! = "all", tenantId: ID = null): [AccountMapProspectType!]!
   storeNameSuggestions(tenantId: ID!): StoreNameSuggestions!
   eventConfirmationFormOptions(tenantId: ID!): EventConfirmationFormOptions!
   upcomingShiftsForConfirmation(tenantId: ID!): [ConfirmationShiftOption!]!
@@ -8505,6 +8610,7 @@ type Query {
   photoLibrary(tenantId: ID!, filters: PhotoLibraryFilterInput = null, first: Int! = 60, offset: Int! = 0): PhotoLibraryPage!
   interpretPhotoSearch(tenantId: ID!, text: String!): PhotoSearchInterpretation!
   tenantWeeklySummary(tenantId: ID!): TenantWeeklySummary
+  tenantWeeklySummaries(tenantId: ID!, limit: Int! = 12): [TenantWeeklySummary!]!
   weeklyClientSummaries(weekStart: String = null, period: String! = "week"): WeeklyClientSummaryWeek
   programBrief(tenantId: ID!, startDate: String!, endDate: String!): ProgramBriefView
   tenantStoreInsights(tenantId: ID!): TenantStoreInsights
@@ -13361,13 +13467,13 @@ type UserType {
   isActive: Boolean!
   dateJoined: DateTime!
   status: UserStatusType!
-  email: String!
+  firstName: String
+  lastName: String
 
   """Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only."""
   username: String!
   id: ID!
-  firstName: String
-  lastName: String
+  email: String!
   archived: Boolean!
   verified: Boolean!
 }

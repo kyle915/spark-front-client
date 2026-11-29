@@ -829,22 +829,15 @@ const SparkRequestInner: React.FC = () => {
   const geocode = async (
     raw: string,
   ): Promise<[number, number] | null> => {
-    // Use Google Geocoding API via the same key we use for Maps. Server-
-    // side proxying would be cleaner but for v1 we hit it client-side.
-    const key = (import.meta as { env?: Record<string, string> }).env
-      ?.VITE_GOOGLE_MAPS_API_KEY;
-    if (!key || !raw) return null;
-    try {
-      const resp = await fetch(
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(raw)}&key=${key}`,
-      );
-      const data = await resp.json();
-      const loc = data?.results?.[0]?.geometry?.location;
-      if (typeof loc?.lat === "number" && typeof loc?.lng === "number") {
-        return [loc.lat, loc.lng];
-      }
-    } catch {
-      /* ignore — fall back to [0,0] */
+    if (!raw.trim()) return null;
+    const resolved = await resolveAddressPlace(raw);
+    if (
+      resolved &&
+      Number.isFinite(resolved.lat) &&
+      Number.isFinite(resolved.lng) &&
+      (resolved.lat !== 0 || resolved.lng !== 0)
+    ) {
+      return [resolved.lat, resolved.lng];
     }
     return null;
   };

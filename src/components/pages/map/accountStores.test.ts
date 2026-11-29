@@ -356,6 +356,10 @@ describe("helpers", () => {
       city: "Tempe",
       state: "AZ",
     });
+    expect(marketFromAddress("207 Pine Ave E, Menomonie, WI 54751, USA")).toEqual({
+      city: "Menomonie",
+      state: "WI",
+    });
     expect(marketFromAddress("no zip here")).toEqual({ city: "", state: "" });
   });
 
@@ -492,9 +496,15 @@ describe("markets and last demo", () => {
     expect(marketOptions(stores, "TX").map((m) => m.name)).toEqual(["Austin, TX"]);
   });
 
-  it("filters by market", () => {
+  it("filters by market and by multi-state AI filter", () => {
     const tempe = filterStores(stores, { ...NO_FILTERS, market: "tempe|AZ" });
     expect(tempe.map((s) => s.key).sort()).toEqual(["a", "b"]);
     expect(hasFilters({ ...NO_FILTERS, market: "tempe|AZ" })).toBe(true);
+
+    const multi = filterStores(stores, { ...NO_FILTERS, states: ["AZ", "TX"] });
+    expect(multi.map((s) => s.key).sort()).toEqual(["a", "b", "c"]);
+    const onlyTx = filterStores(stores, { ...NO_FILTERS, states: ["TX"] });
+    expect(onlyTx.map((s) => s.key)).toEqual(["c"]);
+    expect(hasFilters({ ...NO_FILTERS, states: ["TX"] })).toBe(true);
   });
 });
