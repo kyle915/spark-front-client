@@ -10,10 +10,29 @@ import Layout from "@/layout/Layout";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import GooglePlacesInput, {
+  ianaFromCoordsAndState,
   matchTimezoneOption,
   resolveAddressPlace,
 } from "@/components/inputs/GooglePlacesInput";
+import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
+import type { AccountMapQuery as AccountMapQueryType } from "@api/queries/__generated__/AccountMapQuery.graphql";
+import { fetchAccountList } from "@/components/pages/map/accountListApi";
+import { CoverageMark } from "@/components/pages/map/AccountMapView";
+import {
+  marketFromAddress,
+  type ListEntry,
+  type PinRow,
+} from "@/components/pages/map/accountStores";
+import {
+  buildUnifiedVenueIndex,
+  formatCoverageBadge,
+  formatVenueSubMeta,
+  matchUnifiedVenues,
+  type PriorRequestEdgeNode,
+  type UnifiedVenueSuggestion,
+} from "./unifiedVenueIndex";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 // resolveTimezoneIdByDate maps a picked zone to its DST-correct STD/DST
 // sibling for a given date. We dedupe the Time Zone dropdown to one
@@ -106,83 +125,93 @@ const inputStyle: React.CSSProperties = {
   fontFamily: "Space Grotesk, sans-serif",
 };
 
-// A repeat-venue suggestion built from prior requests.
-type VenueEntry = {
-  name: string;
-  address: string;
-  count: number;
-  lastDate: string;
-  // Carried forward from the most-recent prior request at this venue so
-  // picking a repeat venue can auto-fill distributor + activation type.
-  distributorId: string | null;
-  requestTypeId: string | null;
-};
-
 /**
- * Collapse prior requests into a ranked list of distinct venues for the
- * Create form's type-ahead. Pure — the same logic the old inline memo
- * ran, lifted out so the deferred loader can own the fetch.
- */
-const buildVenueIndex = (
-  edges: CreateFormVenueIndexQueryType["response"]["requests"]["edges"],
-): VenueEntry[] => {
-  const seen = new Map<string, VenueEntry>();
-  for (const e of edges ?? []) {
-    const n = e?.node;
-    if (!n) continue;
-    const name = n.retailer?.name ?? n.name ?? "";
-    if (!name) continue;
-    const addr = n.address ?? "";
-    const key = `${name.toLowerCase()}|${addr.toLowerCase()}`;
-    const existing = seen.get(key);
-    const date = n.date ?? "";
-    const distId = n.distributor?.id ? String(n.distributor.id) : null;
-    const typeId = n.requestType?.id ? String(n.requestType.id) : null;
-    if (!existing) {
-      seen.set(key, {
-        name,
-        address: addr,
-        count: 1,
-        lastDate: date,
-        distributorId: distId,
-        requestTypeId: typeId,
-      });
-    } else {
-      existing.count += 1;
-      if (date > existing.lastDate) {
-        existing.lastDate = date;
-        if (distId) existing.distributorId = distId;
-        if (typeId) existing.requestTypeId = typeId;
-      }
-    }
-  }
-  return Array.from(seen.values()).sort((a, b) => b.count - a.count);
-};
-
-/**
- * Deferred loader for the venue type-ahead index. Rendered inside its own
- * <Suspense fallback={null}> so it fetches in the background and never
- * blocks the form's first paint (the old blocking RequestsQuery did).
- * Reports the built index up via onLoaded and renders nothing.
+ * Deferred loader for the unified Account Map + Request venue type-ahead index.
+ * Rendered inside its own <Suspense fallback={null}> so it fetches in the
+ * background and never blocks the form's first paint. Merges:
+ *   1. `AccountMapQuery` pins (`s<pk>` request doors + `e<pk>` recap-discovered doors)
+ *   2. `AccountListQuery` uploaded roster doors (`Never visited` CSV accounts)
+ *   3. `CreateFormVenueIndexQuery` prior requests (carrying distributor & type defaults)
  */
 const VenueIndexLoader: React.FC<{
   tenantId: string | null;
-  onLoaded: (index: VenueEntry[]) => void;
+  onLoaded: (index: UnifiedVenueSuggestion[]) => void;
 }> = ({ tenantId, onLoaded }) => {
-  const data = useLazyLoadQuery<CreateFormVenueIndexQueryType>(
+  const reqData = useLazyLoadQuery<CreateFormVenueIndexQueryType>(
     CreateFormVenueIndexQuery,
     {
-      // Cap well below the old 500. The index dedupes by venue, so a
-      // couple hundred recent rows already surface every repeat venue
-      // a requestor would realistically pick.
       first: 200,
       filters: tenantId ? { tenantId } : null,
     },
     { fetchPolicy: "store-or-network" },
   );
+  const mapData = useLazyLoadQuery<AccountMapQueryType>(
+    AccountMapQuery,
+    {
+      tenantId: tenantId || null,
+      first: 2000,
+      offset: 0,
+    },
+    { fetchPolicy: "store-or-network" },
+  );
+  const [accountList, setAccountList] = useState<ListEntry[]>([]);
+
   useEffect(() => {
-    onLoaded(buildVenueIndex(data?.requests?.edges ?? null));
-  }, [data, onLoaded]);
+    let active = true;
+    if (!tenantId) {
+      setAccountList([]);
+      return;
+    }
+    fetchAccountList(tenantId)
+      .then((rows) => {
+        if (active) setAccountList(rows);
+      })
+      .catch(() => {
+        if (active) setAccountList([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenantId]);
+
+  useEffect(() => {
+    const requestNodes: PriorRequestEdgeNode[] = [];
+    for (const e of reqData?.requests?.edges ?? []) {
+      const n = e?.node;
+      if (!n) continue;
+      requestNodes.push({
+        name: n.name,
+        date: n.date,
+        address: n.address,
+        distributorId: n.distributor?.id ? String(n.distributor.id) : null,
+        requestTypeId: n.requestType?.id ? String(n.requestType.id) : null,
+        retailerName: n.retailer?.name ?? null,
+      });
+    }
+    const mapPins: PinRow[] = (mapData?.accountMapPins ?? []).map((p) => ({
+      name: p.name ?? "",
+      address: p.address ?? "",
+      lat: Number(p.lat),
+      lng: Number(p.lng),
+      date: p.date ?? null,
+      retailerName: p.retailerName ?? "",
+      locationName: p.locationName ?? "",
+      stateCode: p.stateCode ?? "",
+      coverageClass: p.coverageClass ?? "never_visited",
+      visitCount: Number(p.visitCount ?? 0) || 0,
+      planned: Boolean(p.planned),
+      storeKey: p.storeKey ?? "",
+      lastVisitDate: p.lastVisitDate ?? null,
+    }));
+    onLoaded(
+      buildUnifiedVenueIndex({
+        requestNodes,
+        mapPins,
+        accountList,
+      }),
+    );
+  }, [accountList, mapData, onLoaded, reqData]);
+
   return null;
 };
 
@@ -251,10 +280,10 @@ const SparkRequestInner: React.FC = () => {
   // <VenueIndexLoader> in its own Suspense boundary (narrow query, capped
   // rows), so the form's core fields paint immediately and the venue
   // suggestions populate a beat later. Empty until that resolves.
-  const [venueIndex, setVenueIndex] = useState<VenueEntry[]>([]);
+  const [venueIndex, setVenueIndex] = useState<UnifiedVenueSuggestion[]>([]);
   // Stable so the loader's effect doesn't re-run every render.
   const handleVenueIndexLoaded = useCallback(
-    (index: VenueEntry[]) => setVenueIndex(index),
+    (index: UnifiedVenueSuggestion[]) => setVenueIndex(index),
     [],
   );
 
@@ -370,8 +399,19 @@ const SparkRequestInner: React.FC = () => {
   const [endTime, setEndTime] = useState(qpEnd);
   const [venue, setVenue] = useState(searchParams.get("venue") ?? "");
   const [address, setAddress] = useState(searchParams.get("address") ?? "");
-  // coords resolved from Google Places — avoids a geocode() round-trip at submit
-  const [resolvedCoords, setResolvedCoords] = useState<ReadonlyArray<number>>([]);
+  const qpState = (searchParams.get("state") ?? "").trim().toUpperCase();
+  // coords resolved from Google Places or Account Map deep-link — avoids a geocode() round-trip at submit
+  const [resolvedCoords, setResolvedCoords] = useState<ReadonlyArray<number>>(
+    () => {
+      const lat = Number(searchParams.get("lat"));
+      const lng = Number(searchParams.get("lng"));
+      return Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        (lat !== 0 || lng !== 0)
+        ? [lat, lng]
+        : [];
+    },
+  );
   const [submitProgress, setSubmitProgress] = useState<{
     current: number;
     total: number;
@@ -774,19 +814,97 @@ const SparkRequestInner: React.FC = () => {
     }
   };
 
-  const venueMatches = useMemo(() => {
-    const q = venue.toLowerCase().trim();
-    if (!q || q.length < 2) return [];
-    return venueIndex
-      .filter(
-        (v) =>
-          v.name.toLowerCase().includes(q) ||
-          v.address.toLowerCase().includes(q),
-      )
-      .slice(0, 6);
-  }, [venue, venueIndex]);
+  const [activeVenueIdx, setActiveVenueIdx] = useState(0);
+  const venueMatches = useMemo(
+    () => matchUnifiedVenues(venueIndex, venue, 8),
+    [venue, venueIndex],
+  );
+  useEffect(() => {
+    setActiveVenueIdx(0);
+  }, [venue]);
 
-  // Pick sensible defaults once the catalog loads.
+  useEscapeClose(
+    venueFocused && venueMatches.length > 0,
+    () => setVenueFocused(false),
+    { priority: LAYER_PRIORITY.MENU },
+  );
+
+  const selectVenueSuggestion = useCallback(
+    (v: UnifiedVenueSuggestion) => {
+      setVenue(v.name);
+      if (v.address) setAddress(v.address);
+      if (v.storeNumberHint && !storeNumber) {
+        setStoreNumber(v.storeNumberHint);
+      }
+      if (!distributorId) {
+        if (v.distributorId) {
+          setDistributorId(v.distributorId);
+        } else if (distributors.length === 1) {
+          setDistributorId(String(distributors[0].id));
+        }
+      }
+      if (v.requestTypeId && !requestTypeId) {
+        setRequestTypeId(v.requestTypeId);
+      }
+
+      const inferredState =
+        v.state || marketFromAddress(v.address).state || "";
+      if (
+        v.position &&
+        Number.isFinite(v.position.lat) &&
+        Number.isFinite(v.position.lng) &&
+        (v.position.lat !== 0 || v.position.lng !== 0)
+      ) {
+        setResolvedCoords([v.position.lat, v.position.lng]);
+        const iana = ianaFromCoordsAndState(
+          v.position.lat,
+          v.position.lng,
+          inferredState,
+        );
+        if (iana) {
+          const match = matchTimezoneOption(iana, timezones);
+          if (match) setTimezoneId(String(match.id));
+        }
+      } else {
+        setResolvedCoords([]);
+        if (inferredState) {
+          const iana = ianaFromCoordsAndState(0, 0, inferredState);
+          if (iana) {
+            const match = matchTimezoneOption(iana, timezones);
+            if (match) setTimezoneId(String(match.id));
+          }
+        }
+        if (hasFullAddress(v.address)) {
+          resolveAddressPlace(v.address)
+            .then((place) => {
+              if (!place) return;
+              if (
+                Number.isFinite(place.lat) &&
+                Number.isFinite(place.lng) &&
+                (place.lat !== 0 || place.lng !== 0)
+              ) {
+                setResolvedCoords([place.lat, place.lng]);
+              }
+              if (place.timezoneId) {
+                const match = matchTimezoneOption(place.timezoneId, timezones);
+                if (match) setTimezoneId(String(match.id));
+              }
+            })
+            .catch(() => {});
+        }
+      }
+      setVenueFocused(false);
+    },
+    [
+      distributorId,
+      distributors,
+      requestTypeId,
+      storeNumber,
+      timezones,
+    ],
+  );
+
+  // Pick sensible defaults once the catalog loads (including deep-link coords/state timezone).
   useEffect(() => {
     if (!requestTypeId && requestTypes.length) {
       const byName = qpRequestTypeName
@@ -799,16 +917,19 @@ const SparkRequestInner: React.FC = () => {
       const pick = byName ?? requestTypes[0];
       if (pick) setRequestTypeId(String(pick.id));
     }
-    // NOTE: we intentionally do NOT auto-pick a timezone here anymore.
-    // The old "Chicago-or-first" guess silently stamped requests with the
-    // wrong zone (it fell through to timezones[0] = Alaska when no Central
-    // row matched). Timezone is now derived from the Google Places address
-    // (matchTimezoneOption) or chosen explicitly in the Time Zone select.
+    if (!timezoneId && timezones.length > 0) {
+      const prefillLat = resolvedCoords.length === 2 ? resolvedCoords[0] : 0;
+      const prefillLng = resolvedCoords.length === 2 ? resolvedCoords[1] : 0;
+      const prefillState = qpState || marketFromAddress(address).state;
+      if ((prefillLat !== 0 || prefillLng !== 0) || prefillState) {
+        const iana = ianaFromCoordsAndState(prefillLat, prefillLng, prefillState);
+        if (iana) {
+          const match = matchTimezoneOption(iana, timezones);
+          if (match) setTimezoneId(String(match.id));
+        }
+      }
+    }
     if (!rmmId && rmms.length > 0) {
-      // If the logged-in user is themselves one of the RMMs (typical
-      // client-role flow — Kristyn / Lauren / etc. submit on their
-      // own behalf), default routing to them. Otherwise fall back
-      // to the first available RMM.
       const meAsRmm = rmms.find(
         (m) => m && String(m.id) === String(user?.id),
       );
@@ -816,7 +937,10 @@ const SparkRequestInner: React.FC = () => {
       if (target) setRmmId(String(target.id));
     }
   }, [
+    address,
+    qpState,
     requestTypes,
+    resolvedCoords,
     timezones,
     rmms,
     requestTypeId,
@@ -1311,76 +1435,147 @@ const SparkRequestInner: React.FC = () => {
             <input
               style={inputStyle}
               value={venue}
-              onChange={(e) => setVenue(e.target.value)}
+              onChange={(e) => {
+                setVenue(e.target.value);
+                if (!venueFocused) setVenueFocused(true);
+              }}
               onFocus={() => setVenueFocused(true)}
               onBlur={() =>
                 // Delay so click on a suggestion lands first
                 setTimeout(() => setVenueFocused(false), 150)
               }
-              placeholder="Start typing… we'll suggest repeat venues"
+              onKeyDown={(e) => {
+                if (!venueMatches.length) return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  if (!venueFocused) setVenueFocused(true);
+                  else
+                    setActiveVenueIdx((idx) => (idx + 1) % venueMatches.length);
+                } else if (e.key === "ArrowUp" && venueFocused) {
+                  e.preventDefault();
+                  setActiveVenueIdx(
+                    (idx) =>
+                      (idx - 1 + venueMatches.length) % venueMatches.length,
+                  );
+                } else if (
+                  e.key === "Enter" &&
+                  venueFocused &&
+                  activeVenueIdx >= 0 &&
+                  activeVenueIdx < venueMatches.length
+                ) {
+                  e.preventDefault();
+                  selectVenueSuggestion(venueMatches[activeVenueIdx]);
+                }
+              }}
+              placeholder="Search store, city, or address — Account Map & repeat doors appear"
               required
               autoComplete="off"
+              role="combobox"
+              aria-expanded={venueFocused && venueMatches.length > 0}
+              aria-autocomplete="list"
             />
             {venueFocused && venueMatches.length > 0 && (
               <div
-                className="absolute z-10 left-0 right-0 mt-1 rounded-xl overflow-hidden"
+                role="listbox"
+                aria-label="Account Map and repeat venue suggestions"
+                className="absolute z-20 left-0 right-0 mt-1 rounded-xl overflow-hidden"
                 style={{
                   background: "var(--spark-surface)",
                   border: "1px solid var(--spark-border)",
-                  boxShadow: "0 12px 32px rgba(0,0,0,0.5)",
+                  boxShadow:
+                    "0 16px 36px rgba(10, 12, 10, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05)",
                 }}
               >
-                {venueMatches.map((v, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      setVenue(v.name);
-                      if (v.address) setAddress(v.address);
-                      // Auto-fill distributor + activation type from
-                      // the most-recent prior request at this venue.
-                      // Skips when those defaults are already user-set
-                      // (don't clobber a deliberate choice).
-                      if (v.distributorId && !distributorId)
-                        setDistributorId(v.distributorId);
-                      if (v.requestTypeId && !requestTypeId)
-                        setRequestTypeId(v.requestTypeId);
-                      setVenueFocused(false);
-                    }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left transition"
-                    style={{ background: "transparent" }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.background =
-                        "rgba(var(--spark-accent-rgb),0.06)")
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.background = "transparent")
-                    }
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium truncate">{v.name}</p>
-                      {v.address && (
-                        <p
-                          className="text-xs truncate"
-                          style={{ color: "var(--spark-text-meta)" }}
-                        >
-                          {v.address}
-                        </p>
-                      )}
-                    </div>
-                    <span
-                      className="mono shrink-0"
-                      style={{
-                        fontSize: 9,
-                        letterSpacing: "0.14em",
-                        color: "var(--spark-lime)",
-                      }}
-                    >
-                      ×{v.count} REQUESTS
-                    </span>
-                  </button>
-                ))}
+                <div
+                  className="px-3 py-1.5 flex items-center justify-between gap-2 text-[10.5px] font-medium"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderBottom: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  <span>
+                    {venue.trim()
+                      ? "Matching Account Map & past doors"
+                      : "Account Map & repeat doors"}
+                  </span>
+                  <span className="tab-num">
+                    {venueIndex.length.toLocaleString("en-US")}{" "}
+                    {venueIndex.length === 1 ? "door" : "doors"} on file
+                  </span>
+                </div>
+                <div className="max-h-[310px] overflow-y-auto">
+                  {venueMatches.map((v, i) => {
+                    const active = i === activeVenueIdx;
+                    const pillText = formatCoverageBadge(
+                      v.coverage,
+                      v.visitCount,
+                      v.planned,
+                    );
+                    const subMeta = formatVenueSubMeta(v);
+                    return (
+                      <button
+                        key={v.key || i}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onMouseEnter={() => setActiveVenueIdx(i)}
+                        onClick={() => selectVenueSuggestion(v)}
+                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left transition cursor-pointer"
+                        style={{
+                          background: active
+                            ? "rgba(var(--spark-ink-rgb), 0.05)"
+                            : "transparent",
+                          borderBottom:
+                            i < venueMatches.length - 1
+                              ? "1px solid var(--spark-border)"
+                              : undefined,
+                        }}
+                      >
+                        <div className="min-w-0 flex-1 flex items-start gap-2.5">
+                          <span className="mt-0.5 shrink-0">
+                            <CoverageMark coverage={v.coverage} size={15} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="text-sm font-semibold truncate m-0"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {v.name}
+                            </p>
+                            {(v.address || v.market) && (
+                              <p
+                                className="text-xs truncate m-0 mt-0.5"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                {v.address || v.market}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              border: "1px solid var(--spark-border)",
+                              color: "var(--spark-text)",
+                            }}
+                          >
+                            {pillText}
+                          </span>
+                          <p
+                            className="text-[10.5px] m-0 mt-1 tab-num"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {subMeta}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

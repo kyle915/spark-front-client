@@ -3,6 +3,8 @@ import type { GraphQLTaggedNode, MutationParameters } from "relay-runtime";
 import environment from "@/api/relay/environment";
 import { AccountMapPlaceIntelQuery } from "@/api/queries/AccountMapPlaceIntelQuery";
 import type { AccountMapPlaceIntelQuery as AccountMapPlaceIntelQueryType } from "@api/queries/__generated__/AccountMapPlaceIntelQuery.graphql";
+import { StoreProfileQuery } from "@/api/queries/StoreProfileQuery";
+import type { StoreProfileQuery as StoreProfileQueryType } from "@api/queries/__generated__/StoreProfileQuery.graphql";
 import { AccountMapNearbyProspectsQuery } from "@/api/queries/AccountMapNearbyProspectsQuery";
 import type { AccountMapNearbyProspectsQuery as AccountMapNearbyProspectsQueryType } from "@api/queries/__generated__/AccountMapNearbyProspectsQuery.graphql";
 import { RepairAccountMapPinsMutation } from "@/api/mutations/RepairAccountMapPinsMutation";
@@ -46,6 +48,54 @@ export type CleanedUploadResult =
   CleanAccountListUploadMutationType["response"]["cleanAccountListUpload"];
 
 const placeIntelMemo: Record<string, PlaceIntel> = {};
+
+export type StorePinKpis = {
+  visits: number;
+  upcoming: number;
+  approvedRecaps: number;
+  consumers: number;
+  unitsSold: number;
+  conversion: number | null;
+};
+
+const storePinKpisMemo: Record<string, StorePinKpis> = {};
+
+export async function fetchStorePinKpis(params: {
+  tenantId: string;
+  storeKey: string;
+  isClient: boolean;
+}): Promise<StorePinKpis | null> {
+  const cacheKey = `${params.tenantId}|${params.storeKey}|${params.isClient ? "1" : "0"}`;
+  if (storePinKpisMemo[cacheKey]) {
+    return storePinKpisMemo[cacheKey];
+  }
+  try {
+    const res = await fetchQuery<StoreProfileQueryType>(
+      environment,
+      StoreProfileQuery,
+      {
+        tenantId: params.tenantId,
+        storeKey: params.storeKey,
+        isClient: params.isClient,
+      },
+      { fetchPolicy: "store-or-network" },
+    ).toPromise();
+    const t = res?.storeProfile?.totals;
+    if (!t) return null;
+    const out: StorePinKpis = {
+      visits: t.visits,
+      upcoming: t.upcoming,
+      approvedRecaps: t.approvedRecaps,
+      consumers: t.consumers,
+      unitsSold: t.unitsSold,
+      conversion: t.conversion ?? null,
+    };
+    storePinKpisMemo[cacheKey] = out;
+    return out;
+  } catch {
+    return null;
+  }
+}
 
 export async function fetchPlaceIntel(params: {
   tenantId: string | null;

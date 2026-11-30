@@ -8,7 +8,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { Compass, MapPin, Route as RouteIcon, Sparkles, X } from "lucide-react";
+import {
+  Compass,
+  List as ListIcon,
+  Map as MapIcon,
+  MapPin,
+  Route as RouteIcon,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
@@ -65,6 +73,7 @@ import {
 } from "./accountStores";
 import {
   computeAccountCoverageSummary,
+  stepStorePinKey,
   summarizeWaveIsland,
 } from "./storeMapPolish";
 import {
@@ -129,7 +138,9 @@ const coverageFilterFromParam = (raw: string | null): CoverageFilter => {
 function StoreRow({
   store,
   selected,
+  hovered,
   checkedForWave,
+  onHoverChange,
   onToggleWave,
   onShowOnMap,
   onSchedule,
@@ -138,7 +149,9 @@ function StoreRow({
 }: {
   store: Store;
   selected: boolean;
+  hovered: boolean;
   checkedForWave: boolean;
+  onHoverChange: (key: string | null) => void;
   onToggleWave: (store: Store) => void;
   onShowOnMap: (key: string) => void;
   onSchedule: (store: Store) => void;
@@ -182,17 +195,24 @@ function StoreRow({
     <li
       ref={rowRef}
       aria-current={selected ? "true" : undefined}
+      onMouseEnter={() => onHoverChange(store.key)}
+      onMouseLeave={() => onHoverChange(null)}
       style={{
         borderBottom: "1px solid var(--spark-border)",
         background:
           selected || checkedForWave
             ? "rgba(var(--spark-ink-rgb), 0.04)"
-            : undefined,
+            : hovered
+              ? "rgba(var(--spark-ink-rgb), 0.025)"
+              : undefined,
         boxShadow: selected
           ? "inset 3px 0 0 var(--spark-text)"
           : checkedForWave
             ? "inset 3px 0 0 var(--spark-ok-ink)"
-            : undefined,
+            : hovered
+              ? "inset 3px 0 0 var(--spark-text-meta)"
+              : undefined,
+        transition: "background-color 140ms ease, box-shadow 140ms ease",
       }}
     >
       <div className="flex items-start">
@@ -626,10 +646,19 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const fitKey = useMemo(() => storesFitKey(scope, filtered), [scope, filtered]);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [mobilePane, setMobilePane] = useState<"map" | "list">("map");
   const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
   const rowEls = useRef(new Map<string, HTMLLIElement>());
+  const hasOpenStoreSheet = useStoreSheetStore((s) => Boolean(s.target));
+
+  const placedFiltered = useMemo(
+    () => filtered.filter((s) => s.position !== null),
+    [filtered],
+  );
 
   const showOnMap = useCallback((key: string) => {
+    setMobilePane("map");
     setSelectedKey(key);
     setFocus((f) => ({ key, n: (f?.n ?? 0) + 1 }));
   }, []);
@@ -642,6 +671,46 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   }, []);
   const closeCard = useCallback(() => setSelectedKey(null), []);
 
+  const stepPin = useCallback(
+    (delta: -1 | 1) => {
+      const nextKey = stepStorePinKey(placedFiltered, selectedKey, delta);
+      if (!nextKey) return;
+      setSelectedKey(nextKey);
+      setFocus((f) => ({ key: nextKey, n: (f?.n ?? 0) + 1 }));
+      rowEls.current.get(nextKey)?.scrollIntoView({
+        block: "nearest",
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
+    },
+    [placedFiltered, selectedKey],
+  );
+
+  // `[` / `]` keyboard pin stepping across placed Account Map pins.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key !== "[" && e.key !== "]") return;
+      if (waveSheetOpen || hasOpenStoreSheet) return;
+      const t = e.target as HTMLElement | null;
+      if (t) {
+        const tag = t.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          t.isContentEditable
+        ) {
+          return;
+        }
+      }
+      if (placedFiltered.length === 0) return;
+      e.preventDefault();
+      stepPin(e.key === "[" ? -1 : 1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hasOpenStoreSheet, placedFiltered.length, stepPin, waveSheetOpen]);
+
   const schedule = useCallback(
     (store: Store) => {
       const params = new URLSearchParams({
@@ -649,6 +718,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         address: store.address || store.market,
       });
       if (store.state) params.set("state", store.state);
+      if (store.position) {
+        params.set("lat", String(store.position.lat));
+        params.set("lng", String(store.position.lng));
+      }
       navigate(`/requests/create?${params.toString()}`);
     },
     [navigate],
@@ -658,6 +731,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       const params = new URLSearchParams({
         venue: p.name,
         address: p.address,
+        lat: String(p.lat),
+        lng: String(p.lng),
       });
       if (p.stateCode) params.set("state", p.stateCode);
       navigate(`/requests/create?${params.toString()}`);
@@ -1462,8 +1537,54 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         </div>
       ) : null}
 
+      {/* Mobile Map / List segmented switch (< lg) */}
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <div
+          className="pill-group"
+          role="tablist"
+          aria-label="Mobile map or store list view"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "map"}
+            onClick={() => setMobilePane("map")}
+            className={`pill-btn inline-flex items-center gap-1.5 tab-num ${
+              mobilePane === "map" ? "on" : ""
+            }`}
+          >
+            <MapIcon size={13} strokeWidth={1.9} />
+            Map · {placedFiltered.length.toLocaleString("en-US")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "list"}
+            onClick={() => setMobilePane("list")}
+            className={`pill-btn inline-flex items-center gap-1.5 tab-num ${
+              mobilePane === "list" ? "on" : ""
+            }`}
+          >
+            <ListIcon size={13} strokeWidth={1.9} />
+            List · {shown.all.toLocaleString("en-US")}
+          </button>
+        </div>
+        {placedFiltered.length > 1 ? (
+          <span
+            className="hidden sm:inline text-[11px]"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Tip: press <kbd className="mono">[</kbd> <kbd className="mono">]</kbd> to step pins
+          </span>
+        ) : null}
+      </div>
+
       <div className="grid gap-5 grid-cols-1 lg:grid-cols-[1fr_380px]">
-        <div className="spark-card overflow-hidden order-1 flex flex-col h-[460px] lg:h-[640px]">
+        <div
+          className={`spark-card overflow-hidden order-1 flex-col h-[62dvh] min-h-[420px] max-h-[580px] lg:h-[640px] lg:max-h-none ${
+            mobilePane === "map" ? "flex" : "hidden lg:flex"
+          }`}
+        >
           <div className="relative flex-1 min-h-0">
             {mapsReady ? (
               <AccountMapView
@@ -1473,9 +1594,13 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 fitKey={fitKey}
                 scope={scope}
                 selectedKey={selectedKey}
+                hoveredKey={hoveredKey}
                 focus={focus}
                 onSelect={selectFromMap}
+                onHoverPin={setHoveredKey}
+                onStepPin={stepPin}
                 onCloseCard={closeCard}
+                onOpenProfile={openProfile}
                 onSchedule={schedule}
                 onOnlyRetailer={onlyRetailer}
                 activeRoute={activeRoute}
@@ -1547,7 +1672,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           </div>
         </div>
 
-        <div className="spark-card overflow-hidden flex flex-col order-2 min-h-[280px] max-h-[460px] lg:max-h-[640px]">
+        <div
+          className={`spark-card overflow-hidden flex-col order-2 min-h-[280px] max-h-[68dvh] lg:max-h-[640px] ${
+            mobilePane === "list" ? "flex" : "hidden lg:flex"
+          }`}
+        >
           <div
             className="p-4 space-y-2.5"
             style={{ borderBottom: "1px solid var(--spark-border)" }}
@@ -1614,7 +1743,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   key={s.key}
                   store={s}
                   selected={s.key === selectedKey}
+                  hovered={s.key === hoveredKey}
                   checkedForWave={selectedWaveKeys.has(s.key)}
+                  onHoverChange={setHoveredKey}
                   onToggleWave={toggleWaveFromStoreRow}
                   onShowOnMap={showOnMap}
                   onSchedule={schedule}

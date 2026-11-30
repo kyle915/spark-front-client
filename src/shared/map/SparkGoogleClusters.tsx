@@ -24,10 +24,12 @@ export type SparkGooglePin = {
 export function SparkGoogleClusters({
   pins,
   onSelect,
+  onHover,
   groupNoun = "stores",
 }: {
   pins: ReadonlyArray<SparkGooglePin>;
   onSelect: (id: string) => void;
+  onHover?: (id: string | null) => void;
   /** For a group's tooltip: "12 stores". */
   groupNoun?: string;
 }) {
@@ -37,6 +39,8 @@ export function SparkGoogleClusters({
   const markerLib = useMapsLibrary("marker");
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onHoverRef = useRef(onHover);
+  onHoverRef.current = onHover;
   const pinsRef = useRef(pins);
   pinsRef.current = pins;
 
@@ -75,6 +79,8 @@ export function SparkGoogleClusters({
         title: pin.title,
       });
       marker.addListener("click", () => onSelectRef.current(pin.id));
+      marker.addListener("mouseover", () => onHoverRef.current?.(pin.id));
+      marker.addListener("mouseout", () => onHoverRef.current?.(null));
       return marker;
     });
 

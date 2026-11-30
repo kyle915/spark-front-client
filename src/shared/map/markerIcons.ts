@@ -56,6 +56,33 @@ export function coveragePinSvg(cls: CoverageClass, size = 22): string {
   );
 }
 
+/**
+ * Highlighted pin mark with a soft outer halo ring for list<->map hover sync.
+ */
+export function hoveredCoveragePinSvg(cls: CoverageClass, size = 30): string {
+  const { color } = COVERAGE_MARK[cls];
+  const halo = `<circle cx="14" cy="14" r="12.5" fill="${color}" fill-opacity="0.2" stroke="${color}" stroke-opacity="0.55" stroke-width="1.5"/>`;
+  if (cls === "never_visited") {
+    return svg(
+      size,
+      halo +
+        `<circle cx="14" cy="14" r="8.8" fill="none" stroke="${KEYLINE}" stroke-width="5.5"/>` +
+        `<circle cx="14" cy="14" r="8.8" fill="#ffffff" stroke="${color}" stroke-width="3.8"/>`,
+    );
+  }
+  const inner =
+    cls === "repeat"
+      ? `<circle cx="14" cy="14" r="4.2" fill="none" stroke="#ffffff" stroke-width="2"/>`
+      : "";
+  return svg(
+    size,
+    halo +
+      `<circle cx="14" cy="14" r="9.2" fill="none" stroke="${KEYLINE}" stroke-width="4"/>` +
+      `<circle cx="14" cy="14" r="9.2" fill="${color}" stroke="#ffffff" stroke-width="2.2"/>` +
+      inner,
+  );
+}
+
 /** A group of pins too close to tell apart at this zoom. The count is drawn
  *  by the map as the marker's label, so it uses the app's own typeface. */
 export function clusterSvg(size: number): string {

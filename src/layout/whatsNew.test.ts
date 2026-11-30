@@ -322,6 +322,7 @@ describe("whatsNewFor", () => {
     const staffIds = new Set(whatsNewFor(false).map((e) => e.id));
 
     for (const id of [
+      "2026-11-29mp",
       "2026-11-29cp",
       "2026-11-29ws",
       "2026-11-29ce",
@@ -339,9 +340,12 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === adminId)?.staffOnly).toBe(true);
     }
 
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-11-29cp");
-    expect(WHATS_NEW[0]?.id).toBe("2026-11-29cp");
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-11-29mp");
+    expect(WHATS_NEW[0]?.id).toBe("2026-11-29mp");
 
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-29mp")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-11-29cp"),
+    );
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-29cp")).toBeLessThan(
       WHATS_NEW.findIndex((e) => e.id === "2026-11-29ws"),
     );

@@ -107,3 +107,100 @@ export function summarizeWaveIsland(
     summaryLabel: parts.join(" · "),
   };
 }
+
+/**
+ * Step backward (`-1` via `[`) or forward (`+1` via `]`) across placed map pins.
+ * Wraps seamlessly at either end and starts at the first (or last) pin when
+ * nothing is currently selected.
+ */
+export function stepStorePinKey(
+  placedStores: ReadonlyArray<{ key: string }>,
+  currentKey: string | null,
+  delta: -1 | 1,
+): string | null {
+  const n = placedStores.length;
+  if (n === 0) return null;
+  const idx = currentKey
+    ? placedStores.findIndex((s) => s.key === currentKey)
+    : -1;
+  if (idx === -1) {
+    return delta > 0 ? placedStores[0].key : placedStores[n - 1].key;
+  }
+  return placedStores[(idx + delta + n) % n].key;
+}
+
+export interface MapPopoverPlacement {
+  left: number;
+  top: number;
+  placement: "above" | "below";
+  arrowOffsetX: number;
+  visible: boolean;
+}
+
+/**
+ * Compute clamped container pixel coordinates for the custom `.spark-card`
+ * map popover so it tracks its pin without clipping against map edges.
+ */
+export function computeMapPopoverPlacement({
+  pinX,
+  pinY,
+  containerWidth,
+  containerHeight,
+  cardWidth = 316,
+  cardHeight = 256,
+  pinOffset = 22,
+  margin = 12,
+}: {
+  pinX: number;
+  pinY: number;
+  containerWidth: number;
+  containerHeight: number;
+  cardWidth?: number;
+  cardHeight?: number;
+  pinOffset?: number;
+  margin?: number;
+}): MapPopoverPlacement {
+  const visible =
+    Number.isFinite(pinX) &&
+    Number.isFinite(pinY) &&
+    pinX >= -48 &&
+    pinX <= containerWidth + 48 &&
+    pinY >= -48 &&
+    pinY <= containerHeight + 48;
+
+  const maxLeft = Math.max(margin, containerWidth - cardWidth - margin);
+  const left = Math.min(maxLeft, Math.max(margin, pinX - cardWidth / 2));
+
+  const roomAbove = pinY - pinOffset - margin;
+  const placement: "above" | "below" =
+    roomAbove >= cardHeight || pinY > containerHeight * 0.58 ? "above" : "below";
+
+  const rawTop =
+    placement === "above"
+      ? pinY - cardHeight - pinOffset
+      : pinY + pinOffset;
+  const maxTop = Math.max(margin, containerHeight - cardHeight - margin);
+  const top = Math.min(maxTop, Math.max(margin, rawTop));
+
+  const arrowOffsetX = Math.min(
+    Math.max(20, pinX - left),
+    Math.max(20, cardWidth - 20),
+  );
+
+  return {
+    left: Math.round(left),
+    top: Math.round(top),
+    placement,
+    arrowOffsetX: Math.round(arrowOffsetX),
+    visible,
+  };
+}
+
+/** Decide whether a downward touch drag on the mobile store sheet should dismiss it. */
+export function shouldDismissSwipeDown(
+  deltaY: number,
+  velocityPxPerMs = 0,
+): boolean {
+  if (!Number.isFinite(deltaY) || deltaY <= 0) return false;
+  return deltaY >= 48 || (deltaY >= 24 && velocityPxPerMs >= 0.45);
+}

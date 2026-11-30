@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-11-29mp",
+    date: "November 29, 2026",
+    title: "Redesigned Account Map Store Cards, Hover-Synced List, Mobile Map Sheet & Unified + New Request Search",
+    items: [
+      "Click any Account Map pin to open a native Spark store card with full-bleed Street View imagery, live open status, tabular Visits / Sampled / Conversion metrics, one-click Store Profile and Schedule Visit buttons, and [ / ] keyboard pin stepping.",
+      "Hovering any store in the Account Map list now highlights and pulses its pin on the map (and vice versa), while mobile adds a clean Map / List switch and a swipeable bottom store sheet.",
+      "Click Venue inside + New Request to search your entire Account Map directory — including recap-discovered stores, uploaded account rosters, and repeat venues — with inline coverage badges, last-demo dates, and one-click address, coordinate, timezone, and distributor auto-fill.",
+    ],
+  },
+  {
     id: "2026-11-29cp",
     date: "November 29, 2026",
     title: "Client Portal Email Links, Stronger Weekly Summaries, Account Map Auto-Sync & Read-Only Door Notes",
