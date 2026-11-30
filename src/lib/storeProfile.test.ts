@@ -117,6 +117,11 @@ describe("client-portal and staff-only Store Profile guards", () => {
     expect(pageSrc).toContain(
       "const isStaff = isAdmin && canToggleRole && !isClient && store.staff != null;",
     );
+    expect(pageSrc).toContain(
+      "const canEditLogistics = isAdmin && canToggleRole && !isClient;",
+    );
+    expect(pageSrc).toContain("{canEditLogistics ? (");
+    expect(pageSrc).toContain('title="Door & check-in notes"');
     expect(pageSrc).toContain("{isStaff && store.staff ? (");
     expect(pageSrc).not.toContain("const isStaff = store.staff != null;");
   });

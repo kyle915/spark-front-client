@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-11-29cp",
+    date: "November 29, 2026",
+    title: "Client Portal Email Links, Stronger Weekly Summaries, Account Map Auto-Sync & Read-Only Door Notes",
+    items: [
+      "Workspace invites, one-click sign-in links, password resets, activation status emails, RMM approval links, and tagged note alerts sent to brand team members now open directly on client.igniteproductions.co.",
+      "Weekly summaries now include full state and comment counts with self-correcting fact-checks and guaranteed grounded summaries, ensuring every brand with approved recaps gets its weekly update without blanks.",
+      "Account Map store discovery now sweeps automatically every two hours in bounded batches so newly filed recaps and historical stores stay placed across every brand.",
+      "Store Profiles in the client portal now show clean read-only Door & check-in notes only when instructions are on file, keeping operational editing locked to Ignite staff.",
+    ],
+  },
+  {
     id: "2026-11-29ws",
     date: "November 29, 2026",
     title: "Press Escape Anywhere, Full Recap Dates, Auto-Refreshing Weekly Summaries & Account Map Store Profiles",

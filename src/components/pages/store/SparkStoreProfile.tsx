@@ -216,6 +216,7 @@ export const StoreProfileContent: React.FC<{
 
   const { totals } = store;
   const isStaff = isAdmin && canToggleRole && !isClient && store.staff != null;
+  const canEditLogistics = isAdmin && canToggleRole && !isClient;
   const market = [store.city, store.state].filter(Boolean).join(", ");
   const where = store.address || market;
   const scheduleHref = buildStoreScheduleHref(store);
@@ -251,7 +252,7 @@ export const StoreProfileContent: React.FC<{
   };
 
   const handleSaveLogistics = () => {
-    if (savingNotes) return;
+    if (!canEditLogistics || savingNotes) return;
     commitSaveNotes({
       variables: {
         input: {
@@ -531,63 +532,74 @@ export const StoreProfileContent: React.FC<{
         </section>
       ) : null}
 
-      <Section
-        title="Store logistics notes"
-        note="Pinned door instructions (check-in contact, cooler/table spot, parking). Surfaced automatically in shift briefings and confirmation emails."
-      >
-        <div className="space-y-2.5">
-          <textarea
-            value={notesDraft}
-            onChange={(e) => setNotesDraft(e.target.value)}
-            rows={3}
-            maxLength={4000}
-            placeholder="e.g. Check in with Maria at Customer Service; set 4ft table beside endcap #2; park in lot B."
-            aria-label="Store logistics notes"
-            className="w-full rounded-xl p-3 text-sm resize-y"
-            style={{
-              background: "rgba(var(--spark-ink-rgb),0.03)",
-              border: RULE,
-              color: "var(--spark-text)",
-            }}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs" style={META}>
-              {savedAt
-                ? `Last saved ${formatSavedTimestamp(savedAt)}`
-                : savedNotes
-                  ? "Loaded from account list"
-                  : "No door notes saved yet."}
-            </span>
-            <div className="flex items-center gap-2">
-              {notesDirty ? (
+      {canEditLogistics ? (
+        <Section
+          title="Store logistics notes"
+          note="Pinned door instructions (check-in contact, cooler/table spot, parking). Surfaced automatically in shift briefings and confirmation emails."
+        >
+          <div className="space-y-2.5">
+            <textarea
+              value={notesDraft}
+              onChange={(e) => setNotesDraft(e.target.value)}
+              rows={3}
+              maxLength={4000}
+              placeholder="e.g. Check in with Maria at Customer Service; set 4ft table beside endcap #2; park in lot B."
+              aria-label="Store logistics notes"
+              className="w-full rounded-xl p-3 text-sm resize-y"
+              style={{
+                background: "rgba(var(--spark-ink-rgb),0.03)",
+                border: RULE,
+                color: "var(--spark-text)",
+              }}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs" style={META}>
+                {savedAt
+                  ? `Last saved ${formatSavedTimestamp(savedAt)}`
+                  : savedNotes
+                    ? "Loaded from account list"
+                    : "No door notes saved yet."}
+              </span>
+              <div className="flex items-center gap-2">
+                {notesDirty ? (
+                  <button
+                    type="button"
+                    onClick={() => setNotesDraft(savedNotes)}
+                    disabled={savingNotes}
+                    className="text-xs underline px-2 py-1"
+                    style={SECONDARY}
+                  >
+                    Reset
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => setNotesDraft(savedNotes)}
-                  disabled={savingNotes}
-                  className="text-xs underline px-2 py-1"
-                  style={SECONDARY}
+                  onClick={handleSaveLogistics}
+                  disabled={savingNotes || !notesDirty}
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition disabled:opacity-45"
+                  style={{
+                    background: notesDirty ? "var(--spark-lime)" : "rgba(var(--spark-ink-rgb),0.08)",
+                    color: notesDirty ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
+                    border: "none",
+                    cursor: savingNotes || !notesDirty ? "default" : "pointer",
+                  }}
                 >
-                  Reset
+                  {savingNotes ? "Saving…" : notesDirty ? "Save notes" : "Saved"}
                 </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={handleSaveLogistics}
-                disabled={savingNotes || !notesDirty}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition disabled:opacity-45"
-                style={{
-                  background: notesDirty ? "var(--spark-lime)" : "rgba(var(--spark-ink-rgb),0.08)",
-                  color: notesDirty ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
-                  border: "none",
-                  cursor: savingNotes || !notesDirty ? "default" : "pointer",
-                }}
-              >
-                {savingNotes ? "Saving…" : notesDirty ? "Save notes" : "Saved"}
-              </button>
+              </div>
             </div>
           </div>
-        </div>
-      </Section>
+        </Section>
+      ) : savedNotes.trim() ? (
+        <Section
+          title="Door & check-in notes"
+          note="Pinned store check-in instructions on file."
+        >
+          <p className="text-sm leading-relaxed whitespace-pre-line m-0" style={INK}>
+            {savedNotes.trim()}
+          </p>
+        </Section>
+      ) : null}
 
       <Section title="Totals" note="From approved recaps at this store.">
         <dl className="m-0 grid gap-x-6 gap-y-4 grid-cols-2 lg:grid-cols-4">
