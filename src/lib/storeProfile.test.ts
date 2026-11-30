@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { isClientPortalHost } from "@/hooks/sparkRoleAccess";
 import {
   activationLabel,
   dayLabel,
@@ -87,5 +90,34 @@ describe("months for the highlight", () => {
     expect(previousMonth("soon")).toBe("");
     expect(monthOfDate("2026-10-31")).toBe("2026-10");
     expect(monthOfDate("")).toBe("");
+  });
+});
+
+describe("client-portal and staff-only Store Profile guards", () => {
+  it("recognizes client.igniteproductions.co as a strict client-only host", () => {
+    expect(isClientPortalHost("client.igniteproductions.co")).toBe(true);
+    expect(isClientPortalHost("CLIENT.IGNITEPRODUCTIONS.CO")).toBe(true);
+    expect(isClientPortalHost("spark-new-client.web.app")).toBe(true);
+    expect(isClientPortalHost("admin.igniteproductions.co")).toBe(false);
+    expect(isClientPortalHost("localhost")).toBe(false);
+    expect(isClientPortalHost(null)).toBe(false);
+  });
+
+  it("gates Staff only section on isAdmin && canToggleRole && !isClient and @skip(if: $isClient)", () => {
+    const repoRoot = path.resolve(import.meta.dirname, "../..");
+    const pageSrc = readFileSync(
+      path.join(repoRoot, "src/components/pages/store/SparkStoreProfile.tsx"),
+      "utf8",
+    );
+    const querySrc = readFileSync(
+      path.join(repoRoot, "src/api/queries/StoreProfileQuery.ts"),
+      "utf8",
+    );
+    expect(querySrc).toContain("staff @skip(if: $isClient)");
+    expect(pageSrc).toContain(
+      "const isStaff = isAdmin && canToggleRole && !isClient && store.staff != null;",
+    );
+    expect(pageSrc).toContain("{isStaff && store.staff ? (");
+    expect(pageSrc).not.toContain("const isStaff = store.staff != null;");
   });
 });

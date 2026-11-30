@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuthStore } from "@/store/authStore";
 import {
   emailGrantsIgniteAdmin,
+  isClientPortalHost,
   roleGrantsSparkAdminToggle,
 } from "@/hooks/sparkRoleAccess";
 
@@ -39,16 +40,22 @@ export function useSparkRole(): {
   setRole: (r: SparkRole) => void;
 } {
   const user = useAuthStore((s) => s.user);
+  const onClientPortal =
+    typeof window !== "undefined" &&
+    isClientPortalHost(window.location?.hostname);
+
   const canToggleRole = useMemo(() => {
+    if (onClientPortal) return false;
     const email = user?.email ?? "";
     const roleName = user?.role?.name ?? "";
     if (emailGrantsIgniteAdmin(email)) return true;
     if (roleGrantsSparkAdminToggle(roleName)) return true;
     return false;
-  }, [user]);
+  }, [user, onClientPortal]);
 
   const [role, setRoleState] = useState<SparkRole>(() => {
     if (typeof window === "undefined") return "admin";
+    if (isClientPortalHost(window.location?.hostname)) return "client";
     // Brand users always start (and stay) in client chrome.
     const u = useAuthStore.getState().user;
     const email = u?.email;
@@ -97,7 +104,11 @@ export function useSparkRole(): {
     window.dispatchEvent(new Event("spark:role-changed"));
   };
 
-  const effective: SparkRole = !user || canToggleRole ? role : "client";
+  const effective: SparkRole = onClientPortal
+    ? "client"
+    : !user || canToggleRole
+      ? role
+      : "client";
 
   return {
     role: effective,

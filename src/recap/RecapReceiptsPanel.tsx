@@ -282,8 +282,8 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 const RecapReceiptsPanel: React.FC<{ recapId: string }> = ({ recapId }) => {
-  const { isAdmin } = useSparkRole();
-  if (!isAdmin) return null;
+  const { isAdmin, canToggleRole, isClient } = useSparkRole();
+  if (!isAdmin || !canToggleRole || isClient) return null;
   return (
     <Quiet>
       <Suspense fallback={null}>

@@ -151,14 +151,14 @@ export const StoreProfileContent: React.FC<{
 }> = ({ tenantId, storeKey, inDrawer = false, onNavigateAway, onResolvedTitle }) => {
   useAppearance();
   const navigate = useNavigate();
-  const { isClient } = useSparkRole();
+  const { isAdmin, isClient, canToggleRole } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const data = useLazyLoadQuery<StoreProfileQueryType>(
     StoreProfileQuery,
-    { tenantId, storeKey },
+    { tenantId, storeKey, isClient },
     { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
   const store = data.storeProfile;
@@ -215,7 +215,7 @@ export const StoreProfileContent: React.FC<{
   }
 
   const { totals } = store;
-  const isStaff = store.staff != null;
+  const isStaff = isAdmin && canToggleRole && !isClient && store.staff != null;
   const market = [store.city, store.state].filter(Boolean).join(", ");
   const where = store.address || market;
   const scheduleHref = buildStoreScheduleHref(store);
@@ -689,7 +689,7 @@ export const StoreProfileContent: React.FC<{
                   </div>
                   <p className="text-[13px] flex gap-3 shrink-0" style={META}>
                     <span>{visitStatusLabel(v.status, isStaff)}</span>
-                    {v.recapUuid ? (
+                    {v.recapUuid && (isStaff || v.status === "recap_approved") ? (
                       <Link
                         to={recapHref(v.recapKind, v.recapUuid)}
                         onClick={onNavigateAway}
@@ -807,7 +807,7 @@ export const StoreProfileContent: React.FC<{
         </Section>
       ) : null}
 
-      {store.staff ? (
+      {isStaff && store.staff ? (
         <Section title="Staff only" note="Clients do not see this section.">
           {store.staff.inReview > 0 ? (
             <p className="text-sm mb-3" style={INK}>

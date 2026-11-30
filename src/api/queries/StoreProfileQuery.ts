@@ -7,7 +7,11 @@ import { graphql } from "react-relay";
  * not a store of the brand the viewer may read.
  */
 export const StoreProfileQuery = graphql`
-  query StoreProfileQuery($tenantId: ID!, $storeKey: String!) {
+  query StoreProfileQuery(
+    $tenantId: ID!
+    $storeKey: String!
+    $isClient: Boolean = false
+  ) {
     storeProfile(tenantId: $tenantId, storeKey: $storeKey) {
       storeKey
       name
@@ -62,7 +66,7 @@ export const StoreProfileQuery = graphql`
         recapUuid
         eventDate
       }
-      staff {
+      staff @skip(if: $isClient) {
         inReview
         people {
           name

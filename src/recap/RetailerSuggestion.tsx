@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation } from "react-relay/hooks";
 import { DecideRetailerProposalMutation } from "@/api/mutations/DecideRetailerProposalMutation";
 import type { DecideRetailerProposalMutation as DecideRetailerProposalMutationType } from "@/api/mutations/__generated__/DecideRetailerProposalMutation.graphql";
+import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
 import { suggestionSentence, tickedByDefault } from "./retailerSuggestionCopy";
 
@@ -36,12 +37,15 @@ export function RetailerSuggestion({
   onAcceptOnApproveChange: (next: boolean) => void;
   approved: boolean;
 }) {
+  const { isAdmin, canToggleRole, isClient } = useSparkRole();
   const { showAlert } = useAlertStore();
   const [commit, busy] = useMutation<DecideRetailerProposalMutationType>(
     DecideRetailerProposalMutation,
   );
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(proposal.name);
+
+  if (!isAdmin || !canToggleRole || isClient) return null;
 
   const decide = (accept: boolean, retailerName?: string) => {
     commit({
