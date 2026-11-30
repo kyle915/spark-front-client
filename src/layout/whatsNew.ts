@@ -41,7 +41,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       "Track your active program commitment right on Home with the new Program Pacing Bar — see completed, scheduled, and remaining demos at a glance, spot 85%+ milestone progress, and click Book remaining to open Account Map pre-loaded with recommended doors.",
       "On active event days, a live Happening Today banner on Home shows how many demos are on the floor or starting soon across states — click it to inspect a live store map, floor status updates, and incoming field photos.",
       "Regional managers can pin states and key retail chains under My Territory in the top bar and toggle between My Territory and All National in one click across Home, Approvals, Schedule, Photos, and Account Map.",
-      "A persistent + Request Demos button stays pinned at the top of the client sidebar, while unused multi-agency tools stay tucked away and Dashboard tabs streamline around Overview and Performance.",
+      "A persistent + New Request button stays pinned at the top of the client sidebar, while unused multi-agency tools stay tucked away and Dashboard tabs streamline around Overview and Performance.",
     ],
   },
   {

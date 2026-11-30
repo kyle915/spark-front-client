@@ -7,7 +7,7 @@ import {
 import { auditPage, formatViolationsReport } from "./helpers/auditPage";
 
 test.describe("M3c Client Experience (R7–R11)", () => {
-  test("client sidebar hides multi-agency links, pins + Request Demos, shows Brand Kit, redirects #approvals, and renders Pacing Bar & Happening Today", async ({
+  test("client sidebar hides multi-agency links, pins + New Request, shows Brand Kit, redirects #approvals, and renders Pacing Bar & Happening Today", async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -35,7 +35,7 @@ test.describe("M3c Client Experience (R7–R11)", () => {
 
     // R7 + R11 Sidebar assertions
     const sidebar = page.locator("aside[aria-label='Main navigation']");
-    await expect(sidebar.getByRole("link", { name: "Request Demos" })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "New Request" })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Brand Kit" })).toBeVisible();
     await expect(
       sidebar.getByRole("link", { name: "Workspace & Agencies" }),

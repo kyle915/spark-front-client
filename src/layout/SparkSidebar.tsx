@@ -884,14 +884,14 @@ export const SparkSidebar: React.FC = () => {
         >
           <Link
             to="/requests/create"
-            title="Request Demos"
-            aria-label="Request Demos"
+            title="New Request"
+            aria-label="New Request"
             onClick={() => setOpen(false)}
             onPointerEnter={() => prefetchRouteChunk("/requests/create")}
             className="spark-sidebar-cta"
           >
             <Plus size={16} strokeWidth={2.2} className="shrink-0" />
-            <span className="spark-sidebar-label truncate">Request Demos</span>
+            <span className="spark-sidebar-label truncate">New Request</span>
           </Link>
         </div>
       ) : null}

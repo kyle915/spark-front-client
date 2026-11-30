@@ -245,7 +245,7 @@ test.describe("F18: R6b WebP thumbnails & /api/public/img/thumb Edge CDN fallbac
 
 /* ───────────────────────── F19: R7 ClientNav & Consolidation ────── */
 
-test.describe("F19: R7 Client sidebar declutter, + Request Demos CTA & tab consolidation", () => {
+test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consolidation", () => {
   test("client sidebar hides multi-agency links, supports rail collapse & mobile drawer, and redirects legacy hashes", async ({
     page,
   }) => {
@@ -269,7 +269,7 @@ test.describe("F19: R7 Client sidebar declutter, + Request Demos CTA & tab conso
 
     const sidebar = page.locator("aside[aria-label='Main navigation']");
     await expect(
-      sidebar.getByRole("link", { name: "Request Demos" }),
+      sidebar.getByRole("link", { name: "New Request" }),
     ).toBeVisible();
     await expect(
       sidebar.getByRole("link", { name: "Workspace & Agencies" }),
@@ -281,15 +281,15 @@ test.describe("F19: R7 Client sidebar declutter, + Request Demos CTA & tab conso
       sidebar.getByRole("link", { name: "Finance Queue" }),
     ).toHaveCount(0);
 
-    // Collapse desktop rail -> Request Demos keeps accessible label/title
+    // Collapse desktop rail -> New Request keeps accessible label/title
     const collapseBtn = sidebar.getByRole("button", {
       name: /Collapse sidebar/i,
     });
     await collapseBtn.click();
     const requestDemosCta = sidebar.getByRole("link", {
-      name: "Request Demos",
+      name: "New Request",
     });
-    await expect(requestDemosCta).toHaveAttribute("title", "Request Demos");
+    await expect(requestDemosCta).toHaveAttribute("title", "New Request");
     await sidebar.getByRole("button", { name: /Expand sidebar/i }).click();
 
     // Dashboard tabs only contain Overview & Performance
@@ -307,11 +307,11 @@ test.describe("F19: R7 Client sidebar declutter, + Request Demos CTA & tab conso
 
     await assertNoHorizontalOverflow(page);
 
-    // Mobile 390x844 drawer: tap + Request Demos navigates & closes drawer
+    // Mobile 390x844 drawer: tap + New Request navigates & closes drawer
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Open menu" }).click();
     const mobileRequestCta = sidebar.getByRole("link", {
-      name: "Request Demos",
+      name: "New Request",
     });
     await expect(mobileRequestCta).toBeVisible();
     await mobileRequestCta.click();
