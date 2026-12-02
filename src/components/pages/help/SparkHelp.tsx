@@ -2,10 +2,8 @@
  * Spark v2 — Help & Support page.
  *
  * Primary support path is the ticket form, which opens a real ticket via
- * createSupportTicket (success/error surfaced through the alert store).
- * Direct-contact cards stay as a secondary fallback for urgent, day-of
- * issues that shouldn't wait on a ticket. FAQs and a live system-status
- * card round out the page.
+ * createSupportTicket (success/error surfaced through the alert store),
+ * alongside the interactive Setup Guide and direct staffing contact.
  */
 
 import { useState } from "react";
@@ -18,130 +16,11 @@ import { CreateSupportTicketMutation } from "@/api/mutations/CreateSupportTicket
 import type { CreateSupportTicketMutation as CreateSupportTicketMutationType } from "@api/mutations/__generated__/CreateSupportTicketMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
 
-type FAQItem = {
-  q: string;
-  a: React.ReactNode;
-  adminOnly?: boolean;
-};
-
 const CATEGORIES: { value: string; label: string }[] = [
   { value: "question", label: "General question" },
   { value: "bug", label: "Something's broken (bug)" },
   { value: "billing", label: "Billing / payroll" },
   { value: "other", label: "Something else" },
-];
-
-const FAQS: FAQItem[] = [
-  {
-    q: "How do I invite a BA to a shift?",
-    a: (
-      <>
-        Open the request → click the lime <strong>INVITE BA</strong>{" "}
-        button at the top. Pick a Brand Ambassador from the list and
-        Spark sends them a "New shift offered" push. They can{" "}
-        Accept or Decline from the mobile Shifts tab.
-      </>
-    ),
-  },
-  {
-    q: "How do I see who's confirmed for a shift?",
-    a: (
-      <>
-        On the request view, scroll to the{" "}
-        <strong>ROSTER · &lt;shift name&gt;</strong> panel. Lime{" "}
-        <strong>ACCEPTED</strong> chips are committed BAs; gold{" "}
-        <strong>PENDING</strong> chips are waiting on a response. You
-        can cancel or remove rows from the same panel.
-      </>
-    ),
-  },
-  {
-    q: "What is the Recap Due badge for?",
-    a: (
-      <>
-        Counts shifts whose end time has passed but no recap has been
-        filed. The sidebar lights up when ≥1 is due. The badge resets
-        once the BA submits a recap, or you can dismiss it on the
-        Master Tracker row.
-      </>
-    ),
-  },
-  {
-    q: "How does payroll work?",
-    a: (
-      <>
-        Spark doesn't run payroll directly — your BA payouts live in{" "}
-        <strong>Wingspan</strong> (1099 / contractor) and{" "}
-        <strong>Gusto</strong> (W-2 / employee). The mobile Earnings
-        tab surfaces a shift count and an hours estimate so BAs can
-        cross-check Wingspan / Gusto before the period closes.
-      </>
-    ),
-  },
-  {
-    q: "How do I get push notifications to a BA?",
-    a: (
-      <>
-        Push fires automatically on three moments: a new shift offer,
-        15 minutes before a shift starts (activation reminder), and 4
-        hours after a shift ends with no recap filed (recap nudge).
-        The BA needs to have signed in to the mobile app at least
-        once to register their device.
-      </>
-    ),
-  },
-  {
-    q: "Can I bulk-upload events from a spreadsheet?",
-    a: (
-      <>
-        Yes — head to <strong>Bulk Upload</strong>. Click "Get the
-        template", fill in the rows, and drop the file back. Spark
-        validates each row and creates a request + event per row.
-      </>
-    ),
-  },
-  {
-    q: "Where do my custom request forms go?",
-    a: (
-      <>
-        Form Builder (<code>/forms/builder</code>) lets you define
-        custom field sets per request type. v1 stores definitions
-        locally in your browser — backend persistence ships in a
-        follow-up.
-      </>
-    ),
-  },
-  {
-    q: "How do I schedule Friday distributor emails or connect Zapier/HubSpot webhooks?",
-    a: (
-      <>
-        Save any filtered slice on <strong>Buyer Report</strong> or{" "}
-        <strong>Shelf &amp; Voice</strong> using{" "}
-        <strong>Save current slice</strong> to schedule automated Friday CSV
-        digests. For real-time webhooks (<code>recap.approved</code>,{" "}
-        <code>request.created</code>, <code>shelf.oos_detected</code>) and
-        Claude/ChatGPT MCP setup, follow the{" "}
-        <Link to="/setup-guide" className="underline font-semibold">
-          interactive Setup Guide →
-        </Link>
-      </>
-    ),
-  },
-  {
-    q: "Where can Ignite admins preview the upcoming Sample Brand Sandbox?",
-    adminOnly: true,
-    a: (
-      <>
-        Open the admin-only{" "}
-        <Link to="/sandbox" className="underline font-semibold">
-          Sample Brand Sandbox (/sandbox)
-        </Link>{" "}
-        preview to test Program Reports, StoreSheet, Shelf &amp; Voice, Photo
-        Wall, Ask Spark, and Buyer QBR PowerPoint exports using fictional brand
-        and store data ahead of our public launch.
-      </>
-    ),
-  },
 ];
 
 const ResourceLink: React.FC<{
@@ -295,7 +174,6 @@ const SupportTicketForm: React.FC = () => {
 
 export default function SparkHelp() {
   const { isAdmin } = useSparkRole();
-  const visibleFaqs = FAQS.filter((f) => !f.adminOnly || isAdmin);
   return (
     <Layout>
       <div className="space-y-6 max-w-4xl">
@@ -319,7 +197,7 @@ export default function SparkHelp() {
             className="mt-2"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            Send the Ignite team a support request, browse the FAQs, or
+            Send the Ignite team a support request, open the Setup Guide, or
             reach us directly.
           </p>
         </div>
@@ -357,7 +235,7 @@ export default function SparkHelp() {
         {/* Primary support path: open a ticket */}
         <SupportTicketForm />
 
-        {/* Secondary fallback: direct contact for urgent / day-of issues */}
+        {/* Secondary fallback: direct contact */}
         <div>
           <h2
             className="display text-2xl font-bold mb-1"
@@ -378,38 +256,6 @@ export default function SparkHelp() {
               body="staffing@igniteproductions.co — invites, scheduling, recaps"
               href="mailto:staffing@igniteproductions.co"
             />
-          </div>
-        </div>
-
-        {/* FAQ */}
-        <div>
-          <h2
-            className="display text-2xl font-bold mb-3"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            Frequently asked
-          </h2>
-          <div className="space-y-3">
-            {visibleFaqs.map((f) => (
-              <details
-                key={f.q}
-                className="spark-card p-5"
-                style={{ cursor: "pointer" }}
-              >
-                <summary
-                  className="font-bold text-sm"
-                  style={{ listStyle: "none" }}
-                >
-                  {f.q}
-                </summary>
-                <div
-                  className="text-sm mt-3 leading-relaxed"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  {f.a}
-                </div>
-              </details>
-            ))}
           </div>
         </div>
 
