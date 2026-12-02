@@ -29,6 +29,11 @@ import { RmmClientsQuery } from "@/api/queries/RmmClientsQuery";
 import type { RmmClientsQuery as RmmClientsQueryType } from "@api/queries/__generated__/RmmClientsQuery.graphql";
 import { GenerateCampaignReportPdfMutation } from "@/api/mutations/GenerateCampaignReportPdfMutation";
 import type { GenerateCampaignReportPdfMutation as GenerateCampaignReportPdfMutationType } from "@api/mutations/__generated__/GenerateCampaignReportPdfMutation.graphql";
+import {
+  buildBulkRecapPdfFilename,
+  formatBulkDownloadPdfLabel,
+  openOrDownloadRecapPdf,
+} from "@/recap/recapBulkPdf";
 import { BulkApproveRecapsMutation } from "@/api/mutations/BulkApproveRecapsMutation";
 import { bulkApproveMessage, idsByKind, selectedRows } from "@/recap/recapSelection";
 import type { BulkApproveRecapsMutation as BulkApproveRecapsMutationType } from "@api/mutations/__generated__/BulkApproveRecapsMutation.graphql";
@@ -2935,11 +2940,12 @@ export default function SparkRecapsList() {
     if (selectedIds.size === 0 || isGeneratingReport) return;
     if (selectedIds.size > CAMPAIGN_REPORT_MAX) {
       showAlert(
-        `Campaign report is limited to ${CAMPAIGN_REPORT_MAX} recaps per export. Trim your selection.`,
+        `PDF export is limited to ${CAMPAIGN_REPORT_MAX} recaps at a time. Trim your selection.`,
         "warning",
       );
       return;
     }
+    const count = selectedIds.size;
     commitReport({
       variables: {
         input: {
@@ -2949,21 +2955,25 @@ export default function SparkRecapsList() {
       onCompleted: (res) => {
         const payload = res.generateCampaignReportPdf;
         if (payload?.success && payload.fileUrl) {
-          window.open(payload.fileUrl, "_blank");
+          const filename = buildBulkRecapPdfFilename({
+            brand: useAuthStore.getState().tenantSlug,
+            count,
+          });
+          void openOrDownloadRecapPdf(payload.fileUrl, filename);
           showAlert(
-            `Campaign report generated (${selectedIds.size} recap${selectedIds.size === 1 ? "" : "s"}).`,
+            `PDF ready (${count} recap${count === 1 ? "" : "s"}).`,
             "success",
           );
           clearSelection();
         } else {
           showAlert(
-            payload?.message ?? "Campaign report failed.",
+            payload?.message ?? "PDF export failed.",
             "error",
           );
         }
       },
       onError: (err) =>
-        showAlert(`Campaign report failed: ${err.message}`, "error"),
+        showAlert(`PDF export failed: ${err.message}`, "error"),
     });
   };
 
@@ -4433,7 +4443,7 @@ export default function SparkRecapsList() {
           flight; clicking ✕ clears the selection without firing. */}
       {selectedIds.size > 0 && (
         <div
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-2xl px-4 py-3"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center justify-center gap-3 rounded-2xl px-4 py-3 max-w-[calc(100vw-2rem)]"
           style={{
             background: "rgba(var(--spark-bg-rgb),0.95)",
             border: "1px solid var(--spark-border)",
@@ -4540,7 +4550,6 @@ export default function SparkRecapsList() {
             Email
           </button>
           )}
-          {!isClient && (
           <button
             type="button"
             onClick={generateReport}
@@ -4549,22 +4558,16 @@ export default function SparkRecapsList() {
               selectedIds.size === 0 ||
               selectedIds.size > CAMPAIGN_REPORT_MAX
             }
-            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
+            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-40"
+            style={limeBtn}
             title={
               selectedIds.size > CAMPAIGN_REPORT_MAX
-                ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per report`
-                : "Generate one combined PDF for the selected recaps"
+                ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per PDF export`
+                : "Download one combined PDF for the selected recaps"
             }
           >
-            {isGeneratingReport
-              ? `Generating ${selectedIds.size}…`
-              : `Download (${selectedIds.size})`}
+            {formatBulkDownloadPdfLabel(selectedIds.size, isGeneratingReport)}
           </button>
-          )}
         </div>
       )}
 
