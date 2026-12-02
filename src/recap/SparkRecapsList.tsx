@@ -2201,7 +2201,7 @@ const RmmFilterDropdown: React.FC<{
 const BA_NAME_COL = 6;
 
 export default function SparkRecapsList() {
-  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
+  const { tenantId, tenantUuid, tenantSlug, tenantMeta } = useAuthStore();
   const { isClient } = useSparkRole();
   const missingRecapsOn = showsMissingRecaps(
     tenantSlug,
@@ -2826,6 +2826,35 @@ export default function SparkRecapsList() {
     () => new Map(),
   );
   const selectedIds = useMemo(() => new Set(selection.keys()), [selection]);
+
+  // Reset brand-scoped filters (BA, retailer, state, RMM, search, selection)
+  // whenever the active client workspace changes in place.
+  const prevTenantUuidRef = useRef(tenantUuid);
+  useEffect(() => {
+    if (
+      prevTenantUuidRef.current &&
+      tenantUuid &&
+      prevTenantUuidRef.current !== tenantUuid
+    ) {
+      setSearch("");
+      setRetailerFilter("all");
+      setStateFilter("all");
+      setRmmFilter("all");
+      setBaName("");
+      setNeedsStoreMap(false);
+      setTriageFilter("all");
+      setSelection(new Map());
+      setSelectMode(false);
+      setPeekUuid(null);
+      setPeekShareModalRecap(null);
+      setMoreFiltersOpen(false);
+      setToolsOpen(false);
+      setOpsOpen(false);
+      setWindowMenuOpen(false);
+      setPage(1);
+    }
+    prevTenantUuidRef.current = tenantUuid;
+  }, [tenantUuid]);
   const toggleSelected = (id: string) =>
     setSelection((prev) => {
       const next = new Map(prev);
@@ -4384,43 +4413,50 @@ export default function SparkRecapsList() {
         </div>
 
 
-        <Suspense fallback={<RecapsListSkeleton />}>
-          <RecapsListInner
-            search={search}
-            retailerFilter={retailerFilter}
-            stateFilter={stateFilter}
-            rmmFilter={rmmFilter}
-            baName={baName}
-            statusFilter={statusFilter}
-            activationFilter={activationFilter}
-            queueEmpty={isQueueDefault}
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-            sortKey={sortKey}
-            onMeta={onMeta}
-            onVisibleRecapsChange={setVisibleRecaps}
-            onTriageBaseRecapsChange={setTriageBaseRecaps}
-            selectedIds={selectedIds}
-            onToggleSelected={toggleSelected}
-            selectMode={selectMode}
-            filterChips={removableChips}
-            onClearFilters={clearAllFilters}
-            justApprovedIds={justApprovedIds}
-            refreshKey={refreshKey}
-            density={density}
-            needsStoreMap={needsStoreMap}
-            targetPage={page}
-            onPageChange={setPage}
-            returnFilters={returnFilters}
-            onOpenRecap={handleOpenRecap}
-            reviewFlagsById={reviewFlagsById}
-            triageFilter={isClient ? "all" : triageFilter}
-            triageById={isClient ? undefined : triageById}
-            focusedId={
-              focusedIdx >= 0 ? visibleRecaps[focusedIdx]?.uuid ?? null : null
-            }
-          />
-        </Suspense>
+        {tenantId ? (
+          <Suspense
+            key={tenantUuid ?? tenantId}
+            fallback={<RecapsListSkeleton />}
+          >
+            <RecapsListInner
+              search={search}
+              retailerFilter={retailerFilter}
+              stateFilter={stateFilter}
+              rmmFilter={rmmFilter}
+              baName={baName}
+              statusFilter={statusFilter}
+              activationFilter={activationFilter}
+              queueEmpty={isQueueDefault}
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              sortKey={sortKey}
+              onMeta={onMeta}
+              onVisibleRecapsChange={setVisibleRecaps}
+              onTriageBaseRecapsChange={setTriageBaseRecaps}
+              selectedIds={selectedIds}
+              onToggleSelected={toggleSelected}
+              selectMode={selectMode}
+              filterChips={removableChips}
+              onClearFilters={clearAllFilters}
+              justApprovedIds={justApprovedIds}
+              refreshKey={refreshKey}
+              density={density}
+              needsStoreMap={needsStoreMap}
+              targetPage={page}
+              onPageChange={setPage}
+              returnFilters={returnFilters}
+              onOpenRecap={handleOpenRecap}
+              reviewFlagsById={reviewFlagsById}
+              triageFilter={isClient ? "all" : triageFilter}
+              triageById={isClient ? undefined : triageById}
+              focusedId={
+                focusedIdx >= 0 ? visibleRecaps[focusedIdx]?.uuid ?? null : null
+              }
+            />
+          </Suspense>
+        ) : (
+          <RecapsListSkeleton />
+        )}
 
         {meta.total > 0 && meta.loaded > 0 && (
           <div className="flex flex-col items-center gap-2 py-2">

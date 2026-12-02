@@ -540,6 +540,7 @@ export const TenantPicker: React.FC = () => {
         pathname: location.pathname,
         search: location.search,
         hash: location.hash,
+        hasRouteState: Boolean(location.state),
         isClient,
         membershipUuid: chosen.membershipUuid,
         workspaceRole: chosen.workspaceRole,

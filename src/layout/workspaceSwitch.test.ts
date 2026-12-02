@@ -123,6 +123,37 @@ describe("workspaceSwitch & CommandPalette brand+route parsing", () => {
     });
     expect(clientRoot).toBe("/client-dashboard");
     expect(navigate).toHaveBeenCalledWith("/client-dashboard", { replace: true });
+
+    // Strips brand-scoped filters (?ba=, ?retailer=, ?rmm=, ?q=) BEFORE updating
+    // authStore so newly mounted route trees never read stale BA filters.
+    const callOrder: string[] = [];
+    const orderedNavigate = vi.fn(() => {
+      callOrder.push(`navigate:${useAuthStore.getState().tenantUuid}`);
+    });
+    const stripped = switchWorkspace(TENANT_B, {
+      pathname: "/recaps/list",
+      search: "?status=approved&ba=Shauntavia+Huggins&retailer=Target&rmm=9&q=tallahassee",
+      navigate: orderedNavigate,
+    });
+    expect(stripped).toBe("/recaps/list?status=approved");
+    expect(orderedNavigate).toHaveBeenCalledWith(
+      "/recaps/list?status=approved",
+      { replace: true },
+    );
+    expect(callOrder).toEqual([`navigate:${TENANT_A.uuid}`]);
+    expect(useAuthStore.getState().tenantUuid).toBe(TENANT_B.uuid);
+
+    // Clears transient location.state (e.g. baFromNav) even when search is empty
+    orderedNavigate.mockClear();
+    switchWorkspace(TENANT_A, {
+      pathname: "/recaps/list",
+      search: "",
+      hasRouteState: true,
+      navigate: orderedNavigate,
+    });
+    expect(orderedNavigate).toHaveBeenCalledWith("/recaps/list", {
+      replace: true,
+    });
   });
 
   it("handles brand names containing 'to' or '/' and 'switch brand to <brand> <route>' syntax", () => {

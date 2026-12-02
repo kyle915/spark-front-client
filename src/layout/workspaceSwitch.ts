@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { resetRelayStore } from "@/api/relay/environment";
 import { rememberTenantRecent } from "@/layout/tenantPickerPrefs";
 import type { SwitchableTenant } from "@/lib/tenantDeepLink";
@@ -171,6 +172,8 @@ export interface WorkspaceSwitchNavigationOptions {
   pathname: string;
   search?: string;
   hash?: string;
+  /** True when `location.state` carries transient filter/nav state (e.g. `baName`) that should be cleared on workspace switch. */
+  hasRouteState?: boolean;
   isClient?: boolean;
   membershipUuid?: string | null;
   workspaceRole?: string | null;
@@ -183,15 +186,44 @@ export interface WorkspaceSwitchNavigationOptions {
 
 /**
  * Execute an instant, zero-reload workspace switch:
- * 1. Persist tenant selection in authStore + localStorage + recent list.
- * 2. Clear Relay's RecordSource, re-key AuthenticatedShell's route boundary,
+ * 1. Synchronously commit the cleaned route URL (stripping brand-specific
+ *    query params like `?ba=`, `?retailer=`, `?rmm=`, `?q=` and clearing
+ *    route `state`) via `flushSync` BEFORE bumping `workspaceEpoch`, so
+ *    React Router 7's transition doesn't hand stale URL params to the newly
+ *    remounted `<Outlet />`.
+ * 2. Persist tenant selection in authStore + localStorage + recent list.
+ * 3. Clear Relay's RecordSource, re-key AuthenticatedShell's route boundary,
  *    and refresh sidebar badge counts.
- * 3. Keep collection/tool routes in place or step back from record-detail URLs.
  */
 export function switchWorkspace(
   target: SwitchableTenant,
   options: WorkspaceSwitchNavigationOptions,
 ): string {
+  const rawTarget = options.targetPath?.trim() ?? "";
+  let explicitTarget: string | null = null;
+  if (rawTarget) {
+    const normalizedTarget = rawTarget.startsWith("/")
+      ? rawTarget
+      : `/${rawTarget}`;
+    explicitTarget =
+      options.isClient && normalizedTarget === "/"
+        ? "/client-dashboard"
+        : normalizedTarget;
+  }
+  const nextTo = explicitTarget
+    ? explicitTarget
+    : resolveWorkspaceSwitchPath(options.pathname, {
+        search: options.search,
+        hash: options.hash,
+        isClient: options.isClient,
+      });
+  const currentFull = `${options.pathname}${options.search ?? ""}${options.hash ?? ""}`;
+  if (nextTo !== currentFull || options.hasRouteState) {
+    flushSync(() => {
+      options.navigate(nextTo, { replace: options.replace ?? true });
+    });
+  }
+
   const prevState = useAuthStore.getState();
   rememberTenantRecent(target.uuid);
   if (options.membershipUuid !== undefined) {
@@ -214,29 +246,6 @@ export function switchWorkspace(
       target.tenantSlug ?? null,
       target.checkinCode ?? null,
     );
-
-  const rawTarget = options.targetPath?.trim() ?? "";
-  let explicitTarget: string | null = null;
-  if (rawTarget) {
-    const normalizedTarget = rawTarget.startsWith("/")
-      ? rawTarget
-      : `/${rawTarget}`;
-    explicitTarget =
-      options.isClient && normalizedTarget === "/"
-        ? "/client-dashboard"
-        : normalizedTarget;
-  }
-  const nextTo = explicitTarget
-    ? explicitTarget
-    : resolveWorkspaceSwitchPath(options.pathname, {
-        search: options.search,
-        hash: options.hash,
-        isClient: options.isClient,
-      });
-  const currentFull = `${options.pathname}${options.search ?? ""}${options.hash ?? ""}`;
-  if (nextTo !== currentFull) {
-    options.navigate(nextTo, { replace: options.replace ?? true });
-  }
 
   resetRelayStore();
   return nextTo;
