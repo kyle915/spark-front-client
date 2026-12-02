@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import packageJson from "./package.json";
 
-const DEFAULT_API_ORIGIN = "https://spark-api-new-490085168610.us-central1.run.app";
+const DEFAULT_API_ORIGIN = "https://api.igniteproductions.co";
 
 /**
  * Emit `<link rel="preconnect">` (and `dns-prefetch` fallback) for the active

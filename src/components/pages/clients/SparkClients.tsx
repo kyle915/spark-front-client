@@ -1,11 +1,12 @@
 /**
- * Spark v2 — Clients list page.
+ * Spark v2 — Clients & Cross-Brand Stakeholder Access Directory (/clients).
  *
- * Lists every Client (brand stakeholder organization) in the
- * workspace. Wire is read-only for v1 — create lives at
- * /clients/new, and tapping a row opens the per-client detail page
- * at /clients/:tenantId (SparkClientDetail), routed with the row's
- * Client.tenantId and the name/email in router state.
+ * Gives Ignite admins both:
+ *   1. `Brands` — every brand workspace card enriched with live stakeholder
+ *      and awaiting-sign-in counts, opening `/clients/:tenantId`.
+ *   2. `All Stakeholders` — instant cross-brand search & access matrix across
+ *      all active brands (`Multi-brand`, `Awaiting sign-in`, `Active`), brand
+ *      chips per person, and 1-click `Resend invite`.
  */
 
 import React, { Suspense, useMemo, useState } from "react";
@@ -13,11 +14,25 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useAlertStore } from "@/store/alertStore";
 import { ClientsQuery } from "@/api/queries/ClientsQuery";
 import type { ClientsQuery as ClientsQueryType } from "@api/queries/__generated__/ClientsQuery.graphql";
+import { AdminClientDirectoryQuery } from "@/api/queries/AdminClientDirectoryQuery";
+import type { AdminClientDirectoryQuery as DirectoryQueryType } from "@api/queries/__generated__/AdminClientDirectoryQuery.graphql";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import InviteUserModal from "@/components/pages/people/InviteUserModal";
+import {
+  describeUserActivation,
+  resendUserInviteLink,
+} from "@/components/pages/people/userActivationStatus";
+import {
+  buildBrandCountsLookup,
+  filterClientDirectoryStakeholders,
+  formatStakeholderDisplayName,
+  type StakeholderFilterMode,
+} from "./clientDirectoryHelpers";
 
 type ClientNode = NonNullable<
   NonNullable<
@@ -25,9 +40,19 @@ type ClientNode = NonNullable<
   >["node"]
 >;
 
+type ClientsViewTab = "brands" | "stakeholders";
+
 const Inner: React.FC = () => {
   const navigate = useNavigate();
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [viewTab, setViewTab] = useState<ClientsViewTab>("brands");
   const [search, setSearch] = useState("");
+  const [stakeholderFilter, setStakeholderFilter] =
+    useState<StakeholderFilterMode>("all");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [resendingEmail, setResendingEmail] = useState<string | null>(null);
+  const [resentEmail, setResentEmail] = useState<string | null>(null);
 
   // Deliberately cross-workspace (`filters: {}`): "Brands you serve" is an
   // admin directory across all client workspaces, so having one brand active
@@ -38,6 +63,21 @@ const Inner: React.FC = () => {
     { fetchPolicy: "store-or-network" },
   );
 
+  const directoryData = useLazyLoadQuery<DirectoryQueryType>(
+    AdminClientDirectoryQuery,
+    {},
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: refreshKey,
+    },
+  );
+
+  const directory = directoryData.adminClientDirectory;
+  const brandCountsMap = useMemo(
+    () => buildBrandCountsLookup(directory.brandCounts),
+    [directory.brandCounts],
+  );
+
   const clients = useMemo<ClientNode[]>(() => {
     return (data?.clients?.edges ?? [])
       .map((e) => e?.node)
@@ -46,7 +86,7 @@ const Inner: React.FC = () => {
   const totalClients = data?.clients?.totalCount ?? clients.length;
   const clientsTruncated = totalClients > clients.length;
 
-  const filtered = useMemo(() => {
+  const filteredBrands = useMemo(() => {
     const q = search.toLowerCase().trim();
     if (!q) return clients;
     return clients.filter(
@@ -56,116 +96,443 @@ const Inner: React.FC = () => {
     );
   }, [clients, search]);
 
+  const filteredStakeholders = useMemo(
+    () =>
+      filterClientDirectoryStakeholders(directory.stakeholders, {
+        search,
+        mode: stakeholderFilter,
+      }),
+    [directory.stakeholders, search, stakeholderFilter],
+  );
+
+  const handleResend = async (email: string) => {
+    if (!email || resendingEmail) return;
+    setResendingEmail(email);
+    try {
+      const msg = await resendUserInviteLink(email);
+      setResentEmail(email);
+      showAlert(msg, "success");
+    } catch (err) {
+      showAlert(
+        err instanceof Error ? err.message : "Couldn't resend invite.",
+        "error",
+      );
+    } finally {
+      setResendingEmail(null);
+    }
+  };
+
+  const activeStakeholderCount = useMemo(
+    () => directory.stakeholders.filter((s) => Boolean(s.lastLogin)).length,
+    [directory.stakeholders],
+  );
+
   return (
     <div className="space-y-6 max-w-7xl spark-fade-in">
       <SparkPageHeader
-        eyebrow={`Clients · ${clients.length}`}
+        eyebrow={`Clients · ${clients.length} brands · ${directory.totalStakeholders} stakeholders`}
         title="Brands you serve"
         action={
-          <SparkPrimaryButton onClick={() => navigate("/clients/new")}>
-            + New client
-          </SparkPrimaryButton>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setInviteOpen(true)}
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition hover:opacity-90"
+              style={{
+                background: "var(--spark-card)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            >
+              + Invite client
+            </button>
+            <SparkPrimaryButton onClick={() => navigate("/clients/new")}>
+              + New client
+            </SparkPrimaryButton>
+          </div>
         }
       />
 
-      {clientsTruncated && (
-        <p
-          className="text-xs px-4 py-3 rounded-xl max-w-md"
+      {/* Segmented switcher: Brands vs All Stakeholders */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Client directory views"
+          className="inline-flex rounded-xl p-1 gap-1"
           style={{
-            background: "rgba(255,200,60,0.08)",
-            border: "1px solid rgba(255,200,60,0.25)",
-            color: "var(--spark-text-secondary)",
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
           }}
-          role="status"
         >
-          Showing the first {clients.length} of {totalClients} clients — this
-          list is capped, so search only applies to the loaded {clients.length}.
-          Clients beyond the cap are not shown.
-        </p>
-      )}
-
-      <input
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search by name or email…"
-        className="w-full max-w-md rounded-xl text-sm"
-        style={{
-          background: "var(--spark-bg)",
-          border: "1px solid var(--spark-border)",
-          color: "var(--spark-text)",
-          padding: "0.75rem 0.95rem",
-        }}
-      />
-
-      {filtered.length === 0 ? (
-        clients.length === 0 ? (
-          <SparkEmptyState
-            title="No clients in this workspace yet"
-            body="Use + New client to add one."
-          />
-        ) : (
-          <SparkEmptyState title="No matches." />
-        )
-      ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((c) => (
-            <button
-              key={c.id}
-              onClick={() =>
-                navigate(`/clients/${c.tenantId}`, {
-                  // Pass the name/email so the detail header paints
-                  // instantly — there's no tenant-by-id query to fetch
-                  // it from on the detail page.
-                  state: { clientName: c.name, clientEmail: c.email },
-                })
-              }
-              className="spark-card hov p-5 text-left"
-              style={{
-                background: "var(--spark-card)",
-                cursor: "pointer",
-              }}
-            >
-              <div className="flex items-center gap-3 mb-2">
-                <div
-                  className="display font-bold"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    background: "rgba(var(--spark-accent-rgb),0.10)",
-                    color: "var(--spark-lime)",
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: 13,
-                  }}
-                >
-                  {(c.name ?? "?").slice(0, 2).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold text-sm truncate">
-                    {c.name ?? "(unnamed)"}
-                  </p>
-                  <p
-                    className="text-xs truncate"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {c.email ?? "—"}
-                  </p>
-                </div>
-              </div>
-              <p
-                className="mono text-[10px]"
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewTab === "brands"}
+            onClick={() => setViewTab("brands")}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+            style={{
+              background:
+                viewTab === "brands" ? "var(--spark-card)" : "transparent",
+              color:
+                viewTab === "brands"
+                  ? "var(--spark-text)"
+                  : "var(--spark-text-meta)",
+            }}
+          >
+            Brands ({clients.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewTab === "stakeholders"}
+            onClick={() => setViewTab("stakeholders")}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition inline-flex items-center gap-1.5"
+            style={{
+              background:
+                viewTab === "stakeholders"
+                  ? "var(--spark-card)"
+                  : "transparent",
+              color:
+                viewTab === "stakeholders"
+                  ? "var(--spark-text)"
+                  : "var(--spark-text-meta)",
+            }}
+          >
+            <span>All Stakeholders ({directory.totalStakeholders})</span>
+            {directory.awaitingSignInCount > 0 ? (
+              <span
+                className="mono text-[10px] px-1.5 py-0.5 rounded-full"
                 style={{
-                  letterSpacing: "0.16em",
-                  color: "var(--spark-lime)",
+                  background: "rgba(255,200,60,0.14)",
+                  color: "var(--spark-amber, #eab308)",
                 }}
               >
-                VIEW CLIENT →
-              </p>
-            </button>
-          ))}
+                {directory.awaitingSignInCount} pending
+              </span>
+            ) : null}
+          </button>
+        </div>
+
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={
+            viewTab === "brands"
+              ? "Search brands by name or email…"
+              : "Search stakeholders by name, email, or brand…"
+          }
+          className="w-full sm:w-80 rounded-xl text-sm"
+          style={{
+            background: "var(--spark-bg)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+            padding: "0.65rem 0.9rem",
+          }}
+        />
+      </div>
+
+      {viewTab === "brands" ? (
+        <>
+          {clientsTruncated && (
+            <p
+              className="text-xs px-4 py-3 rounded-xl max-w-md"
+              style={{
+                background: "rgba(255,200,60,0.08)",
+                border: "1px solid rgba(255,200,60,0.25)",
+                color: "var(--spark-text-secondary)",
+              }}
+              role="status"
+            >
+              Showing the first {clients.length} of {totalClients} clients — this
+              list is capped, so search only applies to the loaded{" "}
+              {clients.length}. Clients beyond the cap are not shown.
+            </p>
+          )}
+
+          {filteredBrands.length === 0 ? (
+            clients.length === 0 ? (
+              <SparkEmptyState
+                title="No clients in this workspace yet"
+                body="Use + New client to add one."
+              />
+            ) : (
+              <SparkEmptyState title="No matches." />
+            )
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {filteredBrands.map((c) => {
+                const counts =
+                  brandCountsMap.get(String(c.tenantId)) ??
+                  (c.name
+                    ? brandCountsMap.get(`name:${c.name.trim().toLowerCase()}`)
+                    : undefined);
+                const stakeholderTotal = counts?.stakeholderCount ?? 0;
+                const awaitingTotal = counts?.awaitingSignInCount ?? 0;
+                return (
+                  <button
+                    key={c.id}
+                    onClick={() =>
+                      navigate(`/clients/${c.tenantId}`, {
+                        state: { clientName: c.name, clientEmail: c.email },
+                      })
+                    }
+                    className="spark-card hov p-5 text-left flex flex-col justify-between gap-3"
+                    style={{
+                      background: "var(--spark-card)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="display font-bold shrink-0"
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 10,
+                          background: "rgba(var(--spark-accent-rgb),0.10)",
+                          color: "var(--spark-lime)",
+                          display: "grid",
+                          placeItems: "center",
+                          fontSize: 13,
+                        }}
+                      >
+                        {(c.name ?? "?").slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-sm truncate">
+                          {c.name ?? "(unnamed)"}
+                        </p>
+                        <p
+                          className="text-xs truncate"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {c.email ?? "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className="mono text-[10px] px-2 py-0.5 rounded-full"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-border)",
+                            color:
+                              stakeholderTotal > 0
+                                ? "var(--spark-text-secondary)"
+                                : "var(--spark-text-meta)",
+                          }}
+                        >
+                          {stakeholderTotal}{" "}
+                          {stakeholderTotal === 1
+                            ? "stakeholder"
+                            : "stakeholders"}
+                        </span>
+                        {awaitingTotal > 0 ? (
+                          <span
+                            className="mono text-[10px] px-2 py-0.5 rounded-full"
+                            style={{
+                              background: "rgba(255,200,60,0.12)",
+                              border: "1px solid rgba(255,200,60,0.3)",
+                              color: "var(--spark-amber, #eab308)",
+                            }}
+                          >
+                            {awaitingTotal} awaiting sign-in
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <span
+                        className="mono text-[10px]"
+                        style={{
+                          letterSpacing: "0.16em",
+                          color: "var(--spark-lime)",
+                        }}
+                      >
+                        VIEW →
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="space-y-4">
+          {/* Stakeholder filter pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                {
+                  key: "all" as const,
+                  label: `All (${directory.totalStakeholders})`,
+                },
+                {
+                  key: "multi" as const,
+                  label: `Multi-brand (${directory.multiBrandCount})`,
+                },
+                {
+                  key: "awaiting" as const,
+                  label: `Awaiting sign-in (${directory.awaitingSignInCount})`,
+                },
+                {
+                  key: "active" as const,
+                  label: `Active (${activeStakeholderCount})`,
+                },
+              ] satisfies { key: StakeholderFilterMode; label: string }[]
+            ).map((pill) => {
+              const active = stakeholderFilter === pill.key;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setStakeholderFilter(pill.key)}
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                  style={{
+                    background: active
+                      ? "var(--spark-lime)"
+                      : "var(--spark-card)",
+                    color: active
+                      ? "var(--spark-on-accent)"
+                      : "var(--spark-text-secondary)",
+                    border: active
+                      ? "1px solid transparent"
+                      : "1px solid var(--spark-border)",
+                  }}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {filteredStakeholders.length === 0 ? (
+            <SparkEmptyState
+              title="No matching client stakeholders"
+              body="Try clearing the filter or invite a new client above."
+            />
+          ) : (
+            <div
+              className="spark-card divide-y"
+              style={{ borderColor: "var(--spark-border)" }}
+            >
+              {filteredStakeholders.map((person) => {
+                const activation = describeUserActivation({
+                  lastLogin: person.lastLogin,
+                  passwordSet: person.passwordSet,
+                });
+                const busy = resendingEmail === person.email;
+                const justSent = resentEmail === person.email;
+                const isMulti = person.brands.length > 1;
+                return (
+                  <div
+                    key={person.email}
+                    className="p-4 flex flex-wrap items-center justify-between gap-3"
+                    style={{ borderColor: "var(--spark-border)" }}
+                  >
+                    <div className="min-w-0 space-y-1.5 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-sm truncate">
+                          {formatStakeholderDisplayName(person)}
+                        </span>
+                        <span
+                          className="text-xs truncate"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {person.email}
+                        </span>
+                        {isMulti ? (
+                          <span
+                            className="mono text-[10px] px-2 py-0.5 rounded-full font-semibold"
+                            style={{
+                              background: "rgba(95,184,239,0.14)",
+                              border: "1px solid rgba(95,184,239,0.35)",
+                              color: "var(--spark-sky)",
+                            }}
+                          >
+                            MULTI-BRAND · {person.brands.length}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {person.brands.map((b) => (
+                          <button
+                            key={`${person.email}:${b.tenantId}`}
+                            type="button"
+                            onClick={() =>
+                              navigate(`/clients/${b.tenantId}`, {
+                                state: { clientName: b.tenantName },
+                              })
+                            }
+                            className="text-xs px-2.5 py-0.5 rounded-lg cursor-pointer transition hover:opacity-85"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              border: "1px solid var(--spark-border)",
+                              color: "var(--spark-text)",
+                            }}
+                            title={`Open ${b.tenantName}`}
+                          >
+                            {b.tenantName} →
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                      <span
+                        className="mono text-[10px]"
+                        style={{
+                          letterSpacing: "0.12em",
+                          color: activation.tone,
+                          border: `1px solid ${activation.tone}`,
+                          padding: "2px 8px",
+                          borderRadius: 999,
+                        }}
+                      >
+                        {activation.label.toUpperCase()}
+                      </span>
+
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleResend(person.email)}
+                        className="mono text-[10px] px-2.5 py-1 rounded-lg transition"
+                        style={{
+                          letterSpacing: "0.12em",
+                          border: "1px solid var(--spark-border)",
+                          background: "transparent",
+                          color: justSent
+                            ? "var(--spark-lime)"
+                            : "var(--spark-text)",
+                          opacity: busy ? 0.55 : 1,
+                          cursor: busy ? "not-allowed" : "pointer",
+                        }}
+                      >
+                        {busy
+                          ? "SENDING…"
+                          : justSent
+                            ? "INVITE SENT"
+                            : "RESEND INVITE"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
+
+      {inviteOpen ? (
+        <InviteUserModal
+          role="client"
+          onClose={() => setInviteOpen(false)}
+          onInvited={() => setRefreshKey((k) => k + 1)}
+        />
+      ) : null}
     </div>
   );
 };

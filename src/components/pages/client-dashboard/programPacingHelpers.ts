@@ -158,3 +158,34 @@ export function buildBookRemainingUrl(remaining: number): string {
   const count = Math.max(1, Math.min(100, Math.round(remaining || 1)));
   return `/account-map?planWave=1&count=${count}`;
 }
+
+export function pacingPromptStorageKey(tenantId: string): string {
+  return `spark:pacingPromptDismissed:${tenantId || "default"}`;
+}
+
+export function readPacingPromptDismissed(tenantId: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(pacingPromptStorageKey(tenantId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writePacingPromptDismissed(tenantId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(pacingPromptStorageKey(tenantId), "1");
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+export function canConfigurePacingTarget(opts: {
+  isAdmin: boolean;
+  canToggleRole?: boolean;
+  workspaceRole?: string | null;
+}): boolean {
+  if (opts.isAdmin || opts.canToggleRole) return true;
+  return (opts.workspaceRole || "").trim().toLowerCase() === "brand_admin";
+}

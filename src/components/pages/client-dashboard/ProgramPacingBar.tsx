@@ -14,8 +14,10 @@ import type { CreateActivationPlanMutation as CreateActivationPlanMutationType }
 import { UpdateActivationPlanMutation } from "@/api/mutations/UpdateActivationPlanMutation";
 import type { UpdateActivationPlanMutation as UpdateActivationPlanMutationType } from "@api/mutations/__generated__/UpdateActivationPlanMutation.graphql";
 import { CountReel } from "@/motion/CountReel";
+import useSparkRole from "@/hooks/useSparkRole";
 import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
 import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -23,9 +25,12 @@ import {
 } from "@/store/territoryStore";
 import {
   buildBookRemainingUrl,
+  canConfigurePacingTarget,
   computePacingMetrics,
   pickActivePacingPlan,
+  readPacingPromptDismissed,
   resolvePacingPeriodLabel,
+  writePacingPromptDismissed,
 } from "./programPacingHelpers";
 
 export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
@@ -37,10 +42,23 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
   const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
+  const { isAdmin, canToggleRole } = useSparkRole();
+  const workspaceRole = useAuthStore((s) => s.workspaceRole);
+  const canEditTarget = canConfigurePacingTarget({
+    isAdmin,
+    canToggleRole,
+    workspaceRole,
+  });
+
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [editing, setEditing] = useState(false);
-  const [dismissedPrompt, setDismissedPrompt] = useState(false);
+  const [dismissedPrompt, setDismissedPrompt] = useState<boolean>(() =>
+    readPacingPromptDismissed(tenantId),
+  );
+  React.useEffect(() => {
+    setDismissedPrompt(readPacingPromptDismissed(tenantId));
+  }, [tenantId]);
   const [targetInput, setTargetInput] = useState("");
   const [planNameInput, setPlanNameInput] = useState("Program Wave");
   const [formError, setFormError] = useState<string | null>(null);
@@ -191,7 +209,7 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
   };
 
   if (!metrics.hasTarget) {
-    if (dismissedPrompt && !editing) return null;
+    if ((!canEditTarget || dismissedPrompt) && !editing) return null;
     return (
       <section
         className="spark-card px-4 py-3.5 sm:px-5"
@@ -228,7 +246,10 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setDismissedPrompt(true)}
+                onClick={() => {
+                  writePacingPromptDismissed(tenantId);
+                  setDismissedPrompt(true);
+                }}
                 className="text-xs px-1.5 py-1 cursor-pointer bg-transparent border-0"
                 style={{ color: "var(--spark-text-meta)" }}
                 aria-label="Dismiss target prompt"
@@ -368,7 +389,7 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {activePlan && (selectedPlanId || targetedPlans.length <= 1) ? (
+          {canEditTarget && activePlan && (selectedPlanId || targetedPlans.length <= 1) ? (
             <button
               type="button"
               onClick={openEditor}

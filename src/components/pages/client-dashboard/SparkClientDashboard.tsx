@@ -52,7 +52,6 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { buildTrackerUrlParams } from "@/requests/masterTrackerFilters";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
-import { TenantLogo } from "@/layout/TenantLogo.tsx";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -552,22 +551,10 @@ const ClientInner: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-7xl spark-fade-in spark-scale">
-      <div className="flex items-start gap-3">
-        <TenantLogo
-          variant="header"
-          tone="dark"
-          name={tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || tenantMeta?.requestUrlName}
-          requestUrlName={tenantMeta?.requestUrlName}
-          tenantSlug={tenantSlug}
-          image={tenantMeta?.logo}
-        />
-        <div className="min-w-0 flex-1">
-          <SparkPageHeader
-            eyebrow="Your program"
-            title="Home"
-          />
-        </div>
-      </div>
+      <SparkPageHeader
+        eyebrow="Your program"
+        title="Home"
+      />
 
       <BrandViewSwitch tenantId={tenantId} view={brandView} onChange={chooseBrandView} />
       {brandView === "compare" && tenantId ? (

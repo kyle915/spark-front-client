@@ -15,6 +15,10 @@ import { PhotoLightbox } from "@/shared/PhotoLightbox";
 import { RecapVideoPlayer } from "@/shared/RecapVideoPlayer";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { DownloadRingButton } from "@/motion/FeedbackActionButton";
+import {
+  buildRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+} from "@/recap/recapPhotosZip";
 import { directThumbUrl, handleThumbError } from "@/utils/thumb";
 import { recapFileKind, recapVideoPlayUrl } from "@/utils/recapFileUrl";
 import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
@@ -135,6 +139,7 @@ const PublicRecap: React.FC = () => {
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [zipBusy, setZipBusy] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [photoCategory, setPhotoCategory] = useState<string>("all");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -702,6 +707,39 @@ const PublicRecap: React.FC = () => {
               color: "var(--recap-text, #14160f)",
             }}
           />
+          {photos.length > 0 && (
+            <button
+              type="button"
+              disabled={zipBusy}
+              onClick={async () => {
+                if (zipBusy) return;
+                setZipBusy(true);
+                try {
+                  const zipName = buildRecapPhotosZipFilename({
+                    brand: brand?.name,
+                    store: recap.venue || recap.retailer || recap.name,
+                    date: recap.date,
+                    fallback: recap.name,
+                  });
+                  await downloadRecapPhotosZip(
+                    photos.map((p) => ({ url: p.url, name: p.name })),
+                    zipName,
+                  );
+                } finally {
+                  setZipBusy(false);
+                }
+              }}
+              className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                background: "transparent",
+                border: "1px solid var(--recap-border, #e2e4d8)",
+                color: "var(--recap-text, #14160f)",
+              }}
+              title="Download all recap photos as a single ZIP archive"
+            >
+              {zipBusy ? "Zipping…" : `⬇ Photos (${photos.length})`}
+            </button>
+          )}
           <DownloadRingButton
             busy={pdfBusy}
             idleLabel="Download PDF"

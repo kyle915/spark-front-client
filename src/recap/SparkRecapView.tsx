@@ -103,6 +103,10 @@ import { editedNote } from "@/recap/recapEditHistory";
 import { RecapEditHistorySheet } from "@/recap/RecapEditHistorySheet";
 import { recapApprovalMeta } from "@/recap/recapApprovalMeta";
 import { formatRecapProductName } from "@/recap/recapFieldLabel";
+import {
+  buildRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+} from "@/recap/recapPhotosZip";
 import { RecapClientSignoffMutation } from "@/api/mutations/RecapClientSignoffMutation";
 import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } from "@/api/mutations/__generated__/RecapClientSignoffMutation.graphql";
 import PushToPlanButton from "@/field/PushToPlanButton";
@@ -1213,44 +1217,27 @@ const SparkRecapInner: React.FC<{
               onClick={async () => {
                 setIsZipping(true);
                 try {
-                  const { default: JSZip } = await import("jszip");
-                  const zip = new JSZip();
-                  // Cap at 200 files for sanity. Order doesn't matter; the
-                  // backend can mass-export later.
-                  const subset = allFiles.slice(0, 200);
-                  let added = 0;
-                  for (const f of subset) {
-                    const url = recapFileUrl(f?.file);
-                    if (!url) continue;
-                    try {
-                      const resp = await fetch(url);
-                      if (!resp.ok) continue;
-                      const blob = await resp.blob();
-                      const filename =
-                        (f?.file ?? "").split("/").pop() || `file-${added}`;
-                      zip.file(filename, blob);
-                      added += 1;
-                    } catch {
-                      /* skip individual failures */
-                    }
-                  }
+                  const zipName = buildRecapPhotosZipFilename({
+                    brand: useAuthStore.getState().tenantSlug,
+                    store: recap.event?.name,
+                    date: recap.event?.date,
+                    fallback: `recap-${uuid.slice(-6)}`,
+                  });
+                  const added = await downloadRecapPhotosZip(
+                    allFiles.map((f) => ({
+                      url: recapFileUrl(f?.file) ?? "",
+                      name: f?.file ?? null,
+                    })),
+                    zipName,
+                  );
                   if (added === 0) {
                     showAlert("No downloadable files.", "warning");
-                    setIsZipping(false);
                     return;
                   }
-                  const out = await zip.generateAsync({
-                    type: "blob",
-                    compression: "DEFLATE",
-                    compressionOptions: { level: 6 },
-                  });
-                  const a = document.createElement("a");
-                  const downloadUrl = URL.createObjectURL(out);
-                  a.href = downloadUrl;
-                  a.download = `recap-${uuid.slice(-6)}-photos.zip`;
-                  a.click();
-                  URL.revokeObjectURL(downloadUrl);
-                  showAlert(`Downloaded ${added} files.`, "success");
+                  showAlert(
+                    `Downloaded ${added} photo${added === 1 ? "" : "s"}.`,
+                    "success",
+                  );
                 } catch (e) {
                   showAlert(`Download failed: ${(e as Error).message}`, "error");
                 } finally {

@@ -94,7 +94,9 @@ jobs:
           echo "Vite build secrets present (values not printed)."
 
       - name: Build
-        run: npm run build
+        run: |
+          export VITE_GRAPHQL_ENDPOINT="${VITE_GRAPHQL_ENDPOINT/#https:\/\/spark-api-new-490085168610.us-central1.run.app/https://api.igniteproductions.co}"
+          npm run build
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
           VITE_GRAPHQL_ENDPOINT: ${{ secrets.VITE_GRAPHQL_ENDPOINT }}

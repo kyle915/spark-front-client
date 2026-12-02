@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { login as loginService } from "@api/auth/login";
-import { fetchMe, type MeUser } from "@api/auth/me";
+import type { MeUser } from "@api/auth/me";
 import { themes } from "@/theme/themes";
 import { resetHotRelayDataPrefetch } from "@/lib/hotRelayPrefetchState";
 import { clearAllAdminAskThreads } from "@/components/ai/adminAskThreadStorage";
@@ -212,6 +212,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       safeRemoveItem("@tenantUuid");
       safeRemoveItem("@tenantSlug");
+      const { fetchMe } = await import("@api/auth/me");
       const me = await fetchMe();
       persistUserSnapshot(me);
 
@@ -244,6 +245,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       safeRemoveItem("@tenantUuid");
       safeRemoveItem("@tenantSlug");
+      const { fetchMe } = await import("@api/auth/me");
       const me = await fetchMe();
       persistUserSnapshot(me);
 
@@ -313,6 +315,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     const expectedToken = hydrated.token;
     try {
+      const { fetchMe } = await import("@api/auth/me");
       const me = await fetchMe();
       // Ignore stale response if the user signed out or switched accounts while
       // `fetchMe()` was in flight.

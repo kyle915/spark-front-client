@@ -2,6 +2,10 @@ import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
 import AskAiButton from "@/components/ai/AskAiButton";
 import { DownloadRingButton } from "@/motion/FeedbackActionButton";
+import {
+  buildRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+} from "@/recap/recapPhotosZip";
 import { GetCustomRecapQuery } from "@/api/queries/CustomRecapsQuery";
 import type { CustomRecapsQueryDetailsQuery as CustomRecapsQueryDetailsQueryType } from "@/api/queries/__generated__/CustomRecapsQueryDetailsQuery.graphql";
 import { FileRecapCategoriesQuery } from "@/api/queries/FileRecapCategoriesQuery";
@@ -1493,40 +1497,20 @@ const RecapCustomViewInner = ({
     }
     setIsZipping(true);
     try {
-      const { default: JSZip } = await import("jszip");
-      const zip = new JSZip();
-      // Cap at 200 for sanity; larger sets can be mass-exported backend-side.
-      let added = 0;
-      for (const f of flatImages.slice(0, 200)) {
-        const src = displaySrc(f);
-        if (!src) continue;
-        try {
-          const resp = await fetch(src);
-          if (!resp.ok) continue;
-          const blob = await resp.blob();
-          const base = src.split("?")[0]?.split("/").pop() || `photo-${added}`;
-          const filename = /\.[a-z0-9]+$/i.test(base) ? base : `${base}.jpg`;
-          zip.file(filename, blob);
-          added += 1;
-        } catch {
-          /* skip individual failures */
-        }
-      }
+      const zipName = buildRecapPhotosZipFilename({
+        brand: useAuthStore.getState().tenantSlug,
+        store: recap?.location?.name ?? recap?.name,
+        date: recap?.event?.date,
+        fallback: `recap-${(uuid ?? "").slice(-6) || "photos"}`,
+      });
+      const added = await downloadRecapPhotosZip(
+        flatImages.map((f) => ({ url: displaySrc(f) })),
+        zipName,
+      );
       if (added === 0) {
         showAlert("No downloadable photos.", "warning");
         return;
       }
-      const out = await zip.generateAsync({
-        type: "blob",
-        compression: "DEFLATE",
-        compressionOptions: { level: 6 },
-      });
-      const a = document.createElement("a");
-      const downloadUrl = URL.createObjectURL(out);
-      a.href = downloadUrl;
-      a.download = `recap-${(uuid ?? "").slice(-6) || "photos"}-photos.zip`;
-      a.click();
-      URL.revokeObjectURL(downloadUrl);
       showAlert(
         `Downloaded ${added} photo${added === 1 ? "" : "s"}.`,
         "success",
@@ -1536,7 +1520,15 @@ const RecapCustomViewInner = ({
     } finally {
       setIsZipping(false);
     }
-  }, [flatImages, displaySrc, showAlert, uuid]);
+  }, [
+    flatImages,
+    displaySrc,
+    showAlert,
+    uuid,
+    recap?.location?.name,
+    recap?.name,
+    recap?.event?.date,
+  ]);
 
   const closePreview = useCallback(() => {
     setPreviewIndex(null);
@@ -1753,14 +1745,14 @@ const RecapCustomViewInner = ({
                       : "Generate and download this recap as a PDF"
                   }
                 />
-                {!isClient && (
+                {flatImages.length > 0 && (
                 <button
                   onClick={handleDownloadPhotos}
-                  disabled={isZipping || flatImages.length === 0}
+                  disabled={isZipping}
                   className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
                   style={{
                     ...ghostBtn,
-                    opacity: isZipping || flatImages.length === 0 ? 0.5 : 1,
+                    opacity: isZipping ? 0.5 : 1,
                   }}
                   title="Download all photos in this recap as a ZIP"
                 >
