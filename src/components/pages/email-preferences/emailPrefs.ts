@@ -5,6 +5,16 @@ export type EmailPref = {
   emailEnabled: boolean;
 };
 
+export type EmailPrefAudience = "client" | "staff";
+
+export const emailPrefsAudience = (isClient: boolean): EmailPrefAudience =>
+  isClient ? "client" : "staff";
+
+export const emailPrefsAlwaysSentNote = (isClient: boolean): string =>
+  isClient
+    ? "Sign-in, password, and invitation emails are always sent."
+    : "Sign-in, password, invitation, and shift emails are always sent.";
+
 /** Apply one saved choice to the list without touching the others. */
 export const applyEmailPref = (
   prefs: ReadonlyArray<EmailPref>,

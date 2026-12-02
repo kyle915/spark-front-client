@@ -6,15 +6,23 @@ import { MyNotificationPreferencesQuery } from "@/api/queries/MyNotificationPref
 import type { MyNotificationPreferencesQuery as QueryType } from "@api/queries/__generated__/MyNotificationPreferencesQuery.graphql";
 import { SetMyNotificationPreferenceMutation } from "@/api/mutations/SetMyNotificationPreferenceMutation";
 import type { SetMyNotificationPreferenceMutation as MutationType } from "@api/mutations/__generated__/SetMyNotificationPreferenceMutation.graphql";
+import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
-import { applyEmailPref, emailPrefsSummary, type EmailPref } from "./emailPrefs";
+import {
+  applyEmailPref,
+  emailPrefsAlwaysSentNote,
+  emailPrefsAudience,
+  emailPrefsSummary,
+  type EmailPref,
+  type EmailPrefAudience,
+} from "./emailPrefs";
 
-const List: React.FC = () => {
+const List: React.FC<{ audience: EmailPrefAudience }> = ({ audience }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const data = useLazyLoadQuery<QueryType>(
     MyNotificationPreferencesQuery,
-    {},
+    { audience },
     { fetchPolicy: "store-and-network" },
   );
   const [prefs, setPrefs] = useState<EmailPref[]>(() => [
@@ -94,11 +102,14 @@ const List: React.FC = () => {
 
 /**
  * A person's own email choices. Opt-out: everything is on until switched
- * off, and a change only affects the signed-in person. Needs
- * myNotificationPreferences on the server (spark-api #1355).
+ * off, and a change only affects the signed-in person. Clients only see
+ * client-facing email options; Ignite staff keep internal ops options (and
+ * see client options when previewing Client view).
  */
 const SparkEmailPreferences: React.FC = () => {
   const email = useAuthStore((s) => s.user?.email);
+  const { isClient } = useSparkRole();
+  const audience = emailPrefsAudience(isClient);
   return (
     <Layout>
       <div className="max-w-2xl">
@@ -118,10 +129,10 @@ const SparkEmailPreferences: React.FC = () => {
             </p>
           }
         >
-          <List />
+          <List audience={audience} />
         </Suspense>
         <p className="text-xs mt-4" style={{ color: "var(--spark-text-meta)" }}>
-          Sign-in, password, invitation and shift emails are always sent.
+          {emailPrefsAlwaysSentNote(isClient)}
         </p>
       </div>
     </Layout>

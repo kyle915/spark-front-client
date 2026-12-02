@@ -2,8 +2,8 @@ import { graphql } from "react-relay";
 
 /** The signed-in person's optional email categories and their choices. */
 export const MyNotificationPreferencesQuery = graphql`
-  query MyNotificationPreferencesQuery {
-    myNotificationPreferences {
+  query MyNotificationPreferencesQuery($audience: String) {
+    myNotificationPreferences(audience: $audience) {
       category
       label
       description
