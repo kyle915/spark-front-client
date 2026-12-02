@@ -339,7 +339,9 @@ const PublicRecap: React.FC = () => {
     .join(" · ");
   const kpis = (recap.kpis ?? []).filter((k) => k.value != null);
   const allPhotos = recap.photos ?? [];
-  const photos = allPhotos.filter((p) => recapFileKind(p.url) !== "video");
+  const photos = allPhotos.filter(
+    (p) => recapFileKind(p.url) !== "video" && recapFileKind(p.url) !== "pdf",
+  );
   const videos = allPhotos.filter((p) => recapFileKind(p.url) === "video");
   const categoryCounts = new Map<string, number>();
   for (const p of photos) {

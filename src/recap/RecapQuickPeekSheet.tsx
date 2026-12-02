@@ -17,6 +17,7 @@ import type { ReviewFlagSummary } from "./reviewCheckDisplay";
 import { resolveRecapQuickPeekKey } from "./recapQuickPeek";
 import { useQuickPeekPhotos } from "./useQuickPeekPhotos";
 import { formatEventDateLong } from "@/utils/eventLabel";
+import { handleThumbError } from "@/utils/thumb";
 
 export interface RecapQuickPeekItem {
   kind: "legacy" | "custom";
@@ -223,7 +224,10 @@ export function RecapQuickPeekSheet({
     photos.length > 0 ? Math.min(photoIndex, photos.length - 1) : 0;
   const activePhoto = photos[safePhotoIndex] ?? null;
   const displayHeroUrl = activePhoto?.url ?? recap.heroImage;
-  const totalPhotoDisplay = Math.max(photos.length, recap.fileCount);
+  const totalPhotoDisplay =
+    !loadingPhotos && photos.length > 0
+      ? photos.length
+      : Math.max(photos.length, recap.fileCount);
 
   return (
     <SparkSheet
@@ -293,9 +297,9 @@ export function RecapQuickPeekSheet({
             <span className="chip chip-muted">
               {recapActivationFilterLabel(recap.recapType)}
             </span>
-            {recap.fileCount > 0 ? (
+            {totalPhotoDisplay > 0 ? (
               <span className="chip chip-muted tab-num">
-                {recap.fileCount} {recap.fileCount === 1 ? "photo" : "photos"}
+                {totalPhotoDisplay} {totalPhotoDisplay === 1 ? "photo" : "photos"}
               </span>
             ) : null}
           </div>
@@ -318,10 +322,20 @@ export function RecapQuickPeekSheet({
                 }}
               >
                 <img
+                  key={displayHeroUrl}
                   src={displayHeroUrl}
                   alt={activePhoto?.label || recap.name}
                   className="w-full h-full object-cover"
-                  onError={() => setHeroFailed(true)}
+                  onError={(e) => {
+                    const fallbackRaw = activePhoto?.rawUrl;
+                    if (fallbackRaw && e.currentTarget.src !== fallbackRaw) {
+                      handleThumbError(e.currentTarget, fallbackRaw, 800);
+                      if (e.currentTarget.dataset.sparkThumbStep !== "done") {
+                        return;
+                      }
+                    }
+                    setHeroFailed(true);
+                  }}
                 />
                 {activePhoto?.category ? (
                   <span
@@ -422,6 +436,9 @@ export function RecapQuickPeekSheet({
                           src={p.thumb}
                           alt={p.label}
                           className="w-full h-full object-cover"
+                          onError={(e) =>
+                            handleThumbError(e.currentTarget, p.rawUrl, 400)
+                          }
                         />
                       </button>
                     );
