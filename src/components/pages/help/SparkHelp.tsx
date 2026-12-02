@@ -292,10 +292,10 @@ export default function SparkHelp() {
           >
             Hit a bug? Email{" "}
             <a
-              href="mailto:engineering@igniteproductions.co"
+              href="mailto:events@igniteproductions.co"
               style={{ color: "var(--spark-text)" }}
             >
-              engineering@igniteproductions.co
+              events@igniteproductions.co
             </a>{" "}
             with the request URL and a screenshot — that's the
             fastest path to a fix.
