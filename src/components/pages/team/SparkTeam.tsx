@@ -22,6 +22,11 @@ import { UsersQuery } from "@/api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
 import { UpdateUserMutation } from "@/api/mutations/UpdateUserMutation";
 import type { UpdateUserMutation as UpdateUserMutationType } from "@api/mutations/__generated__/UpdateUserMutation.graphql";
+import InviteUserModal from "@/components/pages/people/InviteUserModal";
+import {
+  describeUserActivation,
+  resendUserInviteLink,
+} from "@/components/pages/people/userActivationStatus";
 
 type UserNode = NonNullable<
   NonNullable<
@@ -45,6 +50,8 @@ const ROLE_TONE: Record<string, string> = {
 const Inner: React.FC = () => {
   const { tenantId, user: currentUser } = useAuthStore();
   const currentEmail = (currentUser?.email ?? "").toLowerCase() || null;
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [fetchKey, setFetchKey] = useState(0);
 
   // Optimistic removal: deleteUser deactivates the user server-side (and the
   // tenant queryset filters on is_active), but useLazyLoadQuery won't refetch
@@ -60,7 +67,7 @@ const Inner: React.FC = () => {
   const data = useLazyLoadQuery<UsersQueryType>(
     UsersQuery,
     { filters: tenantId ? { tenantId } : null, first: 500 },
-    { fetchPolicy: "store-or-network" },
+    { fetchPolicy: "store-and-network", fetchKey },
   );
 
   const allUsers = useMemo(() => {
@@ -113,18 +120,19 @@ const Inner: React.FC = () => {
             Brand Ambassadors live on the People page.
           </p>
         </div>
-        <a
-          href="/users/create"
+        <button
+          type="button"
+          onClick={() => setInviteOpen(true)}
           className="px-4 py-2 rounded-xl text-sm font-semibold transition"
           style={{
             background: "var(--spark-lime)",
             color: "var(--spark-on-accent)",
             border: "none",
-            textDecoration: "none",
+            cursor: "pointer",
           }}
         >
-          + Add user
-        </a>
+          + Invite user
+        </button>
       </div>
 
       {/* Admins */}
@@ -144,6 +152,16 @@ const Inner: React.FC = () => {
         onRemoved={onRemoved}
         currentEmail={currentEmail}
       />
+
+      {inviteOpen && (
+        <InviteUserModal
+          role="client"
+          allowRoleSwitch
+          allowedRoles={["client", "admin"]}
+          onInvited={() => setFetchKey((k) => k + 1)}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
     </div>
   );
 };
@@ -225,9 +243,30 @@ const MemberCard: React.FC<{
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [removeBusy, setRemoveBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendSent, setResendSent] = useState(false);
   // Hide Remove on your own card — the backend also blocks self-removal.
   const isSelf =
     !!currentEmail && (user.email ?? "").toLowerCase() === currentEmail;
+
+  const activation = describeUserActivation({
+    lastLogin: user.lastLogin,
+    passwordSet: user.passwordSet,
+  });
+
+  const handleResend = async () => {
+    if (!user.email) return;
+    setResendBusy(true);
+    try {
+      const msg = await resendUserInviteLink(user.email);
+      showAlert(msg, "success");
+      setResendSent(true);
+    } catch (e) {
+      showAlert(`Couldn't resend invite: ${(e as Error).message}`, "error");
+    } finally {
+      setResendBusy(false);
+    }
+  };
 
   // Soft-remove: deleteUser deactivates the user + their tenant links (and the
   // BA profile, if any) server-side; history is preserved and they can be
@@ -426,19 +465,33 @@ const MemberCard: React.FC<{
         </div>
       )}
 
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <span
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.16em",
-            color: tone,
-            border: `1px solid ${tone}55`,
-            padding: "2px 8px",
-            borderRadius: 999,
-          }}
-        >
-          {(user.role?.name ?? "—").toUpperCase()}
-        </span>
+      <div className="mt-3 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span
+            className="mono text-[10px]"
+            style={{
+              letterSpacing: "0.16em",
+              color: tone,
+              border: `1px solid ${tone}55`,
+              padding: "2px 8px",
+              borderRadius: 999,
+            }}
+          >
+            {(user.role?.name ?? "—").toUpperCase()}
+          </span>
+          <span
+            className="mono text-[10px]"
+            style={{
+              letterSpacing: "0.12em",
+              color: activation.tone,
+              border: `1px solid ${activation.tone}`,
+              padding: "2px 8px",
+              borderRadius: 999,
+            }}
+          >
+            {activation.label.toUpperCase()}
+          </span>
+        </div>
 
         {editing ? (
           <div className="flex gap-2">
@@ -473,7 +526,23 @@ const MemberCard: React.FC<{
             </button>
           </div>
         ) : (
-          <div className="flex gap-2">
+          <div className="flex gap-1.5 flex-wrap">
+            {user.email && !isSelf && (
+              <button
+                type="button"
+                disabled={resendBusy}
+                onClick={() => void handleResend()}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                style={{
+                  background: "transparent",
+                  color: resendSent ? "var(--spark-lime)" : "var(--spark-text)",
+                  border: "1px solid var(--spark-border)",
+                  opacity: resendBusy ? 0.55 : 1,
+                }}
+              >
+                {resendBusy ? "Sending…" : resendSent ? "Sent" : "Resend"}
+              </button>
+            )}
             <button
               type="button"
               onClick={startEdit}

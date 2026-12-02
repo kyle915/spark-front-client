@@ -466,6 +466,18 @@ export const SparkTopbar: React.FC = () => {
               <Suspense fallback={null}>
                 <PublicLinkMenuItem onDone={() => setMenuOpen(false)} />
               </Suspense>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate("/help");
+                }}
+                className="mt-2 w-full flex items-center px-3 py-2 rounded-xl text-sm"
+                style={{ border: "1px solid var(--spark-border)" }}
+              >
+                Help &amp; Support
+              </button>
               <a
                 role="menuitem"
                 href={feedbackMailto({

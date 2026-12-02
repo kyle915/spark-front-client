@@ -12,7 +12,6 @@ import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
-import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { ClientsQuery } from "@/api/queries/ClientsQuery";
 import type { ClientsQuery as ClientsQueryType } from "@api/queries/__generated__/ClientsQuery.graphql";
@@ -28,14 +27,14 @@ type ClientNode = NonNullable<
 
 const Inner: React.FC = () => {
   const navigate = useNavigate();
-  const { tenantId } = useAuthStore();
   const [search, setSearch] = useState("");
 
+  // Deliberately cross-workspace (`filters: {}`): "Brands you serve" is an
+  // admin directory across all client workspaces, so having one brand active
+  // in the sidebar switcher must not collapse this page down to 1 brand.
   const data = useLazyLoadQuery<ClientsQueryType>(
     ClientsQuery,
-    // Explicit page size (connection default is small) + totalCount so a
-    // truncated list is surfaced below instead of silently capped.
-    { filters: tenantId ? { tenantId } : {}, first: 500 },
+    { filters: {}, first: 500 },
     { fetchPolicy: "store-or-network" },
   );
 

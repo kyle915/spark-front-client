@@ -294,6 +294,12 @@ const SECTIONS: NavSection[] = [
       { label: "Announcements", Icon: Megaphone, to: "/announcements", adminOnly: true },
       { label: "Inbox", Icon: Mail, to: "/inbox" },
       { label: "Alerts", Icon: Bell, to: "/alerts" },
+      {
+        label: "Help",
+        Icon: HelpCircle,
+        to: "/help",
+        clientLabel: "Help & Support",
+      },
     ],
   },
   {
@@ -336,7 +342,6 @@ const SECTIONS: NavSection[] = [
       { label: "Settings", Icon: Settings, to: "/settings" },
       { label: "Calendar Sync", Icon: CalendarClock, to: "/settings/calendar" },
       { label: "Billing", Icon: DollarSign, to: "/billing" },
-      { label: "Help", Icon: HelpCircle, to: "/help" },
     ],
   },
 ];

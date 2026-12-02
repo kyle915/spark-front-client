@@ -25,6 +25,8 @@ export const UsersQuery = graphql`
           lastName
           email
           image
+          passwordSet
+          lastLogin
           role {
             __typename
             id

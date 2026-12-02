@@ -13,6 +13,7 @@
 
 import ClientProgramSnapshot from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
+import ClientWelcomeBanner from "./ClientWelcomeBanner";
 import HappeningTodayBanner from "./HappeningTodayBanner";
 import ProgramPacingBar from "./ProgramPacingBar";
 import {
@@ -572,6 +573,13 @@ const ClientInner: React.FC = () => {
       {brandView === "compare" && tenantId ? (
         <BrandComparePanel tenantId={tenantId} canManageAccess={false} />
       ) : (<>
+
+      <ClientWelcomeBanner
+        brandName={
+          tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) ||
+          tenantMeta?.requestUrlName
+        }
+      />
 
       {scope.active ? (
         <div>

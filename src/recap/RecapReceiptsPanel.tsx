@@ -1,11 +1,13 @@
 import { Component, Suspense, useState, type ReactNode } from "react";
 import { graphql } from "react-relay";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import type {
   RecapReceiptsPanelQuery as QueryType,
   RecapReceiptsPanelQuery$data,
 } from "./__generated__/RecapReceiptsPanelQuery.graphql";
+import type { RecapReceiptsPanelRecheckMutation } from "./__generated__/RecapReceiptsPanelRecheckMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useAlertStore } from "@/store/alertStore";
 import { RecapFlagItem } from "./RecapFlagItem";
 import {
   confidenceLabel,
@@ -202,11 +204,27 @@ const ReadingRow: React.FC<{ r: Reading }> = ({ r }) => {
   );
 };
 
+const RecheckMutation = graphql`
+  mutation RecapReceiptsPanelRecheckMutation($input: RecheckRecapReceiptsInput!) {
+    recheckRecapReceipts(input: $input) {
+      success
+      message
+      readCount
+      repairedCount
+    }
+  }
+`;
+
 const Body: React.FC<{ recapId: string }> = ({ recapId }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [fetchKey, setFetchKey] = useState(0);
+  const [commitRecheck, isRechecking] =
+    useMutation<RecapReceiptsPanelRecheckMutation>(RecheckMutation);
+
   const data = useLazyLoadQuery<QueryType>(
     Query,
     { recapId },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-and-network", fetchKey },
   );
   const audit = data.recapReceiptAudit;
   if (!audit) return null;
@@ -214,17 +232,87 @@ const Body: React.FC<{ recapId: string }> = ({ recapId }) => {
   const flags = sortFlags(audit.flags);
   if (readings.length === 0 && flags.length === 0 && waitingCount === 0) return null;
   const openFlags = flags.filter((f) => !f.resolvedAt).length;
+  const hasRetryableReading = readings.some(
+    (r) =>
+      r.status === "unreadable" ||
+      r.status === "failed" ||
+      r.arithmeticOk === false,
+  );
+
+  const runRecheck = (rereadAll: boolean) => {
+    commitRecheck({
+      variables: { input: { recapId, rereadAll } },
+      onCompleted: (res) => {
+        const payload = res.recheckRecapReceipts;
+        if (payload?.success) {
+          showAlert(payload.message, "success");
+          setFetchKey((k) => k + 1);
+        } else {
+          showAlert(
+            payload?.message ?? "Couldn't re-check receipts.",
+            "error",
+          );
+        }
+      },
+      onError: (err) => {
+        showAlert(`Couldn't re-check receipts: ${err.message}`, "error");
+      },
+    });
+  };
+
   return (
     <section
       className="rounded-2xl px-4 py-3 mt-3"
       style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)" }}
       aria-label="Receipts and staff checks"
     >
-      <div className="flex items-baseline justify-between gap-3 flex-wrap">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <h3 className="text-[15px] font-semibold">Receipts</h3>
-        <span className="text-[12px]" style={meta}>
-          Staff only
-        </span>
+        <div className="flex items-center gap-2">
+          {hasRetryableReading && waitingCount === 0 ? (
+            <button
+              type="button"
+              disabled={isRechecking}
+              onClick={() => runRecheck(true)}
+              className="text-[12px] px-2.5 py-1 rounded-lg transition"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "transparent",
+                color: "var(--spark-text-meta)",
+                opacity: isRechecking ? 0.55 : 1,
+                cursor: isRechecking ? "not-allowed" : "pointer",
+              }}
+            >
+              Re-read OCR
+            </button>
+          ) : null}
+          <button
+            type="button"
+            disabled={isRechecking}
+            onClick={() => runRecheck(false)}
+            className="text-[12px] font-medium px-2.5 py-1 rounded-lg transition"
+            style={{
+              border: "1px solid var(--spark-border)",
+              background:
+                waitingCount > 0 ? "var(--spark-lime)" : "transparent",
+              color:
+                waitingCount > 0
+                  ? "var(--spark-on-accent)"
+                  : "var(--spark-text)",
+              opacity: isRechecking ? 0.55 : 1,
+              cursor: isRechecking ? "not-allowed" : "pointer",
+            }}
+          >
+            {isRechecking
+              ? "Checking…"
+              : waitingCount > 0
+                ? `Read now (${waitingCount})`
+                : "Re-check"}
+          </button>
+          <span className="text-[12px]" style={meta}>
+            Staff only
+          </span>
+        </div>
       </div>
       <p className="text-[13px] mt-0.5" style={meta}>
         {[

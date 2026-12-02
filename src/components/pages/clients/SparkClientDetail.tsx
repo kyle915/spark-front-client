@@ -3,33 +3,20 @@
  *
  * The click-through target for a row on the admin Clients list
  * (/clients). It composes the EXISTING per-tenant analytics cards —
- * the same ones the dashboards mount — but scoped to the SPECIFIC
- * client the admin tapped, NOT the admin's own active workspace.
- *
- * Scoping: every per-tenant card takes a `tenantId` prop. On the
- * dashboards that id is `useAuthStore().tenantId` (the viewer's own
- * tenant). Here it is the `:tenantId` route param — which is the
- * `Client.tenantId` the list row routed with. We deliberately do NOT
- * read the auth store: an admin browsing a client must not have to
- * switch their workspace, and the backend resolvers already let
- * admins / @igniteproductions.co query ANY tenant, so passing an
- * arbitrary tenant id works for the admins who see the Clients list.
- *
- * Header name: there is no tenant-by-id query (TenantFiltersInput only
- * filters by name / requestUrlName), so the client's display name is
- * passed via router `state` by the list row for an instant header.
- * Direct navigation / refresh (no state) falls back gracefully to a
- * neutral "Client" label — the analytics still load from the param.
- *
- * Each card is wrapped in its own <Suspense> exactly like the
- * dashboards, so the header paints immediately and each card streams
- * in independently rather than blocking on the slowest fetch.
+ * the same ones the dashboards mount — plus a Brand Stakeholders &
+ * Invites card scoped to the SPECIFIC client the admin tapped, NOT the
+ * admin's own active workspace.
  */
 
-import React, { Suspense } from "react";
+import React, { Suspense, useMemo, useState } from "react";
+import { graphql } from "react-relay";
+import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link, useLocation, useParams } from "react-router";
 import Layout from "@/layout/Layout";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useAlertStore } from "@/store/alertStore";
+import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import AskAiButton from "@/components/ai/AskAiButton";
 import { askAiSubjectName } from "@/components/ai/askAiSubjectName";
 import TenantKpiCharts from "@/components/ai/TenantKpiCharts";
@@ -39,17 +26,42 @@ import TenantInsightsPanel from "@/components/ai/TenantInsightsPanel";
 import WeeklySummaryCard from "@/components/ai/WeeklySummaryCard";
 import TenantGeoHeatmap from "@/components/ai/TenantGeoHeatmap";
 import TenantBaLeaderboard from "@/components/ai/TenantBaLeaderboard";
+import { UsersQuery } from "@/api/queries/UsersQuery";
+import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
+import InviteUserModal from "@/components/pages/people/InviteUserModal";
+import {
+  describeUserActivation,
+  resendUserInviteLink,
+} from "@/components/pages/people/userActivationStatus";
+import type { SparkClientDetailTenantQuery as TenantDetailQueryType } from "./__generated__/SparkClientDetailTenantQuery.graphql";
 
-// Router state the Clients list row passes so the header has a name
-// before (and without) any extra fetch. Optional — direct navigation
-// won't have it, hence the fallback in the header.
+const TenantDetailQuery = graphql`
+  query SparkClientDetailTenantQuery($id: ID!) {
+    tenant(id: $id) {
+      id
+      name
+      slug
+      requestUrlName
+    }
+  }
+`;
+
 type ClientDetailState = {
   clientName?: string;
   clientEmail?: string;
 };
 
-// Shared Suspense fallback for the per-tenant cards — same calm
-// spark-card placeholder the dashboards use.
+type UserNode = NonNullable<
+  NonNullable<
+    NonNullable<UsersQueryType["response"]["users"]>["edges"][number]
+  >["node"]
+>;
+
+const displayName = (u: UserNode) =>
+  [u.firstName, u.lastName].filter(Boolean).join(" ") ||
+  u.email ||
+  "(unnamed)";
+
 const CardFallback: React.FC<{ label: string }> = ({ label }) => (
   <div
     className="spark-card p-6 text-center text-sm"
@@ -59,16 +71,236 @@ const CardFallback: React.FC<{ label: string }> = ({ label }) => (
   </div>
 );
 
+const ResolvedBrandHeader: React.FC<{
+  tenantId: string;
+  fallbackName?: string;
+  clientEmail?: string;
+  onResolvedName: (name: string) => void;
+}> = ({ tenantId, fallbackName, clientEmail, onResolvedName }) => {
+  const data = useLazyLoadQuery<TenantDetailQueryType>(
+    TenantDetailQuery,
+    { id: tenantId },
+    { fetchPolicy: "store-or-network" },
+  );
+  const resolvedName =
+    data?.tenant?.name?.trim() || fallbackName?.trim() || "Client";
+
+  React.useEffect(() => {
+    if (data?.tenant?.name?.trim()) {
+      onResolvedName(data.tenant.name.trim());
+    }
+  }, [data?.tenant?.name, onResolvedName]);
+
+  return (
+    <div className="flex items-end justify-between flex-wrap gap-3">
+      <div className="min-w-0">
+        <p
+          className="mono text-[10px]"
+          style={{
+            letterSpacing: "0.18em",
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          CLIENT WORKSPACE
+        </p>
+        <h1
+          className="display text-4xl font-bold mt-2 truncate"
+          style={{ letterSpacing: "-0.04em" }}
+        >
+          {resolvedName}
+        </h1>
+        <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
+          {clientEmail
+            ? `${clientEmail} · stakeholders, program performance & field team.`
+            : "Stakeholders, program performance, insights & field team."}
+        </p>
+      </div>
+      <AskAiButton
+        tenantId={tenantId}
+        tenantName={askAiSubjectName(resolvedName)}
+      />
+    </div>
+  );
+};
+
+const ClientStakeholdersBody: React.FC<{
+  tenantId: string;
+  fetchKey: number;
+  onOpenInvite: () => void;
+}> = ({ tenantId, fetchKey, onOpenInvite }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const [sentIds, setSentIds] = useState<Set<string>>(new Set());
+
+  const data = useLazyLoadQuery<UsersQueryType>(
+    UsersQuery,
+    { filters: { tenantId }, first: 500 },
+    { fetchPolicy: "store-and-network", fetchKey },
+  );
+
+  const clientUsers = useMemo(() => {
+    return (data?.users?.edges ?? [])
+      .map((e) => e?.node)
+      .filter((n): n is UserNode => Boolean(n))
+      .filter((u) => (u.role?.name ?? "").toLowerCase() === "client");
+  }, [data]);
+
+  const handleResend = async (u: UserNode) => {
+    if (!u.email) return;
+    setResendingId(u.id);
+    try {
+      const msg = await resendUserInviteLink(u.email);
+      showAlert(msg, "success");
+      setSentIds((prev) => new Set(prev).add(u.id));
+    } catch (e) {
+      showAlert(`Couldn't resend invite: ${(e as Error).message}`, "error");
+    } finally {
+      setResendingId(null);
+    }
+  };
+
+  return (
+    <section
+      className="spark-card p-5 space-y-4"
+      aria-label="Brand stakeholders"
+    >
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <p
+            className="mono text-[10px]"
+            style={{
+              letterSpacing: "0.16em",
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            CLIENT LOGINS · {clientUsers.length}
+          </p>
+          <h2
+            className="display text-xl font-bold mt-1"
+            style={{ letterSpacing: "-0.02em" }}
+          >
+            Brand stakeholders
+          </h2>
+        </div>
+        <SparkPrimaryButton onClick={onOpenInvite}>
+          + Invite client
+        </SparkPrimaryButton>
+      </div>
+
+      {clientUsers.length === 0 ? (
+        <SparkEmptyState
+          title="No client logins on this workspace yet"
+          body="Invite brand contacts to give them access to requests, recaps, and the Account Map."
+        />
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {clientUsers.map((u) => {
+            const activation = describeUserActivation({
+              lastLogin: u.lastLogin,
+              passwordSet: u.passwordSet,
+            });
+            const busy = resendingId === u.id;
+            const justSent = sentIds.has(u.id);
+            return (
+              <div
+                key={u.id}
+                className="rounded-xl p-3.5 flex flex-col justify-between gap-3"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="display font-bold shrink-0"
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: "50%",
+                      background: "rgba(var(--spark-ink-rgb),0.08)",
+                      display: "grid",
+                      placeItems: "center",
+                      fontSize: 13,
+                    }}
+                  >
+                    {(
+                      (u.firstName?.[0] ?? "") + (u.lastName?.[0] ?? "")
+                    ).toUpperCase() ||
+                      (u.email?.[0] ?? "?").toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold truncate">
+                      {displayName(u)}
+                    </p>
+                    <p
+                      className="text-xs truncate"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {u.email ?? "—"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span
+                    className="mono text-[10px]"
+                    style={{
+                      letterSpacing: "0.12em",
+                      color: activation.tone,
+                      border: `1px solid ${activation.tone}`,
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                    }}
+                  >
+                    {activation.label.toUpperCase()}
+                  </span>
+
+                  {u.email ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleResend(u)}
+                      className="mono text-[10px] px-2.5 py-1 rounded-lg transition"
+                      style={{
+                        letterSpacing: "0.12em",
+                        border: "1px solid var(--spark-border)",
+                        background: "transparent",
+                        color: justSent
+                          ? "var(--spark-lime)"
+                          : "var(--spark-text)",
+                        opacity: busy ? 0.55 : 1,
+                        cursor: busy ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      {busy
+                        ? "SENDING…"
+                        : justSent
+                          ? "INVITE SENT"
+                          : "RESEND INVITE"}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+};
+
 const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const location = useLocation();
   const state = (location.state as ClientDetailState | null) ?? null;
 
-  const clientName = state?.clientName?.trim() || "Client";
+  const fallbackName = state?.clientName?.trim() || "";
   const clientEmail = state?.clientEmail?.trim() || "";
+  const [brandName, setBrandName] = useState<string>(fallbackName);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [rosterKey, setRosterKey] = useState(0);
 
   return (
     <div className="space-y-6 max-w-7xl">
-      {/* Back link to the Clients list. */}
       <Link
         to="/clients"
         className="mono text-[10px] inline-flex items-center gap-1"
@@ -80,78 +312,82 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         ← ALL CLIENTS
       </Link>
 
-      {/* Header — client name from router state (else a graceful
-          fallback) + the Ask-AI button scoped to THIS client's tenant. */}
-      <div className="flex items-end justify-between flex-wrap gap-3">
-        <div className="min-w-0">
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            CLIENT
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2 truncate"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            {clientName}
-          </h1>
-          <p
-            className="mt-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {clientEmail
-              ? `${clientEmail} · program performance, insights & field team.`
-              : "Program performance, insights & field team."}
-          </p>
-        </div>
-        {/* Ask AI about THIS client — scoped to the route's tenant id,
-            not the viewer's active workspace. */}
-        <AskAiButton
+      <Suspense
+        fallback={
+          <div className="flex items-end justify-between flex-wrap gap-3">
+            <div className="min-w-0">
+              <p
+                className="mono text-[10px]"
+                style={{
+                  letterSpacing: "0.18em",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                CLIENT WORKSPACE
+              </p>
+              <h1
+                className="display text-4xl font-bold mt-2 truncate"
+                style={{ letterSpacing: "-0.04em" }}
+              >
+                {fallbackName || "Loading client…"}
+              </h1>
+            </div>
+          </div>
+        }
+      >
+        <ResolvedBrandHeader
           tenantId={tenantId}
-          tenantName={askAiSubjectName(state?.clientName)}
+          fallbackName={fallbackName}
+          clientEmail={clientEmail}
+          onResolvedName={setBrandName}
         />
-      </div>
+      </Suspense>
 
-      {/* Aggregated program KPIs + 12-month trend for this client.
-          Own Suspense so the header paints without waiting on the fetch. */}
+      <Suspense fallback={<CardFallback label="Loading brand stakeholders…" />}>
+        <ClientStakeholdersBody
+          tenantId={tenantId}
+          fetchKey={rosterKey}
+          onOpenInvite={() => setInviteOpen(true)}
+        />
+      </Suspense>
+
       <Suspense fallback={<CardFallback label="Loading program KPIs…" />}>
         <TenantKpiCharts tenantId={tenantId} />
       </Suspense>
 
-      {/* Period comparison — each headline KPI this-period vs last-period with
-          up/down deltas. Mounted right after the KPI panel; the card renders
-          nothing when there's no data for the period. */}
       <Suspense fallback={<CardFallback label="Loading period comparison…" />}>
         <TenantKpiComparison tenantId={tenantId} />
       </Suspense>
 
-      {/* Proactive insight cards for this client. */}
       <Suspense fallback={<CardFallback label="Loading insights…" />}>
         <TenantInsightsPanel tenantId={tenantId} />
       </Suspense>
 
       <WeeklySummaryCard tenantId={tenantId} />
 
-      {/* Goals & pace-to-target for this client. */}
       <Suspense fallback={<CardFallback label="Loading goals…" />}>
         <TenantGoalsPanel tenantId={tenantId} />
       </Suspense>
 
-      {/* Geographic performance heatmap for this client. */}
       <Suspense
         fallback={<CardFallback label="Loading geographic performance…" />}
       >
         <TenantGeoHeatmap tenantId={tenantId} />
       </Suspense>
 
-      {/* Brand ambassador leaderboard for this client. */}
       <Suspense fallback={<CardFallback label="Loading field team…" />}>
         <TenantBaLeaderboard tenantId={tenantId} />
       </Suspense>
+
+      {inviteOpen && (
+        <InviteUserModal
+          role="client"
+          lockedTenantId={tenantId}
+          lockedTenantName={brandName || fallbackName || undefined}
+          onInvited={() => setRosterKey((k) => k + 1)}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
     </div>
   );
 };
