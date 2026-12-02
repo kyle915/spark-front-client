@@ -1,6 +1,7 @@
 import {
   Suspense,
   useDeferredValue,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -11,7 +12,7 @@ import { RecapBaRosterQuery } from "@/api/queries/RecapBaRosterQuery";
 import type { RecapBaRosterQuery as RecapBaRosterQueryType } from "@/api/queries/__generated__/RecapBaRosterQuery.graphql";
 
 const filterStyle: React.CSSProperties = {
-  padding: "0.75rem 0.95rem",
+  padding: "0.45rem 0.75rem",
   background: "var(--spark-bg)",
   border: "1px solid var(--spark-border)",
   color: "var(--spark-text)",
@@ -54,7 +55,9 @@ const BaNameSuggestions: React.FC<{
     return out;
   }, [data, knownNames, q]);
 
-  if (names.length === 0) return null;
+  const exactSingleMatch =
+    names.length === 1 && names[0]!.trim().toLowerCase() === q.trim().toLowerCase();
+  if (names.length === 0 || exactSingleMatch) return null;
   return (
     <div
       className="absolute left-0 top-full mt-1 z-40 max-h-64 overflow-y-auto rounded-xl py-1"
@@ -105,6 +108,18 @@ export const BaNameFilter: React.FC<{
     priority: LAYER_PRIORITY.MENU,
   });
 
+  useEffect(() => {
+    if (!showSuggestions) return;
+    const startY = window.scrollY;
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - startY) > 24) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [showSuggestions]);
+
   return (
     <div ref={wrapRef} className="relative">
       <input
@@ -114,6 +129,14 @@ export const BaNameFilter: React.FC<{
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            setOpen(false);
+            e.currentTarget.blur();
+          }
+        }}
         placeholder="Search BA name…"
         autoComplete="off"
         aria-label="Search brand ambassador by name"
