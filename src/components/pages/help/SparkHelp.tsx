@@ -372,21 +372,11 @@ export default function SparkHelp() {
             For active shifts and time-sensitive issues, skip the ticket
             and reach us directly.
           </p>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="max-w-md">
             <ResourceLink
               title="Email staffing"
               body="staffing@igniteproductions.co — invites, scheduling, recaps"
               href="mailto:staffing@igniteproductions.co"
-            />
-            <ResourceLink
-              title="Email finance"
-              body="finance@igniteproductions.co — payroll, billing, invoices"
-              href="mailto:finance@igniteproductions.co"
-            />
-            <ResourceLink
-              title="Urgent / day-of issue"
-              body="Text Kyle at +1 (513) 614-3884 — only for active shifts"
-              href="sms:+15136143884"
             />
           </div>
         </div>
