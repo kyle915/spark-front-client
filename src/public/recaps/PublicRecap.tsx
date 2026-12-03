@@ -314,8 +314,53 @@ const PublicRecap: React.FC = () => {
 
   if (loading) {
     return shell(
-      <div className="spark-card p-10 text-center text-sm" style={{ color: "var(--recap-muted, #5c6154)" }}>
-        Loading recap…
+      <div className="space-y-6" aria-busy="true" aria-label="Loading recap">
+        <header className="px-1 pt-1 space-y-2.5">
+          <div
+            className="skeleton-block rounded-lg"
+            style={{ height: 34, width: "min(68%, 420px)" }}
+          />
+          <div
+            className="skeleton-block rounded-md"
+            style={{ height: 14, width: "min(48%, 280px)" }}
+          />
+        </header>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="rounded-2xl p-4 space-y-2"
+              style={{ border: "1px solid var(--recap-border, #e2e4d8)" }}
+            >
+              <div className="skeleton-block rounded" style={{ height: 11, width: 72 }} />
+              <div className="skeleton-block rounded" style={{ height: 26, width: 56 }} />
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col xl:flex-row gap-6 items-start">
+          <div className="order-1 w-full xl:order-2 xl:w-[min(42%,32rem)] xl:shrink-0 space-y-3">
+            <div
+              className="skeleton-block w-full rounded-2xl"
+              style={{ aspectRatio: "4 / 3", maxHeight: "min(50vh, 420px)" }}
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="skeleton-block rounded-xl h-32 md:h-36" />
+              <div className="skeleton-block rounded-xl h-32 md:h-36" />
+            </div>
+          </div>
+          <div className="order-2 flex-1 w-full xl:order-1 space-y-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl p-5 space-y-2.5"
+                style={{ border: "1px solid var(--recap-border, #e2e4d8)" }}
+              >
+                <div className="skeleton-block rounded" style={{ height: 12, width: "32%" }} />
+                <div className="skeleton-block rounded" style={{ height: 16, width: "78%" }} />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>,
     );
   }
@@ -567,6 +612,7 @@ const PublicRecap: React.FC = () => {
                           alt={hero.name ?? "Recap photo"}
                           className="w-full object-cover"
                           style={{
+                            aspectRatio: "4 / 3",
                             maxHeight: "min(50vh, 420px)",
                             minHeight: 180,
                           }}

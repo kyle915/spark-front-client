@@ -11,7 +11,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkPromptOverlay from "@/shared/SparkPromptOverlay";
-import { RecapsListSkeleton } from "@/layout/PageSkeletons";
+import { RecapsCardGridSkeleton } from "@/layout/PageSkeletons";
 import { RecapsListQuery } from "@/api/queries/RecapsListQuery";
 import { thumbUrl } from "@/utils/thumb";
 import type { RecapsListQuery as RecapsListQueryType } from "@api/queries/__generated__/RecapsListQuery.graphql";
@@ -3864,7 +3864,15 @@ export default function SparkRecapsList() {
                     ))}
                   </select>
                   {tenantId && !isClient && (
-                    <Suspense fallback={null}>
+                    <Suspense
+                      fallback={
+                        <div
+                          aria-hidden="true"
+                          className="rounded-xl skeleton-block shrink-0"
+                          style={{ width: 108, height: 35 }}
+                        />
+                      }
+                    >
                       <RmmFilterDropdown
                         tenantId={tenantId}
                         value={rmmFilter}
@@ -4416,7 +4424,7 @@ export default function SparkRecapsList() {
         {tenantId ? (
           <Suspense
             key={tenantUuid ?? tenantId}
-            fallback={<RecapsListSkeleton />}
+            fallback={<RecapsCardGridSkeleton density={density} />}
           >
             <RecapsListInner
               search={search}
@@ -4455,7 +4463,7 @@ export default function SparkRecapsList() {
             />
           </Suspense>
         ) : (
-          <RecapsListSkeleton />
+          <RecapsCardGridSkeleton density={density} />
         )}
 
         {meta.total > 0 && meta.loaded > 0 && (

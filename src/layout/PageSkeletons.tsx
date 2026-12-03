@@ -72,7 +72,7 @@ export function AppShellSkeleton({
             <Block style={{ height: 32, width: 32, borderRadius: 999 }} />
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto">
+        <main className="spark-main-scroll flex-1 overflow-y-auto">
           <div className="p-6 lg:p-10 min-h-full">
             {children ?? <DashboardSkeleton />}
           </div>
@@ -185,6 +185,89 @@ export function RecapsListSkeleton() {
           <Block style={{ height: 24, width: 72, borderRadius: 999 }} />
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Geometry-matched skeleton for `RecapsListInner` inside `SparkRecapsList`
+ * (where the sticky toolbar and 4-tile KPI strip are already rendered above).
+ * Matches the 3-column `RecapCard` grid (`h-32` photo banner + title/meta +
+ * 3-column metrics footer) or compact row group so workspace switches and cold
+ * loads produce zero layout shift.
+ */
+export function RecapsCardGridSkeleton({
+  density = "cards",
+}: {
+  density?: "cards" | "comfortable" | "compact";
+}) {
+  if (density === "compact") {
+    return (
+      <div aria-busy="true" aria-label="Loading recaps">
+        <div className="flex justify-center py-1 mb-2">
+          <SparkWorkingIndicator label="Loading recaps" />
+        </div>
+        <div className="spark-inset-group">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              className="px-4 py-3 flex items-center gap-3"
+              style={{
+                borderBottom:
+                  i < 5 ? "1px solid var(--spark-hairline)" : undefined,
+              }}
+            >
+              <Block style={{ height: 40, width: 40, borderRadius: 8 }} />
+              <div className="flex-1 space-y-1.5">
+                <Block style={{ height: 14, width: "42%" }} />
+                <Block style={{ height: 11, width: "26%" }} />
+              </div>
+              <Block style={{ height: 22, width: 68, borderRadius: 999 }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading recaps">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="spark-card overflow-hidden">
+            <Block
+              className={i === 1 ? "flex items-center justify-center px-3" : ""}
+              style={{ height: 128, borderRadius: 0 }}
+            >
+              {i === 1 ? <SparkWorkingIndicator label="Loading recaps" /> : null}
+            </Block>
+            <div className="p-4 space-y-3">
+              <div className="space-y-2">
+                <Block style={{ height: 16, width: "78%" }} />
+                <Block style={{ height: 12, width: "48%" }} />
+                <Block style={{ height: 11, width: "56%" }} />
+              </div>
+              <div
+                className="pt-3 grid grid-cols-3 gap-2"
+                style={{ borderTop: "1px solid var(--spark-hairline)" }}
+              >
+                <div className="space-y-1.5">
+                  <Block style={{ height: 18, width: 36 }} />
+                  <Block style={{ height: 10, width: 56 }} />
+                </div>
+                <div className="space-y-1.5">
+                  <Block style={{ height: 18, width: 28 }} />
+                  <Block style={{ height: 10, width: 36 }} />
+                </div>
+                <div className="space-y-1.5">
+                  <Block style={{ height: 18, width: 40 }} />
+                  <Block style={{ height: 10, width: 36 }} />
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

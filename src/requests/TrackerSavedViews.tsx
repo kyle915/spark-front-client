@@ -230,7 +230,15 @@ const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
 const TrackerSavedViews: React.FC<Props> = (props) => {
   const workspaceEpoch = useWorkspaceEpoch();
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <div
+          aria-hidden="true"
+          className="rounded-full skeleton-block shrink-0"
+          style={{ width: 76, height: 30 }}
+        />
+      }
+    >
       <Inner key={workspaceEpoch} {...props} />
     </Suspense>
   );

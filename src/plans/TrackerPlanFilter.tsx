@@ -83,7 +83,15 @@ export default function TrackerPlanFilter({
 }) {
   if (!tenantId) return null;
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <div
+          aria-hidden="true"
+          className="rounded-lg skeleton-block shrink-0"
+          style={{ width: 132, height: 28 }}
+        />
+      }
+    >
       <PlanFilterSelectInner
         tenantId={tenantId}
         planId={planId}
