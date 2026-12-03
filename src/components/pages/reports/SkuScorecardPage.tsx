@@ -408,7 +408,7 @@ const SkuScorecardBody: React.FC<{
                 role="group"
                 aria-label="Compare SKUs"
               >
-                {items.slice(0, 12).map((item) => {
+                {items.slice(0, 8).map((item) => {
                   const selected = activeComparisonIds.includes(item.productId);
                   return (
                     <button
@@ -416,7 +416,8 @@ const SkuScorecardBody: React.FC<{
                       type="button"
                       aria-pressed={selected}
                       onClick={() => handleToggleSku(item.productId)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer"
+                      title={item.productName}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer max-w-[14rem]"
                       style={
                         selected
                           ? {
@@ -430,8 +431,8 @@ const SkuScorecardBody: React.FC<{
                             }
                       }
                     >
-                      {selected ? <Check size={11} strokeWidth={2.5} /> : null}
-                      <span>{item.productName}</span>
+                      {selected ? <Check size={11} strokeWidth={2.5} className="shrink-0" /> : null}
+                      <span className="truncate">{item.productName}</span>
                     </button>
                   );
                 })}
@@ -680,26 +681,26 @@ const SkuScorecardBody: React.FC<{
                         },
                         {
                           key: "unitsSold",
-                          label: "Units Sold",
+                          label: "Sold",
                           align: "right",
                         },
                         {
                           key: "unitsPerDemo",
-                          label: "Units / Demo",
+                          label: "Units/Demo",
                           align: "right",
                         },
                         {
                           key: "conversionPct",
-                          label: "Conversion %",
+                          label: "Conv %",
                           align: "right",
                         },
                         {
                           key: "firstTimePct",
-                          label: "First-Time %",
+                          label: "First-Time",
                           align: "right",
                         },
                       ] as const
-                    ).map((col) => {
+                    ).map((col, idx) => {
                       const active = sortKey === col.key;
                       return (
                         <th
@@ -711,7 +712,7 @@ const SkuScorecardBody: React.FC<{
                                 : "descending"
                               : "none"
                           }
-                          className={`px-4 py-3 font-semibold whitespace-nowrap ${
+                          className={`${idx === 0 ? "pl-4 pr-3" : "px-2.5 lg:px-3"} py-2.5 font-semibold whitespace-nowrap ${
                             col.align === "right" ? "text-right" : "text-left"
                           }`}
                         >
@@ -728,16 +729,16 @@ const SkuScorecardBody: React.FC<{
                             }}
                           >
                             <span>{col.label}</span>
-                            <ArrowDownUp size={12} strokeWidth={1.85} />
+                            <ArrowDownUp size={11} strokeWidth={1.85} />
                           </button>
                         </th>
                       );
                     })}
-                    <th className="px-4 py-3 font-semibold whitespace-nowrap">
+                    <th className="px-2.5 lg:px-3 py-2.5 font-semibold whitespace-nowrap">
                       Top Retailer
                     </th>
-                    <th className="px-4 py-3 font-semibold whitespace-nowrap">
-                      Top Feedback Theme
+                    <th className="pl-2.5 lg:pl-3 pr-4 py-2.5 font-semibold whitespace-nowrap">
+                      Top Theme
                     </th>
                   </tr>
                 </thead>
@@ -760,50 +761,60 @@ const SkuScorecardBody: React.FC<{
                             : "transparent",
                         }}
                       >
-                        <td className="px-4 py-3 font-semibold whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <span>{item.productName}</span>
+                        <td className="pl-4 pr-2.5 py-2.5 font-semibold max-w-[16rem]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="truncate" title={item.productName}>
+                              {item.productName}
+                            </span>
                             {inDeck ? (
-                              <span className="chip chip-sm chip-lime">
+                              <span className="chip chip-sm chip-lime shrink-0">
                                 Comparing
                               </span>
                             ) : null}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right tab-num">
+                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
                           {item.demosCount.toLocaleString("en-US")}
                         </td>
-                        <td className="px-4 py-3 text-right tab-num">
+                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
                           {item.samplesCount.toLocaleString("en-US")}
                         </td>
-                        <td className="px-4 py-3 text-right tab-num font-semibold">
+                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-semibold whitespace-nowrap">
                           {item.unitsSold.toLocaleString("en-US")}
                         </td>
-                        <td className="px-4 py-3 text-right tab-num">
+                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
                           {item.unitsPerDemo != null
                             ? item.unitsPerDemo.toFixed(1)
                             : "—"}
                         </td>
-                        <td className="px-4 py-3 text-right tab-num">
+                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
                           {item.conversionPct != null
                             ? `${item.conversionPct.toFixed(1)}%`
                             : "—"}
                         </td>
-                        <td className="px-4 py-3 text-right tab-num">
+                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
                           {item.firstTimePct != null
                             ? `${item.firstTimePct.toFixed(1)}%`
                             : "—"}
                         </td>
                         <td
-                          className="px-4 py-3 whitespace-nowrap"
+                          className="px-2.5 lg:px-3 py-2.5 max-w-[10.5rem]"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
-                          {topRetailer ? topRetailer.retailerName : "—"}
+                          <span
+                            className="block truncate"
+                            title={topRetailer ? topRetailer.retailerName : undefined}
+                          >
+                            {topRetailer ? topRetailer.retailerName : "—"}
+                          </span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="pl-2.5 lg:pl-3 pr-4 py-2.5 whitespace-nowrap">
                           {topTheme ? (
-                            <span className={sentimentChipClass(topTheme.sentiment)}>
-                              {topTheme.label}
+                            <span
+                              className={`${sentimentChipClass(topTheme.sentiment)} max-w-[12.5rem]`}
+                              title={topTheme.label}
+                            >
+                              <span className="truncate">{topTheme.label}</span>
                             </span>
                           ) : (
                             <span style={{ color: "var(--spark-text-meta)" }}>
@@ -836,7 +847,7 @@ export default function SkuScorecardPage() {
 
   return (
     <Layout>
-      <div className="space-y-6 max-w-7xl spark-scale">
+      <div className="space-y-6 w-full max-w-[1600px] spark-scale">
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         {tenantId ? (
           <Suspense fallback={<ScorecardSkeleton />}>

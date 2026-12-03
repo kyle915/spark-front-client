@@ -299,5 +299,9 @@ describe("R12 SparkHubTabs longest-match fix & route wiring", () => {
       expect(code, rel).not.toContain("#fde047");
       expect(code, rel).not.toContain("#7dd3fc");
     }
+
+    const pageCode = readSrc("./SkuScorecardPage.tsx");
+    expect(pageCode).toContain("max-w-[1600px]");
+    expect(pageCode).toContain("Top Theme");
   });
 });
