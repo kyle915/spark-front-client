@@ -41,4 +41,18 @@ describe("layout-shift (CLS) guardrails", () => {
     expect(publicRecap).toContain('aria-label="Loading recap"');
     expect(publicRecap).not.toContain("Loading recap…");
   });
+
+  it("expands wide ops and finance table pages to w-full max-w-[1600px]", () => {
+    for (const rel of [
+      "src/components/pages/approvals/SparkApprovals.tsx",
+      "src/components/pages/wingspan/SparkPayroll.tsx",
+      "src/components/pages/wingspan/SparkPayments.tsx",
+      "src/components/pages/people/SparkPendingAmbassadors.tsx",
+      "src/components/pages/receipts/SparkReceipts.tsx",
+      "src/components/pages/pnl/SparkPnl.tsx",
+      "src/components/pages/field-sampling-report/SparkFieldSamplingReport.tsx",
+    ]) {
+      expect(readRepoFile(rel), rel).toContain("w-full max-w-[1600px]");
+    }
+  });
 });

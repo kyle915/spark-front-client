@@ -570,7 +570,7 @@ const SparkFieldSamplingReport: React.FC = () => {
 
   return (
     <Layout>
-      <div className="max-w-7xl space-y-5 spark-scale">
+      <div className="w-full max-w-[1600px] space-y-5 spark-scale">
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkPageHeader
           eyebrow="Reports & ROI · Field sampling"

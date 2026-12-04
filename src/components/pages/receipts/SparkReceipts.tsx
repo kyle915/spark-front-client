@@ -1775,7 +1775,7 @@ export default function SparkReceipts() {
 
   return (
     <Layout>
-      <div className="space-y-6 max-w-7xl">
+      <div className="space-y-6 w-full max-w-[1600px]">
         <div className="flex items-end justify-between flex-wrap gap-4">
           <div>
             <p

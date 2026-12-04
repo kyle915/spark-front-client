@@ -83,7 +83,7 @@ const Inner: React.FC<{ periodId: string | null }> = ({ periodId }) => {
     : "Recent payments.";
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-6 w-full max-w-[1600px]">
       <div className="flex items-end justify-between flex-wrap gap-3">
         <div>
           <p

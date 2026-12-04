@@ -264,7 +264,7 @@ const SparkPnl: React.FC = () => {
 
   return (
     <Layout>
-      <div className="max-w-7xl space-y-5 spark-scale">
+      <div className="w-full max-w-[1600px] space-y-5 spark-scale">
         <div className="flex flex-wrap items-center gap-2">
           <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
           <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />

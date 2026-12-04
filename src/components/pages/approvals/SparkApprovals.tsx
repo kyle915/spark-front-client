@@ -2096,7 +2096,7 @@ const LinkedSheetChip: React.FC = () => {
 export const ApprovalsBody: React.FC = () => {
   void useSparkRole;
   return (
-    <div className="space-y-6 max-w-6xl spark-fade-in spark-scale">
+    <div className="space-y-6 w-full max-w-[1600px] spark-fade-in spark-scale">
         <SparkPageHeader
           eyebrow="Pending approvals"
           title="Review & approve"
