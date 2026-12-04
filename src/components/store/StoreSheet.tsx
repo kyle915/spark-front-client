@@ -11,6 +11,7 @@ import { ResolveStoreKeyQuery } from "@/api/queries/ResolveStoreKeyQuery";
 import type { ResolveStoreKeyQuery as ResolveStoreKeyQueryType } from "@api/queries/__generated__/ResolveStoreKeyQuery.graphql";
 import { StoreProfileContent } from "@/components/pages/store/SparkStoreProfile";
 import { buildStoreScheduleHref, isStoreKey, storeHref } from "@/lib/storeProfile";
+import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
 
 const UnresolvedStoreCard: React.FC<{
   target: StoreSheetTarget;
@@ -162,6 +163,18 @@ export const StoreSheet: React.FC = () => {
   const fullPageHref = storeHref(resolvedKey ?? target?.storeKey ?? null);
   const displayTitle =
     resolvedTitle || target?.fallbackTitle || target?.storeName || "Store profile";
+
+  useEffect(() => {
+    const key = resolvedKey ?? target?.storeKey ?? null;
+    if (!open || !tenant || !key || !fullPageHref) return;
+    if (!displayTitle || displayTitle === "Store profile") return;
+    rememberWorkspaceJumpRecent(tenant, {
+      id: `store-${key}`,
+      label: displayTitle,
+      hint: ["Store", target?.state, target?.address].filter(Boolean).join(" · ") || "Store profile",
+      to: fullPageHref,
+    });
+  }, [open, tenant, resolvedKey, target?.storeKey, target?.state, target?.address, fullPageHref, displayTitle]);
 
   const targetIdentity = target
     ? [

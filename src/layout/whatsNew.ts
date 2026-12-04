@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-04pf",
+    date: "December 4, 2026",
+    title: "Instant SKU Scorecard & Shelf & Voice Loads, Queue Stepping, Workspace Jump Recents & Saved Views",
+    items: [
+      "SKU Scorecard and Shelf & Voice now open and filter in under a second with persisted shopper-quote and flavor theme insights, batched store lookups, parallel shelf and competitor queries, hover tab preloading, and steady headers that keep your current numbers on screen while switching date windows.",
+      "Step straight through Request and Recap Quick-Peek drawers with ↑ / ↓ or J / K (with automatic next-item preloading), save and apply one-click filter views with an active filter count pill, press / to focus search, and copy REQ-#### codes or store addresses on hover.",
+      "Press ⌘K to jump straight back to the stores, requests, and recaps you recently opened in your active brand workspace, scroll wide tables beneath pinned frosted headers, browse field photos with smooth zero-flicker loading, and open shared Buyer Proof Pack and recap links faster.",
+    ],
+  },
+  {
+    id: "2026-12-04po",
+    date: "December 4, 2026",
+    title: "Leaner Mobile Check-In Shell, Faster Recap & Calendar Queries, Sticky Ops Tables & Live GPS Ping Deduplication",
+    staffOnly: true,
+    items: [
+      "Split the signed-in workspace shell and animation runtime out of public routes so ambassador mobile Check-In, shared Buyer Proof Packs, and public request forms skip ~400 kB of signed-in chrome.",
+      "Accelerated CustomRecapsList with scalar file-count subqueries and selection-aware prefetches, pushed live BA GPS ping deduplication on Today into PostgreSQL DISTINCT ON, and raised bounded Today and Calendar shift windows to 500 events per round-trip.",
+      "Added sticky frosted headers and horizontal edge scroll shadows across Master Tracker, Payroll, Timesheet, and Campaign Cost tables, plus scoped GraphQL cache invalidation so notification, saved-view, and photo-pin actions keep analytics caches warm.",
+    ],
+  },
+  {
     id: "2026-12-04bp",
     date: "December 4, 2026",
     title: "1-Click Retail Buyer Proof Pack & Active vs. Archived SKU Catalog",
@@ -1262,18 +1283,18 @@ export const SHORTCUTS: { scope: string; keys: [string, string][] }[] = [
   {
     scope: "Anywhere",
     keys: [
-      ["⌘K / Ctrl K", "Jump to a page, recap, request or ambassador"],
+      ["⌘K / Ctrl K", "Jump to recent workspace items, pages, stores, requests, or recaps"],
       ["⌘J / Ctrl J", "Open or close Ask Spark"],
-      ["Esc", "Close a menu or dialog"],
+      ["/", "Focus search on Requests or Recaps"],
+      ["Esc", "Close a menu, drawer, or dialog"],
     ],
   },
   {
-    scope: "Recaps",
+    scope: "Quick-Peek & Recaps",
     keys: [
-      ["/", "Focus search"],
-      ["n", "Review next"],
-      ["j / k", "Move down / up"],
-      ["Enter", "Open the focused recap"],
+      ["j / k or ↓ / ↑", "Step to next / previous item in Quick-Peek"],
+      ["n", "Review next recap"],
+      ["Enter", "Open the full request or recap"],
       ["?", "Recaps key help"],
     ],
   },

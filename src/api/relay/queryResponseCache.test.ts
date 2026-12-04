@@ -4,6 +4,7 @@ import {
   __setQueryResponseCacheTtlForTests,
   clearGraphQLQueryCache,
   fetchWithQueryResponseCache,
+  invalidateGraphQLQueryCacheForMutation,
 } from "./queryResponseCache";
 
 describe("queryResponseCache", () => {
@@ -104,5 +105,60 @@ describe("queryResponseCache", () => {
     });
     expect(afterClear).toEqual({ data: { value: 3 } });
     expect(execute).toHaveBeenCalledTimes(3);
+  });
+
+  it("evicts only matching query families on lightweight UI mutations while keeping rollups warm", async () => {
+    const rollupExec = vi.fn(async () => ({
+      data: { tenantSkuScorecard: { totalSkus: 8 } },
+    }) as unknown as GraphQLResponse);
+    const notifExec = vi.fn(async () => ({
+      data: { notifications: [] },
+    }) as unknown as GraphQLResponse);
+
+    await fetchWithQueryResponseCache({
+      scopeKey: "t1",
+      query: "query TenantSkuScorecardQuery($id: ID!) { tenantSkuScorecard(tenantId: $id) { totalSkus } }",
+      variables: { id: "1" },
+      execute: rollupExec,
+    });
+    await fetchWithQueryResponseCache({
+      scopeKey: "t1",
+      query: "query NotificationsDropdownQuery { notifications { id } }",
+      execute: notifExec,
+    });
+
+    // Marking a notification read evicts NotificationsDropdownQuery but keeps TenantSkuScorecardQuery warm!
+    invalidateGraphQLQueryCacheForMutation(
+      "mutation MarkNotificationRead($id: ID!) { markNotificationRead(id: $id) { ok } }",
+      "MarkNotificationRead",
+    );
+
+    await fetchWithQueryResponseCache({
+      scopeKey: "t1",
+      query: "query TenantSkuScorecardQuery($id: ID!) { tenantSkuScorecard(tenantId: $id) { totalSkus } }",
+      variables: { id: "1" },
+      execute: rollupExec,
+    });
+    await fetchWithQueryResponseCache({
+      scopeKey: "t1",
+      query: "query NotificationsDropdownQuery { notifications { id } }",
+      execute: notifExec,
+    });
+
+    expect(rollupExec).toHaveBeenCalledTimes(1);
+    expect(notifExec).toHaveBeenCalledTimes(2);
+
+    // Business mutation (ApproveRecap) clears everything including rollups.
+    invalidateGraphQLQueryCacheForMutation(
+      "mutation ApproveCustomRecap($id: ID!) { approveCustomRecap(id: $id) { ok } }",
+      "ApproveCustomRecap",
+    );
+    await fetchWithQueryResponseCache({
+      scopeKey: "t1",
+      query: "query TenantSkuScorecardQuery($id: ID!) { tenantSkuScorecard(tenantId: $id) { totalSkus } }",
+      variables: { id: "1" },
+      execute: rollupExec,
+    });
+    expect(rollupExec).toHaveBeenCalledTimes(2);
   });
 });

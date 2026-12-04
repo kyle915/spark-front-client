@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useTransition,
 } from "react";
 import DuplicateEventsButton from "./DuplicateEventsButton";
 import TrackerSavedViews, {
@@ -46,13 +47,17 @@ import SparkFilterBar from "@/shared/SparkFilterBar";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { ArrowUpRight, PanelRightOpen, Pencil } from "lucide-react";
 import { trackerRowDestination } from "./trackerRowDestination";
-import RequestQuickPeekSheet from "./RequestQuickPeekSheet";
+import RequestQuickPeekSheet, {
+  prefetchRequestQuickPeekDetail,
+} from "./RequestQuickPeekSheet";
 import { stepQuickPeekIndex, type QuickPeekItem } from "./quickPeekNav";
+import CopyMicroButton from "@/shared/CopyMicroButton";
 import { pickHourMinute } from "@/utils/venueTimezone";
 import { TRACKER_EXPORT_CSV_EVENT } from "./trackerExportSignal";
 import TrackerQuickEditPopover from "./TrackerQuickEditPopover";
 import type { TrackerQuickEditPatch } from "./trackerQuickEditSubmit";
 import {
+  isEditableElement,
   resolveTrackerKeyAction,
   stepTrackerFocusIndex,
   type AnchorRectLike,
@@ -628,63 +633,90 @@ const TrackerTable: React.FC<{
   const openRow = (r: Row) => {
     navigate(trackerRowDestination(r), { state: { from: "/requests/list" } });
   };
+  const hoverPrefetchTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (hoverPrefetchTimerRef.current != null) {
+        window.clearTimeout(hoverPrefetchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const buildPeekItemForRow = useCallback(
+    (targetRow: Row | null | undefined): QuickPeekItem | null => {
+      if (!targetRow) return null;
+      const slug = targetRow.statusSlug.toLowerCase();
+      const staffingSummary =
+        targetRow.assignedBa > 0
+          ? targetRow.confirmedBa >= targetRow.assignedBa
+            ? `${targetRow.assignedBa} BA confirmed`
+            : `${targetRow.confirmedBa}/${targetRow.assignedBa} BA confirmed`
+          : slug === "scheduled" || slug === "approved"
+            ? "No BA assigned yet"
+            : null;
+      const recapSummary =
+        targetRow.recapStatus === "submitted"
+          ? `${targetRow.recapCount} recap${targetRow.recapCount === 1 ? "" : "s"}`
+          : targetRow.recapStatus === "due"
+            ? "Recap due"
+            : null;
+      const canEdit =
+        !isClient &&
+        (slug === "pending" || slug === "queue" || slug === "approved");
+      return {
+        uuid: targetRow.uuid,
+        id: targetRow.id,
+        reqLabel: `REQ-${reqCodeOf(targetRow.id)}`,
+        venue: targetRow.venue,
+        market: targetRow.market,
+        address: targetRow.address || targetRow.eventAddress,
+        dateLabel: targetRow.dateLabel,
+        timeLabel: targetRow.timeLabel || null,
+        statusLabel: STATUS_LABEL[slug] ?? targetRow.statusSlug,
+        statusSlug: slug,
+        type: targetRow.type,
+        skus: targetRow.skus,
+        requester: targetRow.rmmLabel || null,
+        staffingSummary,
+        recapSummary,
+        statusNote: targetRow.planName
+          ? `Activation plan: ${targetRow.planName}`
+          : null,
+        schedulingStatusLabel: targetRow.schedulingStatus
+          ? (SCHEDULING_LABEL[targetRow.schedulingStatus] ?? null)
+          : null,
+        eventId: targetRow.eventId,
+        eventUuid: targetRow.eventUuid,
+        recapEventUuid: targetRow.recapEventUuid,
+        recapCount: targetRow.recapCount,
+        assignedBaCount: targetRow.assignedBa,
+        confirmedBaCount: targetRow.confirmedBa,
+        openShiftsOpen: targetRow.openShiftsOpen,
+        reportHref: !isClient ? `/report-view/${targetRow.uuid}` : null,
+        fullHref: trackerRowDestination(targetRow),
+        editHref: canEdit ? `/requests/edit/${targetRow.uuid}` : null,
+        canApprove: slug === "pending" || slug === "queue",
+        isApprovedOptimistic: approvedIds.has(targetRow.uuid),
+      };
+    },
+    [isClient, approvedIds],
+  );
+
   const peekIndex = useMemo(
     () => (peekUuid ? rows.findIndex((r) => r.uuid === peekUuid) : -1),
     [peekUuid, rows],
   );
   const peekRow = peekIndex >= 0 ? rows[peekIndex] : null;
-  const peekItem = useMemo<QuickPeekItem | null>(() => {
-    if (!peekRow) return null;
-    const slug = peekRow.statusSlug.toLowerCase();
-    const staffingSummary =
-      peekRow.assignedBa > 0
-        ? peekRow.confirmedBa >= peekRow.assignedBa
-          ? `${peekRow.assignedBa} BA confirmed`
-          : `${peekRow.confirmedBa}/${peekRow.assignedBa} BA confirmed`
-        : slug === "scheduled" || slug === "approved"
-          ? "No BA assigned yet"
-          : null;
-    const recapSummary =
-      peekRow.recapStatus === "submitted"
-        ? `${peekRow.recapCount} recap${peekRow.recapCount === 1 ? "" : "s"}`
-        : peekRow.recapStatus === "due"
-          ? "Recap due"
-          : null;
-    const canEdit = !isClient && (slug === "pending" || slug === "queue" || slug === "approved");
-    return {
-      uuid: peekRow.uuid,
-      id: peekRow.id,
-      reqLabel: `REQ-${reqCodeOf(peekRow.id)}`,
-      venue: peekRow.venue,
-      market: peekRow.market,
-      address: peekRow.address || peekRow.eventAddress,
-      dateLabel: peekRow.dateLabel,
-      timeLabel: peekRow.timeLabel || null,
-      statusLabel: STATUS_LABEL[slug] ?? peekRow.statusSlug,
-      statusSlug: slug,
-      type: peekRow.type,
-      skus: peekRow.skus,
-      requester: peekRow.rmmLabel || null,
-      staffingSummary,
-      recapSummary,
-      statusNote: peekRow.planName ? `Activation plan: ${peekRow.planName}` : null,
-      schedulingStatusLabel: peekRow.schedulingStatus
-        ? (SCHEDULING_LABEL[peekRow.schedulingStatus] ?? null)
-        : null,
-      eventId: peekRow.eventId,
-      eventUuid: peekRow.eventUuid,
-      recapEventUuid: peekRow.recapEventUuid,
-      recapCount: peekRow.recapCount,
-      assignedBaCount: peekRow.assignedBa,
-      confirmedBaCount: peekRow.confirmedBa,
-      openShiftsOpen: peekRow.openShiftsOpen,
-      reportHref: !isClient ? `/report-view/${peekRow.uuid}` : null,
-      fullHref: trackerRowDestination(peekRow),
-      editHref: canEdit ? `/requests/edit/${peekRow.uuid}` : null,
-      canApprove: slug === "pending" || slug === "queue",
-      isApprovedOptimistic: approvedIds.has(peekRow.uuid),
-    };
-  }, [peekRow, isClient, approvedIds]);
+  const nextPeekRow =
+    peekIndex >= 0 && peekIndex < rows.length - 1 ? rows[peekIndex + 1] : null;
+  const peekItem = useMemo<QuickPeekItem | null>(
+    () => buildPeekItemForRow(peekRow),
+    [buildPeekItemForRow, peekRow],
+  );
+  const nextPeekItem = useMemo<QuickPeekItem | null>(
+    () => buildPeekItemForRow(nextPeekRow),
+    [buildPeekItemForRow, nextPeekRow],
+  );
 
   return (
     <div className="spark-card spark-tracker-shell overflow-hidden">
@@ -804,6 +836,10 @@ const TrackerTable: React.FC<{
       >
         <div className="spark-tracker-kbd-hints">
           <span className="spark-tracker-kbd-item">
+            <kbd>/</kbd>
+            <span>search</span>
+          </span>
+          <span className="spark-tracker-kbd-item">
             <kbd>j</kbd>
             <kbd>k</kbd>
             <span>move</span>
@@ -827,14 +863,14 @@ const TrackerTable: React.FC<{
           </span>
         ) : null}
       </div>
-      <div className="hidden md:block overflow-auto max-h-[75vh]">
+      <div className="hidden md:block overflow-auto max-h-[75vh] spark-table-scroll">
         {/* Daisy table APIs only (table / table-sm / table-pin-rows) —
             Tabler density + hairlines live in .spark-tracker-table CSS. */}
         <table
           className="table table-sm table-pin-rows spark-tracker-table w-full"
           style={{ minWidth: 860 }}
         >
-          <thead>
+          <thead className="spark-sticky-thead">
             <tr className="text-left mono">
               {selectionEnabled ? (
                 <th className="w-10 spark-table-sticky-bg" aria-label="Select" />
@@ -927,7 +963,8 @@ const TrackerTable: React.FC<{
               const isFocused = focusedUuid === r.uuid;
               const zebra = rowIdx % 2 === 1;
               const rowClassName = [
-                "cursor-pointer transition-colors",
+                "group cursor-pointer transition-colors",
+                rowIdx >= 16 ? "spark-cv-row" : "",
                 selected || isPeeking
                   ? "spark-row-selected"
                   : zebra
@@ -948,6 +985,25 @@ const TrackerTable: React.FC<{
                   data-focused={isFocused ? "true" : undefined}
                   aria-current={isFocused ? "true" : undefined}
                   className={rowClassName}
+                  onPointerEnter={() => {
+                    if (hoverPrefetchTimerRef.current != null) {
+                      window.clearTimeout(hoverPrefetchTimerRef.current);
+                    }
+                    hoverPrefetchTimerRef.current = window.setTimeout(() => {
+                      hoverPrefetchTimerRef.current = null;
+                      prefetchRequestQuickPeekDetail({
+                        uuid: r.uuid,
+                        eventId: r.eventId,
+                        venue: r.venue,
+                      });
+                    }, 120);
+                  }}
+                  onPointerLeave={() => {
+                    if (hoverPrefetchTimerRef.current != null) {
+                      window.clearTimeout(hoverPrefetchTimerRef.current);
+                      hoverPrefetchTimerRef.current = null;
+                    }
+                  }}
                   onClick={onClick}
                 >
                   {selectionEnabled && onToggleSelect ? (
@@ -1028,18 +1084,30 @@ const TrackerTable: React.FC<{
                     )}
                     {r.market || r.address ? (
                       <span
-                        className="block text-[12px] mt-0.5 spark-tracker-cell-muted truncate max-w-[420px]"
+                        className="flex items-center gap-1 text-[12px] mt-0.5 spark-tracker-cell-muted max-w-[440px]"
                         title={[r.market, r.address].filter(Boolean).join(" · ")}
                       >
-                        {[r.market, r.address].filter(Boolean).join(" · ")}
+                        <span className="truncate">
+                          {[r.market, r.address].filter(Boolean).join(" · ")}
+                        </span>
+                        {r.address ? (
+                          <CopyMicroButton
+                            value={r.address}
+                            label="Copy venue address"
+                          />
+                        ) : null}
                       </span>
                     ) : null}
                     <span
-                      className="block text-[10px] mt-0.5 spark-tracker-cell-muted tracking-wide"
+                      className="inline-flex items-center gap-1 text-[10px] mt-0.5 spark-tracker-cell-muted tracking-wide"
                       style={{ fontVariantNumeric: "tabular-nums" }}
                       title="Request number — search the tracker by this (e.g. REQ-925)"
                     >
-                      REQ-{reqCodeOf(r.id)}
+                      <span>REQ-{reqCodeOf(r.id)}</span>
+                      <CopyMicroButton
+                        value={`REQ-${reqCodeOf(r.id)}`}
+                        label="Copy request code"
+                      />
                     </span>
                     {r.planName ? (
                       <span
@@ -1374,6 +1442,7 @@ const TrackerTable: React.FC<{
           if (!open && !approvingId) setPeekUuid(null);
         }}
         item={peekItem}
+        nextItem={nextPeekItem}
         index={peekIndex}
         total={rows.length}
         onStep={(delta) => {
@@ -2045,6 +2114,9 @@ export default function MasterTracker() {
   );
   const [groupBy, setGroupBy] = useState<TrackerGroupBy>("none");
   const [search, setSearch] = useState<string>("");
+  const [searchInput, setSearchInput] = useState<string>("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [isFilterPending, startFilterTransition] = useTransition();
   const [cancelDemoOpen, setCancelDemoOpen] = useState(false);
   const [rmmFilter, setRmmFilter] = useState<string>("all");
   const [rmmList, setRmmList] = useState<Mentionable[]>([]);
@@ -2114,41 +2186,67 @@ export default function MasterTracker() {
   const [schedulingFilter, setSchedulingFilter] = useState<string>("all");
 
   const updateStatusFilter = (nextStatus: string) => {
-    setActiveStatus(nextStatus);
+    startFilterTransition(() => {
+      setActiveStatus(nextStatus);
+    });
     setSearchParams(
       buildTrackerUrlParams(searchParams, { status: nextStatus }),
       { replace: true },
     );
   };
   const updateDateRangeFilter = (nextRange: TrackerDateRange) => {
-    setDateRange(nextRange);
-    if (nextRange !== "custom") setCustomRange(null);
+    startFilterTransition(() => {
+      setDateRange(nextRange);
+      if (nextRange !== "custom") setCustomRange(null);
+    });
     setSearchParams(
       buildTrackerUrlParams(searchParams, { dateRange: nextRange }),
       { replace: true },
     );
   };
   const updateMarketFilter = (nextMarket: string) => {
-    setMarketFilter(nextMarket);
+    startFilterTransition(() => {
+      setMarketFilter(nextMarket);
+    });
     setSearchParams(
       buildTrackerUrlParams(searchParams, { market: nextMarket }),
       { replace: true },
     );
   };
   const clearPlanFilter = () => {
-    setPlanId(null);
+    startFilterTransition(() => {
+      setPlanId(null);
+    });
     setSearchParams(
       buildTrackerUrlParams(searchParams, { planId: null }),
       { replace: true },
     );
   };
   const setPlanFilter = (nextPlanId: string | null) => {
-    setPlanId(nextPlanId);
+    startFilterTransition(() => {
+      setPlanId(nextPlanId);
+    });
     setSearchParams(
       buildTrackerUrlParams(searchParams, { planId: nextPlanId }),
       { replace: true },
     );
   };
+
+  // Global `/` shortcut focuses the Tracker search input unless typing in an input/modal.
+  useEffect(() => {
+    const onSlashFocus = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isEditableElement(e.target)) return;
+      if (typeof document !== "undefined" && document.querySelector("[data-vaul-drawer], [role='dialog']")) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    };
+    window.addEventListener("keydown", onSlashFocus);
+    return () => window.removeEventListener("keydown", onSlashFocus);
+  }, []);
 
   // Saved views — everything a "view" captures, and how to re-apply one.
   // Unknown/missing keys fall back to each filter's default so an old
@@ -2183,21 +2281,24 @@ export default function MasterTracker() {
     // "custom" would have no range to apply — fall back to all dates.
     const nextRange = foundRange === "custom" ? "all" : foundRange;
     const nextMarket = v.marketFilter ?? "all";
-    setActiveStatus(nextStatus);
-    setGroupBy(
-      v.groupBy === "date" || v.groupBy === "rmm" ? v.groupBy : "none",
-    );
-    setSearch(v.search ?? "");
-    setRmmFilter(v.rmmFilter ?? "all");
-    setDateRange(nextRange);
-    setSortMode(
-      (["date-desc", "date-asc", "venue", "status"] as const).find(
-        (m) => m === v.sortMode,
-      ) ?? "date-desc",
-    );
-    setMarketFilter(nextMarket);
-    setCustomRange(null);
-    setSchedulingFilter(v.schedulingFilter ?? "all");
+    setSearchInput(v.search ?? "");
+    startFilterTransition(() => {
+      setActiveStatus(nextStatus);
+      setGroupBy(
+        v.groupBy === "date" || v.groupBy === "rmm" ? v.groupBy : "none",
+      );
+      setSearch(v.search ?? "");
+      setRmmFilter(v.rmmFilter ?? "all");
+      setDateRange(nextRange);
+      setSortMode(
+        (["date-desc", "date-asc", "venue", "status"] as const).find(
+          (m) => m === v.sortMode,
+        ) ?? "date-desc",
+      );
+      setMarketFilter(nextMarket);
+      setCustomRange(null);
+      setSchedulingFilter(v.schedulingFilter ?? "all");
+    });
     setSearchParams(
       buildTrackerUrlParams(searchParams, {
         status: nextStatus,
@@ -2652,12 +2753,45 @@ export default function MasterTracker() {
         <SparkFilterBar
           label="Status"
           search={
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search venue, address, market, or REQ-…"
-              className="spark-filter-search"
-            />
+            <div className="relative flex items-center">
+              <input
+                ref={searchInputRef}
+                value={searchInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchInput(val);
+                  startFilterTransition(() => {
+                    setSearch(val);
+                  });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    if (searchInput) {
+                      e.stopPropagation();
+                      setSearchInput("");
+                      startFilterTransition(() => setSearch(""));
+                    } else {
+                      e.currentTarget.blur();
+                    }
+                  }
+                }}
+                placeholder="Search venue, address, market, or REQ-…"
+                className="spark-filter-search pr-7"
+              />
+              {!searchInput ? (
+                <kbd
+                  aria-hidden
+                  className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono absolute right-2"
+                  style={{
+                    color: "var(--spark-text-meta)",
+                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                    background: "var(--spark-surface-2)",
+                  }}
+                >
+                  /
+                </kbd>
+              ) : null}
+            </div>
           }
           trailing={
             <>
@@ -2853,13 +2987,16 @@ export default function MasterTracker() {
             status: "Status · urgency",
           };
           const activeChips: ActiveFilterChipItem[] = [];
-          if (search.trim()) {
-            activeChips.push({
-              key: "search",
-              label: `Search: "${search.trim()}"`,
-              onRemove: () => setSearch(""),
-            });
-          }
+            if (search.trim()) {
+              activeChips.push({
+                key: "search",
+                label: `Search: "${search.trim()}"`,
+                onRemove: () => {
+                  setSearchInput("");
+                  startFilterTransition(() => setSearch(""));
+                },
+              });
+            }
           if (groupBy !== "none") {
             activeChips.push({
               key: "group",
@@ -2923,15 +3060,18 @@ export default function MasterTracker() {
               className="mt-1.5"
               chips={activeChips}
               onResetAll={() => {
-                setSearch("");
-                setGroupBy("none");
-                setRmmFilter("all");
-                setDateRange("all");
-                setCustomRange(null);
-                setMarketFilter("all");
-                setSchedulingFilter("all");
-                setSortMode("date-desc");
-                setPlanId(null);
+                setSearchInput("");
+                startFilterTransition(() => {
+                  setSearch("");
+                  setGroupBy("none");
+                  setRmmFilter("all");
+                  setDateRange("all");
+                  setCustomRange(null);
+                  setMarketFilter("all");
+                  setSchedulingFilter("all");
+                  setSortMode("date-desc");
+                  setPlanId(null);
+                });
                 setSearchParams(
                   buildTrackerUrlParams(searchParams, {
                     dateRange: "all",
@@ -2944,6 +3084,9 @@ export default function MasterTracker() {
             />
           );
         })()}
+        {isFilterPending ? (
+          <div className="spark-transition-hairline mt-1" aria-hidden />
+        ) : null}
         </div>
 
         {planId ? (
@@ -3070,6 +3213,7 @@ export default function MasterTracker() {
             </div>
           }
         >
+          <div className={isFilterPending ? "spark-pending-dim" : undefined}>
           <MasterTrackerInner
             key={refetchTick}
             listRefreshKey={refetchTick}
@@ -3130,6 +3274,7 @@ export default function MasterTracker() {
               })
             }
           />
+          </div>
         </Suspense>
       </div>
 

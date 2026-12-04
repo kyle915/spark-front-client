@@ -1,17 +1,16 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { ASK_SPARK_EVENT, type OpenAskSparkDetail } from "@/lib/askSparkEvent";
 import { askAiSubjectFromTenant } from "./askAiSubjectName";
 import { routeAskSparkPrompts } from "./routeAskSparkPrompts";
-import { SparkEmblem } from "./AskSparkPopoverFrame";
+import { SparkEmblem } from "./SparkEmblem";
 
 // Lazy-load the heavy Ask Spark chat panels (react-markdown, remark/rehype,
-// Chart.js via AiChartView) so they stay out of the root App bundle until
-// the user hovers or opens Ask Spark.
+// framer-motion pop-up frame, Chart.js via AiChartView) so they stay out of
+// the root shell bundle until the user hovers or opens Ask Spark.
 const loadBrandChatPanel = () => import("./BrandChatPanel");
 const loadAskAiModal = () =>
   import("./AskAiButton").then((mod) => ({ default: mod.AskAiModal }));
@@ -29,7 +28,6 @@ export default function AskSparkHost() {
   const location = useLocation();
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const { isClient } = useSparkRole();
-  const reduceMotion = useReducedMotion();
   const handoffTimerRef = useRef<number | null>(null);
   const [state, setState] = useState<{
     open: boolean;
@@ -124,106 +122,85 @@ export default function AskSparkHost() {
   );
 
   // Lift launcher cleanly above the /chat message composer so it never blocks Send.
-  const onChatPage = location.pathname === "/chat" || location.pathname.startsWith("/chat/");
+  const onChatPage =
+    location.pathname === "/chat" || location.pathname.startsWith("/chat/");
   const launcherBottomClass = onChatPage ? "bottom-20" : "bottom-6";
 
   const canRenderPopup = Boolean(activeTenantId);
 
   return (
     <>
-      <AnimatePresence initial={false}>
-        {!state.open && canRenderPopup ? (
-          <motion.button
-            key="ask-spark-launcher"
-            type="button"
-            onMouseEnter={warmPopup}
-            onFocus={warmPopup}
-            onClick={() => openPopup()}
-            initial={
-              reduceMotion ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 12, scale: 0.94 }
-            }
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={
-              reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.94 }
-            }
-            whileHover={reduceMotion ? undefined : { y: -2, scale: 1.015 }}
-            whileTap={reduceMotion ? undefined : { scale: 0.975 }}
-            transition={
-              reduceMotion
-                ? { duration: 0 }
-                : {
-                    type: "spring",
-                    stiffness: 420,
-                    damping: 28,
-                    opacity: { duration: 0.14, ease: "easeOut" },
-                  }
-            }
-            aria-label="Open Ask Spark (⌘J)"
-            title="Ask Spark about your program (⌘J)"
+      {!state.open && canRenderPopup ? (
+        <button
+          key="ask-spark-launcher"
+          data-testid="ask-spark-launcher"
+          type="button"
+          onMouseEnter={warmPopup}
+          onFocus={warmPopup}
+          onClick={() => openPopup()}
+          aria-label="Open Ask Spark (⌘J)"
+          title="Ask Spark about your program (⌘J)"
+          style={{
+            background: "color-mix(in srgb, var(--spark-surface) 94%, transparent)",
+            backdropFilter: "blur(16px)",
+            WebkitBackdropFilter: "blur(16px)",
+            color: "var(--spark-text)",
+            border: "1px solid var(--spark-border)",
+            boxShadow:
+              "0 12px 30px -8px rgba(20,22,15,0.16), 0 2px 8px -2px rgba(20,22,15,0.07), inset 0 1px 0 rgba(255,255,255,0.12)",
+          }}
+          className={`group hidden md:inline-flex print:hidden fixed right-6 ${launcherBottomClass} z-40 items-center gap-2.5 pl-1.5 pr-3 h-11 rounded-full text-[13.5px] font-semibold tracking-[-0.015em] cursor-pointer select-none transition-all duration-150 ease-out hover:-translate-y-0.5 hover:scale-[1.015] active:scale-[0.975] motion-reduce:transform-none motion-reduce:transition-none`}
+        >
+          <span
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-300 ease-out group-hover:rotate-12 group-hover:scale-105"
             style={{
-              background: "color-mix(in srgb, var(--spark-surface) 94%, transparent)",
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-              boxShadow:
-                "0 12px 30px -8px rgba(20,22,15,0.16), 0 2px 8px -2px rgba(20,22,15,0.07), inset 0 1px 0 rgba(255,255,255,0.12)",
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18)",
             }}
-            className={`group hidden md:inline-flex print:hidden fixed right-6 ${launcherBottomClass} z-40 items-center gap-2.5 pl-1.5 pr-3 h-11 rounded-full text-[13.5px] font-semibold tracking-[-0.015em] cursor-pointer select-none transition-colors`}
           >
-            <span
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-300 ease-out group-hover:rotate-12 group-hover:scale-105"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18)",
-              }}
-            >
-              <SparkEmblem size={15} />
-            </span>
-            <span className="leading-none">Ask Spark</span>
-            <kbd
-              className="inline-flex items-center rounded-md px-1.5 py-[3px] text-[10.5px] font-mono font-medium leading-none tracking-tight"
-              style={{
-                background: "var(--spark-surface-2)",
-                color: "var(--spark-text-meta)",
-                border: "1px solid var(--spark-border)",
-                boxShadow: "0 1px 0 rgba(20,22,15,0.05)",
-              }}
-            >
-              ⌘J
-            </kbd>
-          </motion.button>
-        ) : null}
-      </AnimatePresence>
+            <SparkEmblem size={15} />
+          </span>
+          <span className="leading-none">Ask Spark</span>
+          <kbd
+            className="inline-flex items-center rounded-md px-1.5 py-[3px] text-[10.5px] font-mono font-medium leading-none tracking-tight"
+            style={{
+              background: "var(--spark-surface-2)",
+              color: "var(--spark-text-meta)",
+              border: "1px solid var(--spark-border)",
+              boxShadow: "0 1px 0 rgba(20,22,15,0.05)",
+            }}
+          >
+            ⌘J
+          </kbd>
+        </button>
+      ) : null}
 
       <Suspense fallback={null}>
-        <AnimatePresence>
-          {state.open && activeTenantId ? (
-            isClient ? (
-              <BrandChatPanel
-                key={`client-${state.requestKey}`}
-                tenantId={activeTenantId}
-                initialQuestion={state.question}
-                routePrompts={routePrompts}
-                onClose={close}
-              />
-            ) : (
-              <AskAiModal
-                key={`admin-${state.requestKey}`}
-                tenantId={activeTenantId}
-                tenantName={askAiSubjectFromTenant({
-                  name: null,
-                  requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
-                })}
-                scope="tenant"
-                initialQuestion={state.question}
-                routePrompts={routePrompts}
-                onClose={close}
-              />
-            )
-          ) : null}
-        </AnimatePresence>
+        {state.open && activeTenantId ? (
+          isClient ? (
+            <BrandChatPanel
+              key={`client-${state.requestKey}`}
+              tenantId={activeTenantId}
+              initialQuestion={state.question}
+              routePrompts={routePrompts}
+              onClose={close}
+            />
+          ) : (
+            <AskAiModal
+              key={`admin-${state.requestKey}`}
+              tenantId={activeTenantId}
+              tenantName={askAiSubjectFromTenant({
+                name: null,
+                requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
+              })}
+              scope="tenant"
+              initialQuestion={state.question}
+              routePrompts={routePrompts}
+              onClose={close}
+            />
+          )
+        ) : null}
       </Suspense>
     </>
   );

@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
   crumbHidesRepeatedParent,
@@ -6,15 +6,11 @@ import {
   humanizeSegment,
   routeTitleFor,
 } from "./routeTitles";
-import { createPortal } from "react-dom";
-import SparkOverlay from "@/shared/SparkOverlay";
 import {
-  SHORTCUTS,
-  whatsNewFor,
   feedbackMailto,
-  hasUnseenWhatsNew,
-  markWhatsNewSeen,
-} from "./whatsNew";
+  hasUnseenWhatsNewBadge,
+  markWhatsNewBadgeSeen,
+} from "./whatsNewBadge";
 import { useLocation, useNavigate } from "react-router";
 import { LogOut, Menu, Search } from "lucide-react";
 import { LeafTabs } from "@/motion/LeafTabs";
@@ -115,6 +111,9 @@ function PublicLinkMenuItem({ onDone }: { onDone: () => void }) {
   );
 }
 
+const loadTopbarInfoModal = () => import("./TopbarInfoModal");
+const LazyTopbarInfoModal = lazy(loadTopbarInfoModal);
+
 const ROLE_TAB_OPTIONS = [
   { key: "admin" as const, label: "Admin", title: "Ignite admin workspace view" },
   { key: "client" as const, label: "Client", title: "Preview brand client view" },
@@ -156,16 +155,21 @@ export const SparkTopbar: React.FC = () => {
   const clientName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
   const [territorySheetOpen, setTerritorySheetOpen] = useState(false);
   const [panel, setPanel] = useState<null | "whatsNew" | "shortcuts">(null);
-  const [unseenNews, setUnseenNews] = useState(() => hasUnseenWhatsNew(isClient));
+  const [unseenNews, setUnseenNews] = useState(() => hasUnseenWhatsNewBadge(isClient));
   // Staff vs client feeds can tip on different ids; recompute when Admin/Client toggles.
   useEffect(() => {
-    setUnseenNews(hasUnseenWhatsNew(isClient));
+    setUnseenNews(hasUnseenWhatsNewBadge(isClient));
   }, [isClient]);
+  useEffect(() => {
+    if (menuOpen) {
+      void loadTopbarInfoModal().catch(() => {});
+    }
+  }, [menuOpen]);
   const openPanel = (which: "whatsNew" | "shortcuts") => {
     setMenuOpen(false);
     setPanel(which);
     if (which === "whatsNew") {
-      markWhatsNewSeen(isClient);
+      markWhatsNewBadgeSeen(isClient);
       setUnseenNews(false);
     }
   };
@@ -507,73 +511,16 @@ export const SparkTopbar: React.FC = () => {
         </div>
       </div>
 
-      {/* Portal: the header's backdrop blur would otherwise trap a fixed overlay. */}
-      {typeof document !== "undefined"
-        ? createPortal(
-            <SparkOverlay
-              open={panel !== null}
-              onClose={() => setPanel(null)}
-              size="md"
-              label={panel === "shortcuts" ? "Keyboard shortcuts" : "What's new"}
-            >
-              <div className="p-6 max-h-[75vh] overflow-y-auto">
-                {panel === "whatsNew" ? (
-                  <>
-                    <h2 className="text-xl font-semibold">What's new in Spark</h2>
-                    {whatsNewFor(isClient).map((entry) => (
-                      <section key={entry.id} className="mt-4">
-                        <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                          {entry.date}
-                        </p>
-                        <p className="text-base font-semibold mt-0.5">{entry.title}</p>
-                        <ul className="mt-2 space-y-1.5 list-disc pl-5 text-sm">
-                          {entry.items.map((item) => (
-                            <li key={item} style={{ color: "var(--spark-text-secondary)" }}>
-                              {item}
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    ))}
-                  </>
-                ) : panel === "shortcuts" ? (
-                  <>
-                    <h2 className="text-xl font-semibold">Keyboard shortcuts</h2>
-                    {SHORTCUTS.map((group) => (
-                      <section key={group.scope} className="mt-4">
-                        <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                          {group.scope}
-                        </p>
-                        <div className="mt-1.5 space-y-1.5">
-                          {group.keys.map(([key, what]) => (
-                            <div key={key} className="flex items-center justify-between gap-4 text-sm">
-                              <span style={{ color: "var(--spark-text-secondary)" }}>{what}</span>
-                              <kbd
-                                className="text-xs px-2 py-1 rounded-md shrink-0"
-                                style={{ border: "1px solid var(--spark-border)" }}
-                              >
-                                {key}
-                              </kbd>
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-                    ))}
-                  </>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setPanel(null)}
-                  className="mt-6 px-4 py-2 rounded-xl text-sm font-semibold"
-                  style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
-                >
-                  Close
-                </button>
-              </div>
-            </SparkOverlay>,
-            document.body,
-          )
-        : null}
+      {/* Lazy-mounted modal: keeps ~78 kB whatsNew prose + framer-motion out of cold boot. */}
+      {panel !== null ? (
+        <Suspense fallback={null}>
+          <LazyTopbarInfoModal
+            panel={panel}
+            isClient={isClient}
+            onClose={() => setPanel(null)}
+          />
+        </Suspense>
+      ) : null}
       {isClient ? (
         <TerritoryMobileSheet
           open={territorySheetOpen}

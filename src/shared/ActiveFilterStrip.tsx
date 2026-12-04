@@ -29,10 +29,15 @@ export const ActiveFilterStrip: React.FC<{
       }}
     >
       <span
-        className="mono text-[10px] uppercase tracking-wider mr-1"
-        style={{ color: "var(--spark-text-meta)" }}
+        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold tab-num mr-0.5"
+        style={{
+          color: "var(--spark-text-secondary)",
+          background: "var(--spark-surface-2)",
+          border: "1px solid var(--spark-hairline, var(--spark-border))",
+          fontVariantNumeric: "tabular-nums",
+        }}
       >
-        Filtered by
+        {chips.length} {chips.length === 1 ? "filter" : "filters"}
       </span>
       {chips.map((chip) => (
         <button
@@ -62,7 +67,7 @@ export const ActiveFilterStrip: React.FC<{
           padding: "0 4px",
         }}
       >
-        Reset all
+        Clear all
       </button>
     </div>
   );

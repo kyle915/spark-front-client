@@ -17,8 +17,35 @@ import type {
  */
 
 export const EVENTS_PAGE_SIZE = 100;
-// A guard, not a target: 20 pages = 2,000 events in one window.
+export const EVENTS_BOUNDED_PAGE_SIZE = 500;
+export const EVENTS_BOUNDED_MAX_DAYS = 62;
+// A guard, not a target: 20 pages = 2,000+ events in one window.
 export const EVENTS_MAX_PAGES = 20;
+
+/**
+ * Use `first: 500` when `filters` restricts events to a single day (`eventDate`)
+ * or a `<= 62` day date window (`startDate` + `endDate`), matching the backend's
+ * bounded `max_limit=500` fast path so `SparkToday` and `SparkCalendar` load
+ * in a single round-trip instead of 3-5 serial cursor pages.
+ */
+export function eventPageSizeForFilters(
+  filters: EventFiltersInput | null | undefined,
+): number {
+  if (!filters) return EVENTS_PAGE_SIZE;
+  if (filters.eventDate) return EVENTS_BOUNDED_PAGE_SIZE;
+  const rawStart = filters.startDate ? String(filters.startDate).trim().slice(0, 10) : "";
+  const rawEnd = filters.endDate ? String(filters.endDate).trim().slice(0, 10) : "";
+  if (!rawStart || !rawEnd) return EVENTS_PAGE_SIZE;
+  const startMs = Date.parse(`${rawStart}T00:00:00Z`);
+  const endMs = Date.parse(`${rawEnd}T00:00:00Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) {
+    return EVENTS_PAGE_SIZE;
+  }
+  const spanDays = Math.round((endMs - startMs) / 86_400_000);
+  return spanDays <= EVENTS_BOUNDED_MAX_DAYS
+    ? EVENTS_BOUNDED_PAGE_SIZE
+    : EVENTS_PAGE_SIZE;
+}
 
 type Connection = EventsQueryType["response"]["events"];
 export type EventNode = NonNullable<Connection["edges"][number]>["node"];
@@ -57,9 +84,10 @@ export function useAllEventPages(
 } {
   const environment = useRelayEnvironment();
   const fetchKey = options?.fetchKey ?? 0;
+  const pageSize = eventPageSizeForFilters(filters);
   const first = useLazyLoadQuery<EventsQueryType>(
     EventsQuery,
-    { first: EVENTS_PAGE_SIZE, filters },
+    { first: pageSize, filters },
     {
       fetchPolicy:
         options?.fetchPolicy ??
@@ -88,7 +116,7 @@ export function useAllEventPages(
         const res = await fetchQuery<EventsQueryType>(
           environment,
           EventsQuery,
-          { first: EVENTS_PAGE_SIZE, after: cursor, filters },
+          { first: pageSize, after: cursor, filters },
           { fetchPolicy: "network-only" },
         ).toPromise();
         if (cancelled) return;

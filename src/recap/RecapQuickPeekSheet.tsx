@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, FileDown } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkSheet from "@/shared/SparkSheet";
+import QuickPeekQueueStepper from "@/shared/QuickPeekQueueStepper";
 import useBaLabel from "@/hooks/useBaLabel";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
 import { StatusMorph } from "@/motion/StatusMorph";
 import {
   recapActivationFilterLabel,
@@ -26,7 +28,7 @@ import { NeedsEyesWhy } from "./NeedsEyesWhy";
 import { RecapReviewFlagBadges } from "./RecapReviewFlagBadges";
 import type { ReviewFlagSummary } from "./reviewCheckDisplay";
 import { resolveRecapQuickPeekKey } from "./recapQuickPeek";
-import { useQuickPeekPhotos } from "./useQuickPeekPhotos";
+import { prefetchQuickPeekPhotos, useQuickPeekPhotos } from "./useQuickPeekPhotos";
 import { formatEventDateLong } from "@/utils/eventLabel";
 import { handleThumbError } from "@/utils/thumb";
 
@@ -86,6 +88,7 @@ const fmtDate = (raw: string | null | undefined) =>
 
 export function RecapQuickPeekSheet({
   recap,
+  nextRecap,
   open,
   onOpenChange,
   index,
@@ -107,6 +110,7 @@ export function RecapQuickPeekSheet({
   needsEyesWhy,
 }: {
   recap: RecapQuickPeekItem | null;
+  nextRecap?: RecapQuickPeekItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   index: number;
@@ -136,6 +140,27 @@ export function RecapQuickPeekSheet({
   const [zippingPhotos, setZippingPhotos] = useState(false);
 
   const { photos, loadingPhotos } = useQuickPeekPhotos(recap, open);
+  const tenantId = useAuthStore((s) => s.tenantId);
+
+  useEffect(() => {
+    if (!open || !recap?.uuid || !tenantId) return;
+    const code = `R-${recap.uuid.slice(-4).toUpperCase()}`;
+    rememberWorkspaceJumpRecent(String(tenantId), {
+      id: `${recap.kind === "custom" ? "crecap" : "recap"}-${recap.uuid}`,
+      label: recap.name || `Recap ${code}`,
+      hint: ["Recap", code, formatEventDateLong(recap.date)].filter(Boolean).join(" · "),
+      to:
+        recap.kind === "custom"
+          ? `/recap/view-custom/${recap.uuid}`
+          : `/recap/view/${recap.uuid}`,
+    });
+  }, [open, recap?.uuid, recap?.kind, recap?.name, recap?.date, tenantId]);
+
+  useEffect(() => {
+    if (open && nextRecap) {
+      prefetchQuickPeekPhotos(nextRecap);
+    }
+  }, [open, nextRecap]);
 
   useEffect(() => {
     setCopiedShare(false);
@@ -350,46 +375,14 @@ export function RecapQuickPeekSheet({
       eyebrow={`Recap quick peek · ${shortCode}`}
       title={recap.name}
       headerActions={
-        total > 1 ? (
-          <div className="inline-flex items-center gap-1">
-            <span
-              className="text-xs tab-num mr-1"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              {index + 1} / {total}
-            </span>
-            <button
-              type="button"
-              onClick={onPrev}
-              disabled={index <= 0}
-              aria-label="Previous recap"
-              title="Previous recap (k)"
-              className="px-2 py-1 rounded-md text-xs font-medium disabled:opacity-35 transition"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text-secondary)",
-                background: "transparent",
-              }}
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              onClick={onNext}
-              disabled={index >= total - 1}
-              aria-label="Next recap"
-              title="Next recap (j)"
-              className="px-2 py-1 rounded-md text-xs font-medium disabled:opacity-35 transition"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text-secondary)",
-                background: "transparent",
-              }}
-            >
-              ↓
-            </button>
-          </div>
-        ) : null
+        <QuickPeekQueueStepper
+          index={index}
+          total={total}
+          onPrev={onPrev}
+          onNext={onNext}
+          prevAriaLabel="Previous recap"
+          nextAriaLabel="Next recap"
+        />
       }
     >
       <div className="flex flex-col h-full min-h-[68dvh] justify-between gap-5">

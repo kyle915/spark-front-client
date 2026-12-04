@@ -57,9 +57,11 @@ export function resolveQuickPeekKeyAction(
   if (opts?.metaKey || opts?.ctrlKey || opts?.altKey) return null;
   switch (key) {
     case "j":
+    case "J":
     case "ArrowDown":
       return "next";
     case "k":
+    case "K":
     case "ArrowUp":
       return "prev";
     case "a":

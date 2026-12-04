@@ -40,6 +40,7 @@ export function SparkThumb({
 }: SparkThumbProps) {
   const [failed, setFailed] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const [instant, setInstant] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const key = sources.join("|");
 
@@ -47,14 +48,18 @@ export function SparkThumb({
   useEffect(() => {
     setFailed(0);
     setLoaded(false);
+    setInstant(false);
   }, [key]);
 
   const src = nextThumbSource(sources, failed);
 
-  // A cached image can finish before React attaches onLoad.
+  // A cached image finishes before React attaches onLoad: skip fade-in altogether.
   useEffect(() => {
     const img = imgRef.current;
-    if (img && img.complete && img.naturalWidth > 0) setLoaded(true);
+    if (img && img.complete && img.naturalWidth > 0) {
+      setInstant(true);
+      setLoaded(true);
+    }
   }, [src]);
 
   if (!src) {
@@ -62,7 +67,7 @@ export function SparkThumb({
       <div
         className="w-full h-full flex items-center justify-center text-xs"
         style={{
-          background: "rgba(var(--spark-ink-rgb),0.04)",
+          background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
           color: "var(--spark-text-meta)",
         }}
         role="img"
@@ -73,13 +78,25 @@ export function SparkThumb({
     );
   }
 
+  const opacityClass = instant
+    ? "opacity-100 transition-none"
+    : loaded
+      ? "opacity-100 transition-opacity duration-150 ease-out motion-reduce:transition-none"
+      : "opacity-0 transition-opacity duration-150 ease-out motion-reduce:transition-none";
+
   return (
-    <div className="relative w-full h-full">
-      {!loaded ? (
-        <div className="skeleton-block absolute inset-0" style={{ borderRadius: 0 }} aria-hidden />
-      ) : null}
+    <div
+      className="relative w-full h-full"
+      style={{ background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))" }}
+    >
       <img
-        ref={imgRef}
+        ref={(el) => {
+          imgRef.current = el;
+          if (el && el.complete && el.naturalWidth > 0 && !loaded) {
+            setInstant(true);
+            setLoaded(true);
+          }
+        }}
         key={src}
         src={src}
         alt={alt}
@@ -87,12 +104,11 @@ export function SparkThumb({
         decoding="async"
         onLoad={() => setLoaded(true)}
         onError={() => {
+          setInstant(false);
           setLoaded(false);
           setFailed((n) => n + 1);
         }}
-        className={`w-full h-full object-cover transition-opacity duration-200 ${
-          loaded ? "opacity-100" : "opacity-0"
-        } ${className}`}
+        className={`w-full h-full object-cover ${opacityClass} ${className}`}
       />
     </div>
   );

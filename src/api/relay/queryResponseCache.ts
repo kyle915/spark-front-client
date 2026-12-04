@@ -77,6 +77,59 @@ export function clearGraphQLQueryCache(): void {
   inFlightRequests.clear();
 }
 
+const SCOPED_MUTATION_EVICTIONS: ReadonlyArray<{
+  mutationPattern: RegExp;
+  evictQueryPattern: RegExp;
+}> = [
+  {
+    mutationPattern: /\b(markNotificationRead|markAllNotificationsRead|MarkNotificationRead|MarkAllNotificationsRead)\w*\b/,
+    evictQueryPattern: /\bquery\s+\w*(Notification|Inbox)\w*\b/i,
+  },
+  {
+    mutationPattern: /\b(setMyPreferences|upsertSavedView|deleteSavedView|upsertRegionalAlertSubscription|deleteRegionalAlertSubscription|SetMyPreferences|UpsertSavedView|DeleteSavedView|UpsertRegionalAlertSubscription|DeleteRegionalAlertSubscription)\w*\b/,
+    evictQueryPattern: /\bquery\s+\w*(MyPreferences|SavedView|RegionalAlert)\w*\b/i,
+  },
+  {
+    mutationPattern: /\b(pinRecapPhoto|unpinRecapPhoto|PinRecapPhoto|UnpinRecapPhoto)\w*\b/,
+    evictQueryPattern: /\bquery\s+\w*(Photo|Pinned|Gallery|BuyerProof)\w*\b/i,
+  },
+  {
+    mutationPattern: /\b(setFavoriteAmbassador|toggleFavoriteAmbassador|SetFavoriteAmbassador|ToggleFavoriteAmbassador)\w*\b/,
+    evictQueryPattern: /\bquery\s+\w*(Ambassador|Talent|Staffing)\w*\b/i,
+  },
+];
+
+/**
+ * Scoped post-mutation query cache invalidation: lightweight UI/preference
+ * mutations only evict their matching query family so expensive cached
+ * analytics rollups, Account Map, SKU Scorecard, Shelf & Voice, and Tracker
+ * pages stay warm. Business data mutations (requests, events, recaps,
+ * approvals, products, stores, billing) clear the entire cache.
+ */
+export function invalidateGraphQLQueryCacheForMutation(
+  mutationQuery: string,
+  operationName?: string,
+): void {
+  const probe = `${operationName ?? ""} ${mutationQuery ?? ""}`;
+  const matched = SCOPED_MUTATION_EVICTIONS.find(({ mutationPattern }) =>
+    mutationPattern.test(probe),
+  );
+  if (!matched) {
+    clearGraphQLQueryCache();
+    return;
+  }
+  for (const key of Array.from(responseCache.keys())) {
+    if (matched.evictQueryPattern.test(key)) {
+      responseCache.delete(key);
+    }
+  }
+  for (const key of Array.from(inFlightRequests.keys())) {
+    if (matched.evictQueryPattern.test(key)) {
+      inFlightRequests.delete(key);
+    }
+  }
+}
+
 export function __setQueryResponseCacheTtlForTests(ttlMs: number | null): void {
   activeTtlMs = ttlMs === null ? DEFAULT_TTL_MS : ttlMs;
   clearGraphQLQueryCache();

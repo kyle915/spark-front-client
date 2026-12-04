@@ -19,7 +19,11 @@ import {
 } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkSheet from "@/shared/SparkSheet";
+import CopyMicroButton from "@/shared/CopyMicroButton";
+import QuickPeekQueueStepper from "@/shared/QuickPeekQueueStepper";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useAuthStore } from "@/store/authStore";
+import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { clientSafeBaName } from "@/utils/clientSafeBaName";
 import { pickHeroImage } from "@/utils/recapFileUrl";
@@ -129,6 +133,145 @@ interface PeekEnrichment {
 }
 
 const PEEK_DETAIL_CACHE = new Map<string, PeekEnrichment>();
+const PEEK_IN_FLIGHT = new Map<string, Promise<PeekEnrichment | null>>();
+
+function peekCacheKeyFor(uuid: string, eventId?: string | null): string {
+  return `${uuid}|${eventId ?? ""}`;
+}
+
+async function fetchAndCachePeekDetail(item: {
+  uuid: string;
+  eventId?: string | null;
+  venue?: string | null;
+}): Promise<PeekEnrichment | null> {
+  const key = peekCacheKeyFor(item.uuid, item.eventId);
+  const hit = PEEK_DETAIL_CACHE.get(key);
+  if (hit) return hit;
+  const inflight = PEEK_IN_FLIGHT.get(key);
+  if (inflight) return inflight;
+
+  const task = (async (): Promise<PeekEnrichment | null> => {
+    try {
+      const reqRes = await executeAuthenticatedGraphQL<RawPeekDetailPayload>(
+        REQUEST_PEEK_DETAIL_QUERY,
+        { uuid: item.uuid },
+      );
+      const reqData = reqRes.data?.request;
+      const resolvedEventId =
+        item.eventId ||
+        reqData?.events?.find((ev) => ev?.id)?.id ||
+        null;
+
+      let roster: PeekBaEntry[] = [];
+      if (resolvedEventId) {
+        const rosterRes =
+          await executeAuthenticatedGraphQL<RawPeekRosterPayload>(
+            REQUEST_PEEK_ROSTER_QUERY,
+            { eventId: resolvedEventId },
+          ).catch(() => null);
+        const edges = rosterRes?.data?.ambassadorEvents?.edges ?? [];
+        roster = edges
+          .map((e) => e?.node)
+          .filter((n): n is NonNullable<typeof n> => Boolean(n?.ambassador))
+          .map((n) => {
+            const amb = n.ambassador!;
+            const fullName = [amb.user?.firstName, amb.user?.lastName]
+              .filter(Boolean)
+              .join(" ")
+              .trim();
+            const rawName = fullName || "Ambassador";
+            const state: PeekBaEntry["state"] = n.confirmedAt
+              ? "confirmed"
+              : n.isApproved
+                ? "accepted"
+                : "invited";
+            return {
+              uuid: String(amb.uuid ?? ""),
+              rawName,
+              initials: initialsFromName(rawName),
+              headshotUrl: amb.headshotUrl ?? null,
+              rating: amb.rating ?? null,
+              state,
+            };
+          });
+      }
+
+      const recaps: PeekRecapEntry[] = [];
+      for (const ev of reqData?.events ?? []) {
+        if (!ev) continue;
+        for (const cr of ev.customRecaps ?? []) {
+          if (!cr?.uuid) continue;
+          recaps.push({
+            uuid: String(cr.uuid),
+            viewPath: `/recap/view-custom/${cr.uuid}`,
+            name: cr.name?.trim() || item.venue || "Field recap",
+            approved: Boolean(cr.approved),
+            sampled: cr.consumersSampled ?? cr.totalEngagements ?? null,
+            sold: cr.soldUnits ?? null,
+            fileCount: cr.customRecapFilesCount ?? 0,
+            heroUrl: cr.heroImageUrl ?? null,
+          });
+        }
+        for (const lr of ev.recaps ?? []) {
+          if (!lr?.uuid) continue;
+          const validFiles = (lr.recapFiles ?? []).filter(
+            (f): f is { file: string } => Boolean(f?.file),
+          );
+          recaps.push({
+            uuid: String(lr.uuid),
+            viewPath: `/recap/view/${lr.uuid}`,
+            name: lr.name?.trim() || item.venue || "Field recap",
+            approved: Boolean(lr.approved),
+            sampled: lr.totalEngagements ?? null,
+            sold: lr.productsSold ?? null,
+            fileCount: validFiles.length,
+            heroUrl: pickHeroImage(validFiles),
+          });
+        }
+      }
+
+      const next: PeekEnrichment = {
+        notes: reqData?.notes?.trim() || null,
+        onsitePoc:
+          reqData?.onsitePoc?.trim() ||
+          reqData?.storeManagerName?.trim() ||
+          null,
+        casesToBeShipped: reqData?.casesToBeShipped ?? null,
+        roster,
+        recaps,
+      };
+      if (PEEK_DETAIL_CACHE.size >= 150) {
+        const oldest = PEEK_DETAIL_CACHE.keys().next().value;
+        if (oldest) PEEK_DETAIL_CACHE.delete(oldest);
+      }
+      PEEK_DETAIL_CACHE.set(key, next);
+      return next;
+    } catch {
+      return null;
+    } finally {
+      PEEK_IN_FLIGHT.delete(key);
+    }
+  })();
+
+  PEEK_IN_FLIGHT.set(key, task);
+  return task;
+}
+
+/**
+ * Hover-intent (`120ms`) + queue `i + 1` preloader so Request Quick-Peek
+ * opens and steps with zero loading spinner.
+ */
+export function prefetchRequestQuickPeekDetail(
+  item:
+    | { uuid: string; eventId?: string | null; venue?: string | null }
+    | null
+    | undefined,
+): void {
+  if (!item?.uuid) return;
+  const key = peekCacheKeyFor(item.uuid, item.eventId);
+  if (PEEK_DETAIL_CACHE.has(key) || PEEK_IN_FLIGHT.has(key)) return;
+  void fetchAndCachePeekDetail(item);
+}
 
 function initialsFromName(name: string): string {
   return (
@@ -197,6 +340,7 @@ export const RequestQuickPeekSheet: React.FC<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item: QuickPeekItem | null;
+  nextItem?: QuickPeekItem | null;
   index: number;
   total: number;
   onStep: (delta: 1 | -1) => void;
@@ -213,6 +357,7 @@ export const RequestQuickPeekSheet: React.FC<{
   open,
   onOpenChange,
   item,
+  nextItem,
   index,
   total,
   onStep,
@@ -228,13 +373,30 @@ export const RequestQuickPeekSheet: React.FC<{
 }) => {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
+  const tenantId = useAuthStore((s) => s.tenantId);
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
 
-  const cacheKey = item ? `${item.uuid}|${item.eventId ?? ""}` : "";
+  useEffect(() => {
+    if (!open || !item?.uuid || !tenantId || !item.fullHref) return;
+    rememberWorkspaceJumpRecent(String(tenantId), {
+      id: `req-${item.uuid}`,
+      label: `${item.reqLabel} · ${item.venue || "Request"}`,
+      hint: [item.dateLabel, item.statusLabel].filter(Boolean).join(" · "),
+      to: item.fullHref,
+    });
+  }, [open, item?.uuid, item?.reqLabel, item?.venue, item?.dateLabel, item?.statusLabel, item?.fullHref, tenantId]);
+
+  const cacheKey = item ? peekCacheKeyFor(item.uuid, item.eventId) : "";
   const [enrichment, setEnrichment] = useState<PeekEnrichment | null>(() =>
     cacheKey ? (PEEK_DETAIL_CACHE.get(cacheKey) ?? null) : null,
   );
   const [loadingDetail, setLoadingDetail] = useState(false);
+
+  useEffect(() => {
+    if (open && nextItem?.uuid) {
+      prefetchRequestQuickPeekDetail(nextItem);
+    }
+  }, [open, nextItem]);
 
   useEffect(() => {
     if (!open || !item?.uuid) {
@@ -252,111 +414,20 @@ export const RequestQuickPeekSheet: React.FC<{
     let cancelled = false;
     setLoadingDetail(true);
 
-    void (async () => {
-      try {
-        const reqRes = await executeAuthenticatedGraphQL<RawPeekDetailPayload>(
-          REQUEST_PEEK_DETAIL_QUERY,
-          { uuid: item.uuid },
-        );
-        const reqData = reqRes.data?.request;
-        const resolvedEventId =
-          item.eventId ||
-          reqData?.events?.find((ev) => ev?.id)?.id ||
-          null;
-
-        let roster: PeekBaEntry[] = [];
-        if (resolvedEventId) {
-          const rosterRes =
-            await executeAuthenticatedGraphQL<RawPeekRosterPayload>(
-              REQUEST_PEEK_ROSTER_QUERY,
-              { eventId: resolvedEventId },
-            ).catch(() => null);
-          const edges = rosterRes?.data?.ambassadorEvents?.edges ?? [];
-          roster = edges
-            .map((e) => e?.node)
-            .filter((n): n is NonNullable<typeof n> => Boolean(n?.ambassador))
-            .map((n) => {
-              const amb = n.ambassador!;
-              const fullName = [amb.user?.firstName, amb.user?.lastName]
-                .filter(Boolean)
-                .join(" ")
-                .trim();
-              const rawName = fullName || "Ambassador";
-              const state: PeekBaEntry["state"] = n.confirmedAt
-                ? "confirmed"
-                : n.isApproved
-                  ? "accepted"
-                  : "invited";
-              return {
-                uuid: String(amb.uuid ?? ""),
-                rawName,
-                initials: initialsFromName(rawName),
-                headshotUrl: amb.headshotUrl ?? null,
-                rating: amb.rating ?? null,
-                state,
-              };
-            });
-        }
-
-        const recaps: PeekRecapEntry[] = [];
-        for (const ev of reqData?.events ?? []) {
-          if (!ev) continue;
-          for (const cr of ev.customRecaps ?? []) {
-            if (!cr?.uuid) continue;
-            recaps.push({
-              uuid: String(cr.uuid),
-              viewPath: `/recap/view-custom/${cr.uuid}`,
-              name: cr.name?.trim() || item.venue || "Field recap",
-              approved: Boolean(cr.approved),
-              sampled: cr.consumersSampled ?? cr.totalEngagements ?? null,
-              sold: cr.soldUnits ?? null,
-              fileCount: cr.customRecapFilesCount ?? 0,
-              heroUrl: cr.heroImageUrl ?? null,
-            });
-          }
-          for (const lr of ev.recaps ?? []) {
-            if (!lr?.uuid) continue;
-            const validFiles = (lr.recapFiles ?? []).filter(
-              (f): f is { file: string } => Boolean(f?.file),
-            );
-            recaps.push({
-              uuid: String(lr.uuid),
-              viewPath: `/recap/view/${lr.uuid}`,
-              name: lr.name?.trim() || item.venue || "Field recap",
-              approved: Boolean(lr.approved),
-              sampled: lr.totalEngagements ?? null,
-              sold: lr.productsSold ?? null,
-              fileCount: validFiles.length,
-              heroUrl: pickHeroImage(validFiles),
-            });
-          }
-        }
-
-        const next: PeekEnrichment = {
-          notes: reqData?.notes?.trim() || null,
-          onsitePoc:
-            reqData?.onsitePoc?.trim() ||
-            reqData?.storeManagerName?.trim() ||
-            null,
-          casesToBeShipped: reqData?.casesToBeShipped ?? null,
-          roster,
-          recaps,
-        };
-        PEEK_DETAIL_CACHE.set(cacheKey, next);
-        if (!cancelled) {
+    void fetchAndCachePeekDetail(item)
+      .then((next) => {
+        if (!cancelled && next) {
           setEnrichment(next);
         }
-      } catch {
-        /* keep base quick-peek view usable even offline */
-      } finally {
+      })
+      .finally(() => {
         if (!cancelled) setLoadingDetail(false);
-      }
-    })();
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [open, item?.uuid, item?.eventId, item?.venue, cacheKey]);
+  }, [open, item, cacheKey]);
 
   const canInviteBa = Boolean(!isClient && item?.eventId && onInviteBa);
   const canPostBoard = Boolean(!isClient && item?.eventId && onPostBoard);
@@ -421,12 +492,6 @@ export const RequestQuickPeekSheet: React.FC<{
 
   const chipClass =
     STATUS_TONE[item.statusSlug.toLowerCase()] ?? "chip chip-muted";
-  const hasPrev = index > 0;
-  const hasNext = index >= 0 && index < total - 1;
-  const eyebrow =
-    total > 0
-      ? `${item.reqLabel} · ${index + 1} of ${total}`
-      : item.reqLabel;
   const roster = enrichment?.roster ?? [];
   const recaps = enrichment?.recaps ?? [];
 
@@ -437,43 +502,17 @@ export const RequestQuickPeekSheet: React.FC<{
       dismissDisabled={approving}
       side="right"
       size="md"
-      eyebrow={eyebrow}
+      eyebrow={item.reqLabel}
       title={item.venue || "Request preview"}
       headerActions={
-        total > 1 ? (
-          <div className="inline-flex items-center gap-1">
-            <button
-              type="button"
-              disabled={!hasPrev}
-              onClick={() => onStep(-1)}
-              aria-label="Previous row (k)"
-              title="Previous row (k)"
-              className="w-8 h-8 rounded-[8px] grid place-items-center transition disabled:opacity-35"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                background: "transparent",
-              }}
-            >
-              <ChevronUp size={15} strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              disabled={!hasNext}
-              onClick={() => onStep(1)}
-              aria-label="Next row (j)"
-              title="Next row (j)"
-              className="w-8 h-8 rounded-[8px] grid place-items-center transition disabled:opacity-35"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                background: "transparent",
-              }}
-            >
-              <ChevronDown size={15} strokeWidth={1.75} />
-            </button>
-          </div>
-        ) : null
+        <QuickPeekQueueStepper
+          index={index}
+          total={total}
+          onPrev={() => onStep(-1)}
+          onNext={() => onStep(1)}
+          prevAriaLabel="Previous row (k)"
+          nextAriaLabel="Next row (j)"
+        />
       }
     >
       <div className="space-y-4 spark-scale">
@@ -482,6 +521,12 @@ export const RequestQuickPeekSheet: React.FC<{
           <span className={`${chipClass} chip-sm`}>
             {item.isApprovedOptimistic ? "Approved" : item.statusLabel}
           </span>
+          {item.reqLabel ? (
+            <span className="inline-flex items-center gap-0.5 text-xs tab-num px-1.5 py-0.5 rounded-md" style={{ color: "var(--spark-text-meta)", border: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+              {item.reqLabel}
+              <CopyMicroButton value={item.reqLabel} label="Copy request code" alwaysVisible />
+            </span>
+          ) : null}
           {item.type && item.type !== "—" ? (
             <span className="chip chip-muted chip-sm">{item.type}</span>
           ) : null}
@@ -595,10 +640,11 @@ export const RequestQuickPeekSheet: React.FC<{
                 ) : null}
                 {item.address ? (
                   <p
-                    className="text-xs break-words"
+                    className="text-xs break-words inline-flex items-center gap-1 flex-wrap"
                     style={{ color: "var(--spark-text-secondary)" }}
                   >
-                    {item.address}
+                    <span>{item.address}</span>
+                    <CopyMicroButton value={item.address} label="Copy address" alwaysVisible />
                   </p>
                 ) : null}
               </div>

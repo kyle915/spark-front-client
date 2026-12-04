@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link } from "react-router";
 import { Check, ChevronLeft, ChevronRight, FileDown, Layers, Maximize2, X } from "lucide-react";
@@ -15,6 +15,7 @@ import type { TenantPhotoGalleryQuery as QueryType } from "@api/queries/__genera
 import { PhotoLibraryQuery } from "@/api/queries/PhotoLibraryQuery";
 import type { PhotoLibraryQuery as LibraryQueryType } from "@api/queries/__generated__/PhotoLibraryQuery.graphql";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import CalmImg from "@/shared/CalmImg";
 import {
   useActiveTerritoryScope,
   useTerritoryStore,
@@ -195,7 +196,7 @@ const Grid: React.FC<{
         {g.photos.map((p, idx) => {
           const on = selected.has(p.id);
           return (
-            <li key={p.id}>
+            <li key={p.id} className={idx >= 10 ? "spark-cv-card" : undefined}>
               <div
                 className="group relative overflow-hidden"
                 style={{
@@ -212,12 +213,12 @@ const Grid: React.FC<{
                   aria-label={`Inspect photo: ${p.caption || p.category || "field photo"}`}
                   className="block w-full text-left cursor-zoom-in"
                 >
-                  <img
+                  <CalmImg
                     src={directThumbUrl(p.url, 400)}
                     onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
                     alt={p.caption || p.category || "Field photo"}
                     loading="lazy"
-                    className="w-full aspect-[4/3] object-cover block transition duration-200 group-hover:scale-[1.02]"
+                    className="w-full aspect-[4/3] object-cover block group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden
@@ -475,7 +476,7 @@ const TerritoryPhotoGrid: React.FC<{
         {visiblePhotos.map((p, idx) => {
           const on = selected.has(p.id);
           return (
-            <li key={p.id}>
+            <li key={p.id} className={idx >= 10 ? "spark-cv-card" : undefined}>
               <div
                 className="group relative overflow-hidden"
                 style={{
@@ -492,12 +493,12 @@ const TerritoryPhotoGrid: React.FC<{
                   aria-label={`Inspect photo: ${p.caption || p.category || "field photo"}`}
                   className="block w-full text-left cursor-zoom-in"
                 >
-                  <img
+                  <CalmImg
                     src={directThumbUrl(p.url, 400)}
                     onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
                     alt={p.caption || p.category || "Field photo"}
                     loading="lazy"
-                    className="w-full aspect-[4/3] object-cover block transition duration-200 group-hover:scale-[1.02]"
+                    className="w-full aspect-[4/3] object-cover block group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden
@@ -632,10 +633,13 @@ const SparkPhotoGallery: React.FC = () => {
   const [library, setLibrary] = useState<LibraryFilters>(EMPTY_LIBRARY_FILTERS);
   const [libraryOptions, setLibraryOptions] = useState<LibraryOptions>(EMPTY_OPTIONS);
   const [includePending, setIncludePending] = useState(false);
+  const [isFilterPending, startFilterTransition] = useTransition();
   const searching = isSearching(library);
   const changeLibrary = (next: LibraryFilters) => {
-    setLibrary(next);
-    setPage(0);
+    startFilterTransition(() => {
+      setLibrary(next);
+      setPage(0);
+    });
   };
   const [filters, setFilters] = useState<Filters>({
     range: "90",
@@ -652,9 +656,11 @@ const SparkPhotoGallery: React.FC = () => {
     setNoBestNote(true);
   }, []);
   const chooseView = (next: GalleryViewState["view"]) => {
-    setView({ view: next, chosen: true });
-    setNoBestNote(false);
-    setPage(0);
+    startFilterTransition(() => {
+      setView({ view: next, chosen: true });
+      setNoBestNote(false);
+      setPage(0);
+    });
   };
   const [choices, setChoices] = useState<{
     categories: readonly string[];
@@ -678,9 +684,16 @@ const SparkPhotoGallery: React.FC = () => {
   const [zipping, setZipping] = useState(false);
 
   const update = (patch: Partial<Filters>) => {
-    setFilters((f) => ({ ...f, ...patch }));
-    setPage(0);
+    startFilterTransition(() => {
+      setFilters((f) => ({ ...f, ...patch }));
+      setPage(0);
+    });
   };
+  const changePage = useCallback((nextPage: number) => {
+    startFilterTransition(() => {
+      setPage(nextPage);
+    });
+  }, []);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -879,8 +892,13 @@ const SparkPhotoGallery: React.FC = () => {
           ) : null}
         </div>
 
+        {isFilterPending ? (
+          <div className="spark-transition-hairline" aria-hidden />
+        ) : null}
+
         {tenantId ? (
           <Suspense fallback={<PhotoGridSkeleton />}>
+            <div className={isFilterPending ? "spark-pending-dim" : undefined}>
             {searching ? (
               <LibraryGrid
                 tenantId={String(tenantId)}
@@ -893,7 +911,7 @@ const SparkPhotoGallery: React.FC = () => {
                 picksOnly={false}
                 showApproval={isAdmin}
                 page={page}
-                onPage={setPage}
+                onPage={changePage}
                 onOptions={setLibraryOptions}
                 selected={selected}
                 onToggle={toggle}
@@ -909,7 +927,7 @@ const SparkPhotoGallery: React.FC = () => {
                 onNoBestPhotos={showAll}
                 onResetToNational={resetToNational}
                 page={page}
-                onPage={setPage}
+                onPage={changePage}
                 onChoices={setChoices}
                 selected={selected}
                 onToggle={toggle}
@@ -923,7 +941,7 @@ const SparkPhotoGallery: React.FC = () => {
                 view={view}
                 onNoBestPhotos={showAll}
                 page={page}
-                onPage={setPage}
+                onPage={changePage}
                 onChoices={setChoices}
                 selected={selected}
                 onToggle={toggle}
@@ -931,6 +949,7 @@ const SparkPhotoGallery: React.FC = () => {
                 onPreview={(photos, index) => setPreview({ photos, index })}
               />
             )}
+            </div>
           </Suspense>
         ) : (
           <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>

@@ -17,6 +17,7 @@ import {
 import {
   clearGraphQLQueryCache,
   fetchWithQueryResponseCache,
+  invalidateGraphQLQueryCacheForMutation,
 } from "./queryResponseCache";
 import {
   inferOperationName,
@@ -371,7 +372,7 @@ export async function executeAuthenticatedGraphQL<
 ): Promise<AuthenticatedGraphQLResult<TData>> {
   const operationKind = options.operationKind ?? inferOperationKind(query);
   if (operationKind === "mutation") {
-    clearGraphQLQueryCache();
+    invalidateGraphQLQueryCacheForMutation(query, options.operationName);
   }
   const raw =
     operationKind === "query"
@@ -386,7 +387,7 @@ export async function executeAuthenticatedGraphQL<
   const checked = surfaceGuardrail(operationKind, raw);
   const typed = checked as unknown as AuthenticatedGraphQLResult<TData>;
   if (operationKind === "mutation" && !typed.errors?.length && typed.data != null) {
-    clearGraphQLQueryCache();
+    invalidateGraphQLQueryCacheForMutation(query, options.operationName);
     scheduleCountsRefresh(environment);
   }
   return typed;
@@ -399,7 +400,7 @@ function fetchRelay(
 ) {
   const queryText = params.text ?? "";
   if (params.operationKind === "mutation") {
-    clearGraphQLQueryCache();
+    invalidateGraphQLQueryCacheForMutation(queryText, params.name);
   }
   const rawPromise =
     params.operationKind === "query"
@@ -431,7 +432,7 @@ function fetchRelay(
   void pending
     .then((response) => {
       if (isSettledMutation(params, response)) {
-        clearGraphQLQueryCache();
+        invalidateGraphQLQueryCacheForMutation(queryText, params.name);
         scheduleCountsRefresh(environment);
       }
     })

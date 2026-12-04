@@ -26,9 +26,11 @@ export function resolveRecapQuickPeekKey(input: {
   }
   switch (input.key) {
     case "j":
+    case "J":
     case "ArrowDown":
       return "next";
     case "k":
+    case "K":
     case "ArrowUp":
       return "prev";
     case "ArrowLeft":

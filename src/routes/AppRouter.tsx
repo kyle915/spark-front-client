@@ -1,5 +1,5 @@
 import SparkNotFound from "@/layout/SparkNotFound";
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   BrowserRouter,
@@ -15,12 +15,7 @@ import type { ReactNode } from "react";
 import Login from "@/auth/Login";
 import PrivateRoute from "@routes/PrivateRoute";
 import { appRoutes, prefetchHotRoutes } from "@/routes/AppRoutes";
-import TenantRoute from "@/layout/TenantGuard";
-import { LegalGate } from "@/legal/acceptance/LegalGate";
-import GoogleCalendarCallback from "@/auth/GoogleCalendarCallback";
-import VerifyAccount from "@/auth/VerifyAccount";
 import { AppShellSkeleton, RouteContentSkeleton } from "@/layout/PageSkeletons";
-import { LayoutChrome } from "@/layout/Layout";
 import { LayoutShellContext } from "@/layout/LayoutShellContext";
 import {
   canStartViewTransition,
@@ -32,6 +27,23 @@ import {
 } from "@/layout/routeViewTransition";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
 import useSparkRole from "@/hooks/useSparkRole";
+
+// Lazy-load the signed-in chrome + auth gates so public field Check-In,
+// shared Buyer Proof Packs, shared Recaps, and /login never download the
+// private sidebar/topbar/legal-gate bundle.
+const LazyLayoutChrome = lazy(() =>
+  import("@/layout/Layout").then((m) => ({ default: m.LayoutChrome })),
+);
+const LazyLegalGate = lazy(() =>
+  import("@/legal/acceptance/LegalGate").then((m) => ({
+    default: m.LegalGate,
+  })),
+);
+const LazyTenantRoute = lazy(() => import("@/layout/TenantGuard"));
+const LazyGoogleCalendarCallback = lazy(
+  () => import("@/auth/GoogleCalendarCallback"),
+);
+const LazyVerifyAccount = lazy(() => import("@/auth/VerifyAccount"));
 
 const rootPath = "/";
 
@@ -45,6 +57,9 @@ const RouteFallback = () => <AppShellSkeleton />;
 const HotRelayPrefetch = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const { isClient } = useSparkRole();
+  useEffect(() => {
+    prefetchHotRoutes({ isClient });
+  }, [isClient]);
   useEffect(() => {
     if (!tenantId) return;
     let cancelled = false;
@@ -86,7 +101,7 @@ const AuthenticatedShell = () => {
   return (
     <LayoutShellContext.Provider value={true}>
       <HotRelayPrefetch />
-      <LayoutChrome>
+      <LazyLayoutChrome>
         <div
           className="spark-route-stage"
           data-hub={hubRootSegment(location.pathname)}
@@ -95,7 +110,7 @@ const AuthenticatedShell = () => {
             <Outlet />
           </Suspense>
         </div>
-      </LayoutChrome>
+      </LazyLayoutChrome>
     </LayoutShellContext.Provider>
   );
 };
@@ -172,10 +187,6 @@ const HubViewTransitionRoutes = ({ children }: { children: ReactNode }) => {
 };
 
 const AppRouter = () => {
-  useEffect(() => {
-    prefetchHotRoutes();
-  }, []);
-
   const publicRoutes = appRoutes.filter((r) => r.isPublic);
   const privateRoutes = appRoutes.filter((r) => !r.isPublic);
 
@@ -193,9 +204,9 @@ const AppRouter = () => {
           />
           <Route
             path="/auth/google-calendar/callback"
-            element={<GoogleCalendarCallback />}
+            element={<LazyGoogleCalendarCallback />}
           />
-          <Route path="/verify-account" element={<VerifyAccount />} />
+          <Route path="/verify-account" element={<LazyVerifyAccount />} />
           {publicRoutes.map((props, key) => (
             <Route
               key={`public-${key}`}
@@ -207,9 +218,9 @@ const AppRouter = () => {
             element={
               <PrivateRoute
                 component={
-                  <LegalGate>
-                    <TenantRoute component={<AuthenticatedShell />} />
-                  </LegalGate>
+                  <LazyLegalGate>
+                    <LazyTenantRoute component={<AuthenticatedShell />} />
+                  </LazyLegalGate>
                 }
               />
             }

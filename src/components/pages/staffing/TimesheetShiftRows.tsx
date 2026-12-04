@@ -73,8 +73,9 @@ const Body: React.FC<Props> = ({ startDate, endDate, tenantId, ambassadorUuid, h
     );
   }
   return (
+    <div className="spark-table-scroll">
     <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
-      <thead>
+      <thead className="spark-sticky-thead">
         <tr>
           {["Date", "Shift", "In", "Out", "Hours", "Rate", "Pay", "Check", ""].map((h) => (
             <th
@@ -181,6 +182,7 @@ const Body: React.FC<Props> = ({ startDate, endDate, tenantId, ambassadorUuid, h
         })}
       </tbody>
     </table>
+    </div>
   );
 };
 

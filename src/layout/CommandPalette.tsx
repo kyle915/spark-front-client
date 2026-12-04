@@ -56,7 +56,9 @@ import {
   JUMP_GROUP_ORDER,
   jumpGroupOf,
   loadJumpRecents,
+  loadWorkspaceJumpRecents,
   rememberJumpRecent,
+  rememberWorkspaceJumpRecent,
   type JumpRecent,
 } from "./jumpRecents";
 import { tenantMatchesQuery } from "./tenantPickerPrefs";
@@ -251,8 +253,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const [recents, setRecents] = useState<JumpRecent[]>([]);
   useEffect(() => {
-    if (open) setRecents(loadJumpRecents());
-  }, [open]);
+    if (open) {
+      setRecents(
+        tenantId ? loadWorkspaceJumpRecents(String(tenantId)) : loadJumpRecents(),
+      );
+    }
+  }, [open, tenantId]);
 
   // Switchable tenants (served from Relay store when TenantPicker already loaded).
   const [tenants, setTenants] = useState<SwitchableTenant[]>([]);
@@ -809,13 +815,23 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         if (!q) return true;
         return `${row.label} ${row.hint} ${row.to}`.toLowerCase().includes(q);
       })
-      .map((row) => ({
-        id: row.id.startsWith("recent-") ? row.id : `recent-${row.id}`,
-        label: row.label,
-        hint: row.hint,
-        to: row.to,
-        Icon: Clock,
-      }));
+      .map((row) => {
+        const rawId = row.id.replace(/^recent-/, "");
+        const RecentIcon = rawId.startsWith("store-")
+          ? Store
+          : rawId.startsWith("req-")
+            ? ListChecks
+            : rawId.startsWith("recap-") || rawId.startsWith("crecap-")
+              ? CheckCircle2
+              : Clock;
+        return {
+          id: row.id.startsWith("recent-") ? row.id : `recent-${row.id}`,
+          label: row.label,
+          hint: row.hint,
+          to: row.to,
+          Icon: RecentIcon,
+        };
+      });
     return [
       ...recentEntries,
       ...actionEntries,
@@ -840,10 +856,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     () =>
       JUMP_GROUP_ORDER.map((id) => ({
         id,
-        label: JUMP_GROUP_LABEL[id],
+        label:
+          id === "recents" && tenantId
+            ? "Recent in this workspace"
+            : JUMP_GROUP_LABEL[id],
         items: filtered.filter((entry) => jumpGroupOf(entry.id) === id),
       })).filter((group) => group.items.length > 0),
-    [filtered],
+    [filtered, tenantId],
   );
 
   const select = (entry: CommandEntry) => {
@@ -853,12 +872,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       return;
     }
     if (!entry.id.startsWith("action-")) {
-      rememberJumpRecent({
+      const payload = {
         id: entry.id.replace(/^recent-/, ""),
         label: entry.label,
         hint: entry.hint,
         to: entry.to,
-      });
+      };
+      if (tenantId) {
+        rememberWorkspaceJumpRecent(String(tenantId), payload);
+      } else {
+        rememberJumpRecent(payload);
+      }
     }
     navigate(entry.to, entry.state ? { state: entry.state } : undefined);
     setOpen(false);

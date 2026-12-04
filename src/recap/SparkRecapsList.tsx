@@ -1,6 +1,6 @@
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { Calendar } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
@@ -149,7 +149,13 @@ import {
 import { useRecapReviewTriage } from "./useRecapReviewTriage";
 import { scanRecapLine } from "./scanLine";
 import RecapQuickPeekSheet from "./RecapQuickPeekSheet";
+import { prefetchQuickPeekPhotos } from "./useQuickPeekPhotos";
 import { buildPublicRecapShareUrl } from "./recapQuickPeek";
+import {
+  readCachedRecapListKinds,
+  writeCachedRecapListKinds,
+  type CachedRecapListKinds,
+} from "./recapListKindsCache";
 
 // Backend cap. Mirrored from `GenerateCampaignReportPdfInput` —
 // keeps the sticky action bar's button disabled with a friendly
@@ -510,6 +516,14 @@ export const RecapCard: React.FC<{
 }> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, selectMode, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy }) => {
   const baLabel = useBaLabel();
   const [heroFailed, setHeroFailed] = useState(false);
+  const hoverTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current != null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
+    };
+  }, []);
   const emptyShell = recapIsEmptyShell(recap);
   const approved = recap.approved || Boolean(forceApproved);
   const { isClient } = useSparkRole();
@@ -537,7 +551,22 @@ export const RecapCard: React.FC<{
       ].join(" · ");
   return (
   <div
-    className="spark-card hov overflow-hidden cursor-pointer relative"
+    className="spark-card spark-cv-card hov overflow-hidden cursor-pointer relative"
+    onPointerEnter={() => {
+      if (hoverTimerRef.current != null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
+      hoverTimerRef.current = window.setTimeout(() => {
+        hoverTimerRef.current = null;
+        prefetchQuickPeekPhotos(recap);
+      }, 120);
+    }}
+    onPointerLeave={() => {
+      if (hoverTimerRef.current != null) {
+        window.clearTimeout(hoverTimerRef.current);
+        hoverTimerRef.current = null;
+      }
+    }}
     style={{
       ...(selected
         ? {
@@ -606,6 +635,7 @@ export const RecapCard: React.FC<{
           src={recap.heroImage}
           alt=""
           loading="lazy"
+          decoding="async"
           className="absolute inset-0 w-full h-full object-cover"
           style={{
             filter: "drop-shadow(0 8px 16px rgba(0,0,0,0.5))",
@@ -1123,6 +1153,86 @@ const RecapsLegacyLive: React.FC<{
   return <>{children(data)}</>;
 };
 
+const RecapsKindsBlocking: React.FC<{
+  tenantId: string | null;
+  refreshKey: number;
+  children: (kinds: CachedRecapListKinds) => ReactNode;
+}> = ({ tenantId, refreshKey, children }) => {
+  const kinds = useLazyLoadQuery<RecapListKindsQueryType>(
+    RecapListKindsQuery,
+    { tenantId: tenantId || null },
+    {
+      fetchPolicy: refreshKey === 0 ? "store-or-network" : "network-only",
+      fetchKey: refreshKey,
+    },
+  );
+  const resolved: CachedRecapListKinds = {
+    hasLegacy: Boolean(kinds.recapListKinds?.hasLegacy),
+    hasCustom: Boolean(kinds.recapListKinds?.hasCustom),
+  };
+  useEffect(() => {
+    if (tenantId && kinds.recapListKinds) {
+      writeCachedRecapListKinds(tenantId, kinds.recapListKinds);
+    }
+  }, [tenantId, kinds]);
+  return <>{children(resolved)}</>;
+};
+
+const RecapsKindsResolver: React.FC<{
+  tenantId: string | null;
+  refreshKey: number;
+  environment: ReturnType<typeof useRelayEnvironment>;
+  children: (kinds: CachedRecapListKinds) => ReactNode;
+}> = ({ tenantId, refreshKey, environment, children }) => {
+  const cached = refreshKey === 0 ? readCachedRecapListKinds(tenantId) : null;
+  const [liveOverride, setLiveOverride] = useState<{
+    tenantId: string | null;
+    kinds: CachedRecapListKinds;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!cached || !tenantId || refreshKey > 0) return;
+    let cancelled = false;
+    void fetchQuery<RecapListKindsQueryType>(
+      environment,
+      RecapListKindsQuery,
+      { tenantId },
+      { fetchPolicy: "store-or-network" },
+    )
+      .toPromise()
+      .then((res) => {
+        if (cancelled || !res?.recapListKinds) return;
+        const next: CachedRecapListKinds = {
+          hasLegacy: Boolean(res.recapListKinds.hasLegacy),
+          hasCustom: Boolean(res.recapListKinds.hasCustom),
+        };
+        writeCachedRecapListKinds(tenantId, next);
+        if (
+          next.hasLegacy !== cached.hasLegacy ||
+          next.hasCustom !== cached.hasCustom
+        ) {
+          setLiveOverride({ tenantId, kinds: next });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cached?.hasLegacy, cached?.hasCustom, environment, refreshKey, tenantId]);
+
+  if (cached) {
+    const active =
+      liveOverride && liveOverride.tenantId === tenantId
+        ? liveOverride.kinds
+        : cached;
+    return <>{children(active)}</>;
+  }
+  return (
+    <RecapsKindsBlocking tenantId={tenantId} refreshKey={refreshKey}>
+      {children}
+    </RecapsKindsBlocking>
+  );
+};
 /** Runs CustomRecapsListQuery, or empty stub when this kind is unused. */
 const RecapsCustomGate: React.FC<{
   enabled: boolean;
@@ -1261,21 +1371,8 @@ const RecapsListInner: React.FC<{
   );
   const unifiedPage1 = unifiedRecapsPageVariables(null);
   const environment = useRelayEnvironment();
-
-  // Tenant-level EXISTS (warmed by idle prefetch) — skip unused kind
-  // without a filtered totalCount probe waterfall before page-1.
-  const kinds = useLazyLoadQuery<RecapListKindsQueryType>(
-    RecapListKindsQuery,
-    { tenantId: tenantId || null },
-    {
-      fetchPolicy: refreshKey === 0 ? "store-and-network" : "network-only",
-      fetchKey: refreshKey,
-    },
-  );
-  const enableLegacy = Boolean(kinds.recapListKinds?.hasLegacy);
-  const enableCustom = Boolean(kinds.recapListKinds?.hasCustom);
   const listFetchPolicy: RecapsListFetchPolicy =
-    refreshKey === 0 ? "store-and-network" : "network-only";
+    refreshKey === 0 ? "store-or-network" : "network-only";
 
   const legacyVars = {
     first: unifiedPage1.legacy.first,
@@ -1333,67 +1430,77 @@ const RecapsListInner: React.FC<{
     triageById,
   } as const;
 
-  // Mount both page queries in one component when both kinds exist so
-  // they suspend/fetch in parallel (nested gates would waterfall).
-  if (enableLegacy && enableCustom) {
-    return (
-      <RecapsBothLive
-        legacyVariables={legacyVars}
-        customVariables={customVars}
-        fetchPolicy={listFetchPolicy}
-        fetchKey={refreshKey}
-        {...fetchedRest}
-      />
-    );
-  }
-  if (enableLegacy) {
-    return (
-      <RecapsLegacyGate
-        enabled
-        variables={legacyVars}
-        fetchPolicy={listFetchPolicy}
-        fetchKey={refreshKey}
-      >
-        {(data) => (
+  return (
+    <RecapsKindsResolver
+      tenantId={tenantId || null}
+      refreshKey={refreshKey}
+      environment={environment}
+    >
+      {({ hasLegacy: enableLegacy, hasCustom: enableCustom }) => {
+        // Mount both page queries in one component when both kinds exist so
+        // they suspend/fetch in parallel (nested gates would waterfall).
+        if (enableLegacy && enableCustom) {
+          return (
+            <RecapsBothLive
+              legacyVariables={legacyVars}
+              customVariables={customVars}
+              fetchPolicy={listFetchPolicy}
+              fetchKey={refreshKey}
+              {...fetchedRest}
+            />
+          );
+        }
+        if (enableLegacy) {
+          return (
+            <RecapsLegacyGate
+              enabled
+              variables={legacyVars}
+              fetchPolicy={listFetchPolicy}
+              fetchKey={refreshKey}
+            >
+              {(data) => (
+                <RecapsListFetched
+                  data={data}
+                  customData={EMPTY_CUSTOM_PAGE}
+                  enableLegacy
+                  enableCustom={false}
+                  {...fetchedRest}
+                />
+              )}
+            </RecapsLegacyGate>
+          );
+        }
+        if (enableCustom) {
+          return (
+            <RecapsCustomGate
+              enabled
+              variables={customVars}
+              fetchPolicy={listFetchPolicy}
+              fetchKey={refreshKey}
+            >
+              {(customData) => (
+                <RecapsListFetched
+                  data={EMPTY_LEGACY_PAGE}
+                  customData={customData}
+                  enableLegacy={false}
+                  enableCustom
+                  {...fetchedRest}
+                />
+              )}
+            </RecapsCustomGate>
+          );
+        }
+        return (
           <RecapsListFetched
-            data={data}
+            data={EMPTY_LEGACY_PAGE}
             customData={EMPTY_CUSTOM_PAGE}
-            enableLegacy
+            enableLegacy={false}
             enableCustom={false}
             {...fetchedRest}
           />
-        )}
-      </RecapsLegacyGate>
-    );
-  }
-  if (enableCustom) {
-    return (
-      <RecapsCustomGate
-        enabled
-        variables={customVars}
-        fetchPolicy={listFetchPolicy}
-        fetchKey={refreshKey}
-      >
-        {(customData) => (
-          <RecapsListFetched
-            data={EMPTY_LEGACY_PAGE}
-            customData={customData}
-            enableLegacy={false}
-            enableCustom
-            {...fetchedRest}
-          />
-        )}
-      </RecapsCustomGate>
-    );
-  }
-  return (
-    <RecapsListFetched
-      data={EMPTY_LEGACY_PAGE}
-      customData={EMPTY_CUSTOM_PAGE}
-      enableLegacy={false}
-      enableCustom={false}
-      {...fetchedRest}
-    />
+        );
+      }}
+    </RecapsKindsResolver>
   );
 };
 
@@ -2226,7 +2333,12 @@ export default function SparkRecapsList() {
     [],
   );
   const [search, setSearch] = useState(initialUrlFilters.q);
+  const [searchInput, setSearchInput] = useState(initialUrlFilters.q);
+  const [isFilterPending, startFilterTransition] = useTransition();
   const searchRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    setSearchInput(search);
+  }, [search]);
   const [density, setDensity] = useState<"cards" | "compact">(() => {
     try {
       const saved = localStorage.getItem("spark-recaps-density");
@@ -2253,12 +2365,16 @@ export default function SparkRecapsList() {
     useState<RecapActivationFilter>(initialUrlFilters.activation);
   const [page, setPage] = useState<number>(initialUrlFilters.page);
   const setStatusFilter = useCallback((next: StatusKey) => {
-    setStatusFilterState(next);
-    setPage(1);
+    startFilterTransition(() => {
+      setStatusFilterState(next);
+      setPage(1);
+    });
   }, []);
   const setActivationFilter = useCallback((next: RecapActivationFilter) => {
-    setActivationFilterState(next);
-    setPage(1);
+    startFilterTransition(() => {
+      setActivationFilterState(next);
+      setPage(1);
+    });
   }, []);
   const [needsStoreMap, setNeedsStoreMap] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
@@ -3301,14 +3417,18 @@ export default function SparkRecapsList() {
     showAlert(`Pinned filter view “${name}”.`, "success");
   };
   const applyView = (v: SavedView) => {
-    setSearch(v.search);
-    setRetailerFilter(v.retailerFilter);
-    setStateFilter(v.stateFilter);
-    setBaName(v.baName ?? "");
-    setStatusFilter(v.statusFilter);
-    setActivationFilter(v.activationFilter ?? "all");
-    setDateFrom(v.dateFrom);
-    setDateTo(v.dateTo);
+    setSearchInput(v.search);
+    startFilterTransition(() => {
+      setSearch(v.search);
+      setRetailerFilter(v.retailerFilter);
+      setStateFilter(v.stateFilter);
+      setBaName(v.baName ?? "");
+      setStatusFilterState(v.statusFilter);
+      setActivationFilterState(v.activationFilter ?? "all");
+      setDateFrom(v.dateFrom);
+      setDateTo(v.dateTo);
+      setPage(1);
+    });
   };
 
   // CSV export of the currently-visible recaps (respects retailer /
@@ -3520,16 +3640,20 @@ export default function SparkRecapsList() {
     setDateTo("");
   };
   const clearAllFilters = () => {
-    setSearch("");
-    setRetailerFilter("all");
-    setStateFilter("all");
-    setRmmFilter("all");
-    setBaName("");
-    setStatusFilter(isClient ? "approved" : "all");
-    setActivationFilter("all");
-    setNeedsStoreMap(false);
-    setDateFrom("");
-    setDateTo("");
+    setSearchInput("");
+    startFilterTransition(() => {
+      setSearch("");
+      setRetailerFilter("all");
+      setStateFilter("all");
+      setRmmFilter("all");
+      setBaName("");
+      setStatusFilterState(isClient ? "approved" : "all");
+      setActivationFilterState("all");
+      setNeedsStoreMap(false);
+      setDateFrom("");
+      setDateTo("");
+      setPage(1);
+    });
   };
   const filterStyle: React.CSSProperties = {
     padding: "0.42rem 0.75rem",
@@ -3641,19 +3765,53 @@ export default function SparkRecapsList() {
               "1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb),0.08))",
           }}
         >
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search venue, retailer, R-ID…"
-            className="rounded-xl text-sm"
+          <div
+            className="relative flex items-center"
             style={{
-              ...filterStyle,
               flex: "1 1 155px",
               minWidth: 145,
               maxWidth: 235,
             }}
-          />
+          >
+            <input
+              ref={searchRef}
+              value={searchInput}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchInput(val);
+                startFilterTransition(() => {
+                  setSearch(val);
+                });
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  if (searchInput) {
+                    e.stopPropagation();
+                    setSearchInput("");
+                    startFilterTransition(() => setSearch(""));
+                  } else {
+                    e.currentTarget.blur();
+                  }
+                }
+              }}
+              placeholder="Search venue, retailer, R-ID…"
+              className="rounded-xl text-sm w-full pr-7"
+              style={filterStyle}
+            />
+            {!searchInput ? (
+              <kbd
+                aria-hidden
+                className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono absolute right-2"
+                style={{
+                  color: "var(--spark-text-meta)",
+                  border: "1px solid var(--spark-hairline, var(--spark-border))",
+                  background: "var(--spark-surface-2)",
+                }}
+              >
+                /
+              </kbd>
+            ) : null}
+          </div>
           {!isClient && (
             <LeafTabs
               ariaLabel="Recap pipeline filter"
@@ -4396,10 +4554,66 @@ export default function SparkRecapsList() {
           </p>
         </div>
 
+        {(savedViews.length > 0 || removableChips.length > 0) ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {savedViews.map((v) => (
+              <span
+                key={v.name}
+                className="inline-flex items-center rounded-lg overflow-hidden text-xs"
+                style={{
+                  border: "1px solid var(--spark-border)",
+                  background: "var(--spark-surface)",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => applyView(v)}
+                  className="px-2.5 py-1 font-medium hover:opacity-85 cursor-pointer"
+                  style={{ color: "var(--spark-text)", background: "transparent", border: 0 }}
+                  title={`Apply saved view "${v.name}"`}
+                >
+                  {v.name}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove saved view ${v.name}`}
+                  onClick={() => persistViews(savedViews.filter((sv) => sv.name !== v.name))}
+                  className="px-1.5 py-1 hover:opacity-85 cursor-pointer"
+                  style={{
+                    color: "var(--spark-text-meta)",
+                    background: "transparent",
+                    borderLeft: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            {removableChips.length > 0 ? (
+              <button
+                type="button"
+                onClick={pinCurrentView}
+                className="px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
+                style={{
+                  border: "1px dashed var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                  background: "transparent",
+                }}
+              >
+                + Save view
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         <ActiveFilterStrip
           chips={removableChips}
           onResetAll={clearAllFilters}
         />
+
+        {isFilterPending ? (
+          <div className="spark-transition-hairline" aria-hidden />
+        ) : null}
 
         <div className="spark-bento" aria-label="Recap totals in view">
           {demoteEngWhenConvIsLime(
@@ -4426,6 +4640,7 @@ export default function SparkRecapsList() {
             key={tenantUuid ?? tenantId}
             fallback={<RecapsCardGridSkeleton density={density} />}
           >
+            <div className={isFilterPending ? "spark-pending-dim" : undefined}>
             <RecapsListInner
               search={search}
               retailerFilter={retailerFilter}
@@ -4461,6 +4676,7 @@ export default function SparkRecapsList() {
                 focusedIdx >= 0 ? visibleRecaps[focusedIdx]?.uuid ?? null : null
               }
             />
+            </div>
           </Suspense>
         ) : (
           <RecapsCardGridSkeleton density={density} />
@@ -4690,9 +4906,14 @@ export default function SparkRecapsList() {
           ? visibleRecaps.findIndex((r) => r.uuid === peekUuid)
           : -1;
         const peekRecap = peekIdx >= 0 ? visibleRecaps[peekIdx] : null;
+        const nextPeekRecap =
+          peekIdx >= 0 && peekIdx < visibleRecaps.length - 1
+            ? visibleRecaps[peekIdx + 1]
+            : null;
         return (
           <RecapQuickPeekSheet
             recap={peekRecap}
+            nextRecap={nextPeekRecap}
             open={Boolean(peekRecap)}
             onOpenChange={(next) => {
               if (!next && !(isBulkApproving || approvePhase !== "idle")) {

@@ -1,5 +1,6 @@
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
+import CalmImg from "@/shared/CalmImg";
 import AskAiButton from "@/components/ai/AskAiButton";
 import { DownloadRingButton } from "@/motion/FeedbackActionButton";
 import {
@@ -1958,13 +1959,13 @@ const RecapCustomViewInner = ({
                     style={{
                       gridColumn: lead || wide ? "span 2" : undefined,
                       gridRow: lead ? "span 2" : undefined,
-                      background: "rgba(20, 22, 15, 0.06)",
+                      background: "var(--spark-surface-2, rgba(20, 22, 15, 0.06))",
                       padding: 0,
                       border: "none",
                       cursor: "pointer",
                     }}
                   >
-                    <img
+                    <CalmImg
                       src={thumbUrl(src, 800) || src}
                       alt=""
                       loading={i === 0 ? "eager" : "lazy"}

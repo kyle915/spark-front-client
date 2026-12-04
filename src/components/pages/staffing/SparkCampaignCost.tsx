@@ -88,9 +88,9 @@ const Inner: React.FC<{ startDate: string; endDate: string }> = ({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="spark-table-scroll max-h-[72vh] overflow-y-auto">
         <table className="w-full text-sm" style={{ borderCollapse: "collapse", minWidth: 980 }}>
-          <thead>
+          <thead className="spark-sticky-thead">
             <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
               {["Campaign", "Events", "Hours", "Labor", "Spend", "Cost", "Per sample", "Per sale", "Revenue", "Margin"].map((h, i) => (
                 <th

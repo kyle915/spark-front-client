@@ -148,18 +148,43 @@ const SparkRequestEdit = lazyDefault(loadSparkRequestEdit);
 const SparkApprovals = lazyDefault(loadSparkApprovals);
 const SparkRequestCreate = lazyDefault(loadSparkRequestCreate);
 
-/** Warm dashboard and tracker chunks during browser idle so the first
- * click hits a cached module instead of the network. Request view is
- * omitted: it statically imports Google Maps. Fired once from App boot,
- * AFTER first paint — failures are irrelevant (the route falls back to
- * loading on demand). */
-export function prefetchHotRoutes(): void {
+/** Warm role-appropriate dashboard and tracker chunks during browser idle
+ * inside the signed-in shell so the first click hits a cached module instead
+ * of the network. Public routes (/checkin, /pitch, /recaps/share, /spark-form,
+ * /login) never invoke this. */
+export function prefetchHotRoutes(opts?: { isClient?: boolean }): void {
   if (typeof navigator !== "undefined") {
-    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection;
+    const conn = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
     if (conn?.saveData) return;
   }
+  const isClient = opts?.isClient;
   const warm = () => {
+    if (isClient === true) {
+      loadSparkClientDashboard().catch(() => {});
+      loadSparkClientApprovals().catch(() => {});
+      loadSparkRecapsList().catch(() => {});
+      loadRecapCustomView().catch(() => {});
+      loadSparkCalendar().catch(() => {});
+      loadSparkReports().catch(() => {});
+      loadSparkPhotoGallery().catch(() => {});
+      return;
+    }
+    if (isClient === false) {
+      loadDashboardEvents().catch(() => {});
+      loadMasterTracker().catch(() => {});
+      loadSparkRequestEdit().catch(() => {});
+      loadSparkApprovals().catch(() => {});
+      loadSparkRequestCreate().catch(() => {});
+      loadSparkRecapsList().catch(() => {});
+      loadRecapCustomView().catch(() => {});
+      loadSparkCalendar().catch(() => {});
+      loadSparkReports().catch(() => {});
+      loadSparkInbox().catch(() => {});
+      loadSparkPhotoGallery().catch(() => {});
+      return;
+    }
     loadDashboardEvents().catch(() => {});
     loadSparkClientDashboard().catch(() => {});
     loadMasterTracker().catch(() => {});
@@ -174,7 +199,7 @@ export function prefetchHotRoutes(): void {
     loadSparkInbox().catch(() => {});
     loadSparkPhotoGallery().catch(() => {});
   };
-  if ("requestIdleCallback" in window) {
+  if (typeof window !== "undefined" && "requestIdleCallback" in window) {
     window.requestIdleCallback(warm, { timeout: 4000 });
   } else {
     setTimeout(warm, 1500);

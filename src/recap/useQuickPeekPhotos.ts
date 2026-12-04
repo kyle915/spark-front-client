@@ -77,6 +77,7 @@ const LEGACY_PHOTOS_QUERY = `
 `;
 
 const photoCache = new Map<string, QuickPeekPhoto[]>();
+const photoInFlight = new Map<string, Promise<QuickPeekPhoto[]>>();
 
 function rememberCachedPhotos(cacheKey: string, items: QuickPeekPhoto[]): void {
   if (photoCache.size >= 120) {
@@ -84,6 +85,96 @@ function rememberCachedPhotos(cacheKey: string, items: QuickPeekPhoto[]): void {
     if (oldest) photoCache.delete(oldest);
   }
   photoCache.set(cacheKey, items);
+}
+
+async function fetchAndCacheQuickPeekPhotos(recap: {
+  uuid: string;
+  kind: "legacy" | "custom";
+  name: string;
+  heroImage: string | null;
+  fileCount: number;
+}): Promise<QuickPeekPhoto[]> {
+  const key = `${recap.kind}:${recap.uuid}`;
+  const existing = photoCache.get(key);
+  if (existing) return existing;
+  const pending = photoInFlight.get(key);
+  if (pending) return pending;
+
+  const task = (async () => {
+    try {
+      if (recap.kind === "custom") {
+        const res = await executeAuthenticatedGraphQL<CustomPhotosPayload>(
+          CUSTOM_PHOTOS_QUERY,
+          { uuid: recap.uuid },
+          { operationKind: "query" },
+        );
+        const files = res.data?.customRecap?.customRecapFiles ?? [];
+        const normalized = normalizeQuickPeekPhotos(
+          files
+            .filter((f): f is NonNullable<typeof f> => Boolean(f))
+            .map((f) => ({
+              rawUrl: (f.url ?? "").trim(),
+              displayUrl: (f.displayUrl ?? f.url ?? "").trim(),
+              name: (f.name ?? "").trim(),
+              fileTypeName: (f.fileType?.name ?? "").trim(),
+              category: (f.fileRecapCategory?.name ?? "").trim(),
+            })),
+          recap.heroImage,
+          recap.name,
+        );
+        rememberCachedPhotos(key, normalized);
+        return normalized;
+      }
+      const res = await executeAuthenticatedGraphQL<LegacyPhotosPayload>(
+        LEGACY_PHOTOS_QUERY,
+        { uuid: recap.uuid },
+        { operationKind: "query" },
+      );
+      const files = res.data?.recap?.recapFiles ?? [];
+      const normalized = normalizeQuickPeekPhotos(
+        files
+          .filter((f): f is NonNullable<typeof f> => Boolean(f))
+          .map((f) => ({
+            rawUrl: (f.file ?? "").trim(),
+            displayUrl: (f.displayUrl ?? f.file ?? "").trim(),
+            name: (f.name ?? "").trim(),
+            fileTypeName: (f.fileType?.name ?? "").trim(),
+            category: (f.fileRecapCategory?.name ?? "").trim(),
+          })),
+        recap.heroImage,
+        recap.name,
+      );
+      rememberCachedPhotos(key, normalized);
+      return normalized;
+    } finally {
+      photoInFlight.delete(key);
+    }
+  })();
+
+  photoInFlight.set(key, task);
+  return task;
+}
+
+/**
+ * Hover-intent (`120ms`) and queue `i + 1` preloader so opening or stepping
+ * Recap Quick-Peek renders the filmstrip immediately with zero spinner.
+ */
+export function prefetchQuickPeekPhotos(
+  recap:
+    | {
+        uuid: string;
+        kind: "legacy" | "custom";
+        name: string;
+        heroImage: string | null;
+        fileCount: number;
+      }
+    | null
+    | undefined,
+): void {
+  if (!recap?.uuid || recap.fileCount <= 0) return;
+  const key = `${recap.kind}:${recap.uuid}`;
+  if (photoCache.has(key) || photoInFlight.has(key)) return;
+  void fetchAndCacheQuickPeekPhotos(recap).catch(() => {});
 }
 
 /**

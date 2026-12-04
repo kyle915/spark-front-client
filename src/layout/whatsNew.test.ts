@@ -8,6 +8,12 @@ import {
   whatsNewFor,
   whatsNewSeenKey,
 } from "./whatsNew";
+import {
+  LATEST_CLIENT_WHATS_NEW_ID,
+  LATEST_STAFF_WHATS_NEW_ID,
+  hasUnseenWhatsNewBadge,
+  markWhatsNewBadgeSeen,
+} from "./whatsNewBadge";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -380,6 +386,7 @@ describe("whatsNewFor", () => {
     const staffIds = new Set(whatsNewFor(false).map((e) => e.id));
 
     for (const id of [
+      "2026-12-04pf",
       "2026-12-04bp",
       "2026-12-04ux",
       "2026-12-03sc",
@@ -390,12 +397,22 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === id)?.staffOnly).toBeFalsy();
     }
 
-    expect(clientIds.has("2026-12-04op")).toBe(false);
-    expect(staffIds.has("2026-12-04op")).toBe(true);
-    expect(WHATS_NEW.find((e) => e.id === "2026-12-04op")?.staffOnly).toBe(true);
+    for (const staffId of ["2026-12-04po", "2026-12-04op"] as const) {
+      expect(clientIds.has(staffId)).toBe(false);
+      expect(staffIds.has(staffId)).toBe(true);
+      expect(WHATS_NEW.find((e) => e.id === staffId)?.staffOnly).toBe(true);
+    }
 
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-04bp");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-04bp");
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-04pf");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-04pf");
+    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-04pf")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-12-04po"),
+    );
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-04po")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-12-04bp"),
+    );
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-02rc")).toBeLessThan(
       WHATS_NEW.findIndex((e) => e.id === "2026-11-29mp"),
     );
@@ -428,6 +445,14 @@ describe("whatsNewFor", () => {
     markWhatsNewSeen(false);
     expect(hasUnseenWhatsNew(false)).toBe(false);
     expect(hasUnseenWhatsNew(true)).toBe(false);
+    expect(hasUnseenWhatsNewBadge(false)).toBe(false);
+    expect(hasUnseenWhatsNewBadge(true)).toBe(false);
+    store.clear();
+    expect(hasUnseenWhatsNewBadge(true)).toBe(true);
+    markWhatsNewBadgeSeen(true);
+    expect(hasUnseenWhatsNewBadge(true)).toBe(false);
+    markWhatsNewSeen(true);
+    markWhatsNewSeen(false);
     expect(store.get(whatsNewSeenKey(false))).toBe(staffTip);
     expect(store.get(whatsNewSeenKey(true))).toBe(clientTip);
   });

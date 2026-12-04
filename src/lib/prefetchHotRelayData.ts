@@ -22,6 +22,10 @@ import {
   unifiedRecapsPageVariables,
 } from "@/recap/unifiedRecapsFetch";
 import {
+  readCachedRecapListKinds,
+  writeCachedRecapListKinds,
+} from "@/recap/recapListKindsCache";
+import {
   approvalsDecidedPrefetchVariables,
   approvalsQueuePrefetchVariables,
   clientDashboardRollupVariables,
@@ -44,6 +48,33 @@ export { resetHotRelayDataPrefetch };
 
 function warmRecapsListForTenant(environment: Environment, tenantId: string): void {
   const filters = { tenantId };
+  const page = unifiedRecapsPageVariables(null);
+  const cached = readCachedRecapListKinds(tenantId);
+
+  const triggerPageFetch = (hasLegacy: boolean, hasCustom: boolean) => {
+    const fetchLegacy = hasLegacy || (!hasLegacy && !hasCustom);
+    const fetchCustom = hasCustom || (!hasLegacy && !hasCustom);
+    void fetchUnifiedRecapsPage(environment, {
+      fetchLegacy,
+      fetchCustom,
+      legacyVariables: {
+        ...page.legacy,
+        q: null,
+        filters,
+      },
+      customVariables: {
+        ...page.custom,
+        q: null,
+        filters: { ...filters, needsStoreMap: null },
+      },
+    }).catch(() => {});
+  };
+
+  if (cached) {
+    // Zero-waterfall T=0ms warmup from cached tenant kinds, plus background revalidate.
+    triggerPageFetch(cached.hasLegacy, cached.hasCustom);
+  }
+
   void fetchQuery<RecapListKindsQueryType>(
     environment,
     RecapListKindsQuery,
@@ -52,25 +83,18 @@ function warmRecapsListForTenant(environment: Environment, tenantId: string): vo
     .toPromise()
     .then((data) => {
       const kinds = data?.recapListKinds;
+      if (kinds) {
+        writeCachedRecapListKinds(tenantId, kinds);
+      }
       const hasLegacy = Boolean(kinds?.hasLegacy);
       const hasCustom = Boolean(kinds?.hasCustom);
-      const fetchLegacy = hasLegacy || (!hasLegacy && !hasCustom);
-      const fetchCustom = hasCustom || (!hasLegacy && !hasCustom);
-      const page = unifiedRecapsPageVariables(null);
-      void fetchUnifiedRecapsPage(environment, {
-        fetchLegacy,
-        fetchCustom,
-        legacyVariables: {
-          ...page.legacy,
-          q: null,
-          filters,
-        },
-        customVariables: {
-          ...page.custom,
-          q: null,
-          filters: { ...filters, needsStoreMap: null },
-        },
-      }).catch(() => {});
+      if (
+        !cached ||
+        (hasLegacy && !cached.hasLegacy) ||
+        (hasCustom && !cached.hasCustom)
+      ) {
+        triggerPageFetch(hasLegacy, hasCustom);
+      }
     })
     .catch(() => {});
 }
