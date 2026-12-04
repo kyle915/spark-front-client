@@ -1,4 +1,5 @@
 import {
+  lazy,
   startTransition,
   Suspense,
   useCallback,
@@ -33,6 +34,7 @@ import { useAlertStore } from "@/store/alertStore";
 import { prefersReducedMotion } from "@/shared/map/mapFit";
 import { COVERAGE_MARK } from "@/shared/map/markerIcons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
 import { matchesTerritory } from "@/shared/usStates";
@@ -95,6 +97,11 @@ import { useAccountList } from "./useAccountList";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import WaveScheduleSheet from "./WaveScheduleSheet";
 import type { WaveTargetStore } from "./waveSchedule";
+import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
+
+const BuyerProofPackSheet = lazy(
+  () => import("@/components/pages/reports/BuyerProofPackSheet"),
+);
 import {
   fetchNearbyProspects,
   multiStopDirectionsUrl,
@@ -1124,6 +1131,28 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return multiStopDirectionsUrl(pts);
   }, [activeRoute, stores]);
 
+  const [buyerPackOpen, setBuyerPackOpen] = useState(false);
+  const { tenantMeta, tenantSlug } = useAuthStore();
+  const mapBrandName =
+    askAiSubjectFromTenant({
+      name: null,
+      requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
+    }) || "Brand";
+  const selectedRetailerLabel = useMemo(
+    () =>
+      retailerFilter !== "all"
+        ? (retailers.find((r) => r.key === retailerFilter)?.name ?? "")
+        : "",
+    [retailerFilter, retailers],
+  );
+  const selectedMarketLabel = useMemo(() => {
+    if (marketFilter !== "all") {
+      return markets.find((m) => m.key === marketFilter)?.name ?? "";
+    }
+    if (stateFilter !== "all") return stateFilter;
+    return "";
+  }, [marketFilter, markets, stateFilter]);
+
   return (
     <div
       className={`space-y-5 w-full max-w-[1600px] spark-fade-in spark-scale ${
@@ -1133,6 +1162,17 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       <SparkPageHeader
         title="Account map"
         support="One pin per store. Coverage counts filed recaps only: sampled is one visit, repeat is two or more."
+        action={
+          <SparkPrimaryButton
+            onClick={() => setBuyerPackOpen(true)}
+            disabled={!tenantId}
+            title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
+          >
+            {selectedRetailerLabel
+              ? `Generate buyer readout · ${selectedRetailerLabel}`
+              : "Generate buyer readout"}
+          </SparkPrimaryButton>
+        }
       />
 
       {territoryScope.active ? (
@@ -1885,6 +1925,21 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         onWaveCreated={handleWaveCreated}
         initialSchedule={waveInitialSchedule}
       />
+
+      {buyerPackOpen ? (
+        <Suspense fallback={null}>
+          <BuyerProofPackSheet
+            open={buyerPackOpen}
+            onOpenChange={setBuyerPackOpen}
+            tenantId={tenantId ? String(tenantId) : null}
+            brandName={mapBrandName}
+            initialRetailer={selectedRetailerLabel}
+            initialMarket={selectedMarketLabel}
+            knownRetailers={retailers.map((r) => r.name)}
+            knownMarkets={states}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

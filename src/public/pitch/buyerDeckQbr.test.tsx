@@ -13,6 +13,7 @@ import {
 import PitchFootprintMap from "./PitchFootprintMap";
 import { buildFootprintSvgMarkup } from "./pitchFootprintGeometry";
 import { buildBuyerDeckPptxZip } from "./buyerDeckPptx";
+import { buyerProofReadoutUrl } from "@/utils/publicHosts";
 
 const SAMPLE_PAYLOAD: PitchPayload = {
   ok: true,
@@ -272,5 +273,56 @@ describe("Retail Buyer QBR / Line-Review Deck Generator", () => {
     expect(publicPitch).toContain("PitchFootprintMap");
     expect(publicPitch).toContain("RecapKpiStrip");
     expect(publicPitch).toContain("Save PDF");
+    expect(publicPitch).toContain("Retail Buyer Proof Readout");
+    expect(publicPitch).toContain("Winning SKUs");
+
+    const reportsSrc = readFileSync(
+      resolve(__dirname, "../../components/pages/reports/SparkReports.tsx"),
+      "utf8",
+    );
+    const mapSrc = readFileSync(
+      resolve(__dirname, "../../components/pages/map/SparkAccountMap.tsx"),
+      "utf8",
+    );
+    expect(reportsSrc).toContain("BuyerProofPackSheet");
+    expect(reportsSrc).toContain("Generate buyer readout");
+    expect(mapSrc).toContain("BuyerProofPackSheet");
+    expect(mapSrc).toContain("Generate buyer readout");
+  });
+
+  it("includes Winning SKUs slide in outline + .pptx and builds readout/print URLs", async () => {
+    expect(buyerProofReadoutUrl("pd_tok123")).toContain(
+      "/pitch/pd_tok123?view=readout",
+    );
+    expect(buyerProofReadoutUrl("pd_tok123", { print: true })).toContain(
+      "/pitch/pd_tok123?view=readout&print=1",
+    );
+
+    const payloadWithSkus: PitchPayload = {
+      ...SAMPLE_PAYLOAD,
+      winningSkus: [
+        {
+          skuName: "Severed Lime",
+          category: "Sparkling Water",
+          demosCount: 12,
+          samplesCount: 960,
+          unitsSold: 288,
+          unitsPerDemo: 24,
+          conversionPct: 30,
+          sharePct: 68.6,
+        },
+      ],
+    };
+    const plan = buildPitchSlidePlan(payloadWithSkus);
+    expect(plan.map((s) => s.id)).toContain("skus");
+
+    const { zip, slideCount } = await buildBuyerDeckPptxZip(payloadWithSkus, {
+      fetchPhotos: false,
+    });
+    expect(slideCount).toBe(9);
+    const skusSlideIdx = plan.findIndex((s) => s.id === "skus") + 1;
+    const skuXml = await zip.file(`ppt/slides/slide${skusSlideIdx}.xml`)!.async("string");
+    expect(skuXml).toContain("WinningSkusTable");
+    expect(skuXml).toContain("Severed Lime");
   });
 });

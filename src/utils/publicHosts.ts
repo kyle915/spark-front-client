@@ -134,6 +134,15 @@ export function pitchPublicUrl(token: string): string {
   return withPath(recapShareOrigin(), `/pitch/${encodeURIComponent(token)}`);
 }
 
+/** Public 1-page Retail Buyer Proof Readout — /pitch/:token?view=readout on client. */
+export function buyerProofReadoutUrl(
+  token: string,
+  opts?: { print?: boolean },
+): string {
+  const base = pitchPublicUrl(token);
+  return opts?.print ? `${base}?view=readout&print=1` : `${base}?view=readout`;
+}
+
 /** Staff request deep link for mention emails — always admin. in prod. */
 export function adminRequestUrl(requestUuid: string): string {
   return withPath(adminOrigin(), `/request/view/${encodeURIComponent(requestUuid)}`);

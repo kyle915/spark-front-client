@@ -28,11 +28,12 @@ import MonthHighlight from "@/components/explain/MonthHighlight";
 import ProgramBriefCard from "./ProgramBriefCard";
 import ReportEvidenceStrip from "./ReportEvidenceStrip";
 import { monthOfDate } from "@/lib/storeProfile";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import { useAuthStore } from "@/store/authStore";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
-import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
@@ -83,6 +84,7 @@ import {
   type ReportChartMetric,
 } from "./programReportHelpers";
 
+const BuyerProofPackSheet = lazy(() => import("./BuyerProofPackSheet"));
 const everyValue = valueLabels("all");
 
 const ChartEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -721,6 +723,7 @@ export default function SparkReports() {
   );
   const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [buyerPackOpen, setBuyerPackOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState<"csv" | "brief" | null>(null);
 
   const range = useMemo(
@@ -940,6 +943,13 @@ export default function SparkReports() {
                   >
                     Share &amp; schedule
                   </SparkGhostButton>
+                  <SparkPrimaryButton
+                    onClick={() => setBuyerPackOpen(true)}
+                    disabled={!tenantId}
+                    title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
+                  >
+                    Generate buyer readout
+                  </SparkPrimaryButton>
                 </>
               }
             />
@@ -1344,6 +1354,19 @@ export default function SparkReports() {
             </div>
           </div>
         </SparkSheet>
+
+        {buyerPackOpen ? (
+          <Suspense fallback={null}>
+            <BuyerProofPackSheet
+              open={buyerPackOpen}
+              onOpenChange={setBuyerPackOpen}
+              tenantId={tenantId ? String(tenantId) : null}
+              brandName={brandTitle}
+              initialStartDate={startYmd}
+              initialEndDate={endYmd}
+            />
+          </Suspense>
+        ) : null}
       </ReportsRangeContext.Provider>
     </Layout>
   );

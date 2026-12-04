@@ -1269,6 +1269,42 @@ async function buildSlideXml(
         alignRightCols: new Set([2, 3, 4, 5]),
       }),
     );
+  } else if (descriptor.id === "skus") {
+    const skus = (data.winningSkus || []).slice(0, 8);
+    const headers = [
+      "SKU",
+      "Category",
+      "Demos",
+      "Sampled",
+      "Units Sold",
+      "Units / Demo",
+      "Conversion",
+      "Sales Share",
+    ];
+    const rows = skus.map((sku) => [
+      clip(sku.skuName || "SKU", 30),
+      clip(sku.category || "—", 20),
+      fmtPitchNum(sku.demosCount),
+      fmtPitchNum(sku.samplesCount),
+      fmtPitchNum(sku.unitsSold),
+      sku.unitsPerDemo != null ? `${sku.unitsPerDemo}` : "—",
+      fmtPitchPct(sku.conversionPct),
+      fmtPitchPct(sku.sharePct),
+    ]);
+    parts.push(
+      tableShape({
+        id: nextId(),
+        name: "WinningSkusTable",
+        x: 0.65,
+        y: 1.65,
+        w: 12.03,
+        h: 5.0,
+        colWidths: [2.95, 1.75, 0.95, 1.25, 1.35, 1.35, 1.25, 1.18],
+        headers,
+        rows,
+        alignRightCols: new Set([2, 3, 4, 5, 6, 7]),
+      }),
+    );
   } else if (descriptor.id === "voice") {
     const voice = data.shopperVoice!;
     const quotes = (

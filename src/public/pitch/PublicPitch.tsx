@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useSearchParams } from "react-router";
 import {
   ChevronLeft,
   ChevronRight,
   Download,
   FileDown,
+  FileText,
   LayoutGrid,
   Presentation,
 } from "lucide-react";
@@ -48,13 +49,23 @@ function sectionLabel(section: string): string {
  */
 const PublicPitch: React.FC = () => {
   const { token } = useParams<{ token: string }>();
+  const [searchParams] = useSearchParams();
+  const initialViewParam = searchParams.get("view");
+  const autoPrint = searchParams.get("print") === "1";
+  const autoPrintedRef = useRef(false);
   const [data, setData] = useState<PitchPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [passcode, setPasscode] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<"deck" | "scroll">("deck");
+  const [viewMode, setViewMode] = useState<"readout" | "deck" | "scroll">(() =>
+    initialViewParam === "readout"
+      ? "readout"
+      : initialViewParam === "scroll"
+        ? "scroll"
+        : "deck",
+  );
   const [activeSlide, setActiveSlide] = useState(0);
   const [exportingPptx, setExportingPptx] = useState(false);
   const [pptxNotice, setPptxNotice] = useState<string | null>(null);
@@ -145,6 +156,17 @@ const PublicPitch: React.FC = () => {
     () => (data && !data.locked ? buildPitchSlidePlan(data) : []),
     [data],
   );
+
+  useEffect(() => {
+    if (!autoPrint || autoPrintedRef.current || loading || !data || data.locked) {
+      return;
+    }
+    autoPrintedRef.current = true;
+    const t = window.setTimeout(() => {
+      window.print();
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [autoPrint, loading, data]);
 
   useEffect(() => {
     if (viewMode !== "deck" || slides.length <= 1 || lightboxIndex !== null) {
@@ -322,24 +344,56 @@ const PublicPitch: React.FC = () => {
     };
   });
 
+  const winningSkus = data.winningSkus || [];
+  const totalVisitsNum = Number(kpis.totalVisits || 0);
+  const totalSamplesNum = Number(kpis.totalSamplesDistributed || 0);
+  const repUnitsNum = Number(kpis.repObservedUnits || 0);
+  const unitsPerDemoVal =
+    kpis.unitsPerDemo != null
+      ? Number(kpis.unitsPerDemo)
+      : totalVisitsNum > 0
+        ? Math.round((repUnitsNum / totalVisitsNum) * 10) / 10
+        : null;
+  const conversionPctVal =
+    kpis.conversionPct != null
+      ? Number(kpis.conversionPct)
+      : totalSamplesNum > 0 && repUnitsNum > 0 && repUnitsNum <= totalSamplesNum
+        ? Math.round((repUnitsNum / totalSamplesNum) * 1000) / 10
+        : null;
+
   const kpiItems: RecapKpiItem[] = [
-    { label: "Visits", value: fmtPitchNum(kpis.totalVisits) },
-    { label: "Stores activated", value: fmtPitchNum(kpis.storesActivated) },
+    { label: "Verified doors", value: fmtPitchNum(kpis.storesActivated) },
+    { label: "Demos completed", value: fmtPitchNum(kpis.totalVisits) },
     {
-      label: "Samples handed out",
-      value: fmtPitchNum(kpis.totalSamplesDistributed),
-    },
-    {
-      label: "Rep-observed units",
-      value: fmtPitchNum(kpis.repObservedUnits),
+      label: "Units / demo",
+      value: unitsPerDemoVal != null ? `${unitsPerDemoVal}` : "—",
       glow: true,
     },
     {
-      label: "Adjusted register units",
-      value: fmtPitchNum(kpis.adjustedRegisterUnits),
+      label: "Conversion",
+      value: conversionPctVal != null ? fmtPitchPct(conversionPctVal) : "—",
     },
-    { label: "Sampling lift", value: fmtPitchPct(kpis.samplingLiftPct, true) },
+    {
+      label: "Shoppers sampled",
+      value: fmtPitchNum(kpis.totalSamplesDistributed),
+    },
+    {
+      label: "Units sold",
+      value: fmtPitchNum(kpis.repObservedUnits),
+    },
   ];
+  if (kpis.adjustedRegisterUnits != null) {
+    kpiItems.push({
+      label: "Register POS units",
+      value: fmtPitchNum(kpis.adjustedRegisterUnits),
+    });
+  }
+  if (kpis.samplingLiftPct != null) {
+    kpiItems.push({
+      label: "POS lift",
+      value: fmtPitchPct(kpis.samplingLiftPct, true),
+    });
+  }
 
   if (data.includeCosts) {
     kpiItems.push(
@@ -1049,6 +1103,67 @@ const PublicPitch: React.FC = () => {
                 </div>
               ) : null}
 
+              {slide.id === "skus" && winningSkus.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm border-collapse">
+                    <thead>
+                      <tr
+                        className="text-left text-xs uppercase tracking-wider"
+                        style={{
+                          color: muted,
+                          borderBottom: `1px solid ${border}`,
+                        }}
+                      >
+                        <th className="py-2 pr-3 font-semibold">SKU</th>
+                        <th className="py-2 px-3 font-semibold text-right">Demos</th>
+                        <th className="py-2 px-3 font-semibold text-right">Sampled</th>
+                        <th className="py-2 px-3 font-semibold text-right">Units sold</th>
+                        <th className="py-2 px-3 font-semibold text-right">Units / demo</th>
+                        <th className="py-2 px-3 font-semibold text-right">Conversion</th>
+                        <th className="py-2 pl-3 font-semibold text-right">Share</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {winningSkus.map((sku, sIdx) => (
+                        <tr
+                          key={`${sku.skuName}-${sIdx}`}
+                          style={{ borderBottom: `1px solid ${border}` }}
+                        >
+                          <td className="py-2.5 pr-3">
+                            <p className="font-semibold" style={{ color: ink }}>
+                              {sku.skuName}
+                            </p>
+                            {sku.category ? (
+                              <p className="text-xs" style={{ color: muted }}>
+                                {sku.category}
+                              </p>
+                            ) : null}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                            {fmtPitchNum(sku.demosCount)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                            {fmtPitchNum(sku.samplesCount)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
+                            {fmtPitchNum(sku.unitsSold)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: okInk }}>
+                            {sku.unitsPerDemo != null ? sku.unitsPerDemo : "—"}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                            {fmtPitchPct(sku.conversionPct)}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right tab-num" style={{ color: muted }}>
+                            {fmtPitchPct(sku.sharePct)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+
               {slide.id === "voice" && data.shopperVoice ? (
                 <div className="space-y-4">
                   {data.shopperVoice.themes.length > 0 ? (
@@ -1189,7 +1304,7 @@ const PublicPitch: React.FC = () => {
     <RecapDocument
       page
       brandName={brandDisplayName}
-      status="Buyer QBR Deck"
+      status={viewMode === "readout" ? "Buyer Proof Pack" : "Buyer QBR Deck"}
       actions={
         <div className="no-print print:hidden flex flex-wrap items-center gap-2">
           <div
@@ -1198,6 +1313,18 @@ const PublicPitch: React.FC = () => {
             role="group"
             aria-label="Deck view mode"
           >
+            <button
+              type="button"
+              onClick={() => setViewMode("readout")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer"
+              style={{
+                background: viewMode === "readout" ? "#ffffff" : "transparent",
+                color: viewMode === "readout" ? ink : muted,
+              }}
+            >
+              <FileText size={13} strokeWidth={1.8} />
+              Readout
+            </button>
             <button
               type="button"
               onClick={() => setViewMode("deck")}
@@ -1268,68 +1395,428 @@ const PublicPitch: React.FC = () => {
           </div>
         ) : null}
 
-        {viewMode === "deck" && slides.length > 1 ? (
-          <nav
-            aria-label="Slide navigation"
-            className="no-print print:hidden flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
-            style={{ background: "#ffffff", border: `1px solid ${border}` }}
+        {viewMode === "readout" ? (
+          <article
+            aria-label="Retail Buyer Proof Readout"
+            className="rounded-xl overflow-hidden print:shadow-none"
+            style={{
+              background: "#ffffff",
+              border: `1px solid ${border}`,
+              boxShadow: "0 1px 3px rgba(20,22,15,0.04)",
+            }}
           >
-            <div className="flex flex-wrap items-center gap-1">
-              {slides.map((s, idx) => {
-                const active = idx === clampedSlide;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-current={active ? "step" : undefined}
-                    onClick={() => setActiveSlide(idx)}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer"
-                    style={{
-                      background: active ? ink : "transparent",
-                      color: active ? "#ffffff" : muted,
-                    }}
+            <div className="h-1.5 w-full" style={{ background: accentHex }} />
+            <div className="p-6 sm:p-8 space-y-7">
+              {/* Executive Masthead */}
+              <header
+                className="pb-5 space-y-2"
+                style={{ borderBottom: `1px solid ${border}` }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p
+                    className="text-xs font-semibold uppercase tracking-wider"
+                    style={{ color: muted }}
                   >
-                    {idx + 1}. {s.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="inline-flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                aria-label="Previous slide"
-                disabled={clampedSlide <= 0}
-                onClick={() => setActiveSlide((i) => Math.max(0, i - 1))}
-                className="p-1.5 rounded-md disabled:opacity-35 cursor-pointer"
-                style={{ border: `1px solid ${border}`, color: ink }}
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <span
-                className="mono text-[11px] px-1.5 tab-num"
-                style={{ color: muted }}
-              >
-                {clampedSlide + 1} / {slides.length}
-              </span>
-              <button
-                type="button"
-                aria-label="Next slide"
-                disabled={clampedSlide >= slides.length - 1}
-                onClick={() =>
-                  setActiveSlide((i) => Math.min(slides.length - 1, i + 1))
-                }
-                className="p-1.5 rounded-md disabled:opacity-35 cursor-pointer"
-                style={{ border: `1px solid ${border}`, color: ink }}
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </nav>
-        ) : null}
+                    {[
+                      brandDisplayName || "Brand",
+                      data.retailerFilter
+                        ? `${data.retailerFilter} Buyer Readout`
+                        : "Retail Buyer Proof Pack",
+                      data.buyerName ? `Prepared for ${data.buyerName}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  {periodLabel ? (
+                    <span
+                      className="text-xs font-medium px-2.5 py-1 rounded-md tab-num"
+                      style={{
+                        background: "#f4f5ef",
+                        color: ink,
+                        border: `1px solid ${border}`,
+                      }}
+                    >
+                      {periodLabel}
+                      {data.marketFilter ? ` · ${data.marketFilter}` : ""}
+                    </span>
+                  ) : null}
+                </div>
+                <h1
+                  className="display text-2xl sm:text-4xl font-bold"
+                  style={{ color: ink, letterSpacing: "-0.03em", lineHeight: 1.08 }}
+                >
+                  {data.title || "Retail Buyer Proof Pack"}
+                </h1>
+                {data.subtitle ? (
+                  <p className="text-sm sm:text-base" style={{ color: muted }}>
+                    {data.subtitle}
+                  </p>
+                ) : null}
+                {sellStory ? (
+                  <p
+                    className="text-sm sm:text-[15px] leading-relaxed pt-1"
+                    style={{ color: ink }}
+                  >
+                    {sellStory}
+                  </p>
+                ) : null}
+              </header>
 
-        <div className="space-y-6">
-          {slides.map((slide, idx) => renderSlideCard(slide, idx))}
-        </div>
+              {/* Verified Velocity & Conversion Strip */}
+              <section aria-label="Verified velocity metrics">
+                <RecapKpiStrip items={kpiItems} />
+              </section>
+
+              {/* Winning SKUs from SKU Scorecard */}
+              {winningSkus.length > 0 ? (
+                <section
+                  aria-label="Winning SKUs"
+                  className="space-y-3 break-inside-avoid"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2
+                      className="display text-lg font-semibold"
+                      style={{ color: ink, letterSpacing: "-0.02em" }}
+                    >
+                      Winning SKUs
+                    </h2>
+                    <span className="text-xs tab-num" style={{ color: muted }}>
+                      Verified in-store velocity &amp; sample-to-purchase conversion
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto rounded-lg" style={{ border: `1px solid ${border}` }}>
+                    <table className="w-full text-sm border-collapse">
+                      <thead>
+                        <tr
+                          className="text-left text-[11px] uppercase tracking-wider"
+                          style={{
+                            background: "#f8f8f4",
+                            color: muted,
+                            borderBottom: `1px solid ${border}`,
+                          }}
+                        >
+                          <th className="py-2.5 px-3 font-semibold">Product / SKU</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">Demos</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">Sampled</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">Units sold</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">Units / demo</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">Conversion</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">Share</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {winningSkus.slice(0, 6).map((sku, idx) => (
+                          <tr
+                            key={`${sku.skuName}-${idx}`}
+                            style={{ borderBottom: `1px solid ${border}` }}
+                          >
+                            <td className="py-2.5 px-3">
+                              <p className="font-semibold" style={{ color: ink }}>
+                                {sku.skuName}
+                              </p>
+                              {sku.category ? (
+                                <p className="text-xs" style={{ color: muted }}>
+                                  {sku.category}
+                                </p>
+                              ) : null}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                              {fmtPitchNum(sku.demosCount)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                              {fmtPitchNum(sku.samplesCount)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
+                              {fmtPitchNum(sku.unitsSold)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: okInk }}>
+                              {sku.unitsPerDemo != null ? sku.unitsPerDemo : "—"}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                              {fmtPitchPct(sku.conversionPct)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num" style={{ color: muted }}>
+                              {fmtPitchPct(sku.sharePct)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              ) : null}
+
+              {/* Two-column Buyer Proof: Top Doors + Verbatim Shopper Quotes */}
+              {((data.topStoreWins && data.topStoreWins.length > 0) ||
+                (data.shopperVoice?.available &&
+                  ((data.shopperVoice.quotes && data.shopperVoice.quotes.length > 0) ||
+                    (data.shopperVoice.themes && data.shopperVoice.themes.length > 0)))) ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                  {data.topStoreWins && data.topStoreWins.length > 0 ? (
+                    <section className="space-y-3 break-inside-avoid">
+                      <h2
+                        className="display text-lg font-semibold"
+                        style={{ color: ink, letterSpacing: "-0.02em" }}
+                      >
+                        Top performing doors
+                      </h2>
+                      <div className="space-y-2">
+                        {data.topStoreWins.slice(0, 5).map((row, idx) => (
+                          <div
+                            key={`${row.storeLabel}-${idx}`}
+                            className="rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3"
+                            style={{
+                              background: "#fafaf6",
+                              border: `1px solid ${border}`,
+                            }}
+                          >
+                            <div className="min-w-0">
+                              <p
+                                className="text-sm font-semibold truncate"
+                                style={{ color: ink }}
+                              >
+                                {row.storeLabel || "Store"}
+                              </p>
+                              <p className="text-xs truncate" style={{ color: muted }}>
+                                {[
+                                  row.market,
+                                  `${fmtPitchNum(row.visits)} ${
+                                    Number(row.visits) === 1 ? "demo" : "demos"
+                                  }`,
+                                  `${fmtPitchNum(row.samplesDistributed)} sampled`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0 tab-num">
+                              <p className="text-sm font-bold" style={{ color: ink }}>
+                                {fmtPitchNum(
+                                  row.adjustedRegisterUnits ?? row.repObservedUnits,
+                                )}{" "}
+                                units
+                              </p>
+                              {row.highlight ? (
+                                <p className="text-[11px]" style={{ color: okInk }}>
+                                  {row.highlight}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {data.shopperVoice?.available ? (
+                    <section className="space-y-3 break-inside-avoid">
+                      <h2
+                        className="display text-lg font-semibold"
+                        style={{ color: ink, letterSpacing: "-0.02em" }}
+                      >
+                        Real shopper feedback
+                      </h2>
+                      {data.shopperVoice.themes.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {data.shopperVoice.themes.slice(0, 5).map((t, idx) => (
+                            <span
+                              key={`${t.label}-${idx}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium"
+                              style={{
+                                background: t.section === "liked" ? okBg : "#f4f5ef",
+                                color: t.section === "liked" ? okInk : ink,
+                                border: `1px solid ${
+                                  t.section === "liked" ? okBorder : border
+                                }`,
+                              }}
+                            >
+                              <span>{t.label}</span>
+                              {t.recapCount > 0 ? (
+                                <span className="tab-num opacity-75">
+                                  · {t.recapCount}
+                                </span>
+                              ) : null}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="space-y-2.5">
+                        {(data.shopperVoice.quotes.length > 0
+                          ? data.shopperVoice.quotes
+                          : data.shopperVoice.themes
+                              .filter((t) => t.quote)
+                              .map((t) => ({
+                                section: t.section,
+                                label: t.label,
+                                quote: t.quote || "",
+                              }))
+                        )
+                          .slice(0, 4)
+                          .map((q, idx) => (
+                            <blockquote
+                              key={`${q.label}-${idx}`}
+                              className="rounded-lg px-3.5 py-2.5 m-0"
+                              style={{
+                                background: "#fafaf6",
+                                border: `1px solid ${border}`,
+                                borderLeft: `3px solid ${
+                                  q.section === "liked" ? okInk : accentHex
+                                }`,
+                              }}
+                            >
+                              <p
+                                className="text-sm leading-snug"
+                                style={{ color: ink }}
+                              >
+                                “{q.quote}”
+                              </p>
+                              <p
+                                className="text-[11px] mt-1 font-medium"
+                                style={{ color: muted }}
+                              >
+                                {q.label || sectionLabel(q.section)}
+                              </p>
+                            </blockquote>
+                          ))}
+                      </div>
+                    </section>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* Curated Field & Shelf Proof Photos */}
+              {photos.length > 0 ? (
+                <section
+                  aria-label="In-store field and shelf photos"
+                  className="space-y-3"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2
+                      className="display text-lg font-semibold"
+                      style={{ color: ink, letterSpacing: "-0.02em" }}
+                    >
+                      In-store &amp; shelf proof
+                    </h2>
+                    <span className="text-xs tab-num" style={{ color: muted }}>
+                      {photos.length} verified activation{" "}
+                      {photos.length === 1 ? "photo" : "photos"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {photos.slice(0, 6).map((p, idx) => (
+                      <button
+                        key={p.id || p.url}
+                        type="button"
+                        onClick={() => setLightboxIndex(idx)}
+                        className="rounded-lg overflow-hidden text-left transition hover:opacity-95 cursor-pointer break-inside-avoid"
+                        style={{
+                          border: `1px solid ${border}`,
+                          background: "#ffffff",
+                        }}
+                      >
+                        <img
+                          src={p.url}
+                          alt={p.caption || p.store || "In-store activation photo"}
+                          className="w-full aspect-[4/3] object-cover"
+                          loading="lazy"
+                        />
+                        <div className="p-2.5 space-y-0.5">
+                          <p
+                            className="text-xs font-semibold truncate"
+                            style={{ color: ink }}
+                          >
+                            {p.store || p.retailer || "Verified retail door"}
+                          </p>
+                          <p
+                            className="text-[11px] tab-num truncate"
+                            style={{ color: muted }}
+                          >
+                            {[p.market, p.eventDate].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              <footer
+                className="pt-4 flex flex-wrap items-center justify-between gap-2 text-xs"
+                style={{ borderTop: `1px solid ${border}`, color: muted }}
+              >
+                <span>
+                  Verified field activation data compiled from approved recaps on Spark by Ignite Productions.
+                </span>
+                {periodLabel ? <span className="tab-num">{periodLabel}</span> : null}
+              </footer>
+            </div>
+          </article>
+        ) : (
+          <>
+            {viewMode === "deck" && slides.length > 1 ? (
+              <nav
+                aria-label="Slide navigation"
+                className="no-print print:hidden flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
+                style={{ background: "#ffffff", border: `1px solid ${border}` }}
+              >
+                <div className="flex flex-wrap items-center gap-1">
+                  {slides.map((s, idx) => {
+                    const active = idx === clampedSlide;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        aria-current={active ? "step" : undefined}
+                        onClick={() => setActiveSlide(idx)}
+                        className="px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer"
+                        style={{
+                          background: active ? ink : "transparent",
+                          color: active ? "#ffffff" : muted,
+                        }}
+                      >
+                        {idx + 1}. {s.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="inline-flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Previous slide"
+                    disabled={clampedSlide <= 0}
+                    onClick={() => setActiveSlide((i) => Math.max(0, i - 1))}
+                    className="p-1.5 rounded-md disabled:opacity-35 cursor-pointer"
+                    style={{ border: `1px solid ${border}`, color: ink }}
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <span
+                    className="mono text-[11px] px-1.5 tab-num"
+                    style={{ color: muted }}
+                  >
+                    {clampedSlide + 1} / {slides.length}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Next slide"
+                    disabled={clampedSlide >= slides.length - 1}
+                    onClick={() =>
+                      setActiveSlide((i) => Math.min(slides.length - 1, i + 1))
+                    }
+                    className="p-1.5 rounded-md disabled:opacity-35 cursor-pointer"
+                    style={{ border: `1px solid ${border}`, color: ink }}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </nav>
+            ) : null}
+
+            <div className="space-y-6">
+              {slides.map((slide, idx) => renderSlideCard(slide, idx))}
+            </div>
+          </>
+        )}
 
         {lightboxIndex !== null && lightbox[lightboxIndex] && (
           <PhotoLightbox

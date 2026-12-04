@@ -1,0 +1,839 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  FileDown,
+  Link2,
+  Trash2,
+} from "lucide-react";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import SparkSheet from "@/shared/SparkSheet";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
+import { useAlertStore } from "@/store/alertStore";
+import { buyerProofReadoutUrl } from "@/utils/publicHosts";
+import { inputColorScheme } from "@/theme/inputColorScheme";
+
+const BUYER_PACK_BOOTSTRAP_QUERY = `
+  query BuyerProofPackBootstrap($tenantId: ID) {
+    photoWall(
+      startDate: null
+      endDate: null
+      retailer: null
+      market: null
+      sku: null
+      category: null
+      search: null
+      pinnedOnly: false
+      first: 1
+      offset: 0
+    ) {
+      retailers
+      markets
+    }
+    tenantConsumerBreakdown(tenantId: $tenantId) {
+      byStore {
+        label
+      }
+      byState {
+        label
+      }
+    }
+    buyerPitchDecks {
+      uuid
+      token
+      title
+      buyerName
+      periodStart
+      periodEnd
+      retailerFilter
+      marketFilter
+      hasPasscode
+      revokedAt
+      photoCount
+      viewCount
+      createdAt
+    }
+  }
+`;
+
+const CREATE_BUYER_PACK_MUTATION = `
+  mutation CreateBuyerProofPack(
+    $title: String!
+    $subtitle: String
+    $buyerName: String
+    $introNote: String
+    $periodStart: String
+    $periodEnd: String
+    $retailerFilter: String
+    $marketFilter: String
+    $includeCosts: Boolean!
+    $passcode: String
+    $expiresInDays: Int
+  ) {
+    createBuyerPitchDeck(
+      title: $title
+      subtitle: $subtitle
+      buyerName: $buyerName
+      introNote: $introNote
+      periodStart: $periodStart
+      periodEnd: $periodEnd
+      retailerFilter: $retailerFilter
+      marketFilter: $marketFilter
+      includeCosts: $includeCosts
+      passcode: $passcode
+      expiresInDays: $expiresInDays
+    ) {
+      ok
+      error
+      deck {
+        uuid
+        token
+        title
+        buyerName
+        periodStart
+        periodEnd
+        retailerFilter
+        marketFilter
+        hasPasscode
+        revokedAt
+        photoCount
+        viewCount
+        createdAt
+      }
+    }
+  }
+`;
+
+const REVOKE_BUYER_PACK_MUTATION = `
+  mutation RevokeBuyerProofPack($deckUuid: String!) {
+    revokeBuyerPitchDeck(deckUuid: $deckUuid) {
+      ok
+      error
+    }
+  }
+`;
+
+interface BuyerDeckSummaryItem {
+  uuid: string;
+  token: string;
+  title: string;
+  buyerName?: string | null;
+  periodStart: string;
+  periodEnd: string;
+  retailerFilter?: string | null;
+  marketFilter?: string | null;
+  hasPasscode?: boolean;
+  revokedAt?: string | null;
+  photoCount?: number;
+  viewCount?: number;
+  createdAt?: string;
+}
+
+type BootstrapResponse = {
+  photoWall?: {
+    retailers?: string[] | null;
+    markets?: string[] | null;
+  } | null;
+  tenantConsumerBreakdown?: {
+    byStore?: Array<{ label?: string | null } | null> | null;
+    byState?: Array<{ label?: string | null } | null> | null;
+  } | null;
+  buyerPitchDecks?: BuyerDeckSummaryItem[] | null;
+};
+
+type CreateResponse = {
+  createBuyerPitchDeck?: {
+    ok?: boolean | null;
+    error?: string | null;
+    deck?: BuyerDeckSummaryItem | null;
+  } | null;
+};
+
+type RevokeResponse = {
+  revokeBuyerPitchDeck?: {
+    ok?: boolean | null;
+    error?: string | null;
+  } | null;
+};
+
+function stripStoreNum(raw: string): string {
+  return raw
+    .replace(/\s*(?:#|store\s*#?|unit\s*#?)\s*[a-z0-9-]+\s*$/i, "")
+    .trim();
+}
+
+function isoDateDaysAgo(days: number): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function defaultTitleFor(retailer: string, brand: string): string {
+  const cleanRetailer = retailer.trim();
+  const cleanBrand = brand.trim() || "Brand";
+  return cleanRetailer
+    ? `${cleanBrand} × ${cleanRetailer} · Buyer Proof Pack`
+    : `${cleanBrand} · Retail Buyer Proof Pack`;
+}
+
+const DEFAULT_SUBTITLE =
+  "Verified doors sampled, units per demo, conversion %, winning SKUs, shopper feedback & in-store photos";
+
+export interface BuyerProofPackSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tenantId: string | null;
+  brandName?: string;
+  initialStartDate?: string;
+  initialEndDate?: string;
+  initialRetailer?: string;
+  initialMarket?: string;
+  knownRetailers?: readonly string[];
+  knownMarkets?: readonly string[];
+}
+
+export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
+  open,
+  onOpenChange,
+  tenantId,
+  brandName = "Brand",
+  initialStartDate,
+  initialEndDate,
+  initialRetailer = "",
+  initialMarket = "",
+  knownRetailers = [],
+  knownMarkets = [],
+}) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+
+  const [retailer, setRetailer] = useState(initialRetailer);
+  const [customRetailer, setCustomRetailer] = useState("");
+  const [market, setMarket] = useState(initialMarket);
+  const [startDate, setStartDate] = useState(
+    () => initialStartDate || isoDateDaysAgo(90),
+  );
+  const [endDate, setEndDate] = useState(
+    () => initialEndDate || isoDateDaysAgo(0),
+  );
+  const [buyerName, setBuyerName] = useState("");
+  const [introNote, setIntroNote] = useState("");
+  const [passcode, setPasscode] = useState("");
+  const [titleTouched, setTitleTouched] = useState(false);
+  const [title, setTitle] = useState(() =>
+    defaultTitleFor(initialRetailer, brandName),
+  );
+
+  const [serverRetailers, setServerRetailers] = useState<string[]>([]);
+  const [serverMarkets, setServerMarkets] = useState<string[]>([]);
+  const [decks, setDecks] = useState<BuyerDeckSummaryItem[]>([]);
+  const [loadingBootstrap, setLoadingBootstrap] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [revokingUuid, setRevokingUuid] = useState<string | null>(null);
+  const [createdDeck, setCreatedDeck] = useState<BuyerDeckSummaryItem | null>(
+    null,
+  );
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
+
+  // Sync context defaults whenever the drawer opens from Reports or Account Map.
+  useEffect(() => {
+    if (!open) return;
+    const cleanInitRet =
+      initialRetailer && initialRetailer !== "all" ? initialRetailer.trim() : "";
+    const cleanInitMkt =
+      initialMarket && initialMarket !== "all" ? initialMarket.trim() : "";
+    setRetailer(cleanInitRet);
+    setCustomRetailer("");
+    setMarket(cleanInitMkt);
+    if (initialStartDate) setStartDate(initialStartDate);
+    if (initialEndDate) setEndDate(initialEndDate);
+    setTitleTouched(false);
+    setTitle(defaultTitleFor(cleanInitRet, brandName));
+    setCreatedDeck(null);
+  }, [
+    open,
+    initialRetailer,
+    initialMarket,
+    initialStartDate,
+    initialEndDate,
+    brandName,
+  ]);
+
+  const effectiveRetailer =
+    retailer === "__custom__" ? customRetailer.trim() : retailer.trim();
+
+  useEffect(() => {
+    if (!titleTouched) {
+      setTitle(defaultTitleFor(effectiveRetailer, brandName));
+    }
+  }, [effectiveRetailer, brandName, titleTouched]);
+
+  const loadBootstrap = useCallback(async () => {
+    if (!open || !tenantId) return;
+    setLoadingBootstrap(true);
+    try {
+      const res = await executeAuthenticatedGraphQL<BootstrapResponse>(
+        BUYER_PACK_BOOTSTRAP_QUERY,
+        { tenantId },
+      );
+      const wallRetailers = res.data?.photoWall?.retailers ?? [];
+      const bdStores = (res.data?.tenantConsumerBreakdown?.byStore ?? [])
+        .map((r) => stripStoreNum(String(r?.label ?? "")))
+        .filter((s) => Boolean(s) && s.toLowerCase() !== "other");
+      const mergedRet = new Map<string, string>();
+      for (const candidate of [...wallRetailers, ...bdStores]) {
+        const clean = candidate.trim();
+        if (!clean || clean === "—") continue;
+        const key = clean.toLowerCase();
+        if (!mergedRet.has(key)) mergedRet.set(key, clean);
+      }
+      setServerRetailers(
+        Array.from(mergedRet.values()).sort((a, b) => a.localeCompare(b)),
+      );
+
+      const wallMarkets = res.data?.photoWall?.markets ?? [];
+      const bdStates = (res.data?.tenantConsumerBreakdown?.byState ?? [])
+        .map((r) => String(r?.label ?? "").trim())
+        .filter((s) => Boolean(s) && s.toLowerCase() !== "other");
+      const mergedMkt = new Map<string, string>();
+      for (const candidate of [...bdStates, ...wallMarkets]) {
+        const clean = candidate.trim();
+        if (!clean || clean === "—") continue;
+        const key = clean.toLowerCase();
+        if (!mergedMkt.has(key)) mergedMkt.set(key, clean);
+      }
+      setServerMarkets(
+        Array.from(mergedMkt.values()).sort((a, b) => a.localeCompare(b)),
+      );
+
+      setDecks(
+        (res.data?.buyerPitchDecks ?? []).filter((d) => !d.revokedAt),
+      );
+    } catch {
+      /* keep local options usable */
+    } finally {
+      setLoadingBootstrap(false);
+    }
+  }, [open, tenantId]);
+
+  useEffect(() => {
+    void loadBootstrap();
+  }, [loadBootstrap]);
+
+  const retailerChoices = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of [...knownRetailers, ...serverRetailers]) {
+      const clean = (r ?? "").trim();
+      if (!clean || clean === "all" || clean === "—") continue;
+      const k = clean.toLowerCase();
+      if (!map.has(k)) map.set(k, clean);
+    }
+    if (
+      initialRetailer &&
+      initialRetailer !== "all" &&
+      !map.has(initialRetailer.trim().toLowerCase())
+    ) {
+      map.set(initialRetailer.trim().toLowerCase(), initialRetailer.trim());
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [knownRetailers, serverRetailers, initialRetailer]);
+
+  const marketChoices = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of [...knownMarkets, ...serverMarkets]) {
+      const clean = (m ?? "").trim();
+      if (!clean || clean === "all" || clean === "—") continue;
+      const k = clean.toLowerCase();
+      if (!map.has(k)) map.set(k, clean);
+    }
+    if (
+      initialMarket &&
+      initialMarket !== "all" &&
+      !map.has(initialMarket.trim().toLowerCase())
+    ) {
+      map.set(initialMarket.trim().toLowerCase(), initialMarket.trim());
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [knownMarkets, serverMarkets, initialMarket]);
+
+  const applyQuickWindow = (days: number | "ytd") => {
+    const today = isoDateDaysAgo(0);
+    setEndDate(today);
+    if (days === "ytd") {
+      setStartDate(`${new Date().getFullYear()}-01-01`);
+    } else {
+      setStartDate(isoDateDaysAgo(days));
+    }
+  };
+
+  const handleCopyUrl = async (token: string) => {
+    const url = buyerProofReadoutUrl(token);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedToken(token);
+      window.setTimeout(() => setCopiedToken(null), 2000);
+      showAlert("Buyer readout link copied.", "success");
+    } catch {
+      showAlert("Couldn't copy automatically — use Open readout.", "warning");
+    }
+  };
+
+  const handleGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (creating) return;
+    setCreating(true);
+    try {
+      const res = await executeAuthenticatedGraphQL<CreateResponse>(
+        CREATE_BUYER_PACK_MUTATION,
+        {
+          title:
+            title.trim() || defaultTitleFor(effectiveRetailer, brandName),
+          subtitle: DEFAULT_SUBTITLE,
+          buyerName: buyerName.trim() || null,
+          introNote: introNote.trim() || null,
+          periodStart: startDate || null,
+          periodEnd: endDate || null,
+          retailerFilter: effectiveRetailer || null,
+          marketFilter: market.trim() || null,
+          includeCosts: false,
+          passcode: passcode.trim() || null,
+          expiresInDays: 60,
+        },
+      );
+      const out = res.data?.createBuyerPitchDeck;
+      if (res.errors?.length || !out?.ok || !out.deck) {
+        const msg =
+          out?.error ||
+          res.errors?.[0]?.message ||
+          "Could not generate buyer readout.";
+        showAlert(msg, "error");
+        return;
+      }
+      setCreatedDeck(out.deck);
+      setDecks((prev) => [
+        out.deck!,
+        ...prev.filter((d) => d.uuid !== out.deck!.uuid),
+      ]);
+      const url = buyerProofReadoutUrl(out.deck.token);
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedToken(out.deck.token);
+        window.setTimeout(() => setCopiedToken(null), 2200);
+        showAlert("Buyer Proof Pack ready — link copied to clipboard.", "success");
+      } catch {
+        showAlert("Buyer Proof Pack ready.", "success");
+      }
+    } catch (err) {
+      showAlert(
+        err instanceof Error ? err.message : "Could not generate buyer readout.",
+        "error",
+      );
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleRevoke = async (deckUuid: string) => {
+    if (revokingUuid) return;
+    setRevokingUuid(deckUuid);
+    try {
+      const res = await executeAuthenticatedGraphQL<RevokeResponse>(
+        REVOKE_BUYER_PACK_MUTATION,
+        { deckUuid },
+      );
+      if (!res.data?.revokeBuyerPitchDeck?.ok) {
+        showAlert(
+          res.data?.revokeBuyerPitchDeck?.error || "Could not revoke link.",
+          "error",
+        );
+        return;
+      }
+      setDecks((prev) => prev.filter((d) => d.uuid !== deckUuid));
+      if (createdDeck?.uuid === deckUuid) setCreatedDeck(null);
+      showAlert("Buyer readout link revoked.", "success");
+    } catch {
+      showAlert("Could not revoke link.", "error");
+    } finally {
+      setRevokingUuid(null);
+    }
+  };
+
+  return (
+    <SparkSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      side="right"
+      size="md"
+      eyebrow={`Buyer Proof Pack · ${brandName}`}
+      title="Generate buyer readout"
+    >
+      <div className="space-y-5 spark-scale">
+        <p className="text-xs leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
+          Assemble a co-branded, buyer-safe share link and print-ready PDF for a
+          specific retail chain or market — combining verified doors sampled,{" "}
+          <strong>Units / Demo</strong>, <strong>Conversion %</strong>, winning
+          SKUs from SKU Scorecard, real shopper quotes, and top in-store photos.
+        </p>
+
+        {createdDeck ? (
+          <div
+            className="rounded-[12px] p-4 space-y-3"
+            style={{
+              background: "var(--spark-ok-bg)",
+              border: "1px solid var(--spark-ok-border)",
+            }}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p
+                  className="text-xs font-semibold"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  Buyer Proof Pack ready
+                </p>
+                <p
+                  className="text-sm font-semibold truncate mt-0.5"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {createdDeck.title}
+                </p>
+                <p
+                  className="text-[11px] tab-num mt-0.5"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {[
+                    createdDeck.retailerFilter || "All retailers",
+                    createdDeck.marketFilter || null,
+                    `${createdDeck.periodStart} → ${createdDeck.periodEnd}`,
+                    typeof createdDeck.photoCount === "number"
+                      ? `${createdDeck.photoCount} photos`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <SparkPrimaryButton
+                onClick={() => void handleCopyUrl(createdDeck.token)}
+                className="!py-1.5 !px-3 !text-xs"
+              >
+                {copiedToken === createdDeck.token ? (
+                  <>
+                    <Check size={13} strokeWidth={1.75} />
+                    Copied link
+                  </>
+                ) : (
+                  <>
+                    <Copy size={13} strokeWidth={1.75} />
+                    Copy buyer link
+                  </>
+                )}
+              </SparkPrimaryButton>
+
+              <a
+                href={buyerProofReadoutUrl(createdDeck.token)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs"
+              >
+                Open readout
+                <ExternalLink size={13} strokeWidth={1.75} />
+              </a>
+
+              <a
+                href={buyerProofReadoutUrl(createdDeck.token, { print: true })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs"
+                title="Open print-ready buyer readout and save as PDF"
+              >
+                <FileDown size={13} strokeWidth={1.75} />
+                Save PDF
+              </a>
+            </div>
+          </div>
+        ) : null}
+
+        <form onSubmit={(e) => void handleGenerate(e)} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="label-mini block mb-1.5" htmlFor="bpp-retailer">
+                Retailer chain
+              </label>
+              <select
+                id="bpp-retailer"
+                value={retailer}
+                onChange={(e) => setRetailer(e.target.value)}
+                className="spark-input w-full px-3 py-2 text-sm"
+                style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+              >
+                <option value="">All retailers (program-wide)</option>
+                {retailerChoices.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+                <option value="__custom__">Type custom retailer…</option>
+              </select>
+              {retailer === "__custom__" ? (
+                <input
+                  type="text"
+                  value={customRetailer}
+                  onChange={(e) => setCustomRetailer(e.target.value)}
+                  placeholder="e.g. Total Wine & More"
+                  className="spark-input w-full mt-2 px-3 py-2 text-sm"
+                  style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+                />
+              ) : null}
+            </div>
+
+            <div>
+              <label className="label-mini block mb-1.5" htmlFor="bpp-market">
+                State / market (optional)
+              </label>
+              <input
+                id="bpp-market"
+                list="bpp-market-list"
+                value={market}
+                onChange={(e) => setMarket(e.target.value)}
+                placeholder="All markets (or TX, Austin…)"
+                className="spark-input w-full px-3 py-2 text-sm"
+                style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+              />
+              <datalist id="bpp-market-list">
+                {marketChoices.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="label-mini">Date window</span>
+              <div className="pill-group">
+                {(
+                  [
+                    [30, "30d"],
+                    [90, "90d"],
+                    [180, "6m"],
+                    ["ytd", "YTD"],
+                  ] as const
+                ).map(([val, lbl]) => (
+                  <button
+                    key={String(val)}
+                    type="button"
+                    onClick={() => applyQuickWindow(val)}
+                    className="pill-btn !py-0.5 !px-2 !text-[11px]"
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                type="date"
+                aria-label="Period start"
+                value={startDate}
+                max={endDate || undefined}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="spark-input px-2.5 py-1.5 text-xs tab-num"
+                style={{
+                  borderRadius: "var(--spark-radius-control, 8px)",
+                  colorScheme: inputColorScheme(),
+                }}
+              />
+              <input
+                type="date"
+                aria-label="Period end"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="spark-input px-2.5 py-1.5 text-xs tab-num"
+                style={{
+                  borderRadius: "var(--spark-radius-control, 8px)",
+                  colorScheme: inputColorScheme(),
+                }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="label-mini block mb-1.5" htmlFor="bpp-title">
+              Readout headline
+            </label>
+            <input
+              id="bpp-title"
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitleTouched(true);
+                setTitle(e.target.value);
+              }}
+              className="spark-input w-full px-3 py-2 text-sm"
+              style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="label-mini block mb-1.5" htmlFor="bpp-buyer">
+                Prepared for (optional)
+              </label>
+              <input
+                id="bpp-buyer"
+                type="text"
+                value={buyerName}
+                onChange={(e) => setBuyerName(e.target.value)}
+                placeholder="e.g. Beverage Category Buyer"
+                className="spark-input w-full px-3 py-2 text-sm"
+                style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+              />
+            </div>
+            <div>
+              <label className="label-mini block mb-1.5" htmlFor="bpp-passcode">
+                Passcode (optional)
+              </label>
+              <input
+                id="bpp-passcode"
+                type="text"
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                placeholder="None (4+ chars to lock)"
+                className="spark-input w-full px-3 py-2 text-sm"
+                style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="label-mini block mb-1.5" htmlFor="bpp-note">
+              Executive summary note (optional — auto-drafted if blank)
+            </label>
+            <textarea
+              id="bpp-note"
+              rows={2}
+              value={introNote}
+              onChange={(e) => setIntroNote(e.target.value)}
+              placeholder="Leave blank to auto-summarize verified doors, velocity, and lift…"
+              className="spark-input w-full px-3 py-2 text-sm"
+              style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <SparkGhostButton onClick={() => onOpenChange(false)}>
+              Close
+            </SparkGhostButton>
+            <SparkPrimaryButton type="submit" disabled={creating || !tenantId}>
+              <Link2 size={14} strokeWidth={1.75} />
+              {creating ? "Generating readout…" : "Generate buyer readout"}
+            </SparkPrimaryButton>
+          </div>
+        </form>
+
+        {/* Active shareable readouts */}
+        <div
+          className="pt-4 space-y-2.5"
+          style={{ borderTop: "1px solid var(--spark-border)" }}
+        >
+          <div className="flex items-center justify-between">
+            <p className="label-mini">Recent buyer readouts</p>
+            {loadingBootstrap ? (
+              <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+                Syncing…
+              </span>
+            ) : null}
+          </div>
+
+          {decks.length === 0 ? (
+            <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              No active buyer readout links yet. Generate one above to share with a
+              retail buyer.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {decks.slice(0, 6).map((d) => (
+                <li
+                  key={d.uuid}
+                  className="rounded-[12px] p-3 flex flex-wrap items-center justify-between gap-2"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold truncate">{d.title}</p>
+                    <p
+                      className="text-[11px] tab-num truncate mt-0.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {[
+                        d.retailerFilter || "All retailers",
+                        d.marketFilter || null,
+                        `${d.periodStart} → ${d.periodEnd}`,
+                        `${d.viewCount ?? 0} ${d.viewCount === 1 ? "view" : "views"}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyUrl(d.token)}
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
+                      title="Copy buyer readout link"
+                    >
+                      {copiedToken === d.token ? "Copied" : "Copy"}
+                    </button>
+                    <a
+                      href={buyerProofReadoutUrl(d.token)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
+                      title="Open live buyer readout"
+                    >
+                      Open ↗
+                    </a>
+                    <a
+                      href={buyerProofReadoutUrl(d.token, { print: true })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
+                      title="Print / Save PDF"
+                    >
+                      PDF
+                    </a>
+                    <button
+                      type="button"
+                      disabled={revokingUuid === d.uuid}
+                      onClick={() => void handleRevoke(d.uuid)}
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
+                      style={{ color: "var(--spark-orange)" }}
+                      title="Revoke public share link"
+                      aria-label={`Revoke ${d.title}`}
+                    >
+                      <Trash2 size={12} strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </SparkSheet>
+  );
+};
+
+export default BuyerProofPackSheet;

@@ -116,6 +116,20 @@ export interface PitchShopperVoice {
   quotes: PitchVoiceQuote[];
 }
 
+export interface PitchWinningSku {
+  skuName: string;
+  category?: string;
+  imageUrl?: string | null;
+  demosCount: number;
+  samplesCount: number;
+  unitsSold: number;
+  unitsPerDemo?: number | null;
+  conversionPct?: number | null;
+  firstTimePct?: number | null;
+  sharePct?: number | null;
+  topQuote?: string | null;
+}
+
 export interface PitchPhoto {
   id?: string;
   url: string;
@@ -151,6 +165,7 @@ export interface PitchPayload {
     cssVariables?: Record<string, string>;
   };
   kpis?: Record<string, unknown>;
+  winningSkus?: PitchWinningSku[];
   retailerBreakdown?: PitchRetailerRow[];
   topStoreWins?: PitchStoreWin[];
   footprint?: PitchFootprint;
@@ -169,6 +184,7 @@ export type PitchSlideDescriptor =
   | { id: "halo"; label: string; title: string }
   | { id: "shelf"; label: string; title: string }
   | { id: "stores"; label: string; title: string }
+  | { id: "skus"; label: string; title: string }
   | { id: "voice"; label: string; title: string }
   | {
       id: `photos-${number}`;
@@ -295,6 +311,14 @@ export function buildPitchSlidePlan(data: PitchPayload): PitchSlideDescriptor[] 
       id: "stores",
       label: "Top Stores",
       title: "Top Performing Doors",
+    });
+  }
+
+  if (data.winningSkus && data.winningSkus.length > 0) {
+    slides.push({
+      id: "skus",
+      label: "Winning SKUs",
+      title: "Winning SKUs · SKU Scorecard",
     });
   }
 
