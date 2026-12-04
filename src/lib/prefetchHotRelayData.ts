@@ -12,7 +12,9 @@ import { ApprovalsListQuery } from "@/api/queries/ApprovalsListQuery";
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
+import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import { accountMapPageSize } from "@/components/pages/map/accountMapPages";
+import { readCurrentTerritoryFilterArgs } from "@/store/territoryStore";
 import {
   fetchUnifiedRecapsPage,
   unifiedRecapsPageVariables,
@@ -23,6 +25,7 @@ import {
   clientDashboardRollupVariables,
   programReportsConversionVariables,
   programReportsRollupVariables,
+  skuScorecardDefaultVariables,
   trackerDefaultPrefetchVariables,
 } from "./hotPrefetchVariables";
 import {
@@ -113,6 +116,17 @@ export function prefetchHotRelayData(
         environment,
         TenantConversionKpisQuery,
         programReportsConversionVariables(tenantId),
+      )
+        .toPromise()
+        .catch(() => {});
+
+      void fetchQuery(
+        environment,
+        TenantSkuScorecardQuery,
+        skuScorecardDefaultVariables(
+          String(tenantId),
+          readCurrentTerritoryFilterArgs(true),
+        ),
       )
         .toPromise()
         .catch(() => {});
@@ -222,6 +236,34 @@ export function prefetchRouteDataOnIntent(
       environment,
       TenantConversionKpisQuery,
       programReportsConversionVariables(tenantId),
+    )
+      .toPromise()
+      .catch(() => {});
+    // Also warm the adjacent SKU Scorecard tab slightly after Program rollups start
+    // so clicking "SKU Scorecard" inside Analytics resolves from cache immediately.
+    globalThis.setTimeout(() => {
+      void fetchQuery(
+        environment,
+        TenantSkuScorecardQuery,
+        skuScorecardDefaultVariables(
+          String(tenantId),
+          readCurrentTerritoryFilterArgs(isClient),
+        ),
+      )
+        .toPromise()
+        .catch(() => {});
+    }, 350);
+    return;
+  }
+
+  if (path === "/reports/sku-scorecard") {
+    void fetchQuery(
+      environment,
+      TenantSkuScorecardQuery,
+      skuScorecardDefaultVariables(
+        String(tenantId),
+        readCurrentTerritoryFilterArgs(isClient),
+      ),
     )
       .toPromise()
       .catch(() => {});

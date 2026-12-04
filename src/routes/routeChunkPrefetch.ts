@@ -22,6 +22,9 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/reports": () => import("@/components/pages/reports/SparkReports"),
   "/reports/sku-scorecard": () =>
     import("@/components/pages/reports/SkuScorecardPage"),
+  "/field-sampling-report": () =>
+    import("@/components/pages/field-sampling-report/SparkFieldSamplingReport"),
+  "/pnl": () => import("@/components/pages/pnl/SparkPnl"),
   "/brand-kit": () => import("@/components/pages/brand-kit/BrandKitPage"),
   "/shelf-voice": () => import("@/components/pages/reports/ShelfVoicePage"),
   "/buyer-report": () => import("@/pilot/BuyerReportPage"),
@@ -30,10 +33,17 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/roi-pacing": () => import("@/pilot/RoiPacingPage"),
   "/account-map": () => import("@/components/pages/map/SparkAccountMap"),
   "/photos": () => import("@/components/pages/photos/SparkPhotoGallery"),
+  "/photo-wall": () => import("@/pilot/PhotoWallPage"),
   "/weekly-summaries": () =>
     import("@/components/pages/weekly-summaries/SparkWeeklySummaries"),
   "/calendar": () => import("@/components/pages/calendar/SparkCalendar"),
   "/upcoming": () => import("@/components/pages/upcoming/SparkUpcomingEvents"),
+  "/today": () => import("@/components/pages/today/SparkToday"),
+  "/schedule": () =>
+    import("@/components/pages/staffing/SparkStaffingBoard"),
+  "/live-board": () => import("@/components/pages/staffing/SparkLiveBoard"),
+  "/event-confirmation": () =>
+    import("@/components/pages/staffing/SparkEventConfirmation"),
   "/plans": () => import("@/plans/PlansList"),
   "/walkups": () => import("@/components/pages/walkups/SparkWalkups"),
   "/receipts": () => import("@/components/pages/receipts/SparkReceipts"),

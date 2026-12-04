@@ -8,6 +8,8 @@ import React, {
 } from "react";
 import { Link, useLocation } from "react-router";
 import useSparkRole from "@/hooks/useSparkRole";
+import { prefetchRouteChunk } from "@/routes/routeChunkPrefetch";
+import { useAuthStore } from "@/store/authStore";
 import type { HubTabItem } from "./sparkHubNav";
 
 export const SparkHubTabs: React.FC<{
@@ -70,6 +72,30 @@ export const SparkHubTabs: React.FC<{
     [activeKey],
   );
 
+  const warmTab = useCallback(
+    (to: string, active: boolean) => {
+      if (active) return;
+      prefetchRouteChunk(to);
+      if (import.meta.env.VITEST) return;
+      const tenantId = useAuthStore.getState().tenantId;
+      if (!tenantId) return;
+      void Promise.all([
+        import("@/api/relay/environment"),
+        import("@/lib/prefetchHotRelayData"),
+      ])
+        .then(([envMod, prefetchMod]) => {
+          prefetchMod.prefetchRouteDataOnIntent(
+            envMod.default,
+            tenantId,
+            to,
+            { isClient },
+          );
+        })
+        .catch(() => {});
+    },
+    [isClient],
+  );
+
   const measure = useCallback(() => {
     const el = activeKey ? linkRefs.current[activeKey] : null;
     if (!el || el.offsetWidth <= 0) {
@@ -122,6 +148,8 @@ export const SparkHubTabs: React.FC<{
               linkRefs.current[tab.to] = node;
             }}
             to={tab.to}
+            onMouseEnter={() => warmTab(tab.to, active)}
+            onFocus={() => warmTab(tab.to, active)}
             aria-current={active ? "page" : undefined}
             className={`spark-hub-tab whitespace-nowrap no-underline ${active ? "is-active" : ""}`}
           >

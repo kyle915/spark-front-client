@@ -412,3 +412,29 @@ export function territoryFilterArgs(scope: ActiveTerritoryScope): {
     ...(scope.chains.length > 0 ? { chains: scope.chains } : {}),
   };
 }
+
+/**
+ * Pure non-React reader returning exact `territoryFilterArgs` for intent/idle
+ * Relay query prefetching without triggering `MyPreferencesQuery`.
+ */
+export function readCurrentTerritoryFilterArgs(isClient: boolean): {
+  states?: string[];
+  chains?: string[];
+} {
+  if (!isClient) return {};
+  const auth = useAuthStore.getState();
+  const userId = auth.user?.id ?? null;
+  const tenantKey = resolveTenantTerritoryKey(auth.tenantUuid, auth.tenantId);
+  const contextKey = buildTerritoryStorageKey(userId, tenantKey);
+  const store = useTerritoryStore.getState();
+  const territory =
+    store.activeContextKey === contextKey
+      ? store.territory
+      : (readLocalTerritory(contextKey) ?? EMPTY_TERRITORY);
+  const hasSaved = territory.states.length > 0 || territory.chains.length > 0;
+  if (!hasSaved || territory.mode !== "territory") return {};
+  return {
+    ...(territory.states.length > 0 ? { states: territory.states } : {}),
+    ...(territory.chains.length > 0 ? { chains: territory.chains } : {}),
+  };
+}

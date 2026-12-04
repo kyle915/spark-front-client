@@ -9,6 +9,7 @@
  */
 
 import { ACTIVE_STATUS_SLUGS } from "@/requests/masterTrackerFilters";
+import { buildScorecardRange } from "@/components/pages/reports/skuScorecardHelpers";
 
 /** Must match `AWAITING_SLUGS` in SparkApprovals.tsx. */
 export const APPROVALS_AWAITING_SLUGS = ["pending", "queue"] as const;
@@ -107,5 +108,21 @@ export function programReportsConversionVariables(
     tenantId: rollup.tenantId,
     startDate: rollup.startDate,
     endDate: rollup.endDate,
+  };
+}
+
+/** Exact default 90-day variables for SkuScorecardPage (`TenantSkuScorecardQuery`). */
+export function skuScorecardDefaultVariables(
+  tenantId: string,
+  territoryArgs?: { states?: string[]; chains?: string[] },
+  now: Date = new Date(),
+) {
+  const range = buildScorecardRange("90", "", "", now);
+  return {
+    tenantId: String(tenantId),
+    startDate: range.startDate,
+    endDate: range.endDate,
+    ...(territoryArgs ?? {}),
+    limit: 50,
   };
 }

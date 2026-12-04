@@ -1,4 +1,11 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   ArrowDownUp,
@@ -162,9 +169,9 @@ const SkuScorecardBody: React.FC<{
   rangeKey: SkuScorecardRangeKey;
   onRangeKey: (k: SkuScorecardRangeKey) => void;
   customFrom: string;
-  onCustomFrom: (v: string) => void;
   customTo: string;
-  onCustomTo: (v: string) => void;
+  isPending: boolean;
+  onExportReady: (fn: (() => void) | null) => void;
 }> = ({
   tenantId,
   brandName,
@@ -173,9 +180,9 @@ const SkuScorecardBody: React.FC<{
   rangeKey,
   onRangeKey,
   customFrom,
-  onCustomFrom,
   customTo,
-  onCustomTo,
+  isPending,
+  onExportReady,
 }) => {
   useAppearance();
   const range = useMemo(
@@ -249,7 +256,7 @@ const SkuScorecardBody: React.FC<{
     }
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = useCallback(() => {
     const csv = buildSkuScorecardCsv(scorecard, sortedItems, {
       brandName,
       rangeLabel: range.label,
@@ -261,7 +268,21 @@ const SkuScorecardBody: React.FC<{
       `sku-scorecard-${range.startDate}-to-${range.endDate}.csv`,
       csv,
     );
-  };
+  }, [
+    scorecard,
+    sortedItems,
+    brandName,
+    range.label,
+    range.startDate,
+    range.endDate,
+    scope.active,
+    scope.summaryLabel,
+  ]);
+
+  useEffect(() => {
+    onExportReady(sortedItems.length > 0 ? handleExportCsv : null);
+    return () => onExportReady(null);
+  }, [sortedItems.length, handleExportCsv, onExportReady]);
 
   const deckGridCols =
     comparisonItems.length <= 1
@@ -273,77 +294,11 @@ const SkuScorecardBody: React.FC<{
           : "grid-cols-1 md:grid-cols-2 xl:grid-cols-4";
 
   return (
-    <>
-      <SparkPageHeader
-        eyebrow={`Reports · ${range.label}`}
-        title="Flavor & SKU Scorecard"
-        infoTip="Computed from approved, client-visible recaps. Multi-SKU totals are never split unless per-SKU counts are logged."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="pill-group" role="group" aria-label="Date window">
-              {RANGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => onRangeKey(opt.key)}
-                  className={`pill-btn ${rangeKey === opt.key ? "on" : ""}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <SparkGhostButton
-              onClick={handleExportCsv}
-              disabled={sortedItems.length === 0}
-            >
-              <Download size={14} strokeWidth={1.85} />
-              Export CSV
-            </SparkGhostButton>
-          </div>
-        }
-      />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <TerritoryScopeBadge
-          scope={scope}
-          onResetToNational={onResetToNational}
-        />
-        {rangeKey === "custom" ? (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="inline-flex items-center gap-1.5">
-              <span style={{ color: "var(--spark-text-meta)" }}>From</span>
-              <input
-                type="date"
-                value={customFrom}
-                onChange={(e) => onCustomFrom(e.target.value)}
-                className="rounded-lg px-2.5 py-1.5"
-                style={{
-                  background: "var(--spark-field-bg, var(--spark-surface))",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                  colorScheme: inputColorScheme(),
-                }}
-              />
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <span style={{ color: "var(--spark-text-meta)" }}>To</span>
-              <input
-                type="date"
-                value={customTo}
-                onChange={(e) => onCustomTo(e.target.value)}
-                className="rounded-lg px-2.5 py-1.5"
-                style={{
-                  background: "var(--spark-field-bg, var(--spark-surface))",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                  colorScheme: inputColorScheme(),
-                }}
-              />
-            </label>
-          </div>
-        ) : null}
-      </div>
-
+    <div
+      className="space-y-6 transition-opacity duration-150"
+      style={{ opacity: isPending ? 0.65 : 1 }}
+      aria-busy={isPending ? "true" : undefined}
+    >
       {/* Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="spark-card p-4">
@@ -837,6 +792,8 @@ const SkuScorecardBody: React.FC<{
                           background: inDeck
                             ? "var(--spark-surface-2)"
                             : "transparent",
+                          contentVisibility: "auto",
+                          containIntrinsicSize: "auto 44px",
                         }}
                       >
                         <td className="pl-4 pr-2.5 py-2.5 font-semibold max-w-[16rem]">
@@ -909,7 +866,7 @@ const SkuScorecardBody: React.FC<{
           </section>
         </>
       )}
-    </>
+    </div>
   );
 };
 
@@ -919,29 +876,160 @@ export default function SkuScorecardPage() {
   const setMode = useTerritoryStore((s) => s.setMode);
   const brandName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
 
-  const [rangeKey, setRangeKey] = useState<SkuScorecardRangeKey>("90");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const [uiRangeKey, setUiRangeKey] = useState<SkuScorecardRangeKey>("90");
+  const [queryRangeKey, setQueryRangeKey] = useState<SkuScorecardRangeKey>("90");
+  const [uiCustomFrom, setUiCustomFrom] = useState("");
+  const [queryCustomFrom, setQueryCustomFrom] = useState("");
+  const [uiCustomTo, setUiCustomTo] = useState("");
+  const [queryCustomTo, setQueryCustomTo] = useState("");
+  const [exportFn, setExportFn] = useState<(() => void) | null>(null);
+
+  const registerExportFn = useCallback((fn: (() => void) | null) => {
+    setExportFn(() => fn);
+  }, []);
+
+  const handleRangeKey = useCallback((next: SkuScorecardRangeKey) => {
+    setUiRangeKey(next);
+    startTransition(() => {
+      setQueryRangeKey(next);
+    });
+  }, []);
+
+  const handleCustomFrom = useCallback((next: string) => {
+    setUiCustomFrom(next);
+    startTransition(() => {
+      setQueryCustomFrom(next);
+    });
+  }, []);
+
+  const handleCustomTo = useCallback((next: string) => {
+    setUiCustomTo(next);
+    startTransition(() => {
+      setQueryCustomTo(next);
+    });
+  }, []);
+
+  const handleResetToNational = useCallback(() => {
+    startTransition(() => {
+      setMode("national");
+    });
+  }, [setMode]);
+
+  const headerRange = useMemo(
+    () => buildScorecardRange(uiRangeKey, uiCustomFrom, uiCustomTo),
+    [uiRangeKey, uiCustomFrom, uiCustomTo],
+  );
 
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px] spark-scale">
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         {tenantId ? (
-          <Suspense fallback={<ScorecardSkeleton />}>
-            <SkuScorecardBody
-              tenantId={String(tenantId)}
-              brandName={brandName}
-              scope={scope}
-              onResetToNational={() => setMode("national")}
-              rangeKey={rangeKey}
-              onRangeKey={setRangeKey}
-              customFrom={customFrom}
-              onCustomFrom={setCustomFrom}
-              customTo={customTo}
-              onCustomTo={setCustomTo}
+          <>
+            <SparkPageHeader
+              eyebrow={`Reports · ${headerRange.label}`}
+              title="Flavor & SKU Scorecard"
+              infoTip="Computed from approved, client-visible recaps. Multi-SKU totals are never split unless per-SKU counts are logged."
+              action={
+                <div className="flex flex-wrap items-center gap-2">
+                  {isPending ? (
+                    <span
+                      className="text-xs tab-num px-2 py-0.5 rounded-md"
+                      style={{
+                        color: "var(--spark-text-meta)",
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      Updating…
+                    </span>
+                  ) : null}
+                  <div
+                    className="pill-group"
+                    role="group"
+                    aria-label="Date window"
+                  >
+                    {RANGE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => handleRangeKey(opt.key)}
+                        className={`pill-btn ${uiRangeKey === opt.key ? "on" : ""}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <SparkGhostButton
+                    onClick={() => exportFn?.()}
+                    disabled={!exportFn}
+                  >
+                    <Download size={14} strokeWidth={1.85} />
+                    Export CSV
+                  </SparkGhostButton>
+                </div>
+              }
             />
-          </Suspense>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <TerritoryScopeBadge
+                scope={scope}
+                onResetToNational={handleResetToNational}
+              />
+              {uiRangeKey === "custom" ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <label className="inline-flex items-center gap-1.5">
+                    <span style={{ color: "var(--spark-text-meta)" }}>From</span>
+                    <input
+                      type="date"
+                      value={uiCustomFrom}
+                      onChange={(e) => handleCustomFrom(e.target.value)}
+                      className="rounded-lg px-2.5 py-1.5"
+                      style={{
+                        background:
+                          "var(--spark-field-bg, var(--spark-surface))",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                        colorScheme: inputColorScheme(),
+                      }}
+                    />
+                  </label>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span style={{ color: "var(--spark-text-meta)" }}>To</span>
+                    <input
+                      type="date"
+                      value={uiCustomTo}
+                      onChange={(e) => handleCustomTo(e.target.value)}
+                      className="rounded-lg px-2.5 py-1.5"
+                      style={{
+                        background:
+                          "var(--spark-field-bg, var(--spark-surface))",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                        colorScheme: inputColorScheme(),
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </div>
+
+            <Suspense fallback={<ScorecardSkeleton />}>
+              <SkuScorecardBody
+                tenantId={String(tenantId)}
+                brandName={brandName}
+                scope={scope}
+                onResetToNational={handleResetToNational}
+                rangeKey={queryRangeKey}
+                onRangeKey={handleRangeKey}
+                customFrom={queryCustomFrom}
+                customTo={queryCustomTo}
+                isPending={isPending}
+                onExportReady={registerExportFn}
+              />
+            </Suspense>
+          </>
         ) : (
           <SparkEmptyState
             title="Select a workspace"
