@@ -1,20 +1,7 @@
 import { graphql } from "react-relay";
 
-export const PilotMutationsSwitchContextMutation = graphql`
-  mutation PilotMutationsSwitchContextMutation(
-    $membershipUuid: String
-    $tenantUuid: String
-  ) {
-    switchWorkspaceContext(
-      membershipUuid: $membershipUuid
-      tenantUuid: $tenantUuid
-    ) {
-      ok
-      error
-      targetUuid
-    }
-  }
-`;
+export { PilotMutationsSwitchContextMutation } from "./PilotMutationsSwitchContextMutation";
+export { PilotMutationsCreateStoreActionMutation } from "./PilotMutationsCreateStoreActionMutation";
 
 export const PilotMutationsRegisterProviderMutation = graphql`
   mutation PilotMutationsRegisterProviderMutation(
@@ -532,42 +519,6 @@ export const PilotMutationsLinkCrewPurchaseMutation = graphql`
 export const PilotMutationsSetContributionMutation = graphql`
   mutation PilotMutationsSetContributionMutation($contributionPerUnit: String!) {
     setWorkspaceDefaultContribution(contributionPerUnit: $contributionPerUnit) {
-      ok
-      error
-      targetUuid
-    }
-  }
-`;
-
-export const PilotMutationsCreateStoreActionMutation = graphql`
-  mutation PilotMutationsCreateStoreActionMutation(
-    $findingId: String!
-    $actionType: String!
-    $selectedStoreKey: String
-    $idempotencyKey: String
-    $providerUuid: String
-    $ownerUserId: Int
-    $targetDate: String
-    $dueDate: String
-    $budgetAmount: String
-    $holdReason: String!
-    $nextReviewDate: String
-    $notes: String!
-  ) {
-    createStoreInsightAction(
-      findingId: $findingId
-      actionType: $actionType
-      selectedStoreKey: $selectedStoreKey
-      idempotencyKey: $idempotencyKey
-      providerUuid: $providerUuid
-      ownerUserId: $ownerUserId
-      targetDate: $targetDate
-      dueDate: $dueDate
-      budgetAmount: $budgetAmount
-      holdReason: $holdReason
-      nextReviewDate: $nextReviewDate
-      notes: $notes
-    ) {
       ok
       error
       targetUuid

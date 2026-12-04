@@ -16,8 +16,17 @@ vi.mock("@api/auth/login", () => ({ login: vi.fn() }));
 vi.mock("@/api/queries/PilotQueries", () => ({
   PilotQueriesWorkspaceContextsQuery: {},
 }));
+vi.mock("@/api/queries/PilotQueriesWorkspaceContextsQuery", () => ({
+  PilotQueriesWorkspaceContextsQuery: {},
+}));
 vi.mock("@/api/mutations/PilotMutations", () => ({
   PilotMutationsSwitchContextMutation: {},
+  PilotMutationsCreateStoreActionMutation: {},
+}));
+vi.mock("@/api/mutations/PilotMutationsSwitchContextMutation", () => ({
+  PilotMutationsSwitchContextMutation: {},
+}));
+vi.mock("@/api/mutations/PilotMutationsCreateStoreActionMutation", () => ({
   PilotMutationsCreateStoreActionMutation: {},
 }));
 vi.mock("@/api/queries/TenantQuery", () => ({

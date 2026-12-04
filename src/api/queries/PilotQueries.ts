@@ -1,23 +1,6 @@
 import { graphql } from "react-relay";
 
-export const PilotQueriesWorkspaceContextsQuery = graphql`
-  query PilotQueriesWorkspaceContextsQuery {
-    myWorkspaceContexts {
-      membershipUuid
-      tenantUuid
-      tenantName
-      tenantSlug
-      workspaceRole
-      providerUuid
-      providerName
-      canApproveRecaps
-      canApproveFinance
-      canApproveSpend
-      displayLabel
-      isCurrent
-    }
-  }
-`;
+export { PilotQueriesWorkspaceContextsQuery } from "./PilotQueriesWorkspaceContextsQuery";
 
 export const PilotQueriesWorkspaceOverviewQuery = graphql`
   query PilotQueriesWorkspaceOverviewQuery {

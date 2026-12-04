@@ -111,4 +111,33 @@ describe("layout-shift (CLS) guardrails", () => {
       expect(masterTracker, modal).toContain(`lazy(() => import("./${modal}"))`);
     }
   });
+
+  it("severs PilotQueries/PilotMutations barrels from Layout & ClientDashboard and drops @heroicons in TenantPicker", () => {
+    const picker = readRepoFile("src/layout/TenantPicker.tsx");
+    expect(picker).not.toContain("@heroicons");
+    expect(picker).not.toContain('from "@/api/queries/PilotQueries"');
+    expect(picker).not.toContain('from "@/api/mutations/PilotMutations"');
+
+    const guard = readRepoFile("src/layout/TenantGuard.tsx");
+    expect(guard).not.toContain('from "@/api/queries/PilotQueries"');
+
+    const storeInsights = readRepoFile("src/components/ai/StoreInsightsCards.tsx");
+    expect(storeInsights).not.toContain('from "@/api/mutations/PilotMutations"');
+  });
+
+  it("lazy-splits secondary post-identify cards in SparkCheckin", () => {
+    const checkin = readRepoFile("src/components/pages/checkin/SparkCheckin.tsx");
+    for (const mod of [
+      "TimesheetIdentify",
+      "StorePrepKitCard",
+      "ProductQuestionsBox",
+      "MyShiftsCard",
+      "PayableMileageStep",
+      "LiveShiftCounterCard",
+      "ProgramSwitch",
+      "StoreFix",
+    ]) {
+      expect(checkin, mod).toContain(`import("./${mod}")`);
+    }
+  });
 });

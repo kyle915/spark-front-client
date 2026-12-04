@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ArrowUpRight } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { TenantStoreInsightsQuery } from "@/api/queries/TenantStoreInsightsQuery";
-import { PilotMutationsCreateStoreActionMutation } from "@/api/mutations/PilotMutations";
+import { PilotMutationsCreateStoreActionMutation } from "@/api/mutations/PilotMutationsCreateStoreActionMutation";
 import type { TenantStoreInsightsQuery as QueryType } from "@api/queries/__generated__/TenantStoreInsightsQuery.graphql";
 import type { PilotMutationsCreateStoreActionMutation as CreateActionMutationType } from "@/api/mutations/__generated__/PilotMutationsCreateStoreActionMutation.graphql";
 import ErrorBoundary from "@/components/ErrorBoundary";

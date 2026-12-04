@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { commitMutation, fetchQuery } from "relay-runtime";
-import { ChevronDownIcon, StarIcon } from "@heroicons/react/24/solid";
-import { StarIcon as StarOutlineIcon } from "@heroicons/react/24/outline";
+import { ChevronDown, Star } from "lucide-react";
 import environment from "@/api/relay/environment";
-import { PilotQueriesWorkspaceContextsQuery } from "@/api/queries/PilotQueries";
-import { PilotMutationsSwitchContextMutation } from "@/api/mutations/PilotMutations";
+import { PilotQueriesWorkspaceContextsQuery } from "@/api/queries/PilotQueriesWorkspaceContextsQuery";
+import { PilotMutationsSwitchContextMutation } from "@/api/mutations/PilotMutationsSwitchContextMutation";
 import type { PilotQueriesWorkspaceContextsQuery as ContextsQueryType } from "@/api/queries/__generated__/PilotQueriesWorkspaceContextsQuery.graphql";
 import type { PilotMutationsSwitchContextMutation as SwitchMutationType } from "@/api/mutations/__generated__/PilotMutationsSwitchContextMutation.graphql";
 import { fetchSwitchableTenants } from "@/hooks/useAdoptRecordTenant";
@@ -320,9 +319,14 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           className="shrink-0 p-2 rounded-md hover:bg-base-300/50 text-base-content/45 hover:text-primary"
         >
           {pinned ? (
-            <StarIcon className="w-3.5 h-3.5 text-primary" />
+            <Star
+              size={14}
+              strokeWidth={1.85}
+              fill="currentColor"
+              className="text-primary"
+            />
           ) : (
-            <StarOutlineIcon className="w-3.5 h-3.5" />
+            <Star size={14} strokeWidth={1.75} />
           )}
         </button>
       </div>
@@ -357,8 +361,10 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
             </span>
           ) : null}
         </span>
-        <ChevronDownIcon
-          className={`w-3.5 h-3.5 shrink-0 text-base-content/60 transition ${open ? "rotate-180" : ""}`}
+        <ChevronDown
+          size={14}
+          strokeWidth={2}
+          className={`shrink-0 text-base-content/60 transition ${open ? "rotate-180" : ""}`}
         />
       </button>
 

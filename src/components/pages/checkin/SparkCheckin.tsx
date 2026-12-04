@@ -5,7 +5,6 @@ import { checkinSteps } from "./checkinSteps";
 import { SwipeToConfirm } from "@/motion/ConfirmGestures";
 import { CodeShakeBox } from "@/motion/CopyMorphButton";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
-import TimesheetIdentify from "./TimesheetIdentify";
 import {
   TIMESHEET_CLOCKED_IN_HINT,
   TIMESHEET_DONE_BODY,
@@ -13,9 +12,6 @@ import {
   TIMESHEET_INTRO,
   workedHours,
 } from "./timesheetOnly";
-import MyShiftsCard from "./MyShiftsCard";
-import ProductQuestionsBox from "./ProductQuestionsBox";
-import { StorePrepKitCard } from "./StorePrepKitCard";
 import {
   lazy,
   Suspense,
@@ -159,9 +155,18 @@ import { TenantLogo } from "@/layout/TenantLogo.tsx";
 import { shouldShowSamplingStopCard } from "./samplingStops";
 import { RecapPreviewButton, RecapPreviewSheet } from "./RecapPreview";
 import { previewFromContext } from "./recapPreviewModel";
-import PayableMileageStep from "./PayableMileageStep";
 import IdentifyStep from "./IdentifyStep";
-import LiveShiftCounterCard from "./LiveShiftCounterCard";
+
+const TimesheetIdentify = lazy(() => import("./TimesheetIdentify"));
+const StorePrepKitCard = lazy(() =>
+  import("./StorePrepKitCard").then((m) => ({ default: m.StorePrepKitCard })),
+);
+const ProductQuestionsBox = lazy(() => import("./ProductQuestionsBox"));
+const MyShiftsCard = lazy(() => import("./MyShiftsCard"));
+const PayableMileageStep = lazy(() => import("./PayableMileageStep"));
+const LiveShiftCounterCard = lazy(() => import("./LiveShiftCounterCard"));
+const ProgramSwitch = lazy(() => import("./ProgramSwitch"));
+const StoreFix = lazy(() => import("./StoreFix"));
 
 const loadRecapFormChunk = () => import("./RecapForm");
 const LazyRecapForm = lazy(loadRecapFormChunk);
@@ -170,9 +175,7 @@ import {
   hasSavedLiveCounterActivity,
   syncLiveCounterToRecapDraft,
 } from "./liveShiftCounter";
-import ProgramSwitch from "./ProgramSwitch";
 import { showProgramSwitch } from "./programSwitchRules";
-import StoreFix from "./StoreFix";
 import { showStoreFix } from "./storeFixRules";
 import {
   payableMileageComplete,
@@ -742,8 +745,10 @@ export default function SparkCheckin() {
         {hidePriorEvent ? null : (
           <ResourceButtons resources={checkinResources(ctx)} accent={accent} />
         )}
-        {hidePriorEvent ? null : (
-          <StorePrepKitCard kit={ctx.storePrepKit} accent={accent} />
+        {hidePriorEvent || !ctx.storePrepKit ? null : (
+          <Suspense fallback={null}>
+            <StorePrepKitCard kit={ctx.storePrepKit} accent={accent} />
+          </Suspense>
         )}
         {hidePriorEvent ? null : (
           <CheckinStepBar
@@ -758,14 +763,16 @@ export default function SparkCheckin() {
           />
         )}
         {!identified && ctx.timesheetOnly && !ctx.recapOnly ? (
-          <TimesheetIdentify
-            code={code}
-            accent={accent}
-            storeKey={storeKey}
-            onDone={setToken}
-            eventTypes={ctx.eventTypes || []}
-            programPickerTitle={ctx.programPickerTitle || ""}
-          />
+          <Suspense fallback={null}>
+            <TimesheetIdentify
+              code={code}
+              accent={accent}
+              storeKey={storeKey}
+              onDone={setToken}
+              eventTypes={ctx.eventTypes || []}
+              programPickerTitle={ctx.programPickerTitle || ""}
+            />
+          </Suspense>
         ) : !identified ? (
           <IdentifyStep
             code={code}
@@ -797,20 +804,22 @@ export default function SparkCheckin() {
               leftover: Boolean(priorDaySession),
             }) ? (
               <div style={{ marginBottom: 12 }}>
-                <ProgramSwitch
-                  code={code}
-                  token={token as string}
-                  ctx={ctx}
-                  accent={accent}
-                  onSwitchStart={() => setProgramSwitching(true)}
-                  onSwitchEnd={async (changed) => {
-                    if (changed) {
-                      await refresh();
-                      setProgramEpoch((n) => n + 1);
-                    }
-                    setProgramSwitching(false);
-                  }}
-                />
+                <Suspense fallback={null}>
+                  <ProgramSwitch
+                    code={code}
+                    token={token as string}
+                    ctx={ctx}
+                    accent={accent}
+                    onSwitchStart={() => setProgramSwitching(true)}
+                    onSwitchEnd={async (changed) => {
+                      if (changed) {
+                        await refresh();
+                        setProgramEpoch((n) => n + 1);
+                      }
+                      setProgramSwitching(false);
+                    }}
+                  />
+                </Suspense>
               </div>
             ) : null}
             {showStoreFix({
@@ -822,13 +831,15 @@ export default function SparkCheckin() {
               leftover: Boolean(priorDaySession),
             }) ? (
               <div style={{ marginBottom: 12 }}>
-                <StoreFix
-                  code={code}
-                  token={token as string}
-                  ctx={ctx}
-                  accent={accent}
-                  onMoved={refresh}
-                />
+                <Suspense fallback={null}>
+                  <StoreFix
+                    code={code}
+                    token={token as string}
+                    ctx={ctx}
+                    accent={accent}
+                    onMoved={refresh}
+                  />
+                </Suspense>
               </div>
             ) : null}
             {clockState === "not_started" && !ctx.recapOnly && !hasRecap && previewFromContext(ctx) ? (
@@ -1727,6 +1738,7 @@ function CheckedInFlow({
     return (
       <>
         <CheckinSyncPill state={syncPill} />
+        <Suspense fallback={null}>
         <PayableMileageStep
         accent={accent}
         payableMileage={activePayable}
@@ -1821,6 +1833,7 @@ function CheckedInFlow({
           }
         }}
       />
+        </Suspense>
       </>
     );
   }
@@ -2646,13 +2659,15 @@ function CheckedInFlow({
 
       {/* Offline live SKU tap counter + verbatim consumer quote scratchpad while on the clock */}
       {!ts && !leftover && effectiveClock === "clocked_in" && !hasRecap ? (
-        <LiveShiftCounterCard
-          code={code}
-          token={token}
-          template={ctx.template ?? null}
-          accent={accent}
-          onActivityChange={() => setDraftWaiting(computeDraftWaiting())}
-        />
+        <Suspense fallback={null}>
+          <LiveShiftCounterCard
+            code={code}
+            token={token}
+            template={ctx.template ?? null}
+            accent={accent}
+            onActivityChange={() => setDraftWaiting(computeDraftWaiting())}
+          />
+        </Suspense>
       ) : null}
 
       {/* Another gig — directly under the Time Clock card (not at the bottom of
@@ -2684,20 +2699,24 @@ function CheckedInFlow({
 
       {/* "What's in this?" at the table: answers from the brand's own notes. */}
       {!leftover && !ts ? (
-        <ProductQuestionsBox
-          origin={apiOrigin()}
-          code={code}
-          session={token}
-          brandName={ctx.brand.name || ""}
-          state={ctx.productQa}
-          recapOnly={ctx.recapOnly}
-          accent={accent}
-          fetchImpl={timedFetch}
-        />
+        <Suspense fallback={null}>
+          <ProductQuestionsBox
+            origin={apiOrigin()}
+            code={code}
+            session={token}
+            brandName={ctx.brand.name || ""}
+            state={ctx.productQa}
+            recapOnly={ctx.recapOnly}
+            accent={accent}
+            fetchImpl={timedFetch}
+          />
+        </Suspense>
       ) : null}
 
       {/* The BA's own recent shifts: hours + review / approved / paid. */}
-      <MyShiftsCard code={code} token={token} />
+      <Suspense fallback={null}>
+        <MyShiftsCard code={code} token={token} />
+      </Suspense>
 
       {switchNotice}
 

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { TenantQuery } from "@/api/queries/TenantQuery";
-import { PilotQueriesWorkspaceContextsQuery } from "@/api/queries/PilotQueries";
+import { PilotQueriesWorkspaceContextsQuery } from "@/api/queries/PilotQueriesWorkspaceContextsQuery";
 import type { TenantQuery as TenantQueryType } from "@api/queries/__generated__/TenantQuery.graphql";
 import type { PilotQueriesWorkspaceContextsQuery as ContextsQueryType } from "@api/queries/__generated__/PilotQueriesWorkspaceContextsQuery.graphql";
 import environment from "@api/relay/environment";
