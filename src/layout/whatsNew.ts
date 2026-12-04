@@ -16,9 +16,9 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "2026-12-04pf",
     date: "December 4, 2026",
-    title: "Instant SKU Scorecard & Shelf & Voice Loads, Queue Stepping, Workspace Jump Recents & Saved Views",
+    title: "Instant SKU Scorecard & Shelf & Voice Loads, Upgraded AI Theme Synthesis, Queue Stepping & Workspace Jump Recents",
     items: [
-      "SKU Scorecard and Shelf & Voice now open and filter in under a second with persisted shopper-quote and flavor theme insights, batched store lookups, parallel shelf and competitor queries, hover tab preloading, and steady headers that keep your current numbers on screen while switching date windows.",
+      "SKU Scorecard and Shelf & Voice now open and filter in under a second with GPT-6.1 Terra shopper-quote and flavor theme synthesis persisted per workspace, batched store lookups, parallel shelf and competitor queries, hover tab preloading, and steady headers that keep your current numbers on screen while switching date windows.",
       "Step straight through Request and Recap Quick-Peek drawers with ↑ / ↓ or J / K (with automatic next-item preloading), save and apply one-click filter views with an active filter count pill, press / to focus search, and copy REQ-#### codes or store addresses on hover.",
       "Press ⌘K to jump straight back to the stores, requests, and recaps you recently opened in your active brand workspace, scroll wide tables beneath pinned frosted headers, browse field photos with smooth zero-flicker loading, and open shared Buyer Proof Pack and recap links faster.",
     ],
@@ -26,12 +26,12 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "2026-12-04po",
     date: "December 4, 2026",
-    title: "Leaner Mobile Check-In Shell, Faster Recap & Calendar Queries, Sticky Ops Tables & Live GPS Ping Deduplication",
+    title: "Unified GPT-6.1 Terra AI Tier, Leaner Mobile Check-In Shell, Faster Recap Queries & Sticky Ops Tables",
     staffOnly: true,
     items: [
+      "Upgraded OPENAI_MODEL_SMALL from gpt-5-mini to gpt-6.1-terra (with low reasoning effort for sub-second JSON theme clustering, shelf/photo reads, Account Map wave search, and recap triage, while Ask Spark and executive summaries retain medium reasoning effort).",
       "Split the signed-in workspace shell and animation runtime out of public routes so ambassador mobile Check-In, shared Buyer Proof Packs, and public request forms skip ~400 kB of signed-in chrome.",
-      "Accelerated CustomRecapsList with scalar file-count subqueries and selection-aware prefetches, pushed live BA GPS ping deduplication on Today into PostgreSQL DISTINCT ON, and raised bounded Today and Calendar shift windows to 500 events per round-trip.",
-      "Added sticky frosted headers and horizontal edge scroll shadows across Master Tracker, Payroll, Timesheet, and Campaign Cost tables, plus scoped GraphQL cache invalidation so notification, saved-view, and photo-pin actions keep analytics caches warm.",
+      "Accelerated CustomRecapsList with scalar file-count subqueries and selection-aware prefetches, pushed live BA GPS ping deduplication on Today into PostgreSQL DISTINCT ON, raised bounded Today and Calendar shift windows to 500 events per round-trip, and added sticky frosted headers across Master Tracker, Payroll, Timesheet, and Campaign Cost tables.",
     ],
   },
   {
