@@ -10,6 +10,7 @@
 
 import { ACTIVE_STATUS_SLUGS } from "@/requests/masterTrackerFilters";
 import { buildScorecardRange } from "@/components/pages/reports/skuScorecardHelpers";
+import { resolvePilotPeriod } from "@/pilot/pilotPeriodFilter";
 
 /** Must match `AWAITING_SLUGS` in SparkApprovals.tsx. */
 export const APPROVALS_AWAITING_SLUGS = ["pending", "queue"] as const;
@@ -124,5 +125,31 @@ export function skuScorecardDefaultVariables(
     endDate: range.endDate,
     ...(territoryArgs ?? {}),
     limit: 50,
+  };
+}
+
+/** Exact default 90-day variables for ShelfVoicePage (`ShelfVoiceHubQuery`). */
+export function shelfVoiceDefaultVariables(
+  tenantId: string,
+  now: Date = new Date(),
+) {
+  const { periodStart, periodEnd } = resolvePilotPeriod("90d", "", "", now);
+  return {
+    tenantId: String(tenantId),
+    startDate: periodStart,
+    endDate: periodEnd,
+  };
+}
+
+/** Exact default 90-day variables for ShelfVoicePage's `TenantCompetitorMentionsQuery`. */
+export function shelfVoiceCompetitorVariables(
+  tenantId: string,
+  now: Date = new Date(),
+) {
+  const { periodStart, periodEnd } = resolvePilotPeriod("90d", "", "", now);
+  return {
+    tenantId: String(tenantId),
+    startDate: periodStart ?? "",
+    endDate: periodEnd ?? "",
   };
 }

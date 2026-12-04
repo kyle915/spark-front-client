@@ -13,6 +13,8 @@ import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
 import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
+import { ShelfVoiceHubQuery } from "@/api/queries/ShelfVoiceHubQuery";
+import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
 import { accountMapPageSize } from "@/components/pages/map/accountMapPages";
 import { readCurrentTerritoryFilterArgs } from "@/store/territoryStore";
 import {
@@ -25,6 +27,8 @@ import {
   clientDashboardRollupVariables,
   programReportsConversionVariables,
   programReportsRollupVariables,
+  shelfVoiceCompetitorVariables,
+  shelfVoiceDefaultVariables,
   skuScorecardDefaultVariables,
   trackerDefaultPrefetchVariables,
 } from "./hotPrefetchVariables";
@@ -239,8 +243,8 @@ export function prefetchRouteDataOnIntent(
     )
       .toPromise()
       .catch(() => {});
-    // Also warm the adjacent SKU Scorecard tab slightly after Program rollups start
-    // so clicking "SKU Scorecard" inside Analytics resolves from cache immediately.
+    // Also warm adjacent SKU Scorecard & Shelf & Voice tabs slightly after Program
+    // rollups start so clicking either tab inside Analytics resolves immediately.
     globalThis.setTimeout(() => {
       void fetchQuery(
         environment,
@@ -249,6 +253,13 @@ export function prefetchRouteDataOnIntent(
           String(tenantId),
           readCurrentTerritoryFilterArgs(isClient),
         ),
+      )
+        .toPromise()
+        .catch(() => {});
+      void fetchQuery(
+        environment,
+        ShelfVoiceHubQuery,
+        shelfVoiceDefaultVariables(String(tenantId)),
       )
         .toPromise()
         .catch(() => {});
@@ -264,6 +275,24 @@ export function prefetchRouteDataOnIntent(
         String(tenantId),
         readCurrentTerritoryFilterArgs(isClient),
       ),
+    )
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/shelf-voice") {
+    void fetchQuery(
+      environment,
+      ShelfVoiceHubQuery,
+      shelfVoiceDefaultVariables(String(tenantId)),
+    )
+      .toPromise()
+      .catch(() => {});
+    void fetchQuery(
+      environment,
+      TenantCompetitorMentionsQuery,
+      shelfVoiceCompetitorVariables(String(tenantId)),
     )
       .toPromise()
       .catch(() => {});

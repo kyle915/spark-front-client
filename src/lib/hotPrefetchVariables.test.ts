@@ -5,6 +5,8 @@ import {
   clientDashboardRollupVariables,
   programReportsConversionVariables,
   programReportsRollupVariables,
+  shelfVoiceCompetitorVariables,
+  shelfVoiceDefaultVariables,
   skuScorecardDefaultVariables,
   trackerDefaultPrefetchVariables,
 } from "./hotPrefetchVariables";
@@ -77,6 +79,16 @@ describe("hotPrefetchVariables (exact Relay cache-key alignment)", () => {
       states: ["TX"],
       chains: ["HEB"],
       limit: 50,
+    });
+    expect(shelfVoiceDefaultVariables("t-1", ref)).toEqual({
+      tenantId: "t-1",
+      startDate: "2026-08-30",
+      endDate: "2026-11-27",
+    });
+    expect(shelfVoiceCompetitorVariables("t-1", ref)).toEqual({
+      tenantId: "t-1",
+      startDate: "2026-08-30",
+      endDate: "2026-11-27",
     });
   });
 });

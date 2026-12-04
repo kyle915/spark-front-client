@@ -1,6 +1,14 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import { Link } from "react-router";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import { fetchQuery } from "relay-runtime";
+import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { Bar } from "react-chartjs-2";
 import {
   AlertTriangle,
@@ -36,6 +44,7 @@ import { resolvePilotPeriod, type PilotRangeKey } from "@/pilot/pilotPeriodFilte
 import RegionalAlertsCard from "./RegionalAlertsCard";
 import { ShelfVoiceHubQuery } from "@/api/queries/ShelfVoiceHubQuery";
 import type { ShelfVoiceHubQuery as ShelfVoiceHubQueryType } from "@api/queries/__generated__/ShelfVoiceHubQuery.graphql";
+import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
 import {
   aggregateOsaByMarket,
   computePriceDrift,
@@ -93,28 +102,39 @@ function shelfStatusBadge(status: string): {
   return { label: "Unclear", style: MUTED_PILL };
 }
 
+interface ShelfHeaderSnapshot {
+  startDate: string;
+  endDate: string;
+  auditedVisits: number;
+  unreadVisits: number;
+  medianPrice: string | null;
+  suggestedStates: string[];
+}
+
 const ShelfVoiceBody: React.FC<{
   tenantId: string;
-  range: PilotRangeKey;
-  setRange: (r: PilotRangeKey) => void;
-  customStart: string;
-  setCustomStart: (v: string) => void;
-  customEnd: string;
-  setCustomEnd: (v: string) => void;
   periodStart: string | null;
   periodEnd: string | null;
-  periodControls: React.ReactNode;
+  isPending: boolean;
+  msrpInput: string;
+  setMsrpInput: (v: string) => void;
+  storeFilter: ShelfStoreFilter;
+  setStoreFilter: (v: ShelfStoreFilter) => void;
+  storeQuery: string;
+  setStoreQuery: (v: string) => void;
+  onHeaderSnapshot: (snap: ShelfHeaderSnapshot) => void;
 }> = ({
   tenantId,
-  range,
-  setRange,
-  customStart,
-  setCustomStart,
-  customEnd,
-  setCustomEnd,
   periodStart,
   periodEnd,
-  periodControls,
+  isPending,
+  msrpInput,
+  setMsrpInput,
+  storeFilter,
+  setStoreFilter,
+  storeQuery,
+  setStoreQuery,
+  onHeaderSnapshot,
 }) => {
   useAppearance();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
@@ -126,13 +146,10 @@ const ShelfVoiceBody: React.FC<{
       startDate: periodStart,
       endDate: periodEnd,
     },
-    { fetchPolicy: "store-and-network", fetchKey: tenantId },
+    { fetchPolicy: "store-and-network" },
   );
   const hub = data?.shelfVoiceHub;
 
-  const [msrpInput, setMsrpInput] = useState("");
-  const [storeFilter, setStoreFilter] = useState<ShelfStoreFilter>("all");
-  const [storeQuery, setStoreQuery] = useState("");
   const [photoFilter, setPhotoFilter] = useState<ShelfPhotoFilter>("all");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -215,6 +232,30 @@ const ShelfVoiceBody: React.FC<{
     [visiblePhotos],
   );
 
+  const suggestedStates = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          stores
+            .map((s) => (s.stateCode || "").trim().toUpperCase())
+            .filter((c) => c.length === 2),
+        ),
+      ),
+    [stores],
+  );
+
+  useEffect(() => {
+    if (!hub) return;
+    onHeaderSnapshot({
+      startDate: hub.startDate || periodStart || "",
+      endDate: hub.endDate || periodEnd || "",
+      auditedVisits: hub.auditedVisits,
+      unreadVisits: hub.unreadVisits,
+      medianPrice: hub.medianPrice ?? null,
+      suggestedStates,
+    });
+  }, [hub, periodStart, periodEnd, suggestedStates, onHeaderSnapshot]);
+
   if (!hub) return null;
 
   const effectiveStart = hub.startDate || periodStart || "";
@@ -232,82 +273,11 @@ const ShelfVoiceBody: React.FC<{
   };
 
   return (
-    <div className="space-y-6 w-full max-w-[1600px]">
-      <SparkPageHeader
-        eyebrow="Shelf compliance · Pricing · Competitor voice"
-        title="Shelf & Voice Intelligence"
-        support={
-          <span className="tab-num">
-            {effectiveStart && effectiveEnd
-              ? `${effectiveStart} → ${effectiveEnd}`
-              : "All time"}{" "}
-            · <strong>{hub.auditedVisits}</strong> audited shelf{" "}
-            {hub.auditedVisits === 1 ? "visit" : "visits"}
-            {hub.unreadVisits > 0 ? ` · ${hub.unreadVisits} awaiting audit` : ""}
-          </span>
-        }
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            {periodControls}
-            <button
-              type="button"
-              onClick={() =>
-                dispatchOpenAskSpark({
-                  tenantId,
-                  question:
-                    "Summarize our on-shelf availability, stores with missing price tags or MSRP drift, and rising competitor mentions by market.",
-                })
-              }
-              className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Sparkles size={13} strokeWidth={1.85} />
-              Ask Spark
-            </button>
-            <Link
-              to="/setup-guide#shelf-voice"
-              className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center no-underline"
-            >
-              Setup guide
-            </Link>
-          </div>
-        }
-      />
-
-      <SavedViewsDigestBar
-        surface="shelf_voice"
-        defaultPlaceholder="Shelf OOS & MSRP Drift · Last 90d"
-        currentFilters={{
-          range,
-          ...(customStart ? { customStart } : {}),
-          ...(customEnd ? { customEnd } : {}),
-          ...(storeFilter !== "all" ? { storeFilter } : {}),
-          ...(storeQuery ? { storeQuery } : {}),
-          ...(msrpInput.trim() ? { targetMsrp: msrpInput.trim() } : {}),
-        }}
-        onApply={(f) => {
-          if (f.range) setRange(f.range as PilotRangeKey);
-          setCustomStart(f.customStart ?? "");
-          setCustomEnd(f.customEnd ?? "");
-          setStoreFilter((f.storeFilter as ShelfStoreFilter) || "all");
-          setStoreQuery(f.storeQuery ?? "");
-          setMsrpInput(f.targetMsrp ?? "");
-        }}
-      />
-
-      <Suspense fallback={null}>
-        <RegionalAlertsCard
-          tenantId={tenantId}
-          suggestedStates={Array.from(
-            new Set(
-              stores
-                .map((s) => (s.stateCode || "").trim().toUpperCase())
-                .filter((c) => c.length === 2),
-            ),
-          )}
-          activeTargetMsrp={targetMsrp}
-        />
-      </Suspense>
-
+    <div
+      className="space-y-6 w-full max-w-[1600px] transition-opacity duration-150"
+      style={{ opacity: isPending ? 0.65 : 1 }}
+      aria-busy={isPending ? "true" : undefined}
+    >
       {/* 1. Executive Compliance & MSRP Strip */}
       <section
         aria-label="Shelf compliance headline metrics"
@@ -579,7 +549,11 @@ const ShelfVoiceBody: React.FC<{
                   return (
                     <tr
                       key={`${row.storeKey || row.storeName}-${row.latestDate}`}
-                      style={{ borderTop: "1px solid var(--spark-border)" }}
+                      style={{
+                        borderTop: "1px solid var(--spark-border)",
+                        contentVisibility: "auto",
+                        containIntrinsicSize: "auto 52px",
+                      }}
                     >
                       <td className="py-2.5 pr-3">
                         <button
@@ -867,7 +841,11 @@ const ShelfVoiceBody: React.FC<{
                 <article
                   key={p.fileId}
                   className="rounded-xl overflow-hidden flex flex-col"
-                  style={BORDER}
+                  style={{
+                    ...BORDER,
+                    contentVisibility: "auto",
+                    containIntrinsicSize: "auto 240px",
+                  }}
                 >
                   <button
                     type="button"
@@ -1108,14 +1086,72 @@ const ShelfVoiceBody: React.FC<{
 
 export const ShelfVoicePage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
-  const [range, setRange] = useState<PilotRangeKey>("90d");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
+  const environment = useRelayEnvironment();
+  const [isPending, startTransition] = useTransition();
 
-  const { periodStart, periodEnd } = useMemo(
-    () => resolvePilotPeriod(range, customStart, customEnd),
-    [range, customStart, customEnd],
+  const [uiRange, setUiRange] = useState<PilotRangeKey>("90d");
+  const [queryRange, setQueryRange] = useState<PilotRangeKey>("90d");
+  const [uiCustomStart, setUiCustomStart] = useState("");
+  const [queryCustomStart, setQueryCustomStart] = useState("");
+  const [uiCustomEnd, setUiCustomEnd] = useState("");
+  const [queryCustomEnd, setQueryCustomEnd] = useState("");
+
+  const [msrpInput, setMsrpInput] = useState("");
+  const [storeFilter, setStoreFilter] = useState<ShelfStoreFilter>("all");
+  const [storeQuery, setStoreQuery] = useState("");
+  const [headerSnap, setHeaderSnap] = useState<ShelfHeaderSnapshot | null>(null);
+
+  const handleRangeChange = useCallback((next: PilotRangeKey) => {
+    setUiRange(next);
+    startTransition(() => {
+      setQueryRange(next);
+    });
+  }, []);
+
+  const handleCustomStartChange = useCallback((next: string) => {
+    setUiCustomStart(next);
+    startTransition(() => {
+      setQueryCustomStart(next);
+    });
+  }, []);
+
+  const handleCustomEndChange = useCallback((next: string) => {
+    setUiCustomEnd(next);
+    startTransition(() => {
+      setQueryCustomEnd(next);
+    });
+  }, []);
+
+  const { periodStart: uiStart, periodEnd: uiEnd } = useMemo(
+    () => resolvePilotPeriod(uiRange, uiCustomStart, uiCustomEnd),
+    [uiRange, uiCustomStart, uiCustomEnd],
   );
+
+  const { periodStart: queryStart, periodEnd: queryEnd } = useMemo(
+    () => resolvePilotPeriod(queryRange, queryCustomStart, queryCustomEnd),
+    [queryRange, queryCustomStart, queryCustomEnd],
+  );
+
+  // Fire TenantCompetitorMentionsQuery at T=0ms in parallel with ShelfVoiceHubQuery
+  // instead of waiting in a 2-stage waterfall behind ShelfVoiceBody's Suspense boundary.
+  useEffect(() => {
+    if (!tenantId || import.meta.env.VITEST) return;
+    void fetchQuery(environment, TenantCompetitorMentionsQuery, {
+      tenantId: String(tenantId),
+      startDate: queryStart ?? "",
+      endDate: queryEnd ?? "",
+    })
+      .toPromise()
+      .catch(() => {});
+  }, [environment, tenantId, queryStart, queryEnd]);
+
+  const activeTargetMsrp = useMemo(
+    () => parseMsrpTarget(msrpInput, headerSnap?.medianPrice),
+    [msrpInput, headerSnap?.medianPrice],
+  );
+
+  const displayStart = uiStart || headerSnap?.startDate || "";
+  const displayEnd = uiEnd || headerSnap?.endDate || "";
 
   return (
     <div className="space-y-5 w-full max-w-[1600px] spark-scale">
@@ -1125,40 +1161,131 @@ export const ShelfVoicePage: React.FC = () => {
           Select a brand workspace to view shelf compliance and competitor voice.
         </p>
       ) : (
-        <Suspense
-          fallback={
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <StudioKpiSkeleton />
-              <StudioKpiSkeleton />
-              <StudioKpiSkeleton />
-              <StudioKpiSkeleton />
-            </div>
-          }
-        >
-          <ShelfVoiceBody
-            key={tenantId}
-            tenantId={String(tenantId)}
-            range={range}
-            setRange={setRange}
-            customStart={customStart}
-            setCustomStart={setCustomStart}
-            customEnd={customEnd}
-            setCustomEnd={setCustomEnd}
-            periodStart={periodStart}
-            periodEnd={periodEnd}
-            periodControls={
-              <PilotPeriodBar
-                range={range}
-                onRangeChange={setRange}
-                customStart={customStart}
-                onCustomStartChange={setCustomStart}
-                customEnd={customEnd}
-                onCustomEndChange={setCustomEnd}
-                ariaLabel="Shelf and voice date window"
-              />
+        <>
+          <SparkPageHeader
+            eyebrow="Shelf compliance · Pricing · Competitor voice"
+            title="Shelf & Voice Intelligence"
+            support={
+              <span className="tab-num">
+                {displayStart && displayEnd
+                  ? `${displayStart} → ${displayEnd}`
+                  : "All time"}
+                {headerSnap ? (
+                  <>
+                    {" "}
+                    · <strong>{headerSnap.auditedVisits}</strong> audited shelf{" "}
+                    {headerSnap.auditedVisits === 1 ? "visit" : "visits"}
+                    {headerSnap.unreadVisits > 0
+                      ? ` · ${headerSnap.unreadVisits} awaiting audit`
+                      : ""}
+                  </>
+                ) : null}
+              </span>
+            }
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                {isPending ? (
+                  <span
+                    className="text-xs tab-num px-2 py-0.5 rounded-md"
+                    style={MUTED_PILL}
+                  >
+                    Updating…
+                  </span>
+                ) : null}
+                <PilotPeriodBar
+                  range={uiRange}
+                  onRangeChange={handleRangeChange}
+                  customStart={uiCustomStart}
+                  onCustomStartChange={handleCustomStartChange}
+                  customEnd={uiCustomEnd}
+                  onCustomEndChange={handleCustomEndChange}
+                  ariaLabel="Shelf and voice date window"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatchOpenAskSpark({
+                      tenantId: String(tenantId),
+                      question:
+                        "Summarize our on-shelf availability, stores with missing price tags or MSRP drift, and rising competitor mentions by market.",
+                    })
+                  }
+                  className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles size={13} strokeWidth={1.85} />
+                  Ask Spark
+                </button>
+                <Link
+                  to="/setup-guide#shelf-voice"
+                  className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center no-underline"
+                >
+                  Setup guide
+                </Link>
+              </div>
             }
           />
-        </Suspense>
+
+          <SavedViewsDigestBar
+            surface="shelf_voice"
+            defaultPlaceholder="Shelf OOS & MSRP Drift · Last 90d"
+            currentFilters={{
+              range: uiRange,
+              ...(uiCustomStart ? { customStart: uiCustomStart } : {}),
+              ...(uiCustomEnd ? { customEnd: uiCustomEnd } : {}),
+              ...(storeFilter !== "all" ? { storeFilter } : {}),
+              ...(storeQuery ? { storeQuery } : {}),
+              ...(msrpInput.trim() ? { targetMsrp: msrpInput.trim() } : {}),
+            }}
+            onApply={(f) => {
+              if (f.range) handleRangeChange(f.range as PilotRangeKey);
+              handleCustomStartChange(f.customStart ?? "");
+              handleCustomEndChange(f.customEnd ?? "");
+              setStoreFilter((f.storeFilter as ShelfStoreFilter) || "all");
+              setStoreQuery(f.storeQuery ?? "");
+              setMsrpInput(f.targetMsrp ?? "");
+            }}
+          />
+
+          <Suspense fallback={null}>
+            <RegionalAlertsCard
+              tenantId={String(tenantId)}
+              suggestedStates={headerSnap?.suggestedStates ?? []}
+              activeTargetMsrp={activeTargetMsrp}
+            />
+          </Suspense>
+
+          <Suspense
+            fallback={
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <StudioKpiSkeleton />
+                  <StudioKpiSkeleton />
+                  <StudioKpiSkeleton />
+                  <StudioKpiSkeleton />
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <div className="lg:col-span-5 spark-card p-6 h-64 skeleton-block" />
+                  <div className="lg:col-span-7 spark-card p-6 h-64 skeleton-block" />
+                </div>
+              </div>
+            }
+          >
+            <ShelfVoiceBody
+              key={String(tenantId)}
+              tenantId={String(tenantId)}
+              periodStart={queryStart}
+              periodEnd={queryEnd}
+              isPending={isPending}
+              msrpInput={msrpInput}
+              setMsrpInput={setMsrpInput}
+              storeFilter={storeFilter}
+              setStoreFilter={setStoreFilter}
+              storeQuery={storeQuery}
+              setStoreQuery={setStoreQuery}
+              onHeaderSnapshot={setHeaderSnap}
+            />
+          </Suspense>
+        </>
       )}
     </div>
   );
