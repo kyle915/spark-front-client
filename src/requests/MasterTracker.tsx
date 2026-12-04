@@ -44,7 +44,7 @@ import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import { ArrowUpRight, Pencil } from "lucide-react";
+import { ArrowUpRight, PanelRightOpen, Pencil } from "lucide-react";
 import { trackerRowDestination } from "./trackerRowDestination";
 import RequestQuickPeekSheet from "./RequestQuickPeekSheet";
 import { stepQuickPeekIndex, type QuickPeekItem } from "./quickPeekNav";
@@ -603,6 +603,7 @@ const TrackerTable: React.FC<{
 
       if (action === "peek") {
         e.preventDefault();
+        onNotesOpened?.();
         setPeekUuid(activeRow.uuid);
       } else if (action === "toggle_select" && onToggleSelect) {
         e.preventDefault();
@@ -667,6 +668,17 @@ const TrackerTable: React.FC<{
       staffingSummary,
       recapSummary,
       statusNote: peekRow.planName ? `Activation plan: ${peekRow.planName}` : null,
+      schedulingStatusLabel: peekRow.schedulingStatus
+        ? (SCHEDULING_LABEL[peekRow.schedulingStatus] ?? null)
+        : null,
+      eventId: peekRow.eventId,
+      eventUuid: peekRow.eventUuid,
+      recapEventUuid: peekRow.recapEventUuid,
+      recapCount: peekRow.recapCount,
+      assignedBaCount: peekRow.assignedBa,
+      confirmedBaCount: peekRow.confirmedBa,
+      openShiftsOpen: peekRow.openShiftsOpen,
+      reportHref: !isClient ? `/report-view/${peekRow.uuid}` : null,
       fullHref: trackerRowDestination(peekRow),
       editHref: canEdit ? `/requests/edit/${peekRow.uuid}` : null,
       canApprove: slug === "pending" || slug === "queue",
@@ -713,7 +725,11 @@ const TrackerTable: React.FC<{
                   <button
                     type="button"
                     className="w-full text-left px-3 py-2.5"
-                    onClick={() => openRow(r)}
+                    onClick={() => {
+                      onNotesOpened?.();
+                      setFocusedUuid(r.uuid);
+                      setPeekUuid(r.uuid);
+                    }}
                   >
                     <span className="flex items-start justify-between gap-3">
                       <span className="text-sm" style={{ color: "var(--spark-text)" }}>
@@ -902,6 +918,7 @@ const TrackerTable: React.FC<{
               // `from: "/requests/list"` so the destination's Back link
               // returns HERE, not the legacy "All Events" view.
               const onClick = () => {
+                onNotesOpened?.();
                 setFocusedUuid(r.uuid);
                 setPeekUuid(r.uuid);
               };
@@ -1164,19 +1181,35 @@ const TrackerTable: React.FC<{
                   </td>
                   <td className="whitespace-nowrap">
                     {isClient ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openRow(r);
-                        }}
-                        className="text-xs font-medium inline-flex items-center gap-1 hover:underline"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                        title="Open full page"
-                      >
-                        Open
-                        <ArrowUpRight size={13} strokeWidth={1.75} />
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFocusedUuid(r.uuid);
+                            setPeekUuid(r.uuid);
+                          }}
+                          className="text-xs font-medium inline-flex items-center gap-1 hover:underline"
+                          style={{ color: "var(--spark-text-meta)" }}
+                          title="Quick-peek shift inspector (Space)"
+                          aria-label={`Quick peek ${r.venue}`}
+                        >
+                          <PanelRightOpen size={13} strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openRow(r);
+                          }}
+                          className="text-xs font-medium inline-flex items-center gap-1 hover:underline"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                          title="Open full page"
+                        >
+                          Open
+                          <ArrowUpRight size={13} strokeWidth={1.75} />
+                        </button>
+                      </div>
                     ) : (
                       // Cap the action cluster's width + allow wrapping so a
                       // full row of actions (incl. DELETE) never pushes the
@@ -1185,8 +1218,26 @@ const TrackerTable: React.FC<{
                       // have to scroll sideways to reach it.
                       <div
                         className="spark-row-actions spark-row-actions--until-hover"
-                        style={{ maxWidth: 320 }}
+                        style={{ maxWidth: 340 }}
                       >
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onNotesOpened?.();
+                            setFocusedUuid(r.uuid);
+                            setPeekUuid(r.uuid);
+                          }}
+                          className="mono text-[10px] inline-flex items-center gap-0.5 transition"
+                          style={{
+                            letterSpacing: "0.1em",
+                            color: "var(--spark-text-secondary)",
+                          }}
+                          title="Quick-peek shift inspector (Space)"
+                        >
+                          <PanelRightOpen size={11} strokeWidth={1.75} />
+                          PEEK
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1348,6 +1399,26 @@ const TrackerTable: React.FC<{
           const target = rows.find((row) => row.uuid === item.uuid);
           if (target) void approveRow(target);
         }}
+        onInviteBa={
+          onAssignBa
+            ? (item) => {
+                const target = rows.find((row) => row.uuid === item.uuid);
+                if (!target?.eventId) return;
+                setPeekUuid(null);
+                onAssignBa(target);
+              }
+            : undefined
+        }
+        onPostBoard={
+          onPostBoard
+            ? (item) => {
+                const target = rows.find((row) => row.uuid === item.uuid);
+                if (!target?.eventId) return;
+                setPeekUuid(null);
+                onPostBoard(target);
+              }
+            : undefined
+        }
         approving={Boolean(peekItem && approvingId === peekItem.uuid)}
         extraContent={
           !isClient && peekRow ? (
@@ -3162,20 +3233,12 @@ export default function MasterTracker() {
         size="md"
         label="Linked Google Sheet"
       >
-        <p
-          className="mono text-[10px] mb-1"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-sky)",
-          }}
-        >
-          LINKED GOOGLE SHEET
-        </p>
+        <p className="label-mini mb-1">Linked Google Sheet</p>
         <h2
-          className="display text-2xl font-bold"
-          style={{ letterSpacing: "-0.03em" }}
+          className="display text-xl font-semibold"
+          style={{ letterSpacing: "-0.025em" }}
         >
-          Tie this brand to a Sheet.
+          Tie this brand to a Sheet
         </h2>
         <p
           className="text-sm mt-2"
@@ -3197,28 +3260,24 @@ export default function MasterTracker() {
           value={sheetDraft}
           onChange={(e) => setSheetDraft(e.target.value)}
           placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-          className="w-full mt-4 rounded-xl px-3 py-2 text-sm"
+          className="spark-input w-full mt-4 px-3 py-2 text-sm"
           style={{
-            background: "var(--spark-bg)",
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text)",
+            borderRadius: "var(--spark-radius-control, 8px)",
           }}
         />
         {sheetDraft && !sheetDraft.includes("docs.google.com") && (
           <p
-            className="mono text-[10px] mt-2"
+            className="text-xs mt-2"
             style={{
-              letterSpacing: "0.14em",
               color: "var(--spark-orange)",
             }}
           >
-            THAT DOESN'T LOOK LIKE A GOOGLE SHEETS URL
+            That doesn't look like a Google Sheets URL.
           </p>
         )}
         <div className="flex justify-between gap-2 mt-5 flex-wrap">
           {linkedSheetUrl && (
-            <button
-              type="button"
+            <SparkGhostButton
               disabled={savingSheet}
               onClick={() => {
                 void saveLinkedSheet("").then((ok) => {
@@ -3228,44 +3287,28 @@ export default function MasterTracker() {
                   }
                 });
               }}
-              className="mono text-[10px] disabled:opacity-50"
-              style={{
-                letterSpacing: "0.14em",
-                color: "var(--spark-orange)",
-              }}
+              style={{ color: "var(--spark-orange)" }}
             >
-              × REMOVE LINK
-            </button>
+              Remove link
+            </SparkGhostButton>
           )}
           <div className="flex gap-2 ml-auto">
-            <button
-              type="button"
+            <SparkGhostButton
               disabled={savingSheet}
               onClick={() => setEditingSheet(false)}
-              className="mono text-[11px] px-3 disabled:opacity-50"
-              style={{
-                letterSpacing: "0.14em",
-                color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-              }}
             >
-              CANCEL
-            </button>
-            <button
-              type="button"
+              Cancel
+            </SparkGhostButton>
+            <SparkPrimaryButton
               disabled={savingSheet}
               onClick={() => {
                 void saveLinkedSheet(sheetDraft).then((ok) => {
                   if (ok) setEditingSheet(false);
                 });
               }}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
-              style={{
-                background: "var(--spark-sky)",
-                color: "var(--spark-on-accent)",
-              }}
             >
               {savingSheet ? "Saving…" : "Save link"}
-            </button>
+            </SparkPrimaryButton>
           </div>
         </div>
       </SparkOverlay>

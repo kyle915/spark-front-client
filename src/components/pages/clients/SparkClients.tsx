@@ -22,6 +22,7 @@ import type { AdminClientDirectoryQuery as DirectoryQueryType } from "@api/queri
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
 import InviteUserModal from "@/components/pages/people/InviteUserModal";
 import {
   describeUserActivation,
@@ -134,18 +135,9 @@ const Inner: React.FC = () => {
         title="Brands you serve"
         action={
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setInviteOpen(true)}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition hover:opacity-90"
-              style={{
-                background: "var(--spark-card)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            >
+            <SparkGhostButton onClick={() => setInviteOpen(true)}>
               + Invite client
-            </button>
+            </SparkGhostButton>
             <SparkPrimaryButton onClick={() => navigate("/clients/new")}>
               + New client
             </SparkPrimaryButton>

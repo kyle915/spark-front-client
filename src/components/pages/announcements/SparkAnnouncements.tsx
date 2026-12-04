@@ -8,6 +8,8 @@ import { useNavigate } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkConfirm from "@/shared/SparkConfirm";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
@@ -136,34 +138,16 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="flex items-end justify-between flex-wrap gap-3">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
-          >
-            ANNOUNCEMENTS
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Broadcast to BAs.
-          </h1>
-          <p className="mt-2 text-sm" style={{ color: "var(--spark-text-meta)" }}>
-            Posts to the Announcements feed in the Spark Mobile app and pushes
-            a notification to every Brand Ambassador in this tenant.
-          </p>
-        </div>
-        <button
-          onClick={() => setComposing(true)}
-          disabled={busy}
-          className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-          style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)", border: "none" }}
-        >
-          New announcement
-        </button>
-      </div>
+      <SparkPageHeader
+        eyebrow="Communication"
+        title="Announcements"
+        support="Posts to the Announcements feed in Spark Mobile and sends a push notification to Brand Ambassadors in this workspace."
+        action={
+          <SparkPrimaryButton onClick={() => setComposing(true)} disabled={busy}>
+            New announcement
+          </SparkPrimaryButton>
+        }
+      />
 
       <div className="space-y-2">
         {rows.length === 0 ? (

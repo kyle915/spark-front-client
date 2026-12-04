@@ -10,6 +10,7 @@ import React, { Suspense, useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
 import { WingspanPayrollPeriodsQuery } from "@/api/queries/WingspanPayrollPeriodsQuery";
 import type { WingspanPayrollPeriodsQuery as WingspanPayrollPeriodsQueryType } from "@api/queries/__generated__/WingspanPayrollPeriodsQuery.graphql";
@@ -74,47 +75,21 @@ const Inner: React.FC = () => {
 
   return (
     <div className="space-y-6 w-full max-w-[1600px]">
-      <div className="flex items-end justify-between flex-wrap gap-3">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
+      <SparkPageHeader
+        eyebrow="Payroll · Hours"
+        title="Ambassador payroll"
+        support="Brand Ambassador payouts run through Wingspan. Spark reflects recent pay cycles — open Payments for individual disbursements."
+        action={
+          <a
+            href="https://app.wingspan.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="spark-btn-ghost"
           >
-            PAYROLL · HOURS
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Auto from Wingspan.
-          </h1>
-          <p
-            className="mt-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            BA payouts run through Wingspan. Spark reflects the most
-            recent pay cycles — drill into Payments to see individual
-            disbursements.
-          </p>
-        </div>
-        <a
-          href="https://app.wingspan.app"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text)",
-            border: "1px solid var(--spark-border)",
-            textDecoration: "none",
-          }}
-        >
-          Open Wingspan ↗
-        </a>
-      </div>
+            Open Wingspan ↗
+          </a>
+        }
+      />
 
       {!status?.connected ? (
         <WingspanNotConnected

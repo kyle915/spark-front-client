@@ -2,6 +2,7 @@ import { useEffect, useState, Suspense } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -257,24 +258,11 @@ export default function SparkSettings() {
   return (
     <Layout>
       <div className="space-y-6 max-w-5xl">
-        {/* Header */}
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            SETTINGS
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Workspace.
-          </h1>
-        </div>
+        <SparkPageHeader
+          eyebrow="System"
+          title="Workspace settings"
+          support="Manage workspace identity, time zone, currency, and automated sheet/digest behavior."
+        />
 
         {/* Workspace card */}
         <div className="spark-card p-6 space-y-5">

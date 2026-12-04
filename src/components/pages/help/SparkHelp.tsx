@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { useMutation } from "react-relay/hooks";
 
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
 import { CreateSupportTicketMutation } from "@/api/mutations/CreateSupportTicketMutation";
 import type { CreateSupportTicketMutation as CreateSupportTicketMutationType } from "@api/mutations/__generated__/CreateSupportTicketMutation.graphql";
@@ -177,41 +178,17 @@ export default function SparkHelp() {
   return (
     <Layout>
       <div className="space-y-6 max-w-4xl">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            HELP · SUPPORT
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            How can we help?
-          </h1>
-          <p
-            className="mt-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Send the Ignite team a support request, open the Setup Guide, or
-            reach us directly.
-          </p>
-        </div>
+        <SparkPageHeader
+          eyebrow="Help & support"
+          title="How can we help?"
+          support="Send the Ignite team a support request, open the Setup Guide, or reach us directly."
+        />
 
         {/* Built-in Interactive Setup Guide callout */}
         <div className="spark-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
-            <p
-              className="mono text-[10px] uppercase"
-              style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
-            >
-              INTERACTIVE PLAYBOOK
-            </p>
-            <h2 className="display text-xl font-bold">
+            <p className="label-mini">Interactive playbook</p>
+            <h2 className="display text-lg font-semibold">
               Spark Setup &amp; Feature Guide
             </h2>
             <p className="text-xs sm:text-sm" style={{ color: "var(--spark-text-meta)" }}>
@@ -222,11 +199,7 @@ export default function SparkHelp() {
           </div>
           <Link
             to="/setup-guide"
-            className="px-4 py-2.5 rounded-xl text-xs font-semibold no-underline shrink-0"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
+            className="spark-btn-primary !text-xs shrink-0"
           >
             Open Setup Guide →
           </Link>

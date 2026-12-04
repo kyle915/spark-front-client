@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkGhostButton from "@/shared/SparkGhostButton";
 
 /**
  * System Health — Ignite-admin observability. Surfaces the backend error
@@ -127,31 +129,17 @@ const Inner: React.FC = () => {
     n > 0 ? "var(--spark-orange)" : "var(--spark-lime)";
 
   return (
-    <div className="space-y-6 max-w-7xl">
-      <div className="flex items-end justify-between flex-wrap gap-3">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
-          >
-            SYSTEM
-          </p>
-          <h1 className="display text-4xl font-bold mt-2" style={{ letterSpacing: "-0.04em" }}>
-            System health
-          </h1>
-          <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-            Backend errors, delivery failures, and the running build. Problems
-            show here the moment they happen — no waiting on an alert email.
-          </p>
-        </div>
-        <button
-          onClick={() => void load()}
-          className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-          style={{ background: "var(--spark-surface-2)", border: "1px solid var(--spark-border)" }}
-        >
-          ↻ Refresh
-        </button>
-      </div>
+    <div className="space-y-6 w-full max-w-[1600px]">
+      <SparkPageHeader
+        eyebrow="System"
+        title="System health"
+        support="Backend errors, webhook/email delivery status, and the running production build."
+        action={
+          <SparkGhostButton onClick={() => void load()}>
+            ↻ Refresh
+          </SparkGhostButton>
+        }
+      />
 
       {loading ? (
         <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>

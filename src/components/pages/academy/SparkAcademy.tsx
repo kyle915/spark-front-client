@@ -2,6 +2,8 @@ import React, { Suspense, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -116,45 +118,18 @@ const AcademyInner: React.FC<{ tenantId: string; isAdmin: boolean }> = ({
 
   return (
     <div className="space-y-6 max-w-5xl">
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            SPARK ACADEMY · {filtered.length} MODULE
-            {filtered.length === 1 ? "" : "S"}
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Train your BAs.
-          </h1>
-          <p
-            className="mt-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Brand 101, product deep-dives, activation playbooks,
-            compliance. Published modules sync to the Spark Mobile app.
-          </p>
-        </div>
-        {isAdmin && (
-          <button
-            onClick={() => navigate("/academy/manage")}
-            className="px-5 py-3 rounded-2xl text-sm font-semibold"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
-          >
-            Manage modules
-          </button>
-        )}
-      </div>
+      <SparkPageHeader
+        eyebrow={`Spark Academy · ${filtered.length.toLocaleString("en-US")} module${filtered.length === 1 ? "" : "s"}`}
+        title="Training modules"
+        support="Brand 101, product deep-dives, activation playbooks, and compliance — synced directly to Spark Mobile."
+        action={
+          isAdmin ? (
+            <SparkPrimaryButton onClick={() => navigate("/academy/manage")}>
+              Manage modules
+            </SparkPrimaryButton>
+          ) : undefined
+        }
+      />
 
       <div className="spark-card p-4 flex flex-wrap items-center gap-2">
         <span className="label-mini mr-2">KIND</span>

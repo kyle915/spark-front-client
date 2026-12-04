@@ -715,8 +715,8 @@ export function InsightsBody({
       id="performance"
       className={
         embedded
-          ? "space-y-6 lg:space-y-8"
-          : "space-y-6 lg:space-y-8 max-w-7xl"
+          ? "space-y-6 lg:space-y-8 w-full max-w-[1600px]"
+          : "space-y-6 lg:space-y-8 w-full max-w-[1600px]"
       }
     >
       {embedded ? (

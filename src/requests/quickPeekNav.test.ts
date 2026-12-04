@@ -17,8 +17,11 @@ describe("quickPeekNav", () => {
     expect(resolveQuickPeekKeyAction("ArrowUp")).toBe("prev");
     expect(resolveQuickPeekKeyAction("a")).toBe("approve");
     expect(resolveQuickPeekKeyAction("d")).toBe("decline");
+    expect(resolveQuickPeekKeyAction("i")).toBe("invite_ba");
+    expect(resolveQuickPeekKeyAction("b")).toBe("post_board");
     expect(resolveQuickPeekKeyAction("Enter")).toBe("open_full");
     expect(resolveQuickPeekKeyAction("a", { metaKey: true })).toBeNull();
+    expect(resolveQuickPeekKeyAction("i", { metaKey: true })).toBeNull();
     expect(resolveQuickPeekKeyAction("j", { ctrlKey: true })).toBeNull();
   });
 });

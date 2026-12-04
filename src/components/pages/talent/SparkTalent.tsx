@@ -4,6 +4,9 @@ import environment from "@/api/relay/environment";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
 import { TalentRosterQuery } from "@/api/queries/TalentRosterQuery";
 import type { TalentRosterQuery as TalentRosterQueryType } from "@api/queries/__generated__/TalentRosterQuery.graphql";
 import {
@@ -70,10 +73,10 @@ const TIER_CHIP: Record<Tier, string> = {
 };
 
 const inputStyle: React.CSSProperties = {
-  background: "var(--spark-bg)",
+  background: "var(--spark-field-bg, var(--spark-bg))",
   border: "1px solid var(--spark-border)",
-  borderRadius: 12,
-  padding: "0.65rem 0.9rem",
+  borderRadius: "var(--spark-radius-control, 8px)",
+  padding: "0.6rem 0.85rem",
   color: "var(--spark-text)",
   fontSize: "0.875rem",
   outline: "none",
@@ -269,43 +272,16 @@ const TalentInner: React.FC = () => {
 
   return (
     <div className="space-y-6 w-full max-w-[1600px]">
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            ROSTER · {filtered.length} of {totalCount} BAs{searching ? " · searching…" : ""}
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Search talent.
-          </h1>
-          <p
-            className="mt-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Live from the BA roster. Filter by city, college, or in-college
-            status, then open a card for the full profile, gig history, and
-            a quick DM.
-          </p>
-        </div>
-        <button
-          onClick={() => setInviteOpen(true)}
-          className="px-4 py-2.5 rounded-xl text-sm font-semibold"
-          style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
-          }}
-        >
-          + Invite BA
-        </button>
-      </div>
+      <SparkPageHeader
+        eyebrow={`Roster · ${filtered.length.toLocaleString("en-US")} of ${totalCount.toLocaleString("en-US")} BAs${searching ? " · searching…" : ""}`}
+        title="Search talent"
+        support="Filter Brand Ambassadors by city, college, or rating, then open any card for full gig history and direct messaging."
+        action={
+          <SparkPrimaryButton onClick={() => setInviteOpen(true)}>
+            + Invite BA
+          </SparkPrimaryButton>
+        }
+      />
       {inviteOpen && (
         <InviteNewBAModal onClose={() => setInviteOpen(false)} />
       )}
@@ -355,9 +331,9 @@ const TalentInner: React.FC = () => {
           <option value="5">★ 5</option>
         </select>
         <label
-          className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm cursor-pointer"
+          className="flex items-center gap-2 px-3 py-2 rounded-[8px] text-sm cursor-pointer"
           style={{
-            background: "var(--spark-bg)",
+            background: "var(--spark-field-bg, var(--spark-bg))",
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text)",
           }}
@@ -371,9 +347,9 @@ const TalentInner: React.FC = () => {
           In college only
         </label>
         <label
-          className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm cursor-pointer"
+          className="flex items-center gap-2 px-3 py-2 rounded-[8px] text-sm cursor-pointer"
           style={{
-            background: "var(--spark-bg)",
+            background: "var(--spark-field-bg, var(--spark-bg))",
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text)",
           }}
@@ -418,9 +394,9 @@ const TalentInner: React.FC = () => {
                     src={b.headshotUrl}
                     alt={b.name}
                     style={{
-                      width: 56,
-                      height: 56,
-                      borderRadius: 16,
+                      width: 52,
+                      height: 52,
+                      borderRadius: 12,
                       objectFit: "cover",
                     }}
                   />
@@ -428,10 +404,10 @@ const TalentInner: React.FC = () => {
                   <span
                     className="spark-avatar"
                     style={{
-                      width: 56,
-                      height: 56,
-                      fontSize: "1.05rem",
-                      borderRadius: 16,
+                      width: 52,
+                      height: 52,
+                      fontSize: "1rem",
+                      borderRadius: 12,
                     }}
                   >
                     {b.initials}
@@ -517,20 +493,14 @@ const TalentInner: React.FC = () => {
       )}
       {hasNextPage ? (
         <div className="flex justify-center">
-          <button
-            type="button"
+          <SparkGhostButton
             onClick={() => void loadMore()}
             disabled={loadingMore}
-            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-60"
-            style={{
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
           >
             {loadingMore
               ? "Loading…"
-              : `Load more (${Math.max(totalCount - filtered.length, 0)} more)`}
-          </button>
+              : `Load more (${Math.max(totalCount - filtered.length, 0).toLocaleString("en-US")} more)`}
+          </SparkGhostButton>
         </div>
       ) : null}
     </div>

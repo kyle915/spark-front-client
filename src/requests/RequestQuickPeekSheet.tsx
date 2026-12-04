@@ -1,4 +1,5 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import {
   ArrowUpRight,
   Calendar,
@@ -6,14 +7,23 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  FileText,
   MapPin,
+  Megaphone,
   Pencil,
   Store,
   User,
+  UserPlus,
+  Users,
   X,
 } from "lucide-react";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkSheet from "@/shared/SparkSheet";
+import useSparkRole from "@/hooks/useSparkRole";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import { clientSafeBaName } from "@/utils/clientSafeBaName";
+import { pickHeroImage } from "@/utils/recapFileUrl";
+import { handleThumbError } from "@/utils/thumb";
 import {
   resolveQuickPeekKeyAction,
   type QuickPeekItem,
@@ -28,6 +38,161 @@ const STATUS_TONE: Record<string, string> = {
   pending: "chip chip-orange",
 };
 
+const REQUEST_PEEK_DETAIL_QUERY = `
+  query RequestQuickPeekDetail($uuid: ID!) {
+    request(uuid: $uuid) {
+      id
+      uuid
+      notes
+      onsitePoc
+      storeManagerName
+      casesToBeShipped
+      events {
+        id
+        uuid
+        recaps {
+          uuid
+          name
+          approved
+          totalEngagements
+          productsSold
+          recapFiles {
+            file
+          }
+        }
+        customRecaps {
+          uuid
+          name
+          approved
+          totalEngagements
+          consumersSampled
+          soldUnits
+          heroImageUrl
+          customRecapFilesCount
+        }
+      }
+    }
+  }
+`;
+
+const REQUEST_PEEK_ROSTER_QUERY = `
+  query RequestQuickPeekRoster($eventId: ID!) {
+    ambassadorEvents(first: 20, filters: { eventId: $eventId }) {
+      edges {
+        node {
+          id
+          isApproved
+          confirmedAt
+          ambassador {
+            uuid
+            rating
+            headshotUrl
+            address
+            user {
+              firstName
+              lastName
+              email
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+interface PeekBaEntry {
+  uuid: string;
+  rawName: string;
+  initials: string;
+  headshotUrl: string | null;
+  rating: number | null;
+  state: "confirmed" | "accepted" | "invited";
+}
+
+interface PeekRecapEntry {
+  uuid: string;
+  viewPath: string;
+  name: string;
+  approved: boolean;
+  sampled: number | null;
+  sold: number | null;
+  fileCount: number;
+  heroUrl: string | null;
+}
+
+interface PeekEnrichment {
+  notes: string | null;
+  onsitePoc: string | null;
+  casesToBeShipped: number | null;
+  roster: PeekBaEntry[];
+  recaps: PeekRecapEntry[];
+}
+
+const PEEK_DETAIL_CACHE = new Map<string, PeekEnrichment>();
+
+function initialsFromName(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "BA"
+  );
+}
+
+type RawPeekDetailPayload = {
+  request?: {
+    notes?: string | null;
+    onsitePoc?: string | null;
+    storeManagerName?: string | null;
+    casesToBeShipped?: number | null;
+    events?: Array<{
+      id?: string | null;
+      recaps?: Array<{
+        uuid?: string | null;
+        name?: string | null;
+        approved?: boolean | null;
+        totalEngagements?: number | null;
+        productsSold?: number | null;
+        recapFiles?: Array<{ file?: string | null } | null> | null;
+      } | null> | null;
+      customRecaps?: Array<{
+        uuid?: string | null;
+        name?: string | null;
+        approved?: boolean | null;
+        totalEngagements?: number | null;
+        consumersSampled?: number | null;
+        soldUnits?: number | null;
+        heroImageUrl?: string | null;
+        customRecapFilesCount?: number | null;
+      } | null> | null;
+    } | null> | null;
+  } | null;
+};
+
+type RawPeekRosterPayload = {
+  ambassadorEvents?: {
+    edges?: Array<{
+      node?: {
+        isApproved?: boolean | null;
+        confirmedAt?: string | null;
+        ambassador?: {
+          uuid?: string | null;
+          rating?: number | null;
+          headshotUrl?: string | null;
+          user?: {
+            firstName?: string | null;
+            lastName?: string | null;
+            email?: string | null;
+          } | null;
+        } | null;
+      } | null;
+    } | null> | null;
+  } | null;
+};
+
 export const RequestQuickPeekSheet: React.FC<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -39,6 +204,8 @@ export const RequestQuickPeekSheet: React.FC<{
   onEdit?: (item: QuickPeekItem) => void;
   onApprove?: (item: QuickPeekItem) => void;
   onDecline?: (item: QuickPeekItem) => void;
+  onInviteBa?: (item: QuickPeekItem) => void;
+  onPostBoard?: (item: QuickPeekItem) => void;
   approving?: boolean;
   enableHotkeys?: boolean;
   extraContent?: React.ReactNode;
@@ -53,11 +220,146 @@ export const RequestQuickPeekSheet: React.FC<{
   onEdit,
   onApprove,
   onDecline,
+  onInviteBa,
+  onPostBoard,
   approving = false,
   enableHotkeys = true,
   extraContent,
 }) => {
+  const navigate = useNavigate();
+  const { isClient } = useSparkRole();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+
+  const cacheKey = item ? `${item.uuid}|${item.eventId ?? ""}` : "";
+  const [enrichment, setEnrichment] = useState<PeekEnrichment | null>(() =>
+    cacheKey ? (PEEK_DETAIL_CACHE.get(cacheKey) ?? null) : null,
+  );
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  useEffect(() => {
+    if (!open || !item?.uuid) {
+      setEnrichment(null);
+      setLoadingDetail(false);
+      return;
+    }
+    const cached = PEEK_DETAIL_CACHE.get(cacheKey);
+    if (cached) {
+      setEnrichment(cached);
+      setLoadingDetail(false);
+      return;
+    }
+    setEnrichment(null);
+    let cancelled = false;
+    setLoadingDetail(true);
+
+    void (async () => {
+      try {
+        const reqRes = await executeAuthenticatedGraphQL<RawPeekDetailPayload>(
+          REQUEST_PEEK_DETAIL_QUERY,
+          { uuid: item.uuid },
+        );
+        const reqData = reqRes.data?.request;
+        const resolvedEventId =
+          item.eventId ||
+          reqData?.events?.find((ev) => ev?.id)?.id ||
+          null;
+
+        let roster: PeekBaEntry[] = [];
+        if (resolvedEventId) {
+          const rosterRes =
+            await executeAuthenticatedGraphQL<RawPeekRosterPayload>(
+              REQUEST_PEEK_ROSTER_QUERY,
+              { eventId: resolvedEventId },
+            ).catch(() => null);
+          const edges = rosterRes?.data?.ambassadorEvents?.edges ?? [];
+          roster = edges
+            .map((e) => e?.node)
+            .filter((n): n is NonNullable<typeof n> => Boolean(n?.ambassador))
+            .map((n) => {
+              const amb = n.ambassador!;
+              const fullName = [amb.user?.firstName, amb.user?.lastName]
+                .filter(Boolean)
+                .join(" ")
+                .trim();
+              const rawName = fullName || "Ambassador";
+              const state: PeekBaEntry["state"] = n.confirmedAt
+                ? "confirmed"
+                : n.isApproved
+                  ? "accepted"
+                  : "invited";
+              return {
+                uuid: String(amb.uuid ?? ""),
+                rawName,
+                initials: initialsFromName(rawName),
+                headshotUrl: amb.headshotUrl ?? null,
+                rating: amb.rating ?? null,
+                state,
+              };
+            });
+        }
+
+        const recaps: PeekRecapEntry[] = [];
+        for (const ev of reqData?.events ?? []) {
+          if (!ev) continue;
+          for (const cr of ev.customRecaps ?? []) {
+            if (!cr?.uuid) continue;
+            recaps.push({
+              uuid: String(cr.uuid),
+              viewPath: `/recap/view-custom/${cr.uuid}`,
+              name: cr.name?.trim() || item.venue || "Field recap",
+              approved: Boolean(cr.approved),
+              sampled: cr.consumersSampled ?? cr.totalEngagements ?? null,
+              sold: cr.soldUnits ?? null,
+              fileCount: cr.customRecapFilesCount ?? 0,
+              heroUrl: cr.heroImageUrl ?? null,
+            });
+          }
+          for (const lr of ev.recaps ?? []) {
+            if (!lr?.uuid) continue;
+            const validFiles = (lr.recapFiles ?? []).filter(
+              (f): f is { file: string } => Boolean(f?.file),
+            );
+            recaps.push({
+              uuid: String(lr.uuid),
+              viewPath: `/recap/view/${lr.uuid}`,
+              name: lr.name?.trim() || item.venue || "Field recap",
+              approved: Boolean(lr.approved),
+              sampled: lr.totalEngagements ?? null,
+              sold: lr.productsSold ?? null,
+              fileCount: validFiles.length,
+              heroUrl: pickHeroImage(validFiles),
+            });
+          }
+        }
+
+        const next: PeekEnrichment = {
+          notes: reqData?.notes?.trim() || null,
+          onsitePoc:
+            reqData?.onsitePoc?.trim() ||
+            reqData?.storeManagerName?.trim() ||
+            null,
+          casesToBeShipped: reqData?.casesToBeShipped ?? null,
+          roster,
+          recaps,
+        };
+        PEEK_DETAIL_CACHE.set(cacheKey, next);
+        if (!cancelled) {
+          setEnrichment(next);
+        }
+      } catch {
+        /* keep base quick-peek view usable even offline */
+      } finally {
+        if (!cancelled) setLoadingDetail(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, item?.uuid, item?.eventId, item?.venue, cacheKey]);
+
+  const canInviteBa = Boolean(!isClient && item?.eventId && onInviteBa);
+  const canPostBoard = Boolean(!isClient && item?.eventId && onPostBoard);
 
   useEffect(() => {
     if (!open || !item || !enableHotkeys) return;
@@ -87,6 +389,12 @@ export const RequestQuickPeekSheet: React.FC<{
       } else if (action === "decline" && onDecline) {
         e.preventDefault();
         onDecline(item);
+      } else if (action === "invite_ba" && canInviteBa && onInviteBa) {
+        e.preventDefault();
+        onInviteBa(item);
+      } else if (action === "post_board" && canPostBoard && onPostBoard) {
+        e.preventDefault();
+        onPostBoard(item);
       } else if (action === "open_full") {
         e.preventDefault();
         onOpenFull(item);
@@ -94,7 +402,20 @@ export const RequestQuickPeekSheet: React.FC<{
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, item, enableHotkeys, approving, onStep, onApprove, onDecline, onOpenFull]);
+  }, [
+    open,
+    item,
+    enableHotkeys,
+    approving,
+    canInviteBa,
+    canPostBoard,
+    onStep,
+    onApprove,
+    onDecline,
+    onInviteBa,
+    onPostBoard,
+    onOpenFull,
+  ]);
 
   if (!item) return null;
 
@@ -106,6 +427,8 @@ export const RequestQuickPeekSheet: React.FC<{
     total > 0
       ? `${item.reqLabel} · ${index + 1} of ${total}`
       : item.reqLabel;
+  const roster = enrichment?.roster ?? [];
+  const recaps = enrichment?.recaps ?? [];
 
   return (
     <SparkSheet
@@ -125,7 +448,7 @@ export const RequestQuickPeekSheet: React.FC<{
               onClick={() => onStep(-1)}
               aria-label="Previous row (k)"
               title="Previous row (k)"
-              className="w-8 h-8 rounded-lg grid place-items-center transition disabled:opacity-35"
+              className="w-8 h-8 rounded-[8px] grid place-items-center transition disabled:opacity-35"
               style={{
                 border: "1px solid var(--spark-border)",
                 color: "var(--spark-text)",
@@ -140,7 +463,7 @@ export const RequestQuickPeekSheet: React.FC<{
               onClick={() => onStep(1)}
               aria-label="Next row (j)"
               title="Next row (j)"
-              className="w-8 h-8 rounded-lg grid place-items-center transition disabled:opacity-35"
+              className="w-8 h-8 rounded-[8px] grid place-items-center transition disabled:opacity-35"
               style={{
                 border: "1px solid var(--spark-border)",
                 color: "var(--spark-text)",
@@ -155,16 +478,33 @@ export const RequestQuickPeekSheet: React.FC<{
     >
       <div className="space-y-4 spark-scale">
         {/* Status & metadata pills */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className={`${chipClass} chip-sm`}>
             {item.isApprovedOptimistic ? "Approved" : item.statusLabel}
           </span>
           {item.type && item.type !== "—" ? (
             <span className="chip chip-muted chip-sm">{item.type}</span>
           ) : null}
-          {item.staffingSummary ? (
+          {item.schedulingStatusLabel ? (
             <span className="chip chip-muted chip-sm">
+              {item.schedulingStatusLabel}
+            </span>
+          ) : null}
+          {item.staffingSummary ? (
+            <span
+              className={`chip chip-sm ${
+                item.staffingSummary.toLowerCase().includes("no ba")
+                  ? "chip-gold"
+                  : "chip-lime"
+              }`}
+            >
               {item.staffingSummary}
+            </span>
+          ) : null}
+          {item.openShiftsOpen && item.openShiftsOpen > 0 ? (
+            <span className="chip chip-gold chip-sm tab-num">
+              {item.openShiftsOpen} open shift
+              {item.openShiftsOpen === 1 ? "" : "s"}
             </span>
           ) : null}
           {item.recapSummary ? (
@@ -180,35 +520,60 @@ export const RequestQuickPeekSheet: React.FC<{
           ) : null}
         </div>
 
-        {/* Core facts card */}
+        {/* Shift & store card */}
         <div
-          className="rounded-xl p-4 space-y-2.5 text-sm"
+          className="rounded-[12px] p-4 space-y-2.5 text-sm"
           style={{
-            background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.03))",
+            background:
+              "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.03))",
             border: "1px solid var(--spark-border)",
           }}
         >
-          <div className="flex items-start gap-2.5">
-            <Calendar
-              size={15}
-              strokeWidth={1.75}
-              className="mt-0.5 shrink-0"
-              style={{ color: "var(--spark-text-meta)" }}
-            />
-            <div>
-              <p className="font-medium" style={{ color: "var(--spark-text)" }}>
-                {item.dateLabel}
-              </p>
-              {item.timeLabel ? (
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Calendar
+                size={15}
+                strokeWidth={1.75}
+                className="mt-0.5 shrink-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              />
+              <div>
                 <p
-                  className="text-xs mt-0.5 inline-flex items-center gap-1"
-                  style={{ color: "var(--spark-text-meta)" }}
+                  className="font-medium tab-num"
+                  style={{ color: "var(--spark-text)" }}
                 >
-                  <Clock size={12} strokeWidth={1.75} />
-                  {item.timeLabel}
+                  {item.dateLabel}
                 </p>
-              ) : null}
+                {item.timeLabel ? (
+                  <p
+                    className="text-xs mt-0.5 inline-flex items-center gap-1 tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    <Clock size={12} strokeWidth={1.75} />
+                    {item.timeLabel}
+                  </p>
+                ) : null}
+              </div>
             </div>
+            {item.venue && item.venue !== "—" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  openStoreSheet({
+                    requestId: item.id,
+                    storeName: item.venue,
+                    address: item.address ?? undefined,
+                    fallbackTitle: item.venue,
+                  });
+                }}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs shrink-0"
+                title="View store activation history, contacts, and recaps"
+              >
+                <Store size={13} strokeWidth={1.75} />
+                Store history
+              </button>
+            ) : null}
           </div>
 
           {(item.market || item.address) && (
@@ -252,26 +617,312 @@ export const RequestQuickPeekSheet: React.FC<{
                 className="text-xs"
                 style={{ color: "var(--spark-text-secondary)" }}
               >
-                Requested by <strong style={{ color: "var(--spark-text)" }}>{item.requester}</strong>
+                RMM / owner:{" "}
+                <strong style={{ color: "var(--spark-text)" }}>
+                  {item.requester}
+                </strong>
               </p>
             </div>
           ) : null}
+
+          {enrichment?.onsitePoc ? (
+            <p
+              className="text-xs pt-1"
+              style={{
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                color: "var(--spark-text-secondary)",
+              }}
+            >
+              Store contact:{" "}
+              <strong style={{ color: "var(--spark-text)" }}>
+                {enrichment.onsitePoc}
+              </strong>
+            </p>
+          ) : null}
+
+          {enrichment?.notes ? (
+            <p
+              className="text-xs pt-1.5 whitespace-pre-wrap line-clamp-3"
+              style={{
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                color: "var(--spark-text-secondary)",
+              }}
+            >
+              {enrichment.notes}
+            </p>
+          ) : null}
         </div>
+
+        {/* Staffing & BA profile card */}
+        {(roster.length > 0 || canInviteBa || canPostBoard || loadingDetail) && (
+          <div
+            className="rounded-[12px] p-4 space-y-2.5"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p
+                className="text-xs font-semibold inline-flex items-center gap-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                <Users size={13} strokeWidth={1.75} />
+                Staffing
+                {roster.length > 0 ? (
+                  <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                    ({roster.length})
+                  </span>
+                ) : null}
+              </p>
+              {!isClient && (canInviteBa || canPostBoard) ? (
+                <div className="flex items-center gap-1.5">
+                  {canInviteBa && onInviteBa ? (
+                    <button
+                      type="button"
+                      onClick={() => onInviteBa(item)}
+                      className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
+                      title="Invite a Brand Ambassador to this shift (i)"
+                    >
+                      <UserPlus size={12} strokeWidth={1.75} />
+                      Invite BA
+                    </button>
+                  ) : null}
+                  {canPostBoard && onPostBoard ? (
+                    <button
+                      type="button"
+                      onClick={() => onPostBoard(item)}
+                      className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
+                      title="Post shift to the BA job board (b)"
+                    >
+                      <Megaphone size={12} strokeWidth={1.75} />
+                      Post to board
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
+            {roster.length > 0 ? (
+              <ul className="space-y-2">
+                {roster.map((ba) => {
+                  const display = isClient
+                    ? clientSafeBaName(ba.rawName)
+                    : ba.rawName;
+                  const stateChip =
+                    ba.state === "confirmed"
+                      ? "chip chip-lime chip-sm"
+                      : ba.state === "accepted"
+                        ? "chip chip-sky chip-sm"
+                        : "chip chip-muted chip-sm";
+                  const stateText =
+                    ba.state === "confirmed"
+                      ? "Confirmed"
+                      : ba.state === "accepted"
+                        ? "Accepted"
+                        : "Invited";
+                  const inner = (
+                    <>
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        {ba.headshotUrl && !isClient ? (
+                          <img
+                            src={ba.headshotUrl}
+                            alt={display}
+                            onError={(e) =>
+                              handleThumbError(e.currentTarget, ba.headshotUrl)
+                            }
+                            className="w-7 h-7 rounded-[8px] object-cover shrink-0"
+                          />
+                        ) : (
+                          <span
+                            className="spark-avatar shrink-0"
+                            style={{
+                              width: 28,
+                              height: 28,
+                              fontSize: "0.7rem",
+                              borderRadius: 8,
+                            }}
+                          >
+                            {ba.initials}
+                          </span>
+                        )}
+                        <span className="min-w-0">
+                          <span
+                            className="block text-xs font-semibold truncate"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {display}
+                          </span>
+                          {!isClient && ba.rating != null && ba.rating > 0 ? (
+                            <span
+                              className="block text-[11px] tab-num"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              ★ {ba.rating.toFixed(1)}
+                            </span>
+                          ) : null}
+                        </span>
+                      </span>
+                      <span className={`${stateChip} shrink-0`}>{stateText}</span>
+                    </>
+                  );
+
+                  if (!isClient && ba.uuid) {
+                    return (
+                      <li key={ba.uuid}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenChange(false);
+                            navigate(`/talent?ba=${encodeURIComponent(ba.uuid)}`);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
+                          title={`Open ${display}'s ambassador profile`}
+                        >
+                          {inner}
+                        </button>
+                      </li>
+                    );
+                  }
+                  return (
+                    <li
+                      key={ba.uuid || display}
+                      className="flex items-center justify-between gap-2 px-2 py-1"
+                    >
+                      {inner}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : loadingDetail ? (
+              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                Loading shift roster…
+              </p>
+            ) : (
+              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                No Brand Ambassador assigned yet.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Linked recap preview */}
+        {recaps.length > 0 ? (
+          <div
+            className="rounded-[12px] p-4 space-y-2.5"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p
+                className="text-xs font-semibold inline-flex items-center gap-1.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                <FileText size={13} strokeWidth={1.75} />
+                Linked recap{recaps.length > 1 ? `s (${recaps.length})` : ""}
+              </p>
+              {item.reportHref ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false);
+                    navigate(item.reportHref!);
+                  }}
+                  className="text-xs font-medium hover:underline"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  Campaign report →
+                </button>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              {recaps.slice(0, 3).map((rc) => (
+                <button
+                  key={rc.uuid}
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false);
+                    navigate(rc.viewPath, { state: { from: "/requests/list" } });
+                  }}
+                  className="w-full flex items-center justify-between gap-3 p-2.5 rounded-[8px] text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
+                  style={{
+                    border: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    {rc.heroUrl ? (
+                      <img
+                        src={rc.heroUrl}
+                        alt=""
+                        onError={(e) =>
+                          handleThumbError(e.currentTarget, rc.heroUrl)
+                        }
+                        className="w-10 h-10 rounded-[6px] object-cover shrink-0"
+                      />
+                    ) : null}
+                    <span className="min-w-0">
+                      <span
+                        className="block text-xs font-semibold truncate"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {rc.name}
+                      </span>
+                      <span
+                        className="block text-[11px] tab-num mt-0.5"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {[
+                          rc.sampled != null
+                            ? `${rc.sampled.toLocaleString("en-US")} sampled`
+                            : null,
+                          rc.sold != null
+                            ? `${rc.sold.toLocaleString("en-US")} sold`
+                            : null,
+                          rc.fileCount > 0
+                            ? `${rc.fileCount} photo${rc.fileCount === 1 ? "" : "s"}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Open recap details"}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`chip chip-sm ${
+                        rc.approved ? "chip-lime" : "chip-gold"
+                      }`}
+                    >
+                      {rc.approved ? "Approved" : "In review"}
+                    </span>
+                    <ArrowUpRight
+                      size={13}
+                      strokeWidth={1.75}
+                      style={{ color: "var(--spark-text-meta)" }}
+                    />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {/* SKUs */}
         {item.skus && item.skus.length > 0 ? (
           <div>
             <p
-              className="text-xs font-medium mb-1.5"
+              className="text-xs font-medium mb-1.5 tab-num"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              Products & SKUs ({item.skus.length})
+              Products &amp; SKUs ({item.skus.length})
             </p>
             <div className="flex flex-wrap gap-1.5">
               {item.skus.map((sku) => (
                 <span
                   key={sku}
-                  className="text-xs px-2.5 py-1 rounded-lg"
+                  className="text-xs px-2.5 py-1 rounded-[8px]"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
@@ -287,7 +938,7 @@ export const RequestQuickPeekSheet: React.FC<{
 
         {item.statusNote ? (
           <p
-            className="text-xs rounded-xl px-3 py-2"
+            className="text-xs rounded-[8px] px-3 py-2"
             style={{
               background: "rgba(var(--spark-ink-rgb),0.03)",
               border: "1px solid var(--spark-border)",
@@ -305,11 +956,7 @@ export const RequestQuickPeekSheet: React.FC<{
               type="button"
               disabled={approving}
               onClick={() => onApprove(item)}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
+              className="spark-btn-primary !py-2 !px-3.5 !text-xs"
             >
               <Check size={14} strokeWidth={1.75} />
               {approving ? "Approving…" : "Approve (a)"}
@@ -321,11 +968,10 @@ export const RequestQuickPeekSheet: React.FC<{
               type="button"
               disabled={approving}
               onClick={() => onDecline(item)}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+              className="spark-btn-ghost !py-2 !px-3.5 !text-xs"
               style={{
-                background: "transparent",
                 color: "var(--spark-flag-ink)",
-                border: "1px solid rgba(210,72,27,0.4)",
+                borderColor: "rgba(210,72,27,0.4)",
               }}
             >
               <X size={14} strokeWidth={1.75} />
@@ -336,21 +982,13 @@ export const RequestQuickPeekSheet: React.FC<{
           <button
             type="button"
             onClick={() => onOpenFull(item)}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition"
-            style={
+            className={
               item.canApprove && !item.isApprovedOptimistic && onApprove
-                ? {
-                    background: "transparent",
-                    color: "var(--spark-text)",
-                    border: "1px solid var(--spark-border)",
-                  }
-                : {
-                    background: "var(--spark-lime)",
-                    color: "var(--spark-on-accent)",
-                  }
+                ? "spark-btn-ghost !py-2 !px-3.5 !text-xs"
+                : "spark-btn-primary !py-2 !px-3.5 !text-xs"
             }
           >
-            Open full page
+            Open full view
             <ArrowUpRight size={14} strokeWidth={1.75} />
           </button>
 
@@ -358,39 +996,10 @@ export const RequestQuickPeekSheet: React.FC<{
             <button
               type="button"
               onClick={() => onEdit(item)}
-              className="px-3 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-border)",
-              }}
+              className="spark-btn-ghost !py-2 !px-3 !text-xs"
             >
               <Pencil size={13} strokeWidth={1.75} />
               Edit
-            </button>
-          ) : null}
-
-          {item.venue && item.venue !== "—" ? (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenChange(false);
-                openStoreSheet({
-                  requestId: item.id,
-                  storeName: item.venue,
-                  address: item.address ?? undefined,
-                  fallbackTitle: item.venue,
-                });
-              }}
-              className="px-3 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              <Store size={13} strokeWidth={1.75} />
-              Store profile
             </button>
           ) : null}
         </div>
@@ -415,7 +1024,9 @@ export const RequestQuickPeekSheet: React.FC<{
           {item.canApprove && !item.isApprovedOptimistic && onApprove ? (
             <span>· a approve</span>
           ) : null}
-          <span>· Enter full page</span>
+          {canInviteBa ? <span>· i invite BA</span> : null}
+          {canPostBoard ? <span>· b post board</span> : null}
+          <span>· Enter full view</span>
           <span>· Esc close</span>
         </div>
       </div>

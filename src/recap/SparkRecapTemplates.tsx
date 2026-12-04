@@ -2,6 +2,8 @@ import { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { GetCustomRecapsQuery } from "@/api/queries/CustomRecapsQuery";
 import type { CustomRecapsQuery as CustomRecapsQueryType } from "@api/queries/__generated__/CustomRecapsQuery.graphql";
 import { CustomRecapTemplateBuilderQuery } from "@/api/queries/CustomRecapTemplateBuilderQuery";
@@ -188,41 +190,17 @@ const Inner: React.FC = () => {
   }, [data, templatesWithFields]);
 
   return (
-    <div className="space-y-6 max-w-7xl">
-      {/* Header */}
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            RECAP TEMPLATES · {templates.length} ACTIVE
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Build the recap.
-          </h1>
-          <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-            Custom recap shapes per brand — what BAs see when they file
-            from the field.
-          </p>
-        </div>
-        <button
-          onClick={() => navigate("/recaps/templates/new")}
-          className="px-4 py-2 rounded-xl text-sm font-semibold"
-          style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
-          }}
-        >
-          + New template
-        </button>
-      </div>
+    <div className="space-y-6 w-full max-w-[1600px]">
+      <SparkPageHeader
+        eyebrow={`Recap templates · ${templates.length.toLocaleString("en-US")} active`}
+        title="Recap templates"
+        support="Custom recap field layouts per brand — what Brand Ambassadors complete when filing from the field."
+        action={
+          <SparkPrimaryButton onClick={() => navigate("/recaps/templates/new")}>
+            + New template
+          </SparkPrimaryButton>
+        }
+      />
 
       {/* Templates grid */}
       {templates.length === 0 ? (

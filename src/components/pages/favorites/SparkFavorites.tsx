@@ -23,6 +23,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -264,32 +265,12 @@ const Inner: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
-      <div>
-        <p
-          className="mono text-[10px]"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-text-meta)",
-          }}
-        >
-          FAVORITES · {favs.length} BAs
-        </p>
-        <h1
-          className="display text-4xl font-bold mt-2"
-          style={{ letterSpacing: "-0.04em" }}
-        >
-          First in line.
-        </h1>
-        <p
-          className="mt-2"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          BAs you've starred — Spark surfaces them first on every
-          applicant pool. Saved to your workspace, so the roster
-          follows your whole team.
-        </p>
-      </div>
+    <div className="space-y-6 w-full max-w-[1600px]">
+      <SparkPageHeader
+        eyebrow={`Favorites · ${favs.length.toLocaleString("en-US")} BAs`}
+        title="Favorite ambassadors"
+        support="Starred Brand Ambassadors surface first on every applicant pool across your team."
+      />
 
       {/* KPI tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

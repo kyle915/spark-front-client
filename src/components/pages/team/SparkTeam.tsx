@@ -12,6 +12,8 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkConfirm from "@/shared/SparkConfirm";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
@@ -94,46 +96,17 @@ const Inner: React.FC = () => {
   }, [allUsers]);
 
   return (
-    <div className="space-y-6 max-w-7xl">
-      <div className="flex items-end justify-between flex-wrap gap-3">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            TEAM · {allUsers.length} TOTAL
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Who's on Spark.
-          </h1>
-          <p
-            className="mt-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Admins, clients, and other users in this workspace.
-            Brand Ambassadors live on the People page.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setInviteOpen(true)}
-          className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-          style={{
-            background: "var(--spark-lime)",
-            color: "var(--spark-on-accent)",
-            border: "none",
-            cursor: "pointer",
-          }}
-        >
-          + Invite user
-        </button>
-      </div>
+    <div className="space-y-6 w-full max-w-[1600px]">
+      <SparkPageHeader
+        eyebrow={`Team · ${allUsers.length.toLocaleString("en-US")} total`}
+        title="Workspace team"
+        support="Admins, client stakeholders, and workspace members. Brand Ambassadors live on the People page."
+        action={
+          <SparkPrimaryButton onClick={() => setInviteOpen(true)}>
+            + Invite user
+          </SparkPrimaryButton>
+        }
+      />
 
       {/* Admins */}
       <Section

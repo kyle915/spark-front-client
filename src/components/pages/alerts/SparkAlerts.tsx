@@ -3,6 +3,8 @@ import { useAllConnectionPages } from "@/hooks/useAllConnectionPages";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkGhostButton from "@/shared/SparkGhostButton";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
@@ -198,39 +200,18 @@ const Inner: React.FC = () => {
 
   return (
     <div className="space-y-5 max-w-4xl">
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            {unread} UNREAD · LAST 48H
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            What you missed.
-          </h1>
-        </div>
-        {unread > 0 && (
-          <button
-            onClick={markAllRead}
-            className="mono text-[10px] px-3 py-2 rounded-xl"
-            style={{
-              letterSpacing: "0.18em",
-              background: "rgba(var(--spark-ink-rgb),0.04)",
-              color: "var(--spark-text-secondary)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            MARK ALL READ
-          </button>
-        )}
-      </div>
+      <SparkPageHeader
+        eyebrow={`${unread.toLocaleString("en-US")} unread · last 48h`}
+        title="Alerts"
+        support="Recent approval updates, staffing changes, and activity across the last 48 hours."
+        action={
+          unread > 0 ? (
+            <SparkGhostButton onClick={markAllRead}>
+              Mark all read
+            </SparkGhostButton>
+          ) : undefined
+        }
+      />
 
       {rows.length === 0 ? (
         <SparkEmptyState

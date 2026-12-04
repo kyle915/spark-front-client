@@ -1,6 +1,8 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { TenantFormsQuery } from "@/api/queries/TenantFormsQuery";
@@ -499,45 +501,19 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            CUSTOM FORMS · {defs.length}
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Form builder.
-          </h1>
-          <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-            Design custom request forms per brand. Each form can be
-            published to the internal admin queue, the public client
-            link, or both.
-          </p>
-        </div>
-        {!draft && (
-          <button
-            onClick={createNew}
-            disabled={busy}
-            className="px-5 py-3 rounded-2xl text-sm font-semibold"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-              opacity: busy ? 0.6 : 1,
-            }}
-          >
-            + New form
-          </button>
-        )}
-      </div>
+    <div className="space-y-6 w-full max-w-[1600px]">
+      <SparkPageHeader
+        eyebrow={`Custom forms · ${defs.length.toLocaleString("en-US")}`}
+        title="Form builder"
+        support="Design custom request forms per brand for the internal admin queue, the public client booking link, or both."
+        action={
+          !draft ? (
+            <SparkPrimaryButton onClick={createNew} disabled={busy}>
+              + New form
+            </SparkPrimaryButton>
+          ) : undefined
+        }
+      />
 
       {!draft && (
         <>

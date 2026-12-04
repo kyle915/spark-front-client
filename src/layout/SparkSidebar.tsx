@@ -2,7 +2,13 @@ import React, { Suspense, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { fetchQuery } from "react-relay";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
-import { isActive, pickActivePath } from "./navActive";
+import { pickActivePath } from "./navActive";
+import {
+  hasActiveItemInSection,
+  navSectionStorageKey,
+  resolveNavSectionOpen,
+  summarizeCollapsedSectionChip,
+} from "./sidebarSections";
 import {
   MULTI_AGENCY_SIDEBAR_PATHS,
   shouldShowMultiAgencySidebarLinks,
@@ -78,7 +84,11 @@ type ChipTone = "lime" | "orange" | "sky" | "purple" | "gold" | "muted";
 
 type NavItem = {
   label: string;
-  Icon: React.ComponentType<{ className?: string; size?: number }>;
+  Icon: React.ComponentType<{
+    className?: string;
+    size?: number;
+    strokeWidth?: number;
+  }>;
   to?: string;
   chip?: {
     text: string;
@@ -101,19 +111,18 @@ type NavItem = {
 type NavSection = {
   title: string;
   items: NavItem[];
+  pinned?: boolean;
   adminOnly?: boolean;
   clientTitle?: string;
 };
 
-// Stub items removed entirely (Apple pattern: don't show what doesn't exist).
-// Chip badges stripped for now until live counts are wired — fake numbers
-// erode trust faster than missing decoration.
-// `adminOnly` items + sections are hidden from client view. Client view
-// surfaces only what brand stakeholders need: their requests, their
-// recaps, reports, and the inbox to message Ignite.
+// Daily core loop stays pinned open at top; low-frequency workspace/setup,
+// admin ops, build, catalog, and system groups collapse into clean disclosure
+// drawers (persisted in localStorage, auto-opening when an inner route is active).
 const SECTIONS: NavSection[] = [
   {
     title: "Today",
+    pinned: true,
     items: [
       {
         label: "Dashboard",
@@ -137,6 +146,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     title: "Requests",
+    pinned: true,
     items: [
       {
         label: "Master Tracker",
@@ -163,16 +173,11 @@ const SECTIONS: NavSection[] = [
         to: "/walkups",
         adminOnly: true,
       },
-      {
-        label: "Bulk Upload",
-        Icon: Upload,
-        to: "/requests/bulk-upload",
-        clientLabel: "Bulk Upload",
-      },
     ],
   },
   {
     title: "Recaps",
+    pinned: true,
     items: [
       {
         label: "Recaps",
@@ -192,22 +197,12 @@ const SECTIONS: NavSection[] = [
         to: "/recaps/missing",
         adminOnly: true,
       },
-      {
-        label: "Receipts",
-        Icon: Receipt,
-        to: "/receipts",
-        adminOnly: true,
-      },
-      {
-        label: "Receipt checks",
-        Icon: ShieldCheck,
-        to: "/receipt-checks",
-        adminOnly: true,
-      },
     ],
   },
   {
     title: "Analytics",
+    clientTitle: "Insights",
+    pinned: true,
     items: [
       {
         label: "Reports & ROI",
@@ -221,20 +216,35 @@ const SECTIONS: NavSection[] = [
         to: "/weekly-summaries",
         adminOnly: true,
       },
-      { label: "AI connector", Icon: Plug, to: "/ai-connector" },
+      {
+        label: "Inbox",
+        Icon: Mail,
+        to: "/inbox",
+        clientLabel: "Inbox",
+      },
     ],
   },
   {
     title: "Workspace",
+    clientTitle: "Workspace & setup",
     items: [
       {
-        label: "Timesheet",
-        Icon: Receipt,
-        to: "/timesheet",
-        adminOnly: true,
+        label: "Bulk Upload",
+        Icon: Upload,
+        to: "/requests/bulk-upload",
+        clientLabel: "Bulk Upload",
       },
-      { label: "Jobs", Icon: Hammer, to: "/jobs", adminOnly: true },
-      { label: "Chat", Icon: MessageCircle, to: "/chat", adminOnly: true },
+      {
+        label: "Brand Kit",
+        Icon: Palette,
+        to: "/brand-kit",
+        clientLabel: "Brand Kit",
+      },
+      {
+        label: "AI connector",
+        Icon: Plug,
+        to: "/ai-connector",
+      },
       {
         label: "Workspace & Agencies",
         Icon: Building2,
@@ -254,12 +264,6 @@ const SECTIONS: NavSection[] = [
         clientLabel: "Finance Queue",
       },
       {
-        label: "Brand Kit",
-        Icon: Palette,
-        to: "/brand-kit",
-        clientLabel: "Brand Kit",
-      },
-      {
         label: "Plans & Billing",
         Icon: CreditCard,
         to: "/plans-billing",
@@ -270,6 +274,17 @@ const SECTIONS: NavSection[] = [
         Icon: BookOpen,
         to: "/setup-guide",
         clientLabel: "Setup Guide",
+      },
+      {
+        label: "Alerts",
+        Icon: Bell,
+        to: "/alerts",
+      },
+      {
+        label: "Help",
+        Icon: HelpCircle,
+        to: "/help",
+        clientLabel: "Help & Support",
       },
     ],
   },
@@ -284,28 +299,41 @@ const SECTIONS: NavSection[] = [
         adminOnly: true,
       },
       { label: "Search Talent", Icon: Users, to: "/talent" },
+      { label: "Jobs", Icon: Hammer, to: "/jobs", adminOnly: true },
       { label: "Favorites", Icon: Star, to: "/favorites" },
       { label: "Spark Academy", Icon: GraduationCap, to: "/academy" },
     ],
   },
   {
     title: "Communication",
+    adminOnly: true,
     items: [
+      { label: "Chat", Icon: MessageCircle, to: "/chat", adminOnly: true },
       { label: "Announcements", Icon: Megaphone, to: "/announcements", adminOnly: true },
-      { label: "Inbox", Icon: Mail, to: "/inbox" },
-      { label: "Alerts", Icon: Bell, to: "/alerts" },
-      {
-        label: "Help",
-        Icon: HelpCircle,
-        to: "/help",
-        clientLabel: "Help & Support",
-      },
     ],
   },
   {
     title: "Operations",
     adminOnly: true,
     items: [
+      {
+        label: "Receipts",
+        Icon: Receipt,
+        to: "/receipts",
+        adminOnly: true,
+      },
+      {
+        label: "Receipt checks",
+        Icon: ShieldCheck,
+        to: "/receipt-checks",
+        adminOnly: true,
+      },
+      {
+        label: "Timesheet",
+        Icon: Receipt,
+        to: "/timesheet",
+        adminOnly: true,
+      },
       { label: "Payroll · Hours", Icon: Clock, to: "/payroll" },
       { label: "Payments · Wingspan", Icon: CreditCard, to: "/payments" },
     ],
@@ -394,48 +422,99 @@ const badgeClass = (tone: ChipTone): string => {
 const CollapsibleNavSection: React.FC<{
   section: NavSection;
   activePath: string | null;
-  defaultOpen: boolean;
+  activeInSection: boolean;
+  collapsedRail?: boolean;
+  defaultOpen?: boolean;
   onStub: (label: string) => void;
   isClient?: boolean;
-}> = ({ section, activePath, defaultOpen, onStub, isClient }) => {
-  // Remember each section's open/closed state across reloads. The section
-  // holding the current page still opens by default the first time.
-  const storageKey = `@spark.nav.open.${section.title}`;
-  const [open, setOpenState] = useState<boolean>(() => {
+}> = ({
+  section,
+  activePath,
+  activeInSection,
+  collapsedRail = false,
+  defaultOpen = false,
+  onStub,
+  isClient,
+}) => {
+  const storageKey = navSectionStorageKey(section.title);
+  const [persistedValue, setPersistedValue] = useState<string | null>(() => {
     try {
-      const saved = window.localStorage.getItem(storageKey);
-      if (saved === "1") return true;
-      if (saved === "0") return false;
+      return window.localStorage.getItem(storageKey);
     } catch {
-      /* storage unavailable — fall through */
+      return null;
     }
-    return defaultOpen;
   });
-  const setOpen = (next: boolean | ((prev: boolean) => boolean)) => {
-    setOpenState((prev) => {
-      const value = typeof next === "function" ? next(prev) : next;
-      try {
-        window.localStorage.setItem(storageKey, value ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return value;
-    });
+  const isOpen = resolveNavSectionOpen({
+    pinned: section.pinned,
+    collapsedRail,
+    activeInSection,
+    persistedValue,
+    defaultOpen,
+  });
+  const toggleOpen = () => {
+    const next = !isOpen;
+    const raw = next ? "1" : "0";
+    setPersistedValue(raw);
+    try {
+      window.localStorage.setItem(storageKey, raw);
+    } catch {
+      /* ignore */
+    }
   };
   const title =
     isClient && section.clientTitle ? section.clientTitle : section.title;
+  const collapsedChip = !isOpen
+    ? summarizeCollapsedSectionChip(section)
+    : null;
+
+  if (section.pinned) {
+    return (
+      <div>
+        <div className="nav-section select-none" aria-hidden="true">
+          <span>{title}</span>
+        </div>
+        <div className="space-y-0.5 px-1">
+          {section.items.map((item) => (
+            <NavRow
+              key={item.label}
+              item={item}
+              activePath={activePath}
+              onStub={onStub}
+              isClient={isClient}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
       <button
-        onClick={() => setOpen((v) => !v)}
-        className="nav-section w-full flex items-center justify-between transition"
+        type="button"
+        onClick={toggleOpen}
+        aria-expanded={isOpen}
+        className="nav-section w-full flex items-center justify-between gap-1.5 transition hover:text-white/85"
         style={{ background: "transparent", border: "none", cursor: "pointer" }}
       >
-        <span>{title}</span>
-        {open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+        <span className="truncate">{title}</span>
+        <span className="inline-flex items-center gap-1.5 shrink-0">
+          {collapsedChip ? (
+            <span
+              className={`nav-badge ${badgeClass(collapsedChip.tone)}`}
+              aria-label={collapsedChip.label}
+            >
+              {collapsedChip.text}
+            </span>
+          ) : null}
+          {isOpen ? (
+            <ChevronDown size={11} strokeWidth={1.75} />
+          ) : (
+            <ChevronRight size={11} strokeWidth={1.75} />
+          )}
+        </span>
       </button>
-      {open && (
+      {isOpen && (
         <div className="space-y-0.5 px-1">
           {section.items.map((item) => (
             <NavRow
@@ -472,7 +551,7 @@ const NavRow: React.FC<{
         style={{ width: 22, opacity: 0.85 }}
         aria-hidden
       >
-        <Icon size={16} />
+        <Icon size={16} strokeWidth={1.75} />
       </span>
       <span className="truncate spark-sidebar-label">{label}</span>
       {item.chip?.quiet ? (
@@ -622,36 +701,42 @@ const SidebarNav: React.FC<{
   }));
 
   const activePath = pickActivePath(withChips, pathname, isClient);
+  const pinnedSections = withChips.filter((s) => s.pinned);
+  const secondarySections = withChips.filter((s) => !s.pinned);
 
   return (
     <nav className="flex-1 overflow-y-auto px-2 py-2 hide-scroll">
-      {withChips.map((section) => {
-        const activeInSection = section.items.some(
-          (it) => it.to && isActive(it.to, pathname),
-        );
-        return (
-          <CollapsibleNavSection
-            key={section.title}
-            section={section}
-            activePath={activePath}
-            defaultOpen={
-              collapsed ||
-              (section.title === "Catalogs" ||
-              section.title === "Build" ||
-              section.title === "System"
-                ? activeInSection
-                : isClient ||
-                  section.title === "Today" ||
-                  section.title === "Recaps" ||
-                  section.title === "Requests" ||
-                  section.title === "Analytics" ||
-                  activeInSection)
-            }
-            onStub={onStub}
-            isClient={isClient}
-          />
-        );
-      })}
+      {pinnedSections.map((section) => (
+        <CollapsibleNavSection
+          key={section.title}
+          section={section}
+          activePath={activePath}
+          activeInSection={hasActiveItemInSection(section, pathname, isClient)}
+          collapsedRail={collapsed}
+          defaultOpen
+          onStub={onStub}
+          isClient={isClient}
+        />
+      ))}
+      {secondarySections.length > 0 ? (
+        <div
+          className="mx-2 my-2 spark-sidebar-expand-only"
+          style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+          aria-hidden="true"
+        />
+      ) : null}
+      {secondarySections.map((section) => (
+        <CollapsibleNavSection
+          key={section.title}
+          section={section}
+          activePath={activePath}
+          activeInSection={hasActiveItemInSection(section, pathname, isClient)}
+          collapsedRail={collapsed}
+          defaultOpen={false}
+          onStub={onStub}
+          isClient={isClient}
+        />
+      ))}
     </nav>
   );
 };
@@ -776,35 +861,41 @@ export const SparkSidebar: React.FC = () => {
   // fallback below — so if the counts query ever throws, the nav stays
   // fully usable (just no badge numbers) instead of blanking the app.
   const activePath = pickActivePath(visibleSections, pathname, isClient);
+  const pinnedFallback = visibleSections.filter((s) => s.pinned);
+  const secondaryFallback = visibleSections.filter((s) => !s.pinned);
   const navFallback = (
     <nav className="flex-1 overflow-y-auto px-2 py-2 hide-scroll">
-      {visibleSections.map((section) => {
-        const activeInSection = section.items.some(
-          (it) => it.to && isActive(it.to, pathname),
-        );
-        return (
-          <CollapsibleNavSection
-            key={section.title}
-            section={section}
-            activePath={activePath}
-            defaultOpen={
-              collapsed ||
-              (section.title === "Catalogs" ||
-              section.title === "Build" ||
-              section.title === "System"
-                ? activeInSection
-                : isClient ||
-                  section.title === "Today" ||
-                  section.title === "Recaps" ||
-                  section.title === "Requests" ||
-                  section.title === "Analytics" ||
-                  activeInSection)
-            }
-            onStub={onStub}
-            isClient={isClient}
-          />
-        );
-      })}
+      {pinnedFallback.map((section) => (
+        <CollapsibleNavSection
+          key={section.title}
+          section={section}
+          activePath={activePath}
+          activeInSection={hasActiveItemInSection(section, pathname, isClient)}
+          collapsedRail={collapsed}
+          defaultOpen
+          onStub={onStub}
+          isClient={isClient}
+        />
+      ))}
+      {secondaryFallback.length > 0 ? (
+        <div
+          className="mx-2 my-2 spark-sidebar-expand-only"
+          style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+          aria-hidden="true"
+        />
+      ) : null}
+      {secondaryFallback.map((section) => (
+        <CollapsibleNavSection
+          key={section.title}
+          section={section}
+          activePath={activePath}
+          activeInSection={hasActiveItemInSection(section, pathname, isClient)}
+          collapsedRail={collapsed}
+          defaultOpen={false}
+          onStub={onStub}
+          isClient={isClient}
+        />
+      ))}
     </nav>
   );
 

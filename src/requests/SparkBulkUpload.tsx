@@ -4,6 +4,8 @@ import { fetchQuery } from "relay-runtime";
 import environment, {
   executeAuthenticatedGraphQL,
 } from "@api/relay/environment";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkGhostButton from "@/shared/SparkGhostButton";
 import Layout from "@/layout/Layout";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -457,46 +459,16 @@ const Inner: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      {/* Header */}
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.18em",
-              color: "var(--spark-text-meta)",
-            }}
-          >
-            BULK UPLOAD
-          </p>
-          <h1
-            className="display text-4xl font-bold mt-2"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Drop in a spreadsheet.
-          </h1>
-          <p
-            className="mt-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Schedule dozens of activations at once. We validate every row
-            before anything writes — so a typo on row 7 doesn't break
-            rows 1-6.
-          </p>
-        </div>
-        <button
-          onClick={() => navigate("/requests/list")}
-          className="mono text-[10px] px-3 py-2 rounded-xl"
-          style={{
-            letterSpacing: "0.18em",
-            background: "rgba(var(--spark-ink-rgb),0.04)",
-            color: "var(--spark-text-secondary)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          ← BACK TO TRACKER
-        </button>
-      </div>
+      <SparkPageHeader
+        eyebrow="Requests"
+        title="Bulk upload"
+        support="Schedule dozens of activations from a CSV or Excel sheet. Every row is validated before anything writes."
+        action={
+          <SparkGhostButton onClick={() => navigate("/requests/list")}>
+            ← Back to tracker
+          </SparkGhostButton>
+        }
+      />
 
       {/* Step 1: template */}
       <div className="spark-card p-5">

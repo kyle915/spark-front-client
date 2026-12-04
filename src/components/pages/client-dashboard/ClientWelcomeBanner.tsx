@@ -5,9 +5,10 @@ import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { clientWelcomeStorageKey } from "@/components/pages/people/userActivationStatus";
 
-export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
-  brandName,
-}) => {
+export const ClientWelcomeBanner: React.FC<{
+  brandName?: string | null;
+  hasLiveProgram?: boolean;
+}> = ({ brandName, hasLiveProgram = false }) => {
   const { isClient } = useSparkRole();
   const { user, tenantId } = useAuthStore();
   const storageKey = clientWelcomeStorageKey(
@@ -23,7 +24,7 @@ export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
     }
   });
 
-  if (!isClient || dismissed) return null;
+  if (!isClient || dismissed || hasLiveProgram) return null;
 
   const dismiss = () => {
     setDismissed(true);
@@ -43,22 +44,16 @@ export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-lime)",
-            }}
-          >
-            WELCOME TO {brandName ? brandName.toUpperCase() : "YOUR WORKSPACE"}
+          <p className="label-mini">
+            {brandName ? `Welcome to ${brandName}` : "Workspace getting started"}
           </p>
           <h2
-            className="display text-lg font-bold mt-0.5"
+            className="display text-lg font-semibold mt-0.5"
             style={{ letterSpacing: "-0.02em" }}
           >
             {greetingName
-              ? `Glad you're here, ${greetingName}.`
-              : "Your field program at a glance."}
+              ? `Glad you're here, ${greetingName}`
+              : "Your field program at a glance"}
           </h2>
         </div>
         <button
@@ -66,17 +61,17 @@ export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
           onClick={dismiss}
           aria-label="Dismiss welcome guide"
           title="Dismiss"
-          className="rounded-lg p-1.5 transition hover:bg-white/5"
+          className="rounded-[8px] p-1.5 transition hover:bg-white/5"
           style={{ color: "var(--spark-text-meta)" }}
         >
-          <X size={16} />
+          <X size={16} strokeWidth={1.75} />
         </button>
       </div>
 
       <div className="grid sm:grid-cols-3 gap-2.5">
         <Link
           to="/requests/create"
-          className="rounded-xl p-3 transition hov flex items-start gap-2.5"
+          className="rounded-[8px] p-3 transition hov flex items-start gap-2.5"
           style={{
             background: "var(--spark-bg)",
             border: "1px solid var(--spark-border)",
@@ -86,6 +81,7 @@ export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
         >
           <CalendarPlus
             size={16}
+            strokeWidth={1.75}
             className="shrink-0 mt-0.5"
             style={{ color: "var(--spark-lime)" }}
           />
@@ -102,7 +98,7 @@ export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
 
         <Link
           to="/account-map"
-          className="rounded-xl p-3 transition hov flex items-start gap-2.5"
+          className="rounded-[8px] p-3 transition hov flex items-start gap-2.5"
           style={{
             background: "var(--spark-bg)",
             border: "1px solid var(--spark-border)",
@@ -112,6 +108,7 @@ export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
         >
           <MapPin
             size={16}
+            strokeWidth={1.75}
             className="shrink-0 mt-0.5"
             style={{ color: "var(--spark-sky)" }}
           />
@@ -128,7 +125,7 @@ export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
 
         <Link
           to="/email-preferences"
-          className="rounded-xl p-3 transition hov flex items-start gap-2.5"
+          className="rounded-[8px] p-3 transition hov flex items-start gap-2.5"
           style={{
             background: "var(--spark-bg)",
             border: "1px solid var(--spark-border)",
@@ -138,6 +135,7 @@ export const ClientWelcomeBanner: React.FC<{ brandName?: string | null }> = ({
         >
           <Mail
             size={16}
+            strokeWidth={1.75}
             className="shrink-0 mt-0.5"
             style={{ color: "var(--spark-gold)" }}
           />

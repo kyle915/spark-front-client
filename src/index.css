@@ -661,7 +661,7 @@ textarea::placeholder {
 .spark-card {
   background: var(--spark-surface);
   border: 1px solid var(--spark-hairline, var(--spark-border));
-  border-radius: var(--spark-radius-card, 14px);
+  border-radius: var(--spark-radius-card, 12px);
   box-shadow: var(--spark-card-shadow);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
@@ -725,7 +725,7 @@ textarea::placeholder {
   font-size: 0.875rem;
   cursor: pointer;
   text-decoration: none;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .spark-btn-primary:disabled {
   opacity: 0.45;
@@ -733,6 +733,9 @@ textarea::placeholder {
 }
 .spark-btn-primary:not(:disabled):hover {
   opacity: 0.9;
+}
+.spark-btn-primary:not(:disabled):active {
+  transform: scale(0.985);
 }
 .spark-btn-ghost {
   display: inline-flex;
@@ -747,10 +750,26 @@ textarea::placeholder {
   font-size: 0.875rem;
   cursor: pointer;
   text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .spark-btn-ghost:hover {
   color: var(--spark-text);
   border-color: rgba(var(--spark-ink-rgb), 0.24);
+}
+.spark-btn-ghost:not(:disabled):active,
+.pill-btn:not(:disabled):active,
+.spark-sidebar-cta:active,
+.spark-quick-edit-btn:active {
+  transform: scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-btn-primary:not(:disabled):active,
+  .spark-btn-ghost:not(:disabled):active,
+  .pill-btn:not(:disabled):active,
+  .spark-sidebar-cta:active,
+  .spark-quick-edit-btn:active {
+    transform: none;
+  }
 }
 /* Unboxed filter chrome — sits directly on the canvas divided by hairlines
    so white cards stay reserved for primary data. */
@@ -881,6 +900,7 @@ textarea::placeholder {
   --tw-border-spacing-y: 0;
   border-collapse: separate;
   font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 .spark-tracker-table :where(th, td) {
   padding-block: 0.4rem !important;
@@ -925,7 +945,7 @@ textarea::placeholder {
   padding: 2.5rem 1.5rem;
   background: linear-gradient(180deg, var(--spark-surface), var(--spark-surface-2));
   border: 1px solid var(--spark-hairline, var(--spark-border));
-  border-radius: var(--spark-radius-card, 14px);
+  border-radius: var(--spark-radius-card, 12px);
 }
 .spark-fade-in {
   /* Short and subtle: a long fade made every page look greyed-out on load. */

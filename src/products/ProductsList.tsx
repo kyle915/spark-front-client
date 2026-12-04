@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
 import Layout from "@/layout/Layout";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { ProductTypesQuery } from "@api/queries/ProductTypesQuery";
 import type { ProductTypesQuery as ProductTypesQueryType } from "@api/queries/__generated__/ProductTypesQuery.graphql";
 import TenantProductsGrid from "@/products/TenantProductsGrid";
 import { useAuthStore } from "@/store/authStore";
-import { ShoppingCartIcon, PlusIcon } from "@heroicons/react/24/solid";
-import { FilterIcon, FunnelXIcon } from "lucide-react";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { SparkPrimaryLink } from "@/shared/SparkPrimaryButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
+import { Filter, FunnelX, Plus } from "lucide-react";
 
 type ProductTypeFilterProps = {
   tenantId: string;
@@ -37,12 +38,11 @@ const ProductTypeFilter = ({
   );
 
   return (
-    <div className="form-control w-full sm:w-64">
-      <label className="label pb-1">
-        <span className="label-text">Product type</span>
-      </label>
+    <div className="w-full sm:w-64">
+      <label className="label-mini block mb-1.5">Product type</label>
       <select
-        className="select select-bordered w-full rounded-full"
+        className="spark-input w-full px-3 py-2 text-sm"
+        style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -64,48 +64,37 @@ const ProductsList = () => {
 
   return (
     <Layout>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <ShoppingCartIcon className="w-8 h-8 text-primary" />
-            </div>
-            <h1>All Products</h1>
-          </div>
-          <p className="text-base-content/70">
-            Manage and browse all products in the system.
-          </p>
-        </div>
-        <Link
-          to="/products/create-product"
-          className="btn btn-primary rounded-full gap-1 whitespace-nowrap self-start sm:self-auto"
-        >
-          <PlusIcon className="w-4 h-4" /> Add product
-        </Link>
-      </div>
+      <div className="space-y-6 w-full max-w-[1600px]">
+        <SparkPageHeader
+          eyebrow="Catalog"
+          title="Products & SKUs"
+          support="Manage the SKUs available for requests, field check-ins, and recap attribution."
+          action={
+            <SparkPrimaryLink to="/products/create-product">
+              <Plus size={15} strokeWidth={1.75} />
+              Add product
+            </SparkPrimaryLink>
+          }
+        />
 
-      <div className="flex flex-col gap-4">
         <div className="spark-card p-4">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-1">
-              <FilterIcon className="w-4 h-4" />
-              <h2 className="text-sm font-semibold text-base-content/70">
-                Filters
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-1.5">
+              <Filter size={14} strokeWidth={1.75} style={{ color: "var(--spark-text-meta)" }} />
+              <h2 className="text-xs font-semibold" style={{ color: "var(--spark-text-secondary)" }}>
+                Filter by category
               </h2>
             </div>
 
-            {selectedProductTypeId && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setSelectedProductTypeId("")}
-                >
-                  <FunnelXIcon className="w-4 h-4" />
-                  Clear filters
-                </button>
-              </>
-            )}
+            {selectedProductTypeId ? (
+              <SparkGhostButton
+                className="!py-1 !px-2.5 !text-xs"
+                onClick={() => setSelectedProductTypeId("")}
+              >
+                <FunnelX size={13} strokeWidth={1.75} />
+                Clear filter
+              </SparkGhostButton>
+            ) : null}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {tenantId ? (
@@ -117,25 +106,22 @@ const ProductsList = () => {
             ) : null}
           </div>
         </div>
-      </div>
 
-      <div className="mb-4">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4"></div>
-        </div>
+        {!tenantId ? (
+          <div
+            className="spark-card p-5 text-sm"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Select a workspace in the sidebar to view its product catalog.
+          </div>
+        ) : (
+          <TenantProductsGrid
+            tenantId={tenantId}
+            productTypeIdFilter={selectedProductTypeId}
+            hideTypeFilter
+          />
+        )}
       </div>
-
-      {!tenantId ? (
-        <div className="alert alert-warning">
-          <span>Please select a tenant to see products.</span>
-        </div>
-      ) : (
-        <TenantProductsGrid
-          tenantId={tenantId}
-          productTypeIdFilter={selectedProductTypeId}
-          hideTypeFilter
-        />
-      )}
     </Layout>
   );
 };

@@ -549,77 +549,94 @@ const ClientInner: React.FC = () => {
     return { startDate: isoDay(today), endDate: isoDay(end) };
   }, [horizonDays]);
 
-  return (
-    <div className="space-y-6 max-w-7xl spark-fade-in spark-scale">
-      <SparkPageHeader
-        eyebrow="Your program"
-        title="Home"
-      />
+  const brandLabel =
+    tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) ||
+    tenantMeta?.requestUrlName;
+  const hasLiveProgram =
+    counts.tracker > 0 || counts.upcoming > 0 || counts.recapsDue > 0;
 
-      <BrandViewSwitch tenantId={tenantId} view={brandView} onChange={chooseBrandView} />
+  return (
+    <div className="space-y-5 w-full max-w-[1600px] spark-fade-in spark-scale">
+      <div
+        className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-2.5"
+        style={{
+          borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        <SparkPageHeader
+          eyebrow={brandLabel || "Your program"}
+          title="Home"
+        />
+        <div className="flex flex-wrap items-center gap-2.5">
+          {scope.active ? (
+            <TerritoryScopeBadge
+              scope={scope}
+              onResetToNational={() => setTerritoryMode("national")}
+            />
+          ) : null}
+          <BrandViewSwitch
+            tenantId={tenantId}
+            view={brandView}
+            onChange={chooseBrandView}
+          />
+          {torch && brandView !== "compare" ? (
+            <DashboardProgramSwitch program={program} onChange={choose} />
+          ) : null}
+          {brandView !== "compare" ? (
+            <div
+              ref={tabListRef}
+              role="tablist"
+              aria-label="Dashboard views"
+              className={`spark-hub-tabs !border-b-0 ${tabIndicator.visible ? "has-hub-indicator " : ""}max-w-full overflow-x-auto spark-scroll-fade`}
+            >
+              {tabIndicator.visible ? (
+                <span
+                  aria-hidden="true"
+                  className="spark-hub-indicator"
+                  style={{
+                    width: tabIndicator.width,
+                    transform: `translateX(${tabIndicator.left}px)`,
+                  }}
+                />
+              ) : null}
+              {(
+                [
+                  { key: "overview", label: "Overview" },
+                  { key: "performance", label: "Performance" },
+                ] as { key: TabKey; label: string }[]
+              ).map((t) => {
+                const active = activeTab === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    ref={(node) => {
+                      tabButtonRefs.current[t.key] = node;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onPointerEnter={() => warmHubTab(t.key)}
+                    onFocus={() => warmHubTab(t.key)}
+                    onClick={() => switchTab(t.key)}
+                    className={`spark-hub-tab whitespace-nowrap ${active ? "is-active" : ""}`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
       {brandView === "compare" && tenantId ? (
         <BrandComparePanel tenantId={tenantId} canManageAccess={false} />
       ) : (<>
 
       <ClientWelcomeBanner
-        brandName={
-          tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) ||
-          tenantMeta?.requestUrlName
-        }
+        brandName={brandLabel}
+        hasLiveProgram={hasLiveProgram}
       />
-
-      {scope.active ? (
-        <div>
-          <TerritoryScopeBadge
-            scope={scope}
-            onResetToNational={() => setTerritoryMode("national")}
-          />
-        </div>
-      ) : null}
-
-      {/* Flush underline hub tabs — Overview / Performance. */}
-      <div
-        ref={tabListRef}
-        role="tablist"
-        aria-label="Dashboard views"
-        className={`spark-hub-tabs ${tabIndicator.visible ? "has-hub-indicator " : ""}max-w-full overflow-x-auto spark-scroll-fade`}
-      >
-        {tabIndicator.visible ? (
-          <span
-            aria-hidden="true"
-            className="spark-hub-indicator"
-            style={{
-              width: tabIndicator.width,
-              transform: `translateX(${tabIndicator.left}px)`,
-            }}
-          />
-        ) : null}
-        {(
-          [
-            { key: "overview", label: "Overview" },
-            { key: "performance", label: "Performance" },
-          ] as { key: TabKey; label: string }[]
-        ).map((t) => {
-          const active = activeTab === t.key;
-          return (
-            <button
-              key={t.key}
-              ref={(node) => {
-                tabButtonRefs.current[t.key] = node;
-              }}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onPointerEnter={() => warmHubTab(t.key)}
-              onFocus={() => warmHubTab(t.key)}
-              onClick={() => switchTab(t.key)}
-              className={`spark-hub-tab whitespace-nowrap ${active ? "is-active" : ""}`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
 
       {/* Tab content */}
       {activeTab === "overview" && (<>
@@ -676,10 +693,6 @@ const ClientInner: React.FC = () => {
           </div>
         ) : null}
 
-      {torch ? (
-        <DashboardProgramSwitch program={program} onChange={choose} />
-      ) : null}
-
       {counts.approvals > 0 ||
       counts.recapsDue > 0 ||
       counts.alertsUnread > 0 ? (
@@ -690,7 +703,7 @@ const ClientInner: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setApprovalsOpen(true)}
-                className="flex-1 flex items-center justify-between text-left gap-3 rounded-xl px-3 py-2 hover:bg-base-300/40 transition"
+                className="flex-1 flex items-center justify-between text-left gap-3 rounded-[8px] px-3 py-2 transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
               >
                 <span className="flex items-baseline gap-2 min-w-0">
                   <span className="spark-kpi-value spark-kpi-value-sm is-orange">
@@ -711,7 +724,7 @@ const ClientInner: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate("/recaps/list")}
-                className="flex-1 flex items-center justify-between text-left gap-3 rounded-xl px-3 py-2 hover:bg-base-300/40 transition"
+                className="flex-1 flex items-center justify-between text-left gap-3 rounded-[8px] px-3 py-2 transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
               >
                 <span className="flex items-baseline gap-2 min-w-0">
                   <span className="spark-kpi-value spark-kpi-value-sm is-orange">
@@ -728,7 +741,7 @@ const ClientInner: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate("/inbox")}
-                className="flex-1 flex items-center justify-between text-left gap-3 rounded-xl px-3 py-2 hover:bg-base-300/40 transition"
+                className="flex-1 flex items-center justify-between text-left gap-3 rounded-[8px] px-3 py-2 transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
               >
                 <span className="flex items-baseline gap-2 min-w-0">
                   <span className="spark-kpi-value spark-kpi-value-sm is-orange">

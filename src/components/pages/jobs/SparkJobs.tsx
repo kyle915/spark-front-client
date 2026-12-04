@@ -3,6 +3,9 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
 import { JobsQuery } from "@/api/queries/JobsQuery";
 import type { JobsQuery as JobsQueryType } from "@api/queries/__generated__/JobsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
@@ -143,24 +146,12 @@ const JobsInner: React.FC = () => {
             </div>
             <div className="flex items-center gap-6 flex-wrap">
               <div className="text-right">
-                <p className="label-mini">ROLE</p>
+                <p className="label-mini">Role</p>
                 <p className="font-semibold text-sm">{j.role}</p>
-              </div>
-              <div className="text-right">
-                <p className="label-mini">SLOTS</p>
-                <p className="font-semibold text-sm tab-num">—</p>
-              </div>
-              <div className="text-right">
-                <p className="label-mini">APPLICANTS</p>
-                <p
-                  className="font-semibold text-sm tab-num"
-                  style={{ color: "var(--spark-lime)" }}
-                >
-                  —
-                </p>
               </div>
               {isAdmin && (
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setDeleteTarget({
@@ -169,26 +160,21 @@ const JobsInner: React.FC = () => {
                     });
                   }}
                   title="Delete this gig — removes it from the board + tracker (recoverable)"
-                  className="px-3 py-2 rounded-xl text-xs font-semibold"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold"
                   style={{
-                    background: "transparent",
                     color: "var(--spark-orange, #ef5a2a)",
-                    border: "1px solid var(--spark-border)",
                   }}
                 >
                   Delete
                 </button>
               )}
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   navigate(`/job/view/${j.uuid}`);
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold"
-                style={{
-                  background: "var(--spark-lime)",
-                  color: "var(--spark-on-accent)",
-                }}
+                className="spark-btn-primary !py-1.5 !px-3.5 !text-xs"
               >
                 Review
               </button>
@@ -217,48 +203,21 @@ export default function SparkJobs() {
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
-        {/* Header */}
-        <div className="flex items-end justify-between flex-wrap gap-4">
-          <div>
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              JOB BOARD
-            </p>
-            <h1
-              className="display text-4xl font-bold mt-2"
-              style={{ letterSpacing: "-0.04em" }}
-            >
-              Post jobs. Assign the best.
-            </h1>
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            <button
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-              style={{
-                background: "transparent",
-                color: "var(--spark-text)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              Templates
-            </button>
-            <button
-              onClick={() => navigate("/requests/create")}
-              className="px-4 py-2 rounded-xl text-sm font-semibold"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-              }}
-            >
-              + Post new job
-            </button>
-          </div>
-        </div>
+        <SparkPageHeader
+          eyebrow="People & talent"
+          title="Job board"
+          support="Open shifts posted to the Brand Ambassador board for applicants."
+          action={
+            <>
+              <SparkGhostButton onClick={() => navigate("/forms/builder")}>
+                Form templates
+              </SparkGhostButton>
+              <SparkPrimaryButton onClick={() => navigate("/requests/create")}>
+                + Post new job
+              </SparkPrimaryButton>
+            </>
+          }
+        />
 
         {/* Stats strip */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">

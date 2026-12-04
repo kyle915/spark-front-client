@@ -13,6 +13,8 @@ import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { SparkGhostLink } from "@/shared/SparkGhostButton";
 import SparkConfirm from "@/shared/SparkConfirm";
 import WebhooksPanel from "@/pilot/WebhooksPanel";
 import { MyAiConnectionsQuery } from "@/api/queries/MyAiConnectionsQuery";
@@ -169,24 +171,16 @@ export default function SparkAiConnector() {
   return (
     <Layout>
       <div className="space-y-6 max-w-4xl">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-2xl">
-            <h1 className="display text-4xl font-bold" style={{ letterSpacing: "-0.04em" }}>
-              AI Connector &amp; Webhooks
-            </h1>
-            <p className="mt-2" style={meta}>
-              Connect Claude or ChatGPT via the official Spark MCP server, or push real-time signed
-              webhooks into HubSpot, Klaviyo, Airtable, and Zapier. Strictly scoped to your brand.
-            </p>
-          </div>
-          <Link
-            to="/setup-guide#webhooks"
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold border no-underline shrink-0"
-            style={{ borderColor: "var(--spark-border)", color: "var(--spark-text)" }}
-          >
-            Setup guide &amp; HMAC snippets →
-          </Link>
-        </div>
+        <SparkPageHeader
+          eyebrow="Integrations"
+          title="AI connector & webhooks"
+          support="Connect Claude or ChatGPT via the Spark MCP server, or stream signed webhooks to HubSpot, Klaviyo, Airtable, and Zapier."
+          action={
+            <SparkGhostLink to="/setup-guide#webhooks">
+              Setup guide &amp; HMAC snippets →
+            </SparkGhostLink>
+          }
+        />
 
         <Suspense fallback={<div className="spark-card p-5 text-sm" style={meta}>Loading…</div>}>
           <Connections />

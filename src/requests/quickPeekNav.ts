@@ -15,6 +15,15 @@ export interface QuickPeekItem {
   staffingSummary?: string | null;
   recapSummary?: string | null;
   statusNote?: string | null;
+  schedulingStatusLabel?: string | null;
+  eventId?: string | null;
+  eventUuid?: string | null;
+  recapEventUuid?: string | null;
+  recapCount?: number;
+  assignedBaCount?: number;
+  confirmedBaCount?: number;
+  openShiftsOpen?: number;
+  reportHref?: string | null;
   fullHref: string;
   editHref?: string | null;
   canApprove?: boolean;
@@ -26,6 +35,8 @@ export type QuickPeekKeyAction =
   | "prev"
   | "approve"
   | "decline"
+  | "invite_ba"
+  | "post_board"
   | "open_full"
   | null;
 
@@ -57,6 +68,12 @@ export function resolveQuickPeekKeyAction(
     case "d":
     case "D":
       return "decline";
+    case "i":
+    case "I":
+      return "invite_ba";
+    case "b":
+    case "B":
+      return "post_board";
     case "Enter":
       return "open_full";
     default:

@@ -9,7 +9,6 @@ import type { CreateProductMutation as CreateProductMutationType } from "@api/mu
 import type { ProductTypesQuery as ProductTypesQueryType } from "@api/queries/__generated__/ProductTypesQuery.graphql";
 import type { GraphQLTaggedNode } from "react-relay";
 import { useAlertStore } from "@store/alertStore";
-import { Link } from "react-router";
 import { useForm } from "react-hook-form";
 import type { Control } from "react-hook-form";
 import FormInputText from "@shared/FormInputText";
@@ -19,8 +18,10 @@ import ImageUpload from "@shared/ImageUpload";
 import Loading from "@shared/Loading";
 import environment from "@api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
-import { ArrowLeftIcon, XCircleIcon } from "@heroicons/react/24/solid";
-import { PencilIcon, SaveIcon } from "lucide-react";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import { SparkGhostLink } from "@/shared/SparkGhostButton";
+import { ArrowLeft, Save } from "lucide-react";
 
 type ProductFormValues = {
   name: string;
@@ -197,128 +198,106 @@ const ProductForm = () => {
 
   return (
     <Layout>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="w-full rounded-3xl bg-base-200/80 text-base-content border border-base-100/30 shadow-2xl backdrop-blur-sm">
-          <div className="p-8 md:p-10 space-y-8">
-            <div className="flex flex-col gap-5  border-b border-base-100/20">
-              <div className="flex items-center justify-between gap-4">
-                <Link
-                  to="/products/products-list"
-                  className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
-                >
-                  <ArrowLeftIcon className="w-4 h-4" />
-                  Back to list
-                </Link>
-              </div>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 max-w-4xl">
+        <SparkPageHeader
+          eyebrow="Catalog"
+          title="Create product"
+          support="Add a SKU so it can be selected on requests, field check-ins, and recaps."
+          action={
+            <SparkGhostLink to="/products/products-list">
+              <ArrowLeft size={14} strokeWidth={1.75} />
+              Back to products
+            </SparkGhostLink>
+          }
+        />
 
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                    <PencilIcon className="w-6 h-6" />
-                    <h1>Create Product</h1>
-                  </span>
-                </div>
-                <p className="text-base-content/70 text-sm mt-2">
-                  Fill in the details below to create a new product.
-                </p>
-              </div>
-            </div>
-
-            <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-lg">Basic Information</p>
-                <span className="text-xs text-base-content/60">
-                  Required fields
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <FormInputText
-                  control={control}
-                  name="name"
-                  placeholder=""
-                  label="Product Name"
-                  rules={{
-                    required: "Product name is required",
-                    minLength: {
-                      value: 2,
-                      message: "Product name must be at least 2 characters",
-                    },
-                  }}
-                />
-
-                {tenantId ? (
-                  <Suspense fallback={<Loading />}>
-                    <ProductTypeSelect
-                      key={tenantId}
-                      tenantId={tenantId}
-                      control={control}
-                    />
-                  </Suspense>
-                ) : (
-                  <FormAutocomplete
-                    control={control}
-                    name="productTypeId"
-                    label="Product Type"
-                    options={[]}
-                    placeholder="Select a tenant first"
-                    disabled
-                  />
-                )}
-              </div>
-
-              <FormTextarea
-                control={control}
-                name="description"
-                label="Description (optional)"
-                rows={3}
-                placeholder="Short description shown with this product…"
-              />
-            </section>
-
-            <section className="space-y-6 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-lg">Product Image</p>
-                <span className="text-xs text-base-content/60">Optional</span>
-              </div>
-
-              <div className="grid grid-cols-1">
-                <ImageUpload
-                  showHelperText={false}
-                  key={imageResetKey}
-                  onImageSelected={setSelectedImageFile}
-                  onError={handleImageError}
-                />
-              </div>
-            </section>
-
-            <div className="pt-2 flex items-center justify-end gap-2">
-              <div className="flex items-center gap-2">
-                <Link
-                  type="button"
-                  className="btn btn-sm btn-outline"
-                  to="/product/products-list"
-                >
-                  <XCircleIcon className="w-4 h-4" />
-                  Cancel
-                </Link>
-              </div>
-              <button
-                type="submit"
-                className="btn btn-sm btn-primary"
-                disabled={isInFlight && loading}
-              >
-                {loading ? (
-                  <span className="loading loading-spinner">Saving...</span>
-                ) : (
-                  <>
-                    <SaveIcon className="w-4 h-4" />
-                    Create Product
-                  </>
-                )}
-              </button>
-            </div>
+        <section className="spark-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="font-semibold text-base">Basic information</p>
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Required fields
+            </span>
           </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormInputText
+              control={control}
+              name="name"
+              placeholder=""
+              label="Product Name"
+              rules={{
+                required: "Product name is required",
+                minLength: {
+                  value: 2,
+                  message: "Product name must be at least 2 characters",
+                },
+              }}
+            />
+
+            {tenantId ? (
+              <Suspense fallback={<Loading />}>
+                <ProductTypeSelect
+                  key={tenantId}
+                  tenantId={tenantId}
+                  control={control}
+                />
+              </Suspense>
+            ) : (
+              <FormAutocomplete
+                control={control}
+                name="productTypeId"
+                label="Product Type"
+                options={[]}
+                placeholder="Select a tenant first"
+                disabled
+              />
+            )}
+          </div>
+
+          <FormTextarea
+            control={control}
+            name="description"
+            label="Description (optional)"
+            rows={3}
+            placeholder="Short description shown with this product…"
+          />
+        </section>
+
+        <section className="spark-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="font-semibold text-base">Product image</p>
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Optional
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1">
+            <ImageUpload
+              showHelperText={false}
+              key={imageResetKey}
+              onImageSelected={setSelectedImageFile}
+              onError={handleImageError}
+            />
+          </div>
+        </section>
+
+        <div className="flex items-center justify-end gap-2">
+          <SparkGhostLink to="/products/products-list">
+            Cancel
+          </SparkGhostLink>
+          <SparkPrimaryButton
+            type="submit"
+            disabled={isInFlight && loading}
+          >
+            {loading ? (
+              <span>Saving…</span>
+            ) : (
+              <>
+                <Save size={14} strokeWidth={1.75} />
+                Create product
+              </>
+            )}
+          </SparkPrimaryButton>
         </div>
       </form>
 
