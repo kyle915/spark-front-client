@@ -340,9 +340,6 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === adminId)?.staffOnly).toBe(true);
     }
 
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-11-29mp");
-    expect(WHATS_NEW[0]?.id).toBe("2026-11-29mp");
-
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-11-29mp")).toBeLessThan(
       WHATS_NEW.findIndex((e) => e.id === "2026-11-29cp"),
     );
@@ -376,6 +373,32 @@ describe("whatsNewFor", () => {
         /double-bezel|SparkLoginCreative|fantajia|bijinesu|og\.svg/i,
       );
     }
+  });
+
+  it("includes December 2-4 Buyer Proof Pack, SKU Archive, studio UX, scorecard, and ops releases at the top", () => {
+    const clientIds = new Set(whatsNewFor(true).map((e) => e.id));
+    const staffIds = new Set(whatsNewFor(false).map((e) => e.id));
+
+    for (const id of [
+      "2026-12-04bp",
+      "2026-12-04ux",
+      "2026-12-03sc",
+      "2026-12-02rc",
+    ] as const) {
+      expect(clientIds.has(id)).toBe(true);
+      expect(staffIds.has(id)).toBe(true);
+      expect(WHATS_NEW.find((e) => e.id === id)?.staffOnly).toBeFalsy();
+    }
+
+    expect(clientIds.has("2026-12-04op")).toBe(false);
+    expect(staffIds.has("2026-12-04op")).toBe(true);
+    expect(WHATS_NEW.find((e) => e.id === "2026-12-04op")?.staffOnly).toBe(true);
+
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-04bp");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-04bp");
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-02rc")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-11-29mp"),
+    );
   });
 
   it("tracks unseen state per audience so staff and client tips stay independent", () => {

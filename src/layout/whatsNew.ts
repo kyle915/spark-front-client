@@ -14,6 +14,56 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-04bp",
+    date: "December 4, 2026",
+    title: "1-Click Retail Buyer Proof Pack & Active vs. Archived SKU Catalog",
+    items: [
+      "Click Generate buyer readout in Reports & ROI or Account Map (pre-filled with your selected retail chain, state, or market) to create a co-branded share link or print-ready PDF scoped to a single retail banner — complete with verified doors sampled, demos completed, units per demo, conversion rate, winning SKUs, top performing doors, real shopper quotes, and approved booth and shelf photos.",
+      "Export editable PowerPoint (.pptx) decks with a new Winning SKUs scorecard slide, toggle between Readout, Deck, and All slides on any shared buyer link, and track link views or revoke access in one click.",
+      "Switch between Active, Archived, and All SKUs in Products & SKUs and click Archive on discontinued or seasonal products to hide them from new Request and check-in dropdowns while keeping 100% of historical recap and scorecard attribution intact (with one-click Restore anytime).",
+    ],
+  },
+  {
+    id: "2026-12-04ux",
+    date: "December 4, 2026",
+    title: "Collapsible Sidebar Sections, Streamlined Home Header & One-Click Recap Downloads",
+    items: [
+      "Your daily core views stay pinned open at the top of the sidebar while secondary setup and catalog sections tuck cleanly into collapsible drawers that remember your preference and expand automatically on active pages.",
+      "Home consolidates your workspace title, territory scope, brand view switch, and Overview / Performance tabs into one clean header bar, tucks away the welcome banner automatically once your live program is underway, and expands dashboards, schedules, recaps, photos, and reports across widescreen monitors.",
+      "Click any request row to inspect live staffing progress, jump straight to Store History or its linked recap, and download single-recap PDFs or .zip photo bundles in one click right from Recap Quick-Peek.",
+    ],
+  },
+  {
+    id: "2026-12-04op",
+    date: "December 4, 2026",
+    title: "Inline Quick-Peek Staffing, Cross-Brand Client Directory, Lighter Check-In & Receipt Re-Checks",
+    staffOnly: true,
+    items: [
+      "Master Tracker Request Quick-Peek sheets now surface assigned BA profile links alongside inline Invite BA (i) and Post to board (b) shortcuts, while Jobs, Talent, Team, Payroll, Wingspan, Products, Bulk Upload, AI Connector, System Health, Academy, Recap Templates, and Form Builder share unified headers and widescreen studio layouts.",
+      "Clients adds a cross-brand stakeholder directory with last-login timestamps, multi-brand access badges, pending invite tracking, and inline teammate invitations.",
+      "Trimmed the mobile Check-In bundle by 33% while preserving custom Products Sampled pill labels and stripping archived SKUs, added one-click receipt re-checks (ignoring store loyalty savings lines and deduplicating SHA-256 photos), and hardened Cloud Run database connection handling under burst concurrency.",
+    ],
+  },
+  {
+    id: "2026-12-03sc",
+    date: "December 3, 2026",
+    title: "Cleaner SKU Scorecard Hygiene, Instant SKU Search & Faster Cached Reports",
+    items: [
+      "SKU Scorecard, Program Reports, and Home now automatically exclude retired placeholder SKUs, format all-caps product names cleanly, clean generic retailer labels, surface unattributed units sold, add instant SKU search, and fit the full All SKUs table cleanly without clipping right-edge feedback themes.",
+      "Indexed KPI lookups and sub-second versioned report caching make Program Reports, SKU Scorecard, and Home open and filter dramatically faster while refreshing immediately whenever recaps or store locations update.",
+    ],
+  },
+  {
+    id: "2026-12-02rc",
+    date: "December 2, 2026",
+    title: "Slimmer Recaps Toolbar, Bulk PDF & Photo ZIP Exports, Steady Layouts & Team Invites",
+    items: [
+      "My Recaps now features a slimmer single-row sticky toolbar with a floating Filters popover, adds Download PDF and Photo ZIP actions to the multi-select bar, removes duplicate hero photos from Quick-Peek filmstrips, and clears workspace-specific filters smoothly when switching brands.",
+      "Reserved filter-bar heights, stable scrollbar gutters, smoother webfont loading, and leaner initial page bundles eliminate layout jumps across Home, My Recaps, and Reports.",
+      "Invite brand teammates from Team with 7-day onboarding links, customize role-tailored notifications under Email Preferences, and reach events@igniteproductions.co directly from streamlined Help & Support cards.",
+    ],
+  },
+  {
     id: "2026-11-29mp",
     date: "November 29, 2026",
     title: "Redesigned Account Map Store Cards, Hover-Synced List, Mobile Map Sheet & Unified + New Request Search",
