@@ -123,6 +123,21 @@ describe("layout-shift (CLS) guardrails", () => {
 
     const storeInsights = readRepoFile("src/components/ai/StoreInsightsCards.tsx");
     expect(storeInsights).not.toContain('from "@/api/mutations/PilotMutations"');
+
+    for (const pilotPage of [
+      "src/pilot/BuyerReportPage.tsx",
+      "src/pilot/DemoCostsPage.tsx",
+      "src/pilot/RetailerPosPage.tsx",
+      "src/pilot/FinanceQueuePage.tsx",
+      "src/pilot/SelfServeOnboardingPage.tsx",
+      "src/pilot/ProviderImportsPage.tsx",
+      "src/pilot/PlansAndBillingPage.tsx",
+      "src/pilot/BrandWorkspacePage.tsx",
+    ]) {
+      expect(readRepoFile(pilotPage), pilotPage).not.toContain(
+        'from "@/api/mutations/PilotMutations"',
+      );
+    }
   });
 
   it("lazy-splits secondary post-identify cards in SparkCheckin", () => {

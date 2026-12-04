@@ -35,7 +35,7 @@ import {
   PilotMutationsOnboardingInviteContributorMutation,
   PilotMutationsSelectStarterProgramMutation,
   PilotMutationsStartSelfServeOnboardingMutation,
-} from "@/api/mutations/PilotMutations";
+} from "@/api/mutations/PilotOnboardingMutations";
 import type { TenantQuery as TenantQueryType } from "@/api/queries/__generated__/TenantQuery.graphql";
 import type { PilotQueriesStarterCatalogQuery as CatalogQueryType } from "@/api/queries/__generated__/PilotQueriesStarterCatalogQuery.graphql";
 import type { PilotQueriesOnboardingStateQuery as OnboardingStateQueryType } from "@/api/queries/__generated__/PilotQueriesOnboardingStateQuery.graphql";

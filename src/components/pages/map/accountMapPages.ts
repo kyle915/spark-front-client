@@ -1,8 +1,8 @@
 /** Account Map draws 2,000 pin rows per request. Past that, say so. */
 export const ACCOUNT_MAP_PAGE_SIZE = 2000;
 
-/** Brand (non-admin) users: the server serves at most 200 rows a request. */
-export const BRAND_ACCOUNT_MAP_PAGE_SIZE = 200;
+/** Brand (non-admin) users: the server serves up to 1,000 Account Map pin rows per request. */
+export const BRAND_ACCOUNT_MAP_PAGE_SIZE = 1000;
 
 /**
  * Rows to ask for per request. The pin list is offset-paged, so the next

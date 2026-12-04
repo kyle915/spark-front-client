@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
 import { CalendarDays, UsersRound } from "lucide-react";
@@ -10,14 +10,15 @@ import { MetricCard } from "@/components/cards/metric-card";
 import { AiInsightsSection } from "@/components/ai-insights/AiInsightsSection";
 
 import DashboardHeader from "../dashboard/DashboardHeader";
-import MonthlyTrendsSection from "../dashboard-retail/MonthlyTrendsSection";
 
 import QuarterSummaryCards from "./QuarterSummaryCards";
 import MarketPerformanceTable from "./MarketPerformanceTable";
 import VerticalPerformanceInsights from "./VerticalPerformanceInsights";
-import RmmPerformanceChart from "./RmmPerformanceChart";
-import RetailAccountsPerformance from "./RetailAccountsPerformance";
-import ReachConversionChart from "./ReachConversionChart";
+
+const MonthlyTrendsSection = lazy(() => import("../dashboard-retail/MonthlyTrendsSection"));
+const RmmPerformanceChart = lazy(() => import("./RmmPerformanceChart"));
+const RetailAccountsPerformance = lazy(() => import("./RetailAccountsPerformance"));
+const ReachConversionChart = lazy(() => import("./ReachConversionChart"));
 
 import { useRecapDashboardData } from "@/hooks/useRecapDashboardData";
 import { useAuthStore } from "@/store/authStore";
@@ -330,7 +331,9 @@ export default function DashboardRetail() {
             iconColor="text-[var(--spark-sky)]"
             fixedHeight
           >
-            <MonthlyTrendsSection data={monthlyTrends} />
+            <Suspense fallback={<div className="w-full h-full min-h-[260px]" aria-hidden="true" />}>
+              <MonthlyTrendsSection data={monthlyTrends} />
+            </Suspense>
           </ChartCard>
         </section>
 
@@ -353,13 +356,19 @@ export default function DashboardRetail() {
             iconColor="text-[var(--spark-lime)]"
             fixedHeight
           >
-            <RmmPerformanceChart data={rmmPerformance} />
+            <Suspense fallback={<div className="w-full h-full min-h-[260px]" aria-hidden="true" />}>
+              <RmmPerformanceChart data={rmmPerformance} />
+            </Suspense>
           </ChartCard>
         </section>
 
         <section className="w-full grid grid-cols-2 gap-6">
-          <RetailAccountsPerformance data={retailAccounts} />
-          <ReachConversionChart data={reachConversion} />
+          <Suspense fallback={<div className="spark-card min-h-[320px]" aria-hidden="true" />}>
+            <RetailAccountsPerformance data={retailAccounts} />
+          </Suspense>
+          <Suspense fallback={<div className="spark-card min-h-[320px]" aria-hidden="true" />}>
+            <ReachConversionChart data={reachConversion} />
+          </Suspense>
         </section>
 
         <QuarterSummaryCards data={quarterSummaries} />

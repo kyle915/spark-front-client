@@ -13,8 +13,6 @@ import { bestPhotoCaption, onePhotoPerStop, type FieldPhotoView } from "./fieldP
 import { conversionFigure } from "./conversionTile";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
 import CampaignPhotoHighlights from "@/reports/CampaignPhotoHighlights";
-import FeedbackThemes from "@/components/charts/FeedbackThemes";
-import { CompetitorMentions, ProductRegions } from "@/components/charts/CommentInsights";
 import OnShelfSummary from "@/components/charts/OnShelfSummary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { thumbUrl } from "@/utils/thumb";
@@ -33,7 +31,7 @@ import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import { useAuthStore } from "@/store/authStore";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
-import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
@@ -47,25 +45,17 @@ import { TenantSkuPulseQuery } from "@/api/queries/TenantSkuPulseQuery";
 import type { TenantSkuPulseQuery as TenantSkuPulseQueryType } from "@api/queries/__generated__/TenantSkuPulseQuery.graphql";
 import FieldEfficiencySectionQueryNode from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import type { FieldEfficiencySectionQuery as FieldEfficiencySectionQueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
-import "@/lib/sparkChartRegister";
-import type { Chart as ChartJS, ChartOptions } from "chart.js";
-import { Bar } from "react-chartjs-2";
+import type { Chart as ChartJS } from "chart.js";
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
-import { labelsEveryRow, mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
-import { barSeries, chartOptions, foldToOther, valueLabels } from "@/lib/sparkChart";
-import { useAppearance } from "@/theme/appearance";
+import { mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
+import { foldToOther } from "@/lib/sparkChart";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import RecapDecksCard from "@/components/pages/client-recap/RecapDecksCard";
 import useSparkRole from "@/hooks/useSparkRole";
 import { SparkMark } from "@/recap/SparkMark";
 import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
-import {
-  ConsumerSplits,
-  ConsumersAddUpNote,
-  ConsumersPerWeek,
-} from "@/components/charts/ConsumerCharts";
 import { useConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 import {
   KpiDeltaBadge,
@@ -85,7 +75,42 @@ import {
 } from "./programReportHelpers";
 
 const BuyerProofPackSheet = lazy(() => import("./BuyerProofPackSheet"));
-const everyValue = valueLabels("all");
+const LazyRankedBars = lazy(() =>
+  import("@/components/charts/LazyReportBars").then((m) => ({
+    default: m.LazyRankedBars,
+  })),
+);
+const LazyEventsPerWeekBar = lazy(() =>
+  import("@/components/charts/LazyReportBars").then((m) => ({
+    default: m.LazyEventsPerWeekBar,
+  })),
+);
+const ConsumersPerWeek = lazy(() =>
+  import("@/components/charts/ConsumerCharts").then((m) => ({
+    default: m.ConsumersPerWeek,
+  })),
+);
+const ConsumerSplits = lazy(() =>
+  import("@/components/charts/ConsumerCharts").then((m) => ({
+    default: m.ConsumerSplits,
+  })),
+);
+const ConsumersAddUpNote = lazy(() =>
+  import("@/components/charts/ConsumerCharts").then((m) => ({
+    default: m.ConsumersAddUpNote,
+  })),
+);
+const FeedbackThemes = lazy(() => import("@/components/charts/FeedbackThemes"));
+const CompetitorMentions = lazy(() =>
+  import("@/components/charts/CommentInsights").then((m) => ({
+    default: m.CompetitorMentions,
+  })),
+);
+const ProductRegions = lazy(() =>
+  import("@/components/charts/CommentInsights").then((m) => ({
+    default: m.ProductRegions,
+  })),
+);
 
 const ChartEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="spark-chart-empty h-full">{children}</div>
@@ -94,19 +119,11 @@ const ChartEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const RankedBars: React.FC<{
   label: string;
   rows: ReadonlyArray<{ label: string; value: number }>;
-}> = ({ label, rows }) => {
-  useAppearance();
-  return (
-    <Bar
-      data={{
-        labels: rows.map((r) => r.label),
-        datasets: [barSeries({ label, data: rows.map((r) => r.value), horizontal: true })],
-      }}
-      options={chartOptions<"bar">({ horizontal: true })}
-      plugins={labelsEveryRow(rows.length) ? [everyValue] : []}
-    />
-  );
-};
+}> = ({ label, rows }) => (
+  <Suspense fallback={<div className="h-full w-full min-h-[160px]" aria-hidden="true" />}>
+    <LazyRankedBars label={label} rows={rows} />
+  </Suspense>
+);
 
 const isoWeekKey = (d: Date): string => {
   const start = new Date(d);
@@ -209,26 +226,27 @@ const useReportsRequestsRollup = () => {
 const EventsPerWeekChart: React.FC<{
   labels: string[];
   values: number[];
-  options: ChartOptions<"bar">;
+  hoveredIndex: number | null;
+  onHoverIndex: (idx: number | null) => void;
   attachBarRef: (instance: ChartJS<"bar", number[], string> | null | undefined) => void;
-}> = ({ labels, values, options, attachBarRef }) => {
-  const appearance = useAppearance();
-  const data = useMemo(() => {
-    void appearance;
-    return {
-      labels,
-      datasets: [barSeries({ label: "Requests created", data: values })],
-    };
-  }, [labels, values, appearance]);
-
+}> = ({ labels, values, hoveredIndex, onHoverIndex, attachBarRef }) => {
   if (values.every((v) => v === 0)) {
     return <ChartEmpty>No requests created in this window.</ChartEmpty>;
   }
-  return <Bar ref={attachBarRef} data={data} options={options} />;
+  return (
+    <Suspense fallback={<div className="h-full w-full min-h-[200px]" aria-hidden="true" />}>
+      <LazyEventsPerWeekBar
+        labels={labels}
+        values={values}
+        hoveredIndex={hoveredIndex}
+        onHoverIndex={onHoverIndex}
+        attachBarRef={attachBarRef}
+      />
+    </Suspense>
+  );
 };
 
 const RequestsPerWeekCard: React.FC = () => {
-  const appearance = useAppearance();
   const rollup = useReportsRequestsRollup();
   const range = useReportsRange();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -283,22 +301,6 @@ const RequestsPerWeekCard: React.FC = () => {
     resetHover();
   }, [labels.length, values, resetHover]);
 
-  const barOptions = useMemo<ChartOptions<"bar">>(() => {
-    void appearance;
-    const base = chartOptions<"bar">();
-    return {
-      ...base,
-      onHover: (event, elements) => {
-        if (event.type === "mouseout" || elements.length === 0) {
-          setHoveredIndexSafe(null);
-          return;
-        }
-        const idx = elements[0]?.index;
-        setHoveredIndexSafe(typeof idx === "number" ? idx : null);
-      },
-    };
-  }, [appearance, setHoveredIndexSafe]);
-
   const hasRequests = values.some((v) => v > 0);
   const readout = useMemo(
     () =>
@@ -322,7 +324,8 @@ const RequestsPerWeekCard: React.FC = () => {
       <EventsPerWeekChart
         labels={labels}
         values={values}
-        options={barOptions}
+        hoveredIndex={hoveredIndex}
+        onHoverIndex={setHoveredIndexSafe}
         attachBarRef={attachBarRef}
       />
     </ChartCard>
@@ -722,6 +725,7 @@ export default function SparkReports() {
     (raw) => (typeof raw === "boolean" ? raw : null),
   );
   const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
+  const [isPending, startTransition] = useTransition();
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState<"csv" | "brief" | null>(null);
@@ -956,7 +960,10 @@ export default function SparkReports() {
           </div>
 
           {/* Sticky Date Range + Compare Prior + Section Quick-Jump Bar */}
-          <div className="sticky top-0 z-20 spark-insights-range space-y-2.5 print:hidden">
+          <div className="sticky top-0 z-20 spark-insights-range space-y-2.5 print:hidden relative">
+            {isPending ? (
+              <div className="spark-transition-hairline" aria-hidden="true" />
+            ) : null}
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="pill-group max-w-full overflow-x-auto spark-scroll-fade">
@@ -972,7 +979,7 @@ export default function SparkReports() {
                     <button
                       key={key}
                       type="button"
-                      onClick={() => setRangeKey(key)}
+                      onClick={() => startTransition(() => setRangeKey(key))}
                       aria-pressed={rangeKey === key}
                       className={`pill-btn whitespace-nowrap shrink-0 ${rangeKey === key ? "on" : ""}`}
                     >
@@ -986,7 +993,10 @@ export default function SparkReports() {
                       type="date"
                       value={customFrom}
                       max={customTo || undefined}
-                      onChange={(e) => setCustomFrom(e.target.value)}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        startTransition(() => setCustomFrom(v));
+                      }}
                       aria-label="Range start"
                       className="rounded-lg px-2 py-1 text-xs"
                       style={{
@@ -1003,7 +1013,10 @@ export default function SparkReports() {
                       type="date"
                       value={customTo}
                       min={customFrom || undefined}
-                      onChange={(e) => setCustomTo(e.target.value)}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        startTransition(() => setCustomTo(v));
+                      }}
                       aria-label="Range end"
                       className="rounded-lg px-2 py-1 text-xs"
                       style={{
@@ -1025,7 +1038,7 @@ export default function SparkReports() {
               <button
                 type="button"
                 aria-pressed={comparePrior}
-                onClick={() => setComparePrior(!comparePrior)}
+                onClick={() => startTransition(() => setComparePrior(!comparePrior))}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5"
                 style={{
                   background: comparePrior
@@ -1060,6 +1073,7 @@ export default function SparkReports() {
             </nav>
           </div>
 
+          <div className={`space-y-6 ${isPending ? "spark-pending-dim" : ""}`}>
           {/* Shared Recap Decks (renders nothing when none are published) */}
           <div className="print:hidden">
             <RecapDecksCard
@@ -1233,7 +1247,7 @@ export default function SparkReports() {
                     <button
                       key={key}
                       type="button"
-                      onClick={() => setChartMetric(key)}
+                      onClick={() => startTransition(() => setChartMetric(key))}
                       aria-pressed={chartMetric === key}
                       className={`pill-btn whitespace-nowrap ${chartMetric === key ? "on" : ""}`}
                     >
@@ -1243,25 +1257,31 @@ export default function SparkReports() {
                 </div>
               </div>
 
-              <ConsumersPerWeek
-                tenantId={tenantId}
-                startDate={startYmd}
-                endDate={endYmd}
-                metric={chartMetric}
-                comparePrior={comparePrior}
-              />
-              <ConsumerSplits
-                tenantId={tenantId}
-                startDate={startYmd}
-                endDate={endYmd}
-                metric={chartMetric}
-              />
-              <ConsumersAddUpNote
-                tenantId={tenantId}
-                startDate={startYmd}
-                endDate={endYmd}
-                metric={chartMetric}
-              />
+              <Suspense fallback={<div className="min-h-[240px]" aria-hidden="true" />}>
+                <ConsumersPerWeek
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  metric={chartMetric}
+                  comparePrior={comparePrior}
+                />
+              </Suspense>
+              <Suspense fallback={<div className="min-h-[260px]" aria-hidden="true" />}>
+                <ConsumerSplits
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  metric={chartMetric}
+                />
+              </Suspense>
+              <Suspense fallback={null}>
+                <ConsumersAddUpNote
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  metric={chartMetric}
+                />
+              </Suspense>
             </section>
           ) : null}
 
@@ -1301,7 +1321,9 @@ export default function SparkReports() {
 
           {tenantId ? (
             <section className="spark-card p-5 sm:p-6 spark-print-keep" id="report-themes">
-              <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              <Suspense fallback={<div className="min-h-[180px]" aria-hidden="true" />}>
+                <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              </Suspense>
             </section>
           ) : null}
           <Suspense fallback={<PanelSkeleton label="Loading photos" />}>
@@ -1309,12 +1331,16 @@ export default function SparkReports() {
           </Suspense>
           {tenantId ? (
             <section className="spark-card p-5 sm:p-6 spark-print-keep" id="report-competitors">
-              <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
+                <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              </Suspense>
             </section>
           ) : null}
           {tenantId ? (
             <section className="spark-card p-5 sm:p-6 spark-print-keep">
-              <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
+                <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              </Suspense>
             </section>
           ) : null}
           {tenantId ? (
@@ -1322,6 +1348,7 @@ export default function SparkReports() {
               <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
             </div>
           ) : null}
+          </div>
         </div>
 
         {/* Docked Share & Schedule studio drawer */}

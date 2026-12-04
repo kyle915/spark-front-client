@@ -30,7 +30,7 @@ import {
   PilotMutationsReverseCanonicalVisitMutation,
   PilotMutationsRunBillingTestCheckMutation,
   PilotMutationsScheduleStandaloneVisitMutation,
-} from "@/api/mutations/PilotMutations";
+} from "@/api/mutations/PilotPlansBillingMutations";
 import type { PilotQueriesPlansAndBillingQuery as BillingQueryType } from "@/api/queries/__generated__/PilotQueriesPlansAndBillingQuery.graphql";
 import type { PilotQueriesPreviewPlanChangeQuery as PreviewQueryType } from "@/api/queries/__generated__/PilotQueriesPreviewPlanChangeQuery.graphql";
 import type { PilotMutationsCreateSubscriptionCheckoutMutation as CheckoutMutationType } from "@/api/mutations/__generated__/PilotMutationsCreateSubscriptionCheckoutMutation.graphql";

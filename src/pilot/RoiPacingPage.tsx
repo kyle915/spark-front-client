@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
 import { UpsertDemoBudgetTargetMutation } from "@/api/mutations/RoiPacingMutations";
@@ -110,18 +110,12 @@ const PacingBody: React.FC<{
   month: string;
   groupBy: string;
   sortBy: string;
-  setMonth: (m: string) => void;
-  setGroupBy: (g: string) => void;
-  setSortBy: (s: string) => void;
   fetchKey: string | number;
   bump: () => void;
 }> = ({
   month,
   groupBy,
   sortBy,
-  setMonth,
-  setGroupBy,
-  setSortBy,
   fetchKey,
   bump,
 }) => {
@@ -185,53 +179,6 @@ const PacingBody: React.FC<{
 
   return (
     <div className="space-y-6 max-w-7xl">
-      <SparkPageHeader
-        eyebrow="Demo budget · Spend vs pace"
-        title="Budget pacing & ROI leaderboard"
-        support="Spent and committed demo dollars against your monthly target, plus retailers, markets, or SKUs ranked by units or register sales per demo dollar."
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="inline-flex items-center gap-2 text-xs font-medium">
-          <span style={META}>Month</span>
-          <input
-            type="month"
-            className="rounded-lg px-3 py-1.5 text-xs tab-num"
-            style={FIELD_STYLE}
-            value={monthInputValue(month)}
-            onChange={(e) => setMonth(e.target.value)}
-          />
-        </label>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="pill-group" role="group" aria-label="Group leaderboard by">
-            {GROUP_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setGroupBy(opt.key)}
-                className={`pill-btn ${groupBy === opt.key ? "on" : ""}`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="pill-group" role="group" aria-label="Sort leaderboard by">
-            {SORT_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setSortBy(opt.key)}
-                className={`pill-btn ${sortBy === opt.key ? "on" : ""}`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {banner ? (
         <p
           className="text-xs font-medium rounded-lg px-3 py-2"
@@ -437,6 +384,7 @@ export const RoiPacingPage: React.FC = () => {
   const [groupBy, setGroupBy] = useState("retailer");
   const [sortBy, setSortBy] = useState("units_per_dollar");
   const [fetchKey, setFetchKey] = useState(0);
+  const [isPending, startTransition] = useTransition();
 
   return (
     <div className="space-y-5 max-w-7xl spark-scale">
@@ -444,21 +392,69 @@ export const RoiPacingPage: React.FC = () => {
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />
       </div>
-      <ErrorBoundary key={tenantId ?? "none"}>
-        <Suspense fallback={<PanelSkeleton label="Loading pacing" />}>
-          <PacingBody
-            key={tenantId ?? "none"}
-            month={month}
-            groupBy={groupBy}
-            sortBy={sortBy}
-            setMonth={setMonth}
-            setGroupBy={setGroupBy}
-            setSortBy={setSortBy}
-            fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
-            bump={() => setFetchKey((k) => k + 1)}
+      <SparkPageHeader
+        eyebrow="Demo budget · Spend vs pace"
+        title="Budget pacing & ROI leaderboard"
+        support="Spent and committed demo dollars against your monthly target, plus retailers, markets, or SKUs ranked by units or register sales per demo dollar."
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="inline-flex items-center gap-2 text-xs font-medium">
+          <span style={META}>Month</span>
+          <input
+            type="month"
+            className="rounded-lg px-3 py-1.5 text-xs tab-num"
+            style={FIELD_STYLE}
+            value={monthInputValue(month)}
+            onChange={(e) => {
+              const v = e.target.value;
+              startTransition(() => setMonth(v));
+            }}
           />
-        </Suspense>
-      </ErrorBoundary>
+        </label>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="pill-group" role="group" aria-label="Group leaderboard by">
+            {GROUP_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => startTransition(() => setGroupBy(opt.key))}
+                className={`pill-btn ${groupBy === opt.key ? "on" : ""}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="pill-group" role="group" aria-label="Sort leaderboard by">
+            {SORT_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => startTransition(() => setSortBy(opt.key))}
+                className={`pill-btn ${sortBy === opt.key ? "on" : ""}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
+      <div className={isPending ? "spark-pending-dim" : undefined}>
+        <ErrorBoundary key={tenantId ?? "none"}>
+          <Suspense fallback={<PanelSkeleton label="Loading pacing" />}>
+            <PacingBody
+              key={tenantId ?? "none"}
+              month={month}
+              groupBy={groupBy}
+              sortBy={sortBy}
+              fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+              bump={() => startTransition(() => setFetchKey((k) => k + 1))}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      </div>
     </div>
   );
 };

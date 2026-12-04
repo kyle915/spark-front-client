@@ -6,7 +6,7 @@ import {
   PilotMutationsCommitCsvImportMutation,
   PilotMutationsPreviewCsvImportMutation,
   PilotMutationsResolveImportRowMutation,
-} from "@/api/mutations/PilotMutations";
+} from "@/api/mutations/PilotProviderImportsMutations";
 import type { PilotQueriesImportsPageQuery as ImportsQueryType } from "@/api/queries/__generated__/PilotQueriesImportsPageQuery.graphql";
 import type {
   PilotMutationsPreviewCsvImportMutation as PreviewMutationType,

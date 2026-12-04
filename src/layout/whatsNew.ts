@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-04p2",
+    date: "December 4, 2026",
+    title: "Single-Trip Account Map Loading, Instant Reports & Store Profiles, Seamless Hub Filtering & Faster Ask Spark",
+    items: [
+      "Account Map now loads up to 1,000 brand doors in a single trip with cached store-visit indexes and lightweight follow-up pin paging, so full territory maps plot right away.",
+      "Program Reports, Insights, Store Performance & Actions, Retailer POS, Demo Costs, Budget Pacing & ROI, and Store History pages now open in milliseconds from live-validated workspace caches that refresh automatically the moment a request, recap, POS file, or cost line changes, while top KPI strips paint immediately as charts stream in with zero layout jump.",
+      "Switching date windows, chart metrics, or grouping across every Reports & ROI tab now keeps your header and current figures steady on screen, and multi-turn Ask Spark conversations answer faster with warm GPT-6.1 Terra prompt caching.",
+    ],
+  },
+  {
+    id: "2026-12-04p2o",
+    date: "December 4, 2026",
+    title: "Tree-Shaken Pilot Mutations, Deferred Chart.js Chunk, GPT-6.1 Terra Prompt Cache Routing & Tracker Count Micro-Cache",
+    staffOnly: true,
+    items: [
+      "Split the 41-mutation PilotMutations barrel into single-mutation modules so Buyer Report, Demo Costs, Retailer POS, Finance Queue, Onboarding, Provider Imports, Plans & Billing, and Brand Workspace skip ~120 kB of unrelated mutation ASTs, and isolated Chart.js into a lazy vendor-charts chunk.",
+      "Extended stamp-validated cached_tenant_report across build_store_index, accountMapCoverage, tenantKpis, tenantActivationBreakdown, tenantProgramHealth, tenantRequestsRollup, storeProfile, weeklyBuyerStoreReport, brandCostDashboard, retailerPosDashboard, executiveSnapshot, and demoBudgetPacingAndLeaderboard.",
+      "Added deterministic prompt_cache_key routing and static-first system prompt ordering on gpt-6.1-terra calls (cutting cached Ask Spark input cost by 95% across tool rounds) plus a 15s mutation-invalidated micro-cache on Master Tracker status chip counts.",
+    ],
+  },
+  {
     id: "2026-12-04pf",
     date: "December 4, 2026",
     title: "Instant SKU Scorecard & Shelf & Voice Loads, Upgraded AI Theme Synthesis, Queue Stepping & Workspace Jump Recents",

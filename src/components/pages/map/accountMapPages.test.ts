@@ -17,9 +17,9 @@ describe("account map truncation", () => {
 });
 
 describe("account map page size", () => {
-  it("steps by what the server serves: 200 for brand users, 2,000 for admins", async () => {
+  it("steps by what the server serves: 1,000 for brand users, 2,000 for admins", async () => {
     const { accountMapPageSize } = await import("./accountMapPages");
-    expect(accountMapPageSize(true)).toBe(200);
+    expect(accountMapPageSize(true)).toBe(1000);
     expect(accountMapPageSize(false)).toBe(2000);
   });
 });

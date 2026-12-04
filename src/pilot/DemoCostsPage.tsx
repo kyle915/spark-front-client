@@ -1,4 +1,4 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState, useTransition } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
@@ -22,7 +22,7 @@ import { PilotQueriesDemoCostsPageQuery } from "@/api/queries/PilotQueries";
 import {
   PilotMutationsUpsertAgreementMutation,
   PilotMutationsUpsertCostLineMutation,
-} from "@/api/mutations/PilotMutations";
+} from "@/api/mutations/PilotDemoCostsMutations";
 import type { PilotQueriesDemoCostsPageQuery as CostsQueryType } from "@/api/queries/__generated__/PilotQueriesDemoCostsPageQuery.graphql";
 import type { PilotMutationsUpsertAgreementMutation as AgreementMutationType } from "@/api/mutations/__generated__/PilotMutationsUpsertAgreementMutation.graphql";
 import type { PilotMutationsUpsertCostLineMutation as CostLineMutationType } from "@/api/mutations/__generated__/PilotMutationsUpsertCostLineMutation.graphql";
@@ -129,26 +129,6 @@ const DemoCostsBody: React.FC<{
 
   return (
     <div className="space-y-6 max-w-7xl">
-      <SparkPageHeader
-        eyebrow="Brand-visible economics · Never exposes worker pay"
-        title="Actual cost per demo & rollups"
-        support="Unknown rates stay explicitly marked Unknown (never $0.00). Efficiency metrics withhold until proof and rates are complete."
-        action={
-          <Link
-            to="/finance-queue"
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
-            style={{
-              background: "rgba(239,90,42,0.12)",
-              color: "var(--spark-flag-ink, #ef5a2a)",
-              border: "1px solid rgba(239,90,42,0.4)",
-            }}
-          >
-            Finance exception queue
-            <ArrowUpRight size={14} strokeWidth={1.75} />
-          </Link>
-        }
-      />
-
       {dash.planGated ? (
         <PlanGateCallout
           title="Actual Demo Costs & Rate Card Reconciliation"
@@ -600,6 +580,7 @@ export const DemoCostsPage: React.FC = () => {
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [fetchKey, setFetchKey] = useState(0);
+  const [isPending, startTransition] = useTransition();
 
   const { periodStart, periodEnd } = useMemo(
     () => resolvePilotPeriod(range, customStart, customEnd),
@@ -612,28 +593,50 @@ export const DemoCostsPage: React.FC = () => {
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />
       </div>
-      <Suspense fallback={<PanelSkeleton label="Loading demo costs" />}>
-        <DemoCostsBody
-          key={tenantId ?? "none"}
-          groupBy={groupBy}
-          setGroupBy={setGroupBy}
-          periodStart={periodStart}
-          periodEnd={periodEnd}
-          periodControls={
-            <PilotPeriodBar
-              range={range}
-              onRangeChange={setRange}
-              customStart={customStart}
-              onCustomStartChange={setCustomStart}
-              customEnd={customEnd}
-              onCustomEndChange={setCustomEnd}
-              ariaLabel="Demo cost date window"
-            />
-          }
-          fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
-          bump={() => setFetchKey((k) => k + 1)}
-        />
-      </Suspense>
+      <SparkPageHeader
+        eyebrow="Brand-visible economics · Never exposes worker pay"
+        title="Actual cost per demo & rollups"
+        support="Unknown rates stay explicitly marked Unknown (never $0.00). Efficiency metrics withhold until proof and rates are complete."
+        action={
+          <Link
+            to="/finance-queue"
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
+            style={{
+              background: "rgba(239,90,42,0.12)",
+              color: "var(--spark-flag-ink, #ef5a2a)",
+              border: "1px solid rgba(239,90,42,0.4)",
+            }}
+          >
+            Finance exception queue
+            <ArrowUpRight size={14} strokeWidth={1.75} />
+          </Link>
+        }
+      />
+      {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
+      <div className={isPending ? "spark-pending-dim" : undefined}>
+        <Suspense fallback={<PanelSkeleton label="Loading demo costs" />}>
+          <DemoCostsBody
+            key={tenantId ?? "none"}
+            groupBy={groupBy}
+            setGroupBy={(g) => startTransition(() => setGroupBy(g))}
+            periodStart={periodStart}
+            periodEnd={periodEnd}
+            periodControls={
+              <PilotPeriodBar
+                range={range}
+                onRangeChange={(next) => startTransition(() => setRange(next))}
+                customStart={customStart}
+                onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+                customEnd={customEnd}
+                onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+                ariaLabel="Demo cost date window"
+              />
+            }
+            fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+            bump={() => startTransition(() => setFetchKey((k) => k + 1))}
+          />
+        </Suspense>
+      </div>
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -22,7 +22,7 @@ import {
   PilotMutationsRespondStoreActionMutation,
   PilotMutationsSetBuyerDigestMutation,
   PilotMutationsVerifyRestockMutation,
-} from "@/api/mutations/PilotMutations";
+} from "@/api/mutations/PilotBuyerReportMutations";
 import type { PilotQueriesBuyerReportPageQuery as BuyerQueryType } from "@/api/queries/__generated__/PilotQueriesBuyerReportPageQuery.graphql";
 import type { PilotQueriesExportBuyerReportQuery as ExportQueryType } from "@/api/queries/__generated__/PilotQueriesExportBuyerReportQuery.graphql";
 import type { PilotMutationsRespondStoreActionMutation as RespondActionType } from "@/api/mutations/__generated__/PilotMutationsRespondStoreActionMutation.graphql";
@@ -59,15 +59,8 @@ const OK_BANNER_STYLE = {
 } as const;
 
 const BuyerReportBody: React.FC<{
-  range: PilotRangeKey;
-  setRange: (r: PilotRangeKey) => void;
-  customStart: string;
-  setCustomStart: (v: string) => void;
-  customEnd: string;
-  setCustomEnd: (v: string) => void;
   periodStart: string | null;
   periodEnd: string | null;
-  periodControls: React.ReactNode;
   retailerFilter: string;
   setRetailerFilter: (v: string) => void;
   marketFilter: string;
@@ -77,15 +70,8 @@ const BuyerReportBody: React.FC<{
   fetchKey: string | number;
   bump: () => void;
 }> = ({
-  range,
-  setRange,
-  customStart,
-  setCustomStart,
-  customEnd,
-  setCustomEnd,
   periodStart,
   periodEnd,
-  periodControls,
   retailerFilter,
   setRetailerFilter,
   marketFilter,
@@ -124,7 +110,6 @@ const BuyerReportBody: React.FC<{
     PilotMutationsSetBuyerDigestMutation,
   );
 
-  const [exportingFormat, setExportingFormat] = useState<string | null>(null);
   const [restockNoteByUuid, setRestockNoteByUuid] = useState<
     Record<string, string>
   >({});
@@ -166,75 +151,31 @@ const BuyerReportBody: React.FC<{
     );
   }
 
-  const handleExport = async (format: "csv" | "xlsx") => {
-    setExportingFormat(format);
-    try {
-      const res = await fetchQuery<ExportQueryType>(
-        environment,
-        PilotQueriesExportBuyerReportQuery,
-        {
-          format,
-          periodStart,
-          periodEnd,
-          retailerFilter: retailerFilter || null,
-          marketFilter: marketFilter || null,
-          providerUuid: providerUuid || null,
-        },
-        { fetchPolicy: "network-only" },
-      ).toPromise();
-      if (res?.exportWeeklyBuyerReport) {
-        triggerExportDownload(res.exportWeeklyBuyerReport);
-      }
-    } finally {
-      setExportingFormat(null);
-    }
-  };
-
   return (
     <div className="space-y-6 max-w-7xl">
-      <SparkPageHeader
-        eyebrow={`Weekly buyer & budget view · ${ws.tenantName}`}
-        title="Store performance, recommendations & actions"
-        support={
-          <span className="tab-num">
-            Period {report.periodStart} → {report.periodEnd} ·{" "}
-            <strong>{report.totalVisits}</strong> visits · Supported spend{" "}
-            <strong>${report.totalSupportedCost}</strong>
-          </span>
-        }
-        action={
-          <div className="flex items-center gap-2 flex-wrap">
-            <PresentModeControl />
-            <button
-              type="button"
-              disabled={exportingFormat !== null || report.planGated}
-              onClick={() => void handleExport("csv")}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
-              style={FIELD_STYLE}
-            >
-              <Download size={14} strokeWidth={1.75} />
-              {exportingFormat === "csv" ? "Exporting…" : "Export CSV"}
-            </button>
-            <button
-              type="button"
-              disabled={exportingFormat !== null || report.planGated}
-              onClick={() => void handleExport("xlsx")}
-              className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
-              style={PRIMARY_BTN_STYLE}
-            >
-              <Download size={14} strokeWidth={1.75} />
-              {exportingFormat === "xlsx" ? "Building XLSX…" : "Export Buyer XLSX"}
-            </button>
-            <Link
-              to="/setup-guide#saved-views"
-              className="px-3 py-2 rounded-lg text-xs font-semibold no-underline"
-              style={FIELD_STYLE}
-            >
-              Setup guide
-            </Link>
-          </div>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+        <span className="tab-num" style={META}>
+          Period {report.periodStart} → {report.periodEnd} ·{" "}
+          <strong style={{ color: "var(--spark-text)" }}>{report.totalVisits}</strong> visits · Supported spend{" "}
+          <strong style={{ color: "var(--spark-text)" }}>${report.totalSupportedCost}</strong>
+        </span>
+        {ws.providers.length > 0 ? (
+          <select
+            value={providerUuid}
+            onChange={(e) => setProviderUuid(e.target.value)}
+            aria-label="Field provider filter"
+            className="px-3 py-1.5 rounded-lg text-xs"
+            style={FIELD_STYLE}
+          >
+            <option value="">All field providers</option>
+            {ws.providers.map((p) => (
+              <option key={p.uuid} value={p.uuid}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
 
       {report.planGated ? (
         <PlanGateCallout
@@ -252,66 +193,6 @@ const BuyerReportBody: React.FC<{
           {banner}
         </div>
       )}
-
-      {/* Period & Filters */}
-      <div className="spark-card p-4 space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-medium" style={META}>
-            Date window & store filters
-          </span>
-          {periodControls}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input
-            value={retailerFilter}
-            onChange={(e) => setRetailerFilter(e.target.value)}
-            placeholder="Filter by retailer banner…"
-            className="px-3 py-2 rounded-lg"
-            style={FIELD_STYLE}
-          />
-          <input
-            value={marketFilter}
-            onChange={(e) => setMarketFilter(e.target.value)}
-            placeholder="Filter by market / city / state…"
-            className="px-3 py-2 rounded-lg"
-            style={FIELD_STYLE}
-          />
-          <select
-            value={providerUuid}
-            onChange={(e) => setProviderUuid(e.target.value)}
-            className="px-3 py-2 rounded-lg"
-            style={FIELD_STYLE}
-          >
-            <option value="">All field providers</option>
-            {ws.providers.map((p) => (
-              <option key={p.uuid} value={p.uuid}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <SavedViewsDigestBar
-        surface="buyer_report"
-        defaultPlaceholder="Texas Whole Foods · Last 90d"
-        currentFilters={{
-          range,
-          ...(customStart ? { customStart } : {}),
-          ...(customEnd ? { customEnd } : {}),
-          ...(retailerFilter ? { retailerFilter } : {}),
-          ...(marketFilter ? { marketFilter } : {}),
-          ...(providerUuid ? { providerUuid } : {}),
-        }}
-        onApply={(f) => {
-          if (f.range) setRange(f.range as PilotRangeKey);
-          setCustomStart(f.customStart ?? "");
-          setCustomEnd(f.customEnd ?? "");
-          setRetailerFilter(f.retailerFilter ?? "");
-          setMarketFilter(f.marketFilter ?? "");
-          setProviderUuid(f.providerUuid ?? "");
-        }}
-      />
 
       <BuyerPitchDeckShareCard
         brandName={ws.tenantName}
@@ -764,6 +645,9 @@ const BuyerReportBody: React.FC<{
 
 export const BuyerReportPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
+  const tenantName = useAuthStore(
+    (s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Active workspace",
+  );
   const [searchParams] = useSearchParams();
   const [range, setRange] = useState<PilotRangeKey>("all");
   const [customStart, setCustomStart] = useState("");
@@ -776,6 +660,8 @@ export const BuyerReportPage: React.FC = () => {
   );
   const [providerUuid, setProviderUuid] = useState("");
   const [fetchKey, setFetchKey] = useState(0);
+  const [exportingFormat, setExportingFormat] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     if (searchParams.get("deck") === "1") {
@@ -789,44 +675,156 @@ export const BuyerReportPage: React.FC = () => {
     [range, customStart, customEnd],
   );
 
+  const handleExport = async (format: "csv" | "xlsx") => {
+    setExportingFormat(format);
+    try {
+      const res = await fetchQuery<ExportQueryType>(
+        environment,
+        PilotQueriesExportBuyerReportQuery,
+        {
+          format,
+          periodStart,
+          periodEnd,
+          retailerFilter: retailerFilter || null,
+          marketFilter: marketFilter || null,
+          providerUuid: providerUuid || null,
+        },
+        { fetchPolicy: "network-only" },
+      ).toPromise();
+      if (res?.exportWeeklyBuyerReport) {
+        triggerExportDownload(res.exportWeeklyBuyerReport);
+      }
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
   return (
     <div className="space-y-5 max-w-7xl spark-scale">
       <div data-present-hide="true" className="flex flex-wrap items-center gap-2">
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={STORE_BUYER_SUBTABS} ariaLabel="Store & buyer views" />
       </div>
-      <Suspense fallback={<PanelSkeleton label="Loading buyer report" />}>
-        <BuyerReportBody
-          key={tenantId ?? "none"}
-          range={range}
-          setRange={setRange}
-          customStart={customStart}
-          setCustomStart={setCustomStart}
-          customEnd={customEnd}
-          setCustomEnd={setCustomEnd}
-          periodStart={periodStart}
-          periodEnd={periodEnd}
-          periodControls={
-            <PilotPeriodBar
-              range={range}
-              onRangeChange={setRange}
-              customStart={customStart}
-              onCustomStartChange={setCustomStart}
-              customEnd={customEnd}
-              onCustomEndChange={setCustomEnd}
-              ariaLabel="Buyer report date window"
-            />
-          }
-          retailerFilter={retailerFilter}
-          setRetailerFilter={setRetailerFilter}
-          marketFilter={marketFilter}
-          setMarketFilter={setMarketFilter}
-          providerUuid={providerUuid}
-          setProviderUuid={setProviderUuid}
-          fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
-          bump={() => setFetchKey((k) => k + 1)}
-        />
-      </Suspense>
+
+      <SparkPageHeader
+        eyebrow={`Weekly buyer & budget view · ${tenantName}`}
+        title="Store performance, recommendations & actions"
+        support="Store-level velocity, POS lift, and actionable field recommendations for retail buyers."
+        action={
+          <div className="flex items-center gap-2 flex-wrap">
+            <PresentModeControl />
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleExport("csv")}
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              style={FIELD_STYLE}
+            >
+              <Download size={14} strokeWidth={1.75} />
+              {exportingFormat === "csv" ? "Exporting…" : "Export CSV"}
+            </button>
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleExport("xlsx")}
+              className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+              style={PRIMARY_BTN_STYLE}
+            >
+              <Download size={14} strokeWidth={1.75} />
+              {exportingFormat === "xlsx" ? "Building XLSX…" : "Export Buyer XLSX"}
+            </button>
+            <Link
+              to="/setup-guide#saved-views"
+              className="px-3 py-2 rounded-lg text-xs font-semibold no-underline"
+              style={FIELD_STYLE}
+            >
+              Setup guide
+            </Link>
+          </div>
+        }
+      />
+
+      <div className="spark-card p-4 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-medium" style={META}>
+            Date window & store filters
+          </span>
+          <PilotPeriodBar
+            range={range}
+            onRangeChange={(next) => startTransition(() => setRange(next))}
+            customStart={customStart}
+            onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+            customEnd={customEnd}
+            onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+            ariaLabel="Buyer report date window"
+          />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            value={retailerFilter}
+            onChange={(e) => {
+              const v = e.target.value;
+              startTransition(() => setRetailerFilter(v));
+            }}
+            placeholder="Filter by retailer banner…"
+            className="px-3 py-2 rounded-lg"
+            style={FIELD_STYLE}
+          />
+          <input
+            value={marketFilter}
+            onChange={(e) => {
+              const v = e.target.value;
+              startTransition(() => setMarketFilter(v));
+            }}
+            placeholder="Filter by market / city / state…"
+            className="px-3 py-2 rounded-lg"
+            style={FIELD_STYLE}
+          />
+        </div>
+      </div>
+
+      <SavedViewsDigestBar
+        surface="buyer_report"
+        defaultPlaceholder="Texas Whole Foods · Last 90d"
+        currentFilters={{
+          range,
+          ...(customStart ? { customStart } : {}),
+          ...(customEnd ? { customEnd } : {}),
+          ...(retailerFilter ? { retailerFilter } : {}),
+          ...(marketFilter ? { marketFilter } : {}),
+          ...(providerUuid ? { providerUuid } : {}),
+        }}
+        onApply={(f) => {
+          startTransition(() => {
+            if (f.range) setRange(f.range as PilotRangeKey);
+            setCustomStart(f.customStart ?? "");
+            setCustomEnd(f.customEnd ?? "");
+            setRetailerFilter(f.retailerFilter ?? "");
+            setMarketFilter(f.marketFilter ?? "");
+            setProviderUuid(f.providerUuid ?? "");
+          });
+        }}
+      />
+
+      {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
+
+      <div className={isPending ? "spark-pending-dim" : undefined}>
+        <Suspense fallback={<PanelSkeleton label="Loading buyer report" />}>
+          <BuyerReportBody
+            key={tenantId ?? "none"}
+            periodStart={periodStart}
+            periodEnd={periodEnd}
+            retailerFilter={retailerFilter}
+            setRetailerFilter={(v) => startTransition(() => setRetailerFilter(v))}
+            marketFilter={marketFilter}
+            setMarketFilter={(v) => startTransition(() => setMarketFilter(v))}
+            providerUuid={providerUuid}
+            setProviderUuid={(v) => startTransition(() => setProviderUuid(v))}
+            fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+            bump={() => startTransition(() => setFetchKey((k) => k + 1))}
+          />
+        </Suspense>
+      </div>
     </div>
   );
 };

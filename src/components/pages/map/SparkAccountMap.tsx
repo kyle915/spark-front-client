@@ -26,6 +26,8 @@ import Layout from "@/layout/Layout";
 import { TideProgress } from "@/motion/PlanAndTideMoments";
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import type { AccountMapQuery as AccountMapQueryType } from "@api/queries/__generated__/AccountMapQuery.graphql";
+import { AccountMapPinsPageQuery } from "@/api/queries/AccountMapPinsPageQuery";
+import type { AccountMapPinsPageQuery as AccountMapPinsPageQueryType } from "@api/queries/__generated__/AccountMapPinsPageQuery.graphql";
 import { AccountMapStoreSignalsQuery } from "@/api/queries/AccountMapStoreSignalsQuery";
 import type { AccountMapStoreSignalsQuery as AccountMapStoreSignalsQueryType } from "@api/queries/__generated__/AccountMapStoreSignalsQuery.graphql";
 import environment from "@/api/relay/environment";
@@ -469,9 +471,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           }
           const pages = await Promise.all(
             batchOffsets.map((batchOffset) =>
-              fetchQuery<AccountMapQueryType>(
+              fetchQuery<AccountMapPinsPageQueryType>(
                 environment,
-                AccountMapQuery,
+                AccountMapPinsPageQuery,
                 { first: pageSize, offset: batchOffset, tenantId: tenantId || null },
                 { fetchPolicy: "network-only" },
               ).toPromise(),

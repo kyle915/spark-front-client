@@ -1,4 +1,4 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { formatCoveragePercent, formatHonestMoney } from "./pilotHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
@@ -17,7 +17,7 @@ import {
   PilotMutationsResolvePosRowMutation,
   PilotMutationsSetContributionMutation,
   PilotMutationsUpsertPosFeedMutation,
-} from "@/api/mutations/PilotMutations";
+} from "@/api/mutations/PilotRetailerPosMutations";
 import type { PilotQueriesRetailerPosPageQuery as PosQueryType } from "@/api/queries/__generated__/PilotQueriesRetailerPosPageQuery.graphql";
 import type { PilotMutationsImportPosMutation as ImportPosType } from "@/api/mutations/__generated__/PilotMutationsImportPosMutation.graphql";
 import type { PilotMutationsResolvePosRowMutation as ResolvePosType } from "@/api/mutations/__generated__/PilotMutationsResolvePosRowMutation.graphql";
@@ -46,10 +46,9 @@ const OK_BANNER_STYLE = {
 const PosBody: React.FC<{
   periodStart: string | null;
   periodEnd: string | null;
-  periodControls: React.ReactNode;
   fetchKey: string | number;
   bump: () => void;
-}> = ({ periodStart, periodEnd, periodControls, fetchKey, bump }) => {
+}> = ({ periodStart, periodEnd, fetchKey, bump }) => {
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const data = useLazyLoadQuery<PosQueryType>(
     PilotQueriesRetailerPosPageQuery,
@@ -122,13 +121,6 @@ const PosBody: React.FC<{
 
   return (
     <div className="space-y-6 max-w-7xl">
-      <SparkPageHeader
-        eyebrow={`Permissioned store × SKU × week sales · ${ws.tenantName}`}
-        title="Retailer POS sales, lift & ROI"
-        support="Deduplicates multiple demos in the same store-week, subtracts linked crew product purchases in adjusted views, and withholds lift/ROI until baseline and cost coverage hold."
-        action={periodControls}
-      />
-
       {pos.planGated ? (
         <PlanGateCallout
           title="Retailer POS Sales Lift & ROI Measurement"
@@ -816,10 +808,12 @@ const PosBody: React.FC<{
 
 export const RetailerPosPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
+  const tenantName = useAuthStore((s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Active workspace");
   const [range, setRange] = useState<PilotRangeKey>("all");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [fetchKey, setFetchKey] = useState(0);
+  const [isPending, startTransition] = useTransition();
 
   const { periodStart, periodEnd } = useMemo(
     () => resolvePilotPeriod(range, customStart, customEnd),
@@ -832,26 +826,34 @@ export const RetailerPosPage: React.FC = () => {
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={STORE_BUYER_SUBTABS} ariaLabel="Store & buyer views" />
       </div>
-      <Suspense fallback={<PanelSkeleton label="Loading POS analytics" />}>
-        <PosBody
-          key={tenantId ?? "none"}
-          periodStart={periodStart}
-          periodEnd={periodEnd}
-          periodControls={
-            <PilotPeriodBar
-              range={range}
-              onRangeChange={setRange}
-              customStart={customStart}
-              onCustomStartChange={setCustomStart}
-              customEnd={customEnd}
-              onCustomEndChange={setCustomEnd}
-              ariaLabel="Retailer POS date window"
-            />
-          }
-          fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
-          bump={() => setFetchKey((k) => k + 1)}
-        />
-      </Suspense>
+      <SparkPageHeader
+        eyebrow={`Permissioned store × SKU × week sales · ${tenantName}`}
+        title="Retailer POS sales, lift & ROI"
+        support="Deduplicates multiple demos in the same store-week, subtracts linked crew product purchases in adjusted views, and withholds lift/ROI until baseline and cost coverage hold."
+        action={
+          <PilotPeriodBar
+            range={range}
+            onRangeChange={(next) => startTransition(() => setRange(next))}
+            customStart={customStart}
+            onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+            customEnd={customEnd}
+            onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+            ariaLabel="Retailer POS date window"
+          />
+        }
+      />
+      {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
+      <div className={isPending ? "spark-pending-dim" : undefined}>
+        <Suspense fallback={<PanelSkeleton label="Loading POS analytics" />}>
+          <PosBody
+            key={tenantId ?? "none"}
+            periodStart={periodStart}
+            periodEnd={periodEnd}
+            fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+            bump={() => startTransition(() => setFetchKey((k) => k + 1))}
+          />
+        </Suspense>
+      </div>
     </div>
   );
 };

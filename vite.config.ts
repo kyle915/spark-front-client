@@ -158,6 +158,12 @@ export default defineConfig({
           if (id.includes("/xlsx/") || id.includes("/papaparse/")) {
             return "vendor-parsers";
           }
+          // Chart.js + @kurkle/color are React-free leaf libraries (~170 kB);
+          // pinning them into vendor-charts keeps Chart.js out of route chunks
+          // whose headers/KPIs paint before lazy chart canvases stream in.
+          if (id.includes("/chart.js/") || id.includes("/@kurkle/")) {
+            return "vendor-charts";
+          }
           if (id.includes("/@heroicons/") || id.includes("/lucide-react/")) {
             return "vendor-icons";
           }

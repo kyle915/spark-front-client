@@ -12,7 +12,7 @@ import {
   PilotMutationsRevokeMembershipMutation,
   PilotMutationsRevokeProviderMutation,
   PilotMutationsSetSourceInclusionMutation,
-} from "@/api/mutations/PilotMutations";
+} from "@/api/mutations/PilotBrandWorkspaceMutations";
 import type { PilotQueriesWorkspaceOverviewQuery as OverviewQueryType } from "@/api/queries/__generated__/PilotQueriesWorkspaceOverviewQuery.graphql";
 import type { PilotMutationsRegisterProviderMutation as RegisterProviderType } from "@/api/mutations/__generated__/PilotMutationsRegisterProviderMutation.graphql";
 import type { PilotMutationsInviteMemberMutation as InviteMemberType } from "@/api/mutations/__generated__/PilotMutationsInviteMemberMutation.graphql";
