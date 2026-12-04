@@ -128,7 +128,7 @@ const Inner: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6 max-w-7xl spark-fade-in">
+    <div className="space-y-6 w-full max-w-[1600px] spark-fade-in">
       <SparkPageHeader
         eyebrow={`Clients · ${clients.length} brands · ${directory.totalStakeholders} stakeholders`}
         title="Brands you serve"

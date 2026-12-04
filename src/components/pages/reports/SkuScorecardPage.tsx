@@ -6,7 +6,9 @@ import {
   Check,
   Download,
   MessageSquareQuote,
+  Search,
   Store,
+  X,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -35,6 +37,7 @@ import {
   buildScorecardRange,
   buildSkuScorecardCsv,
   computeDeckWinners,
+  filterSkuScorecardItems,
   pickDefaultComparisonIds,
   sortSkuScorecardItems,
   toggleComparisonSku,
@@ -199,6 +202,7 @@ const SkuScorecardBody: React.FC<{
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
   const [sortKey, setSortKey] = useState<SkuSortKey>("unitsSold");
   const [sortDir, setSortDir] = useState<SkuSortDir>("desc");
+  const [skuSearch, setSkuSearch] = useState("");
 
   const activeComparisonIds = useMemo(() => {
     const validIds = new Set(items.map((i) => i.productId));
@@ -222,6 +226,11 @@ const SkuScorecardBody: React.FC<{
   const sortedItems = useMemo(
     () => sortSkuScorecardItems(items, sortKey, sortDir),
     [items, sortKey, sortDir],
+  );
+
+  const filteredItems = useMemo(
+    () => filterSkuScorecardItems(sortedItems, skuSearch),
+    [sortedItems, skuSearch],
   );
 
   const handleToggleSku = (productId: string) => {
@@ -356,10 +365,24 @@ const SkuScorecardBody: React.FC<{
           </p>
         </div>
         <div className="spark-card p-4">
-          <p className="label-mini">Units Sold</p>
+          <p className="label-mini">
+            {scorecard.unattributedUnitsSold > 0
+              ? "SKU-Attributed Sold"
+              : "Units Sold"}
+          </p>
           <p className="text-2xl font-bold tab-num mt-1">
             <CountReel value={scorecard.totalUnitsSold} />
           </p>
+          {scorecard.unattributedUnitsSold > 0 ? (
+            <p
+              className="text-[11px] tab-num mt-1"
+              style={{ color: "var(--spark-text-meta)" }}
+              title="Multi-SKU demos without per-SKU sold counts are excluded from SKU attribution rather than split artificially."
+            >
+              +{scorecard.unattributedUnitsSold.toLocaleString("en-US")}{" "}
+              unattributed on multi-SKU demos
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -648,10 +671,46 @@ const SkuScorecardBody: React.FC<{
 
           {/* Full Sortable Table */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">
-                All SKUs ({sortedItems.length})
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-base font-semibold">
+                  {skuSearch.trim()
+                    ? `All SKUs (${filteredItems.length} of ${sortedItems.length})`
+                    : `All SKUs (${sortedItems.length})`}
+                </h2>
+                <div className="relative flex items-center">
+                  <Search
+                    size={13}
+                    strokeWidth={1.85}
+                    className="pointer-events-none absolute left-2.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  />
+                  <input
+                    type="search"
+                    value={skuSearch}
+                    onChange={(e) => setSkuSearch(e.target.value)}
+                    placeholder="Filter SKUs, pack size, retailer…"
+                    aria-label="Filter SKUs"
+                    className="rounded-lg pl-8 pr-7 py-1.5 text-xs w-56 sm:w-64 outline-none"
+                    style={{
+                      background: "var(--spark-field-bg, var(--spark-surface))",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text)",
+                    }}
+                  />
+                  {skuSearch ? (
+                    <button
+                      type="button"
+                      onClick={() => setSkuSearch("")}
+                      aria-label="Clear SKU filter"
+                      className="absolute right-2 inline-flex items-center justify-center cursor-pointer"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      <X size={13} strokeWidth={2} />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
               <span
                 className="text-xs"
                 style={{ color: "var(--spark-text-meta)" }}
@@ -743,7 +802,26 @@ const SkuScorecardBody: React.FC<{
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedItems.map((item) => {
+                  {filteredItems.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={9}
+                        className="px-4 py-8 text-center text-xs"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        No SKUs match “{skuSearch.trim()}”.{" "}
+                        <button
+                          type="button"
+                          onClick={() => setSkuSearch("")}
+                          className="underline font-semibold cursor-pointer"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          Clear filter
+                        </button>
+                      </td>
+                    </tr>
+                  ) : null}
+                  {filteredItems.map((item) => {
                     const inDeck = activeComparisonIds.includes(
                       item.productId,
                     );

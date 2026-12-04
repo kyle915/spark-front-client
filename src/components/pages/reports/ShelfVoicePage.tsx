@@ -232,7 +232,7 @@ const ShelfVoiceBody: React.FC<{
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6 w-full max-w-[1600px]">
       <SparkPageHeader
         eyebrow="Shelf compliance · Pricing · Competitor voice"
         title="Shelf & Voice Intelligence"
@@ -1118,7 +1118,7 @@ export const ShelfVoicePage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5 max-w-7xl spark-scale">
+    <div className="space-y-5 w-full max-w-[1600px] spark-scale">
       <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
       {!tenantId ? (
         <p className="text-sm" style={META}>

@@ -23,6 +23,7 @@ import {
   buildSkuScorecardCsv,
   computeDeckWinners,
   csvCellSafe,
+  filterSkuScorecardItems,
   pickDefaultComparisonIds,
   sortSkuScorecardItems,
   toggleComparisonSku,
@@ -303,5 +304,10 @@ describe("R12 SparkHubTabs longest-match fix & route wiring", () => {
     const pageCode = readSrc("./SkuScorecardPage.tsx");
     expect(pageCode).toContain("max-w-[1600px]");
     expect(pageCode).toContain("Top Theme");
+    expect(pageCode).toContain("SKU-Attributed Sold");
+    expect(pageCode).toContain('aria-label="Filter SKUs"');
+
+    expect(filterSkuScorecardItems(SAMPLE_ITEMS, "tropical whole")).toHaveLength(1);
+    expect(filterSkuScorecardItems(SAMPLE_ITEMS, "nonexistent-xyz")).toEqual([]);
   });
 });

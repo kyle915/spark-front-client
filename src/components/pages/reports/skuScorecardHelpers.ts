@@ -204,6 +204,29 @@ export function sortSkuScorecardItems<T extends SkuScorecardItemLike>(
   });
 }
 
+export function filterSkuScorecardItems<T extends SkuScorecardItemLike>(
+  items: readonly T[],
+  rawQuery: string,
+): T[] {
+  const tokens = rawQuery
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (tokens.length === 0) return [...items];
+  return items.filter((item) => {
+    const haystack = [
+      item.productName,
+      item.category,
+      ...item.topRetailers.map((r) => r.retailerName),
+      ...item.feedbackThemes.map((t) => t.label),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return tokens.every((tok) => haystack.includes(tok));
+  });
+}
+
 export function csvCellSafe(val: string | number | null | undefined): string {
   if (val === null || val === undefined) return "";
   let str = String(val);
@@ -222,6 +245,7 @@ export function buildSkuScorecardCsv(
     readonly totalDemos: number;
     readonly totalSamples: number;
     readonly totalUnitsSold: number;
+    readonly unattributedUnitsSold?: number;
   },
   items: readonly SkuScorecardItemLike[],
   meta: {
@@ -247,7 +271,10 @@ export function buildSkuScorecardCsv(
     `${scorecard.totalSkus} SKUs`,
     `${scorecard.totalDemos} demos`,
     `${scorecard.totalSamples} samples`,
-    `${scorecard.totalUnitsSold} units sold`,
+    `${scorecard.totalUnitsSold} SKU-attributed units sold`,
+    scorecard.unattributedUnitsSold && scorecard.unattributedUnitsSold > 0
+      ? `${scorecard.unattributedUnitsSold} unattributed on multi-SKU demos`
+      : undefined,
   );
   lines.push("");
 

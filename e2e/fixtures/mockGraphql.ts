@@ -1699,6 +1699,7 @@ function buildGraphqlData(
         totalDemos: 18,
         totalSamples: 1420,
         totalUnitsSold: 386,
+        unattributedUnitsSold: 0,
         startDate: "2026-08-31",
         endDate: "2026-11-29",
         items: [

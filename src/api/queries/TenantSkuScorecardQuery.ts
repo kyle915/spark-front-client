@@ -23,6 +23,7 @@ export const TenantSkuScorecardQuery = graphql`
       totalDemos
       totalSamples
       totalUnitsSold
+      unattributedUnitsSold
       startDate
       endDate
       items {

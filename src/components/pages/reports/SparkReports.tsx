@@ -874,7 +874,7 @@ export default function SparkReports() {
   return (
     <Layout>
       <ReportsRangeContext.Provider value={range}>
-        <div className="space-y-6 max-w-7xl spark-fade-in spark-scale">
+        <div className="space-y-6 w-full max-w-[1600px] spark-fade-in spark-scale">
           {/* Print-only executive masthead */}
           <header
             className="hidden print:flex items-center justify-between pb-4 mb-6"

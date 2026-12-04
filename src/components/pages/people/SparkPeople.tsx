@@ -1375,7 +1375,7 @@ export default function SparkPeople() {
 
   return (
     <Layout>
-      <div className="space-y-6 max-w-7xl spark-fade-in">
+      <div className="space-y-6 w-full max-w-[1600px] spark-fade-in">
         <SparkPageHeader
           eyebrow="People · Workspace"
           title="Team"
