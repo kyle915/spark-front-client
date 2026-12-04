@@ -4674,6 +4674,7 @@ input EmailCampaignReportInput {
   title: String = null
   subtitle: String = null
   message: String = null
+  includeInternalNotes: Boolean! = false
 }
 
 type EnqueueCreateGoalsForAllTenantsPayload {
@@ -5506,6 +5507,7 @@ input GenerateCampaignReportPdfInput {
   recapIds: [ID!]!
   title: String = null
   subtitle: String = null
+  includeInternalNotes: Boolean! = false
 }
 
 input GenerateCustomRecapPdfInput {
@@ -13747,13 +13749,13 @@ type UserType {
   isActive: Boolean!
   dateJoined: DateTime!
   status: UserStatusType!
-  firstName: String
-  lastName: String
-  id: ID!
 
   """Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only."""
   username: String!
+  lastName: String
+  firstName: String
   email: String!
+  id: ID!
   archived: Boolean!
   verified: Boolean!
 }

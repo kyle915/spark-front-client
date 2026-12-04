@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-04pdf",
+    date: "December 4, 2026",
+    title: "Redesigned Editorial PDF Exports, Adaptive Cover KPIs, Edge-to-Edge Photo Grids & ~75% Lighter Downloads",
+    items: [
+      "Campaign Report PDFs now open with a full-page editorial cover featuring brand accent styling, template-adaptive KPI tiles (automatically surfacing Total Engagements, Activations, Avg / Activation, and Markets on conference and event programs instead of zeroed retail tiles), a 3-photo hero strip, and an Activation Summary table.",
+      "Recap detail pages now pair each shift's header, summary, and field highlights ahead of the photo contact sheet to eliminate nearly blank trailing pages, normalize Venue and Market headers across multi-shift venues, and label non-sampling activations as Engaged.",
+      "Field photos are automatically deduplicated across camera-roll repeats, framed edge-to-edge in 2-column landscape and 3-column portrait grids with clean captions, and compressed ~75% smaller for fast downloads and reliable email delivery across Campaign Reports, single-recap PDFs, Recap Decks, and Monthly Executive Snapshots.",
+    ],
+  },
+  {
+    id: "2026-12-04pdfo",
+    date: "December 4, 2026",
+    title: "Client-Safe PDF Default + Internal Notes Toggle, Single-Pass Parallel Photo Encoding & Zero-N+1 Campaign Prefetches",
+    staffOnly: true,
+    items: [
+      "Campaign Report PDF downloads and emailed reports now default to Client-Safe mode (omitting internal BA retro prompts like 'Anything you'd improve or change?', corporate card flags, and expense receipts, with an admin-only Internal notes toggle in the Recaps bulk bar and Email Report modal).",
+      "Eliminated double JPEG re-encoding and 350+ N+1 SQL queries on 50-recap exports via batched CustomRecap select_related/prefetch_related chains, single-query confirmed metric mapping preloads, deduplicated parallel GCS fetches, and WeasyPrint image stream optimization.",
+      "Upgraded shared Campaign Report PDFs, 16:9 Client Recap Deck PDFs, and Monthly Executive Snapshot PDFs to parallel GCS blob prefetching and downscaled data-URI embedding.",
+    ],
+  },
+  {
     id: "2026-12-04p2",
     date: "December 4, 2026",
     title: "Single-Trip Account Map Loading, Instant Reports & Store Profiles, Seamless Hub Filtering & Faster Ask Spark",

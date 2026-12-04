@@ -49,6 +49,7 @@ export default function EmailCampaignReportModal({
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [message, setMessage] = useState("");
+  const [includeInternalNotes, setIncludeInternalNotes] = useState(false);
   const [commitEmail, isSending] =
     useMutation<EmailCampaignReportMutationType>(EmailCampaignReportMutation);
 
@@ -71,6 +72,7 @@ export default function EmailCampaignReportModal({
           title: title.trim() || null,
           subtitle: subtitle.trim() || null,
           message: message.trim() || null,
+          includeInternalNotes,
         },
       },
       onCompleted: (res) => {
@@ -193,7 +195,7 @@ export default function EmailCampaignReportModal({
                 <input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="May Liquid Death Sampling"
+                  placeholder="Anthropic — Campaign Report"
                   className="w-full rounded-xl text-sm"
                   style={{
                     padding: "0.55rem 0.85rem",
@@ -257,6 +259,30 @@ export default function EmailCampaignReportModal({
                 }}
               />
             </div>
+            <label
+              className="flex items-start gap-2.5 rounded-xl cursor-pointer select-none"
+              style={{
+                padding: "0.65rem 0.85rem",
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={includeInternalNotes}
+                onChange={(e) => setIncludeInternalNotes(e.target.checked)}
+                className="mt-0.5 accent-[var(--spark-lime)]"
+              />
+              <span className="text-xs leading-snug" style={{ color: "var(--spark-text)" }}>
+                <strong className="font-semibold">Include internal ops notes</strong>
+                <span
+                  className="block mt-0.5 text-[11px]"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Off by default (Client-Safe): omits internal retro prompts (&ldquo;Anything you&rsquo;d improve or change?&rdquo;) and expense receipts.
+                </span>
+              </span>
+            </label>
           </div>
         </div>
 
@@ -303,6 +329,30 @@ export default function EmailCampaignReportModal({
             >
               {isSending ? "Sending…" : "Send Report"}
             </button>
+            <label
+              className="flex items-start gap-2.5 rounded-xl cursor-pointer select-none"
+              style={{
+                padding: "0.65rem 0.85rem",
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={includeInternalNotes}
+                onChange={(e) => setIncludeInternalNotes(e.target.checked)}
+                className="mt-0.5 accent-[var(--spark-lime)]"
+              />
+              <span className="text-xs leading-snug" style={{ color: "var(--spark-text)" }}>
+                <strong className="font-semibold">Include internal ops notes</strong>
+                <span
+                  className="block mt-0.5 text-[11px]"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Off by default (Client-Safe): omits internal retro prompts (&ldquo;Anything you&rsquo;d improve or change?&rdquo;) and expense receipts.
+                </span>
+              </span>
+            </label>
           </div>
         </div>
       </div>

@@ -3096,6 +3096,8 @@ export default function SparkRecapsList() {
     [selectedRecaps],
   );
 
+  const [includeInternalPdfNotes, setIncludeInternalPdfNotes] = useState(false);
+
   const generateReport = () => {
     if (selectedIds.size === 0 || isGeneratingReport) return;
     if (selectedIds.size > CAMPAIGN_REPORT_MAX) {
@@ -3110,6 +3112,7 @@ export default function SparkRecapsList() {
       variables: {
         input: {
           recapIds: orderedSelectedIds,
+          includeInternalNotes: !isClient && includeInternalPdfNotes,
         },
       },
       onCompleted: (res) => {
@@ -4813,6 +4816,29 @@ export default function SparkRecapsList() {
           >
             Email
           </button>
+          )}
+          {!isClient && (
+            <label
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs cursor-pointer select-none"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: includeInternalPdfNotes
+                  ? "var(--spark-text)"
+                  : "var(--spark-text-secondary)",
+                background: includeInternalPdfNotes
+                  ? "rgba(var(--spark-ink-rgb),0.05)"
+                  : "transparent",
+              }}
+              title="Off by default (Client-Safe): hides internal BA retro prompts and expense receipts in the exported PDF"
+            >
+              <input
+                type="checkbox"
+                checked={includeInternalPdfNotes}
+                onChange={(e) => setIncludeInternalPdfNotes(e.target.checked)}
+                className="accent-[var(--spark-lime)]"
+              />
+              <span>Internal notes</span>
+            </label>
           )}
           <button
             type="button"
