@@ -32,7 +32,7 @@ export function eventPageSizeForFilters(
   filters: EventFiltersInput | null | undefined,
 ): number {
   if (!filters) return EVENTS_PAGE_SIZE;
-  if (filters.eventDate) return EVENTS_BOUNDED_PAGE_SIZE;
+  if (filters.date) return EVENTS_BOUNDED_PAGE_SIZE;
   const rawStart = filters.startDate ? String(filters.startDate).trim().slice(0, 10) : "";
   const rawEnd = filters.endDate ? String(filters.endDate).trim().slice(0, 10) : "";
   if (!rawStart || !rawEnd) return EVENTS_PAGE_SIZE;

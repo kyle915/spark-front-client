@@ -49,7 +49,7 @@ describe("event pages", () => {
   it("uses 500-row pages for single-day or <=62-day bounded windows and 100 for unbounded", () => {
     expect(eventPageSizeForFilters(null)).toBe(EVENTS_PAGE_SIZE);
     expect(eventPageSizeForFilters({ tenantId: "1" })).toBe(EVENTS_PAGE_SIZE);
-    expect(eventPageSizeForFilters({ eventDate: "2026-12-04" })).toBe(
+    expect(eventPageSizeForFilters({ date: "2026-12-04" })).toBe(
       EVENTS_BOUNDED_PAGE_SIZE,
     );
     expect(

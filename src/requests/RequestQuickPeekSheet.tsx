@@ -4,8 +4,6 @@ import {
   ArrowUpRight,
   Calendar,
   Check,
-  ChevronDown,
-  ChevronUp,
   Clock,
   FileText,
   MapPin,
