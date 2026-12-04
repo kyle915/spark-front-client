@@ -2107,7 +2107,7 @@ const RecapsListFetched: React.FC<{
 
   return (
     <>
-    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3">
       {windowed.map((r) => (
         <RecapCard
           key={r.uuid}
@@ -3606,7 +3606,7 @@ export default function SparkRecapsList() {
 
   return (
     <Layout>
-      <div className="space-y-3 max-w-7xl spark-fade-in spark-scale">
+      <div className="space-y-3 w-full max-w-[1600px] spark-fade-in spark-scale">
         <SparkPageHeader
           title="Recaps"
           titleClassName="text-3xl md:text-4xl font-bold"

@@ -85,8 +85,8 @@ const PhotoGridSkeleton: React.FC = () => (
       <div className="skeleton-block" style={{ height: 14, width: 140 }} />
       <div className="skeleton-block" style={{ height: 14, width: 100 }} />
     </div>
-    <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-      {Array.from({ length: 8 }, (_, idx) => (
+    <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+      {Array.from({ length: 10 }, (_, idx) => (
         <div key={idx} className="space-y-1.5">
           <div
             className="skeleton-block w-full aspect-[4/3]"
@@ -191,7 +191,7 @@ const Grid: React.FC<{
           {allOnPage ? "Clear this page" : "Select this page"}
         </button>
       </div>
-      <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 list-none p-0 m-0">
+      <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 list-none p-0 m-0">
         {g.photos.map((p, idx) => {
           const on = selected.has(p.id);
           return (
@@ -471,7 +471,7 @@ const TerritoryPhotoGrid: React.FC<{
           {allOnPage ? "Clear this page" : "Select this page"}
         </button>
       </div>
-      <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 list-none p-0 m-0">
+      <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 list-none p-0 m-0">
         {visiblePhotos.map((p, idx) => {
           const on = selected.has(p.id);
           return (
@@ -772,7 +772,7 @@ const SparkPhotoGallery: React.FC = () => {
   return (
     <Layout>
       <div
-        className={`space-y-5 max-w-7xl spark-scale ${
+        className={`space-y-5 w-full max-w-[1600px] spark-scale ${
           chosen.length > 0 ? "pb-44" : ""
         }`.trim()}
       >

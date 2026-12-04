@@ -216,7 +216,7 @@ export default function SparkJobs() {
   const navigate = useNavigate();
   return (
     <Layout>
-      <div className="space-y-6 max-w-7xl">
+      <div className="space-y-6 w-full max-w-[1600px]">
         {/* Header */}
         <div className="flex items-end justify-between flex-wrap gap-4">
           <div>

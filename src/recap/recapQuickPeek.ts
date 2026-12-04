@@ -4,6 +4,7 @@ export type RecapQuickPeekAction =
   | "approve"
   | "approve_and_next"
   | "share"
+  | "download_pdf"
   | "open_full"
   | "photo_prev"
   | "photo_next";
@@ -17,6 +18,7 @@ export function resolveRecapQuickPeekKey(input: {
   isTypingTarget?: boolean;
   canApprove: boolean;
   canShare: boolean;
+  canDownloadPdf?: boolean;
   hasMultiplePhotos?: boolean;
 }): RecapQuickPeekAction | null {
   if (input.isTypingTarget || input.metaKey || input.ctrlKey || input.altKey) {
@@ -40,6 +42,9 @@ export function resolveRecapQuickPeekKey(input: {
     case "s":
     case "S":
       return input.canShare ? "share" : null;
+    case "p":
+    case "P":
+      return input.canDownloadPdf ? "download_pdf" : null;
     case "Enter":
       return "open_full";
     default:

@@ -90,7 +90,7 @@ export function AppShellSkeleton({
 export function RouteContentSkeleton() {
   return (
     <div
-      className="spark-delayed-fallback space-y-6 max-w-7xl"
+      className="spark-delayed-fallback space-y-6 w-full max-w-[1600px]"
       aria-busy="true"
       aria-label="Loading page"
     >
@@ -162,7 +162,7 @@ export function DashboardSkeleton() {
 
 export function RecapsListSkeleton() {
   return (
-    <div className="space-y-4 max-w-7xl" aria-busy="true" aria-label="Loading recaps">
+    <div className="space-y-4 w-full max-w-[1600px]" aria-busy="true" aria-label="Loading recaps">
       <div className="spark-card p-3 flex flex-wrap gap-2 items-center">
         <Block style={{ height: 40, width: 100 }} />
         <Block style={{ height: 40, flex: 1, minWidth: 180 }} />
@@ -232,8 +232,8 @@ export function RecapsCardGridSkeleton({
 
   return (
     <div className="space-y-3" aria-busy="true" aria-label="Loading recaps">
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3">
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
           <div key={i} className="spark-card overflow-hidden">
             <Block
               className={i === 1 ? "flex items-center justify-center px-3" : ""}

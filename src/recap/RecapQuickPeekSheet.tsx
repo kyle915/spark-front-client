@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileDown } from "lucide-react";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkSheet from "@/shared/SparkSheet";
 import useBaLabel from "@/hooks/useBaLabel";
+import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { StatusMorph } from "@/motion/StatusMorph";
 import {
@@ -9,6 +12,14 @@ import {
   type RecapTypeKey,
 } from "@/lib/activationBucket";
 import { recapConversionPercent } from "@/shared/sparkStat";
+import {
+  buildBulkRecapPdfFilename,
+  openOrDownloadRecapPdf,
+} from "./recapBulkPdf";
+import {
+  buildRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+} from "./recapPhotosZip";
 import { recapIsEmptyShell } from "./recapListFilters";
 import { recapRowStatus } from "./recapRowStatus";
 import { NeedsEyesWhy } from "./NeedsEyesWhy";
@@ -18,6 +29,24 @@ import { resolveRecapQuickPeekKey } from "./recapQuickPeek";
 import { useQuickPeekPhotos } from "./useQuickPeekPhotos";
 import { formatEventDateLong } from "@/utils/eventLabel";
 import { handleThumbError } from "@/utils/thumb";
+
+const QUICK_PEEK_PDF_MUTATION = `
+  mutation QuickPeekRecapPdf($input: GenerateCampaignReportPdfInput!) {
+    generateCampaignReportPdf(input: $input) {
+      success
+      message
+      fileUrl
+    }
+  }
+`;
+
+type QuickPeekPdfResponse = {
+  generateCampaignReportPdf?: {
+    success?: boolean | null;
+    message?: string | null;
+    fileUrl?: string | null;
+  } | null;
+};
 
 export interface RecapQuickPeekItem {
   kind: "legacy" | "custom";
@@ -71,6 +100,7 @@ export function RecapQuickPeekSheet({
   onApproveAndNext,
   onCopyShareLink,
   onOpenShareModal,
+  onDownloadPdf,
   onOpenFull,
   onOpenRequest,
   reviewFlags,
@@ -91,15 +121,19 @@ export function RecapQuickPeekSheet({
   onApproveAndNext?: (recap: RecapQuickPeekItem) => void;
   onCopyShareLink?: (recap: RecapQuickPeekItem) => Promise<void> | void;
   onOpenShareModal?: (recap: RecapQuickPeekItem) => void;
+  onDownloadPdf?: (recap: RecapQuickPeekItem) => Promise<void> | void;
   onOpenFull: (recap: RecapQuickPeekItem) => void;
   onOpenRequest?: (requestUuid: string) => void;
   reviewFlags?: readonly ReviewFlagSummary[] | null;
   needsEyesWhy?: string | null;
 }) {
   const baLabel = useBaLabel();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const [copiedShare, setCopiedShare] = useState(false);
   const [heroFailed, setHeroFailed] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [zippingPhotos, setZippingPhotos] = useState(false);
 
   const { photos, loadingPhotos } = useQuickPeekPhotos(recap, open);
 
@@ -107,6 +141,8 @@ export function RecapQuickPeekSheet({
     setCopiedShare(false);
     setHeroFailed(false);
     setPhotoIndex(0);
+    setDownloadingPdf(false);
+    setZippingPhotos(false);
   }, [recap?.uuid]);
 
   const emptyShell = recap ? recapIsEmptyShell(recap) : false;
@@ -120,6 +156,9 @@ export function RecapQuickPeekSheet({
       !approving,
   );
   const canShare = Boolean(recap?.shareToken && onCopyShareLink);
+  const canDownloadPdf = Boolean(
+    recap?.id && !emptyShell && !downloadingPdf,
+  );
   const hasMultiplePhotos = photos.length > 1;
 
   const handleCopyShare = useCallback(async () => {
@@ -128,6 +167,75 @@ export function RecapQuickPeekSheet({
     setCopiedShare(true);
     window.setTimeout(() => setCopiedShare(false), 1800);
   }, [recap, onCopyShareLink]);
+
+  const handleDownloadPdf = useCallback(async () => {
+    if (!recap || emptyShell || downloadingPdf || !recap.id) return;
+    setDownloadingPdf(true);
+    try {
+      if (onDownloadPdf) {
+        await onDownloadPdf(recap);
+        return;
+      }
+      const res = await executeAuthenticatedGraphQL<QuickPeekPdfResponse>(
+        QUICK_PEEK_PDF_MUTATION,
+        { input: { recapIds: [recap.id] } },
+      );
+      const payload = res.data?.generateCampaignReportPdf;
+      if (res.errors?.length) {
+        throw new Error(res.errors[0]?.message || "PDF export failed.");
+      }
+      if (payload?.success && payload.fileUrl) {
+        const filename = buildBulkRecapPdfFilename({
+          brand: useAuthStore.getState().tenantSlug,
+          count: 1,
+          dateIso: recap.date,
+        });
+        await openOrDownloadRecapPdf(payload.fileUrl, filename);
+        showAlert("PDF ready.", "success");
+      } else {
+        showAlert(payload?.message ?? "PDF export failed.", "error");
+      }
+    } catch (e) {
+      showAlert(`PDF export failed: ${(e as Error).message}`, "error");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }, [recap, emptyShell, downloadingPdf, onDownloadPdf, showAlert]);
+
+  const handleDownloadPhotosZip = useCallback(async () => {
+    if (!recap || photos.length === 0 || zippingPhotos) return;
+    setZippingPhotos(true);
+    try {
+      const zipName = buildRecapPhotosZipFilename({
+        brand: useAuthStore.getState().tenantSlug,
+        store:
+          recap.retailerName && recap.retailerName !== "—"
+            ? recap.retailerName
+            : null,
+        date: recap.date,
+        fallback: recap.name || `recap-${recap.uuid.slice(-6)}`,
+      });
+      const added = await downloadRecapPhotosZip(
+        photos.map((p) => ({
+          url: p.rawUrl || p.url,
+          name: p.rawUrl || p.label || null,
+        })),
+        zipName,
+      );
+      if (added === 0) {
+        showAlert("No downloadable photos.", "warning");
+        return;
+      }
+      showAlert(
+        `Downloaded ${added} photo${added === 1 ? "" : "s"}.`,
+        "success",
+      );
+    } catch (e) {
+      showAlert(`Photo zip failed: ${(e as Error).message}`, "error");
+    } finally {
+      setZippingPhotos(false);
+    }
+  }, [recap, photos, zippingPhotos, showAlert]);
 
   const handleApproveAndNext = useCallback(
     (item: RecapQuickPeekItem) => {
@@ -165,6 +273,7 @@ export function RecapQuickPeekSheet({
         isTypingTarget: isTypingTarget(e.target),
         canApprove,
         canShare,
+        canDownloadPdf,
         hasMultiplePhotos,
       });
       if (!action) return;
@@ -178,6 +287,7 @@ export function RecapQuickPeekSheet({
       } else if (action === "approve_and_next") handleApproveAndNext(recap);
       else if (action === "approve" && onApprove) onApprove(recap);
       else if (action === "share") void handleCopyShare();
+      else if (action === "download_pdf") void handleDownloadPdf();
       else if (action === "open_full") onOpenFull(recap);
     };
     window.addEventListener("keydown", onKey);
@@ -187,6 +297,7 @@ export function RecapQuickPeekSheet({
     recap,
     canApprove,
     canShare,
+    canDownloadPdf,
     hasMultiplePhotos,
     photos.length,
     onNext,
@@ -194,6 +305,7 @@ export function RecapQuickPeekSheet({
     onApprove,
     handleApproveAndNext,
     handleCopyShare,
+    handleDownloadPdf,
     onOpenFull,
   ]);
 
@@ -656,6 +768,47 @@ export function RecapQuickPeekSheet({
               }}
             >
               Email…
+            </button>
+          ) : null}
+
+          {!emptyShell && recap.id ? (
+            <button
+              type="button"
+              disabled={downloadingPdf}
+              onClick={() => void handleDownloadPdf()}
+              title="Download recap PDF (P)"
+              className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 transition disabled:opacity-50"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+                background: "transparent",
+              }}
+            >
+              <FileDown size={14} strokeWidth={1.9} />
+              <span>{downloadingPdf ? "Building PDF…" : "PDF"}</span>
+              <kbd className="mono text-[10px] opacity-65 px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+                P
+              </kbd>
+            </button>
+          ) : null}
+
+          {photos.length > 0 ? (
+            <button
+              type="button"
+              disabled={zippingPhotos}
+              onClick={() => void handleDownloadPhotosZip()}
+              title={`Download ${photos.length} photo${photos.length === 1 ? "" : "s"} as .zip`}
+              className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 transition disabled:opacity-50"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+                background: "transparent",
+              }}
+            >
+              <FileDown size={14} strokeWidth={1.9} />
+              <span>
+                {zippingPhotos ? "Zipping…" : `Photos (${photos.length})`}
+              </span>
             </button>
           ) : null}
 

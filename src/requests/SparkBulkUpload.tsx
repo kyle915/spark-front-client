@@ -1,7 +1,6 @@
 import { Suspense, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { fetchQuery } from "relay-runtime";
-import * as XLSX from "xlsx";
 import environment, {
   executeAuthenticatedGraphQL,
 } from "@api/relay/environment";
@@ -313,11 +312,13 @@ const Inner: React.FC = () => {
 
   // Convert a CSV File into an XLSX File client-side so the backend
   // import_requests_batch mutation (which only accepts XLSX) can parse
-  // it. We use the same `xlsx` library that's already shipping in the
-  // bundle, so no new dep. We aim for a sheet named "Requests" to
-  // match the template default the backend expects when sheet_name=0.
+  // it. Loaded dynamically only when a CSV is dropped so `/requests/bulk`
+  // doesn't download the 444 kB `vendor-parsers` chunk on cold load.
   const csvToXlsx = async (csvFile: File): Promise<File> => {
-    const text = await csvFile.text();
+    const [text, XLSX] = await Promise.all([
+      csvFile.text(),
+      import("xlsx"),
+    ]);
     const wb = XLSX.read(text, { type: "string" });
     // Rename the first sheet to "Requests" so it matches the backend
     // template convention regardless of what the source CSV calls it.

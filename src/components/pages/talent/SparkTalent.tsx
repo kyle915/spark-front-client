@@ -268,7 +268,7 @@ const TalentInner: React.FC = () => {
   const filtered = all;
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6 w-full max-w-[1600px]">
       <div className="flex items-end justify-between flex-wrap gap-4">
         <div>
           <p
@@ -543,7 +543,7 @@ export default function SparkTalent() {
       <Suspense
         fallback={
           <div
-            className="spark-card p-8 text-center text-sm max-w-7xl"
+            className="spark-card p-8 text-center text-sm w-full max-w-[1600px]"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Loading roster…

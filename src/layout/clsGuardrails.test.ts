@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { resolveRecapQuickPeekKey } from "@/recap/recapQuickPeek";
 
 const root = resolve(__dirname, "../..");
 const readRepoFile = (rel: string) => readFileSync(resolve(root, rel), "utf8");
@@ -42,7 +43,7 @@ describe("layout-shift (CLS) guardrails", () => {
     expect(publicRecap).not.toContain("Loading recap…");
   });
 
-  it("expands wide ops and finance table pages to w-full max-w-[1600px]", () => {
+  it("expands wide ops, finance, visual, and spatial hub pages to w-full max-w-[1600px]", () => {
     for (const rel of [
       "src/components/pages/approvals/SparkApprovals.tsx",
       "src/components/pages/wingspan/SparkPayroll.tsx",
@@ -51,8 +52,63 @@ describe("layout-shift (CLS) guardrails", () => {
       "src/components/pages/receipts/SparkReceipts.tsx",
       "src/components/pages/pnl/SparkPnl.tsx",
       "src/components/pages/field-sampling-report/SparkFieldSamplingReport.tsx",
+      "src/components/pages/photos/SparkPhotoGallery.tsx",
+      "src/components/pages/map/SparkAccountMap.tsx",
+      "src/recap/SparkRecapsList.tsx",
+      "src/components/pages/jobs/SparkJobs.tsx",
+      "src/components/pages/talent/SparkTalent.tsx",
+      "src/layout/PageSkeletons.tsx",
     ]) {
       expect(readRepoFile(rel), rel).toContain("w-full max-w-[1600px]");
+    }
+  });
+
+  it("wires 1-click PDF (P shortcut) and Photos .zip inside RecapQuickPeekSheet", () => {
+    expect(
+      resolveRecapQuickPeekKey({
+        key: "p",
+        canApprove: false,
+        canShare: false,
+        canDownloadPdf: true,
+      }),
+    ).toBe("download_pdf");
+    expect(
+      resolveRecapQuickPeekKey({
+        key: "P",
+        canApprove: false,
+        canShare: false,
+        canDownloadPdf: false,
+      }),
+    ).toBeNull();
+
+    const quickPeekSrc = readRepoFile("src/recap/RecapQuickPeekSheet.tsx");
+    expect(quickPeekSrc).toContain("openOrDownloadRecapPdf");
+    expect(quickPeekSrc).toContain("downloadRecapPhotosZip");
+    expect(quickPeekSrc).toContain("Download recap PDF (P)");
+  });
+
+  it("lazy-loads xlsx/papaparse on file drop and lazy-splits MasterTracker modals", () => {
+    const accountUploader = readRepoFile(
+      "src/components/pages/map/AccountUploader.tsx",
+    );
+    expect(accountUploader).not.toMatch(/from\s+["'](?:xlsx|papaparse)["']/);
+    expect(accountUploader).toContain('import("papaparse")');
+    expect(accountUploader).toContain('import("xlsx")');
+
+    const bulkUpload = readRepoFile("src/requests/SparkBulkUpload.tsx");
+    expect(bulkUpload).not.toMatch(/from\s+["']xlsx["']/);
+    expect(bulkUpload).toContain('import("xlsx")');
+
+    const masterTracker = readRepoFile("src/requests/MasterTracker.tsx");
+    for (const modal of [
+      "InternalNotesPanel",
+      "BulkCloneModal",
+      "InviteBAModal",
+      "PostToBoardModal",
+      "DeleteRequestModal",
+      "CancelDemoDialog",
+    ]) {
+      expect(masterTracker, modal).toContain(`lazy(() => import("./${modal}"))`);
     }
   });
 });

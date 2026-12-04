@@ -1,6 +1,4 @@
 import { useRef, useState } from "react";
-import Papa from "papaparse";
-import * as XLSX from "xlsx";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import { parseRowsToAccounts, type UploadedAccount } from "@/lib/accounts";
@@ -16,8 +14,9 @@ import { cleanAccountListBeforeUpload } from "./accountMapIntelApi";
  */
 
 /** Read a file into rows. Rejects with a sentence a person can act on. */
-function readFile(file: File): Promise<UploadedAccount[]> {
+async function readFile(file: File): Promise<UploadedAccount[]> {
   if (file.name.toLowerCase().endsWith(".csv")) {
+    const { default: Papa } = await import("papaparse");
     return new Promise((resolve, reject) => {
       Papa.parse<Record<string, string>>(file, {
         header: true,
@@ -28,14 +27,16 @@ function readFile(file: File): Promise<UploadedAccount[]> {
       });
     });
   }
-  return file.arrayBuffer().then((buf) => {
-    const wb = XLSX.read(buf);
-    const sheet = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json<Record<string, string | number>>(sheet, {
-      defval: "",
-    });
-    return parseRowsToAccounts(rows, Object.keys(rows[0] ?? {}));
+  const [buf, XLSX] = await Promise.all([
+    file.arrayBuffer(),
+    import("xlsx"),
+  ]);
+  const wb = XLSX.read(buf);
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, string | number>>(sheet, {
+    defval: "",
   });
+  return parseRowsToAccounts(rows, Object.keys(rows[0] ?? {}));
 }
 
 // A ready-to-fill CSV whose headers match what parseRowsToAccounts detects.

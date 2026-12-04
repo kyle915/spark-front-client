@@ -1126,7 +1126,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
 
   return (
     <div
-      className={`space-y-5 max-w-7xl spark-fade-in spark-scale ${
+      className={`space-y-5 w-full max-w-[1600px] spark-fade-in spark-scale ${
         selectedWaveList.length > 0 ? "pb-24" : ""
       }`.trim()}
     >

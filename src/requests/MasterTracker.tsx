@@ -1,4 +1,5 @@
 import React, {
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -76,12 +77,12 @@ import {
   type TrackerCustomRange,
   type TrackerDateRange,
 } from "@/requests/masterTrackerFilters";
-import InternalNotesPanel from "./InternalNotesPanel";
-import BulkCloneModal from "./BulkCloneModal";
-import InviteBAModal from "./InviteBAModal";
-import PostToBoardModal from "./PostToBoardModal";
-import DeleteRequestModal from "./DeleteRequestModal";
-import CancelDemoDialog from "./CancelDemoDialog";
+const InternalNotesPanel = lazy(() => import("./InternalNotesPanel"));
+const BulkCloneModal = lazy(() => import("./BulkCloneModal"));
+const InviteBAModal = lazy(() => import("./InviteBAModal"));
+const PostToBoardModal = lazy(() => import("./PostToBoardModal"));
+const DeleteRequestModal = lazy(() => import("./DeleteRequestModal"));
+const CancelDemoDialog = lazy(() => import("./CancelDemoDialog"));
 import SparkOverlay from "@/shared/SparkOverlay";
 import {
   LAYER_PRIORITY,
@@ -1300,11 +1301,13 @@ const TrackerTable: React.FC<{
                 {isExpanded && !isClient && (
                   <tr>
                     <td colSpan={colCount} className="!py-2 !px-3">
-                      <InternalNotesPanel
-                        requestUuid={r.uuid}
-                        requestLabel={`${r.venue} · ${r.market}`}
-                        mentionables={mentionables}
-                      />
+                      <Suspense fallback={null}>
+                        <InternalNotesPanel
+                          requestUuid={r.uuid}
+                          requestLabel={`${r.venue} · ${r.market}`}
+                          mentionables={mentionables}
+                        />
+                      </Suspense>
                     </td>
                   </tr>
                 )}
@@ -1348,11 +1351,13 @@ const TrackerTable: React.FC<{
         approving={Boolean(peekItem && approvingId === peekItem.uuid)}
         extraContent={
           !isClient && peekRow ? (
-            <InternalNotesPanel
-              requestUuid={peekRow.uuid}
-              requestLabel={`${peekRow.venue} · ${peekRow.market}`}
-              mentionables={mentionables}
-            />
+            <Suspense fallback={null}>
+              <InternalNotesPanel
+                requestUuid={peekRow.uuid}
+                requestLabel={`${peekRow.venue} · ${peekRow.market}`}
+                mentionables={mentionables}
+              />
+            </Suspense>
           ) : null
         }
       />
@@ -3061,15 +3066,17 @@ export default function MasterTracker() {
           Reuses the source request's venue / BAs / RMM / type and
           stamps N new requests with the dates the user enters. */}
       {cloneSource && (
-        <BulkCloneModal
-          sourceRequestId={cloneSource.id}
-          sourceLabel={cloneSource.label}
-          onClose={() => setCloneSource(null)}
-          onCloned={() => {
-            setCloneSource(null);
-            setRefetchTick((t) => t + 1);
-          }}
-        />
+        <Suspense fallback={null}>
+          <BulkCloneModal
+            sourceRequestId={cloneSource.id}
+            sourceLabel={cloneSource.label}
+            onClose={() => setCloneSource(null)}
+            onCloned={() => {
+              setCloneSource(null);
+              setRefetchTick((t) => t + 1);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Assign-BA modal — triggered by the ✚ ASSIGN BA row action.
@@ -3115,30 +3122,34 @@ export default function MasterTracker() {
           action. Posts this row's event job to the public BA board via
           the postEventToBoard mutation so any eligible BA can apply. */}
       {postBoardSource && (
-        <PostToBoardModal
-          eventId={postBoardSource.eventId}
-          eventName={postBoardSource.eventName}
-          onClose={() => setPostBoardSource(null)}
-          onPosted={() => {
-            setPostBoardSource(null);
-            setRefetchTick((t) => t + 1);
-          }}
-        />
+        <Suspense fallback={null}>
+          <PostToBoardModal
+            eventId={postBoardSource.eventId}
+            eventName={postBoardSource.eventName}
+            onClose={() => setPostBoardSource(null)}
+            onPosted={() => {
+              setPostBoardSource(null);
+              setRefetchTick((t) => t + 1);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Delete-gig confirm modal — triggered by the 🗑 DELETE row action.
           Soft-deletes the request via deleteRequest, then refetches so the
           row drops off the tracker immediately. */}
       {deleteSource && (
-        <DeleteRequestModal
-          requestId={deleteSource.id}
-          label={deleteSource.label}
-          onClose={() => setDeleteSource(null)}
-          onDeleted={() => {
-            setDeleteSource(null);
-            setRefetchTick((t) => t + 1);
-          }}
-        />
+        <Suspense fallback={null}>
+          <DeleteRequestModal
+            requestId={deleteSource.id}
+            label={deleteSource.label}
+            onClose={() => setDeleteSource(null)}
+            onDeleted={() => {
+              setDeleteSource(null);
+              setRefetchTick((t) => t + 1);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Linked-sheet config modal. URL persists per-tenant in
@@ -3258,11 +3269,15 @@ export default function MasterTracker() {
           </div>
         </div>
       </SparkOverlay>
-      <CancelDemoDialog
-        open={cancelDemoOpen}
-        onClose={() => setCancelDemoOpen(false)}
-        onSent={() => setRefetchTick((t) => t + 1)}
-      />
+      {cancelDemoOpen && (
+        <Suspense fallback={null}>
+          <CancelDemoDialog
+            open={cancelDemoOpen}
+            onClose={() => setCancelDemoOpen(false)}
+            onSent={() => setRefetchTick((t) => t + 1)}
+          />
+        </Suspense>
+      )}
     </Layout>
   );
 }

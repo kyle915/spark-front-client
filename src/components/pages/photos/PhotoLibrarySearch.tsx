@@ -320,7 +320,7 @@ export const LibraryGrid: React.FC<{
           {allOnPage ? "Clear this page" : "Select this page"}
         </button>
       </div>
-      <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 list-none p-0 m-0">
+      <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 list-none p-0 m-0">
         {lib.photos.map((p, i) => {
           const g = photos[i];
           const on = selected.has(p.id);
