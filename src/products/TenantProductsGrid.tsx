@@ -8,23 +8,36 @@ import { useForm } from "react-hook-form";
 import { ProductsQuery } from "@api/queries/ProductsQuery";
 import { DeleteProductMutation } from "@api/mutations/DeleteProductMutation";
 import { UpdateProductMutation } from "@api/mutations/UpdateProductMutation";
+import { SetProductArchivedMutation } from "@api/mutations/SetProductArchivedMutation";
 import { RenameCatalogLabelMutation } from "@api/mutations/RenameCatalogLabelMutation";
 import { ProductTypesQuery } from "@api/queries/ProductTypesQuery";
 import type { ProductTypesQuery as ProductTypesQueryType } from "@api/queries/__generated__/ProductTypesQuery.graphql";
 import type { DeleteProductMutation as DeleteProductMutationType } from "@api/mutations/__generated__/DeleteProductMutation.graphql";
 import type { UpdateProductMutation as UpdateProductMutationType } from "@api/mutations/__generated__/UpdateProductMutation.graphql";
+import type { SetProductArchivedMutation as SetProductArchivedMutationType } from "@api/mutations/__generated__/SetProductArchivedMutation.graphql";
 import type { RenameCatalogLabelMutation as RenameCatalogLabelMutationType } from "@api/mutations/__generated__/RenameCatalogLabelMutation.graphql";
+import type { TenantProductsGridCountsQuery as TenantProductsGridCountsQueryType } from "./__generated__/TenantProductsGridCountsQuery.graphql";
 import { useAlertStore } from "@store/alertStore";
 import ConfirmationModal from "../shared/ConfirmationModal";
 import ImageUpload from "../shared/ImageUpload";
 import environment from "@api/relay/environment";
-import { Edit, ImageOff, Trash2Icon } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Edit,
+  ImageOff,
+  Trash2Icon,
+} from "lucide-react";
+
+export type ProductArchiveFilter = "active" | "archived" | "all";
 
 type ProductNode = {
   id: string;
   name: string;
   description?: string | null;
   image?: string | null;
+  isArchived?: boolean | null;
+  archivedAt?: string | null;
   productType?: {
     id: string;
     name: string;
@@ -49,11 +62,14 @@ type ProductsQueryType = {
     after?: string | null;
     last?: number | null;
     before?: string | null;
+    q?: string | null;
     filters?: {
       tenantId?: string | null;
       tenantUuid?: string | null;
       clientMutationId?: string | null;
       productTypeId?: string | null;
+      isArchived?: boolean | null;
+      includeArchived?: boolean | null;
     } | null;
   };
 };
@@ -64,7 +80,11 @@ type TenantProductsGridProps = {
   refreshKey?: number;
   onUpdated?: () => void;
   productTypeIdFilter?: string;
+  statusFilter?: ProductArchiveFilter;
+  onStatusFilterChange?: (next: ProductArchiveFilter) => void;
+  searchQuery?: string;
   hideTypeFilter?: boolean;
+  hideStatusFilter?: boolean;
 };
 
 type DeleteProductProps = {
@@ -74,6 +94,23 @@ type DeleteProductProps = {
 };
 
 const PAGE_SIZE = 9;
+
+const CountsQuery = graphql`
+  query TenantProductsGridCountsQuery($tenantId: ID!) {
+    activeProducts: products(
+      first: 1
+      filters: { tenantId: $tenantId, isArchived: false }
+    ) {
+      totalCount
+    }
+    archivedProducts: products(
+      first: 1
+      filters: { tenantId: $tenantId, isArchived: true }
+    ) {
+      totalCount
+    }
+  }
+`;
 
 const DeleteProductButton = ({
   productId,
@@ -116,10 +153,7 @@ const DeleteProductButton = ({
         {isDeleting ? (
           <span className="loading loading-spinner loading-sm" />
         ) : (
-          <>
-            <Trash2Icon className="w-4 h-4" />
-            Delete
-          </>
+          <Trash2Icon size={15} strokeWidth={1.75} />
         )}
       </button>
       <ConfirmationModal
@@ -127,12 +161,94 @@ const DeleteProductButton = ({
         onClose={() => setIsConfirmOpen(false)}
         onConfirm={handleDelete}
         title="Delete product"
-        message={`Are you sure you want to delete "${productName}"?`}
+        message={`Permanently delete "${productName}"? If historical requests or recaps reference this SKU, archive it instead to keep attribution intact.`}
         confirmText="Delete"
         cancelText="Cancel"
         confirmButtonClass="btn-error"
       />
     </>
+  );
+};
+
+const ArchiveProductButton = ({
+  product,
+  onChanged,
+  compact = false,
+}: {
+  product: ProductNode;
+  onChanged: () => void;
+  compact?: boolean;
+}) => {
+  const { showAlert } = useAlertStore();
+  const [commitArchive, isArchiving] =
+    useMutation<SetProductArchivedMutationType>(SetProductArchivedMutation);
+  const archived = Boolean(product.isArchived);
+
+  const toggleArchive = () => {
+    commitArchive({
+      variables: {
+        input: {
+          id: product.id,
+          archived: !archived,
+        },
+      },
+      onCompleted: (response) => {
+        const resp = response.setProductArchived;
+        if (resp?.success) {
+          showAlert(
+            resp.message ||
+              (!archived
+                ? "SKU archived — hidden from new pickers."
+                : "SKU restored to active pickers."),
+            "success"
+          );
+          onChanged();
+        } else {
+          showAlert(resp?.message ?? "Unable to update SKU archive state.", "error");
+        }
+      },
+      onError: (err) => {
+        showAlert(err.message || "Unable to update SKU archive state.", "error");
+      },
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={toggleArchive}
+      disabled={isArchiving}
+      className={
+        compact
+          ? "px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          : "px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+      }
+      style={{
+        borderRadius: "var(--spark-radius-control, 8px)",
+        border: "1px solid var(--spark-border)",
+        background: archived ? "var(--spark-surface)" : "var(--spark-surface-2)",
+        color: archived
+          ? "var(--spark-text-primary)"
+          : "var(--spark-text-secondary)",
+      }}
+      title={
+        archived
+          ? `Restore ${product.name} to Request & BA Check-In pickers`
+          : `Archive ${product.name} (hide from new pickers, keep historical recaps)`
+      }
+    >
+      {archived ? (
+        <>
+          <ArchiveRestore size={14} strokeWidth={1.75} />
+          {isArchiving ? "Restoring…" : "Restore"}
+        </>
+      ) : (
+        <>
+          <Archive size={14} strokeWidth={1.75} />
+          {isArchiving ? "Archiving…" : "Archive"}
+        </>
+      )}
+    </button>
   );
 };
 
@@ -184,12 +300,17 @@ const EditProductModal = ({
   const [commitUpdate, isUpdating] = useMutation<UpdateProductMutationType>(
     UpdateProductMutation
   );
+  const [commitArchive, isArchiving] =
+    useMutation<SetProductArchivedMutationType>(SetProductArchivedMutation);
   const [commitRename, isRenaming] = useMutation<RenameCatalogLabelMutationType>(
     RenameCatalogLabelMutation
   );
   const [loading, setLoading] = useState(false);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
+  const [localArchived, setLocalArchived] = useState(
+    Boolean(product.isArchived)
+  );
   const {
     register,
     handleSubmit,
@@ -218,7 +339,36 @@ const EditProductModal = ({
     [productTypesData]
   );
 
-  const isBusy = loading || isUpdating || isRenaming;
+  const isBusy = loading || isUpdating || isRenaming || isArchiving;
+
+  const handleToggleArchivedInModal = () => {
+    const nextArchived = !localArchived;
+    commitArchive({
+      variables: {
+        input: {
+          id: product.id,
+          archived: nextArchived,
+        },
+      },
+      onCompleted: (resp) => {
+        const res = resp.setProductArchived;
+        if (res?.success) {
+          setLocalArchived(nextArchived);
+          showAlert(
+            res.message ||
+              (nextArchived
+                ? "SKU archived — hidden from new pickers."
+                : "SKU restored to active pickers."),
+            "success"
+          );
+          onUpdated();
+        } else {
+          showAlert(res?.message ?? "Unable to update archive status.", "error");
+        }
+      },
+      onError: (err) => showAlert(err.message, "error"),
+    });
+  };
 
   const onRename = () => {
     const nextName = getValues("name").trim();
@@ -238,7 +388,7 @@ const EditProductModal = ({
           showAlert(
             payload.message ||
               `Renamed. ${payload.recapsUpdated} recaps updated.`,
-            "success",
+            "success"
           );
           onUpdated();
           onClose();
@@ -407,6 +557,58 @@ const EditProductModal = ({
             />
           </div>
 
+          <div
+            className="p-3.5 flex items-center justify-between gap-3"
+            style={{
+              borderRadius: "var(--spark-radius-control, 8px)",
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <div className="min-w-0">
+              <p
+                className="text-xs font-semibold"
+                style={{ color: "var(--spark-text-primary)" }}
+              >
+                {localArchived
+                  ? "Archived SKU — hidden from new pickers"
+                  : "Active in Request & Check-In pickers"}
+              </p>
+              <p
+                className="text-xs mt-0.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {localArchived
+                  ? "Historical recaps and analytics keep full attribution."
+                  : "Archive discontinued or seasonal SKUs instead of renaming."}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleToggleArchivedInModal}
+              className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+              style={{
+                borderRadius: "var(--spark-radius-control, 8px)",
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+                color: "var(--spark-text-primary)",
+              }}
+            >
+              {localArchived ? (
+                <>
+                  <ArchiveRestore size={14} strokeWidth={1.75} />
+                  {isArchiving ? "Restoring…" : "Restore SKU"}
+                </>
+              ) : (
+                <>
+                  <Archive size={14} strokeWidth={1.75} />
+                  {isArchiving ? "Archiving…" : "Archive SKU"}
+                </>
+              )}
+            </button>
+          </div>
+
           <ImageUpload
             currentImage={product.image ?? null}
             onImageSelected={(file) => {
@@ -430,7 +632,7 @@ const EditProductModal = ({
               disabled={isBusy}
               className="spark-overlay-action spark-overlay-action-cancel"
             >
-              {isBusy && !isRenaming ? "Saving…" : "Save"}
+              {isBusy && !isRenaming && !isArchiving ? "Saving…" : "Save"}
             </button>
             <button
               type="button"
@@ -453,7 +655,11 @@ const TenantProductsGrid = ({
   refreshKey = 0,
   onUpdated,
   productTypeIdFilter,
+  statusFilter,
+  onStatusFilterChange,
+  searchQuery = "",
   hideTypeFilter = false,
+  hideStatusFilter = false,
 }: TenantProductsGridProps) => {
   const [fetchKey, setFetchKey] = useState(0);
   const [editingProduct, setEditingProduct] = useState<ProductNode | null>(
@@ -462,6 +668,10 @@ const TenantProductsGrid = ({
   const [selectedProductTypeId, setSelectedProductTypeId] = useState<string>(
     productTypeIdFilter ?? ""
   );
+  const [internalStatusFilter, setInternalStatusFilter] =
+    useState<ProductArchiveFilter>(statusFilter ?? "active");
+  const effectiveStatusFilter = statusFilter ?? internalStatusFilter;
+
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState<{
     first: number | null;
@@ -485,7 +695,7 @@ const TenantProductsGrid = ({
       before: null,
     });
     setCurrentPage(1);
-  }, [tenantId, productTypeIdFilter]);
+  }, [tenantId, productTypeIdFilter, effectiveStatusFilter, searchQuery]);
 
   const productTypesData = useLazyLoadQuery<ProductTypesQueryType>(
     ProductTypesQuery,
@@ -493,10 +703,18 @@ const TenantProductsGrid = ({
     { fetchPolicy: "store-and-network" }
   );
 
+  const countsData = useLazyLoadQuery<TenantProductsGridCountsQueryType>(
+    CountsQuery,
+    { tenantId },
+    { fetchPolicy: "store-and-network", fetchKey: combinedFetchKey }
+  );
+  const activeCount = countsData?.activeProducts?.totalCount ?? 0;
+  const archivedCount = countsData?.archivedProducts?.totalCount ?? 0;
+
   const productTypeOptions = useMemo(() => {
     const edges = productTypesData?.productTypes?.edges ?? [];
     return [
-      { value: "", label: "All types" },
+      { value: "", label: "All categories" },
       ...edges.map((edge) => ({
         value: edge.node.id,
         label: edge.node.name,
@@ -504,35 +722,51 @@ const TenantProductsGrid = ({
     ];
   }, [productTypesData]);
 
+  const trimmedQ = searchQuery.trim();
   const variables = useMemo(
     () => ({
       first: pagination.first,
       after: pagination.after,
       last: pagination.last,
       before: pagination.before,
+      ...(trimmedQ ? { q: trimmedQ } : {}),
       filters: {
         tenantId,
         ...(selectedProductTypeId
           ? { productTypeId: selectedProductTypeId }
           : {}),
+        ...(effectiveStatusFilter === "active"
+          ? { isArchived: false }
+          : effectiveStatusFilter === "archived"
+            ? { isArchived: true }
+            : { includeArchived: true }),
       },
     }),
     [
+      effectiveStatusFilter,
       pagination.after,
       pagination.before,
       pagination.first,
       pagination.last,
       selectedProductTypeId,
       tenantId,
+      trimmedQ,
     ]
   );
 
   const fetchKeyWithPage = useMemo(
     () =>
-      `${combinedFetchKey}-${currentPage}-${pagination.after ?? ""}-${
-        pagination.before ?? ""
-      }`,
-    [combinedFetchKey, currentPage, pagination.after, pagination.before]
+      `${combinedFetchKey}-${effectiveStatusFilter}-${trimmedQ}-${currentPage}-${
+        pagination.after ?? ""
+      }-${pagination.before ?? ""}`,
+    [
+      combinedFetchKey,
+      currentPage,
+      effectiveStatusFilter,
+      pagination.after,
+      pagination.before,
+      trimmedQ,
+    ]
   );
 
   const data = useLazyLoadQuery<ProductsQueryType>(ProductsQuery, variables, {
@@ -558,6 +792,11 @@ const TenantProductsGrid = ({
   const handleUpdated = () => {
     setFetchKey((prev) => prev + 1);
     onUpdated?.();
+  };
+
+  const handleStatusChange = (next: ProductArchiveFilter) => {
+    setInternalStatusFilter(next);
+    onStatusFilterChange?.(next);
   };
 
   const handleNextPage = () => {
@@ -602,121 +841,293 @@ const TenantProductsGrid = ({
     visible: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.08,
-        delayChildren: 0.05,
+        staggerChildren: 0.06,
+        delayChildren: 0.03,
       },
     },
   };
 
   const cardVariants: Variants = {
-    hidden: { opacity: 0, y: 20 },
+    hidden: { opacity: 0, y: 14 },
     visible: {
       opacity: 1,
       y: 0,
       transition: {
-        duration: 0.25,
-        ease: [0.16, 1, 0.3, 1], // ✅ easeOut válido
+        duration: 0.2,
+        ease: [0.16, 1, 0.3, 1],
       },
     },
   };
 
   return (
-    <div className="mt-6">
-      {!hideTypeFilter && (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <label className="form-control w-full max-w-xs">
-            <div className="label">
-              <span className="label-text font-medium">Filter by type</span>
-            </div>
-            <select
-              className="select select-bordered w-full"
-              value={selectedProductTypeId}
-              onChange={(e) => handleFilterChange(e.target.value)}
-            >
-              {productTypeOptions.map((option) => (
-                <option key={option.value || "all"} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="text-sm text-base-content/70">
-            Total: {totalCount}
+    <div className="mt-4">
+      {(!hideTypeFilter || !hideStatusFilter) && (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-4">
+          <div className="flex flex-wrap items-end gap-4">
+            {!hideStatusFilter && (
+              <div>
+                <span className="label-mini block mb-1.5">Picker status</span>
+                <div
+                  role="tablist"
+                  aria-label="Filter SKUs by archive status"
+                  className="inline-flex items-center p-1 gap-1"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                    borderRadius: "var(--spark-radius-control, 8px)",
+                  }}
+                >
+                  {(
+                    [
+                      { id: "active", label: "Active", count: activeCount },
+                      {
+                        id: "archived",
+                        label: "Archived",
+                        count: archivedCount,
+                      },
+                      {
+                        id: "all",
+                        label: "All",
+                        count: activeCount + archivedCount,
+                      },
+                    ] as const
+                  ).map((tab) => {
+                    const selected = effectiveStatusFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => handleStatusChange(tab.id)}
+                        className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums"
+                        style={{
+                          borderRadius: "6px",
+                          background: selected
+                            ? "var(--spark-surface)"
+                            : "transparent",
+                          color: selected
+                            ? "var(--spark-text-primary)"
+                            : "var(--spark-text-secondary)",
+                        }}
+                      >
+                        {tab.label}
+                        <span
+                          className="text-[11px] opacity-70 tabular-nums"
+                        >
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {!hideTypeFilter && (
+              <label className="form-control w-full sm:w-60">
+                <span className="label-mini block mb-1.5">Category</span>
+                <select
+                  className="spark-input w-full px-3 py-2 text-sm"
+                  style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+                  value={selectedProductTypeId}
+                  onChange={(e) => handleFilterChange(e.target.value)}
+                >
+                  {productTypeOptions.map((option) => (
+                    <option key={option.value || "all"} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         </div>
       )}
 
-      {hideTypeFilter && (
-        <div className="flex text-sm text-base-content/70 mb-2 justify-end">
-          Total: {totalCount}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs tabular-nums">
+        <div
+          className="flex items-center gap-3"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <span>
+            <strong style={{ color: "var(--spark-text-primary)" }}>
+              {activeCount}
+            </strong>{" "}
+            active in pickers
+          </span>
+          {archivedCount > 0 || effectiveStatusFilter !== "active" ? (
+            <>
+              <span style={{ color: "var(--spark-border)" }}>·</span>
+              <button
+                type="button"
+                onClick={() =>
+                  handleStatusChange(
+                    effectiveStatusFilter === "archived" ? "active" : "archived"
+                  )
+                }
+                className="underline-offset-2 hover:underline cursor-pointer"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                <strong style={{ color: "var(--spark-text-primary)" }}>
+                  {archivedCount}
+                </strong>{" "}
+                archived
+              </button>
+            </>
+          ) : null}
         </div>
-      )}
+        <span style={{ color: "var(--spark-text-meta)" }}>
+          Showing {products.length} of {totalCount}
+        </span>
+      </div>
 
       {products.length === 0 ? (
-        <div className="alert alert-info mt-4">
-          <span>No products found for this tenant.</span>
+        <div
+          className="spark-card p-6 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <span>
+            {effectiveStatusFilter === "archived"
+              ? "No archived SKUs. Archive discontinued or seasonal products from the Active view to hide them from Request and BA Check-In dropdowns."
+              : trimmedQ
+                ? `No SKUs match "${trimmedQ}".`
+                : "No active SKUs found for this filter."}
+          </span>
+          {effectiveStatusFilter !== "all" && archivedCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => handleStatusChange("archived")}
+              className="px-3 py-1.5 text-xs font-semibold shrink-0 cursor-pointer"
+              style={{
+                borderRadius: "var(--spark-radius-control, 8px)",
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text-primary)",
+              }}
+            >
+              View {archivedCount} archived
+            </button>
+          ) : null}
         </div>
       ) : (
         <motion.div
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-4"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-2"
           variants={gridVariants}
           initial="hidden"
           animate="visible"
         >
-          {products.map((product) => (
-            <motion.div
-              key={product.id}
-              variants={cardVariants}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="group card bg-base-100 border border-base-300/70 shadow-sm transition-all duration-200 hover:shadow-xl hover:border-primary/50"
-            >
-              <div className="card-body p-4 flex flex-col">
-                {/* Imagen */}
-                <div className="rounded-2xl overflow-hidden border border-base-300/70 bg-base-200">
+          {products.map((product) => {
+            const archived = Boolean(product.isArchived);
+            return (
+              <motion.div
+                key={product.id}
+                variants={cardVariants}
+                className="spark-card p-4 flex flex-col transition-all duration-150"
+                style={{
+                  borderRadius: "var(--spark-radius-card, 12px)",
+                  opacity: archived ? 0.78 : 1,
+                }}
+              >
+                <div
+                  className="relative overflow-hidden"
+                  style={{
+                    borderRadius: "var(--spark-radius-control, 8px)",
+                    border: "1px solid var(--spark-border)",
+                    background: "var(--spark-surface-2)",
+                  }}
+                >
                   <div className="aspect-square w-full flex items-center justify-center">
                     {product.image ? (
                       <img
                         src={product.image}
                         alt={product.name}
                         className="w-full h-full object-cover"
+                        style={{ filter: archived ? "grayscale(0.35)" : "none" }}
                       />
                     ) : (
-                      <div>
-                        <ImageOff className="w-12 h-12 text-base-content/20" />
-                      </div>
+                      <ImageOff
+                        size={36}
+                        strokeWidth={1.5}
+                        style={{ color: "var(--spark-text-meta)", opacity: 0.45 }}
+                      />
                     )}
                   </div>
+                  {archived ? (
+                    <span
+                      className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[11px] font-semibold inline-flex items-center gap-1"
+                      style={{
+                        borderRadius: "6px",
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text-secondary)",
+                      }}
+                    >
+                      <Archive size={11} strokeWidth={1.75} />
+                      Archived
+                    </span>
+                  ) : null}
                 </div>
 
-                {/* Info */}
                 <div className="mt-3 flex-1 flex flex-col">
-                  <div className="font-semibold text-base leading-snug line-clamp-2">
+                  <div
+                    className="font-semibold text-sm leading-snug line-clamp-2"
+                    style={{ color: "var(--spark-text-primary)" }}
+                  >
                     {product.name}
                   </div>
-                  <div className="mt-1.5 flex items-center gap-1.5">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span
-                      className="badge badge-sm badge-ghost max-w-full truncate whitespace-nowrap"
+                      className="px-2 py-0.5 text-[11px] font-medium max-w-full truncate"
+                      style={{
+                        borderRadius: "6px",
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text-secondary)",
+                      }}
                       title={product.productType?.name ?? "Uncategorized"}
                     >
                       {product.productType?.name ?? "Uncategorized"}
                     </span>
                   </div>
                   {product.description ? (
-                    <p className="mt-2 text-sm text-base-content/70 line-clamp-3">
+                    <p
+                      className="mt-2 text-xs line-clamp-2"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
                       {product.description}
                     </p>
                   ) : null}
 
-                  <div className="mt-auto pt-4 border-t border-base-300/50 flex justify-between">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline"
-                      onClick={() => setEditingProduct(product)}
-                    >
-                      <Edit className="w-4 h-4" />
-                      Edit
-                    </button>
+                  <div
+                    className="mt-auto pt-3.5 flex items-center justify-between gap-2"
+                    style={{
+                      borderTop: "1px solid var(--spark-border)",
+                      marginTop: "14px",
+                    }}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingProduct(product)}
+                        className="px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        style={{
+                          borderRadius: "var(--spark-radius-control, 8px)",
+                          border: "1px solid var(--spark-border)",
+                          background: "var(--spark-surface)",
+                          color: "var(--spark-text-primary)",
+                        }}
+                      >
+                        <Edit size={13} strokeWidth={1.75} />
+                        Edit
+                      </button>
+
+                      <ArchiveProductButton
+                        product={product}
+                        onChanged={handleUpdated}
+                        compact
+                      />
+                    </div>
 
                     <DeleteProductButton
                       productId={product.id}
@@ -725,33 +1136,38 @@ const TenantProductsGrid = ({
                     />
                   </div>
                 </div>
-              </div>
-            </motion.div>
-          ))}
+              </motion.div>
+            );
+          })}
         </motion.div>
       )}
 
-      <div className="flex items-center justify-center gap-4 mt-6 mb-6">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm border border-base-300"
-          onClick={handlePreviousPage}
-          disabled={!pageInfo?.hasPreviousPage}
-        >
-          Previous
-        </button>
-        <span className="text-sm text-base-content/80">
-          Page {currentPage} of {Math.max(totalPages, currentPage)}
-        </span>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm border border-base-300"
-          onClick={handleNextPage}
-          disabled={!pageInfo?.hasNextPage}
-        >
-          Next
-        </button>
-      </div>
+      {totalPages > 1 || pageInfo?.hasNextPage || pageInfo?.hasPreviousPage ? (
+        <div className="flex items-center justify-center gap-4 mt-6 mb-6 tabular-nums">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm border border-base-300"
+            onClick={handlePreviousPage}
+            disabled={!pageInfo?.hasPreviousPage}
+          >
+            Previous
+          </button>
+          <span
+            className="text-xs font-medium"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Page {currentPage} of {Math.max(totalPages, currentPage)}
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm border border-base-300"
+            onClick={handleNextPage}
+            disabled={!pageInfo?.hasNextPage}
+          >
+            Next
+          </button>
+        </div>
+      ) : null}
 
       {editingProduct && (
         <EditProductModal

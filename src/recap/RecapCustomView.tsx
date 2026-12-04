@@ -385,11 +385,15 @@ const ProductSamplesEditor = ({
   quantities: Record<string, string>;
   onChange: (productId: string, v: string) => void;
 }) => {
-  const productNodes = useTenantProducts(tenantId);
+  const productNodes = useTenantProducts(tenantId, { includeArchived: true });
   const products = useMemo(
     () =>
-      productNodes,
-    [productNodes],
+      productNodes.filter((p) => {
+        if (!p.isArchived) return true;
+        const n = parseLocaleNumber(quantities[String(p.id)] ?? "");
+        return n != null && Number.isFinite(n) && n > 0;
+      }),
+    [productNodes, quantities],
   );
   const totalUnits = useMemo(
     () =>

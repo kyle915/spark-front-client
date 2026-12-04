@@ -11,14 +11,26 @@ export type TenantProduct = NonNullable<
 >;
 
 /**
- * A brand's product catalog for the recap pickers. Suspends on the first
- * page; brand users (200 rows a request) get the rest a moment later.
+ * A brand's product catalog for the recap & scheduling pickers.
+ * Defaults to active SKUs only (`isArchived: false`); pass `{ includeArchived: true }`
+ * when editing a historical recap that may already attribute samples to an archived SKU.
  */
-export function useTenantProducts(tenantId: string | null): TenantProduct[] {
+export function useTenantProducts(
+  tenantId: string | null,
+  options?: { includeArchived?: boolean },
+): TenantProduct[] {
+  const includeArchived = Boolean(options?.includeArchived);
+  const filters = tenantId
+    ? includeArchived
+      ? { tenantId, includeArchived: true }
+      : { tenantId, isArchived: false }
+    : includeArchived
+      ? { includeArchived: true }
+      : { isArchived: false };
   const { nodes } = useAllConnectionPages<ProductsQueryType, TenantProduct>(
     ProductsQuery,
-    { first: PRODUCT_PICKER_MAX, filters: tenantId ? { tenantId } : null },
+    { first: PRODUCT_PICKER_MAX, filters },
     (response) => response.products,
   );
-  return nodes;
+  return includeArchived ? nodes : nodes.filter((n) => !n.isArchived);
 }

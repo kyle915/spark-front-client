@@ -3,12 +3,14 @@ import Layout from "@/layout/Layout";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { ProductTypesQuery } from "@api/queries/ProductTypesQuery";
 import type { ProductTypesQuery as ProductTypesQueryType } from "@api/queries/__generated__/ProductTypesQuery.graphql";
-import TenantProductsGrid from "@/products/TenantProductsGrid";
+import TenantProductsGrid, {
+  type ProductArchiveFilter,
+} from "@/products/TenantProductsGrid";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { SparkPrimaryLink } from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
-import { Filter, FunnelX, Plus } from "lucide-react";
+import { Archive, FunnelX, Plus, Search } from "lucide-react";
 
 type ProductTypeFilterProps = {
   tenantId: string;
@@ -28,7 +30,7 @@ const ProductTypeFilter = ({
 
   const options = useMemo(
     () => [
-      { value: "", label: "All types" },
+      { value: "", label: "All categories" },
       ...productTypesData.productTypes.edges.map((edge) => ({
         value: edge.node.id,
         label: edge.node.name,
@@ -38,8 +40,8 @@ const ProductTypeFilter = ({
   );
 
   return (
-    <div className="w-full sm:w-64">
-      <label className="label-mini block mb-1.5">Product type</label>
+    <div className="w-full sm:w-60">
+      <label className="label-mini block mb-1.5">Category</label>
       <select
         className="spark-input w-full px-3 py-2 text-sm"
         style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
@@ -61,6 +63,14 @@ const ProductsList = () => {
 
   const [selectedProductTypeId, setSelectedProductTypeId] =
     useState<string>("");
+  const [statusFilter, setStatusFilter] =
+    useState<ProductArchiveFilter>("active");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+
+  const hasCustomFilters =
+    Boolean(selectedProductTypeId) ||
+    Boolean(searchQuery.trim()) ||
+    statusFilter !== "active";
 
   return (
     <Layout>
@@ -68,7 +78,7 @@ const ProductsList = () => {
         <SparkPageHeader
           eyebrow="Catalog"
           title="Products & SKUs"
-          support="Manage the SKUs available for requests, field check-ins, and recap attribution."
+          support="Active SKUs appear in Request and BA Check-In pickers. Archiving a discontinued or seasonal SKU hides it from new dropdowns while keeping all historical recap attribution intact."
           action={
             <SparkPrimaryLink to="/products/create-product">
               <Plus size={15} strokeWidth={1.75} />
@@ -78,31 +88,106 @@ const ProductsList = () => {
         />
 
         <div className="spark-card p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1.5">
-              <Filter size={14} strokeWidth={1.75} style={{ color: "var(--spark-text-meta)" }} />
-              <h2 className="text-xs font-semibold" style={{ color: "var(--spark-text-secondary)" }}>
-                Filter by category
-              </h2>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-4 flex-1">
+              <div>
+                <span className="label-mini block mb-1.5">Picker status</span>
+                <div
+                  role="tablist"
+                  aria-label="Filter SKUs by archive status"
+                  className="inline-flex items-center p-1 gap-1"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                    borderRadius: "var(--spark-radius-control, 8px)",
+                  }}
+                >
+                  {(
+                    [
+                      { id: "active", label: "Active" },
+                      { id: "archived", label: "Archived" },
+                      { id: "all", label: "All SKUs" },
+                    ] as const
+                  ).map((tab) => {
+                    const selected = statusFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => setStatusFilter(tab.id)}
+                        className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        style={{
+                          borderRadius: "6px",
+                          background: selected
+                            ? "var(--spark-surface)"
+                            : "transparent",
+                          color: selected
+                            ? "var(--spark-text-primary)"
+                            : "var(--spark-text-secondary)",
+                          boxShadow: selected
+                            ? "0 1px 2px rgba(0,0,0,0.08)"
+                            : "none",
+                        }}
+                      >
+                        {tab.id === "archived" ? (
+                          <Archive size={13} strokeWidth={1.75} />
+                        ) : null}
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {tenantId ? (
+                <ProductTypeFilter
+                  tenantId={tenantId}
+                  value={selectedProductTypeId}
+                  onChange={setSelectedProductTypeId}
+                />
+              ) : null}
+
+              <div className="w-full sm:w-64">
+                <label
+                  htmlFor="products-sku-search"
+                  className="label-mini block mb-1.5"
+                >
+                  Search SKU
+                </label>
+                <div className="relative">
+                  <Search
+                    size={14}
+                    strokeWidth={1.75}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  />
+                  <input
+                    id="products-sku-search"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter by SKU name…"
+                    className="spark-input w-full pl-8 pr-3 py-2 text-sm"
+                    style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+                  />
+                </div>
+              </div>
             </div>
 
-            {selectedProductTypeId ? (
+            {hasCustomFilters ? (
               <SparkGhostButton
-                className="!py-1 !px-2.5 !text-xs"
-                onClick={() => setSelectedProductTypeId("")}
+                className="!py-1.5 !px-3 !text-xs self-start lg:self-end"
+                onClick={() => {
+                  setSelectedProductTypeId("");
+                  setSearchQuery("");
+                  setStatusFilter("active");
+                }}
               >
                 <FunnelX size={13} strokeWidth={1.75} />
-                Clear filter
+                Reset filters
               </SparkGhostButton>
-            ) : null}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {tenantId ? (
-              <ProductTypeFilter
-                tenantId={tenantId}
-                value={selectedProductTypeId}
-                onChange={setSelectedProductTypeId}
-              />
             ) : null}
           </div>
         </div>
@@ -118,7 +203,11 @@ const ProductsList = () => {
           <TenantProductsGrid
             tenantId={tenantId}
             productTypeIdFilter={selectedProductTypeId}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            searchQuery={searchQuery}
             hideTypeFilter
+            hideStatusFilter
           />
         )}
       </div>

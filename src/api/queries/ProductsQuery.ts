@@ -26,6 +26,8 @@ export const ProductsQuery = graphql`
           name
           description
           image
+          isArchived
+          archivedAt
           tenantId
           productType {
             id

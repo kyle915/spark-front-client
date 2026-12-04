@@ -64,7 +64,7 @@ const EditRequestContent = ({ uuid }: EditRequestContentProps) => {
 
   const productsData = useLazyLoadQuery<ProductsQueryType>(
     ProductsQuery,
-    { filters: { tenantId }, first: 100 },
+    { filters: { tenantId, includeArchived: true }, first: 200 },
     { fetchPolicy: "store-or-network" },
   );
 
@@ -235,7 +235,12 @@ const EditRequestContent = ({ uuid }: EditRequestContentProps) => {
   const timezones = timezonesData.timezones?.edges.map((e) => e.node) || [];
   const productTypes =
     productTypesData.productTypes?.edges.map((e) => e.node) || [];
-  const products = productsData.products?.edges.map((e) => e.node) || [];
+  const attachedProductIds = new Set(
+    (request.products ?? []).map((p) => p.id),
+  );
+  const products = (productsData.products?.edges.map((e) => e.node) || []).filter(
+    (node) => !node.isArchived || attachedProductIds.has(node.id),
+  );
 
   return (
     <>
