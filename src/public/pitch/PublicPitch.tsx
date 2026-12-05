@@ -470,7 +470,6 @@ const PublicPitch: React.FC = () => {
                   style={{
                     background: "#f8f8f4",
                     border: `1px solid ${border}`,
-                    borderLeft: `4px solid ${accentHex}`,
                   }}
                 >
                   <p
@@ -1210,9 +1209,6 @@ const PublicPitch: React.FC = () => {
                           style={{
                             border: `1px solid ${border}`,
                             background: "#fafaf6",
-                            borderLeft: `3px solid ${
-                              q.section === "liked" ? okInk : accentHex
-                            }`,
                           }}
                         >
                           <p
@@ -1659,9 +1655,6 @@ const PublicPitch: React.FC = () => {
                               style={{
                                 background: "#fafaf6",
                                 border: `1px solid ${border}`,
-                                borderLeft: `3px solid ${
-                                  q.section === "liked" ? okInk : accentHex
-                                }`,
                               }}
                             >
                               <p

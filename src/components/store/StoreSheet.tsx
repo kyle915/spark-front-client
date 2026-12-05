@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Sparkles } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkSheet from "@/shared/SparkSheet";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
@@ -74,7 +73,6 @@ const UnresolvedStoreCard: React.FC<{
           }}
           className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
         >
-          <Sparkles size={13} strokeWidth={1.85} />
           Ask Spark
         </button>
       </div>

@@ -15,7 +15,6 @@ import {
   Camera,
   CheckCircle2,
   Search,
-  Sparkles,
   Tag,
   TrendingUp,
 } from "lucide-react";
@@ -1212,7 +1211,6 @@ export const ShelfVoicePage: React.FC = () => {
                   }
                   className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Sparkles size={13} strokeWidth={1.85} />
                   Ask Spark
                 </button>
                 <Link

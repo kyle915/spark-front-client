@@ -384,6 +384,7 @@ function refreshAfterDecision(
 const ApprovalsInner: React.FC = () => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
+  const { isAdmin } = useSparkRole();
   const environment = useRelayEnvironment();
   const [refreshKey, setRefreshKey] = useState(0);
   const queueData = useLazyLoadQuery<ApprovalsListQueryType>(
@@ -592,6 +593,7 @@ const ApprovalsInner: React.FC = () => {
   const [bulkDeclineOpen, setBulkDeclineOpen] = useState(false);
   const [bulkDeclineReason, setBulkDeclineReason] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkSilent, setBulkSilent] = useState(false);
 
   const toggleSelected = (id: string) => {
     setSelectedIds((prev) => {
@@ -632,10 +634,11 @@ const ApprovalsInner: React.FC = () => {
     const okIds: string[] = [];
     const okUuids: string[] = [];
     const failures: string[] = [];
+    const silentMode = isAdmin && bulkSilent;
     for (const r of targets) {
       try {
         const result = await callApprovalMutation("approveRequest", {
-          input: { id: r.id },
+          input: { id: r.id, ...(silentMode ? { silent: true } : {}) },
         });
         if (result.success) {
           okCount += 1;
@@ -667,10 +670,13 @@ const ApprovalsInner: React.FC = () => {
     }
     setBulkBusy(false);
     setBulkConfirm(false);
+    setBulkSilent(false);
     clearSelection();
     if (failures.length === 0) {
       showAlert(
-        `Approved ${okCount} request${okCount === 1 ? "" : "s"} — events queued for staffing.`,
+        silentMode
+          ? `Approved ${okCount} request${okCount === 1 ? "" : "s"} quietly — no emails sent.`
+          : `Approved ${okCount} request${okCount === 1 ? "" : "s"} — events queued for staffing.`,
         "success",
       );
     } else if (okCount > 0) {
@@ -695,14 +701,16 @@ const ApprovalsInner: React.FC = () => {
       setBulkDeclineOpen(false);
       return;
     }
-    const reason = bulkDeclineReason.trim();
-    if (reason.length < 8) {
+    const silentMode = isAdmin && bulkSilent;
+    const trimmedReason = bulkDeclineReason.trim();
+    if (!silentMode && trimmedReason.length < 8) {
       showAlert(
         "Tell the requestors at least a sentence about why — they need that context.",
         "warning",
       );
       return;
     }
+    const reason = trimmedReason || "Cleared in quiet backlog cleanup";
     setBulkBusy(true);
     let okCount = 0;
     const okIds: string[] = [];
@@ -711,7 +719,11 @@ const ApprovalsInner: React.FC = () => {
     for (const r of targets) {
       try {
         const result = await callApprovalMutation("declineRequest", {
-          input: { id: r.id, declineReason: reason },
+          input: {
+            id: r.id,
+            declineReason: reason,
+            ...(silentMode ? { silent: true } : {}),
+          },
         });
         if (result.success) {
           okCount += 1;
@@ -746,10 +758,13 @@ const ApprovalsInner: React.FC = () => {
     setBulkBusy(false);
     setBulkDeclineOpen(false);
     setBulkDeclineReason("");
+    setBulkSilent(false);
     clearSelection();
     if (failures.length === 0) {
       showAlert(
-        `Declined ${okCount} request${okCount === 1 ? "" : "s"} — requestors notified.`,
+        silentMode
+          ? `Declined ${okCount} request${okCount === 1 ? "" : "s"} quietly — no emails sent.`
+          : `Declined ${okCount} request${okCount === 1 ? "" : "s"} — requestors notified.`,
         "success",
       );
     } else if (okCount > 0) {
@@ -1065,6 +1080,7 @@ const ApprovalsInner: React.FC = () => {
             setBulkDeclineReason(
               "Event date has already passed without confirmation — please submit a new request if you'd like to reschedule.",
             );
+            setBulkSilent(isAdmin);
             setBulkDeclineOpen(true);
           }}
           className="px-3 py-1.5 rounded-lg text-xs font-semibold transition"
@@ -1520,7 +1536,11 @@ const ApprovalsInner: React.FC = () => {
           clean success/fail count. */}
       <SparkOverlay
         open={bulkConfirm}
-        onClose={() => !bulkBusy && setBulkConfirm(false)}
+        onClose={() => {
+          if (bulkBusy) return;
+          setBulkConfirm(false);
+          setBulkSilent(false);
+        }}
         priority={LAYER_PRIORITY.TOP}
         saving={bulkBusy}
         size="md"
@@ -1545,11 +1565,32 @@ const ApprovalsInner: React.FC = () => {
           className="text-sm mt-2"
           style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
         >
-          Each one creates an Event row and triggers the branded
-          approval email to its requestor. Failures (if any) get
-          surfaced in the toast — successes are removed from the
-          queue.
+          {bulkSilent && isAdmin
+            ? "Quiet mode updates status to Approved in the database without sending emails, pushes, or creating new calendar invites. Ideal for clearing old backlogs."
+            : "Each one creates an Event row and triggers the branded approval email to its requestor. Failures (if any) get surfaced in the toast — successes are removed from the queue."}
         </p>
+        {isAdmin && (
+          <label
+            className="mt-4 flex items-start gap-2.5 rounded-xl p-3 text-xs cursor-pointer"
+            style={{
+              background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={bulkSilent}
+              onChange={(e) => setBulkSilent(e.target.checked)}
+              disabled={bulkBusy}
+              className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--spark-lime)]"
+            />
+            <span>
+              <strong className="font-semibold">Quiet mode</strong> — update
+              status without emailing requestors or RMMs
+            </span>
+          </label>
+        )}
         <div
           className="mt-4 p-4 rounded-xl text-xs max-h-48 overflow-y-auto"
           style={{
@@ -1595,6 +1636,7 @@ const ApprovalsInner: React.FC = () => {
             onClick={() => {
               if (bulkBusy) return;
               setBulkConfirm(false);
+              setBulkSilent(false);
             }}
             className="mono text-[11px] px-3 disabled:opacity-50"
             style={{
@@ -1617,7 +1659,9 @@ const ApprovalsInner: React.FC = () => {
           >
             {bulkBusy
               ? `Approving… (${selectedCount})`
-              : `✓ Approve ${selectedCount} + notify`}
+              : bulkSilent && isAdmin
+                ? `Approve ${selectedCount} quietly`
+                : `Approve ${selectedCount} & notify`}
           </button>
         </div>
       </SparkOverlay>
@@ -1625,10 +1669,14 @@ const ApprovalsInner: React.FC = () => {
       {/* Bulk decline modal. Shared reason for the whole batch — each
           requestor still gets a personalised email via the branded
           template, only the reason text is shared. ≥8 chars enforced
-          per the single-row decline pattern. */}
+          per the single-row decline pattern unless Quiet Mode is on. */}
       <SparkOverlay
         open={bulkDeclineOpen}
-        onClose={() => !bulkBusy && setBulkDeclineOpen(false)}
+        onClose={() => {
+          if (bulkBusy) return;
+          setBulkDeclineOpen(false);
+          setBulkSilent(false);
+        }}
         priority={LAYER_PRIORITY.TOP}
         saving={bulkBusy}
         size="md"
@@ -1653,9 +1701,32 @@ const ApprovalsInner: React.FC = () => {
           className="text-sm mt-2"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          One reason for the whole batch. Each requestor gets their
-          own branded email with this note.
+          {bulkSilent && isAdmin
+            ? "Quiet mode marks these requests declined without emailing requestors or RMMs."
+            : "One reason for the whole batch. Each requestor gets their own branded email with this note."}
         </p>
+        {isAdmin && (
+          <label
+            className="mt-4 flex items-start gap-2.5 rounded-xl p-3 text-xs cursor-pointer"
+            style={{
+              background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={bulkSilent}
+              onChange={(e) => setBulkSilent(e.target.checked)}
+              disabled={bulkBusy}
+              className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--spark-lime)]"
+            />
+            <span>
+              <strong className="font-semibold">Quiet mode</strong> — update
+              status without emailing requestors or RMMs
+            </span>
+          </label>
+        )}
         {/* Common-reason chips — same presets as the single-row
             decline. Speed up the common case of inventory/timing. */}
         <div className="flex flex-wrap gap-2 mt-4">
@@ -1685,7 +1756,11 @@ const ApprovalsInner: React.FC = () => {
           value={bulkDeclineReason}
           onChange={(e) => setBulkDeclineReason(e.target.value)}
           rows={4}
-          placeholder="e.g., We don't have inventory in these markets until Q3."
+          placeholder={
+            bulkSilent && isAdmin
+              ? "Optional internal note for the activity log…"
+              : "e.g., We don't have inventory in these markets until Q3."
+          }
           className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
           style={{
             background: "var(--spark-bg)",
@@ -1698,14 +1773,16 @@ const ApprovalsInner: React.FC = () => {
           style={{
             letterSpacing: "0.14em",
             color:
-              bulkDeclineReason.trim().length < 8
+              !(bulkSilent && isAdmin) && bulkDeclineReason.trim().length < 8
                 ? "var(--spark-orange)"
                 : "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
           }}
         >
-          {bulkDeclineReason.trim().length < 8
-            ? "AT LEAST A SENTENCE — REQUIRED"
-            : `${bulkDeclineReason.trim().length} CHARS · WILL SEND TO ${selectedCount} REQUESTORS`}
+          {bulkSilent && isAdmin
+            ? "QUIET MODE · NO EMAILS WILL BE SENT"
+            : bulkDeclineReason.trim().length < 8
+              ? "AT LEAST A SENTENCE — REQUIRED"
+              : `${bulkDeclineReason.trim().length} CHARS · WILL SEND TO ${selectedCount} REQUESTORS`}
         </p>
         <div className="flex justify-end gap-2 mt-5">
           <button
@@ -1715,6 +1792,7 @@ const ApprovalsInner: React.FC = () => {
               if (bulkBusy) return;
               setBulkDeclineOpen(false);
               setBulkDeclineReason("");
+              setBulkSilent(false);
             }}
             className="mono text-[11px] px-3 disabled:opacity-50"
             style={{
@@ -1727,18 +1805,26 @@ const ApprovalsInner: React.FC = () => {
           <button
             type="button"
             onClick={confirmBulkDecline}
-            disabled={bulkBusy || bulkDeclineReason.trim().length < 8}
+            disabled={
+              bulkBusy ||
+              (!(bulkSilent && isAdmin) && bulkDeclineReason.trim().length < 8)
+            }
             className="px-5 py-2.5 rounded-xl text-sm font-semibold"
             style={{
               background: "var(--spark-orange)",
               color: "var(--spark-on-accent)",
               opacity:
-                bulkBusy || bulkDeclineReason.trim().length < 8 ? 0.5 : 1,
+                bulkBusy ||
+                (!(bulkSilent && isAdmin) && bulkDeclineReason.trim().length < 8)
+                  ? 0.5
+                  : 1,
             }}
           >
             {bulkBusy
               ? `Declining… (${selectedCount})`
-              : `✗ Decline ${selectedCount} + send comment`}
+              : bulkSilent && isAdmin
+                ? `Decline ${selectedCount} quietly`
+                : `Decline ${selectedCount} & send note`}
           </button>
         </div>
       </SparkOverlay>
@@ -2094,7 +2180,6 @@ const LinkedSheetChip: React.FC = () => {
  * standalone `/approvals` route.
  */
 export const ApprovalsBody: React.FC = () => {
-  void useSparkRole;
   return (
     <div className="space-y-6 w-full max-w-[1600px] spark-fade-in spark-scale">
         <SparkPageHeader

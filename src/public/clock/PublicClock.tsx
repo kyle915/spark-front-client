@@ -16,7 +16,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useParams } from "react-router";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
-import LocationPermissionModal from "@/shared/LocationPermissionModal";
+import LocationPermissionModal, {
+  type GrantedGpsCoords,
+} from "@/shared/LocationPermissionModal";
 import { inkOnAccent, safeButtonAccent } from "@/components/pages/checkin/checkinStyles";
 import {
   CLOCK_FETCH_TIMEOUT_MS,
@@ -56,7 +58,7 @@ import {
   saveProfile,
   saveSessionToken,
 } from "./clockDevice";
-import type { ClockProfile, GpsStatus } from "./clockDevice";
+import type { ClockProfile, GpsReading, GpsStatus } from "./clockDevice";
 
 const IGNITE_HOME = "https://igniteproductions.co";
 const FALLBACK_ACCENT = "#C4D82E";
@@ -198,6 +200,8 @@ export default function PublicClock() {
   const [flushingNow, setFlushingNow] = useState(false);
   const [showLocationGuide, setShowLocationGuide] = useState(false);
   const [precheckBlocked, setPrecheckBlocked] = useState(false);
+  const [attachingGps, setAttachingGps] = useState(false);
+  const [gpsAttachedMsg, setGpsAttachedMsg] = useState<string | null>(null);
   // Bumped whenever a punch or queue flush updates session state so a slower
   // initial GET never clobbers a newly minted sessionToken or active view.
   const sessionEpochRef = useRef(0);
@@ -472,6 +476,7 @@ export default function PublicClock() {
     async (e: FormEvent) => {
       e.preventDefault();
       setError(null);
+      setGpsAttachedMsg(null);
       saveProfile(token, profile);
       const tappedAt = new Date().toISOString();
       const idemKey = newIdempotencyKey();
@@ -552,6 +557,7 @@ export default function PublicClock() {
   const clockOut = useCallback(
     async (opts: { email?: string }) => {
       setError(null);
+      setGpsAttachedMsg(null);
       const tappedAt = new Date().toISOString();
       const idemKey = newIdempotencyKey();
       setBusy("Getting your location…");
@@ -667,6 +673,102 @@ export default function PublicClock() {
     [base, flushQueues, link?.timezone, profile, token, view],
   );
 
+  const attachGpsToActiveShift = useCallback(
+    async (prefetched?: GrantedGpsCoords) => {
+      if (view.kind !== "in" || attachingGps) return;
+      setAttachingGps(true);
+      setError(null);
+      setGpsAttachedMsg(null);
+      try {
+        const reading: GpsReading = prefetched
+          ? {
+              gps: {
+                lat: prefetched.lat,
+                lng: prefetched.lng,
+                accuracy: prefetched.accuracy,
+              },
+              gpsStatus: "ok",
+            }
+          : await captureGps();
+
+        if (reading.gpsStatus !== "ok" || !reading.gps) {
+          setLastGps(reading.gpsStatus);
+          if (reading.gpsStatus === "denied") {
+            setPrecheckBlocked(true);
+            setShowLocationGuide(true);
+          } else {
+            setError(
+              gpsNote(reading.gpsStatus) ||
+                "Couldn't read a GPS fix right now. Try again in a moment.",
+            );
+          }
+          return;
+        }
+
+        const pendingIn = readPendingPublicClockIn(token);
+        if (pendingIn) {
+          clearPendingPublicClockIn(token);
+          const updatedQueued = enqueuePublicClockIn({
+            token,
+            id: pendingIn.id,
+            profile: pendingIn.profile,
+            gps: reading.gps,
+            gpsStatus: reading.gpsStatus,
+            timezone: pendingIn.timezone,
+            clientClockedInAt: pendingIn.clientClockedInAt,
+            nowMs: pendingIn.queuedAt,
+          });
+          setQueuedIn(updatedQueued);
+          setLastGps("ok");
+          setPrecheckBlocked(false);
+          setGpsAttachedMsg("Verified GPS attached to this shift.");
+          setView({
+            kind: "in",
+            session: provisionalSessionFromQueuedIn(
+              updatedQueued,
+              link?.timezone || updatedQueued.timezone || "America/New_York",
+            ),
+          });
+          return;
+        }
+
+        const { sessionToken } = loadDevice(token);
+        const { status, data } = await postJson(`${base}/gps`, {
+          ...(sessionToken ? { sessionToken } : {}),
+          email: view.session.email,
+          ...reading,
+        });
+        if (status === 200 && data.session) {
+          const updated = data.session as Session;
+          setLink((prev) => {
+            if (!prev) return prev;
+            const next = { ...prev, session: updated };
+            writeCachedPublicClockLink(token, next);
+            return next;
+          });
+          setView({ kind: "in", session: updated });
+          setLastGps("ok");
+          setPrecheckBlocked(false);
+          setGpsAttachedMsg("Verified GPS attached to this shift.");
+        } else {
+          setError(
+            String(
+              data.message ||
+                "Couldn't attach GPS to this shift right now. Try again.",
+            ),
+          );
+        }
+      } catch {
+        setError(
+          "Couldn't reach Spark to attach GPS. Check your signal and try again.",
+        );
+      } finally {
+        setAttachingGps(false);
+      }
+    },
+    [attachingGps, base, link?.timezone, token, view],
+  );
+
   const handleManualFlush = () => {
     setFlushingNow(true);
     void flushQueues().finally(() => setFlushingNow(false));
@@ -724,6 +826,9 @@ export default function PublicClock() {
           queued={Boolean(queuedIn)}
           onClockOut={() => void clockOut({})}
           onOpenLocationGuide={() => setShowLocationGuide(true)}
+          onAttachGps={() => void attachGpsToActiveShift()}
+          attachingGps={attachingGps}
+          gpsAttachedMsg={gpsAttachedMsg}
         />
       ) : null}
       {view.kind === "conflict" ? (
@@ -796,6 +901,7 @@ export default function PublicClock() {
               busy={null}
               onClick={() => {
                 setLastGps(null);
+                setGpsAttachedMsg(null);
                 setView({ kind: "form" });
               }}
             >
@@ -810,14 +916,18 @@ export default function PublicClock() {
         accentColor={accent}
         contextNote={
           view.kind === "in"
-            ? "Your clock-in is already saved without GPS. Follow the steps below so Clock out captures your location."
+            ? "Your clock-in is already saved without GPS. Follow the steps below, then tap Test location now to attach GPS to this shift."
             : view.kind === "out"
               ? "Your clock-out is already saved. Allow location below so your next shift records GPS automatically."
               : "Allow location in 3 quick steps so your shift punch includes GPS."
         }
-        onGranted={() => {
+        onGranted={(coords) => {
           setPrecheckBlocked(false);
-          setLastGps("ok");
+          if (view.kind === "in") {
+            void attachGpsToActiveShift(coords);
+          } else {
+            setLastGps("ok");
+          }
         }}
       />
     </Shell>
@@ -1086,6 +1196,9 @@ function ClockedIn({
   queued,
   onClockOut,
   onOpenLocationGuide,
+  onAttachGps,
+  attachingGps,
+  gpsAttachedMsg,
 }: {
   session: Session;
   accent: string;
@@ -1095,6 +1208,9 @@ function ClockedIn({
   queued?: boolean;
   onClockOut: () => void;
   onOpenLocationGuide: () => void;
+  onAttachGps?: () => void;
+  attachingGps?: boolean;
+  gpsAttachedMsg?: string | null;
 }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -1115,7 +1231,13 @@ function ClockedIn({
         <Fact label="Where">{session.address}</Fact>
         <Fact label="Market">{session.market}</Fact>
       </dl>
-      <GpsNotice status={gps} onOpenGuide={onOpenLocationGuide} />
+      <GpsNotice
+        status={gps}
+        onOpenGuide={onOpenLocationGuide}
+        onAttachGps={onAttachGps}
+        attachingGps={attachingGps}
+        attachedMessage={gpsAttachedMsg}
+      />
       <p style={{ ...hint, marginTop: 14 }}>
         Keep this page handy. Tap Clock out when your shift ends.
       </p>
@@ -1185,10 +1307,36 @@ function ClockOutByEmail({
 export function GpsNotice({
   status,
   onOpenGuide,
+  onAttachGps,
+  attachingGps = false,
+  attachedMessage = null,
 }: {
   status: GpsStatus | null;
   onOpenGuide?: () => void;
+  onAttachGps?: () => void;
+  attachingGps?: boolean;
+  attachedMessage?: string | null;
 }) {
+  if (status === "ok" && attachedMessage) {
+    return (
+      <div
+        role="status"
+        style={{
+          marginTop: 14,
+          fontSize: 13,
+          lineHeight: 1.45,
+          background: "rgba(63,98,18,0.08)",
+          border: "1px solid rgba(63,98,18,0.28)",
+          color: "#3f6212",
+          borderRadius: 12,
+          padding: "10px 12px",
+          fontWeight: 600,
+        }}
+      >
+        {attachedMessage}
+      </div>
+    );
+  }
   const note = gpsNote(status);
   if (!note) return null;
   return (
@@ -1206,24 +1354,55 @@ export function GpsNotice({
       }}
     >
       <p style={{ margin: 0 }}>{note}</p>
-      {status === "denied" && onOpenGuide ? (
-        <button
-          type="button"
-          onClick={onOpenGuide}
+      {onAttachGps || (status === "denied" && onOpenGuide) ? (
+        <div
           style={{
             marginTop: 8,
-            background: "#ffffff",
-            border: "1px solid rgba(154,52,18,0.38)",
-            color: "#9a3412",
-            borderRadius: 8,
-            padding: "6px 12px",
-            fontSize: 12.5,
-            fontWeight: 700,
-            cursor: "pointer",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+            alignItems: "center",
           }}
         >
-          How to allow location →
-        </button>
+          {onAttachGps ? (
+            <button
+              type="button"
+              onClick={onAttachGps}
+              disabled={attachingGps}
+              style={{
+                background: "#14160f",
+                border: "1px solid #14160f",
+                color: "#ffffff",
+                borderRadius: 8,
+                padding: "6px 12px",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: attachingGps ? "wait" : "pointer",
+                opacity: attachingGps ? 0.6 : 1,
+              }}
+            >
+              {attachingGps ? "Capturing GPS…" : "Attach GPS to this shift"}
+            </button>
+          ) : null}
+          {status === "denied" && onOpenGuide ? (
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              style={{
+                background: "#ffffff",
+                border: "1px solid rgba(154,52,18,0.38)",
+                color: "#9a3412",
+                borderRadius: 8,
+                padding: "6px 12px",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              How to allow location →
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

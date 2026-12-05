@@ -5,7 +5,6 @@ import {
   Download,
   ExternalLink,
   Presentation,
-  Sparkles,
 } from "lucide-react";
 import {
   PitchDeckQueriesBuyerPitchDecksQuery,
@@ -510,7 +509,6 @@ const DecksList: React.FC<
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]" style={META}>
-            <Sparkles size={12} strokeWidth={1.9} />
             <span>
               Auto-includes: Cover · KPIs & Banners · US Footprint Map · 2–4w
               POS Halo · Shelf OSA · Top Doors · Shopper Voice ·{" "}

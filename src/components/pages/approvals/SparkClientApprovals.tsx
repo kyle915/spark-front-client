@@ -28,6 +28,7 @@ import {
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import {
   RecapQuickPeekSheet,
   type RecapQuickPeekItem,
@@ -265,32 +266,29 @@ const ApprovalRow: React.FC<{
         </button>
       ) : (
         <div
-          className="w-16 h-16 rounded-lg shrink-0 flex items-center justify-center mono text-[10px] text-center px-1"
+          className="w-16 h-16 rounded-lg shrink-0 flex items-center justify-center text-[11px] text-center px-1"
           style={{
-            letterSpacing: "0.08em",
             background: "rgba(var(--spark-ink-rgb),0.04)",
             border: "1px dashed rgba(var(--spark-ink-rgb),0.18)",
             color: "var(--spark-text-meta)",
           }}
         >
-          {row.fileCount > 0 ? `${row.fileCount} PHOTOS` : "NO PHOTOS"}
+          {row.fileCount > 0 ? `${row.fileCount} photos` : "No photos"}
         </div>
       )}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-semibold truncate">{row.name}</span>
-          <span className="chip chip-orange">AWAITING SIGN-OFF</span>
           {row.typeLabel && (
             <span
-              className="mono text-[10px] px-2 py-0.5 rounded-full"
+              className="text-[11px] font-medium px-2 py-0.5 rounded-full"
               style={{
-                letterSpacing: "0.12em",
                 color: "var(--spark-text-secondary)",
                 background: "rgba(var(--spark-ink-rgb),0.05)",
                 border: "1px solid rgba(var(--spark-ink-rgb),0.12)",
               }}
             >
-              {row.typeLabel.toUpperCase()}
+              {row.typeLabel}
             </span>
           )}
         </div>
@@ -305,12 +303,6 @@ const ApprovalRow: React.FC<{
               className="shrink-0 opacity-75"
               aria-hidden
             />
-            <span className="mono text-[10px] uppercase tracking-[0.1em] opacity-75">
-              Event
-            </span>
-            <span aria-hidden className="opacity-50">
-              ·
-            </span>
             <span className="shrink-0 whitespace-nowrap">{fmtDate(row.date)}</span>
           </div>
         ) : null}
@@ -392,7 +384,7 @@ const ApprovalRow: React.FC<{
           }}
           title="Open this recap to review the details"
         >
-          Review →
+          Review
         </Link>
 
         {confirming ? (
@@ -959,12 +951,6 @@ const ClientApprovalsMerged: React.FC<{
               : `Select all with photos (${filteredWithPhotosKeys.size})`}
           </button>
         ) : null}
-        <span
-          className="hidden sm:inline-flex mono text-[10px] ml-auto"
-          style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
-        >
-          J/K STEP · X SELECT · ENTER PEEK · A APPROVE
-        </span>
         {selectedRows.length > 0 &&
           (bulkConfirming ? (
             <>
@@ -1216,10 +1202,10 @@ const reqLabelFromGlobalId = (globalId: string): string => {
 
 const ageLabel = (h: number | null): string | null => {
   if (h === null) return null;
-  if (h < 1) return "JUST IN";
-  if (h < 24) return `${h}h OLD`;
+  if (h < 1) return "Just submitted";
+  if (h < 24) return `${h}h ago`;
   const d = Math.floor(h / 24);
-  return h >= 72 ? `${d}d OLD · SLA` : `${d}d OLD`;
+  return h >= 72 ? `${d}d waiting` : `${d}d ago`;
 };
 
 const RequestApprovalRow: React.FC<{
@@ -1310,28 +1296,28 @@ const RequestApprovalRow: React.FC<{
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span
-              className="mono text-[10px]"
-              style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+              className="mono text-[11px] tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
             >
               {row.reqLabel}
             </span>
-            <span className="chip chip-sky">NEEDS YOUR APPROVAL</span>
             {age && (
-              <span
-                className="mono text-[10px] px-2 py-0.5 rounded-md"
-                style={{
-                  letterSpacing: "0.14em",
-                  background: breached
-                    ? "rgba(239,90,42,0.16)"
-                    : "rgba(var(--spark-ink-rgb),0.05)",
-                  border: `1px solid ${
-                    breached ? "rgba(239,90,42,0.45)" : "rgba(var(--spark-ink-rgb),0.12)"
-                  }`,
-                  color: breached ? "var(--spark-orange)" : "rgba(var(--spark-ink-rgb),0.6)",
-                }}
-              >
-                {age}
-              </span>
+              <>
+                <span aria-hidden style={{ color: "var(--spark-text-meta)", opacity: 0.5 }}>
+                  ·
+                </span>
+                <span
+                  className="text-xs tab-num"
+                  style={{
+                    color: breached
+                      ? "var(--spark-flag-ink)"
+                      : "var(--spark-text-meta)",
+                    fontWeight: breached ? 600 : 400,
+                  }}
+                >
+                  {age}
+                </span>
+              </>
             )}
           </div>
           <p className="text-sm font-semibold mt-1 truncate">
@@ -1393,44 +1379,44 @@ const RequestApprovalRow: React.FC<{
           )}
         </div>
 
-        <div className="flex flex-col gap-2 shrink-0" style={{ minWidth: 150 }}>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           {mode === null && (
             <>
               <button
                 type="button"
                 onClick={() => setMode("approve")}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
+                className="px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer"
                 style={{
-                  background: "transparent",
-                  color: "var(--spark-text)",
-                  border: "1px solid rgba(var(--spark-accent-rgb),0.45)",
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                  border: "none",
                 }}
               >
-                ✓ Approve
+                Approve
               </button>
               <button
                 type="button"
                 onClick={() => setMode("decline")}
-                className="px-4 py-2 rounded-xl text-sm"
+                className="px-3.5 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
                 style={{
                   background: "transparent",
-                  color: "var(--spark-orange)",
-                  border: "1px solid rgba(239,90,42,0.4)",
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
                 }}
               >
-                ✗ Decline
+                Decline
               </button>
               <Link
                 to={`/request/view/${row.uuid}`}
-                className="px-4 py-2 rounded-xl text-sm text-center"
+                className="px-3.5 py-2 rounded-lg text-sm font-medium transition"
                 style={{
-                  background: "rgba(var(--spark-ink-rgb),0.06)",
+                  background: "rgba(var(--spark-ink-rgb),0.05)",
                   color: "var(--spark-text)",
                   textDecoration: "none",
                   border: "1px solid rgba(var(--spark-ink-rgb),0.14)",
                 }}
               >
-                View →
+                View
               </Link>
             </>
           )}
@@ -1920,7 +1906,9 @@ const ClientRequestApprovalsInner: React.FC<{
  * nesting `<Layout>` twice. The default export wraps it in `<Layout>`
  * for the standalone `/my-approvals` route.
  */
-export const ClientApprovalsBody: React.FC = () => {
+export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
+  embedded = false,
+}) => {
   // Two approval stages for a brand stakeholder:
   //  • Requests — incoming activation requests awaiting approve/decline.
   //    This is the front of the funnel and the surface that was missing
@@ -1930,29 +1918,27 @@ export const ClientApprovalsBody: React.FC = () => {
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const resetToNational = useCallback(() => setMode("national"), [setMode]);
+  const subtitle =
+    tab === "requests"
+      ? "New activation requests submitted for your brand. Approve to move into scheduling, or decline with a note."
+      : "Event recaps waiting on your sign-off.";
 
   return (
     <div className="space-y-6 max-w-4xl">
-      {/* Header — brand-voice, not SEO keyword stuffing. */}
-      <div>
+      {embedded ? (
         <p
-          className="mono text-[10px]"
-          style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
+          className="text-xs m-0"
+          style={{ color: "var(--spark-text-secondary)" }}
         >
-          YOUR APPROVALS
+          {subtitle}
         </p>
-        <h1
-          className="display text-4xl font-bold mt-2"
-          style={{ letterSpacing: "-0.04em" }}
-        >
-          Awaiting your approval.
-        </h1>
-        <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-          {tab === "requests"
-            ? "New activation requests submitted for your brand. Approve to move one into scheduling, or decline with a note."
-            : "Recaps from your events that are waiting on your sign-off. Open one to review the details and approve it."}
-        </p>
-      </div>
+      ) : (
+        <SparkPageHeader
+          eyebrow="Approvals"
+          title="Awaiting your approval"
+          support={subtitle}
+        />
+      )}
 
       <TerritoryScopeBadge
         scope={scope}

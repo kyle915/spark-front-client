@@ -15,7 +15,6 @@ import {
   Map as MapIcon,
   MapPin,
   Route as RouteIcon,
-  Sparkles,
   X,
 } from "lucide-react";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
@@ -1227,12 +1226,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 type="button"
                 disabled={aiParsing}
                 onClick={() => void handleAskAiSearch(search)}
-                title="Interpret search with AI filters (states, coverage, overdue, OOS leads)"
+                title="Interpret search with smart filters (states, coverage, overdue, OOS leads)"
                 className="chip chip-muted inline-flex items-center gap-1 shrink-0 cursor-pointer"
                 style={{ color: "var(--spark-text)" }}
               >
-                <Sparkles size={12} />
-                {aiParsing ? "Thinking…" : "Ask AI"}
+                {aiParsing ? "Filtering…" : "Smart filter"}
               </button>
             ) : null}
           </div>
@@ -1411,7 +1409,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           className="spark-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
         >
           <div className="flex items-center gap-2 flex-wrap">
-            <Sparkles size={13} style={{ color: "var(--spark-ok-ink)" }} />
             <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
               {planWaveBanner.selectedCount > 0
                 ? `Pre-loaded ${planWaveBanner.selectedCount} recommended door${
@@ -1459,9 +1456,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           className="spark-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
         >
           <div className="flex items-center gap-2 flex-wrap">
-            <Sparkles size={13} style={{ color: "var(--spark-ok-ink)" }} />
             <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
-              AI filter: {aiBanner}
+              Filtered view: {aiBanner}
             </span>
             <span style={{ color: "var(--spark-text-meta)" }}>
               ({storesWord(filtered.length)} matched)

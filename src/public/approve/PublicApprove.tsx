@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
+import { SparkMark } from "@/recap/SparkMark";
+import {
+  isUsableApiImage,
+  shortTenantName,
+  tenantLogoCandidates,
+  tenantLogoPlate,
+  type TenantLogoInput,
+} from "@/layout/tenantLogo";
 
 /**
  * Public, no-auth approval page for client-side email recipients.
@@ -21,10 +29,20 @@ import { useParams } from "react-router";
  * clients alike.
  */
 
+type PublicBrand = {
+  name?: string;
+  primaryColor?: string | null;
+  image?: string | null;
+  logoUrl?: string | null;
+  requestUrlName?: string | null;
+};
+
 type RequestDetail = {
   id: number;
   displayId: string;
   tenantName: string;
+  tenantSlug?: string;
+  brand?: PublicBrand | null;
   accountName: string;
   address: string;
   date: string;
@@ -70,7 +88,7 @@ function publicApprovalBaseUrl(): string {
   }
 }
 
-const ROW_LABEL_CLS = "mono text-[10px] font-semibold uppercase tracking-[0.16em]";
+const ROW_LABEL_CLS = "text-xs font-medium";
 const ROW_VALUE_CLS = "text-sm font-medium";
 
 const PublicApprove: React.FC = () => {
@@ -183,7 +201,32 @@ const PublicApprove: React.FC = () => {
   if (loading) {
     return (
       <Shell>
-        <p className="text-sm text-stone-500">Loading request…</p>
+        <div aria-busy="true" aria-label="Loading activation request" className="space-y-5">
+          <div className="space-y-2.5">
+            <div className="skeleton-block h-3 w-36 rounded" />
+            <div className="skeleton-block h-7 w-3/4 rounded-md" />
+            <div className="skeleton-block h-4 w-1/2 rounded" />
+          </div>
+          <div
+            className="rounded-xl overflow-hidden divide-y"
+            style={{ border: "1px solid #dcddd5" }}
+          >
+            {[0, 1, 2, 3].map((rowIdx) => (
+              <div
+                key={rowIdx}
+                className="px-4 py-3.5 flex items-center gap-4"
+                style={{ borderColor: "#ecece6" }}
+              >
+                <div className="skeleton-block h-3.5 w-24 rounded shrink-0" />
+                <div className="skeleton-block h-4 w-48 rounded flex-1 max-w-xs" />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2.5 pt-1">
+            <div className="skeleton-block h-10 w-36 rounded-lg" />
+            <div className="skeleton-block h-10 w-24 rounded-lg" />
+          </div>
+        </div>
       </Shell>
     );
   }
@@ -212,7 +255,7 @@ const PublicApprove: React.FC = () => {
   // Already-resolved or just-resolved success state.
   if (doneState) {
     return (
-      <Shell>
+      <Shell req={req}>
         <p
           className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-2"
           style={{ color: doneState === "approved" ? "#2b4c08" : "#a8340f" }}
@@ -251,10 +294,21 @@ const PublicApprove: React.FC = () => {
   }
 
   // Live action state — render request details + buttons.
+  const hasAddress = Boolean(req.address && req.address.trim() && req.address.trim() !== "—");
+  const mapsHref = hasAddress
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(req.address.trim())}`
+    : null;
+  const headerEyebrow =
+    [req.tenantName, req.displayId].filter(Boolean).join(" · ") ||
+    "Activation request";
+
   return (
-    <Shell>
-      <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-1" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
-        {req.tenantName ? `${req.tenantName} · ` : ""}NEEDS YOUR APPROVAL
+    <Shell req={req}>
+      <p
+        className="text-xs font-medium mb-1.5 tab-num"
+        style={{ color: "rgba(20, 22, 15, 0.58)" }}
+      >
+        {headerEyebrow}
       </p>
       <h1
         className="display text-2xl sm:text-3xl font-bold mb-1"
@@ -285,7 +339,23 @@ const PublicApprove: React.FC = () => {
         style={{ border: "1px solid #dcddd5", background: "#ffffff", borderColor: "#dcddd5" }}
       >
         <Row label="Request ID" value={req.displayId} />
-        <Row label="Address" value={req.address || "—"} />
+        <Row
+          label="Address"
+          value={req.address || "—"}
+          action={
+            mapsHref ? (
+              <a
+                href={mapsHref}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-medium underline underline-offset-2 shrink-0"
+                style={{ color: "#2b4c08" }}
+              >
+                Open in Maps
+              </a>
+            ) : null
+          }
+        />
         <Row
           label="When"
           value={
@@ -339,7 +409,7 @@ const PublicApprove: React.FC = () => {
             opacity: submitting ? 0.5 : 1,
           }}
         >
-          {submitting ? "Working…" : "Review & approve →"}
+          {submitting ? "Working…" : "Approve request"}
         </button>
         <button
           type="button"
@@ -399,7 +469,11 @@ const PublicApprove: React.FC = () => {
   );
 };
 
-const Row: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+const Row: React.FC<{
+  label: string;
+  value: string;
+  action?: ReactNode;
+}> = ({ label, value, action }) => (
   <div
     className="px-4 py-3 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4"
     style={{ borderColor: "#ecece6" }}
@@ -407,52 +481,123 @@ const Row: React.FC<{ label: string; value: string }> = ({ label, value }) => (
     <span className={ROW_LABEL_CLS + " sm:w-36 shrink-0"} style={{ color: "rgba(20, 22, 15, 0.56)" }}>
       {label}
     </span>
-    <span className={ROW_VALUE_CLS + " tab-num"} style={{ color: "#14160f" }}>
-      {value}
+    <span
+      className={ROW_VALUE_CLS + " tab-num flex-1 min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"}
+      style={{ color: "#14160f" }}
+    >
+      <span>{value}</span>
+      {action}
     </span>
   </div>
 );
 
-const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div
-    data-theme="spark-v2"
-    data-spark-mode="light"
-    className="min-h-dvh"
-    style={{
-      background: "#f6f6f2",
-      color: "#14160f",
-      colorScheme: "light",
-      paddingBottom: "env(safe-area-inset-bottom, 0px)",
-    }}
-  >
-    <div className="max-w-2xl mx-auto px-5 py-10 sm:py-12">
-      <div className="mb-7">
-        <a href="https://www.igniteproductions.co/" style={{ textDecoration: "none" }}>
-          <img
-            src="/legal/spark-logo.png"
-            alt="Spark by Ignite"
-            style={{ height: 26, width: "auto" }}
-          />
-        </a>
-      </div>
-      <div
-        className="rounded-xl p-6 sm:p-8"
-        style={{ background: "#ffffff", border: "1px solid #dcddd5" }}
+const BrandLogoPlate: React.FC<{
+  logoInput: TenantLogoInput;
+  brandName: string;
+  candidates: string[];
+}> = ({ logoInput, brandName, candidates }) => {
+  const [candIdx, setCandIdx] = useState(0);
+  const src = candidates[candIdx];
+  const hasApiImage = isUsableApiImage(logoInput.logoUrl ?? logoInput.image);
+  const usingFallback = candIdx > 0 || !hasApiImage;
+  const plate = tenantLogoPlate(logoInput, usingFallback);
+
+  if (src) {
+    return (
+      <span
+        className="inline-flex items-center rounded-lg px-2.5 py-1.5 shrink-0"
+        style={{
+          background: plate === "dark" ? "#0A0B0D" : "#ffffff",
+          border: "1px solid #dcddd5",
+        }}
       >
-        {children}
-      </div>
-      <p className="mt-6 text-center text-xs" style={{ color: "rgba(20, 22, 15, 0.52)" }}>
-        Questions?{" "}
-        <a
-          className="underline"
-          href="mailto:staffing@igniteproductions.co"
-          style={{ color: "rgba(20, 22, 15, 0.74)" }}
+        <img
+          src={src}
+          alt={brandName}
+          onError={() => setCandIdx((i) => i + 1)}
+          style={{
+            height: 22,
+            maxWidth: 120,
+            width: "auto",
+            objectFit: "contain",
+            display: "block",
+          }}
+        />
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className="text-xs font-semibold shrink-0"
+      style={{ color: "rgba(20, 22, 15, 0.68)" }}
+    >
+      {shortTenantName(brandName)}
+    </span>
+  );
+};
+
+const Shell: React.FC<{
+  children: ReactNode;
+  req?: RequestDetail | null;
+}> = ({ children, req = null }) => {
+  const brandName = req?.brand?.name || req?.tenantName || "";
+  const logoInput: TenantLogoInput | null = req
+    ? {
+        name: brandName,
+        requestUrlName: req.brand?.requestUrlName,
+        tenantSlug: req.tenantSlug,
+        image: req.brand?.image,
+        logoUrl: req.brand?.logoUrl,
+      }
+    : null;
+  const candidates = logoInput ? tenantLogoCandidates(logoInput) : [];
+
+  return (
+    <div
+      data-theme="spark-v2"
+      data-spark-mode="light"
+      className="min-h-dvh"
+      style={{
+        background: "#f6f6f2",
+        color: "#14160f",
+        colorScheme: "light",
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+      }}
+    >
+      <div className="max-w-2xl mx-auto px-5 py-10 sm:py-12">
+        <div className="mb-7 flex items-center justify-between gap-4">
+          <a href="https://www.igniteproductions.co/" style={{ textDecoration: "none" }}>
+            <SparkMark height={24} />
+          </a>
+          {logoInput && brandName ? (
+            <BrandLogoPlate
+              key={candidates.join("|") || brandName}
+              logoInput={logoInput}
+              brandName={brandName}
+              candidates={candidates}
+            />
+          ) : null}
+        </div>
+        <div
+          className="rounded-xl p-6 sm:p-8"
+          style={{ background: "#ffffff", border: "1px solid #dcddd5" }}
         >
-          staffing@igniteproductions.co
-        </a>
-      </p>
+          {children}
+        </div>
+        <p className="mt-6 text-center text-xs" style={{ color: "rgba(20, 22, 15, 0.52)" }}>
+          Questions?{" "}
+          <a
+            className="underline"
+            href="mailto:staffing@igniteproductions.co"
+            style={{ color: "rgba(20, 22, 15, 0.74)" }}
+          >
+            staffing@igniteproductions.co
+          </a>
+        </p>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default PublicApprove;

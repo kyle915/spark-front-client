@@ -847,7 +847,7 @@ const ClientInner: React.FC = () => {
             }
           >
             <Suspense fallback={<PanelSkeleton label="Loading approvals" />}>
-              <ClientApprovalsBody />
+              <ClientApprovalsBody embedded />
             </Suspense>
           </ErrorBoundary>
         </div>

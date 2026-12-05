@@ -735,7 +735,6 @@ const CampaignReportView: React.FC<{
                   ...cardStyle,
                   margin: 0,
                   padding: "1rem 1.15rem",
-                  borderLeft: `3px solid ${C.accent}`,
                 }}
               >
                 <p

@@ -992,13 +992,12 @@ const Inner: React.FC = () => {
                           {meta.label}
                         </span>
                         <span
-                          className="mono text-[10px]"
+                          className="text-xs tab-num"
                           style={{
-                            letterSpacing: "0.14em",
                             color: "var(--spark-text-meta)",
                           }}
                         >
-                          · {it.reqId} · {fmtAgo(it.whenIso).toUpperCase()}
+                          · {it.reqId} · {fmtAgo(it.whenIso)}
                         </span>
                       </div>
                       <p
@@ -1036,7 +1035,7 @@ const Inner: React.FC = () => {
                             }}
                             title="Approve this request now (a)"
                           >
-                            ✓ Approve
+                            Approve
                           </ActionMorphButton>
                           <button
                             disabled={actingOn?.uuid === it.uuid}
@@ -1221,7 +1220,7 @@ const Inner: React.FC = () => {
                   color: "var(--spark-on-accent)",
                 }}
               >
-                ✓ Approve {bulkApprovableCount}
+                Approve {bulkApprovableCount}
               </ActionMorphButton>
             ) : null}
             <button
