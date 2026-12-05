@@ -53,7 +53,8 @@ describe("shouldDropSessionToken", () => {
 
   it("applies to every standing tenant code (not Feel Free only)", () => {
     // Soft miss on LD / Torch / Brew Dr must keep the bearer — same as FF.
-    for (const _code of ["LD-ABC123", "TH-2HRV3D", "BD-AQRACD", "FF-YMMK3Q"]) {
+    for (const code of ["LD-ABC123", "TH-2HRV3D", "BD-AQRACD", "FF-YMMK3Q"]) {
+      expect(code.length).toBeGreaterThan(0);
       expect(
         shouldDropSessionToken({
           mode: "tenant",

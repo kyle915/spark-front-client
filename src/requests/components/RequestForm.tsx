@@ -394,7 +394,7 @@ export default function RequestForm({
       shouldDirty: true,
       shouldTouch: true,
     });
-  }, [selectedStateId, setValue]);
+  }, [mode, selectedStateId, setValue]);
 
   // ========================
   // HIDE DISTRIBUTOR FOR REQUEST TYPE: Event Activation
@@ -485,7 +485,9 @@ export default function RequestForm({
       ? [
           {
             id: defaultValues.entitiesLocationId,
-            name: (defaultValues as any).entitiesLocationName || "",
+            name:
+              (defaultValues as { entitiesLocationName?: string })
+                .entitiesLocationName || "",
           },
         ]
       : [],
@@ -510,7 +512,9 @@ export default function RequestForm({
       ? [
           {
             id: defaultValues.distributorId,
-            name: (defaultValues as any).distributorName || "",
+            name:
+              (defaultValues as { distributorName?: string }).distributorName ||
+              "",
           },
         ]
       : [],
@@ -538,7 +542,8 @@ export default function RequestForm({
       ? [
           {
             id: defaultValues.retailerId,
-            name: (defaultValues as any).retailerName || "",
+            name:
+              (defaultValues as { retailerName?: string }).retailerName || "",
           },
         ]
       : [],
@@ -841,9 +846,9 @@ export default function RequestForm({
   };
 
   const selectedDate = watch("date");
-  const previousCityRef = useRef<string | null>(undefined as any);
-  const previousDateRef = useRef<string | null>(undefined as any);
-  const previousCoordinatesRef = useRef<string | null>(undefined as any);
+  const previousCityRef = useRef<string | null | undefined>(undefined);
+  const previousDateRef = useRef<string | null | undefined>(undefined);
+  const previousCoordinatesRef = useRef<string | null | undefined>(undefined);
   const isInitialMountRef = useRef(true);
 
   useEffect(() => {
@@ -1113,7 +1118,7 @@ export default function RequestForm({
     // Resetear términos de búsqueda en hooks
     distributorsHook.setSearchTerm("");
     retailersHook.setSearchTerm("");
-  }, [selectedEntitiesLocationId, setValue, distributorsHook, retailersHook]);
+  }, [mode, selectedEntitiesLocationId, setValue, distributorsHook, retailersHook]);
 
   useEffect(() => {
     if (prevIsNationalRetailerRef.current === undefined) {
@@ -1137,7 +1142,7 @@ export default function RequestForm({
       shouldTouch: true,
     });
     retailersHook.setSearchTerm("");
-  }, [isNationalRetailer, setValue, retailersHook]);
+  }, [mode, isNationalRetailer, setValue, retailersHook]);
 
   useEffect(() => {
     if (!hideTableNeededFields) return;

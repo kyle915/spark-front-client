@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import {
+  RECEIPT_UPLOAD_PREP,
+  prepareImageForUpload,
+} from "@/utils/compressImageForUpload";
 
 /**
  * Public, no-auth consumer receipt upload page.
@@ -86,6 +90,8 @@ const ReceiptUpload: React.FC = () => {
   // Form state.
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const pickGenRef = useRef(0);
   const [storeName, setStoreName] = useState("");
   const [purchaseDate, setPurchaseDate] = useState("");
   const [amount, setAmount] = useState("");
@@ -131,13 +137,30 @@ const ReceiptUpload: React.FC = () => {
     };
   }, [infoEndpoint]);
 
-  // Build / revoke an object URL for the chosen photo preview.
-  const onPickFile = useCallback((f: File | null) => {
-    setFile(f);
-    setPreview((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return f ? URL.createObjectURL(f) : null;
-    });
+  // Transcode HEIC → JPEG + downscale for LTE, then build/revoke preview URL.
+  const onPickFile = useCallback((rawFile: File | null) => {
+    const gen = ++pickGenRef.current;
+    setSubmitErr(null);
+    if (!rawFile) {
+      setPreparing(false);
+      setFile(null);
+      setPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      return;
+    }
+    setPreparing(true);
+    void (async () => {
+      const prepared = await prepareImageForUpload(rawFile, RECEIPT_UPLOAD_PREP);
+      if (pickGenRef.current !== gen) return;
+      setFile(prepared);
+      setPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(prepared);
+      });
+      setPreparing(false);
+    })();
   }, []);
   useEffect(() => {
     return () => {
@@ -265,7 +288,20 @@ const ReceiptUpload: React.FC = () => {
             capture on the only input opens camera-only on iOS. */}
         <div>
           <label className={LABEL_CLS}>Receipt photo</label>
-          {preview ? (
+          {preparing ? (
+            <div
+              role="status"
+              className="flex flex-col items-center justify-center gap-1.5 rounded-xl py-10"
+              style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
+            >
+              <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
+                Preparing receipt photo…
+              </span>
+              <span className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
+                OPTIMIZING FOR FAST UPLOAD
+              </span>
+            </div>
+          ) : preview ? (
             <div
               className="rounded-xl overflow-hidden"
               style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
@@ -286,9 +322,13 @@ const ReceiptUpload: React.FC = () => {
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,.heic,.heif"
                   className="hidden"
-                  onChange={(e) => onPickFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] ?? null;
+                    e.currentTarget.value = "";
+                    onPickFile(picked);
+                  }}
                 />
               </label>
               <label
@@ -301,7 +341,11 @@ const ReceiptUpload: React.FC = () => {
                   accept="image/*"
                   capture="environment"
                   className="hidden"
-                  onChange={(e) => onPickFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] ?? null;
+                    e.currentTarget.value = "";
+                    onPickFile(picked);
+                  }}
                 />
               </label>
             </div>
@@ -374,15 +418,15 @@ const ReceiptUpload: React.FC = () => {
 
         <button
           type="submit"
-          disabled={submitting || !file}
+          disabled={submitting || preparing || !file}
           className="w-full px-5 py-3 rounded-lg text-sm font-semibold transition cursor-pointer"
           style={{
             background: "#14160f",
             color: "#ffffff",
-            opacity: submitting || !file ? 0.42 : 1,
+            opacity: submitting || preparing || !file ? 0.42 : 1,
           }}
         >
-          {submitting ? "Submitting…" : "Submit receipt →"}
+          {preparing ? "Preparing photo…" : submitting ? "Submitting…" : "Submit receipt →"}
         </button>
       </form>
 

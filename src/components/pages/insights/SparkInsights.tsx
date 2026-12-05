@@ -377,7 +377,10 @@ function InsightsTimeline({
     },
     { fetchPolicy: "store-or-network" },
   );
-  const recent = data.eventDashboard?.recentEvents ?? [];
+  const recent = useMemo(
+    () => data.eventDashboard?.recentEvents ?? [],
+    [data.eventDashboard?.recentEvents],
+  );
 
   const timelineRows = useMemo(() => {
     if (!selectedState) return recent;

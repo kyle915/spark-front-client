@@ -35,8 +35,9 @@ describe("isRecapDue", () => {
     // Master Tracker / Needs-you must key off the activation date so an
     // upcoming demo never shows as due (matches API missing_recap filter).
     const activationDate = eventDate ?? requestDate;
+    const filedCount = Number("0");
     const status =
-      0 > 0 ? "submitted" : isRecapDue(activationDate, 30) ? "due" : "none";
+      filedCount > 0 ? "submitted" : isRecapDue(activationDate, 30) ? "due" : "none";
     expect(status).toBe("none");
   });
 

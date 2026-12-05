@@ -1192,7 +1192,10 @@ const RecapsKindsResolver: React.FC<{
   environment: ReturnType<typeof useRelayEnvironment>;
   children: (kinds: CachedRecapListKinds) => ReactNode;
 }> = ({ tenantId, refreshKey, environment, children }) => {
-  const cached = refreshKey === 0 ? readCachedRecapListKinds(tenantId) : null;
+  const cached = useMemo(
+    () => (refreshKey === 0 ? readCachedRecapListKinds(tenantId) : null),
+    [refreshKey, tenantId],
+  );
   const [liveOverride, setLiveOverride] = useState<{
     tenantId: string | null;
     kinds: CachedRecapListKinds;
@@ -1226,7 +1229,7 @@ const RecapsKindsResolver: React.FC<{
     return () => {
       cancelled = true;
     };
-  }, [cached?.hasLegacy, cached?.hasCustom, environment, refreshKey, tenantId]);
+  }, [cached, environment, refreshKey, tenantId]);
 
   if (cached) {
     const active =
@@ -1909,7 +1912,7 @@ const RecapsListFetched: React.FC<{
         matchMap
       );
     });
-  }, [recaps, search, retailerFilter, stateFilter, baName, statusFilter, activationFilter, dateFrom, dateTo, justApprovedIds, isClient, pipeline, needsStoreMap]);
+  }, [recaps, search, retailerFilter, stateFilter, baName, activationFilter, dateFrom, dateTo, justApprovedIds, isClient, pipeline, needsStoreMap]);
 
   const filtered = useMemo(() => {
     // Admin-only Clean / Needs Eyes. Until any triage rows land, keep the

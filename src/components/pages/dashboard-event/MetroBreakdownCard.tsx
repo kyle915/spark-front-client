@@ -127,7 +127,7 @@ const MetroBreakdownCard: React.FC<Props> = ({ tenantId }) => {
 
   const breakdown = data?.tenantMetroBreakdown;
   const metros = breakdown?.metros ?? [];
-  const weeks = breakdown?.weeks ?? [];
+  const weeks = useMemo(() => breakdown?.weeks ?? [], [breakdown?.weeks]);
 
   // Smart default: keep the historical "Consumers reached" default when it
   // actually has data, but fall through to the first KPI that does — so a

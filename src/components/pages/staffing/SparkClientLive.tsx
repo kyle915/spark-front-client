@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
+import {
+  inkAccentOnLight,
+  inkOnAccent,
+  safeButtonAccent,
+} from "@/components/pages/checkin/checkinStyles";
 
 /**
  * Public, no-login client-live page. The signed token in the URL is the auth;
@@ -85,7 +90,8 @@ export default function SparkClientLive() {
     };
   }, [token, tick]);
 
-  const accent = data?.brand.primaryColor || "#C4D82E";
+  const accent = safeButtonAccent(data?.brand.primaryColor || "#C4D82E");
+  const accentInk = inkOnAccent(accent);
   const today = useMemo(
     () =>
       data?.date
@@ -160,11 +166,11 @@ export default function SparkClientLive() {
                           padding: "4px 10px",
                           borderRadius: 999,
                           background: on ? accent : bad ? "rgba(239,90,42,0.14)" : "rgba(0,0,0,0.05)",
-                          color: on ? "var(--spark-on-accent)" : bad ? "#EF5A2A" : "inherit",
+                          color: on ? accentInk : bad ? "#EF5A2A" : "inherit",
                           border: on ? "none" : "1px solid rgba(0,0,0,0.12)",
                         }}
                       >
-                        <span style={{ width: 6, height: 6, borderRadius: 999, background: on ? "#0a0d09" : bad ? "#EF5A2A" : "#999", opacity: 0.8 }} />
+                        <span style={{ width: 6, height: 6, borderRadius: 999, background: on ? accentInk : bad ? "#EF5A2A" : "#999", opacity: 0.8 }} />
                         {ba.name}
                         <span style={{ opacity: 0.7, fontSize: 11 }}>· {STATUS_LABEL[ba.status] ?? ba.status}</span>
                       </span>
@@ -195,11 +201,12 @@ const Stat: React.FC<{ label: string; value: number; accent: string; big?: boole
       flex: big ? "1 1 140px" : "1 1 100px",
       padding: "14px 16px",
       borderRadius: 16,
-      background: "rgba(0,0,0,0.03)",
+      background: "#ffffff",
       border: "1px solid rgba(0,0,0,0.08)",
+      borderTop: `3px solid ${safeButtonAccent(accent)}`,
     }}
   >
-    <div style={{ fontSize: big ? 34 : 24, fontWeight: 800, color: accent, lineHeight: 1 }}>{value}</div>
+    <div style={{ fontSize: big ? 34 : 24, fontWeight: 800, color: inkAccentOnLight(accent), lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{value}</div>
     <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.55, marginTop: 4 }}>
       {label}
     </div>

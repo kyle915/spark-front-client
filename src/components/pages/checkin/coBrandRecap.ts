@@ -42,11 +42,38 @@ export type CoBrandOptions = {
   requestedTenantIds: string[];
 };
 
+export type CoBrandSubmitFile = {
+  blobName: string;
+  category?: string | null;
+  sha256?: string;
+};
+
 export type CoBrandSubmit = {
   tenantId: string;
   fieldValues: { customFieldId: string; value: string }[];
   productSamples: { productId: string; quantity: number }[];
+  files?: CoBrandSubmitFile[];
 };
+
+export const COBRAND_PHOTO_PREFIX = "cobrand:";
+
+export function coBrandPhotoCategory(tenantId: string, fieldId: string): string {
+  return `${COBRAND_PHOTO_PREFIX}${tenantId}:${fieldId}`;
+}
+
+export function isCoBrandPhotoCategory(category: string | null | undefined): boolean {
+  return Boolean(category && category.startsWith(COBRAND_PHOTO_PREFIX));
+}
+
+export function parseCoBrandPhotoCategory(
+  category: string | null | undefined,
+): { tenantId: string; fieldId: string } | null {
+  if (!category || !category.startsWith(COBRAND_PHOTO_PREFIX)) return null;
+  const rest = category.slice(COBRAND_PHOTO_PREFIX.length);
+  const colon = rest.indexOf(":");
+  if (colon <= 0) return rest ? { tenantId: rest, fieldId: "" } : null;
+  return { tenantId: rest.slice(0, colon), fieldId: rest.slice(colon + 1) };
+}
 
 type Values = Record<string, string | string[]>;
 
@@ -93,7 +120,15 @@ export function useCoBrandRecap(
   const setSample = (tenantId: string, productId: string, qty: string) =>
     setSamples((cur) => ({ ...cur, [tenantId]: { ...cur[tenantId], [productId]: qty } }));
 
-  const validate = (): string | null => {
+  const validate = (
+    photos?: {
+      category: string | null;
+      state?: string;
+      failedOffline?: boolean;
+      unrecoverable?: boolean;
+    }[],
+    opts?: { allowFailedOffline?: boolean },
+  ): string | null => {
     if (brands.length === 0) return null;
     if (enabled == null) return "Please say whether other brands were sampled at this activation.";
     if (!enabled) return null;
@@ -102,7 +137,21 @@ export function useCoBrandRecap(
       for (const s of brand.sections) {
         const signoff = s.fields.some((f) => isSignatureType(f.type));
         for (const f of s.fields) {
-          if (!f.required || isPhoto(f.type)) continue;
+          if (!f.required) continue;
+          if (isPhoto(f.type)) {
+            if (!photos) continue;
+            const cat = coBrandPhotoCategory(brand.tenantId, f.id);
+            const hasPhoto = photos.some(
+              (p) =>
+                p.category === cat &&
+                !p.unrecoverable &&
+                (p.state !== "failed" || Boolean(opts?.allowFailedOffline && p.failedOffline)),
+            );
+            if (!hasPhoto) {
+              return `${brand.name}: please add a photo for "${f.name}".`;
+            }
+            continue;
+          }
           const raw = values[brand.tenantId]?.[f.id];
           const text = Array.isArray(raw) ? "" : String(raw ?? "");
           if (isSignatureType(f.type)) {
@@ -129,7 +178,9 @@ export function useCoBrandRecap(
   };
 
   /** `undefined` = this walk-up has no sibling brands; `[]` = single brand. */
-  const payload = (): CoBrandSubmit[] | undefined => {
+  const payload = (
+    uploadedPhotos?: { blobName: string; category: string | null; sha256?: string }[],
+  ): CoBrandSubmit[] | undefined => {
     if (brands.length === 0) return undefined;
     return active.map((brand) => {
       const brandValues = values[brand.tenantId] ?? {};
@@ -141,6 +192,18 @@ export function useCoBrandRecap(
           const raw = brandValues[f.id];
           return Array.isArray(raw) ? raw.map(String) : [];
         });
+      const seenBlobs = new Set<string>();
+      const brandFiles: CoBrandSubmitFile[] = [];
+      for (const p of uploadedPhotos ?? []) {
+        if (!p.blobName || seenBlobs.has(p.blobName)) continue;
+        const parsed = parseCoBrandPhotoCategory(p.category);
+        if (!parsed || parsed.tenantId !== brand.tenantId) continue;
+        seenBlobs.add(p.blobName);
+        brandFiles.push({
+          blobName: p.blobName,
+          ...(p.sha256 ? { sha256: p.sha256 } : {}),
+        });
+      }
       return {
         tenantId: brand.tenantId,
         fieldValues: Object.entries(brandValues)
@@ -167,6 +230,7 @@ export function useCoBrandRecap(
             return Number.isFinite(n) ? n : null;
           },
         ),
+        ...(brandFiles.length > 0 ? { files: brandFiles } : {}),
       };
     });
   };

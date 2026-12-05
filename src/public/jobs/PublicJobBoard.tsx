@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
+import { inkOnAccent, safeButtonAccent } from "@/components/pages/checkin/checkinStyles";
 import {
   buildAppleCalendarHref,
   buildGoogleCalendarUrl,
@@ -106,14 +107,6 @@ function apiOrigin(): string {
   } catch {
     return "";
   }
-}
-
-function inkOn(hex: string): string {
-  const raw = hex.replace("#", "");
-  const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
-  if (!/^[0-9a-f]{6}$/i.test(full)) return "#0a0d09";
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? "#0a0d09" : "#ffffff";
 }
 
 function formatPhone(raw: string): string {
@@ -290,7 +283,7 @@ export function BookedShiftActionsCard({
               href={checkin}
               target="_blank"
               rel="noreferrer"
-              style={{ color: "#1c1917", fontWeight: 600, textDecoration: "underline", textDecorationColor: accent }}
+              style={{ color: "#1c1917", fontWeight: 600, textDecoration: "underline", textDecorationColor: safeButtonAccent(accent) }}
             >
               Check-in &amp; recap link
             </a>
@@ -397,7 +390,8 @@ export function ShiftReleaseCard({
   accent?: string;
 }) {
   const { eyebrowText, headline, tone } = releaseStatusHeading(info);
-  const ink = inkOn(accent);
+  const safeReleaseAccent = safeButtonAccent(accent);
+  const ink = inkOnAccent(safeReleaseAccent);
   const smsHref = smsHrefFromTel(info.supportPhoneHref, info.supportPhone);
   const telHref = info.supportPhoneHref ? `tel:${info.supportPhoneHref}` : "";
 
@@ -546,7 +540,7 @@ export function ShiftReleaseCard({
                 alignItems: "center",
                 justifyContent: "center",
                 textDecoration: "none",
-                background: accent,
+                background: safeReleaseAccent,
                 color: ink,
                 marginTop: 14,
               }}
@@ -780,8 +774,8 @@ export default function PublicJobBoard() {
   };
 
   const brand = board?.brand ?? null;
-  const accent = brand?.primaryColor || FALLBACK_ACCENT;
-  const ink = inkOn(accent);
+  const accent = safeButtonAccent(brand?.primaryColor || FALLBACK_ACCENT);
+  const ink = inkOnAccent(accent);
   const brandLabel = brand?.label || brand?.name || releaseInfo?.brandLabel || "";
 
   useEffect(() => {

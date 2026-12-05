@@ -787,12 +787,13 @@ const RecapCustomViewInner = ({
   // unfilled), so this covers blank fields too. Both the render below and
   // saveValues read from it, so what the admin edits is exactly what gets
   // saved (the dropped-image fix depends on these being the same source).
+  const rawCustomFields = recap?.customField;
   const customFieldsBySection = useMemo(() => {
-    if (!recap?.customField) return [];
-    type CustomFieldItem = NonNullable<typeof recap.customField>[number];
+    if (!rawCustomFields) return [];
+    type CustomFieldItem = NonNullable<typeof rawCustomFields>[number];
     const sections = new Map<string, CustomFieldItem[]>();
 
-    recap.customField.forEach((field) => {
+    rawCustomFields.forEach((field) => {
       const sectionName = field.recapSection?.name ?? "Other Details";
       if (!sections.has(sectionName)) {
         sections.set(sectionName, []);
@@ -804,7 +805,7 @@ const RecapCustomViewInner = ({
       name,
       fields,
     }));
-  }, [recap?.customField]);
+  }, [rawCustomFields]);
 
   const saveValues = useCallback(() => {
     if (!recap?.id) return;
@@ -1342,7 +1343,7 @@ const RecapCustomViewInner = ({
           showAlert(`Couldn't move file: ${err.message}`, "error"),
       });
     },
-    [commitSetFileCategory, showAlert],
+    [commitSetFileCategory, onRefresh, showAlert],
   );
 
   // Delete this custom recap (admin-only on the backend; tenant-scoped).

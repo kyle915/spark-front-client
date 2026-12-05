@@ -16,6 +16,17 @@ export const FIELD_PHOTO_PREP = {
   minBytes: 400 * 1024,
 } as const;
 
+/**
+ * Consumer receipt & rebate uploads on mobile LTE: transcodes iPhone .HEIC/.HEIF
+ * to universal JPEG so <img> previews render in every browser and shrinks 8–18 MB
+ * 48MP shots to ~220 KB while keeping fine thermal receipt text legible.
+ */
+export const RECEIPT_UPLOAD_PREP = {
+  maxEdge: 1600,
+  quality: 0.82,
+  minBytes: 250 * 1024,
+} as const;
+
 export type PrepareImageOptions = {
   maxEdge?: number;
   quality?: number;

@@ -27,11 +27,13 @@ export function TenantLogo({
   ...input
 }: TenantLogoProps) {
   const candidates = tenantLogoCandidates(input);
+  const firstCandidate = candidates[0];
+  const secondCandidate = candidates[1];
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
     setIndex(0);
-  }, [candidates[0], candidates[1], input.name, input.image, input.logoUrl]);
+  }, [firstCandidate, secondCandidate, input.name, input.image, input.logoUrl]);
 
   const src = candidates[index] ?? null;
   const label = shortTenantName(input.name);

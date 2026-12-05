@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
 import { UploadUrlQuery } from "@/api/queries/UploadUrlQuery";
@@ -6,6 +6,11 @@ import type { UploadUrlQuery as UploadUrlQueryType } from "@/api/queries/__gener
 import { useAlertStore } from "@/store/alertStore";
 import { prepareImageForUpload } from "@/utils/compressImageForUpload";
 import { PHOTO_CAP } from "@/components/pages/checkin/photoCap";
+import {
+  runRecapUploadBatch,
+  safeRecapUploadFilename,
+  type RecapUploadTask,
+} from "./recapUploadRunner";
 
 /**
  * Spark v2 — Recap photo / receipt uploader.
@@ -15,17 +20,15 @@ import { PHOTO_CAP } from "@/components/pages/checkin/photoCap";
  * and blocks Camera Roll multi-select — same trap as walk-up check-in.
  * Accept stays `image/*` so iOS keeps the native multi-select gallery
  * (listing MIME types falls back to the Files app).
+ *
+ * Runs bounded 2-worker HEIC/downscale prep + 4-worker concurrent signed-URL
+ * PUT uploads, and retains failed File handles for 1-click "Retry failed".
  */
 
 type Props = {
   recapUuid: string;
   category?: "photo" | "receipt";
   onUploaded: (blobName: string, kind: "photo" | "receipt") => void;
-  // Optional override for the button text. Without it the label is derived
-  // from `category` ("Upload photos" / "Upload receipt"). Callers that
-  // reuse this control for an arbitrary image field (e.g. "Table setup
-  // pictures") pass a field-appropriate label so it doesn't read
-  // "Upload receipt" on every image field.
   label?: string;
 };
 
@@ -35,16 +38,23 @@ type FileRow = {
   name: string;
   state: FileState;
   previewUrl: string | null;
+  file: File;
+  prepared: boolean;
 };
 
-// NOTE: keep photo accept as the broad `image/*`. iOS Safari falls back
-// to the Files-app picker (no multi-select) when accept lists specific
-// MIME types like image/heic; image/* keeps the native camera-roll
-// picker, which supports multi-select. HEIC → JPEG + downscale runs
-// client-side before PUT so BAs on LTE upload smaller blobs.
 const ACCEPT: Record<NonNullable<Props["category"]>, string> = {
   photo: "image/*",
   receipt: "image/*,application/pdf",
+};
+
+const VISUALLY_HIDDEN_FILE_INPUT: CSSProperties = {
+  position: "fixed",
+  left: -10000,
+  top: -10000,
+  width: 1,
+  height: 1,
+  opacity: 0,
+  pointerEvents: "none",
 };
 
 export const RecapUploader: React.FC<Props> = ({
@@ -60,6 +70,8 @@ export const RecapUploader: React.FC<Props> = ({
   const [rows, setRows] = useState<FileRow[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const previewsRef = useRef<string[]>([]);
+  const seqRef = useRef(0);
+
   const revokePreviews = () => {
     for (const url of previewsRef.current) URL.revokeObjectURL(url);
     previewsRef.current = [];
@@ -71,89 +83,114 @@ export const RecapUploader: React.FC<Props> = ({
     };
   }, []);
 
-  const safeFilename = (raw: string) =>
-    raw
-      .replace(/[^a-zA-Z0-9._-]/g, "_")
-      .replace(/_+/g, "_")
-      .slice(0, 80);
+  const setRow = (
+    id: string,
+    patch: Partial<Pick<FileRow, "state" | "previewUrl" | "file" | "prepared">>,
+  ) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
-  const setRow = (id: string, patch: Partial<Pick<FileRow, "state" | "previewUrl">>) =>
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const executeTasks = async (tasks: RecapUploadTask[]) => {
+    if (tasks.length === 0) return;
+    setBusy(true);
+    try {
+      const { done, failed } = await runRecapUploadBatch(tasks, {
+        prepConcurrency: 2,
+        putConcurrency: 4,
+        prepareFile: (file) => prepareImageForUpload(file),
+        onPrepared: (id, preparedFile) => {
+          let previewUrl: string | null = null;
+          if (preparedFile.type.startsWith("image/")) {
+            previewUrl = URL.createObjectURL(preparedFile);
+            previewsRef.current.push(previewUrl);
+          }
+          setRow(id, {
+            file: preparedFile,
+            prepared: true,
+            ...(previewUrl ? { previewUrl } : {}),
+          });
+        },
+        uploadPrepared: async (preparedFile, seq) => {
+          const contentType = preparedFile.type || "application/octet-stream";
+          const stamp = Date.now();
+          const uniqueSeq = ++seqRef.current + seq;
+          const prefix = category === "receipt" ? "recaps/receipts" : "recaps";
+          const path = `${prefix}/${recapUuid}/${stamp}-${uniqueSeq}-${safeRecapUploadFilename(preparedFile.name)}`;
+          const data = await fetchQuery<UploadUrlQueryType>(
+            environment,
+            UploadUrlQuery,
+            { filePath: path, contentType },
+          ).toPromise();
+          const url = data?.getUploadUrl?.uploadUrl;
+          const blobName = data?.getUploadUrl?.blobName ?? path;
+          if (!url) throw new Error("No signed URL returned");
+          const res = await fetch(url, {
+            method: "PUT",
+            headers: { "Content-Type": contentType },
+            body: preparedFile,
+          });
+          if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+          return blobName;
+        },
+        onSucceeded: (id, blobName) => {
+          onUploaded(blobName, category);
+          setRow(id, { state: "done" });
+        },
+        onFailed: (id) => {
+          setRow(id, { state: "failed" });
+        },
+      });
+      if (done > 0) {
+        showAlert(`Added ${done} file${done === 1 ? "" : "s"}.`, "success");
+      }
+      if (failed > 0) {
+        showAlert(
+          `Failed ${failed} file${failed === 1 ? "" : "s"}. Use Retry failed to resend without re-selecting.`,
+          "error",
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // Takes a plain File[] (NOT a live FileList). The caller snapshots
   // the FileList into an array before clearing the <input>, because
   // an <input type=file> FileList is LIVE — setting input.value=""
-  // empties it. Since this loop awaits between files, a live FileList
-  // would shrink to length 0 the moment the input was cleared, so
-  // only file[0] uploaded and the final count read "0 files". That
-  // was the "select several → only one uploads → 0 files" bug.
+  // empties it.
   const upload = async (files: File[]) => {
-    const batch = files.slice(0, PHOTO_CAP).map((file, i) => ({
+    const batch: FileRow[] = files.slice(0, PHOTO_CAP).map((file, i) => ({
       id: `${Date.now()}-${i}-${file.name}`,
       name: file.name,
       state: "uploading" as const,
+      previewUrl: null,
       file,
+      prepared: false,
     }));
     revokePreviews();
-    setBusy(true);
-    setRows(
-      batch.map(({ id, name, state }) => ({
-        id,
-        name,
-        state,
-        previewUrl: null,
+    setRows(batch);
+    await executeTasks(
+      batch.map((item) => ({
+        id: item.id,
+        file: item.file,
+        prepared: false,
       })),
     );
-    let done = 0;
-    let failed = 0;
-    for (const item of batch) {
-      // Photos + image receipts: HEIC→JPEG + downscale. PDFs pass through.
-      const prepared = await prepareImageForUpload(item.file);
-      if (prepared.type.startsWith("image/")) {
-        const previewUrl = URL.createObjectURL(prepared);
-        previewsRef.current.push(previewUrl);
-        setRow(item.id, { previewUrl });
-      }
-      const contentType = prepared.type || "application/octet-stream";
-      const stamp = Date.now();
-      const prefix = category === "receipt" ? "recaps/receipts" : "recaps";
-      const path = `${prefix}/${recapUuid}/${stamp}-${safeFilename(prepared.name)}`;
-      try {
-        const data = await fetchQuery<UploadUrlQueryType>(
-          environment,
-          UploadUrlQuery,
-          { filePath: path, contentType },
-        ).toPromise();
-        const url = data?.getUploadUrl?.uploadUrl;
-        const blobName = data?.getUploadUrl?.blobName ?? path;
-        if (!url) throw new Error("No signed URL returned");
-        const res = await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": contentType },
-          body: prepared,
-        });
-        if (!res.ok) throw new Error(`Upload failed (${res.status})`);
-        onUploaded(blobName, category);
-        setRow(item.id, { state: "done" });
-        done += 1;
-      } catch {
-        setRow(item.id, { state: "failed" });
-        failed += 1;
-      }
-    }
-    setBusy(false);
-    if (done > 0) {
-      showAlert(
-        `Added ${done} file${done === 1 ? "" : "s"}.`,
-        "success",
-      );
-    }
-    if (failed > 0) {
-      showAlert(
-        `Failed ${failed} file${failed === 1 ? "" : "s"}.`,
-        "error",
-      );
-    }
+  };
+
+  const retryFailed = async () => {
+    if (busy) return;
+    const failedRows = rows.filter((r) => r.state === "failed");
+    if (failedRows.length === 0) return;
+    const failedIds = new Set(failedRows.map((r) => r.id));
+    setRows((prev) =>
+      prev.map((r) => (failedIds.has(r.id) ? { ...r, state: "uploading" } : r)),
+    );
+    await executeTasks(
+      failedRows.map((r) => ({
+        id: r.id,
+        file: r.file,
+        prepared: r.prepared,
+      })),
+    );
   };
 
   const takeFiles = (list: FileList | null) => {
@@ -168,6 +205,7 @@ export const RecapUploader: React.FC<Props> = ({
   const cameraLabel =
     category === "receipt" ? "Take receipt photo" : "Take photo";
   const doneCount = rows.filter((r) => r.state === "done").length;
+  const failedCount = rows.filter((r) => r.state === "failed").length;
   const totalCount = rows.length;
 
   return (
@@ -178,7 +216,9 @@ export const RecapUploader: React.FC<Props> = ({
         type="file"
         multiple
         accept={ACCEPT[category]}
-        style={{ display: "none" }}
+        tabIndex={-1}
+        aria-hidden="true"
+        style={VISUALLY_HIDDEN_FILE_INPUT}
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
             const picked = Array.from(e.target.files);
@@ -193,7 +233,9 @@ export const RecapUploader: React.FC<Props> = ({
         type="file"
         accept="image/*"
         capture="environment"
-        style={{ display: "none" }}
+        tabIndex={-1}
+        aria-hidden="true"
+        style={VISUALLY_HIDDEN_FILE_INPUT}
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
             const picked = Array.from(e.target.files);
@@ -243,6 +285,20 @@ export const RecapUploader: React.FC<Props> = ({
       >
         {cameraLabel}
       </button>
+      {!busy && failedCount > 0 && (
+        <button
+          type="button"
+          onClick={() => void retryFailed()}
+          className="w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition active:scale-[0.99] cursor-pointer"
+          style={{
+            background: "rgba(210, 72, 27, 0.08)",
+            border: "1px solid rgba(210, 72, 27, 0.32)",
+            color: "#a8340f",
+          }}
+        >
+          Retry failed ({failedCount})
+        </button>
+      )}
       {rows.length > 0 && (
         <ul className="space-y-1">
           {rows.map((row) => (

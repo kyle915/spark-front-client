@@ -7,7 +7,7 @@
  * creates an event — see recapPreviewModel.ts.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { card, h2, secondaryBtn } from "./checkinStyles";
+import { card, h2, safeButtonAccent, secondaryBtn } from "./checkinStyles";
 import { programDescription, programLabel } from "./eventTypeDescriptor";
 import {
   PREVIEW_BUTTON_LABEL,
@@ -214,7 +214,7 @@ export function RecapPreviewContent({
 
       <section
         aria-labelledby="recap-preview-checklist"
-        style={{ ...card, border: `2px solid ${accent}`, padding: "14px 16px" }}
+        style={{ ...card, border: `2px solid ${safeButtonAccent(accent)}`, padding: "14px 16px" }}
       >
         <h2 id="recap-preview-checklist" style={{ ...h2, fontSize: 17 }}>
           Before your shift

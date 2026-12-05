@@ -83,7 +83,8 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   const toggleSel = (uuid: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
-      next.has(uuid) ? next.delete(uuid) : next.add(uuid);
+      if (next.has(uuid)) next.delete(uuid);
+      else next.add(uuid);
       return next;
     });
   const allSelected =

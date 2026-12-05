@@ -19,7 +19,7 @@ interface SimpleCatalog {
 }
 
 interface Step2ProductsProps {
-  control: Control<SparkFormData, any, SparkFormData>;
+  control: Control<SparkFormData, unknown, SparkFormData>;
   products: ProductItem[];
   productsLoading?: boolean;
   productsHasMore?: boolean;

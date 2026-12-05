@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-04cb",
+    date: "December 4, 2026",
+    title: "Multi-Brand Co-Activation Photo Slices, Faster Mobile Receipt Uploads & Brand Accent Readability",
+    items: [
+      "Multi-brand co-activation recaps now capture and route each sibling brand's dedicated display and shelf photos straight onto that brand's own recap slice — without mixing another brand's photos into your workspace.",
+      "Public receipt and rebate upload pages now convert iPhone .HEIC photos to crisp, universal JPEGs on your phone before uploading, showing an immediate preview in every browser and finishing quickly even on one-bar cellular LTE.",
+      "Live campaign views, recap PDFs, and client email notifications now automatically safeguard light and dark-theme brand accent colors so KPI figures, cover accent bars, and action buttons always stay high-contrast and easy to read.",
+    ],
+  },
+  {
+    id: "2026-12-04cbo",
+    date: "December 4, 2026",
+    title: "4-Way Parallel Recap Uploader + 1-Click Retry, OKLCH/White Brand Hex Guard & Hook Memoization",
+    staffOnly: true,
+    items: [
+      "Upgraded the portal Recap photo and receipt uploader to bounded 2-worker image prep + 4-worker concurrent signed-URL PUT uploads with a 1-click Retry failed (N) action that resends failed photos without re-selecting from disk.",
+      "Added shared backend OKLCH-to-hex conversion and WCAG luminance guards across Campaign Report PDFs, client emails, daily retail rollups, check-in payloads, and Live views, plus safe button/card contrast across Standing Timeclock, Public Job Board, and BA Check-In.",
+      "Wired offline IndexedDB co-brand photo slice flushing and memoized derived report arrays across KPI Comparison, Metro Breakdown, Insights, P&L, and Campaign Cost to eliminate unnecessary re-renders.",
+    ],
+  },
+  {
     id: "2026-12-04ex",
     date: "December 4, 2026",
     title: "Editable PowerPoint (.pptx) Recap Decks, Bulk Photo .zip Packs, Cover Shopper Highlights & Styled Excel Exports",

@@ -116,6 +116,7 @@ export type PendingRecap = {
     tenantId: string;
     fieldValues: { customFieldId: string; value: string }[];
     productSamples: { productId: string; quantity: number }[];
+    files?: { blobName: string; category?: string | null; sha256?: string }[];
   }[];
   /** Set when the server refused this recap for good (see
    *  classifyRecapResponse). The answers and photos stay on the device, but
@@ -677,20 +678,40 @@ async function flushRecapOnce(
   }
 
   const uploaded = files.filter((f) => f.blobName);
-  if (uploaded.length === 0) {
-    // Every photo is either given up on or no longer on this device, so no
+  const hostUploaded = uploaded.filter((f) => !f.category?.startsWith("cobrand:"));
+  const coBrandUploaded = uploaded.filter((f) => f.category?.startsWith("cobrand:"));
+  if (hostUploaded.length === 0) {
+    // Every host photo is either given up on or no longer on this device, so no
     // later tick can change the answer. This used to "retry" silently
     // forever without making a single request.
     markRecapRejected({ ...pending, files }, { status: 0, message: NO_PHOTOS_SENT_MESSAGE }, storage);
     return "rejected";
   }
 
+  const coBrandsForPost = pending.coBrands?.map((entry) => {
+    const seen = new Set<string>((entry.files ?? []).map((f) => f.blobName));
+    const merged = [...(entry.files ?? [])];
+    for (const f of coBrandUploaded) {
+      if (!f.blobName || seen.has(f.blobName)) continue;
+      const rest = (f.category ?? "").slice("cobrand:".length);
+      const colon = rest.indexOf(":");
+      const tenantId = colon > 0 ? rest.slice(0, colon) : rest;
+      if (tenantId !== entry.tenantId) continue;
+      seen.add(f.blobName);
+      merged.push({
+        blobName: f.blobName,
+        ...(f.sha256 ? { sha256: f.sha256 } : {}),
+      });
+    }
+    return merged.length > 0 ? { ...entry, files: merged } : entry;
+  });
+
   try {
     const res = await args.postRecap({
       session: pending.token,
       idempotencyKey: pending.id,
       fieldValues: pending.fieldValues,
-      files: uploaded.map((f) => ({
+      files: hostUploaded.map((f) => ({
         blobName: f.blobName,
         category: f.category,
         ...(f.sha256 ? { sha256: f.sha256 } : {}),
@@ -702,7 +723,7 @@ async function flushRecapOnce(
       ...(pending.storeName
         ? { storeName: pending.storeName, storeNumber: pending.storeNumber ?? "" }
         : {}),
-      ...(pending.coBrands ? { coBrands: pending.coBrands } : {}),
+      ...(coBrandsForPost ? { coBrands: coBrandsForPost } : {}),
       ...(pending.submitCheck ? pending.submitCheck : {}),
       forceNew: pending.forceNew,
       ...(pending.forceNew && pending.shiftLabel

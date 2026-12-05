@@ -35,7 +35,10 @@ const Inner: React.FC<{ startDate: string; endDate: string }> = ({
     { fetchPolicy: "store-and-network" },
   );
   const report = data?.campaignCost;
-  const rows: Row[] = (report?.rows ?? []) as Row[];
+  const rows: Row[] = useMemo(
+    () => (report?.rows ?? []) as Row[],
+    [report?.rows],
+  );
   // Admin-entered revenue per campaign (client-side only — Spark has no
   // client sell-price). Keyed by tenantId; drives the margin column.
   const [revenue, setRevenue] = useState<Record<string, string>>({});

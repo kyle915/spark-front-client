@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useParams } from "react-router";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
+import { inkOnAccent, safeButtonAccent } from "@/components/pages/checkin/checkinStyles";
 import {
   CLOCK_FETCH_TIMEOUT_MS,
   clearPendingPublicClockIn,
@@ -108,14 +109,6 @@ function apiOrigin(): string {
   } catch {
     return "";
   }
-}
-
-function inkOn(hex: string): string {
-  const raw = hex.replace("#", "");
-  const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
-  if (!/^[0-9a-f]{6}$/i.test(full)) return "#0a0d09";
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? "#0a0d09" : "#ffffff";
 }
 
 function timeIn(iso: string, timezone: string): string {
@@ -442,7 +435,7 @@ export default function PublicClock() {
     };
   }, [queuedIn, queuedOut, flushQueues]);
 
-  const accent = link?.brand?.primaryColor || FALLBACK_ACCENT;
+  const accent = safeButtonAccent(link?.brand?.primaryColor || FALLBACK_ACCENT);
 
   const clockIn = useCallback(
     async (e: FormEvent) => {
@@ -1122,6 +1115,7 @@ function PrimaryButton({
   type?: "button" | "submit";
   children: ReactNode;
 }) {
+  const bg = safeButtonAccent(accent);
   return (
     <button
       type={type}
@@ -1135,8 +1129,8 @@ function PrimaryButton({
         border: "none",
         fontSize: 16,
         fontWeight: 700,
-        background: accent,
-        color: inkOn(accent),
+        background: bg,
+        color: inkOnAccent(bg),
         opacity: busy ? 0.65 : 1,
         cursor: busy ? "wait" : "pointer",
       }}

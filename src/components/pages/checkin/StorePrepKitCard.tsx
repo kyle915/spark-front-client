@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { card, helperText } from "./checkinStyles";
+import { card, helperText, hexRelativeLuminance } from "./checkinStyles";
 import {
   shelfStatusLabel,
   storePrepKitHasContent,
@@ -198,8 +198,14 @@ export function StorePrepKitCard({
                     display: "block",
                     padding: "10px 12px",
                     borderRadius: 10,
-                    border: `1px solid ${accent}55`,
-                    background: `${accent}14`,
+                    border:
+                      (hexRelativeLuminance(accent) ?? 1) > 0.84
+                        ? "1px solid rgba(28, 25, 23, 0.18)"
+                        : `1px solid ${accent}55`,
+                    background:
+                      (hexRelativeLuminance(accent) ?? 1) > 0.84
+                        ? "#faf7f1"
+                        : `${accent}14`,
                     color: "#1c1917",
                     fontWeight: 600,
                     fontSize: 14,

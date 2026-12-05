@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { isSignatureType } from "@/recap/retailerSignoff";
-import { isPhoto, type CoBrand, type CoBrandField, type CoBrandRecapState } from "./coBrandRecap";
+import { type CoBrand, type CoBrandField, type CoBrandRecapState } from "./coBrandRecap";
 import { inkOnAccent, safeButtonAccent } from "./checkinStyles";
 
 const pill = (on: boolean, accent: string): CSSProperties => {
@@ -92,7 +92,7 @@ export function CoBrandSections({
         brand.sections.map((section) => (
           <div
             key={`${brand.tenantId}-${section.id}`}
-            style={{ ...cardStyle, borderTop: `4px solid ${brand.primaryColor || "#999"}` }}
+            style={{ ...cardStyle, borderTop: `4px solid ${safeButtonAccent(brand.primaryColor || "#999")}` }}
           >
             <h2 style={headingStyle}>
               {brand.name} · {section.name}
@@ -103,21 +103,19 @@ export function CoBrandSections({
               </p>
             ) : null}
             <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 4 }}>
-              {section.fields
-                .filter((f) => !isPhoto(f.type))
-                .map((f) => (
-                  <div key={f.id}>
-                    {renderField({
-                      brand,
-                      field: f,
-                      value: state.values[brand.tenantId]?.[f.id],
-                      onChange: (v) => state.setValue(brand.tenantId, f.id, v),
-                      sampleQtys: state.samples[brand.tenantId] ?? {},
-                      onSampleQtyChange: (productId, qty) =>
-                        state.setSample(brand.tenantId, productId, qty),
-                    })}
-                  </div>
-                ))}
+              {section.fields.map((f) => (
+                <div key={f.id}>
+                  {renderField({
+                    brand,
+                    field: f,
+                    value: state.values[brand.tenantId]?.[f.id],
+                    onChange: (v) => state.setValue(brand.tenantId, f.id, v),
+                    sampleQtys: state.samples[brand.tenantId] ?? {},
+                    onSampleQtyChange: (productId, qty) =>
+                      state.setSample(brand.tenantId, productId, qty),
+                  })}
+                </div>
+              ))}
             </div>
           </div>
         )),

@@ -381,10 +381,13 @@ const TenantKpiComparison: React.FC<{
 
   // Headline KPIs — prominent comparison tiles, in the same order/accents the
   // KPI panel uses for these four.
-  const salesProgram =
-    comparison?.current.program && comparison?.previous.program
-      ? { c: comparison.current.program, p: comparison.previous.program }
-      : null;
+  const salesProgram = useMemo(
+    () =>
+      comparison?.current.program && comparison?.previous.program
+        ? { c: comparison.current.program, p: comparison.previous.program }
+        : null,
+    [comparison],
+  );
   const hidePct = !!comparison?.sparseNote;
   // Audience questions missing from some recaps on a side (Brew Dr's Aug
   // template never asked them): their counts can't be compared as growth.

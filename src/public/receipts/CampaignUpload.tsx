@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import useTenantPublic from "@/public/form/hooks/useTenantPublic";
 import { gqlRequest } from "@/public/api/graphqlClient";
 import { QUERY_PUBLIC_TENANT_THEME } from "@/public/api/queries/PublicThemeTenant.query";
+import {
+  RECEIPT_UPLOAD_PREP,
+  prepareImageForUpload,
+} from "@/utils/compressImageForUpload";
 
 /**
  * Public, no-auth consumer rebate upload page.
@@ -114,6 +118,8 @@ const CampaignUpload: React.FC = () => {
   // Form state.
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const pickGenRef = useRef(0);
   const [brandVars, setBrandVars] = useState<Record<string, string> | null>(
     null,
   );
@@ -206,13 +212,30 @@ const CampaignUpload: React.FC = () => {
     };
   }, [tenantSlug]);
 
-  // Build / revoke an object URL for the chosen photo preview.
-  const onPickFile = useCallback((f: File | null) => {
-    setFile(f);
-    setPreview((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return f ? URL.createObjectURL(f) : null;
-    });
+  // Transcode HEIC → JPEG + downscale for LTE, then build/revoke preview URL.
+  const onPickFile = useCallback((rawFile: File | null) => {
+    const gen = ++pickGenRef.current;
+    setSubmitErr(null);
+    if (!rawFile) {
+      setPreparing(false);
+      setFile(null);
+      setPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      return;
+    }
+    setPreparing(true);
+    void (async () => {
+      const prepared = await prepareImageForUpload(rawFile, RECEIPT_UPLOAD_PREP);
+      if (pickGenRef.current !== gen) return;
+      setFile(prepared);
+      setPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(prepared);
+      });
+      setPreparing(false);
+    })();
   }, []);
   useEffect(() => {
     return () => {
@@ -411,7 +434,20 @@ const CampaignUpload: React.FC = () => {
         {/* Photo picker — library first (no capture), camera second. */}
         <div>
           <label className={LABEL_CLS}>Receipt photo</label>
-          {preview ? (
+          {preparing ? (
+            <div
+              role="status"
+              className="flex flex-col items-center justify-center gap-1.5 rounded-xl py-10"
+              style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
+            >
+              <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
+                Preparing receipt photo…
+              </span>
+              <span className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "rgba(20, 22, 15, 0.54)" }}>
+                OPTIMIZING FOR FAST UPLOAD
+              </span>
+            </div>
+          ) : preview ? (
             <div
               className="rounded-xl overflow-hidden"
               style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
@@ -436,9 +472,13 @@ const CampaignUpload: React.FC = () => {
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,.heic,.heif"
                   className="hidden"
-                  onChange={(e) => onPickFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] ?? null;
+                    e.currentTarget.value = "";
+                    onPickFile(picked);
+                  }}
                 />
               </label>
               <label
@@ -451,7 +491,11 @@ const CampaignUpload: React.FC = () => {
                   accept="image/*"
                   capture="environment"
                   className="hidden"
-                  onChange={(e) => onPickFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] ?? null;
+                    e.currentTarget.value = "";
+                    onPickFile(picked);
+                  }}
                 />
               </label>
             </div>
@@ -561,19 +605,21 @@ const CampaignUpload: React.FC = () => {
 
         <button
           type="submit"
-          disabled={submitting || !file || !payoutHandle.trim()}
+          disabled={submitting || preparing || !file || !payoutHandle.trim()}
           className="w-full px-5 py-3 rounded-lg text-sm font-semibold transition cursor-pointer"
           style={{
             background: pick(brandVars, "--color-primary", "#14160f"),
             color: pick(brandVars, "--color-primary-content", "#ffffff"),
-            opacity: submitting || !file || !payoutHandle.trim() ? 0.42 : 1,
+            opacity: submitting || preparing || !file || !payoutHandle.trim() ? 0.42 : 1,
           }}
         >
-          {submitting
-            ? "Submitting…"
-            : reward
-              ? `Claim ${reward} →`
-              : "Submit receipt →"}
+          {preparing
+            ? "Preparing photo…"
+            : submitting
+              ? "Submitting…"
+              : reward
+                ? `Claim ${reward} →`
+                : "Submit receipt →"}
         </button>
       </form>
     </Shell>

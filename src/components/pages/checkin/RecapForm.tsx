@@ -197,7 +197,12 @@ import {
 } from "./offlineMileage";
 import { ActionMorphButton } from "@/motion/ActionMorphButton";
 import { holdActionSuccess, type ActionPhase } from "@/motion/opsMotion";
-import { useCoBrandRecap, type CoBrandOptions } from "./coBrandRecap";
+import {
+  coBrandPhotoCategory,
+  isCoBrandPhotoCategory,
+  useCoBrandRecap,
+  type CoBrandOptions,
+} from "./coBrandRecap";
 import { CoBrandSections, CoBrandToggleCard } from "./CoBrandRecapCards";
 import { isFieldShown, withoutHiddenValues } from "./fieldConditions";
 import {
@@ -795,7 +800,8 @@ export default function RecapForm({
   // Classify after the compressed copy exists. The upload is not waiting on this.
   const runPhotoCheck = (id: string, file: File) => {
     if (!token || !file.type.startsWith("image/")) return;
-    const category = photosRef.current.find((photo) => photo.id === id)?.category ?? null;
+    const rawCategory = photosRef.current.find((photo) => photo.id === id)?.category ?? null;
+    const category = isCoBrandPhotoCategory(rawCategory) ? null : rawCategory;
     const bucketName = (photoBuckets ?? []).find((bucket) => bucket.id === category)?.name ?? null;
     void requestPhotoCheck({
       origin: apiOrigin(),
@@ -1374,7 +1380,9 @@ export default function RecapForm({
         if (stored != null) valuesForSubmit[f.id] = stored;
       }
     }
-    const coBrandErr = coBrand.validate();
+    const offlineForValidation =
+      (typeof navigator !== "undefined" && navigator.onLine === false) || allFailedOffline;
+    const coBrandErr = coBrand.validate(photos, { allowFailedOffline: offlineForValidation });
     if (coBrandErr) return setErr(coBrandErr);
     if (usedCorpoCard == null) {
       return setErr("Please say whether a corporate card was used.");
@@ -1385,6 +1393,14 @@ export default function RecapForm({
       await Promise.allSettled([...shaPending.current.values()]);
     }
     const donePhotos = photos.filter((p) => p.state === "done" && p.blobName);
+    const hostDonePhotos = donePhotos.filter((p) => !isCoBrandPhotoCategory(p.category));
+    const coBrandDonePhotos = donePhotos
+      .filter((p) => isCoBrandPhotoCategory(p.category))
+      .map((p) => ({
+        blobName: p.blobName!,
+        category: p.category,
+        ...(shaOf(p) ? { sha256: shaOf(p) } : {}),
+      }));
     // Photos that FAILED must never block: a BA standing in a parking lot on
     // one bar has to be able to finish and clock out. The button label tells
     // them exactly how many they're leaving behind, and Retry is right there.
@@ -1392,7 +1408,7 @@ export default function RecapForm({
     if (uploadingCount > 0) {
       const many = `${uploadingCount} photo${uploadingCount === 1 ? "" : "s"}`;
       const progress = ` (${uploadProgress.percent}% done)`;
-      if (donePhotos.length === 0)
+      if (hostDonePhotos.length === 0)
         return setErr(`Still uploading ${many}${progress} — one moment.`);
       if (!leaveBehindArmed.current) {
         leaveBehindArmed.current = true;
@@ -1412,7 +1428,7 @@ export default function RecapForm({
       offlineNow,
     );
     if (receiptBlock) return setErr(receiptBlock);
-    if (donePhotos.length === 0) {
+    if (hostDonePhotos.length === 0) {
       if (!(failedCount > 0 && offlineNow)) {
         return setErr(
           failedCount > 0
@@ -1480,7 +1496,7 @@ export default function RecapForm({
     const typed = engagements.trim() === "" ? null : Number(engagements);
     const totalEngagements = fromSamples ?? (Number.isFinite(typed) ? typed : null);
     const submittedAt = new Date().toISOString();
-    const coBrandsBody = coBrand.payload();
+    const coBrandsBody = coBrand.payload(coBrandDonePhotos);
 
     // One key for this tap, carried by the live send AND by any queued
     // retry of it. If the first answer is lost on the way back, the server
@@ -1606,7 +1622,7 @@ export default function RecapForm({
         session: token,
         idempotencyKey: submitKey,
         fieldValues,
-        files: donePhotos.map((p) => ({
+        files: hostDonePhotos.map((p) => ({
           blobName: p.blobName,
           category: p.category,
           ...(shaOf(p) ? { sha256: shaOf(p) } : {}),
@@ -2077,23 +2093,27 @@ export default function RecapForm({
         state={coBrand}
         cardStyle={card}
         headingStyle={h2}
-        renderField={({ brand, field, value, onChange, sampleQtys, onSampleQtyChange }) => (
-          <FieldInput
-            field={field}
-            value={value}
-            accent={brand.primaryColor || accent}
-            onChange={onChange}
-            onAddPhotos={uploadFiles}
-            photos={[]}
-            onRemovePhoto={removePhoto}
-            products={brand.products}
-            sampleQtys={sampleQtys}
-            onSampleQtyChange={onSampleQtyChange}
-            qtyContextName={brand.name}
-            qtyLabel={template.sampleQtyLabel}
-            qtyTotalLabel={template.sampleQtyTotalLabel}
-          />
-        )}
+        renderField={({ brand, field, value, onChange, sampleQtys, onSampleQtyChange }) => {
+          const photoCategory = coBrandPhotoCategory(brand.tenantId, field.id);
+          return (
+            <FieldInput
+              field={field}
+              value={value}
+              accent={brand.primaryColor || accent}
+              onChange={onChange}
+              onAddPhotos={(files) => void uploadFiles(files, photoCategory)}
+              photos={photos.filter((p) => p.category === photoCategory)}
+              onRemovePhoto={removePhoto}
+              onKeepPhoto={keepPhotoCheck}
+              products={brand.products}
+              sampleQtys={sampleQtys}
+              onSampleQtyChange={onSampleQtyChange}
+              qtyContextName={brand.name}
+              qtyLabel={template.sampleQtyLabel}
+              qtyTotalLabel={template.sampleQtyTotalLabel}
+            />
+          );
+        }}
       />
 
       {/* Full per-SKU qty grid only when there is no Products Sampled

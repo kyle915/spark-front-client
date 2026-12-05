@@ -45,6 +45,7 @@ import {
   input,
   label,
   primaryBtn,
+  safeButtonAccent,
   secondaryBtn,
 } from "./checkinStyles";
 import {
@@ -955,7 +956,7 @@ export default function IdentifyStep({
             marginTop: 14,
             padding: "14px 16px",
             borderRadius: 14,
-            border: `2px solid ${accent}`,
+            border: `2px solid ${safeButtonAccent(accent)}`,
             background: "rgba(255,255,255,0.95)",
           }}
         >
@@ -1054,7 +1055,7 @@ export default function IdentifyStep({
                       padding: "12px 14px",
                       borderRadius: 12,
                       border: selected
-                        ? `2px solid ${accent}`
+                        ? `2px solid ${safeButtonAccent(accent)}`
                         : "1px solid #e7e5e4",
                       background: selected ? "rgba(255,255,255,0.95)" : "#fff",
                       boxShadow: selected

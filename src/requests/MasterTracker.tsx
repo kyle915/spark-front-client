@@ -621,6 +621,7 @@ const TrackerTable: React.FC<{
   }, [
     blockingOverlayOpen,
     focusedIndex,
+    onNotesOpened,
     onToggleSelect,
     peekUuid,
     quickEdit,

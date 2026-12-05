@@ -218,11 +218,11 @@ export default function FormDatePicker<T extends FieldValues>({
                   ? toDatePart(getMinimumDate() ?? new Date())
                   : undefined
               }
-              ref={(el: any) => {
+              ref={(el: HTMLElement | null) => {
                 if (el) {
                   el.onchange = (e: Event) => {
-                    const target = e.target as any;
-                    if (target.value) {
+                    const target = e.target as HTMLInputElement | null;
+                    if (target?.value) {
                       field.onChange(target.value);
                       closePopover();
                     }

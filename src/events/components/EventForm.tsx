@@ -430,6 +430,7 @@ export default function EventForm({
       isCancelled = true;
     };
   }, [
+    mode,
     showRequestField,
     associateRequest,
     selectedRequestId,
@@ -504,7 +505,7 @@ export default function EventForm({
       shouldDirty: true,
       shouldTouch: true,
     });
-  }, [selectedStateId, setValue]);
+  }, [mode, selectedStateId, setValue]);
 
   const stateOptions = useMemo(
     () =>
@@ -533,16 +534,18 @@ export default function EventForm({
       ? [
           {
             id: defaultValues.entitiesLocationId,
-            name: (defaultValues as any).entitiesLocationName || "",
+            name:
+              (defaultValues as { entitiesLocationName?: string })
+                .entitiesLocationName || "",
           },
         ]
       : [],
   });
 
   const selectedDate = watch("date");
-  const previousCityRef = useRef<string | null>(undefined as any);
-  const previousDateRef = useRef<string | null>(undefined as any);
-  const previousCoordinatesRef = useRef<string | null>(undefined as any);
+  const previousCityRef = useRef<string | null | undefined>(undefined);
+  const previousDateRef = useRef<string | null | undefined>(undefined);
+  const previousCoordinatesRef = useRef<string | null | undefined>(undefined);
   const isInitialMountRef = useRef(true);
 
   useEffect(() => {
@@ -716,7 +719,9 @@ export default function EventForm({
       ? [
           {
             id: defaultValues.distributorId,
-            name: (defaultValues as any).distributorName || "",
+            name:
+              (defaultValues as { distributorName?: string }).distributorName ||
+              "",
           },
         ]
       : [],
@@ -761,7 +766,8 @@ export default function EventForm({
       ? [
           {
             id: defaultValues.retailerId,
-            name: (defaultValues as any).retailerName || "",
+            name:
+              (defaultValues as { retailerName?: string }).retailerName || "",
           },
         ]
       : [],
@@ -946,7 +952,7 @@ export default function EventForm({
     // Resetear términos de búsqueda en hooks
     distributorsHook.setSearchTerm("");
     retailersHook.setSearchTerm("");
-  }, [selectedEntitiesLocationId, setValue, distributorsHook, retailersHook]);
+  }, [mode, selectedEntitiesLocationId, setValue, distributorsHook, retailersHook]);
 
   useEffect(() => {
     if (prevIsNationalRetailerRef.current === undefined) {

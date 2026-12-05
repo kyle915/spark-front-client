@@ -57,7 +57,7 @@ const Table: React.FC<{ tenantId: string; start: string; end: string }> = ({
     { tenantId, startDate: start, endDate: end },
     { fetchPolicy: "network-only" },
   );
-  const rows = data.eventPnl ?? [];
+  const rows = useMemo(() => data.eventPnl ?? [], [data.eventPnl]);
 
   const totals = useMemo(
     () =>
