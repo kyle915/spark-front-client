@@ -149,7 +149,15 @@ import {
 import { useRecapReviewTriage } from "./useRecapReviewTriage";
 import { scanRecapLine } from "./scanLine";
 import RecapQuickPeekSheet from "./RecapQuickPeekSheet";
-import { prefetchQuickPeekPhotos } from "./useQuickPeekPhotos";
+import {
+  fetchQuickPeekPhotos,
+  prefetchQuickPeekPhotos,
+} from "./useQuickPeekPhotos";
+import {
+  buildBulkRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+  type RecapPhotoZipEntry,
+} from "./recapPhotosZip";
 import { buildPublicRecapShareUrl } from "./recapQuickPeek";
 import {
   readCachedRecapListKinds,
@@ -3097,6 +3105,108 @@ export default function SparkRecapsList() {
   );
 
   const [includeInternalPdfNotes, setIncludeInternalPdfNotes] = useState(false);
+  const [bulkZipState, setBulkZipState] = useState<{
+    phase: "scanning" | "zipping";
+    done: number;
+    total: number;
+  } | null>(null);
+
+  const downloadSelectedPhotos = async () => {
+    if (selectedIds.size === 0 || bulkZipState) return;
+    if (selectedIds.size > CAMPAIGN_REPORT_MAX) {
+      showAlert(
+        `Photo .zip export is limited to ${CAMPAIGN_REPORT_MAX} recaps at a time. Trim your selection.`,
+        "warning",
+      );
+      return;
+    }
+    const candidates = selectedRecaps.filter(
+      (r) => r.fileCount > 0 || Boolean(r.heroImage),
+    );
+    if (candidates.length === 0) {
+      showAlert("None of the selected recaps have photos attached.", "warning");
+      return;
+    }
+
+    setBulkZipState({ phase: "scanning", done: 0, total: candidates.length });
+    try {
+      const perRecapEntries: RecapPhotoZipEntry[][] = new Array(
+        candidates.length,
+      ).fill([]);
+      let cursor = 0;
+      let scanned = 0;
+      const scanWorker = async () => {
+        while (cursor < candidates.length) {
+          const idx = cursor;
+          cursor += 1;
+          const r = candidates[idx]!;
+          try {
+            const photos = await fetchQuickPeekPhotos({
+              uuid: r.uuid,
+              kind: r.kind,
+              name: r.name,
+              heroImage: r.heroImage,
+              fileCount: Math.max(1, r.fileCount),
+            });
+            const dateSlug = (r.date || "").slice(0, 10);
+            const venueSlug =
+              r.retailerName && r.retailerName !== "—"
+                ? r.retailerName
+                : r.name || `recap_${idx + 1}`;
+            const prefix = [dateSlug, venueSlug].filter(Boolean).join("_");
+            perRecapEntries[idx] = photos.map((p) => ({
+              url: p.rawUrl || p.url,
+              name: p.rawUrl || p.label || null,
+              prefix,
+            }));
+          } catch {
+            perRecapEntries[idx] = [];
+          } finally {
+            scanned += 1;
+            setBulkZipState({
+              phase: "scanning",
+              done: scanned,
+              total: candidates.length,
+            });
+          }
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(6, candidates.length) }, () =>
+          scanWorker(),
+        ),
+      );
+
+      const allEntries = perRecapEntries.flat();
+      if (allEntries.length === 0) {
+        showAlert("No downloadable field photos found in selection.", "warning");
+        return;
+      }
+
+      const zipName = buildBulkRecapPhotosZipFilename({
+        brand: useAuthStore.getState().tenantSlug,
+        count: selectedIds.size,
+      });
+      const added = await downloadRecapPhotosZip(allEntries, zipName, {
+        concurrency: 8,
+        onProgress: (done, total) =>
+          setBulkZipState({ phase: "zipping", done, total }),
+      });
+      if (added === 0) {
+        showAlert("Photos could not be downloaded.", "warning");
+        return;
+      }
+      showAlert(
+        `Downloaded ${added} photo${added === 1 ? "" : "s"} across ${candidates.length} recap${candidates.length === 1 ? "" : "s"}.`,
+        "success",
+      );
+    } catch (err) {
+      showAlert(`Photo .zip failed: ${(err as Error).message}`, "error");
+    } finally {
+      setBulkZipState(null);
+    }
+  };
 
   const generateReport = () => {
     if (selectedIds.size === 0 || isGeneratingReport) return;
@@ -4792,6 +4902,28 @@ export default function SparkRecapsList() {
             title="Copy the public links or email them in one digest"
           >
             ↗ Share / Email
+          </button>
+          <button
+            type="button"
+            onClick={() => void downloadSelectedPhotos()}
+            disabled={
+              Boolean(bulkZipState) ||
+              selectedIds.size === 0 ||
+              selectedIds.size > CAMPAIGN_REPORT_MAX
+            }
+            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-40"
+            style={ghostBtn}
+            title={
+              selectedIds.size > CAMPAIGN_REPORT_MAX
+                ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per photo .zip`
+                : "Download all field photos from the selected recaps in one .zip"
+            }
+          >
+            {bulkZipState
+              ? bulkZipState.phase === "scanning"
+                ? `Scanning ${bulkZipState.done}/${bulkZipState.total}…`
+                : `Zipping ${bulkZipState.done}/${bulkZipState.total}…`
+              : "Photos .zip"}
           </button>
           {!isClient && (
           <button

@@ -138,3 +138,48 @@ export const ClientRecapDeckPdfQuery = graphql`
     }
   }
 `;
+
+/** Client-safe structured deck content for editable PowerPoint (.pptx) export. */
+export const ClientRecapDeckPayloadQuery = graphql`
+  query ClientRecapDraftQueryDeckPayloadQuery($uuid: String!) {
+    clientRecapDeckPayload(uuid: $uuid) {
+      ok
+      reason
+      deck {
+        uuid
+        tenantName
+        period
+        title
+        summary
+        takeaways
+        deckNumbers {
+          label
+          value
+        }
+        noProductNote
+        weeks {
+          label
+          value
+        }
+        stores {
+          label
+          value
+        }
+        states {
+          label
+          value
+        }
+        quotes
+        photos {
+          url
+          category
+          caption
+          store
+          state
+          eventDate
+        }
+        nextSteps
+      }
+    }
+  }
+`;

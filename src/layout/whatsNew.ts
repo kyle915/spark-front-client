@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-04ex",
+    date: "December 4, 2026",
+    title: "Editable PowerPoint (.pptx) Recap Decks, Bulk Photo .zip Packs, Cover Shopper Highlights & Styled Excel Exports",
+    items: [
+      "Download any Client Recap Deck as an editable 16:9 PowerPoint (.pptx) presentation — complete with KPI tiles, Executive Summary & Takeaways, Top Accounts table, Market & Weekly Reach charts, Consumer Quotes, embedded Field Photos, and Next Steps — right alongside Download PDF.",
+      "Select multiple recaps in Recaps and click Photos .zip to bundle every field photo across your selection into one organized, deduplicated .zip archive with date-and-venue filenames and fast parallel downloads.",
+      "Campaign Report PDF covers now spotlight top Shopper Quotes and Field Highlights right on Page 1, and Excel (.xlsx) recap exports now open with frozen bold headers, native numeric columns for instant SUM/AVERAGE, and an Overview rollup tab.",
+    ],
+  },
+  {
+    id: "2026-12-04exo",
+    date: "December 4, 2026",
+    title: "Client-Safe Excel (.xlsx) Masking, HEIC Expense Receipt Transcoding & Un-Guessable Export URLs",
+    staffOnly: true,
+    items: [
+      "Client-originated Excel (.xlsx) recap exports now enforce Client-Safe hygiene automatically (masking BA surnames to First L., stripping BA earnings, internal retro prompts, corporate card spend, and receipt attachments, and cleaning category prefixes from SKU labels) while eliminating N+1 queries and racy synchronous blob deletions.",
+      "Month-end Expense Receipt PDF packets now automatically transcode iPhone .heic receipt uploads, preserve full uncropped thermal receipt strips at crisp print resolution, compress multi-MB photos in parallel across 16 workers, and print an itemized Expense Line Summary on the cover.",
+      "Switched photo .zip generation from main-thread DEFLATE to 8-worker concurrent fetches + zero-recompression STORE mode for instant packaging on large photo sets.",
+    ],
+  },
+  {
     id: "2026-12-04pdf",
     date: "December 4, 2026",
     title: "Redesigned Editorial PDF Exports, Adaptive Cover KPIs, Edge-to-Edge Photo Grids & ~75% Lighter Downloads",

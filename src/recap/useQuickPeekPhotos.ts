@@ -155,6 +155,16 @@ async function fetchAndCacheQuickPeekPhotos(recap: {
   return task;
 }
 
+export async function fetchQuickPeekPhotos(recap: {
+  uuid: string;
+  kind: "legacy" | "custom";
+  name: string;
+  heroImage: string | null;
+  fileCount: number;
+}): Promise<QuickPeekPhoto[]> {
+  return fetchAndCacheQuickPeekPhotos(recap);
+}
+
 /**
  * Hover-intent (`120ms`) and queue `i + 1` preloader so opening or stepping
  * Recap Quick-Peek renders the filmstrip immediately with zero spinner.

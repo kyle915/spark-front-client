@@ -48,6 +48,7 @@ import {
   type DraftText,
 } from "./clientRecapDraft";
 import { downloadPdf } from "./downloadPdf";
+import { downloadClientRecapDeckPptx } from "./clientRecapDeckPptx";
 
 type Draft = NonNullable<DraftQueryType["response"]["clientRecapDraft"]["draft"]>;
 type DraftSummary = DraftsQueryType["response"]["clientRecapDrafts"][number];
@@ -501,6 +502,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadingPptx, setDownloadingPptx] = useState(false);
   const [picking, setPicking] = useState(false);
 
   const apply = useCallback((d: Draft) => {
@@ -681,6 +683,45 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
     }
   };
 
+  const downloadPptx = async () => {
+    if (downloadingPptx || !draft) return;
+    setDownloadingPptx(true);
+    try {
+      let latest = draft;
+      if (dirty && canEdit) {
+        if (!(await save())) return;
+        const reloaded = await load();
+        if (reloaded) latest = reloaded;
+      }
+      const visibleQuotes =
+        latest.quoteChoices.length > 0
+          ? latest.quoteChoices
+              .filter((q) => !hiddenQuotes.includes(q.text))
+              .map((q) => q.text)
+          : latest.quotes;
+      const slideCount = await downloadClientRecapDeckPptx({
+        title: title.trim() || latest.title,
+        tenantName: latest.tenantName,
+        period: latest.period,
+        summary: summary.trim() || latest.summary,
+        takeaways: cleanTakeaways(takeaways),
+        deckNumbers: latest.deckNumbers,
+        noProductNote: latest.noProductNote,
+        weeks: latest.weeks,
+        stores: latest.stores,
+        states: latest.states,
+        quotes: visibleQuotes,
+        photos,
+        nextSteps: cleanNextSteps(nextSteps),
+      });
+      showAlert(`Downloaded ${slideCount}-slide PowerPoint (.pptx).`, "success");
+    } catch {
+      showAlert("The PowerPoint (.pptx) could not be made. Try again.", "error");
+    } finally {
+      setDownloadingPptx(false);
+    }
+  };
+
   if (loadError) {
     return (
       <Layout>
@@ -727,8 +768,16 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
               <button
                 type="button"
                 className="spark-btn-ghost"
+                onClick={() => void downloadPptx()}
+                disabled={downloadingPptx || downloading || saving}
+              >
+                {downloadingPptx ? "Preparing .pptx…" : "Download .pptx"}
+              </button>
+              <button
+                type="button"
+                className="spark-btn-ghost"
                 onClick={() => void download()}
-                disabled={downloading || saving}
+                disabled={downloading || downloadingPptx || saving}
               >
                 {downloading ? "Preparing PDF…" : "Download PDF"}
               </button>

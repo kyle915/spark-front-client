@@ -2,21 +2,23 @@ import { useEffect, useState } from "react";
 import { fetchQuery } from "react-relay";
 import environment from "@/api/relay/environment";
 import {
+  ClientRecapDeckPayloadQuery,
   ClientRecapDeckPdfQuery,
   ClientRecapDecksQuery,
 } from "@/api/queries/ClientRecapDraftQuery";
 import type { ClientRecapDraftQueryDecksQuery as DecksQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryDecksQuery.graphql";
 import type { ClientRecapDraftQueryDeckPdfQuery as DeckPdfQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryDeckPdfQuery.graphql";
+import type { ClientRecapDraftQueryDeckPayloadQuery as DeckPayloadQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryDeckPayloadQuery.graphql";
 import { useAlertStore } from "@/store/alertStore";
 import { downloadPdf } from "./downloadPdf";
+import { downloadClientRecapDeckPptx } from "./clientRecapDeckPptx";
 
 type Deck = DecksQueryType["response"]["clientRecapDecks"][number];
 
 /**
  * Recap decks Ignite has shared with the brand (staff marked them ready),
- * with a download for each. Brand users only ever see their own brand's.
- * Renders nothing when there are none, so a brand without a deck sees no
- * empty box.
+ * with PDF and editable PowerPoint (.pptx) downloads for each. Brand users
+ * only ever see their own brand's. Renders nothing when there are none.
  */
 const RecapDecksCard: React.FC<{ tenantId: string | null; staffView?: boolean }> = ({
   tenantId,
@@ -44,7 +46,7 @@ const RecapDecksCard: React.FC<{ tenantId: string | null; staffView?: boolean }>
 
   const download = async (uuid: string) => {
     if (busy) return;
-    setBusy(uuid);
+    setBusy(`pdf:${uuid}`);
     try {
       const data = await fetchQuery<DeckPdfQueryType>(
         environment,
@@ -65,6 +67,29 @@ const RecapDecksCard: React.FC<{ tenantId: string | null; staffView?: boolean }>
     }
   };
 
+  const downloadPptx = async (uuid: string) => {
+    if (busy) return;
+    setBusy(`pptx:${uuid}`);
+    try {
+      const data = await fetchQuery<DeckPayloadQueryType>(
+        environment,
+        ClientRecapDeckPayloadQuery,
+        { uuid },
+        { fetchPolicy: "network-only" },
+      ).toPromise();
+      const res = data?.clientRecapDeckPayload;
+      if (!res?.ok || !res.deck) {
+        showAlert(res?.reason || "The deck could not be downloaded.", "error");
+        return;
+      }
+      await downloadClientRecapDeckPptx(res.deck);
+    } catch {
+      showAlert("The PowerPoint (.pptx) could not be downloaded. Try again.", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
   return (
     <section className="spark-card p-5 sm:p-6 spark-scale" aria-label="Recap decks">
       <h2 className="text-sm font-semibold m-0" style={{ color: "var(--spark-text)" }}>
@@ -79,7 +104,7 @@ const RecapDecksCard: React.FC<{ tenantId: string | null; staffView?: boolean }>
         {decks.map((d) => (
           <li
             key={d.uuid}
-            className="flex items-center justify-between gap-3 py-2.5"
+            className="flex items-center justify-between gap-3 py-2.5 flex-wrap"
             style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           >
             <div className="min-w-0">
@@ -90,14 +115,24 @@ const RecapDecksCard: React.FC<{ tenantId: string | null; staffView?: boolean }>
                 {d.period}
               </p>
             </div>
-            <button
-              type="button"
-              className="spark-btn-ghost shrink-0"
-              onClick={() => void download(d.uuid)}
-              disabled={Boolean(busy)}
-            >
-              {busy === d.uuid ? "Preparing…" : "Download PDF"}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                className="spark-btn-ghost"
+                onClick={() => void downloadPptx(d.uuid)}
+                disabled={Boolean(busy)}
+              >
+                {busy === `pptx:${d.uuid}` ? "Preparing…" : "Download .pptx"}
+              </button>
+              <button
+                type="button"
+                className="spark-btn-ghost"
+                onClick={() => void download(d.uuid)}
+                disabled={Boolean(busy)}
+              >
+                {busy === `pdf:${d.uuid}` ? "Preparing…" : "Download PDF"}
+              </button>
+            </div>
           </li>
         ))}
       </ul>
