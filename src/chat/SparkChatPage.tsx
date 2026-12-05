@@ -62,9 +62,10 @@ function initials(name: string): string {
 const ThreadList: React.FC<{
   refreshKey: number;
   selectedUuid: string | null;
+  initialQuery?: string;
   onSelect: (uuid: string) => void;
   onDeleted: (uuid: string) => void;
-}> = ({ refreshKey, selectedUuid, onSelect, onDeleted }) => {
+}> = ({ refreshKey, selectedUuid, initialQuery = "", onSelect, onDeleted }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [commitArchive, isArchiving] =
     useMutation<ArchiveChatThreadMutationType>(ArchiveChatThreadMutation);
@@ -74,6 +75,29 @@ const ThreadList: React.FC<{
     { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
   const threads = (data?.chatThreads ?? []).filter(Boolean);
+  const [search, setSearch] = useState(initialQuery);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+
+  useEffect(() => {
+    if (!initialQuery.trim() || selectedUuid || threads.length === 0) return;
+    const needle = initialQuery.trim().toLowerCase();
+    const match = threads.find((t) =>
+      String(t.ambassadorName ?? "").toLowerCase().includes(needle),
+    );
+    if (match?.uuid) onSelect(String(match.uuid));
+  }, [initialQuery, onSelect, selectedUuid, threads]);
+
+  const unreadCount = threads.filter((t) => (t.unreadForAdmin ?? 0) > 0).length;
+  const filteredThreads = threads.filter((t) => {
+    if (unreadOnly && (t.unreadForAdmin ?? 0) <= 0) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [t.ambassadorName, t.jobName, t.lastMessagePreview]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
 
   const [pendingDelete, setPendingDelete] = useState<{ uuid: string; name: string } | null>(null);
 
@@ -105,8 +129,58 @@ const ThreadList: React.FC<{
     );
   }
   return (
-    <div className="overflow-y-auto" style={{ maxHeight: "calc(100vh - 180px)" }}>
-      {threads.map((t) => {
+    <div>
+      <div
+        className="p-2.5 space-y-2"
+        style={{ borderBottom: "1px solid var(--spark-border)" }}
+      >
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search BA, job, or message…"
+          aria-label="Search chat threads"
+          className="w-full px-3 py-1.5 rounded-lg text-xs"
+          style={{
+            background: "var(--spark-bg)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
+        />
+        <div className="flex items-center gap-1.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setUnreadOnly(false)}
+            className="px-2.5 py-1 rounded-full font-semibold cursor-pointer"
+            style={{
+              background: !unreadOnly ? "var(--spark-surface-2)" : "transparent",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            All ({threads.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setUnreadOnly(true)}
+            className="px-2.5 py-1 rounded-full font-semibold cursor-pointer"
+            style={{
+              background: unreadOnly ? "var(--spark-lime)" : "transparent",
+              color: unreadOnly ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
+              border: `1px solid ${unreadOnly ? "var(--spark-lime)" : "var(--spark-border)"}`,
+            }}
+          >
+            Unread ({unreadCount})
+          </button>
+        </div>
+      </div>
+      <div className="overflow-y-auto" style={{ maxHeight: "calc(100vh - 255px)" }}>
+      {filteredThreads.length === 0 ? (
+        <div className="p-6 text-center text-xs" style={{ color: "var(--spark-text-meta)" }}>
+          No matching threads.
+        </div>
+      ) : (
+      filteredThreads.map((t) => {
         const active = t.uuid === selectedUuid;
         const name = String(t.ambassadorName ?? "this BA");
         return (
@@ -193,7 +267,8 @@ const ThreadList: React.FC<{
             </button>
           </div>
         );
-      })}
+      }))}
+      </div>
       {pendingDelete ? (
         <SparkConfirm
           tone="danger"
@@ -221,6 +296,7 @@ const SparkChatPage: React.FC = () => {
   const [selectedUuid, setSelectedUuid] = useState<string | null>(
     () => searchParams.get("thread"),
   );
+  const [initialQuery] = useState(() => searchParams.get("q") ?? "");
   const [refreshKey, setRefreshKey] = useState(0);
   const [composerOpen, setComposerOpen] = useState(false);
 
@@ -327,6 +403,7 @@ const SparkChatPage: React.FC = () => {
               <ThreadList
                 refreshKey={refreshKey}
                 selectedUuid={selectedUuid}
+                initialQuery={initialQuery}
                 onSelect={setSelectedUuid}
                 onDeleted={(uuid) => {
                   // Clear the conversation pane if the open thread was the

@@ -22,6 +22,12 @@ import {
   computeCampaignConversionPct,
   type CampaignFunnelInput,
 } from "./campaignFunnel";
+import {
+  extractCampaignReportStates,
+  filterCampaignReportEvents,
+  filterCampaignReportHighlights,
+  filterCampaignReportPhotos,
+} from "./campaignReportFilter";
 
 export type CampaignReportKpis = CampaignFunnelInput;
 
@@ -361,6 +367,39 @@ const CampaignReportView: React.FC<{
       : null,
   ].filter(Boolean);
 
+  const [selectedState, setSelectedState] = useState("");
+  const [venueQuery, setVenueQuery] = useState("");
+  const reportStates = useMemo(
+    () => extractCampaignReportStates(report.events),
+    [report.events],
+  );
+  const isFiltering = Boolean(selectedState || venueQuery.trim());
+  const visibleEvents = useMemo(
+    () =>
+      filterCampaignReportEvents(report.events, {
+        state: selectedState,
+        query: venueQuery,
+      }),
+    [report.events, selectedState, venueQuery],
+  );
+  const visiblePhotos = useMemo(() => {
+    if (!isFiltering) return report.photos;
+    const matched = filterCampaignReportPhotos(report.photos, visibleEvents, {
+      state: selectedState,
+      query: venueQuery,
+    });
+    return matched.length > 0 ? matched : report.photos;
+  }, [isFiltering, report.photos, visibleEvents, selectedState, venueQuery]);
+  const visibleHighlights = useMemo(() => {
+    if (!isFiltering) return report.highlights;
+    const matched = filterCampaignReportHighlights(
+      report.highlights,
+      visibleEvents,
+      { state: selectedState, query: venueQuery },
+    );
+    return matched.length > 0 ? matched : report.highlights;
+  }, [isFiltering, report.highlights, visibleEvents, selectedState, venueQuery]);
+
   return (
     <div className="space-y-6" style={{ color: C.text }}>
       {/* Editorial masthead (RecapDocument above already carries Brand × Spark mark) */}
@@ -448,7 +487,74 @@ const CampaignReportView: React.FC<{
 
       {/* Event table */}
       <section className="spark-print-keep">
-        <SectionHeading title="Activations in this report" />
+        <div className="flex items-end justify-between gap-3 flex-wrap mb-3">
+          <SectionHeading
+            title="Activations in this report"
+            subtitle={
+              isFiltering
+                ? `Showing ${nf(visibleEvents.length)} of ${nf(report.events.length)} activations`
+                : undefined
+            }
+          />
+          {report.events.length > 1 ? (
+            <div className="print:hidden flex items-center gap-2 flex-wrap">
+              {reportStates.length > 1 ? (
+                <div
+                  className="flex items-center gap-1 flex-wrap"
+                  role="group"
+                  aria-label="Filter report by state"
+                >
+                  {["", ...reportStates].map((st) => {
+                    const active = selectedState === st;
+                    return (
+                      <button
+                        key={st || "all"}
+                        type="button"
+                        onClick={() => setSelectedState(st)}
+                        aria-pressed={active}
+                        className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                        style={{
+                          background: active ? "#14160f" : C.surface,
+                          color: active ? "#f6f6f2" : C.text,
+                          border: `1px solid ${active ? "#14160f" : C.border}`,
+                        }}
+                      >
+                        {st || "All markets"}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+              <input
+                type="search"
+                value={venueQuery}
+                onChange={(e) => setVenueQuery(e.target.value)}
+                placeholder="Filter venue or city…"
+                aria-label="Filter activations by venue or city"
+                className="px-3 py-1.5 rounded-lg text-xs"
+                style={{
+                  background: C.surface,
+                  border: `1px solid ${C.border}`,
+                  color: C.text,
+                  minWidth: 185,
+                }}
+              />
+              {isFiltering ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedState("");
+                    setVenueQuery("");
+                  }}
+                  className="text-xs underline cursor-pointer"
+                  style={{ color: C.muted }}
+                >
+                  Reset
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         <div style={{ ...cardStyle, overflow: "hidden" }}>
           <div style={{ overflowX: "auto" }}>
             <table
@@ -477,7 +583,7 @@ const CampaignReportView: React.FC<{
                 </tr>
               </thead>
               <tbody>
-                {report.events.length === 0 ? (
+                {visibleEvents.length === 0 ? (
                   <tr>
                     <td
                       colSpan={4}
@@ -487,11 +593,13 @@ const CampaignReportView: React.FC<{
                         color: C.muted,
                       }}
                     >
-                      No events yet.
+                      {report.events.length === 0
+                        ? "No events yet."
+                        : "No activations match that market or venue filter."}
                     </td>
                   </tr>
                 ) : (
-                  report.events.map((e, idx) => (
+                  visibleEvents.map((e, idx) => (
                     <tr
                       key={e.id}
                       style={idx > 0 ? { borderTop: `1px solid ${C.border}` } : undefined}
@@ -534,12 +642,12 @@ const CampaignReportView: React.FC<{
       </section>
 
       {/* Photo highlights gallery */}
-      <CampaignPhotoHighlights photos={report.photos} />
+      <CampaignPhotoHighlights photos={visiblePhotos} />
 
       {/* Activation map */}
       <section className="spark-print-keep">
         <SectionHeading title="Activation map" />
-        <ActivationMap events={report.events} apiKey={mapApiKey} />
+        <ActivationMap events={visibleEvents} apiKey={mapApiKey} />
       </section>
 
       {/* BA roster */}
@@ -610,7 +718,7 @@ const CampaignReportView: React.FC<{
       )}
 
       {/* Consumer-quote highlights */}
-      {report.highlights.length > 0 && (
+      {visibleHighlights.length > 0 && (
         <section className="spark-print-keep">
           <SectionHeading title="Shopper & field highlights" />
           <div
@@ -620,7 +728,7 @@ const CampaignReportView: React.FC<{
               gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
             }}
           >
-            {report.highlights.map((q, i) => (
+            {visibleHighlights.map((q, i) => (
               <blockquote
                 key={i}
                 style={{

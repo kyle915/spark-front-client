@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import CampaignReportView from "@/reports/CampaignReportView";
 import type { CampaignReportData } from "@/reports/CampaignReportView";
@@ -6,6 +6,10 @@ import { computeCampaignConversionPct } from "@/reports/campaignFunnel";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
+import {
+  buildRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+} from "@/recap/recapPhotosZip";
 
 /**
  * Public, no-login campaign report — /report/:token.
@@ -82,6 +86,34 @@ const PublicCampaignReport: React.FC = () => {
   const [loadErr, setLoadErr] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
   const [scrolled, setScrolled] = useState(false);
+  const [zipProgress, setZipProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+
+  const handleDownloadPhotosZip = useCallback(async () => {
+    if (!report || report.photos.length === 0 || zipProgress) return;
+    setZipProgress({ done: 0, total: report.photos.length });
+    try {
+      const zipName = buildRecapPhotosZipFilename({
+        brand: report.brandName,
+        store: report.title,
+        fallback: "campaign_report",
+      });
+      await downloadRecapPhotosZip(
+        report.photos.map((p, idx) => ({
+          url: p.url,
+          prefix: p.caption || `${report.title || "photo"}_${idx + 1}`,
+        })),
+        zipName,
+        {
+          onProgress: (done, total) => setZipProgress({ done, total }),
+        },
+      );
+    } finally {
+      setZipProgress(null);
+    }
+  }, [report, zipProgress]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 240);
@@ -246,6 +278,23 @@ const PublicCampaignReport: React.FC = () => {
                   color: "var(--recap-text, #14160f)",
                 }}
               />
+              {report.photos.length > 0 ? (
+                <button
+                  type="button"
+                  disabled={Boolean(zipProgress)}
+                  onClick={() => void handleDownloadPhotosZip()}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-60"
+                  style={{
+                    border: "1px solid var(--recap-border, #e2e4d8)",
+                    background: "#ffffff",
+                    color: "var(--recap-text, #14160f)",
+                  }}
+                >
+                  {zipProgress
+                    ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                    : `↓ Photos .zip (${report.photos.length})`}
+                </button>
+              ) : null}
               <a
                 href={pdfUrl}
                 target="_blank"
@@ -279,6 +328,24 @@ const PublicCampaignReport: React.FC = () => {
                 color: "var(--recap-text, #14160f)",
               }}
             />
+            {report.photos.length > 0 ? (
+              <button
+                type="button"
+                disabled={Boolean(zipProgress)}
+                onClick={() => void handleDownloadPhotosZip()}
+                className="px-3 py-2 rounded-lg text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-60"
+                style={{
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  background: "transparent",
+                  color: "var(--recap-text, #14160f)",
+                }}
+                title="Download field photos in this report as a .zip archive"
+              >
+                {zipProgress
+                  ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                  : `↓ Photos .zip (${report.photos.length})`}
+              </button>
+            ) : null}
             <a
               href={pdfUrl}
               target="_blank"

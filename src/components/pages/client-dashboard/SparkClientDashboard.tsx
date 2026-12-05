@@ -16,6 +16,7 @@ import ClientFieldProofStrip from "./ClientFieldProofStrip";
 import ClientWelcomeBanner from "./ClientWelcomeBanner";
 import HappeningTodayBanner from "./HappeningTodayBanner";
 import ProgramPacingBar from "./ProgramPacingBar";
+import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
 import {
   readClientDashboardTabFromHash,
   resolveClientDashboardLegacyHash,
@@ -683,6 +684,17 @@ const ClientInner: React.FC = () => {
           <ErrorBoundary fallback={null}>
             <Suspense fallback={null}>
               <ClientFieldProofStrip tenantId={tenantId} />
+            </Suspense>
+          </ErrorBoundary>
+        ) : null}
+
+        {tenantId ? (
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <ShelfOosRadarCard
+                tenantId={tenantId}
+                brandName={brandLabel}
+              />
             </Suspense>
           </ErrorBoundary>
         ) : null}

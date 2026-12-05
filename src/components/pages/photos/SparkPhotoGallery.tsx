@@ -46,6 +46,10 @@ import {
 } from "./photoGallery";
 import { buildDeckHtml, openDeck } from "./photoDeck";
 import {
+  buildRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+} from "@/recap/recapPhotosZip";
+import {
   EMPTY_LIBRARY_FILTERS,
   EMPTY_OPTIONS,
   isSearching,
@@ -747,35 +751,27 @@ const SparkPhotoGallery: React.FC = () => {
     if (zipping || chosen.length === 0) return;
     setZipping(true);
     try {
-      const { default: JSZip } = await import("jszip");
-      const zip = new JSZip();
-      let added = 0;
-      for (const [i, p] of chosen.entries()) {
-        try {
-          const res = await fetch(p.url);
-          if (!res.ok) continue;
-          zip.file(photoFileName(p, i), await res.blob());
-          added += 1;
-        } catch {
-          /* skip a photo that would not download; the rest still zip */
-        }
-      }
+      const zipName = buildRecapPhotosZipFilename({
+        brand: brandName || tenantSlug,
+        store: filters.state || filters.category || "field_gallery",
+        fallback: "field_photos",
+      });
+      const added = await downloadRecapPhotosZip(
+        chosen.map((p, i) => ({
+          url: p.url,
+          name: photoFileName(p, i),
+        })),
+        zipName,
+      );
       if (added === 0) {
         showAlert("None of those photos could be downloaded.", "error");
         return;
       }
-      const blob = await zip.generateAsync({ type: "blob" });
-      const href = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = href;
-      a.download = `field-photos-${added}.zip`;
-      a.click();
-      URL.revokeObjectURL(href);
       showAlert(
         added === chosen.length
           ? `Downloaded ${added} photo${added === 1 ? "" : "s"}.`
-          : `Downloaded ${added} of ${chosen.length}. The rest could not be fetched.`,
-        added === chosen.length ? "success" : "warning",
+          : `Downloaded ${added} of ${chosen.length} (duplicates or unreachable URLs skipped).`,
+        added > 0 ? "success" : "warning",
       );
     } finally {
       setZipping(false);

@@ -16,6 +16,16 @@ import { RotateCw } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import AdminPunchControls from "@/components/staffing/AdminPunchControls";
+import { CopyMorphButton } from "@/motion/CopyMorphButton";
+import { checkinUrl } from "@/utils/publicHosts";
+import LiveShiftMapPanel from "./LiveShiftMapPanel";
+import {
+  buildLiveShiftMapPoints,
+  cleanDialablePhone,
+  countLiveBoardFilterBuckets,
+  filterLiveBoardShifts,
+  type LiveBoardFilterKey,
+} from "./liveBoardFilters";
 
 /**
  * Live "on the clock" board — today's shifts and who's actually working right
@@ -240,6 +250,49 @@ const BARow: React.FC<{
         </span>
       )}
 
+      {(() => {
+        const dial = cleanDialablePhone(ba.phone);
+        if (!dial) return null;
+        return (
+          <span className="inline-flex items-center gap-1.5">
+            <a
+              href={dial.smsHref}
+              className="mono text-[10px] px-2 py-0.5 rounded-md no-underline"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+              }}
+              title={`Text ${ba.name} (${dial.display})`}
+            >
+              Text
+            </a>
+            <a
+              href={dial.telHref}
+              className="mono text-[10px] px-2 py-0.5 rounded-md no-underline"
+              style={{
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+              }}
+              title={`Call ${ba.name} (${dial.display})`}
+            >
+              Call
+            </a>
+          </span>
+        );
+      })()}
+
+      <Link
+        to={`/chat?q=${encodeURIComponent(ba.name)}`}
+        className="mono text-[10px] px-2 py-0.5 rounded-md no-underline"
+        style={{
+          border: "1px solid var(--spark-border)",
+          color: "var(--spark-text-meta)",
+        }}
+        title={`Open chat threads for ${ba.name}`}
+      >
+        DM
+      </Link>
+
       <AdminPunchControls
         eventUuid={eventUuid}
         ambassadorUuid={ba.ambassadorUuid}
@@ -298,6 +351,26 @@ const Inner: React.FC<{
     return { onClock: oc, noShows: ns, pending: pa };
   }, [shifts]);
 
+  const [statusFilter, setStatusFilter] = useState<LiveBoardFilterKey>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filterCounts = useMemo(
+    () => countLiveBoardFilterBuckets(shifts),
+    [shifts],
+  );
+  const visibleShifts = useMemo(
+    () =>
+      filterLiveBoardShifts(shifts, {
+        filter: statusFilter,
+        query: searchQuery,
+      }),
+    [shifts, statusFilter, searchQuery],
+  );
+  const mapPoints = useMemo(
+    () => buildLiveShiftMapPoints(visibleShifts, { includeBaFixes: true }),
+    [visibleShifts],
+  );
+
   return (
     <>
       <div className="flex items-center gap-3 mb-5 flex-wrap">
@@ -345,6 +418,50 @@ const Inner: React.FC<{
         )}
       </div>
 
+      {shifts.length > 0 ? (
+        <div className="space-y-3 mb-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="pill-group">
+              {(
+                [
+                  { id: "all", label: `All (${filterCounts.all})` },
+                  { id: "late", label: `Late / No-show (${filterCounts.late})` },
+                  { id: "awaiting", label: `Not in yet (${filterCounts.awaiting})` },
+                  { id: "clocked_in", label: `On the clock (${filterCounts.clocked_in})` },
+                  { id: "done", label: `Done (${filterCounts.done})` },
+                  { id: "upcoming", label: `Upcoming (${filterCounts.upcoming})` },
+                ] as const
+              ).map((pillItem) => (
+                <button
+                  key={pillItem.id}
+                  type="button"
+                  onClick={() => setStatusFilter(pillItem.id)}
+                  className={`pill-btn ${statusFilter === pillItem.id ? "on" : ""}`}
+                >
+                  {pillItem.label}
+                </button>
+              ))}
+            </div>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search store, BA, phone, or address…"
+              aria-label="Search today's shifts"
+              className="px-3 py-1.5 rounded-xl text-xs"
+              style={{
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+                minWidth: 225,
+              }}
+            />
+          </div>
+
+          <LiveShiftMapPanel points={mapPoints} tone="dark" />
+        </div>
+      ) : null}
+
       {shifts.length === 0 ? (
         <div className="p-10 text-center">
           <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
@@ -367,9 +484,27 @@ const Inner: React.FC<{
             </Link>
           </div>
         </div>
+      ) : visibleShifts.length === 0 ? (
+        <div
+          className="spark-card p-8 text-center text-sm"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          No shifts match this filter.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter("all");
+              setSearchQuery("");
+            }}
+            className="underline font-semibold"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Reset filters
+          </button>
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {shifts.map((s) => (
+          {visibleShifts.map((s) => (
             <div
               key={s.eventUuid}
               className="rounded-2xl p-4"
@@ -392,17 +527,35 @@ const Inner: React.FC<{
                     {s.endTime ? `–${shiftTime(s.endLocal ?? s.endTime)}` : ""}
                   </p>
                 </div>
-                {staffTools && s.noShows > 0 ? (
-                  <TriggerBackupAlertButton
-                    eventUuid={s.eventUuid}
-                    eventName={s.eventName}
-                    hasCascade={
-                      cascadeEventKeys.has(s.eventUuid) ||
-                      cascadeEventKeys.has((s.eventName ?? "").trim().toLowerCase())
-                    }
-                    onDone={bump}
-                  />
-                ) : null}
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  {s.checkinCode ? (
+                    <CopyMorphButton
+                      text={checkinUrl(s.checkinCode)}
+                      label="Check-in link"
+                      copiedLabel="Copied link"
+                      className="mono text-[9px] uppercase cursor-pointer"
+                      style={{
+                        letterSpacing: "0.08em",
+                        padding: "3px 8px",
+                        borderRadius: 6,
+                        border: "1px solid var(--spark-border)",
+                        background: "transparent",
+                        color: "var(--spark-text-secondary)",
+                      }}
+                    />
+                  ) : null}
+                  {staffTools && s.noShows > 0 ? (
+                    <TriggerBackupAlertButton
+                      eventUuid={s.eventUuid}
+                      eventName={s.eventName}
+                      hasCascade={
+                        cascadeEventKeys.has(s.eventUuid) ||
+                        cascadeEventKeys.has((s.eventName ?? "").trim().toLowerCase())
+                      }
+                      onDone={bump}
+                    />
+                  ) : null}
+                </div>
               </div>
               <div className="flex flex-col">
                 {s.assigned.map((ba) => (

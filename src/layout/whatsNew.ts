@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05lv",
+    date: "December 5, 2026",
+    title: "Bulk Client Approvals, Shelf OOS Radar & Restock Proof, Shared Report Photos .zip & Live Shift Maps",
+    items: [
+      "Approve entire waves of pending activation requests and recaps in seconds from Approvals (/my-approvals) with multi-select checkboxes, one-click Select all with photos, 4-way parallel sign-off, and J/K + X + A keyboard triage.",
+      "New Shelf OOS Radar on Client Home and Buyer Report surfaces recent out-of-stock and low-shelf doors paired with timestamped BA shelf photos, SKU lists, and one-click Copy restock note / Copy all digests ready to send to retail buyers or distributor reps.",
+      "Shared Campaign Reports (/report/:token), Photo Wall, and Photo Gallery now include fast 8-worker Photos .zip downloads, interactive State/Market and venue filtering on shared reports, and live shift maps + status filter pills on Client Live.",
+    ],
+  },
+  {
+    id: "2026-12-05lvo",
+    date: "December 5, 2026",
+    title: "Live Shift Board GPS Map, Status Pills, 1-Click BA Text/Call/DM/Check-In Links & Debounced Photo Wall",
+    staffOnly: true,
+    items: [
+      "Added status filter pills (Late / No-show, Not in yet, On the clock, Done, Upcoming), store/BA/phone search, a collapsible Live Shift Map plotting active BA GPS fixes alongside venue pins, and inline Text, Call, DM, and Copy check-in link actions on On the Clock (/live).",
+      "Added BA thread search and an All / Unread filter toggle in Chat (/chat) with deep-link auto-selection from Live Board DM actions.",
+      "Upgraded Photo Wall with date-range filtering, 250ms input debouncing, store-and-network caching, and 8-worker STORE .zip downloads across Photo Wall and Photo Gallery.",
+    ],
+  },
+  {
     id: "2026-12-04cb",
     date: "December 4, 2026",
     title: "Multi-Brand Co-Activation Photo Slices, Faster Mobile Receipt Uploads & Brand Accent Readability",

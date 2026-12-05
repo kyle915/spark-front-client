@@ -32,6 +32,8 @@ import type { PilotMutationsSetBuyerDigestMutation as SetBuyerDigestType } from 
 import { Download } from "lucide-react";
 import { BuyerPitchDeckShareCard } from "./BuyerPitchDeckShareCard";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
+import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import PresentModeControl from "@/shared/PresentModeControl";
@@ -82,6 +84,7 @@ const BuyerReportBody: React.FC<{
   bump,
 }) => {
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const tenantId = useAuthStore((s) => s.tenantId);
   const data = useLazyLoadQuery<BuyerQueryType>(
     PilotQueriesBuyerReportPageQuery,
     {
@@ -193,6 +196,21 @@ const BuyerReportBody: React.FC<{
           {banner}
         </div>
       )}
+
+      {tenantId ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <ShelfOosRadarCard
+              tenantId={String(tenantId)}
+              brandName={ws.tenantName}
+              startDate={periodStart ?? report.periodStart}
+              endDate={periodEnd ?? report.periodEnd}
+              retailerFilter={retailerFilter}
+              marketFilter={marketFilter}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
 
       <BuyerPitchDeckShareCard
         brandName={ws.tenantName}

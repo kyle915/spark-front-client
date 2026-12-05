@@ -5,6 +5,13 @@ import {
   inkOnAccent,
   safeButtonAccent,
 } from "@/components/pages/checkin/checkinStyles";
+import LiveShiftMapPanel from "./LiveShiftMapPanel";
+import {
+  buildLiveShiftMapPoints,
+  countLiveBoardFilterBuckets,
+  filterLiveBoardShifts,
+  type LiveBoardFilterKey,
+} from "./liveBoardFilters";
 
 /**
  * Public, no-login client-live page. The signed token in the URL is the auth;
@@ -17,6 +24,8 @@ type Shift = {
   venue: string;
   startTime: string | null;
   endTime: string | null;
+  lat?: number | null;
+  lng?: number | null;
   assigned: BA[];
 };
 type Payload = {
@@ -92,6 +101,25 @@ export default function SparkClientLive() {
 
   const accent = safeButtonAccent(data?.brand.primaryColor || "#C4D82E");
   const accentInk = inkOnAccent(accent);
+  const [statusFilter, setStatusFilter] = useState<LiveBoardFilterKey>("all");
+  const [venueQuery, setVenueQuery] = useState("");
+  const allShifts = useMemo(() => data?.shifts ?? [], [data?.shifts]);
+  const filterCounts = useMemo(
+    () => countLiveBoardFilterBuckets(allShifts),
+    [allShifts],
+  );
+  const visibleShifts = useMemo(
+    () =>
+      filterLiveBoardShifts(allShifts, {
+        filter: statusFilter,
+        query: venueQuery,
+      }),
+    [allShifts, statusFilter, venueQuery],
+  );
+  const mapPoints = useMemo(
+    () => buildLiveShiftMapPoints(visibleShifts, { includeBaFixes: false }),
+    [visibleShifts],
+  );
   const today = useMemo(
     () =>
       data?.date
@@ -141,8 +169,87 @@ export default function SparkClientLive() {
             <p style={{ opacity: 0.7 }}>No shifts scheduled today.</p>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {data.shifts.map((s, i) => (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {data.shifts.length > 1 ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {(
+                    [
+                      { id: "all", label: `All (${filterCounts.all})` },
+                      { id: "clocked_in", label: `On the clock (${filterCounts.clocked_in})` },
+                      { id: "late", label: `Not arrived (${filterCounts.late})` },
+                      { id: "awaiting", label: `Starting (${filterCounts.awaiting})` },
+                      { id: "done", label: `Done (${filterCounts.done})` },
+                    ] as const
+                  ).map((pillItem) => {
+                    const active = statusFilter === pillItem.id;
+                    return (
+                      <button
+                        key={pillItem.id}
+                        type="button"
+                        onClick={() => setStatusFilter(pillItem.id)}
+                        style={{
+                          padding: "5px 11px",
+                          borderRadius: 999,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          border: active ? `1px solid ${accent}` : "1px solid rgba(0,0,0,0.12)",
+                          background: active ? accent : "#ffffff",
+                          color: active ? accentInk : "#14181a",
+                        }}
+                      >
+                        {pillItem.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="search"
+                  value={venueQuery}
+                  onChange={(e) => setVenueQuery(e.target.value)}
+                  placeholder="Filter venues…"
+                  aria-label="Filter venues"
+                  style={{
+                    padding: "6px 11px",
+                    borderRadius: 10,
+                    border: "1px solid rgba(0,0,0,0.14)",
+                    background: "#ffffff",
+                    fontSize: 13,
+                    color: "#14181a",
+                    minWidth: 170,
+                  }}
+                />
+              </div>
+            ) : null}
+
+            <LiveShiftMapPanel points={mapPoints} tone="light" />
+
+            {visibleShifts.length === 0 ? (
+              <div style={{ ...card, textAlign: "center" }}>
+                <p style={{ opacity: 0.7, margin: 0 }}>
+                  No shifts match that filter.{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter("all");
+                      setVenueQuery("");
+                    }}
+                    style={{
+                      background: "none",
+                      border: 0,
+                      textDecoration: "underline",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      color: "inherit",
+                    }}
+                  >
+                    Reset
+                  </button>
+                </p>
+              </div>
+            ) : (
+              visibleShifts.map((s, i) => (
               <div key={i} style={card}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
                   <strong style={{ fontSize: 15 }}>{s.venue}</strong>
@@ -178,7 +285,8 @@ export default function SparkClientLive() {
                   })}
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         )}
 

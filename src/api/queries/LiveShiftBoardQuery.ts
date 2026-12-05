@@ -21,6 +21,7 @@ export const LiveShiftBoardQuery = graphql`
       lat
       lng
       locationSource
+      checkinCode
       store
       requestUuid
       onClock
@@ -40,6 +41,7 @@ export const LiveShiftBoardQuery = graphql`
         pendingApproval
         registeredAt
         bookingSource
+        phone
       }
     }
   }

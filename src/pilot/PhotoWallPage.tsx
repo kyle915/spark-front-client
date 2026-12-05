@@ -14,6 +14,17 @@ import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { directThumbUrl, thumbSources } from "@/utils/thumb";
 import SparkThumb from "@/shared/SparkThumb";
 import { cleanEventName, formatEventDate, joinDistinct } from "@/utils/eventLabel";
+import {
+  buildRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+} from "@/recap/recapPhotosZip";
+import {
+  DATE_RANGES,
+  rangeDates,
+  type DateRangeKey,
+} from "@/components/pages/photos/photoGallery";
+import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 
 const PAGE_SIZE = 60;
 
@@ -51,6 +62,8 @@ const photoSubline = (p: PhotoRow): string => {
 };
 
 const PhotoWallBody: React.FC<{
+  startDate: string | null;
+  endDate: string | null;
   retailer: string;
   market: string;
   sku: string;
@@ -60,6 +73,8 @@ const PhotoWallBody: React.FC<{
   fetchKey: number;
   bump: () => void;
 }> = ({
+  startDate,
+  endDate,
   retailer,
   market,
   sku,
@@ -69,9 +84,11 @@ const PhotoWallBody: React.FC<{
   fetchKey,
   bump,
 }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const vars = {
-    startDate: null as string | null,
-    endDate: null as string | null,
+    startDate,
+    endDate,
     retailer: retailer || null,
     market: market || null,
     sku: sku || null,
@@ -84,7 +101,7 @@ const PhotoWallBody: React.FC<{
   const data = useLazyLoadQuery<PhotoWallQueryType>(
     PitchDeckQueriesPhotoWallQuery,
     vars,
-    { fetchPolicy: "network-only", fetchKey },
+    { fetchPolicy: "store-and-network", fetchKey },
   );
   const wall = data.photoWall;
   const [photos, setPhotos] = useState<PhotoRow[]>(() => [...wall.photos]);
@@ -96,6 +113,48 @@ const PhotoWallBody: React.FC<{
   );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [zipProgress, setZipProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+
+  const downloadWallZip = async () => {
+    if (photos.length === 0 || zipProgress) return;
+    setZipProgress({ done: 0, total: photos.length });
+    try {
+      const zipName = buildRecapPhotosZipFilename({
+        brand: tenantSlug,
+        store: pinnedOnly ? "pinned_deck_photos" : market || retailer || "photo_wall",
+        date: endDate ?? new Date().toISOString().slice(0, 10),
+        fallback: "photo_wall",
+      });
+      const added = await downloadRecapPhotosZip(
+        photos.map((p) => ({
+          url: p.url,
+          prefix: [p.eventDate?.slice(0, 10), photoTitle(p), p.category]
+            .filter(Boolean)
+            .join("_"),
+        })),
+        zipName,
+        {
+          onProgress: (done, totalCount) =>
+            setZipProgress({ done, total: totalCount }),
+        },
+      );
+      if (added === 0) {
+        showAlert("None of the visible photos could be downloaded.", "warning");
+      } else {
+        showAlert(
+          `Downloaded ${added} photo${added === 1 ? "" : "s"} (.zip).`,
+          "success",
+        );
+      }
+    } catch (e) {
+      showAlert(`Photo zip failed: ${(e as Error).message}`, "error");
+    } finally {
+      setZipProgress(null);
+    }
+  };
 
   useEffect(() => {
     setPhotos([...wall.photos]);
@@ -180,13 +239,28 @@ const PhotoWallBody: React.FC<{
           </>
         }
         action={
-          <Link
-            to={buildDeckHref}
-            className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 no-underline"
-            style={PRIMARY_BTN_STYLE}
-          >
-            Build Buyer Deck ({pinnedCount} {pinnedCount === 1 ? "pin" : "pins"}) →
-          </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+            {photos.length > 0 ? (
+              <button
+                type="button"
+                disabled={Boolean(zipProgress)}
+                onClick={() => void downloadWallZip()}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
+                style={PINNED_BTN_STYLE}
+              >
+                {zipProgress
+                  ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                  : `↓ Photos .zip (${photos.length})`}
+              </button>
+            ) : null}
+            <Link
+              to={buildDeckHref}
+              className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 no-underline"
+              style={PRIMARY_BTN_STYLE}
+            >
+              Build Buyer Deck ({pinnedCount} {pinnedCount === 1 ? "pin" : "pins"}) →
+            </Link>
+          </div>
         }
       />
 
@@ -301,17 +375,43 @@ const PhotoWallBody: React.FC<{
 
 export const PhotoWallPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [retailer, setRetailer] = useState(
+  const [range, setRange] = useState<DateRangeKey>("all");
+  const [retailerInput, setRetailerInput] = useState(
     () => searchParams.get("retailer") ?? "",
   );
-  const [market, setMarket] = useState(() => searchParams.get("market") ?? "");
-  const [sku, setSku] = useState("");
-  const [category, setCategory] = useState("");
-  const [search, setSearch] = useState("");
+  const [marketInput, setMarketInput] = useState(
+    () => searchParams.get("market") ?? "",
+  );
+  const [skuInput, setSkuInput] = useState("");
+  const [categoryInput, setCategoryInput] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+
+  const [debounced, setDebounced] = useState(() => ({
+    retailer: searchParams.get("retailer") ?? "",
+    market: searchParams.get("market") ?? "",
+    sku: "",
+    category: "",
+    search: "",
+  }));
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setDebounced({
+        retailer: retailerInput.trim(),
+        market: marketInput.trim(),
+        sku: skuInput.trim(),
+        category: categoryInput.trim(),
+        search: searchInput.trim(),
+      });
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [retailerInput, marketInput, skuInput, categoryInput, searchInput]);
+
   const [pinnedOnly, setPinnedOnly] = useState(
     () => searchParams.get("pinned") === "1",
   );
   const [fetchKey, setFetchKey] = useState(0);
+  const dates = useMemo(() => rangeDates(range), [range]);
 
   useEffect(() => {
     const nextPinned = searchParams.get("pinned") === "1";
@@ -326,55 +426,53 @@ export const PhotoWallPage: React.FC = () => {
   return (
     <div className="space-y-5 max-w-7xl spark-scale">
       <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
-      <div className="spark-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+      <div className="spark-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <select
+          aria-label="Date range"
+          value={range}
+          onChange={(e) => setRange(e.target.value as DateRangeKey)}
+          className="px-3 py-2 rounded-xl"
+          style={FIELD_STYLE}
+        >
+          {DATE_RANGES.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.label}
+            </option>
+          ))}
+        </select>
         <input
-          value={retailer}
-          onChange={(e) => {
-            setRetailer(e.target.value);
-            setFetchKey((k) => k + 1);
-          }}
+          value={retailerInput}
+          onChange={(e) => setRetailerInput(e.target.value)}
           placeholder="Retailer / store…"
           className="px-3 py-2 rounded-xl"
           style={FIELD_STYLE}
         />
         <input
-          value={market}
-          onChange={(e) => {
-            setMarket(e.target.value);
-            setFetchKey((k) => k + 1);
-          }}
+          value={marketInput}
+          onChange={(e) => setMarketInput(e.target.value)}
           placeholder="Market / state…"
           className="px-3 py-2 rounded-xl"
           style={FIELD_STYLE}
         />
         <input
-          value={sku}
-          onChange={(e) => {
-            setSku(e.target.value);
-            setFetchKey((k) => k + 1);
-          }}
+          value={skuInput}
+          onChange={(e) => setSkuInput(e.target.value)}
           placeholder="SKU / product…"
           className="px-3 py-2 rounded-xl"
           style={FIELD_STYLE}
         />
         <input
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value);
-            setFetchKey((k) => k + 1);
-          }}
+          value={categoryInput}
+          onChange={(e) => setCategoryInput(e.target.value)}
           placeholder="Photo category…"
           className="px-3 py-2 rounded-xl"
           style={FIELD_STYLE}
         />
         <input
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setFetchKey((k) => k + 1);
-          }}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search captions / stores…"
-          className="px-3 py-2 rounded-xl"
+          className="px-3 py-2 rounded-xl lg:col-span-2"
           style={FIELD_STYLE}
         />
         <label className="flex items-center gap-2 px-1 text-xs" style={META}>
@@ -388,7 +486,6 @@ export const PhotoWallPage: React.FC = () => {
               if (on) next.set("pinned", "1");
               else next.delete("pinned");
               setSearchParams(next, { replace: true });
-              setFetchKey((k) => k + 1);
             }}
           />
           Pinned only
@@ -403,11 +500,13 @@ export const PhotoWallPage: React.FC = () => {
         }
       >
         <PhotoWallBody
-          retailer={retailer}
-          market={market}
-          sku={sku}
-          category={category}
-          search={search}
+          startDate={dates.startDate}
+          endDate={dates.endDate}
+          retailer={debounced.retailer}
+          market={debounced.market}
+          sku={debounced.sku}
+          category={debounced.category}
+          search={debounced.search}
           pinnedOnly={pinnedOnly}
           fetchKey={fetchKey}
           bump={() => setFetchKey((k) => k + 1)}

@@ -83,6 +83,11 @@ import { ApproveCustomRecapMutation } from "@/api/mutations/ApproveCustomRecapMu
 import type { ApproveCustomRecapMutation as ApproveCustomRecapMutationType } from "@api/mutations/__generated__/ApproveCustomRecapMutation.graphql";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import { approvalNumberParts, type ApprovalNumbers } from "./approvalNumbers";
+import {
+  resolveApprovalListKey,
+  runBoundedConcurrentApprovals,
+  selectWithPhotosKeys,
+} from "./clientApprovalTriage";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
 import { useAllConnectionPages } from "@/hooks/useAllConnectionPages";
 
@@ -170,9 +175,10 @@ const ApprovalRow: React.FC<{
   row: PendingRecap;
   onApproved: (key: string) => void;
   selected: boolean;
+  focused?: boolean;
   onToggleSelected: (key: string) => void;
   onQuickPeek: () => void;
-}> = ({ row, onApproved, selected, onToggleSelected, onQuickPeek }) => {
+}> = ({ row, onApproved, selected, focused = false, onToggleSelected, onQuickPeek }) => {
   const reviewTo =
     row.kind === "custom"
       ? `/recap/view-custom/${row.uuid}`
@@ -224,10 +230,15 @@ const ApprovalRow: React.FC<{
 
   return (
     <li
-      className="spark-card p-4 flex items-center justify-between gap-4 flex-wrap"
+      className="spark-card p-4 flex items-center justify-between gap-4 flex-wrap transition"
       style={{
         background: "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
         borderRadius: 14,
+        ...(focused
+          ? {
+              boxShadow: "0 0 0 1.5px var(--spark-lime)",
+            }
+          : {}),
       }}
     >
       <input
@@ -732,50 +743,110 @@ const ClientApprovalsMerged: React.FC<{
     () => filteredRows.filter((r) => selected.has(`${r.kind}:${r.id}`)),
     [filteredRows, selected],
   );
+  const filteredWithPhotosKeys = useMemo(
+    () => selectWithPhotosKeys(filteredRows),
+    [filteredRows],
+  );
   const allSelected =
     filteredRows.length > 0 && selectedRows.length === filteredRows.length;
+  const allWithPhotosSelected =
+    filteredWithPhotosKeys.size > 0 &&
+    [...filteredWithPhotosKeys].every((k) => selected.has(k));
 
-  const signOffOne = (row: PendingRecap) =>
-    new Promise<boolean>((resolve) => {
-      if (row.kind === "custom") {
-        commitMutation<ApproveCustomRecapMutationType>(environment, {
-          mutation: ApproveCustomRecapMutation,
-          variables: { input: { id: row.id, approved: true } },
-          onCompleted: (res) => resolve(Boolean(res.approveCustomRecap?.success)),
-          onError: () => resolve(false),
-        });
+  const [focusedIdx, setFocusedIdx] = useState(0);
+  useEffect(() => {
+    setFocusedIdx((cur) =>
+      filteredRows.length === 0 ? 0 : Math.min(cur, filteredRows.length - 1),
+    );
+  }, [filteredRows.length]);
+
+  const signOffOne = useCallback(
+    (row: PendingRecap) =>
+      new Promise<boolean>((resolve) => {
+        if (row.kind === "custom") {
+          commitMutation<ApproveCustomRecapMutationType>(environment, {
+            mutation: ApproveCustomRecapMutation,
+            variables: { input: { id: row.id, approved: true } },
+            onCompleted: (res) => resolve(Boolean(res.approveCustomRecap?.success)),
+            onError: () => resolve(false),
+          });
+        } else {
+          commitMutation<ApproveRecapMutationType>(environment, {
+            mutation: ApproveRecapMutation,
+            variables: { input: { id: row.id, approved: true } },
+            onCompleted: (res) => resolve(Boolean(res.approveRecap?.success)),
+            onError: () => resolve(false),
+          });
+        }
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    const isTypingTarget = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName.toLowerCase();
+      return (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        el.isContentEditable
+      );
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = resolveApprovalListKey({
+        key: e.key,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        altKey: e.altKey,
+        isTypingTarget: isTypingTarget(e.target),
+        hasRows: filteredRows.length > 0,
+        overlayOpen: peekIndex != null || bulkConfirming,
+      });
+      if (!action) return;
+      e.preventDefault();
+      if (action === "next") {
+        setFocusedIdx((cur) => stepQuickPeekIndex(cur, filteredRows.length, 1));
+      } else if (action === "prev") {
+        setFocusedIdx((cur) => stepQuickPeekIndex(cur, filteredRows.length, -1));
       } else {
-        commitMutation<ApproveRecapMutationType>(environment, {
-          mutation: ApproveRecapMutation,
-          variables: { input: { id: row.id, approved: true } },
-          onCompleted: (res) => resolve(Boolean(res.approveRecap?.success)),
-          onError: () => resolve(false),
-        });
+        const active = filteredRows[Math.min(focusedIdx, filteredRows.length - 1)];
+        if (!active) return;
+        if (action === "toggle_select") {
+          toggleSelected(`${active.kind}:${active.id}`);
+        } else if (action === "open_peek" || action === "approve") {
+          setPeekIndex(Math.min(focusedIdx, filteredRows.length - 1));
+        }
       }
-    });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [bulkConfirming, filteredRows, focusedIdx, peekIndex, toggleSelected]);
 
   const runBulk = async () => {
     setBulkBusy(true);
     setBulkConfirming(false);
-    let failed = 0;
-    for (const row of selectedRows) {
-      const key = `${row.kind}:${row.id}`;
-      const ok = await signOffOne(row);
-      if (ok) {
-        onApproved(key);
-        setSelected((prev) => {
-          const next = new Set(prev);
-          next.delete(key);
-          return next;
-        });
-      } else {
-        failed += 1;
-      }
-    }
+    const { succeeded, failed } = await runBoundedConcurrentApprovals(
+      selectedRows,
+      async (row) => {
+        const key = `${row.kind}:${row.id}`;
+        const ok = await signOffOne(row);
+        if (ok) {
+          onApproved(key);
+          setSelected((prev) => {
+            const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+        }
+        return ok;
+      },
+      4,
+    );
     setBulkBusy(false);
     setBulkNote(
-      failed > 0
-        ? `${failed} recap${failed === 1 ? "" : "s"} couldn't be signed off and ${failed === 1 ? "is" : "are"} still selected. Please try again.`
+      failed.length > 0
+        ? `${failed.length} recap${failed.length === 1 ? "" : "s"} couldn't be signed off and ${failed.length === 1 ? "is" : "are"} still selected (${succeeded.length} approved).`
         : null,
     );
   };
@@ -864,6 +935,36 @@ const ClientApprovalsMerged: React.FC<{
           />
           Select all ({filteredRows.length})
         </label>
+        {filteredWithPhotosKeys.size > 0 &&
+        filteredWithPhotosKeys.size < filteredRows.length ? (
+          <button
+            type="button"
+            onClick={() => {
+              setBulkNote(null);
+              setSelected(
+                allWithPhotosSelected ? new Set() : new Set(filteredWithPhotosKeys),
+              );
+            }}
+            className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+            style={{
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+              background: allWithPhotosSelected
+                ? "var(--spark-surface-2)"
+                : "transparent",
+            }}
+          >
+            {allWithPhotosSelected
+              ? `Deselect with photos (${filteredWithPhotosKeys.size})`
+              : `Select all with photos (${filteredWithPhotosKeys.size})`}
+          </button>
+        ) : null}
+        <span
+          className="hidden sm:inline-flex mono text-[10px] ml-auto"
+          style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
+        >
+          J/K STEP · X SELECT · ENTER PEEK · A APPROVE
+        </span>
         {selectedRows.length > 0 &&
           (bulkConfirming ? (
             <>
@@ -937,8 +1038,12 @@ const ClientApprovalsMerged: React.FC<{
               row={r}
               onApproved={onApproved}
               selected={selected.has(`${r.kind}:${r.id}`)}
+              focused={idx === focusedIdx}
               onToggleSelected={toggleSelected}
-              onQuickPeek={() => setPeekIndex(idx)}
+              onQuickPeek={() => {
+                setFocusedIdx(idx);
+                setPeekIndex(idx);
+              }}
             />
           ))}
         </ul>
@@ -949,40 +1054,49 @@ const ClientApprovalsMerged: React.FC<{
             ? Math.min(peekIndex, filteredRows.length - 1)
             : null;
         const activeRow = clampedIdx != null ? filteredRows[clampedIdx] : null;
-        const peekRecap: RecapQuickPeekItem | null = activeRow
-          ? {
-              kind: activeRow.kind,
-              id: activeRow.id,
-              uuid: activeRow.uuid,
-              name: activeRow.name,
-              date: activeRow.date,
-              retailerName: activeRow.venue || activeRow.where || activeRow.name,
-              stateCode: null,
-              approved: false,
-              approvalMeta: null,
-              heroImage: activeRow.heroImage,
-              fileCount: activeRow.fileCount,
-              engagements: activeRow.numbers.engaged ?? null,
-              consumersSampled: activeRow.numbers.sampled ?? null,
-              productsSold: activeRow.numbers.sold ?? null,
-              isDryDemo: false,
-              peopleEngaged: activeRow.numbers.engaged ?? null,
-              cansSold: null,
-              packsSold: null,
-              accountSpendAmount: null,
-              baName: "",
-              isExternalBa: false,
-              isThirdParty: false,
-              excludeFromAggregates: false,
-              sourceLabel: activeRow.typeLabel || "Recap",
-              recapType: "retail",
-              requestUuid: null,
-              requestShortId: null,
-              shareToken: null,
-              sharedAt: null,
-              archivedAt: null,
-            }
-          : null;
+        const toPeekItem = (rowItem: PendingRecap | null | undefined): RecapQuickPeekItem | null =>
+          rowItem
+            ? {
+                kind: rowItem.kind,
+                id: rowItem.id,
+                uuid: rowItem.uuid,
+                name: rowItem.name,
+                date: rowItem.date,
+                retailerName: rowItem.venue || rowItem.where || rowItem.name,
+                stateCode: null,
+                approved: false,
+                approvalMeta: null,
+                heroImage: rowItem.heroImage,
+                fileCount: rowItem.fileCount,
+                engagements: rowItem.numbers.engaged ?? null,
+                consumersSampled: rowItem.numbers.sampled ?? null,
+                productsSold: rowItem.numbers.sold ?? null,
+                isDryDemo: false,
+                peopleEngaged: rowItem.numbers.engaged ?? null,
+                cansSold: null,
+                packsSold: null,
+                accountSpendAmount: null,
+                baName: "",
+                isExternalBa: false,
+                isThirdParty: false,
+                excludeFromAggregates: false,
+                sourceLabel: rowItem.typeLabel || "Recap",
+                recapType: "retail",
+                requestUuid: null,
+                requestShortId: null,
+                shareToken: null,
+                sharedAt: null,
+                archivedAt: null,
+              }
+            : null;
+
+        const peekRecap = toPeekItem(activeRow);
+        const nextPeekRecap =
+          clampedIdx != null && filteredRows.length > 1
+            ? toPeekItem(
+                filteredRows[stepQuickPeekIndex(clampedIdx, filteredRows.length, 1)],
+              )
+            : null;
 
         const approveFromPeek = (item: RecapQuickPeekItem) => {
           if (peekApproving) return;
@@ -1015,6 +1129,7 @@ const ClientApprovalsMerged: React.FC<{
         return (
           <RecapQuickPeekSheet
             recap={peekRecap}
+            nextRecap={nextPeekRecap}
             open={peekRecap !== null}
             onOpenChange={(next) => {
               if (!next && !peekApproving) setPeekIndex(null);
@@ -1109,12 +1224,15 @@ const ageLabel = (h: number | null): string | null => {
 
 const RequestApprovalRow: React.FC<{
   row: PendingRequest;
+  selected: boolean;
+  focused?: boolean;
+  onToggleSelected: (id: string) => void;
   onDecided: (
     row: PendingRequest,
     decision: RequestDecision,
     declineReason?: string | null,
   ) => void;
-}> = ({ row, onDecided }) => {
+}> = ({ row, selected, focused = false, onToggleSelected, onDecided }) => {
   const [commitApprove, approving] =
     useMutation<ApproveRequestMutationType>(ApproveRequestMutation);
   const [commitDecline, declining] =
@@ -1169,13 +1287,26 @@ const RequestApprovalRow: React.FC<{
 
   return (
     <li
-      className="spark-card p-4"
+      className="spark-card p-4 transition"
       style={{
         background: "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
         borderRadius: 14,
+        ...(focused
+          ? {
+              boxShadow: "0 0 0 1.5px var(--spark-lime)",
+            }
+          : {}),
       }}
     >
       <div className="flex items-start justify-between gap-4 flex-wrap">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => onToggleSelected(row.id)}
+          aria-label={`Select ${row.reqLabel} (${row.venue}) for approval`}
+          className="w-4 h-4 shrink-0 mt-1"
+          style={{ accentColor: "var(--spark-lime)" }}
+        />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span
@@ -1485,6 +1616,152 @@ const ClientRequestApprovalsInner: React.FC<{
     [rows, decidedIds],
   );
 
+  const [reqSearch, setReqSearch] = useState("");
+  const filteredRequests = useMemo(() => {
+    const q = reqSearch.trim().toLowerCase();
+    if (!q) return visible;
+    return visible.filter(
+      (r) =>
+        r.reqLabel.toLowerCase().includes(q) ||
+        r.venue.toLowerCase().includes(q) ||
+        r.where.toLowerCase().includes(q) ||
+        r.requester.toLowerCase().includes(q) ||
+        r.typeLabel.toLowerCase().includes(q),
+    );
+  }, [visible, reqSearch]);
+
+  const [selectedReqIds, setSelectedReqIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [reqBulkConfirming, setReqBulkConfirming] = useState(false);
+  const [reqBulkBusy, setReqBulkBusy] = useState(false);
+  const [reqBulkNote, setReqBulkNote] = useState<string | null>(null);
+  const [focusedReqIdx, setFocusedReqIdx] = useState(0);
+
+  useEscapeClose(reqBulkConfirming, () => setReqBulkConfirming(false), {
+    priority: LAYER_PRIORITY.MENU,
+    saving: reqBulkBusy,
+  });
+
+  useEffect(() => {
+    setFocusedReqIdx((cur) =>
+      filteredRequests.length === 0
+        ? 0
+        : Math.min(cur, filteredRequests.length - 1),
+    );
+  }, [filteredRequests.length]);
+
+  const toggleSelectedReq = useCallback((id: string) => {
+    setReqBulkNote(null);
+    setSelectedReqIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const selectedRequestRows = useMemo(
+    () => filteredRequests.filter((r) => selectedReqIds.has(r.id)),
+    [filteredRequests, selectedReqIds],
+  );
+  const allRequestsSelected =
+    filteredRequests.length > 0 &&
+    selectedRequestRows.length === filteredRequests.length;
+
+  const approveOneRequest = useCallback(
+    (row: PendingRequest) =>
+      new Promise<boolean>((resolve) => {
+        commitMutation<ApproveRequestMutationType>(environment, {
+          mutation: ApproveRequestMutation,
+          variables: { input: { id: row.id } },
+          onCompleted: (res) => resolve(Boolean(res.approveRequest?.success)),
+          onError: () => resolve(false),
+        });
+      }),
+    [],
+  );
+
+  const runRequestBulk = async () => {
+    setReqBulkBusy(true);
+    setReqBulkConfirming(false);
+    const { succeeded, failed } = await runBoundedConcurrentApprovals(
+      selectedRequestRows,
+      async (row) => {
+        const ok = await approveOneRequest(row);
+        if (ok) {
+          handleDecided(row, "approved");
+          setSelectedReqIds((prev) => {
+            const next = new Set(prev);
+            next.delete(row.id);
+            return next;
+          });
+        }
+        return ok;
+      },
+      4,
+    );
+    setReqBulkBusy(false);
+    setReqBulkNote(
+      failed.length > 0
+        ? `${failed.length} request${failed.length === 1 ? "" : "s"} couldn't be approved and ${failed.length === 1 ? "is" : "are"} still selected (${succeeded.length} approved).`
+        : null,
+    );
+  };
+
+  useEffect(() => {
+    const isTypingTarget = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName.toLowerCase();
+      return (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        el.isContentEditable
+      );
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = resolveApprovalListKey({
+        key: e.key,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        altKey: e.altKey,
+        isTypingTarget: isTypingTarget(e.target),
+        hasRows: filteredRequests.length > 0,
+        overlayOpen: reqBulkConfirming || reqBulkBusy,
+      });
+      if (!action) return;
+      e.preventDefault();
+      if (action === "next") {
+        setFocusedReqIdx((cur) =>
+          stepQuickPeekIndex(cur, filteredRequests.length, 1),
+        );
+      } else if (action === "prev") {
+        setFocusedReqIdx((cur) =>
+          stepQuickPeekIndex(cur, filteredRequests.length, -1),
+        );
+      } else {
+        const active =
+          filteredRequests[Math.min(focusedReqIdx, filteredRequests.length - 1)];
+        if (!active) return;
+        if (action === "toggle_select") {
+          toggleSelectedReq(active.id);
+        } else if (action === "approve") {
+          setSelectedReqIds(new Set([active.id]));
+          setReqBulkConfirming(true);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    filteredRequests,
+    focusedReqIdx,
+    reqBulkBusy,
+    reqBulkConfirming,
+    toggleSelectedReq,
+  ]);
+
   if (visible.length === 0) {
     return (
       <SparkEmptyState
@@ -1515,11 +1792,123 @@ const ClientRequestApprovalsInner: React.FC<{
   }
 
   return (
-    <ul className="space-y-2">
-      {visible.map((r) => (
-        <RequestApprovalRow key={r.id} row={r} onDecided={handleDecided} />
-      ))}
-    </ul>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap text-sm">
+        <div className="flex items-center gap-3 flex-wrap">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allRequestsSelected}
+              onChange={() => {
+                setReqBulkNote(null);
+                setSelectedReqIds(
+                  allRequestsSelected
+                    ? new Set()
+                    : new Set(filteredRequests.map((r) => r.id)),
+                );
+              }}
+              className="w-4 h-4"
+              style={{ accentColor: "var(--spark-lime)" }}
+            />
+            Select all ({filteredRequests.length})
+          </label>
+          {selectedRequestRows.length > 0 &&
+            (reqBulkConfirming ? (
+              <>
+                <span>
+                  Approve {selectedRequestRows.length} request
+                  {selectedRequestRows.length === 1 ? "" : "s"}? Each moves into
+                  scheduling immediately.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void runRequestBulk()}
+                  className="px-3 py-1.5 rounded-xl text-sm font-semibold"
+                  style={{
+                    background: "var(--spark-lime)",
+                    color: "var(--spark-on-accent)",
+                  }}
+                >
+                  Yes, approve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReqBulkConfirming(false)}
+                  className="underline"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setReqBulkConfirming(true)}
+                disabled={reqBulkBusy}
+                className="px-3 py-1.5 rounded-xl text-sm font-semibold disabled:opacity-50"
+                style={{
+                  color: "var(--spark-text)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                {reqBulkBusy
+                  ? "Approving…"
+                  : `Approve selected (${selectedRequestRows.length})`}
+              </button>
+            ))}
+          {reqBulkNote ? (
+            <span role="alert" style={{ color: "var(--spark-orange)" }}>
+              {reqBulkNote}
+            </span>
+          ) : null}
+        </div>
+        {visible.length > 1 ? (
+          <input
+            type="search"
+            value={reqSearch}
+            onChange={(e) => setReqSearch(e.target.value)}
+            placeholder="Filter by store, market, REQ-#, or requester…"
+            aria-label="Filter pending requests"
+            className="rounded-xl px-3 py-1.5 text-sm"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              minWidth: 230,
+            }}
+          />
+        ) : null}
+      </div>
+      {filteredRequests.length === 0 ? (
+        <div
+          className="spark-card p-6 text-center text-sm"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          No pending requests match &ldquo;{reqSearch}&rdquo;.{" "}
+          <button
+            type="button"
+            onClick={() => setReqSearch("")}
+            className="underline font-semibold"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Clear filter
+          </button>
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {filteredRequests.map((r, idx) => (
+            <RequestApprovalRow
+              key={r.id}
+              row={r}
+              selected={selectedReqIds.has(r.id)}
+              focused={idx === focusedReqIdx}
+              onToggleSelected={toggleSelectedReq}
+              onDecided={handleDecided}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
   );
 };
 
