@@ -1,6 +1,7 @@
 import { timedFetch } from "./timedFetch";
 import { reportFieldIssue } from "./fieldIssues";
 import CheckinStepBar from "./CheckinStepBar";
+import LocationPermissionModal from "@/shared/LocationPermissionModal";
 import { checkinSteps } from "./checkinSteps";
 import { SwipeToConfirm } from "@/motion/ConfirmGestures";
 import { CodeShakeBox } from "@/motion/CopyMorphButton";
@@ -1603,6 +1604,10 @@ function CheckedInFlow({
       navigator.geolocation.getCurrentPosition(
         (pos) => void withCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
         (geoErr) => {
+          if (geoErr?.code === 1) {
+            setGpsDenied(true);
+            setShowLocationGuide(true);
+          }
           reportFieldIssue({
             origin: apiOrigin(),
             code,
@@ -1626,6 +1631,8 @@ function CheckedInFlow({
   // drive while looking precise. The app is the only true tracker.
   const mileage = ctx.session?.mileage;
   const [driveBusy, setDriveBusy] = useState(false);
+  const [gpsDenied, setGpsDenied] = useState(false);
+  const [showLocationGuide, setShowLocationGuide] = useState(false);
 
   // ── Sampling stops ────────────────────────────────────────────────────
   // A roaming crew's event is the MARKET, so the individual spots need their
@@ -1666,7 +1673,11 @@ function CheckedInFlow({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
         }),
-      () => {
+      (geoErr) => {
+        if (geoErr?.code === 1) {
+          setGpsDenied(true);
+          setShowLocationGuide(true);
+        }
         // A Start with no fix is useless — refuse it rather than open a leg
         // that can never produce a distance. A Stop still goes through so the
         // BA is never stuck with a running timer.
@@ -2518,6 +2529,43 @@ function CheckedInFlow({
         <div ref={shiftActionsRef} style={{ display: "flex", gap: 10, marginTop: 14 }}>
           {renderShiftActions(false)}
         </div>
+        {gpsDenied ? (
+          <div
+            role="status"
+            style={{
+              marginTop: 12,
+              padding: "10px 12px",
+              borderRadius: 12,
+              background: "rgba(239, 90, 42, 0.08)",
+              border: "1px solid rgba(239, 90, 42, 0.3)",
+              color: "#9a3412",
+              fontSize: 13,
+              lineHeight: 1.45,
+            }}
+          >
+            <div>
+              Location was blocked, so your punch saved without GPS. Allow
+              location for this site so your shift verifies cleanly.
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLocationGuide(true)}
+              style={{
+                marginTop: 8,
+                background: "#ffffff",
+                border: "1px solid rgba(154, 52, 18, 0.38)",
+                color: "#9a3412",
+                borderRadius: 8,
+                padding: "6px 12px",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              How to allow location →
+            </button>
+          </div>
+        ) : null}
         {lostPunch ? (
           <div
             role="alert"
@@ -2899,6 +2947,23 @@ function CheckedInFlow({
           </div>
         </div>
       ) : null}
+      <LocationPermissionModal
+        open={showLocationGuide}
+        onClose={() => setShowLocationGuide(false)}
+        accentColor={accent}
+        contextNote="Your punch still saves without GPS — follow the steps below to turn location back on for this site."
+        onGranted={({ lat, lng }) => {
+          setGpsDenied(false);
+          setMsg((prev) =>
+            prev === "Turn on location to log your drive." ? null : prev,
+          );
+          if (clockState === "clocked_in") {
+            void post("ping", { latitude: lat, longitude: lng }).catch(
+              () => {},
+            );
+          }
+        }}
+      />
     </div>
   );
 }

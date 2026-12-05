@@ -122,6 +122,7 @@ import {
   storeNameRequired,
 } from "./programPickerGate";
 import { CodeShakeBox } from "@/motion/CopyMorphButton";
+import LocationPermissionModal from "@/shared/LocationPermissionModal";
 
 
 function CheckinStoreSuggestions({
@@ -503,6 +504,8 @@ export default function IdentifyStep({
   };
   const addressHits = matchingStores(recentLocations, address);
   const nameHits = matchingStores(recentLocations, storeName);
+  const [locationDenied, setLocationDenied] = useState(false);
+  const [showLocationGuide, setShowLocationGuide] = useState(false);
 
   // "Use my current location" — the phone knows where it is, so the BA
   // shouldn't have to type a street address one-handed in a parking lot.
@@ -516,8 +519,9 @@ export default function IdentifyStep({
   // That snap (or the reverse-geocoded address) is the trusted nearest match:
   // we remember GPS + that key so a later wrong-store tap can confirm, without
   // nagging when they leave the GPS pick alone.
-  const useMyLocation = () => {
+  const locateCurrentStore = () => {
     setErr(null);
+    setLocationDenied(false);
     if (!navigator.geolocation) {
       setErr("This phone won't share its location. Type the address instead.");
       return;
@@ -565,10 +569,14 @@ export default function IdentifyStep({
           setLocating(false);
         }
       },
-      () => {
+      (geoErr) => {
         setLocating(false);
         setGpsFix(null);
         setGpsTrustedKey(null);
+        if (geoErr?.code === 1) {
+          setLocationDenied(true);
+          setShowLocationGuide(true);
+        }
         setErr("Location is off for this site. Type the address instead.");
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
@@ -1228,7 +1236,7 @@ export default function IdentifyStep({
               one-handed in a parking lot is the worst part of this form. */}
           <button
             type="button"
-            onClick={useMyLocation}
+            onClick={locateCurrentStore}
             disabled={locating}
             style={{
               background: "transparent",
@@ -1416,7 +1424,28 @@ export default function IdentifyStep({
 
       {err ? (
         <CodeShakeBox trigger={err}>
-          <p style={errText}>{err}</p>
+          <div>
+            <p style={errText}>{err}</p>
+            {locationDenied ? (
+              <button
+                type="button"
+                onClick={() => setShowLocationGuide(true)}
+                style={{
+                  marginTop: 6,
+                  background: "#ffffff",
+                  border: "1px solid rgba(154, 52, 18, 0.38)",
+                  color: "#9a3412",
+                  borderRadius: 8,
+                  padding: "6px 12px",
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                How to allow location →
+              </button>
+            ) : null}
+          </div>
         </CodeShakeBox>
       ) : null}
       {identityAsk ? (
@@ -1538,6 +1567,17 @@ export default function IdentifyStep({
           {FORGOT_PAST_RECAP_CTA}
         </button>
       ) : null}
+      <LocationPermissionModal
+        open={showLocationGuide}
+        onClose={() => setShowLocationGuide(false)}
+        accentColor={accent}
+        contextNote="Allow location in 3 quick steps to fill in your store automatically, or close this to type the address."
+        onGranted={() => {
+          setLocationDenied(false);
+          setShowLocationGuide(false);
+          locateCurrentStore();
+        }}
+      />
     </div>
   );
 }

@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05gpo",
+    date: "December 5, 2026",
+    title: "Interactive BA Location Permission Walkthrough & Live GPS Verification on Clock & Check-In",
+    staffOnly: true,
+    items: [
+      "When a Brand Ambassador's browser blocks location on Standing Timeclock (/clock/:token) or Shift Check-In (/checkin/:code), Spark still saves their punch immediately and opens a step-by-step Location Permission Guide tailored automatically to Android Chrome, iPhone Safari, iPhone Chrome, or in-app webviews.",
+      "Includes a visual address-bar tap diagram, phone OS Settings fallback instructions if Location Services is disabled system-wide, an inline How to allow location button on blocked notices, and a live Test location now button that verifies GPS on the spot and immediately pings active shifts or fills the store address.",
+    ],
+  },
+  {
     id: "2026-12-05ds",
     date: "December 5, 2026",
     title: "Co-Branded Public Reports & Live Views, Above-the-Fold Home Triage & Editorial Photo Bento",

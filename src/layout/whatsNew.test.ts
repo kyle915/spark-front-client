@@ -403,16 +403,19 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === id)?.staffOnly).toBeFalsy();
     }
 
-    for (const staffId of ["2026-12-05dso", "2026-12-05lvo", "2026-12-04cbo", "2026-12-04exo", "2026-12-04pdfo", "2026-12-04p2o", "2026-12-04po", "2026-12-04op"] as const) {
+    for (const staffId of ["2026-12-05gpo", "2026-12-05dso", "2026-12-05lvo", "2026-12-04cbo", "2026-12-04exo", "2026-12-04pdfo", "2026-12-04p2o", "2026-12-04po", "2026-12-04op"] as const) {
       expect(clientIds.has(staffId)).toBe(false);
       expect(staffIds.has(staffId)).toBe(true);
       expect(WHATS_NEW.find((e) => e.id === staffId)?.staffOnly).toBe(true);
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-05ds");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-05ds");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-05gpo");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
+    expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-05gpo")).toBeLessThan(
+      WHATS_NEW.findIndex((e) => e.id === "2026-12-05ds"),
+    );
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-05ds")).toBeLessThan(
       WHATS_NEW.findIndex((e) => e.id === "2026-12-05dso"),
     );

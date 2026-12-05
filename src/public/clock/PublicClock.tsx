@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useParams } from "react-router";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
+import LocationPermissionModal from "@/shared/LocationPermissionModal";
 import { inkOnAccent, safeButtonAccent } from "@/components/pages/checkin/checkinStyles";
 import {
   CLOCK_FETCH_TIMEOUT_MS,
@@ -195,9 +196,39 @@ export default function PublicClock() {
     readPublicClockLostPunch(token),
   );
   const [flushingNow, setFlushingNow] = useState(false);
+  const [showLocationGuide, setShowLocationGuide] = useState(false);
+  const [precheckBlocked, setPrecheckBlocked] = useState(false);
   // Bumped whenever a punch or queue flush updates session state so a slower
   // initial GET never clobbers a newly minted sessionToken or active view.
   const sessionEpochRef = useRef(0);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.permissions?.query) {
+      return;
+    }
+    let cancelled = false;
+    let permStatus: PermissionStatus | null = null;
+    const syncState = () => {
+      if (!cancelled && permStatus) {
+        setPrecheckBlocked(permStatus.state === "denied");
+      }
+    };
+    navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((res) => {
+        if (cancelled) return;
+        permStatus = res;
+        syncState();
+        res.onchange = syncState;
+      })
+      .catch(() => {
+        /* Permissions API unsupported on some browsers */
+      });
+    return () => {
+      cancelled = true;
+      if (permStatus) permStatus.onchange = null;
+    };
+  }, []);
 
   useEffect(() => {
     setQueuedIn(readPendingPublicClockIn(token));
@@ -447,6 +478,9 @@ export default function PublicClock() {
       const tz = deviceTimezone();
       setBusy("Getting your location…");
       const reading = await captureGps();
+      if (reading.gpsStatus === "denied") {
+        setShowLocationGuide(true);
+      }
       setBusy("Clocking you in…");
 
       const queueOffline = () => {
@@ -522,6 +556,9 @@ export default function PublicClock() {
       const idemKey = newIdempotencyKey();
       setBusy("Getting your location…");
       const reading = await captureGps();
+      if (reading.gpsStatus === "denied") {
+        setShowLocationGuide(true);
+      }
       setBusy("Clocking you out…");
 
       // If clock-in is still queued on this phone, try flushing it first;
@@ -668,6 +705,8 @@ export default function PublicClock() {
           accent={accent}
           busy={busy}
           error={error}
+          locationBlocked={precheckBlocked}
+          onOpenLocationGuide={() => setShowLocationGuide(true)}
           onSubmit={clockIn}
           onLostPhone={() => {
             setError(null);
@@ -684,6 +723,7 @@ export default function PublicClock() {
           gps={lastGps ?? view.session.clockInGps}
           queued={Boolean(queuedIn)}
           onClockOut={() => void clockOut({})}
+          onOpenLocationGuide={() => setShowLocationGuide(true)}
         />
       ) : null}
       {view.kind === "conflict" ? (
@@ -746,7 +786,10 @@ export default function PublicClock() {
             ) : null}
             <Fact label="Where">{view.session.address}</Fact>
           </dl>
-          <GpsNotice status={lastGps} />
+          <GpsNotice
+            status={lastGps}
+            onOpenGuide={() => setShowLocationGuide(true)}
+          />
           {!queuedIn && !queuedOut ? (
             <PrimaryButton
               accent={accent}
@@ -761,6 +804,22 @@ export default function PublicClock() {
           ) : null}
         </div>
       ) : null}
+      <LocationPermissionModal
+        open={showLocationGuide}
+        onClose={() => setShowLocationGuide(false)}
+        accentColor={accent}
+        contextNote={
+          view.kind === "in"
+            ? "Your clock-in is already saved without GPS. Follow the steps below so Clock out captures your location."
+            : view.kind === "out"
+              ? "Your clock-out is already saved. Allow location below so your next shift records GPS automatically."
+              : "Allow location in 3 quick steps so your shift punch includes GPS."
+        }
+        onGranted={() => {
+          setPrecheckBlocked(false);
+          setLastGps("ok");
+        }}
+      />
     </Shell>
   );
 }
@@ -883,6 +942,8 @@ function ClockInForm({
   accent,
   busy,
   error,
+  locationBlocked,
+  onOpenLocationGuide,
   onSubmit,
   onLostPhone,
 }: {
@@ -891,6 +952,8 @@ function ClockInForm({
   accent: string;
   busy: string | null;
   error: string | null;
+  locationBlocked?: boolean;
+  onOpenLocationGuide: () => void;
   onSubmit: (e: FormEvent) => void;
   onLostPhone: () => void;
 }) {
@@ -948,6 +1011,43 @@ function ClockInForm({
           maxLength={300}
         />
       </label>
+      {locationBlocked ? (
+        <div
+          role="status"
+          style={{
+            marginTop: 14,
+            fontSize: 13,
+            lineHeight: 1.45,
+            background: "rgba(239,90,42,0.08)",
+            border: "1px solid rgba(239,90,42,0.3)",
+            color: "#9a3412",
+            borderRadius: 12,
+            padding: "10px 12px",
+          }}
+        >
+          <div>
+            Location is currently blocked for this site. Turn it on before
+            clocking in so your punch includes GPS.
+          </div>
+          <button
+            type="button"
+            onClick={onOpenLocationGuide}
+            style={{
+              marginTop: 8,
+              background: "#ffffff",
+              border: "1px solid rgba(154,52,18,0.38)",
+              color: "#9a3412",
+              borderRadius: 8,
+              padding: "6px 12px",
+              fontSize: 12.5,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            How to allow location →
+          </button>
+        </div>
+      ) : null}
       <p style={{ ...hint, marginTop: 14 }}>
         When you tap Clock in, your phone will ask to share your location. Spark
         saves it once when you clock in and once when you clock out — never in
@@ -985,6 +1085,7 @@ function ClockedIn({
   gps,
   queued,
   onClockOut,
+  onOpenLocationGuide,
 }: {
   session: Session;
   accent: string;
@@ -993,6 +1094,7 @@ function ClockedIn({
   gps: GpsStatus | null;
   queued?: boolean;
   onClockOut: () => void;
+  onOpenLocationGuide: () => void;
 }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -1013,7 +1115,7 @@ function ClockedIn({
         <Fact label="Where">{session.address}</Fact>
         <Fact label="Market">{session.market}</Fact>
       </dl>
-      <GpsNotice status={gps} />
+      <GpsNotice status={gps} onOpenGuide={onOpenLocationGuide} />
       <p style={{ ...hint, marginTop: 14 }}>
         Keep this page handy. Tap Clock out when your shift ends.
       </p>
@@ -1080,11 +1182,17 @@ function ClockOutByEmail({
   );
 }
 
-function GpsNotice({ status }: { status: GpsStatus | null }) {
+export function GpsNotice({
+  status,
+  onOpenGuide,
+}: {
+  status: GpsStatus | null;
+  onOpenGuide?: () => void;
+}) {
   const note = gpsNote(status);
   if (!note) return null;
   return (
-    <p
+    <div
       role="status"
       style={{
         marginTop: 14,
@@ -1097,8 +1205,27 @@ function GpsNotice({ status }: { status: GpsStatus | null }) {
         padding: "10px 12px",
       }}
     >
-      {note}
-    </p>
+      <p style={{ margin: 0 }}>{note}</p>
+      {status === "denied" && onOpenGuide ? (
+        <button
+          type="button"
+          onClick={onOpenGuide}
+          style={{
+            marginTop: 8,
+            background: "#ffffff",
+            border: "1px solid rgba(154,52,18,0.38)",
+            color: "#9a3412",
+            borderRadius: 8,
+            padding: "6px 12px",
+            fontSize: 12.5,
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          How to allow location →
+        </button>
+      ) : null}
+    </div>
   );
 }
 

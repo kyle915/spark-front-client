@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import LocationPermissionModal from "@/shared/LocationPermissionModal";
 
 import { apiOrigin, fetchWithTimeout } from "./checkinHelpers";
 import { card, errText, helperText, input, label, primaryBtn, secondaryBtn } from "./checkinStyles";
@@ -74,6 +75,8 @@ export default function StoreFix({
   const [stores, setStores] = useState<StoreSuggestion[] | null>(null);
   const [farKm, setFarKm] = useState<number | null>(null);
   const [confirmFar, setConfirmFar] = useState(false);
+  const [locationDenied, setLocationDenied] = useState(false);
+  const [showLocationGuide, setShowLocationGuide] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -139,6 +142,7 @@ export default function StoreFix({
   const start = () => {
     setErr(null);
     setNote(null);
+    setLocationDenied(false);
     setStep("locating");
     if (!navigator.geolocation) {
       void openSearch("This phone won't share its location. Search or type the address instead.");
@@ -176,8 +180,12 @@ export default function StoreFix({
           );
         }
       },
-      () => {
+      (geoErr) => {
         setGps(null);
+        if (geoErr?.code === 1) {
+          setLocationDenied(true);
+          setShowLocationGuide(true);
+        }
         void openSearch("Location is off for this site. Search or type the address instead.");
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
@@ -462,10 +470,40 @@ export default function StoreFix({
       ) : null}
 
       {err ? (
-        <p role="alert" style={errText}>
-          {err}
-        </p>
+        <div role="alert">
+          <p style={errText}>{err}</p>
+          {locationDenied ? (
+            <button
+              type="button"
+              onClick={() => setShowLocationGuide(true)}
+              style={{
+                marginTop: 6,
+                background: "#ffffff",
+                border: "1px solid rgba(154, 52, 18, 0.38)",
+                color: "#9a3412",
+                borderRadius: 8,
+                padding: "6px 12px",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              How to allow location →
+            </button>
+          ) : null}
+        </div>
       ) : null}
+      <LocationPermissionModal
+        open={showLocationGuide}
+        onClose={() => setShowLocationGuide(false)}
+        accentColor={accent}
+        contextNote="Allow location in 3 quick steps to match your store automatically, or close this to search by address."
+        onGranted={() => {
+          setLocationDenied(false);
+          setShowLocationGuide(false);
+          start();
+        }}
+      />
     </div>
   );
 }

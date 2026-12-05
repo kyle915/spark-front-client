@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import LocationPermissionModal from "@/shared/LocationPermissionModal";
 import { apiOrigin, fmtDay, readIdentity, todayISO, writeIdentity } from "./checkinHelpers";
 import { timedFetch } from "./timedFetch";
 import type { EventTypeOption } from "./checkinTypes";
@@ -48,11 +49,14 @@ export default function TimesheetIdentify({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const asked = useRef(false);
+  const [locationDenied, setLocationDenied] = useState(false);
+  const [showLocationGuide, setShowLocationGuide] = useState(false);
   const today = todayISO();
   const needsProgram = eventTypes.length > 1;
 
   const locate = () => {
     setLocationNote(null);
+    setLocationDenied(false);
     if (!navigator.geolocation) {
       setLocationNote(TIMESHEET_LOCATION_OFF);
       return;
@@ -81,9 +85,13 @@ export default function TimesheetIdentify({
           setLocating(false);
         }
       },
-      () => {
+      (geoErr) => {
         setLocating(false);
         setLocationNote(TIMESHEET_LOCATION_OFF);
+        if (geoErr?.code === 1) {
+          setLocationDenied(true);
+          setShowLocationGuide(true);
+        }
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
@@ -234,9 +242,28 @@ export default function TimesheetIdentify({
           onChange={(e) => setLocation(e.target.value)}
         />
         {locationNote ? (
-          <p style={{ ...helperText, margin: "6px 0 0" }} role="status">
-            {locationNote}
-          </p>
+          <div style={{ margin: "6px 0 0" }} role="status">
+            <p style={{ ...helperText, margin: 0 }}>{locationNote}</p>
+            {locationDenied ? (
+              <button
+                type="button"
+                onClick={() => setShowLocationGuide(true)}
+                style={{
+                  marginTop: 6,
+                  background: "#ffffff",
+                  border: "1px solid rgba(154, 52, 18, 0.38)",
+                  color: "#9a3412",
+                  borderRadius: 8,
+                  padding: "6px 12px",
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                How to allow location →
+              </button>
+            ) : null}
+          </div>
         ) : !locating && location ? (
           <p style={{ ...helperText, margin: "6px 0 0" }}>
             From your phone's location. Fix it if it's not quite right.
@@ -264,6 +291,17 @@ export default function TimesheetIdentify({
       >
         {busy ? "Starting…" : "Continue"}
       </button>
+      <LocationPermissionModal
+        open={showLocationGuide}
+        onClose={() => setShowLocationGuide(false)}
+        accentColor={accent}
+        contextNote="Allow location in 3 quick steps to fill in your work address automatically, or close this to type it."
+        onGranted={() => {
+          setLocationDenied(false);
+          setShowLocationGuide(false);
+          locate();
+        }}
+      />
     </div>
   );
 }
