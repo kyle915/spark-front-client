@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { TenantWeeklySummaryQuery } from "@/api/queries/TenantWeeklySummaryQuery";
 import type { TenantWeeklySummaryQuery as TenantWeeklySummaryQueryType } from "@api/queries/__generated__/TenantWeeklySummaryQuery.graphql";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
@@ -240,7 +240,6 @@ const Body: React.FC<{
             }}
             title="Open Ask Spark pre-seeded with this week's window"
           >
-            <Sparkles size={12} strokeWidth={1.9} />
             <span>Ask Spark follow-up</span>
           </button>
         </div>

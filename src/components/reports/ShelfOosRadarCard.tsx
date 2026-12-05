@@ -96,64 +96,39 @@ export const ShelfOosRadarCard: React.FC<{
       ]
     : [];
 
+  const countSummary = [
+    oosCount > 0 ? `${oosCount} out of stock` : "",
+    lowCount > 0 ? `${lowCount} running low` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <section
       aria-label="Shelf out-of-stock radar"
       className="spark-card p-5 sm:p-6 space-y-4"
-      style={{
-        borderLeft:
-          oosCount > 0
-            ? "3px solid var(--spark-orange)"
-            : "3px solid var(--spark-gold, #eab308)",
-      }}
     >
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className="mono text-[10px] font-semibold uppercase"
-              style={{
-                letterSpacing: "0.16em",
-                color:
-                  oosCount > 0 ? "var(--spark-orange)" : "var(--spark-text-meta)",
-              }}
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <h2
+              className="text-base font-semibold m-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
             >
-              SHELF OOS RADAR
-            </span>
-            {oosCount > 0 ? (
+              Doors needing restock follow-up
+            </h2>
+            {countSummary ? (
               <span
-                className="mono text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                style={{
-                  background: "rgba(239, 90, 42, 0.14)",
-                  border: "1px solid rgba(239, 90, 42, 0.38)",
-                  color: "var(--spark-orange)",
-                }}
+                className="text-xs tab-num"
+                style={{ color: "var(--spark-text-secondary)" }}
               >
-                {oosCount} OUT OF STOCK
-              </span>
-            ) : null}
-            {lowCount > 0 ? (
-              <span
-                className="mono text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                style={{
-                  background: "rgba(234, 179, 8, 0.12)",
-                  border: "1px solid rgba(234, 179, 8, 0.34)",
-                  color: "var(--spark-gold, #d97706)",
-                }}
-              >
-                {lowCount} LOW SHELF
+                {countSummary}
               </span>
             ) : null}
           </div>
-          <h2
-            className="display text-base sm:text-lg font-bold mt-1"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            Doors needing restock follow-up
-          </h2>
-          <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
-            Timestamped BA shelf audits from approved recaps — copy any door&apos;s
-            proof note for your distributor rep or retail buyer.
+          <p className="text-xs mt-1 m-0" style={{ color: "var(--spark-text-meta)" }}>
+            From approved BA shelf checks — copy any door&apos;s note for your
+            distributor rep or retail buyer.
           </p>
         </div>
 
@@ -173,13 +148,13 @@ export const ShelfOosRadarCard: React.FC<{
           ) : null}
           <Link
             to="/reports/shelf-voice"
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold no-underline"
+            className="px-3 py-1.5 rounded-lg text-xs font-medium no-underline hover:underline"
             style={{
               border: "1px solid var(--spark-border)",
               color: "var(--spark-text-secondary)",
             }}
           >
-            Full shelf audit →
+            Full shelf audit
           </Link>
         </div>
       </div>
@@ -241,14 +216,14 @@ export const ShelfOosRadarCard: React.FC<{
                     {item.storeName}
                   </button>
                   <span
-                    className="mono text-[10px] shrink-0 font-semibold"
+                    className="text-xs shrink-0 font-medium"
                     style={{
                       color: isOos
-                        ? "var(--spark-orange)"
-                        : "var(--spark-gold, #d97706)",
+                        ? "var(--spark-flag-ink, var(--spark-text))"
+                        : "var(--spark-text-meta)",
                     }}
                   >
-                    {isOos ? "OOS" : "LOW"}
+                    {isOos ? "Out of stock" : "Running low"}
                   </span>
                 </div>
 

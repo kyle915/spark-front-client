@@ -655,99 +655,98 @@ const ClientInner: React.FC = () => {
           <div
             role="region"
             aria-label="Items needing your attention"
-            className="w-full rounded-[12px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            style={{
-              background:
-                "color-mix(in srgb, var(--spark-orange) 6%, var(--spark-surface))",
-              border:
-                "1px solid color-mix(in srgb, var(--spark-orange) 34%, var(--spark-border))",
-            }}
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 py-0.5 text-sm"
           >
-            <div className="flex items-center gap-2.5 shrink-0">
+            {counts.approvals > 0 ? (
+              <button
+                type="button"
+                onClick={() => setApprovalsOpen(true)}
+                className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+              >
+                <span
+                  className="font-semibold tab-num"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <CountReel value={counts.approvals} />
+                </span>
+                <span style={{ color: "var(--spark-text-secondary)" }}>
+                  approval{counts.approvals === 1 ? "" : "s"} waiting
+                </span>
+                <span
+                  className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Review
+                </span>
+              </button>
+            ) : null}
+            {counts.approvals > 0 &&
+            (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
               <span
-                className="spark-live-pulse"
-                aria-hidden
+                aria-hidden="true"
+                className="h-3.5 w-px shrink-0"
                 style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: 999,
-                  background: "var(--spark-orange)",
-                  color: "var(--spark-orange)",
+                  background: "var(--spark-hairline, var(--spark-border))",
                 }}
               />
-              <span className="spark-kpi-delta is-attention font-semibold">
-                Needs you
-              </span>
-            </div>
-            <div className="flex flex-col sm:flex-row flex-1 sm:justify-end gap-2">
-              {counts.approvals > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setApprovalsOpen(true)}
-                  className="spark-press flex items-center justify-between sm:justify-start text-left gap-3 rounded-[8px] px-3 py-1.5 cursor-pointer"
-                  style={{
-                    background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border)",
-                  }}
+            ) : null}
+            {/* recapsDue is server-side (missing_recap_events): past/wrapped
+                only — upcoming scheduled activations are excluded. */}
+            {counts.recapsDue > 0 ? (
+              <button
+                type="button"
+                onClick={() => navigate("/recaps/list")}
+                className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+              >
+                <span
+                  className="font-semibold tab-num"
+                  style={{ color: "var(--spark-text)" }}
                 >
-                  <span className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="spark-kpi-value spark-kpi-value-sm is-orange">
-                      <CountReel value={counts.approvals} />
-                    </span>
-                    <span className="spark-kpi-label truncate">
-                      approval{counts.approvals === 1 ? "" : "s"}
-                    </span>
-                  </span>
-                  <span className="spark-kpi-delta is-attention shrink-0 text-[11px]">
-                    Review →
-                  </span>
-                </button>
-              ) : null}
-              {/* recapsDue is server-side (missing_recap_events): past/wrapped
-                  only — upcoming scheduled activations are excluded. */}
-              {counts.recapsDue > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => navigate("/recaps/list")}
-                  className="spark-press flex items-center justify-between sm:justify-start text-left gap-3 rounded-[8px] px-3 py-1.5 cursor-pointer"
-                  style={{
-                    background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border)",
-                  }}
+                  <CountReel value={counts.recapsDue} />
+                </span>
+                <span style={{ color: "var(--spark-text-secondary)" }}>
+                  recap{counts.recapsDue === 1 ? "" : "s"} due
+                </span>
+                <span
+                  className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                  style={{ color: "var(--spark-text)" }}
                 >
-                  <span className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="spark-kpi-value spark-kpi-value-sm is-orange">
-                      <CountReel value={counts.recapsDue} />
-                    </span>
-                    <span className="spark-kpi-label truncate">recaps due</span>
-                  </span>
-                  <span className="spark-kpi-delta is-attention shrink-0 text-[11px]">
-                    Recaps →
-                  </span>
-                </button>
-              ) : null}
-              {counts.alertsUnread > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => navigate("/inbox")}
-                  className="spark-press flex items-center justify-between sm:justify-start text-left gap-3 rounded-[8px] px-3 py-1.5 cursor-pointer"
-                  style={{
-                    background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border)",
-                  }}
+                  Open
+                </span>
+              </button>
+            ) : null}
+            {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
+              <span
+                aria-hidden="true"
+                className="h-3.5 w-px shrink-0"
+                style={{
+                  background: "var(--spark-hairline, var(--spark-border))",
+                }}
+              />
+            ) : null}
+            {counts.alertsUnread > 0 ? (
+              <button
+                type="button"
+                onClick={() => navigate("/inbox")}
+                className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+              >
+                <span
+                  className="font-semibold tab-num"
+                  style={{ color: "var(--spark-text)" }}
                 >
-                  <span className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="spark-kpi-value spark-kpi-value-sm is-orange">
-                      <CountReel value={counts.alertsUnread} />
-                    </span>
-                    <span className="spark-kpi-label truncate">unread</span>
-                  </span>
-                  <span className="spark-kpi-delta is-attention shrink-0 text-[11px]">
-                    Inbox →
-                  </span>
-                </button>
-              ) : null}
-            </div>
+                  <CountReel value={counts.alertsUnread} />
+                </span>
+                <span style={{ color: "var(--spark-text-secondary)" }}>
+                  unread in inbox
+                </span>
+                <span
+                  className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Open
+                </span>
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -783,12 +782,6 @@ const ClientInner: React.FC = () => {
         </div>
 
         {tenantId ? (
-          <div className="spark-editorial-divider">
-            <span className="label-mini">Field proof &amp; shelf health</span>
-          </div>
-        ) : null}
-
-        {tenantId ? (
           <ErrorBoundary fallback={null}>
             <Suspense fallback={null}>
               <ClientFieldProofStrip tenantId={tenantId} />
@@ -806,10 +799,6 @@ const ClientInner: React.FC = () => {
             </Suspense>
           </ErrorBoundary>
         ) : null}
-
-        <div className="spark-editorial-divider">
-          <span className="label-mini">Pace &amp; horizon</span>
-        </div>
 
         {tenantId ? (
           <div className="spark-card p-5 sm:p-6">

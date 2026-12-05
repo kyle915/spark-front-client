@@ -38,7 +38,7 @@ describe("Studio Design Wave — Public co-branding, Client Home rhythm, Photo B
     expect(darkPlateDoc).toContain("/brands/luckin-coffee-logo.png");
   });
 
-  it("surfaces Needs you triage above ClientProgramSnapshot and adds editorial section rhythm on Client Home", () => {
+  it("surfaces unboxed typographic triage above ClientProgramSnapshot without AI alert chrome or uppercase section rules", () => {
     const dash = read(
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
@@ -46,9 +46,13 @@ describe("Studio Design Wave — Public co-branding, Client Home rhythm, Photo B
     const snapshotIdx = dash.indexOf("<ClientProgramSnapshot");
     expect(triageIdx).toBeGreaterThan(0);
     expect(snapshotIdx).toBeGreaterThan(triageIdx);
-    expect(dash).toContain("spark-editorial-divider");
-    expect(dash).toContain("Field proof &amp; shelf health");
-    expect(dash).toContain("Pace &amp; horizon");
+    expect(dash).not.toContain("spark-live-pulse");
+    expect(dash).not.toContain("spark-editorial-divider");
+    expect(dash).not.toContain("color-mix(in srgb, var(--spark-orange)");
+
+    const oosCard = read("src/components/reports/ShelfOosRadarCard.tsx");
+    expect(oosCard).not.toContain("SHELF OOS RADAR");
+    expect(oosCard).not.toContain("borderLeft");
 
     const buyerReport = read("src/pilot/BuyerReportPage.tsx");
     expect(buyerReport).toContain('<PanelSkeleton label="Loading buyer report" />');

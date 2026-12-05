@@ -6,7 +6,7 @@ import {
   useRelayEnvironment,
 } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
-import { ArrowRight, Check, Pencil, Sparkles, Target } from "lucide-react";
+import { ArrowRight, Check, Pencil, Target } from "lucide-react";
 import { ProgramPacingBarQuery } from "@/api/queries/ProgramPacingBarQuery";
 import type { ProgramPacingBarQuery as ProgramPacingBarQueryType } from "@api/queries/__generated__/ProgramPacingBarQuery.graphql";
 import { CreateActivationPlanMutation } from "@/api/mutations/CreateActivationPlanMutation";
@@ -375,14 +375,13 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
           {metrics.hit85Milestone ? (
             <Link
               to="/requests/create"
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold no-underline transition hover:opacity-90"
+              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium no-underline transition hover:opacity-90"
               style={{
-                background: "var(--spark-ok-bg)",
-                border: "1px solid var(--spark-ok-border)",
-                color: "var(--spark-ok-ink)",
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
               }}
             >
-              <Sparkles size={11.5} strokeWidth={2} />
               85%+ committed · Plan next wave
             </Link>
           ) : null}

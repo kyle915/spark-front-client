@@ -340,7 +340,7 @@ export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
               className="no-underline hover:underline"
               style={{ color: "var(--spark-text-secondary)" }}
             >
-              Photo wall →
+              Photo wall
             </Link>
             <Link
               to="/recaps/list"
