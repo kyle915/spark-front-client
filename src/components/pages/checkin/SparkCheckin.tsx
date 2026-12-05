@@ -48,10 +48,13 @@ import {
   errText,
   h2,
   helperText,
+  inkAccentOnLight,
+  inkOnAccent,
   input,
   label,
   primaryBtn,
   resourceCard,
+  safeButtonAccent,
   secondaryBtn,
   wrap,
 } from "./checkinStyles";
@@ -2456,8 +2459,8 @@ function CheckedInFlow({
                 borderRadius: 999,
                 fontSize: 12,
                 fontWeight: 700,
-                background: accent,
-                color: "#0a0d09",
+                background: safeButtonAccent(accent),
+                color: inkOnAccent(safeButtonAccent(accent)),
               }}
             >
               On the clock
@@ -2496,8 +2499,8 @@ function CheckedInFlow({
                   marginTop: 2,
                   fontSize: 14,
                   fontWeight: 600,
-                  color: accent,
-                  textDecoration: "none",
+                  color: inkAccentOnLight(accent),
+                  textDecoration: "underline",
                 }}
               >
                 {ctx.event.storeManagerPhone}

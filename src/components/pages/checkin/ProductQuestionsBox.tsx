@@ -1,5 +1,13 @@
 import { useState, type CSSProperties } from "react";
-import { card, helperText, input, label } from "./checkinStyles";
+import {
+  card,
+  helperText,
+  inkAccentOnLight,
+  inkOnAccent,
+  input,
+  label,
+  safeButtonAccent,
+} from "./checkinStyles";
 import type { ProductQaState } from "./checkinTypes";
 import {
   AI_UNAVAILABLE,
@@ -79,9 +87,9 @@ export function ProductQuestionsView({
                 minHeight: 48,
                 marginTop: 8,
                 borderRadius: 12,
-                border: `2px solid ${accent}`,
-                background: canAsk ? accent : "#fff",
-                color: "#1c1917",
+                border: `2px solid ${canAsk ? safeButtonAccent(accent) : inkAccentOnLight(accent)}`,
+                background: canAsk ? safeButtonAccent(accent) : "#fff",
+                color: canAsk ? inkOnAccent(safeButtonAccent(accent)) : "#1c1917",
                 fontSize: 16,
                 fontWeight: 700,
                 opacity: canAsk || busy ? 1 : 0.6,

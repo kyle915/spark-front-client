@@ -31,7 +31,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     items: [
       "Client-originated Excel (.xlsx) recap exports now enforce Client-Safe hygiene automatically (masking BA surnames to First L., stripping BA earnings, internal retro prompts, corporate card spend, and receipt attachments, and cleaning category prefixes from SKU labels) while eliminating N+1 queries and racy synchronous blob deletions.",
       "Month-end Expense Receipt PDF packets now automatically transcode iPhone .heic receipt uploads, preserve full uncropped thermal receipt strips at crisp print resolution, compress multi-MB photos in parallel across 16 workers, and print an itemized Expense Line Summary on the cover.",
-      "Switched photo .zip generation from main-thread DEFLATE to 8-worker concurrent fetches + zero-recompression STORE mode for instant packaging on large photo sets.",
+      "Switched photo .zip generation from main-thread DEFLATE to 8-worker concurrent fetches + zero-recompression STORE mode for instant packaging on large photo sets, and fixed white/light brand accents hiding the mobile Check-In Photo Library button on iPhone.",
     ],
   },
   {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { h2, helperText, label } from "./checkinStyles";
+import { h2, helperText, inkAccentOnLight, label, safeButtonAccent } from "./checkinStyles";
 import {
   MAX_RECORDING_MS,
   RECORDING_BITS_PER_SECOND,
@@ -253,7 +253,7 @@ export function VoiceRecapCard({
     width: "100%",
     minHeight: 56,
     borderRadius: 12,
-    border: `2px solid ${accent}`,
+    border: `2px solid ${inkAccentOnLight(accent)}`,
     background: recording ? "#1c1917" : "#fff",
     color: recording ? "#fff" : "#1c1917",
     fontSize: 16,
@@ -281,7 +281,7 @@ export function VoiceRecapCard({
     width: 12,
     height: 12,
     borderRadius: 999,
-    background: recording ? "#ef4444" : accent,
+    background: recording ? "#ef4444" : safeButtonAccent(accent),
     flex: "none",
   };
 

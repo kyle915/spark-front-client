@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { prepareImageForUpload } from "@/utils/compressImageForUpload";
 import { PhotoFileInputs } from "./RecapPhotoStep";
-import { h2, helperText } from "./checkinStyles";
+import { h2, helperText, inkAccentOnLight } from "./checkinStyles";
 import {
   TALLY_PHOTO_PREP,
   requestTallyRead,
@@ -14,7 +14,7 @@ const libraryButton = (accent: string, busy: boolean): CSSProperties => ({
   flex: "1 1 160px",
   minHeight: 52,
   borderRadius: 12,
-  border: `2px solid ${accent}`,
+  border: `2px solid ${inkAccentOnLight(accent)}`,
   background: "#fff",
   color: "#1c1917",
   fontSize: 15,

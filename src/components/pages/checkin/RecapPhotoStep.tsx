@@ -5,7 +5,14 @@ import {
   isExpenseReceiptBucket,
   RECEIPT_PHOTO_TIP,
 } from "./photoBuckets";
-import { helperText, label, photoRemove } from "./checkinStyles";
+import {
+  helperText,
+  inkAccentOnLight,
+  inkOnAccent,
+  label,
+  photoRemove,
+  safeButtonAccent,
+} from "./checkinStyles";
 import type { Photo, PhotoBucket } from "./checkinTypes";
 import { DEFAULT_QUICK_PHOTO_SLOTS, slotActionLabel } from "./oneHandedCheckin";
 
@@ -31,15 +38,17 @@ export function CorpoCardYesNo({
   accent: string;
   onChange: (next: boolean) => void;
 }) {
+  const btnBg = safeButtonAccent(accent);
+  const btnInk = inkOnAccent(btnBg);
   const choice = (yes: boolean) => {
     const selected = value === yes;
     return {
       flex: 1,
       minHeight: 44,
       borderRadius: 10,
-      border: selected ? `2px solid ${accent}` : "1px solid #d6d3c8",
-      background: selected ? accent : "#fff",
-      color: selected ? "#111" : "#1c1917",
+      border: selected ? `2px solid ${btnBg}` : "1px solid #d6d3c8",
+      background: selected ? btnBg : "#fff",
+      color: selected ? btnInk : "#1c1917",
       fontWeight: 600,
       fontSize: 15,
     } as const;
@@ -180,6 +189,15 @@ export function PhotoFileInputs({
     onFiles(e.target.files);
     e.target.value = "";
   };
+  const hiddenFileInputStyle: CSSProperties = {
+    position: "fixed",
+    left: -9999,
+    top: -9999,
+    width: 1,
+    height: 1,
+    opacity: 0,
+    pointerEvents: "none",
+  };
   return (
     <>
       <input
@@ -187,7 +205,7 @@ export function PhotoFileInputs({
         type="file"
         accept={accept}
         multiple
-        style={{ display: "none" }}
+        style={hiddenFileInputStyle}
         onChange={handle}
       />
       <input
@@ -195,7 +213,7 @@ export function PhotoFileInputs({
         type="file"
         accept={accept}
         capture="environment"
-        style={{ display: "none" }}
+        style={hiddenFileInputStyle}
         onChange={handle}
       />
     </>
@@ -279,14 +297,16 @@ export function PhotoGrid({
   showQuickSlots?: boolean;
 }) {
   const tile: CSSProperties = {
+    flex: photos.length === 0 ? "1 1 132px" : "0 0 auto",
     minWidth: 120,
-    minHeight: 120,
-    borderRadius: 16,
-    background: "transparent",
+    minHeight: photos.length === 0 ? 92 : 120,
+    borderRadius: 14,
     fontWeight: 700,
     cursor: "pointer",
-    padding: "16px 12px",
+    padding: "14px 12px",
+    touchAction: "manipulation",
   };
+  const strokeOnLight = inkAccentOnLight(accent);
   const donePhotos = photos.filter((p) => p.state === "done");
   const done = donePhotos.length;
   const atCap = photos.length >= PHOTO_CAP;
@@ -312,7 +332,7 @@ export function PhotoGrid({
               <button
                 key={slot.key}
                 type="button"
-                onClick={onTake}
+                onClick={onAdd}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -526,9 +546,11 @@ export function PhotoGrid({
               onClick={onAdd}
               style={{
                 ...tile,
-                border: `2px dashed ${accent}`,
+                background: "#ffffff",
+                border: `2px solid ${strokeOnLight}`,
                 fontSize: 15,
-                color: accent,
+                color: "#1c1917",
+                boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
               }}
             >
               {slotLabel ? `${slotLabel} (Library)` : allowVideo ? "Upload media" : "Upload photos"}
@@ -538,9 +560,10 @@ export function PhotoGrid({
               onClick={onTake}
               style={{
                 ...tile,
-                border: "2px dashed rgba(0,0,0,0.22)",
-                fontSize: 13,
-                color: "inherit",
+                background: "rgba(28, 25, 23, 0.03)",
+                border: "1.5px dashed rgba(28, 25, 23, 0.34)",
+                fontSize: 14,
+                color: "#1c1917",
                 opacity: 1,
               }}
             >

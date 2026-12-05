@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import GooglePlacesInput, {
   type ResolvedPlace,
 } from "@/components/inputs/GooglePlacesInput";
+import { inkOnAccent, safeButtonAccent } from "./checkinStyles";
 import {
   formatPayableMiles,
   claimForShiftLabel,
@@ -244,9 +245,9 @@ export default function PayableMileageStep({
               }}
               style={{
                 ...btnBase,
-                background: selected ? accent : "#f9fafb",
-                color: selected ? "#fff" : "#111827",
-                borderColor: selected ? accent : "#e5e7eb",
+                background: selected ? safeButtonAccent(accent) : "#f9fafb",
+                color: selected ? inkOnAccent(safeButtonAccent(accent)) : "#111827",
+                borderColor: selected ? safeButtonAccent(accent) : "#e5e7eb",
               }}
             >
               {val ? "Yes" : "No"}
@@ -379,8 +380,8 @@ export default function PayableMileageStep({
                         width: 26,
                         height: 26,
                         borderRadius: 999,
-                        background: accent,
-                        color: "#fff",
+                        background: safeButtonAccent(accent),
+                        color: inkOnAccent(safeButtonAccent(accent)),
                         fontSize: 13,
                         fontWeight: 700,
                         display: "inline-flex",
@@ -481,8 +482,8 @@ export default function PayableMileageStep({
           type="button"
           style={{
             ...btnBase,
-            background: accent,
-            color: "#fff",
+            background: safeButtonAccent(accent),
+            color: inkOnAccent(safeButtonAccent(accent)),
             opacity: !stopsReady || saving || busy ? 0.55 : 1,
           }}
           onClick={() => void save()}

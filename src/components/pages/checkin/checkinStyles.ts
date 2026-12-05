@@ -2,10 +2,78 @@ import type { CSSProperties } from "react";
 
 // Shared check-in chrome styles, extracted from SparkCheckin.tsx in the step split.
 
+const DARK_INK = "#1c1917";
+
+function parseHexRgb(raw: string | null | undefined): [number, number, number] | null {
+  const cleaned = (raw ?? "").trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    const r = parseInt(cleaned[0]! + cleaned[0]!, 16);
+    const g = parseInt(cleaned[1]! + cleaned[1]!, 16);
+    const b = parseInt(cleaned[2]! + cleaned[2]!, 16);
+    return [r, g, b];
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    const r = parseInt(cleaned.slice(0, 2), 16);
+    const g = parseInt(cleaned.slice(2, 4), 16);
+    const b = parseInt(cleaned.slice(4, 6), 16);
+    return [r, g, b];
+  }
+  return null;
+}
+
+/** WCAG 2.1 relative luminance in [0, 1], or null if not a 3/6-digit hex color. */
+export function hexRelativeLuminance(hex: string | null | undefined): number | null {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return null;
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = rgb;
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+/**
+ * Filled button / pill background that never disappears into Check-In's cream
+ * (`#faf7f1`) or white (`#ffffff`) cards when a dark-theme brand stores
+ * `#ffffff` / `#f4f4f0` as `brand.primaryColor`.
+ */
+export function safeButtonAccent(accent: string | null | undefined): string {
+  const lum = hexRelativeLuminance(accent);
+  if (lum === null || lum > 0.84) {
+    return DARK_INK;
+  }
+  return accent!.trim();
+}
+
+/** Readable label color (`#ffffff` vs `#0a0d09`) on top of a filled accent background. */
+export function inkOnAccent(bgHex: string | null | undefined): string {
+  const lum = hexRelativeLuminance(bgHex);
+  if (lum !== null && lum < 0.36) {
+    return "#ffffff";
+  }
+  return "#0a0d09";
+}
+
+/**
+ * High-contrast stroke / text color on Check-In's `#faf7f1` / `#ffffff` surfaces.
+ * White (`#ffffff`), cream (`#faf9f5`), and bright lime (`#c5f546`) fail WCAG
+ * contrast as text or outlines on cream — fall back to `#1c1917` dark ink so
+ * buttons like `+ Swag (Library)` never turn invisible on light-accent brands.
+ */
+export function inkAccentOnLight(accent: string | null | undefined): string {
+  const lum = hexRelativeLuminance(accent);
+  if (lum === null || lum > 0.22) {
+    return DARK_INK;
+  }
+  return accent!.trim();
+}
 
 /** Shared chrome, so an opens-a-tab button and an opens-a-viewer button match. */
-export const resourceCard = (accent: string) =>
-  ({
+export const resourceCard = (accent: string) => {
+  const lum = hexRelativeLuminance(accent);
+  const tooLight = lum === null || lum > 0.84;
+  return {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -13,15 +81,16 @@ export const resourceCard = (accent: string) =>
     width: "100%",
     padding: "13px 16px",
     borderRadius: 12,
-    border: `1px solid ${accent}55`,
-    background: `${accent}14`,
+    border: tooLight ? "1px solid rgba(28, 25, 23, 0.18)" : `1px solid ${accent}55`,
+    background: tooLight ? "#ffffff" : `${accent}14`,
     color: "inherit",
     textDecoration: "none",
     textAlign: "left",
     font: "inherit",
     cursor: "pointer",
     minHeight: 44,
-  }) as const;
+  } as const;
+};
 
 
 export const wrap: CSSProperties = {
@@ -98,14 +167,15 @@ export const photoRemove: CSSProperties = {
   zIndex: 1,
 };
 export function primaryBtn(accent: string): CSSProperties {
+  const bg = safeButtonAccent(accent);
   return {
     flex: 1,
     padding: "14px 16px",
     minHeight: 52,
     borderRadius: 12,
     border: "none",
-    background: accent,
-    color: "#0a0d09",
+    background: bg,
+    color: inkOnAccent(bg),
     fontSize: 15,
     fontWeight: 700,
     cursor: "pointer",

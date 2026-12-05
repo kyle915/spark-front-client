@@ -1,17 +1,21 @@
 import type { CSSProperties, ReactNode } from "react";
 import { isSignatureType } from "@/recap/retailerSignoff";
 import { isPhoto, type CoBrand, type CoBrandField, type CoBrandRecapState } from "./coBrandRecap";
+import { inkOnAccent, safeButtonAccent } from "./checkinStyles";
 
-const pill = (on: boolean, accent: string): CSSProperties => ({
-  padding: "10px 16px",
-  borderRadius: 999,
-  border: `1.5px solid ${on ? accent : "rgba(0,0,0,0.15)"}`,
-  background: on ? accent : "transparent",
-  color: on ? "#fff" : "inherit",
-  fontWeight: 600,
-  fontSize: 14,
-  cursor: "pointer",
-});
+const pill = (on: boolean, accent: string): CSSProperties => {
+  const bg = safeButtonAccent(accent);
+  return {
+    padding: "10px 16px",
+    borderRadius: 999,
+    border: `1.5px solid ${on ? bg : "rgba(0,0,0,0.15)"}`,
+    background: on ? bg : "transparent",
+    color: on ? inkOnAccent(bg) : "inherit",
+    fontWeight: 600,
+    fontSize: 14,
+    cursor: "pointer",
+  };
+};
 
 export function CoBrandToggleCard({
   state,
