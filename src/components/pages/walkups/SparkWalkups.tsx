@@ -171,7 +171,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
         style={{ color: "var(--spark-text-meta)" }}
       >
         {filter === "pending"
-          ? "No walk-ups waiting on review."
+          ? "All walk-ups are auto-approved — nothing waiting on review."
           : "No walk-ups yet."}
       </p>
     );
@@ -241,46 +241,37 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 </span>
                 {r.isNewAccount && (
                   <span
-                    className="mono text-[9px]"
+                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
                     style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-gold)",
-                      background: "rgba(255,196,0,0.12)",
-                      border: "1px solid rgba(255,196,0,0.3)",
-                      padding: "1px 6px",
-                      borderRadius: 999,
+                      color: "var(--spark-text-secondary)",
+                      background: "rgba(var(--spark-ink-rgb),0.05)",
+                      border: "1px solid var(--spark-border)",
                     }}
                   >
-                    NEW ACCOUNT
+                    New BA
                   </span>
                 )}
                 {r.isApproved ? (
                   <span
-                    className="mono text-[9px]"
+                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
                     style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-lime)",
+                      color: "var(--spark-ok-ink)",
                       background: "rgba(var(--spark-accent-rgb),0.1)",
-                      border: "1px solid rgba(var(--spark-accent-rgb),0.3)",
-                      padding: "1px 6px",
-                      borderRadius: 999,
+                      border: "1px solid rgba(var(--spark-accent-rgb),0.28)",
                     }}
                   >
-                    ✓ CONFIRMED
+                    Auto-approved
                   </span>
                 ) : (
                   <span
-                    className="mono text-[9px]"
+                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
                     style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-orange)",
-                      background: "rgba(239,90,42,0.12)",
-                      border: "1px solid rgba(239,90,42,0.35)",
-                      padding: "1px 6px",
-                      borderRadius: 999,
+                      color: "var(--spark-flag-ink)",
+                      background: "rgba(239,90,42,0.08)",
+                      border: "1px solid rgba(239,90,42,0.28)",
                     }}
                   >
-                    ⏳ PENDING
+                    Needs review
                   </span>
                 )}
               </div>
@@ -347,8 +338,8 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 </p>
               ) : null}
             </div>
-            {!r.isApproved && (
-              <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              {!r.isApproved && (
                 <input
                   type="checkbox"
                   checked={selected.has(r.ambassadorEventUuid)}
@@ -356,28 +347,32 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   aria-label={`Select ${r.ambassadorName}'s walk-up`}
                   style={{ width: 18, height: 18, accentColor: "var(--spark-lime)", cursor: "pointer" }}
                 />
+              )}
+              <button
+                type="button"
+                onClick={() => onReject(r)}
+                disabled={busy}
+                className="px-3 py-2 rounded-xl text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                style={{
+                  background: "transparent",
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                Reject
+              </button>
+              {!r.isApproved && (
                 <button
-                  onClick={() => onReject(r)}
-                  disabled={busy}
-                  className="px-3 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
-                  style={{
-                    background: "transparent",
-                    color: "var(--spark-text)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  Reject
-                </button>
-                <button
+                  type="button"
                   onClick={() => onConfirm(r)}
                   disabled={busy}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50 cursor-pointer"
                   style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
                 >
                   Confirm
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       ))}
@@ -409,7 +404,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
 
 export default function SparkWalkups() {
   const [tab, setTab] = useState<WalkupsTab>("codes");
-  const [filter, setFilter] = useState<Filter>("pending");
+  const [filter, setFilter] = useState<Filter>("all");
   const [refreshKey, setRefreshKey] = useState(0);
   const bump = () => setRefreshKey((k) => k + 1);
 
@@ -423,7 +418,7 @@ export default function SparkWalkups() {
           tab === "codes"
             ? "Standing Check-In Studio — programs, photo buckets, BA PDFs. Live codes never remint."
             : tab === "queue"
-              ? "Self-serve clock-ins from a check-in link or event code. Confirm to count hours, or reject."
+              ? "Self-serve clock-ins from a check-in link or event code. Walk-ups auto-approve so hours count immediately; reject any mistaken punch."
               : "Generic clock in/out pages for any crew. Punches save GPS and land in a Sheet."
         }
       />
