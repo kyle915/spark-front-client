@@ -2,9 +2,10 @@ import { Suspense, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link } from "react-router";
-import { ArrowLeftIcon, FlagIcon } from "@heroicons/react/24/solid";
+import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import Loading from "@/shared/Loading";
 import LoadingButton from "@/shared/LoadingButton";
 import FormAutocomplete from "@/shared/FormAutocomplete";
@@ -140,35 +141,31 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-      <div className="w-full rounded-3xl bg-base-200/80 text-base-content border border-base-100/30 shadow-2xl backdrop-blur-sm">
-        <div className="p-8 md:p-10 space-y-8">
-          <div className="flex flex-col gap-4 border-b border-base-100/20 pb-6">
-            <div className="flex items-center justify-between gap-4">
-              <Link
-                to="/goals/list"
-                className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
-              >
-                <ArrowLeftIcon className="w-4 h-4" />
-                Back
-              </Link>
-            </div>
+    <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-4xl space-y-5">
+      <div>
+        <Link
+          to="/goals/list"
+          className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <ArrowLeftIcon className="w-3.5 h-3.5" />
+          Back to Goals
+        </Link>
+      </div>
 
-            <div>
-              <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                <FlagIcon className="w-7 h-7" />
-                <h1>Create Goals</h1>
-              </div>
-              <p className="text-base-content/70 text-sm mt-2">
-                Define goals for an RMM in the selected tenant.
-              </p>
-            </div>
-          </div>
+      <SparkPageHeader
+        eyebrow="Performance"
+        title="Create Goals"
+        support="Set annual event, sampling, awareness, and conversion targets for an RMM."
+      />
 
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
+      <div className="spark-card p-6 sm:p-8 space-y-6">
+          <section className="space-y-4">
             <div className="flex items-center justify-between">
-              <p className="font-semibold text-lg">Goal Setup</p>
-              <span className="text-xs text-base-content/60">Required fields</span>
+              <p className="font-semibold text-base">Goal Setup</p>
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                Required fields *
+              </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -256,7 +253,6 @@ const CreateGoalsForm = ({ tenantId }: { tenantId: string }) => {
               text="Save Goals"
             />
           </div>
-        </div>
       </div>
     </form>
   );
@@ -267,8 +263,8 @@ const CreateGoalsContent = () => {
 
   if (!tenantId) {
     return (
-      <div className="alert alert-warning">
-        <span>Select a tenant to create goals.</span>
+      <div className="spark-studio-banner is-warn">
+        <span>Select a workspace to create goals.</span>
       </div>
     );
   }

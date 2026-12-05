@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import Loading from "@shared/Loading";
 import { useAuthStore } from "@/store/authStore";
 import { useMutation } from "react-relay";
@@ -14,7 +15,6 @@ import { ThemeVariableRow } from "./ThemeVariableRow";
 import { ThemeLivePreview } from "./ThemeLivePreview";
 import type { UpsertTenantThemeMutation as UpsertTenantThemeMutationType } from "@api/mutations/__generated__/UpsertTenantThemeMutation.graphql";
 import { UpsertTenantThemeMutation } from "@/api/mutations/UpsertTenantThemeMutation";
-import { Palette } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 
 function diffCssVariables(
@@ -297,66 +297,82 @@ function ThemeEditorContent({ tenantId }: ThemeEditorContentProps) {
 
   return (
     <div className="p-4 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <Palette className="w-8 h-8" />
+      <SparkPageHeader
+        eyebrow="Workspace"
+        title="Theme Customization"
+        support="Configure brand palette tokens and logo marks for public forms and recaps."
+        action={
+          <div className="flex items-center gap-2 flex-wrap">
+            <div
+              className="inline-flex rounded-[8px] p-0.5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <button
+                type="button"
+                className="spark-press px-3 py-1 rounded-[6px] text-xs font-semibold cursor-pointer"
+                style={
+                  colorScheme === "light"
+                    ? {
+                        background: "var(--spark-lime)",
+                        color: "var(--spark-on-accent)",
+                      }
+                    : { color: "var(--spark-text-secondary)" }
+                }
+                onClick={() => setColorScheme("light")}
+                disabled={isInFlight}
+              >
+                Light
+              </button>
+              <button
+                type="button"
+                className="spark-press px-3 py-1 rounded-[6px] text-xs font-semibold cursor-pointer"
+                style={
+                  colorScheme === "dark"
+                    ? {
+                        background: "var(--spark-lime)",
+                        color: "var(--spark-on-accent)",
+                      }
+                    : { color: "var(--spark-text-secondary)" }
+                }
+                onClick={() => setColorScheme("dark")}
+                disabled={isInFlight}
+              >
+                Dark
+              </button>
             </div>
-            <h1>Theme Customization</h1>
-          </div>
-          <p className="text-base-content/70">
-            Customize your tenant&apos;s theme
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <div className="join">
             <button
               type="button"
-              className={`btn btn-sm join-item ${
-                colorScheme === "light"
-                  ? "btn-primary"
-                  : "btn-ghost border border-base-300"
-              }`}
-              onClick={() => setColorScheme("light")}
-              disabled={isInFlight}
+              className="spark-press px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer disabled:opacity-45"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+              onClick={onResetAll}
+              disabled={!hasChanges || isInFlight}
             >
-              Light
+              Reset all
             </button>
+
             <button
               type="button"
-              className={`btn btn-sm join-item ${
-                colorScheme === "dark"
-                  ? "btn-primary"
-                  : "btn-ghost border border-base-300"
-              }`}
-              onClick={() => setColorScheme("dark")}
-              disabled={isInFlight}
+              className="spark-press px-3.5 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer disabled:opacity-45"
+              style={{
+                background: "var(--spark-lime)",
+                color: "var(--spark-on-accent)",
+              }}
+              disabled={!hasChanges || isInFlight}
+              onClick={onSubmit}
             >
-              Dark
+              {isInFlight ? "Saving…" : "Save changes"}
             </button>
           </div>
-
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost border border-base-300"
-            onClick={onResetAll}
-            disabled={!hasChanges || isInFlight}
-          >
-            Reset all
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            disabled={!hasChanges || isInFlight}
-            onClick={onSubmit}
-          >
-            {isInFlight ? "Saving..." : "Save changes"}
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       <TenantLogoCard tenantId={tenantId} />
 
@@ -412,8 +428,8 @@ const CustomThemeContent = () => {
   if (!tenantId) {
     return (
       <div className="p-6">
-        <div className="alert alert-error">
-          <span>Tenant identifier is not defined.</span>
+        <div className="spark-studio-banner is-error">
+          <span>Select a workspace to customize theme tokens.</span>
         </div>
       </div>
     );

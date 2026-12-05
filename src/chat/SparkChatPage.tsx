@@ -161,7 +161,7 @@ const ThreadList: React.FC<{
           <button
             type="button"
             onClick={() => setUnreadOnly(true)}
-            className="px-2.5 py-1 rounded-full font-semibold cursor-pointer"
+            className="spark-press px-2.5 py-1 rounded-full font-semibold cursor-pointer"
             style={{
               background: unreadOnly ? "var(--spark-lime)" : "transparent",
               color: unreadOnly ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
@@ -172,7 +172,7 @@ const ThreadList: React.FC<{
           </button>
         </div>
       </div>
-      <div className="overflow-y-auto" style={{ maxHeight: "calc(100vh - 255px)" }}>
+      <div className="overflow-y-auto" style={{ maxHeight: "calc(100dvh - 255px)" }}>
       {filteredThreads.length === 0 ? (
         <div className="p-6 text-center text-xs" style={{ color: "var(--spark-text-meta)" }}>
           No matching threads.

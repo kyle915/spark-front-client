@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { SparkMark } from "@/recap/SparkMark";
 
 /**
@@ -14,6 +14,7 @@ export function RecapDocument({
   actions,
   brandName,
   brandLogoUrl,
+  brandLogoPlate = "light",
 }: {
   children: ReactNode;
   status?: string | null;
@@ -23,12 +24,22 @@ export function RecapDocument({
   actions?: ReactNode;
   brandName?: string | null;
   brandLogoUrl?: string | null;
+  brandLogoPlate?: "light" | "dark";
 }) {
+  const [logoFailed, setLogoFailed] = useState(false);
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [brandLogoUrl]);
+
   const badge = (status ?? "").trim();
   const approved = badge.toUpperCase() === "APPROVED";
   const cleanBrand =
     brandName && brandName.trim() && brandName.trim().toLowerCase() !== "spark"
       ? brandName.trim()
+      : null;
+  const activeLogoUrl =
+    brandLogoUrl && brandLogoUrl.trim() && !logoFailed
+      ? brandLogoUrl.trim()
       : null;
 
   return (
@@ -45,13 +56,28 @@ export function RecapDocument({
         }
       >
         <div className="flex items-center gap-3.5 min-w-0">
-          {brandLogoUrl ? (
+          {activeLogoUrl ? (
             <>
-              <img
-                src={brandLogoUrl}
-                alt={cleanBrand ?? "Brand"}
-                className="h-7 max-h-7 max-w-[8.5rem] w-auto object-contain shrink-0"
-              />
+              {brandLogoPlate === "dark" ? (
+                <span
+                  className="inline-flex items-center justify-center rounded-lg px-2 py-1 shrink-0"
+                  style={{ background: "#0A0B0D" }}
+                >
+                  <img
+                    src={activeLogoUrl}
+                    alt={cleanBrand ?? "Brand"}
+                    onError={() => setLogoFailed(true)}
+                    className="h-7 max-h-7 max-w-[8.5rem] w-auto object-contain shrink-0"
+                  />
+                </span>
+              ) : (
+                <img
+                  src={activeLogoUrl}
+                  alt={cleanBrand ?? "Brand"}
+                  onError={() => setLogoFailed(true)}
+                  className="h-7 max-h-7 max-w-[8.5rem] w-auto object-contain shrink-0"
+                />
+              )}
               <span
                 aria-hidden
                 style={{

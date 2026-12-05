@@ -158,7 +158,7 @@ const ChatConversation: React.FC<{
   threadUuid,
   onSent,
   showHeader = true,
-  height = "calc(100vh - 180px)",
+  height = "calc(100dvh - 180px)",
 }) => {
   const [refreshKey, setRefreshKey] = useState(0);
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -707,7 +707,7 @@ const ChatConversation: React.FC<{
               uploading ||
               (!composer.trim() && attachments.length === 0)
             }
-            className="px-4 py-2.5 rounded-xl text-sm font-semibold transition"
+            className="spark-press px-4 py-2.5 rounded-xl text-sm font-semibold transition"
             style={{
               background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",

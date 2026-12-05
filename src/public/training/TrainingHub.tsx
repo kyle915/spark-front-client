@@ -159,6 +159,7 @@ function ResourceCard({
             <button
               type="button"
               onClick={() => openExternally(res.url)}
+              className="spark-press"
               style={{
                 fontFamily: MONO,
                 fontSize: 12,
@@ -180,6 +181,7 @@ function ResourceCard({
             <button
               type="button"
               onClick={() => setPlaying(true)}
+              className="spark-press"
               style={{
                 fontFamily: MONO,
                 fontSize: 12,
@@ -274,11 +276,11 @@ export default function TrainingHub() {
   const shell = (children: ReactNode) => (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: theme.bg,
         color: theme.text,
         fontFamily: BODY,
-        padding: "0 0 64px",
+        padding: "0 0 calc(64px + env(safe-area-inset-bottom, 0px))",
       }}
     >
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "0 18px" }}>

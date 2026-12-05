@@ -3,6 +3,7 @@ import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
 import environment from "@/api/relay/environment";
@@ -70,6 +71,8 @@ const PhotoWallBody: React.FC<{
   category: string;
   search: string;
   pinnedOnly: boolean;
+  hasActiveFilters: boolean;
+  onResetFilters: () => void;
   fetchKey: number;
   bump: () => void;
 }> = ({
@@ -81,6 +84,8 @@ const PhotoWallBody: React.FC<{
   category,
   search,
   pinnedOnly,
+  hasActiveFilters,
+  onResetFilters,
   fetchKey,
   bump,
 }) => {
@@ -293,6 +298,7 @@ const PhotoWallBody: React.FC<{
                 <SparkThumb
                   sources={thumbSources(photo.url, 400)}
                   alt={photo.caption || photo.store || "In-store photo"}
+                  className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
                 />
               </button>
               <button
@@ -338,9 +344,26 @@ const PhotoWallBody: React.FC<{
       </div>
 
       {photos.length === 0 && (
-        <p className="text-sm" style={META}>
-          No approved in-store demo photos match these filters yet.
-        </p>
+        <SparkEmptyState
+          title="No in-store photos match these filters"
+          body={
+            hasActiveFilters
+              ? "Broaden your retailer, market, category, or date range to see approved field photos."
+              : "Approved recap photos appear here automatically once activations are reviewed."
+          }
+          action={
+            hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="spark-press px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                style={PRIMARY_BTN_STYLE}
+              >
+                Reset filters
+              </button>
+            ) : undefined
+          }
+        />
       )}
 
       {hasMore && (
@@ -423,6 +446,39 @@ export const PhotoWallPage: React.FC = () => {
     });
   }, [searchParams]);
 
+  const hasActiveFilters = Boolean(
+    range !== "all" ||
+      retailerInput.trim() ||
+      marketInput.trim() ||
+      skuInput.trim() ||
+      categoryInput.trim() ||
+      searchInput.trim() ||
+      pinnedOnly,
+  );
+
+  const resetAllFilters = () => {
+    setRange("all");
+    setRetailerInput("");
+    setMarketInput("");
+    setSkuInput("");
+    setCategoryInput("");
+    setSearchInput("");
+    setDebounced({
+      retailer: "",
+      market: "",
+      sku: "",
+      category: "",
+      search: "",
+    });
+    setPinnedOnly(false);
+    const next = new URLSearchParams(searchParams);
+    next.delete("retailer");
+    next.delete("market");
+    next.delete("pinned");
+    setSearchParams(next, { replace: true });
+    setFetchKey((k) => k + 1);
+  };
+
   return (
     <div className="space-y-5 max-w-7xl spark-scale">
       <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
@@ -494,9 +550,25 @@ export const PhotoWallPage: React.FC = () => {
 
       <Suspense
         fallback={
-          <p className="text-sm" style={META}>
-            Loading photo wall…
-          </p>
+          <div
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"
+            aria-busy="true"
+            aria-label="Loading photo wall"
+          >
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+              <div
+                key={i}
+                className="rounded-xl overflow-hidden"
+                style={{ border: "1px solid var(--spark-border)" }}
+              >
+                <div className="skeleton-block aspect-[4/3] w-full" />
+                <div className="p-2.5 space-y-1.5">
+                  <div className="skeleton-block h-3.5 w-3/4 rounded" />
+                  <div className="skeleton-block h-3 w-1/2 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
         }
       >
         <PhotoWallBody
@@ -508,6 +580,8 @@ export const PhotoWallPage: React.FC = () => {
           category={debounced.category}
           search={debounced.search}
           pinnedOnly={pinnedOnly}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={resetAllFilters}
           fetchKey={fetchKey}
           bump={() => setFetchKey((k) => k + 1)}
         />

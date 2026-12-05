@@ -709,10 +709,11 @@ const Shell: React.FC<{
   <div
     data-theme="spark-v2"
     data-spark-mode="light"
-    className="min-h-screen"
+    className="min-h-dvh"
     style={{
       background: pick(brandVars, "--color-base-200", "#f6f6f2"),
       colorScheme: "light",
+      paddingBottom: "env(safe-area-inset-bottom, 0px)",
     }}
   >
     <div className="max-w-xl mx-auto px-5 py-10">

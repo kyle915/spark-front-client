@@ -1,56 +1,38 @@
 import { useCallback, useState } from "react";
 import type { CampaignReportPhoto } from "./CampaignReportView";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
+import SparkThumb from "@/shared/SparkThumb";
+import { thumbSources } from "@/utils/thumb";
 
 /**
- * Photo highlights gallery for a campaign report.
+ * Editorial 1+4 Hero Bento gallery for a campaign report.
  *
  * Rendered inside the shared <CampaignReportView>, so it surfaces on BOTH the
  * authenticated admin report (/report-view/:requestId) and the public/client
  * shareable page (/report/:token) from one mount point.
- *
- * Renders a responsive thumbnail grid (2 / 3 / 4 columns by breakpoint) of
- * lazy-loaded, cover-cropped images. Clicking a thumb opens a plain-React
- * lightbox overlay (no external library): a blurred backdrop with the full
- * image centered, the caption (when present), and prev/next arrows.
- *
- *   • Close: backdrop click, the ✕ button, or Escape.
- *   • Step: the ‹ / › arrow buttons or the keyboard ← / → keys (clamped — it
- *     does not wrap past the first/last photo).
- *
- * The overlay chrome (fixed inset, rgba scrim + backdrop blur, stop-propagation
- * inner panel, Escape-to-close) mirrors the AskAiModal pattern in
- * src/components/ai/AskAiButton.tsx.
- *
- * Empty state: when there are no photos it renders nothing — no empty gallery
- * frame, no header.
- *
- * Styling uses the spark-v2 dark tokens via inline CSS-var fallbacks (matching
- * <CampaignReportView>) so it stays on-brand even on the un-themed public page.
  */
 
 const C = {
   surface: "var(--recap-surface, #ffffff)",
-  surface2: "var(--recap-surface, #ffffff)",
   border: "var(--recap-border, #e2e4d8)",
   text: "var(--recap-text, #14160f)",
-  lime: "var(--recap-heading, #3f5c12)",
   muted: "var(--recap-muted, #5c6154)",
   faint: "var(--recap-faint, #7a7f70)",
 } as const;
 
-const cardStyle: React.CSSProperties = {
-  background: `linear-gradient(180deg, ${C.surface}, ${C.surface2})`,
+const frameStyle: React.CSSProperties = {
+  background: C.surface,
   border: `1px solid ${C.border}`,
-  borderRadius: 20,
+  borderRadius: 12,
 };
 
 const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p
     className="mono"
     style={{
-      fontSize: 10,
-      letterSpacing: "0.18em",
+      fontSize: 10.5,
+      fontWeight: 600,
+      letterSpacing: "0.14em",
       textTransform: "uppercase",
       color: C.faint,
       margin: 0,
@@ -60,82 +42,244 @@ const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   </p>
 );
 
-// ─── Gallery ────────────────────────────────────────────────────────────
 const CampaignPhotoHighlights: React.FC<{
   photos: ReadonlyArray<CampaignReportPhoto>;
 }> = ({ photos }) => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [expandedAll, setExpandedAll] = useState(false);
 
   const close = useCallback(() => setOpenIndex(null), []);
   const step = useCallback((next: number) => setOpenIndex(next), []);
 
-  // Empty state: render nothing — no header, no empty frame.
   if (!photos || photos.length === 0) return null;
+
+  const hero = photos[0];
+  const secondary = photos.slice(1, 5);
+  const overflowCount = Math.max(0, photos.length - 5);
+  const remaining = expandedAll ? photos.slice(5) : [];
 
   return (
     <section style={{ marginBottom: 28 }}>
-      <SectionLabel>Photo highlights</SectionLabel>
-      <div
-        style={{
-          display: "grid",
-          gap: 12,
-          // Responsive: ~2 cols on phones, 3 on tablets, 4 on desktop. The
-          // auto-fill min keeps thumbs from stretching too wide on big screens.
-          gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
-          marginTop: 10,
-        }}
-      >
-        {photos.map((p, i) => (
+      <div className="flex items-center justify-between gap-3 mb-2.5">
+        <SectionLabel>
+          Photo highlights · {photos.length.toLocaleString("en-US")}
+        </SectionLabel>
+        {photos.length > 5 ? (
+          <button
+            type="button"
+            onClick={() => setExpandedAll((v) => !v)}
+            className="spark-press text-xs font-semibold cursor-pointer px-2.5 py-1 rounded-lg"
+            style={{
+              background: "transparent",
+              border: `1px solid ${C.border}`,
+              color: C.text,
+            }}
+          >
+            {expandedAll
+              ? "Collapse grid"
+              : `Show all ${photos.length.toLocaleString("en-US")} photos`}
+          </button>
+        ) : null}
+      </div>
+
+      {photos.length === 1 ? (
+        <figure
+          style={{ ...frameStyle, margin: 0, padding: 0, overflow: "hidden" }}
+          className="group"
+        >
+          <button
+            type="button"
+            onClick={() => setOpenIndex(0)}
+            aria-label={
+              hero.caption ? `Enlarge photo: ${hero.caption}` : "Enlarge photo 1"
+            }
+            className="block w-full p-0 border-0 bg-transparent cursor-pointer overflow-hidden aspect-[16/10] max-h-[420px]"
+          >
+            <SparkThumb
+              sources={thumbSources(hero.url, 800)}
+              alt={hero.caption || "Activation photo 1"}
+              className="object-[center_30%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+            />
+          </button>
+          {hero.caption ? (
+            <figcaption
+              style={{
+                padding: "0.65rem 0.9rem",
+                fontSize: 12.5,
+                color: C.muted,
+                borderTop: `1px solid ${C.border}`,
+              }}
+            >
+              {hero.caption}
+            </figcaption>
+          ) : null}
+        </figure>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[1.32fr_1fr] gap-3 items-stretch">
+          {/* Lead 4:3 editorial hero shot */}
           <figure
-            key={`${p.url}-${i}`}
-            style={{ ...cardStyle, margin: 0, padding: 0, overflow: "hidden" }}
+            style={{ ...frameStyle, margin: 0, padding: 0, overflow: "hidden" }}
+            className="group flex flex-col"
           >
             <button
               type="button"
-              onClick={() => setOpenIndex(i)}
+              onClick={() => setOpenIndex(0)}
               aria-label={
-                p.caption ? `Enlarge photo: ${p.caption}` : `Enlarge photo ${i + 1}`
+                hero.caption
+                  ? `Enlarge featured photo: ${hero.caption}`
+                  : "Enlarge featured photo"
               }
-              style={{
-                display: "block",
-                width: "100%",
-                padding: 0,
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-              }}
+              className="relative block w-full flex-1 min-h-[240px] sm:min-h-[310px] p-0 border-0 bg-transparent cursor-pointer overflow-hidden aspect-[4/3] lg:aspect-auto"
             >
-              <img
-                src={p.url}
-                alt={p.caption || `Activation photo ${i + 1}`}
-                loading="lazy"
-                style={{
-                  width: "100%",
-                  height: 180,
-                  objectFit: "cover",
-                  display: "block",
-                }}
+              <SparkThumb
+                sources={thumbSources(hero.url, 800)}
+                alt={hero.caption || "Featured activation photo"}
+                className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
               />
             </button>
-            {p.caption ? (
+            {hero.caption ? (
               <figcaption
+                className="truncate"
                 style={{
-                  padding: "0.6rem 0.8rem",
+                  padding: "0.6rem 0.85rem",
                   fontSize: 12,
                   color: C.muted,
                   borderTop: `1px solid ${C.border}`,
                 }}
               >
-                {p.caption}
+                {hero.caption}
               </figcaption>
             ) : null}
           </figure>
-        ))}
-      </div>
+
+          {/* Supporting 2x2 photo tiles */}
+          <div
+            className={`grid gap-3 ${
+              secondary.length === 1 ? "grid-cols-1" : "grid-cols-2"
+            }`}
+          >
+            {secondary.map((p, idx) => {
+              const photoIdx = idx + 1;
+              const isLastBentoSlot =
+                idx === secondary.length - 1 && overflowCount > 0 && !expandedAll;
+              return (
+                <figure
+                  key={`${p.url}-${photoIdx}`}
+                  style={{
+                    ...frameStyle,
+                    margin: 0,
+                    padding: 0,
+                    overflow: "hidden",
+                  }}
+                  className="group flex flex-col"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenIndex(photoIdx)}
+                    aria-label={
+                      isLastBentoSlot
+                        ? `Open lightbox (${overflowCount + 1} more photos)`
+                        : p.caption
+                          ? `Enlarge photo: ${p.caption}`
+                          : `Enlarge photo ${photoIdx + 1}`
+                    }
+                    className="relative block w-full aspect-[4/3] p-0 border-0 bg-transparent cursor-pointer overflow-hidden"
+                  >
+                    <SparkThumb
+                      sources={thumbSources(p.url, 400)}
+                      alt={p.caption || `Activation photo ${photoIdx + 1}`}
+                      className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.025]"
+                    />
+                    {isLastBentoSlot ? (
+                      <span
+                        className="absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
+                        style={{
+                          background: "rgba(20, 22, 15, 0.56)",
+                          backdropFilter: "blur(4px)",
+                          WebkitBackdropFilter: "blur(4px)",
+                          color: "#f6f6f2",
+                        }}
+                      >
+                        +{overflowCount} more
+                      </span>
+                    ) : null}
+                  </button>
+                  {p.caption && !isLastBentoSlot ? (
+                    <figcaption
+                      className="truncate"
+                      style={{
+                        padding: "0.45rem 0.65rem",
+                        fontSize: 11.5,
+                        color: C.muted,
+                        borderTop: `1px solid ${C.border}`,
+                      }}
+                    >
+                      {p.caption}
+                    </figcaption>
+                  ) : null}
+                </figure>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {remaining.length > 0 ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
+          {remaining.map((p, idx) => {
+            const photoIdx = idx + 5;
+            return (
+              <figure
+                key={`${p.url}-${photoIdx}`}
+                style={{
+                  ...frameStyle,
+                  margin: 0,
+                  padding: 0,
+                  overflow: "hidden",
+                }}
+                className="group flex flex-col"
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenIndex(photoIdx)}
+                  aria-label={
+                    p.caption
+                      ? `Enlarge photo: ${p.caption}`
+                      : `Enlarge photo ${photoIdx + 1}`
+                  }
+                  className="block w-full aspect-[4/3] p-0 border-0 bg-transparent cursor-pointer overflow-hidden"
+                >
+                  <SparkThumb
+                    sources={thumbSources(p.url, 400)}
+                    alt={p.caption || `Activation photo ${photoIdx + 1}`}
+                    className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.025]"
+                  />
+                </button>
+                {p.caption ? (
+                  <figcaption
+                    className="truncate"
+                    style={{
+                      padding: "0.45rem 0.65rem",
+                      fontSize: 11.5,
+                      color: C.muted,
+                      borderTop: `1px solid ${C.border}`,
+                    }}
+                  >
+                    {p.caption}
+                  </figcaption>
+                ) : null}
+              </figure>
+            );
+          })}
+        </div>
+      ) : null}
 
       {openIndex !== null ? (
         <PhotoLightbox
-          photos={photos.map((p) => ({ url: p.url, caption: p.caption ?? undefined }))}
+          photos={photos.map((p) => ({
+            url: p.url,
+            caption: p.caption ?? undefined,
+          }))}
           index={openIndex}
           onClose={close}
           onStep={step}

@@ -9,6 +9,7 @@ import {
 } from "react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import { useLazyLoadQuery, usePreloadedQuery } from "react-relay/hooks";
 import DataTableRelay from "@/shared/DataTableRelay";
 import {
@@ -28,7 +29,7 @@ import type { RmmClientsQuery as RmmClientsQueryType } from "@/api/queries/__gen
 import type { PreloadedQuery } from "react-relay";
 import type { CustomRecapRow } from "@/types/columnsTypes";
 import { createCustomRecapColumns } from "@/utils/columns";
-import { ArrowPathIcon, CameraIcon } from "@heroicons/react/24/solid";
+import { ArrowPathIcon } from "@heroicons/react/24/solid";
 import { EyeIcon } from "@heroicons/react/24/outline";
 
 import { Link, useSearchParams } from "react-router";
@@ -82,7 +83,7 @@ const CustomRecapsTableContent = ({
 
   if (!connection) {
     return (
-      <div className="alert alert-warning">
+      <div className="spark-studio-banner is-warn">
         <span>Custom Recap data is not available.</span>
       </div>
     );
@@ -390,23 +391,17 @@ const RecapCustomList = () => {
 
   return (
     <Layout>
-      {/* =========================
-          HEADER
-      ========================= */}
-      <div className="mb-4 flex items-end justify-between gap-3 flex-wrap">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <CameraIcon className="w-6 h-6" />
-            </div>
-            <h1>Custom Recaps</h1>
-          </div>
-          <p className="text-base-content/70">Manage your custom recaps.</p>
-        </div>
-        <ImportConnecteamButton
-          onImported={() => refreshRef.current?.()}
-        />
-      </div>
+      <SparkPageHeader
+        eyebrow="Field recaps"
+        title="Custom Recaps"
+        support="Browse and filter approved custom activation recaps."
+        className="mb-4"
+        action={
+          <ImportConnecteamButton
+            onImported={() => refreshRef.current?.()}
+          />
+        }
+      />
 
       {/* =========================
           CONTENT
@@ -511,8 +506,8 @@ const RecapCustomList = () => {
               onRefreshReady={(fn) => (refreshRef.current = fn)}
             />
           ) : (
-            <div className="alert alert-warning">
-              <span>Tenant ID is required to load custom recaps.</span>
+            <div className="spark-studio-banner is-warn">
+              <span>Select a workspace to load custom recaps.</span>
             </div>
           )}
         </div>

@@ -5,6 +5,11 @@ import type { CampaignReportData } from "@/reports/CampaignReportView";
 import { computeCampaignConversionPct } from "@/reports/campaignFunnel";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { RecapDocument } from "@/recap/RecapDocument";
+import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
+import {
+  tenantLogoCandidates,
+  tenantLogoPlate,
+} from "@/layout/tenantLogo";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import {
   buildRecapPhotosZipFilename,
@@ -63,12 +68,37 @@ function errorCopy(status: number, code: string, serverMessage?: string): string
 const Shell: React.FC<{
   children: React.ReactNode;
   brandName?: string | null;
+  brandLogoUrl?: string | null;
+  brandLogoPlate?: "light" | "dark";
   status?: string | null;
   actions?: React.ReactNode;
-}> = ({ children, brandName, status, actions }) => (
-  <RecapDocument page brandName={brandName} status={status} actions={actions}>
-    <main className="recap-doc-body">{children}</main>
-  </RecapDocument>
+}> = ({
+  children,
+  brandName,
+  brandLogoUrl,
+  brandLogoPlate,
+  status,
+  actions,
+}) => (
+  <TenantBrandedRecap className="min-h-dvh">
+    <RecapDocument
+      page
+      brandName={brandName}
+      brandLogoUrl={brandLogoUrl}
+      brandLogoPlate={brandLogoPlate}
+      status={status}
+      actions={actions}
+    >
+      <main
+        className="recap-doc-body"
+        style={{
+          paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
+        }}
+      >
+        {children}
+      </main>
+    </RecapDocument>
+  </TenantBrandedRecap>
 );
 
 const PublicCampaignReport: React.FC = () => {
@@ -184,10 +214,60 @@ const PublicCampaignReport: React.FC = () => {
     return (
       <Shell>
         <div
-          className="spark-card p-10 text-center text-sm"
-          style={{ color: "var(--recap-muted, #5c6154)" }}
+          className="space-y-6"
+          aria-busy="true"
+          aria-label="Loading campaign report"
         >
-          Loading report…
+          <header className="px-1 pt-1 space-y-2.5">
+            <div
+              className="skeleton-block rounded-lg"
+              style={{ height: 34, width: "min(64%, 420px)" }}
+            />
+            <div
+              className="skeleton-block rounded-md"
+              style={{ height: 14, width: "min(44%, 260px)" }}
+            />
+          </header>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="rounded-xl p-4 space-y-2"
+                style={{
+                  background: "var(--recap-surface, #ffffff)",
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                }}
+              >
+                <div
+                  className="skeleton-block rounded"
+                  style={{ height: 11, width: 76 }}
+                />
+                <div
+                  className="skeleton-block rounded"
+                  style={{ height: 26, width: 64 }}
+                />
+              </div>
+            ))}
+          </div>
+          <div
+            className="skeleton-block w-full rounded-xl"
+            style={{ height: 260 }}
+          />
+          <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-3">
+            <div
+              className="skeleton-block w-full rounded-xl"
+              style={{ aspectRatio: "4 / 3", maxHeight: 340 }}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="skeleton-block rounded-xl"
+                  style={{ aspectRatio: "4 / 3" }}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       </Shell>
     );
@@ -209,6 +289,12 @@ const PublicCampaignReport: React.FC = () => {
 
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
   const convPct = computeCampaignConversionPct(report.kpis);
+  const brandLogoUrl = report.brandName
+    ? (tenantLogoCandidates({ name: report.brandName })[0] ?? null)
+    : null;
+  const brandLogoPlate = report.brandName
+    ? tenantLogoPlate({ name: report.brandName }, true)
+    : "light";
 
   return (
     <>
@@ -218,27 +304,46 @@ const PublicCampaignReport: React.FC = () => {
           aria-label="Campaign report summary bar"
           className="fixed top-0 inset-x-0 z-40 px-4 py-2.5 transition-all"
           style={{
-            background: "rgba(255, 255, 255, 0.92)",
-            backdropFilter: "blur(14px)",
-            WebkitBackdropFilter: "blur(14px)",
+            background: "rgba(246, 246, 242, 0.92)",
+            backdropFilter: "saturate(160%) blur(14px)",
+            WebkitBackdropFilter: "saturate(160%) blur(14px)",
             borderBottom: "1px solid var(--recap-border, #e2e4d8)",
             color: "var(--recap-text, #14160f)",
           }}
         >
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold truncate">
-                {report.brandName ? `${report.brandName} · ` : ""}
-                {report.title}
-              </p>
-              {report.dateRange ? (
-                <p
-                  className="text-[11px] truncate"
-                  style={{ color: "var(--recap-muted, #5c6154)" }}
-                >
-                  {report.dateRange}
-                </p>
+            <div className="flex items-center gap-2.5 min-w-0">
+              {brandLogoUrl ? (
+                <img
+                  src={brandLogoUrl}
+                  alt={report.brandName || "Brand"}
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                  className="h-6 w-auto max-w-[6.5rem] object-contain rounded shrink-0"
+                  style={
+                    brandLogoPlate === "dark"
+                      ? { background: "#0A0B0D", padding: "3px 6px" }
+                      : undefined
+                  }
+                />
               ) : null}
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate">
+                  {report.brandName && !brandLogoUrl
+                    ? `${report.brandName} · `
+                    : ""}
+                  {report.title}
+                </p>
+                {report.dateRange ? (
+                  <p
+                    className="text-[11px] truncate"
+                    style={{ color: "var(--recap-muted, #5c6154)" }}
+                  >
+                    {report.dateRange}
+                  </p>
+                ) : null}
+              </div>
             </div>
             <div className="hidden md:flex items-center gap-4 tab-num text-xs">
               <div className="flex items-baseline gap-1.5">
@@ -314,6 +419,8 @@ const PublicCampaignReport: React.FC = () => {
       ) : null}
       <Shell
         brandName={report.brandName}
+        brandLogoUrl={brandLogoUrl}
+        brandLogoPlate={brandLogoPlate}
         status="APPROVED"
         actions={
           <div className="flex items-center gap-2">

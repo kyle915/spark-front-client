@@ -417,8 +417,13 @@ const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div
     data-theme="spark-v2"
     data-spark-mode="light"
-    className="min-h-screen"
-    style={{ background: "#f6f6f2", color: "#14160f", colorScheme: "light" }}
+    className="min-h-dvh"
+    style={{
+      background: "#f6f6f2",
+      color: "#14160f",
+      colorScheme: "light",
+      paddingBottom: "env(safe-area-inset-bottom, 0px)",
+    }}
   >
     <div className="max-w-2xl mx-auto px-5 py-10 sm:py-12">
       <div className="mb-7">

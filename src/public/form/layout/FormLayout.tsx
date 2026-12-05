@@ -68,7 +68,7 @@ export default function SparkFormLayout({
     <div
       data-theme="spark-v2"
       data-spark-mode="light"
-      className="min-h-screen flex flex-col"
+      className="min-h-dvh flex flex-col"
       style={{
         background: "var(--spark-bg, #f6f6f2)",
         color: "var(--spark-text, #14160f)",
@@ -148,10 +148,12 @@ export default function SparkFormLayout({
 
       {/* Footer */}
       <footer
-        className="px-6 py-5 mt-auto"
+        className="px-6 mt-auto"
         style={{
           borderTop: "1px solid var(--spark-border, #dcddd5)",
           background: "#ffffff",
+          paddingTop: "1.25rem",
+          paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))",
         }}
       >
         <div className="max-w-5xl mx-auto flex items-center justify-between flex-wrap gap-2 text-xs">

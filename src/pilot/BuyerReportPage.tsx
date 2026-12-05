@@ -147,11 +147,7 @@ const BuyerReportBody: React.FC<{
   }, [reportRows]);
 
   if (!ws || !report) {
-    return (
-      <p className="text-sm" style={META}>
-        Loading buyer report…
-      </p>
-    );
+    return <PanelSkeleton label="Loading buyer report" />;
   }
 
   return (

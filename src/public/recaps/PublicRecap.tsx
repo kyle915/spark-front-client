@@ -7,6 +7,10 @@ import {
 import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
 import { recapBrandBtn } from "@/recap/recapBrandStyle";
 import { RecapDocument } from "@/recap/RecapDocument";
+import {
+  tenantLogoCandidates,
+  tenantLogoPlate,
+} from "@/layout/tenantLogo";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { RecapShareFieldSections } from "@/recap/RecapFieldRows";
 import PublicDeadLink from "@/public/PublicDeadLink";
@@ -291,6 +295,15 @@ const PublicRecap: React.FC = () => {
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
+  const brandLogoUrl =
+    brandName !== "Spark"
+      ? (tenantLogoCandidates({ name: brandName })[0] ?? null)
+      : null;
+  const brandLogoPlate =
+    brandName !== "Spark"
+      ? tenantLogoPlate({ name: brandName }, true)
+      : "light";
+
   const shell = (children: React.ReactNode, actions?: React.ReactNode) => (
     <TenantBrandedRecap
       cssVariables={brand?.cssVariables}
@@ -301,6 +314,8 @@ const PublicRecap: React.FC = () => {
         page
         status={recap ? (recap.approved ? "APPROVED" : "DRAFT") : null}
         brandName={brandName !== "Spark" ? brandName : null}
+        brandLogoUrl={brandLogoUrl}
+        brandLogoPlate={brandLogoPlate}
         actions={actions}
       >
         <main

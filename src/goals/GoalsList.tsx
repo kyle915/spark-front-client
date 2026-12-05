@@ -1,12 +1,13 @@
 import SparkOverlay from "@/shared/SparkOverlay";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ArrowPathIcon, FlagIcon, PencilIcon } from "@heroicons/react/24/solid";
+import { ArrowPathIcon, PencilIcon } from "@heroicons/react/24/solid";
 import { useForm } from "react-hook-form";
 import { useMutation } from "react-relay/hooks";
 
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import DataTableRelay from "@/shared/DataTableRelay";
 import type { Column } from "@/types/columnsTypes";
 import { useAuthStore } from "@/store/authStore";
@@ -331,8 +332,8 @@ const GoalsList = () => {
   if (!tenantId) {
     return (
       <Layout>
-        <div className="alert alert-warning">
-          <span>Select a tenant to view goals.</span>
+        <div className="spark-studio-banner is-warn">
+          <span>Select a workspace to view goals.</span>
         </div>
       </Layout>
     );
@@ -341,33 +342,42 @@ const GoalsList = () => {
   return (
     <Layout>
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-              <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                <FlagIcon className="w-8 h-8" />
-              </div>
-              <h1>Goals</h1>
+        <SparkPageHeader
+          eyebrow="Performance"
+          title="Goals"
+          support="Annual RMM sampling, reach, and conversion targets for the active workspace."
+          action={
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="spark-press px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+                onClick={() => void fetchGoals()}
+                disabled={loading}
+              >
+                <ArrowPathIcon
+                  className={loading ? "w-3.5 h-3.5 animate-spin" : "w-3.5 h-3.5"}
+                />
+                Reload
+              </button>
+
+              <Link
+                className="spark-press px-3.5 py-1.5 rounded-[8px] text-xs font-semibold no-underline"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                }}
+                to="/goals/create"
+              >
+                Create Goal
+              </Link>
             </div>
-            <p className="text-base-content/70">Goals by RMM for the current tenant.</p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => void fetchGoals()}
-              disabled={loading}
-            >
-              <ArrowPathIcon className={loading ? "w-4 h-4 animate-spin" : "w-4 h-4"} />
-              Reload
-            </button>
-
-            <Link className="btn btn-primary btn-sm" to="/goals/create">
-              Create Goal
-            </Link>
-          </div>
-        </div>
+          }
+        />
 
         <DataTableRelay<GoalRow>
           columns={goalsColumns}

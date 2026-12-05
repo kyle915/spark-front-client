@@ -14,6 +14,26 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-05ds",
+    date: "December 5, 2026",
+    title: "Co-Branded Public Reports & Live Views, Above-the-Fold Home Triage & Editorial Photo Bento",
+    items: [
+      "Shared Campaign Reports (/report/:token), shared Recaps (/r/:token), and Client Live (/client-live/:token) now feature official Brand × Spark header lockups on warm studio paper, instant shimmer loading layouts with zero page jump, and live pulsing indicators on active shifts.",
+      "Client Home now surfaces pending approvals, overdue recaps, and unread updates in an immediate action strip right at the top of Overview, with clear section rhythm separating Field Proof & Shelf Health from Pace & Horizon.",
+      "Campaign Reports now showcase activation photography in an asymmetric Hero Bento layout with portrait-friendly framing and progressive thumbnail loading, and Photo Wall includes a one-click Reset filters empty state.",
+    ],
+  },
+  {
+    id: "2026-12-05dso",
+    date: "December 5, 2026",
+    title: "Unified Spark v2 Studio Chrome Across Catalogs, Goals, Custom Recaps & Mobile 100dvh Shells",
+    staffOnly: true,
+    items: [
+      "Migrated Custom Recaps, Goals, Create Goals, Event Types, Request Types, Product Types, and Theme Customization off legacy DaisyUI glowing headers and alert bars onto unified SparkPageHeader and studio banner chrome across Dark and Light mode.",
+      "Standardized mobile-first shells and split scroll panes — including BA Chat, Training Hub, Public Request Form, Public Approve, Receipt Upload, and the mobile navigation drawer — onto dynamic 100dvh viewports with iOS safe-area inset clearance and tactile press feedback.",
+    ],
+  },
+  {
     id: "2026-12-05lv",
     date: "December 5, 2026",
     title: "Bulk Client Approvals, Shelf OOS Radar & Restock Proof, Shared Report Photos .zip & Live Shift Maps",
