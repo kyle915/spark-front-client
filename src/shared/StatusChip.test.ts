@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statusTone } from "./StatusChip";
+import { statusTone } from "./statusTone";
 
 describe("statusTone", () => {
   it("maps the three tones consistently", () => {

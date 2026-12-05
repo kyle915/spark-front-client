@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { statusTone, type StatusTone } from "./statusTone";
+
+export type { StatusTone } from "./statusTone";
 
 /**
  * One place that decides what colour a status is.
@@ -13,7 +16,6 @@ import type { ReactNode } from "react";
  * Use this instead of hand-styling a pill so the same status always looks
  * the same on every screen.
  */
-export type StatusTone = "attention" | "done" | "progress" | "neutral";
 
 const TONE_CLASS: Record<StatusTone, string> = {
   attention: "chip-orange",
@@ -21,34 +23,6 @@ const TONE_CLASS: Record<StatusTone, string> = {
   progress: "chip-sky",
   neutral: "chip-muted",
 };
-
-const STATUS_TONE: Record<string, StatusTone> = {
-  // review / approval
-  needs_review: "attention",
-  review: "attention",
-  overdue: "attention",
-  declined: "attention",
-  flagged: "attention",
-  approved: "done",
-  confirmed: "done",
-  paid: "done",
-  done: "done",
-  shared: "done",
-  // in flight
-  pending: "progress",
-  queue: "progress",
-  scheduled: "progress",
-  hours_approved: "progress",
-  // informational
-  archived: "neutral",
-  draft: "neutral",
-  not_filed: "neutral",
-};
-
-export function statusTone(status: string | null | undefined): StatusTone {
-  const key = (status ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-  return STATUS_TONE[key] ?? "neutral";
-}
 
 export function StatusChip({
   status,

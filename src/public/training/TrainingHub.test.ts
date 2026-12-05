@@ -3,7 +3,7 @@ import {
   isLiquidDeathBrand,
   trainingHubLogoSrc,
   trainingHubTheme,
-} from "./TrainingHub";
+} from "./trainingHubTheme";
 
 describe("training hub tenant skin", () => {
   it("keeps the Liquid Death cream/blood/Bungee look for Liquid Death", () => {

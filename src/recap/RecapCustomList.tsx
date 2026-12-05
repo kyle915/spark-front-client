@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
 } from "react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -89,7 +90,11 @@ const CustomRecapsTableContent = ({
 
   return (
     <DataTableRelay<CustomRecapRow>
-      connection={connection as any}
+      connection={
+        connection as unknown as ComponentProps<
+          typeof DataTableRelay<CustomRecapRow>
+        >["connection"]
+      }
       columns={createCustomRecapColumns()}
       currentPage={currentPage}
       pageSize={pageSize}

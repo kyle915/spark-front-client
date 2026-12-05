@@ -46,13 +46,11 @@ jobs:
       - name: Unit tests
         run: npm run test
 
-      # Lint is informational for now — the repo has ~33 pre-existing
-      # `no-explicit-any` errors that we'll clean up incrementally.
-      # Once they're gone, flip `continue-on-error` to false so lint
-      # becomes a hard gate.
+      # Hard zero-error, zero-warning gate (`eslint . --max-warnings 0`):
+      # blocks broken Fast Refresh exports, `no-explicit-any`, and
+      # `react-hooks/exhaustive-deps` regressions on every PR and push.
       - name: Lint
         run: npm run lint
-        continue-on-error: true
 
       # `build` is the heavy step: relay-compiler → tsc -b → vite build.
       # Any of those three failing here means the PR can't merge.

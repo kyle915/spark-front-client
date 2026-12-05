@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { TIME_SLOTS } from "./TimeSlotSelect";
+import { TIME_SLOTS } from "./timeSlots";
 
 /**
  * Public Spark request form (and admin request create) share TimeSlotSelect.

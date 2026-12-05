@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 import {
   DefaultRmmSelector,
   PeopleTabsSwitcher,
+} from "./peopleRoutingControls";
+import {
   filterRmmCandidates,
   parseRecapRecipientsList,
   resolvePeopleTab,
   type PersonRow,
-} from "./peopleRoutingControls";
+} from "./peopleRoutingHelpers";
 
 const SAMPLE_ROWS: PersonRow[] = [
   {

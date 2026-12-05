@@ -16,11 +16,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { tenantLogoPlate } from "@/layout/tenantLogo";
 import {
-  normalizeTenantKey,
-  tenantLogoCandidates,
-  tenantLogoPlate,
-} from "@/layout/tenantLogo";
+  trainingHubLogoSrc,
+  trainingHubTheme,
+  type TrainingHubTheme,
+} from "./trainingHubTheme";
 
 type ResourceKind = "video" | "pdf" | "link" | "page";
 
@@ -51,88 +52,9 @@ function apiOrigin(): string {
   }
 }
 
-/* Impact is the one heavy condensed face present on effectively every phone
-   and desktop, which is why the brand's own guide falls back to it. No
-   webfont round trip on a page BAs open on store LTE. */
-const DISPLAY =
-  'Bungee, Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 const BODY =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif';
-
-const INK = "#0A0A0A";
-const CREAM = "#F4EFE3";
-const BLOOD = "#D9251D";
-const GOLD = "#FFD83D";
-const MUTED = "#8C8880"; // warm grey, biased toward the cream rather than pure
-
-export type TrainingHubTheme = {
-  isLiquidDeath: boolean;
-  displayFont: string;
-  bg: string;
-  text: string;
-  accent: string;
-  secondary: string;
-  muted: string;
-  cardBg: string;
-  cardBorder: string;
-  description: string;
-  buttonBg: string;
-  buttonColor: string;
-  videoButtonBg: string;
-};
-
-export function isLiquidDeathBrand(
-  brandName: string | null | undefined,
-): boolean {
-  return normalizeTenantKey(brandName).includes("liquiddeath");
-}
-
-/** LD keeps its guide skin; everyone else gets neutral Spark dark + lime. */
-export function trainingHubTheme(
-  brandName: string | null | undefined,
-): TrainingHubTheme {
-  if (isLiquidDeathBrand(brandName)) {
-    return {
-      isLiquidDeath: true,
-      displayFont: DISPLAY,
-      bg: INK,
-      text: CREAM,
-      accent: BLOOD,
-      secondary: GOLD,
-      muted: MUTED,
-      cardBg: "#121110",
-      cardBorder: "rgba(244,239,227,0.14)",
-      description: "rgba(244,239,227,0.72)",
-      buttonBg: CREAM,
-      buttonColor: INK,
-      videoButtonBg: GOLD,
-    };
-  }
-  return {
-    isLiquidDeath: false,
-    displayFont:
-      "'Space Grotesk', 'Helvetica Neue', Arial, sans-serif",
-    bg: "#f6f6f2",
-    text: "#14160f",
-    accent: "#14160f",
-    secondary: "rgba(20, 22, 15, 0.78)",
-    muted: "rgba(20, 22, 15, 0.58)",
-    cardBg: "#ffffff",
-    cardBorder: "#dcddd5",
-    description: "rgba(20, 22, 15, 0.76)",
-    buttonBg: "#14160f",
-    buttonColor: "#ffffff",
-    videoButtonBg: "#14160f",
-  };
-}
-
-/** Same official marks check-in / spark-form resolve; null when unknown. */
-export function trainingHubLogoSrc(
-  brandName: string | null | undefined,
-): string | null {
-  return tenantLogoCandidates({ name: brandName ?? "" })[0] ?? null;
-}
 
 const KIND_LABEL: Record<ResourceKind, string> = {
   page: "Guide",

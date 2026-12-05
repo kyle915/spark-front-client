@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicFormCtaLabel } from "./PublicFormPill";
+import { publicFormCtaLabel } from "./publicFormCtaLabel";
 
 describe("publicFormCtaLabel", () => {
   it("labels spark-form links as External request link", () => {

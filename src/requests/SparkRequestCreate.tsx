@@ -11,11 +11,12 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
-import GooglePlacesInput, {
+import GooglePlacesInput from "@/components/inputs/GooglePlacesInput";
+import {
   ianaFromCoordsAndState,
   matchTimezoneOption,
   resolveAddressPlace,
-} from "@/components/inputs/GooglePlacesInput";
+} from "@/components/inputs/googlePlacesHelpers";
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import type { AccountMapQuery as AccountMapQueryType } from "@api/queries/__generated__/AccountMapQuery.graphql";
 import { fetchAccountList } from "@/components/pages/map/accountListApi";

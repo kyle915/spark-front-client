@@ -4,7 +4,7 @@ import {
   ianaFromCoordsAndState,
   normalizeForMatch,
   shouldAutoResolveTyped,
-} from "./GooglePlacesInput";
+} from "./googlePlacesHelpers";
 
 /**
  * Torch / public Spark request form — Account / Venue Name uses

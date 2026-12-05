@@ -27,12 +27,13 @@ import BaActivationPanel from "./BaActivationPanel";
 import {
   DefaultRmmSelector,
   PeopleTabsSwitcher,
-  filterRmmCandidates,
+} from "./peopleRoutingControls";
+import {
   parseRecapRecipientsList,
   resolvePeopleTab,
   type PeopleTab,
   type PersonRow,
-} from "./peopleRoutingControls";
+} from "./peopleRoutingHelpers";
 import {
   PEOPLE_PAGE_SIZE,
   mergePeopleById,
@@ -41,16 +42,6 @@ import {
   peopleSearchIsActive,
   peopleServerFilters,
 } from "./peopleListFilters";
-
-export {
-  DefaultRmmSelector,
-  PeopleTabsSwitcher,
-  filterRmmCandidates,
-  parseRecapRecipientsList,
-  resolvePeopleTab,
-  type PeopleTab,
-  type PersonRow,
-};
 
 /**
  * Spark v2 — People (user management).

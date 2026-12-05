@@ -129,7 +129,8 @@ import { useRecapPageCrumb } from "@/layout/pageCrumb";
 import ShareRecapModal from "@/recap/components/ShareRecapModal";
 import RecapStickyOpsBar from "@/recap/RecapStickyOpsBar";
 import useSparkRole from "@/hooks/useSparkRole";
-import { RetailerSuggestion, tickedByDefault } from "./RetailerSuggestion";
+import { RetailerSuggestion } from "./RetailerSuggestion";
+import { tickedByDefault } from "./retailerSuggestionCopy";
 import useBaLabel from "@/hooks/useBaLabel";
 import { RecapClientSignoff } from "@/recap/RecapClientSignoff";
 import { ClientTenantRecapBrand } from "@/recap/TenantBrandedRecap";
@@ -160,9 +161,9 @@ import {
   RecapDetailPanel,
   RecapDetailTabs,
   RecapKpiStrip,
-  isRecapBodyTab,
   type RecapDetailTab,
 } from "@/recap/RecapDetailShell";
+import { isRecapBodyTab } from "@/recap/recapDetailTabs";
 import { RecapClientSignoffMutation } from "@/api/mutations/RecapClientSignoffMutation";
 import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } from "@/api/mutations/__generated__/RecapClientSignoffMutation.graphql";
 import PushToPlanButton from "@/field/PushToPlanButton";

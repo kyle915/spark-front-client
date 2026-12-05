@@ -30,6 +30,10 @@ import {
   resolveQuickPeekKeyAction,
   type QuickPeekItem,
 } from "./quickPeekNav";
+import {
+  registerRequestQuickPeekPrefetcher,
+  type RequestQuickPeekPrefetchTarget,
+} from "./requestQuickPeekPrefetch";
 import { isEditableElement } from "./trackerKeyboardNav";
 
 const STATUS_TONE: Record<string, string> = {
@@ -255,21 +259,16 @@ async function fetchAndCachePeekDetail(item: {
   return task;
 }
 
-/**
- * Hover-intent (`120ms`) + queue `i + 1` preloader so Request Quick-Peek
- * opens and steps with zero loading spinner.
- */
-export function prefetchRequestQuickPeekDetail(
-  item:
-    | { uuid: string; eventId?: string | null; venue?: string | null }
-    | null
-    | undefined,
+function prefetchPeekDetail(
+  item: RequestQuickPeekPrefetchTarget | null | undefined,
 ): void {
   if (!item?.uuid) return;
   const key = peekCacheKeyFor(item.uuid, item.eventId);
   if (PEEK_DETAIL_CACHE.has(key) || PEEK_IN_FLIGHT.has(key)) return;
   void fetchAndCachePeekDetail(item);
 }
+
+registerRequestQuickPeekPrefetcher(prefetchPeekDetail);
 
 function initialsFromName(name: string): string {
   return (
@@ -392,7 +391,7 @@ export const RequestQuickPeekSheet: React.FC<{
 
   useEffect(() => {
     if (open && nextItem?.uuid) {
-      prefetchRequestQuickPeekDetail(nextItem);
+      prefetchPeekDetail(nextItem);
     }
   }, [open, nextItem]);
 

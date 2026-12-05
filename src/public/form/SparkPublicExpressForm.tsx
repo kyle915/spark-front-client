@@ -24,10 +24,11 @@ import {
   type CoBrandSelection,
 } from "./components/coBrandPayload";
 import type { CreateRequestInput } from "./types/CreateRequestByUrl";
-import GooglePlacesInput, {
+import GooglePlacesInput from "@/components/inputs/GooglePlacesInput";
+import {
   matchTimezoneOption,
   resolveAddressPlace,
-} from "@/components/inputs/GooglePlacesInput";
+} from "@/components/inputs/googlePlacesHelpers";
 import { buildRequestDateTimes } from "./utils/buildPayload";
 import {
   isEventActivationRequestType,

@@ -20,4 +20,12 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // Auth screens are intentionally frozen; keep TypeScript + React Hooks
+    // rules enforced while exempting legacy mixed helper exports in src/auth/.
+    files: ["src/auth/**/*.{ts,tsx}"],
+    rules: {
+      "react-refresh/only-export-components": "off",
+    },
+  },
 ]);

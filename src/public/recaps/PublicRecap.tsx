@@ -4,7 +4,8 @@ import {
   RecapClientSignoff,
   type SignoffStatus,
 } from "@/recap/RecapClientSignoff";
-import { TenantBrandedRecap, recapBrandBtn } from "@/recap/TenantBrandedRecap";
+import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
+import { recapBrandBtn } from "@/recap/recapBrandStyle";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { RecapShareFieldSections } from "@/recap/RecapFieldRows";

@@ -1,30 +1,10 @@
 import { ClipboardIcon, ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
 import { useAlertStore } from "@/store/alertStore";
-import { sparkFormUrl, type PublicFormLink } from "@/utils/publicHosts";
-
-type PublicFormKind = PublicFormLink["kind"];
+import { sparkFormUrl } from "@/utils/publicHosts";
+import { publicFormCtaLabel, type PublicFormKind } from "./publicFormCtaLabel";
 
 const PUBLIC_PILL_HINT =
   "Public / external requests — for people who aren’t logged into Spark (non-Spark accounts)";
-
-/**
- * Scannable topbar label for the tenant’s external public link
- * (spark-form or standing check-in) — not the in-app Create Request.
- */
-export function publicFormCtaLabel(kind?: PublicFormKind | null): string {
-  switch (kind) {
-    case "checkin":
-      return "Public check-in link";
-    case "spark-form":
-    case null:
-    case undefined:
-      return "External request link";
-    default: {
-      const _exhaustive: never = kind;
-      return _exhaustive;
-    }
-  }
-}
 
 /**
  * Compact share control for the tenant’s public spark-form / check-in URL.

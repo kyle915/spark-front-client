@@ -4,7 +4,7 @@ import { DecideRetailerProposalMutation } from "@/api/mutations/DecideRetailerPr
 import type { DecideRetailerProposalMutation as DecideRetailerProposalMutationType } from "@/api/mutations/__generated__/DecideRetailerProposalMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
-import { suggestionSentence, tickedByDefault } from "./retailerSuggestionCopy";
+import { suggestionSentence } from "./retailerSuggestionCopy";
 
 export type RetailerProposal = {
   readonly id: string;
@@ -190,5 +190,3 @@ export function RetailerSuggestion({
     </section>
   );
 }
-
-export { tickedByDefault };

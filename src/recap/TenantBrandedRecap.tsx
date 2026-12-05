@@ -59,12 +59,3 @@ export function ClientTenantRecapBrand({ children }: { children: ReactNode }) {
     </TenantBrandedRecap>
   );
 }
-
-export function recapBrandBtn(): CSSProperties {
-  return {
-    background: "var(--recap-brand, var(--spark-lime))",
-    color: "var(--recap-brand-ink, #0a0d09)",
-    borderRadius: "var(--spark-radius-control, 8px)",
-    boxShadow: "none",
-  };
-}

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/utils";
+import type { RecapDetailTab } from "./recapDetailTabs";
 
-export type RecapDetailTab = "overview" | "details" | "photos";
+export type { RecapDetailTab } from "./recapDetailTabs";
 
 const TAB_LABELS: Record<RecapDetailTab, string> = {
   overview: "Overview",
@@ -96,11 +97,6 @@ export function RecapDetailTabs({
       })}
     </div>
   );
-}
-
-/** True when the full recap body should render (everything except Photos). */
-export function isRecapBodyTab(tab: RecapDetailTab): boolean {
-  return tab !== "photos";
 }
 
 export type RecapKpiItem = {

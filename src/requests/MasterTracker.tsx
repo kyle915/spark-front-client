@@ -47,9 +47,8 @@ import SparkFilterBar from "@/shared/SparkFilterBar";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { ArrowUpRight, PanelRightOpen, Pencil } from "lucide-react";
 import { trackerRowDestination } from "./trackerRowDestination";
-import RequestQuickPeekSheet, {
-  prefetchRequestQuickPeekDetail,
-} from "./RequestQuickPeekSheet";
+import RequestQuickPeekSheet from "./RequestQuickPeekSheet";
+import { prefetchRequestQuickPeekDetail } from "./requestQuickPeekPrefetch";
 import { stepQuickPeekIndex, type QuickPeekItem } from "./quickPeekNav";
 import CopyMicroButton from "@/shared/CopyMicroButton";
 import { pickHourMinute } from "@/utils/venueTimezone";

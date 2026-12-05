@@ -1,8 +1,9 @@
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
-import GooglePlacesInput, {
+import GooglePlacesInput from "@/components/inputs/GooglePlacesInput";
+import {
   matchTimezoneOption,
   resolveAddressPlace,
-} from "@/components/inputs/GooglePlacesInput";
+} from "@/components/inputs/googlePlacesHelpers";
 import { resolveTimezoneIdByDate } from "@/utils";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";

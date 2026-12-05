@@ -13,9 +13,9 @@ import {
   RecapDetailPanel,
   RecapDetailTabs,
   RecapKpiStrip,
-  isRecapBodyTab,
   type RecapDetailTab,
 } from "@/recap/RecapDetailShell";
+import { isRecapBodyTab } from "@/recap/recapDetailTabs";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
@@ -35,7 +35,8 @@ import type { AddRecapFileMutation as AddRecapFileMutationType } from "@/api/mut
 import { UpdateRecapMutation } from "@/api/mutations/UpdateRecapMutation";
 import type { UpdateRecapMutation as UpdateRecapMutationType } from "@/api/mutations/__generated__/UpdateRecapMutation.graphql";
 import { ApproveRecapMutation } from "@/api/mutations/ApproveRecapMutation";
-import { RetailerSuggestion, tickedByDefault } from "./RetailerSuggestion";
+import { RetailerSuggestion } from "./RetailerSuggestion";
+import { tickedByDefault } from "./retailerSuggestionCopy";
 import type { ApproveRecapMutation as ApproveRecapMutationType } from "@/api/mutations/__generated__/ApproveRecapMutation.graphql";
 import { ArchiveRecapMutation } from "@/api/mutations/ArchiveRecapMutation";
 import type { ArchiveRecapMutation as ArchiveRecapMutationType } from "@/api/mutations/__generated__/ArchiveRecapMutation.graphql";

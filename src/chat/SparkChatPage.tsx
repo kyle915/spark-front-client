@@ -2,11 +2,9 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { BookOpen, Trash2 } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
-import { fetchQuery } from "relay-runtime";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
 import useSparkRole from "@/hooks/useSparkRole";
-import environment from "@/api/relay/environment";
 import { ChatThreadsQuery } from "@/api/queries/ChatThreadsQuery";
 import type { ChatThreadsQuery as ChatThreadsQueryType } from "@api/queries/__generated__/ChatThreadsQuery.graphql";
 import { ArchiveChatThreadMutation } from "@/api/mutations/ArchiveChatThreadMutation";
@@ -453,12 +451,5 @@ const SparkChatPage: React.FC = () => {
     </Layout>
   );
 };
-
-// Used by the Sidebar to prime the network cache before the page mounts.
-// Cheap — fetchQuery is fire-and-forget; if it fails the page's own
-// Suspense fallback covers the load.
-export function prefetchChatThreads() {
-  fetchQuery(environment, ChatThreadsQuery, {}).toPromise().catch(() => {});
-}
 
 export default SparkChatPage;

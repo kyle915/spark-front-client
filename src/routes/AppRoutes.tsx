@@ -37,17 +37,8 @@ import { Palette, PencilIcon, TagIcon, Archive } from "lucide-react";
 // or a recap with HEIC photos never download them.
 
 import { lazy, type ComponentType } from "react";
-import { Navigate, useParams } from "react-router";
-
-const BaLegacyRedirect = () => {
-  const { uuid } = useParams<{ uuid: string }>();
-  return (
-    <Navigate
-      to={uuid ? `/talent?ba=${encodeURIComponent(uuid)}` : "/talent"}
-      replace
-    />
-  );
-};
+import { Navigate } from "react-router";
+import BaLegacyRedirect from "./BaLegacyRedirect";
 
 // A failed dynamic import almost always means a STALE CHUNK: the tab is still
 // running an older index.html (in memory) whose hashed chunk filenames were
