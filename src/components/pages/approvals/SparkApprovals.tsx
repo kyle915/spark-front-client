@@ -123,13 +123,6 @@ const ApprovalRow: React.FC<{
   busy,
   zebra,
 }) => {
-  const sourceChip =
-    row.source === "external" ? (
-      <span className="chip chip-sky">EXTERNAL · NEEDS CLIENT APPROVAL</span>
-    ) : (
-      <span className="chip chip-lime">INTERNAL · AUTO-APPROVED</span>
-    );
-
   // Age chip — friendly relative label, colored by SLA breach.
   // <24h = subtle, 24–72h = gold, >72h = orange. None when we can't
   // tell (no createdAt).
@@ -296,28 +289,6 @@ const ApprovalRow: React.FC<{
           </button>
         </div>
       </div>
-      {focused ? (
-        <div className="mt-3 pl-7 space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            {sourceChip}
-          </div>
-          <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
-            {row.locationDate}
-          </p>
-          <p
-            className="text-xs"
-            style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
-          >
-            {row.type} · {row.requester}
-          </p>
-          <p
-            className="mono text-[10px]"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-gold)" }}
-          >
-            {row.statusNote.toUpperCase()}
-          </p>
-        </div>
-      ) : null}
     </div>
   );
 };
@@ -594,6 +565,17 @@ const ApprovalsInner: React.FC = () => {
   const [bulkDeclineReason, setBulkDeclineReason] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkSilent, setBulkSilent] = useState(false);
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
+  const selectedCount = rows.filter((r) => selectedIds.has(r.id)).length;
+  const allVisibleSelected =
+    rows.length > 0 && rows.every((r) => selectedIds.has(r.id));
+  const someVisibleSelected = !allVisibleSelected && selectedCount > 0;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
 
   const toggleSelected = (id: string) => {
     setSelectedIds((prev) => {
@@ -1290,80 +1272,46 @@ const ApprovalsInner: React.FC = () => {
     );
   }
 
-  const selectedCount = rows.filter((r) => selectedIds.has(r.id)).length;
-  const allVisibleSelected =
-    rows.length > 0 && rows.every((r) => selectedIds.has(r.id));
-
   const BulkBar = selectedCount === 0 ? null : (
     <div
-      className="sticky top-2 z-30 spark-card px-4 py-3 flex flex-wrap items-center gap-3"
-      style={{
-        background: "rgba(var(--spark-bg-rgb),0.92)",
-        backdropFilter: "blur(10px)",
-        border: "1px solid rgba(var(--spark-accent-rgb),0.35)",
-      }}
+      className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+      role="region"
+      aria-label="Bulk actions for selected approvals"
     >
-      <span
-        className="mono text-[10px]"
-        style={{
-          letterSpacing: "0.18em",
-          color: "var(--spark-lime)",
-        }}
-      >
-        {selectedCount} SELECTED
-      </span>
-      <button
-        type="button"
-        onClick={toggleSelectAllVisible}
-        className="mono text-[10px]"
-        style={{
-          letterSpacing: "0.14em",
-          color: "var(--spark-text-secondary)",
-        }}
-      >
-        {allVisibleSelected ? "DESELECT ALL VISIBLE" : "SELECT ALL VISIBLE"}
-      </button>
-      <button
-        type="button"
-        onClick={clearSelection}
-        className="mono text-[10px]"
-        style={{
-          letterSpacing: "0.14em",
-          color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-        }}
-      >
-        CLEAR
-      </button>
-      <span className="flex-1" />
-      <button
-        type="button"
-        onClick={() => setBulkDeclineOpen(true)}
-        disabled={bulkBusy}
-        className="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
-        style={{
-          background: "transparent",
-          color: "var(--spark-orange)",
-          border: "1px solid rgba(239,90,42,0.4)",
-          opacity: bulkBusy ? 0.5 : 1,
-        }}
-      >
-        <X size={14} strokeWidth={1.75} />
-        Decline {selectedCount}
-      </button>
-      <button
-        type="button"
-        onClick={() => setBulkConfirm(true)}
-        disabled={bulkBusy}
-        className="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
-        style={{
-          background: "var(--spark-lime)",
-          color: "var(--spark-on-accent)",
-          opacity: bulkBusy ? 0.5 : 1,
-        }}
-      >
-        <Check size={14} strokeWidth={1.75} />
-        Approve {selectedCount}
-      </button>
+      <div className="spark-floating-bulk-pill">
+        <span className="spark-floating-bulk-count tab-num">
+          {selectedCount} selected
+        </span>
+        <button
+          type="button"
+          onClick={clearSelection}
+          disabled={bulkBusy}
+          aria-label="Clear selection"
+          title="Clear selection (Esc)"
+          className="spark-floating-bulk-clear"
+        >
+          <X size={13} strokeWidth={2} aria-hidden />
+        </button>
+        <span className="spark-floating-bulk-divider" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => setBulkDeclineOpen(true)}
+          disabled={bulkBusy}
+          className="spark-floating-bulk-danger"
+        >
+          <X size={14} strokeWidth={1.75} aria-hidden />
+          <span className="tab-num">Decline {selectedCount}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setBulkConfirm(true)}
+          disabled={bulkBusy}
+          className="spark-floating-bulk-primary"
+        >
+          <Check size={14} strokeWidth={1.75} aria-hidden />
+          <span className="tab-num">Approve {selectedCount}</span>
+        </button>
+      </div>
     </div>
   );
 
@@ -1392,8 +1340,40 @@ const ApprovalsInner: React.FC = () => {
       {/* Show SearchBar when there's enough to search, OR when there
           are any SLA breaches (so the toggle is always reachable). */}
       {(pendingRows.length > 4 || slaBreachCount > 0) && SearchBar}
-      {BulkBar}
       <div className="spark-card overflow-hidden">
+        <div className="spark-queue-header">
+          <input
+            ref={selectAllRef}
+            type="checkbox"
+            checked={allVisibleSelected}
+            onChange={toggleSelectAllVisible}
+            className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+            aria-label={
+              allVisibleSelected
+                ? "Deselect all visible pending requests"
+                : "Select all visible pending requests"
+            }
+          />
+          <button
+            type="button"
+            onClick={toggleSelectAllVisible}
+            className="font-medium text-left"
+            style={{
+              background: "transparent",
+              border: 0,
+              padding: 0,
+              color: "var(--spark-text-secondary)",
+              cursor: "pointer",
+            }}
+          >
+            {allVisibleSelected ? "Deselect all visible" : "Select all visible"}
+          </button>
+          <span className="tab-num ml-auto">
+            {selectedCount > 0
+              ? `${selectedCount} of ${rows.length} selected`
+              : `${rows.length} pending`}
+          </span>
+        </div>
       {rows.map((r, idx) => (
         <ApprovalRow
           key={r.uuid}
@@ -1418,6 +1398,7 @@ const ApprovalsInner: React.FC = () => {
       ))}
 
       </div>
+      {BulkBar}
 
       <RequestQuickPeekSheet
         open={peekOpen && Boolean(peekItem)}
@@ -2185,7 +2166,7 @@ export const ApprovalsBody: React.FC = () => {
         <SparkPageHeader
           eyebrow="Pending approvals"
           title="Review & approve"
-          infoTip="External requests route to a mapped client user; logged-in submissions auto-approve and queue for Ignite."
+          infoTip="Approval routing: external requests (no login) email the mapped client user with one-click Approve/Decline links plus an admin FYI; logged-in internal submissions auto-approve with admin confirmation; a daily digest emails end-of-day pending, approved, and declined counts."
           action={
             <>
               <LinkedSheetChip />
@@ -2193,62 +2174,6 @@ export const ApprovalsBody: React.FC = () => {
             </>
           }
         />
-
-        {/* How it works */}
-        <details
-          className="spark-card p-5"
-          style={{
-            borderColor: "rgba(var(--spark-accent-rgb),0.25)",
-            background:
-              "linear-gradient(180deg, rgba(var(--spark-accent-rgb),0.06), transparent)",
-          }}
-        >
-          <summary
-            className="text-xs font-semibold cursor-pointer"
-            style={{
-              color: "var(--spark-text)",
-            }}
-          >
-            Approval routing — how it works
-          </summary>
-          <div className="grid md:grid-cols-3 gap-4 mt-4 text-sm">
-            <div>
-              <p className="font-bold">External request (no login)</p>
-              <p
-                className="mt-1"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                → Email to mapped client user with one-click{" "}
-                <span style={{ color: "var(--spark-lime)" }}>[Approve]</span> /{" "}
-                <span style={{ color: "var(--spark-orange)" }}>
-                  [Decline]
-                </span>{" "}
-                links
-                <br />→ FYI email to admin team
-              </p>
-            </div>
-            <div>
-              <p className="font-bold">Internal request (logged in)</p>
-              <p
-                className="mt-1"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                → Auto-approved
-                <br />→ Email confirmation to admin team
-              </p>
-            </div>
-            <div>
-              <p className="font-bold">Daily digest</p>
-              <p
-                className="mt-1"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                → Cron sends end-of-day summary to admins
-                <br />→ Pending / approved / declined counts
-              </p>
-            </div>
-          </div>
-        </details>
 
         {/* Queue (stats live inside ApprovalsInner so they share the data fetch).
             ApprovalsErrorBoundary catches the case where ApprovalsInner's
