@@ -59,10 +59,10 @@ describe("All-5 Spark Studio & Ops Upgrades (Dec 5)", () => {
   it("Upgrade #3: exposes admin Quiet Mode on bulk approvals and schema inputs", () => {
     const schema = read("schema_clients.graphql");
     expect(schema).toMatch(
-      /input ApproveRequestInput\s*\{[\s\S]*?silent:\s*Boolean\s*=\s*false[\s\S]*?\}/,
+      /input ApproveRequestInput\s*\{[\s\S]*?silent:\s*Boolean!?\s*=\s*false[\s\S]*?\}/,
     );
     expect(schema).toMatch(
-      /input DeclineRequestInput\s*\{[\s\S]*?silent:\s*Boolean\s*=\s*false[\s\S]*?\}/,
+      /input DeclineRequestInput\s*\{[\s\S]*?silent:\s*Boolean!?\s*=\s*false[\s\S]*?\}/,
     );
 
     const approvals = read(

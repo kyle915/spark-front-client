@@ -1,59 +1,65 @@
 /* Plans-specific leftovers. Shared chrome lives in index.css as spark-*. */
 
 .plans-shell {
-  --plan-gap: 1.75rem;
+  --plan-gap: 1.5rem;
   --plan-muted: var(--spark-text-secondary);
   --plan-faint: var(--spark-text-meta);
-  max-width: 68rem;
-  margin-inline: auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   display: flex;
   flex-direction: column;
   gap: var(--plan-gap);
 }
 
 .plans-card {
-  background: linear-gradient(
-    180deg,
-    var(--spark-surface),
-    var(--spark-surface-2)
-  );
+  background: var(--spark-surface);
   border: 1px solid var(--spark-border);
-  border-radius: 20px;
+  border-radius: 16px;
   padding: 1.5rem;
   transition:
-    border-color 0.2s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.28s ease;
+    border-color 0.18s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s ease;
+}
+
+.plans-card-interactive {
+  transition:
+    border-color 0.18s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s ease;
 }
 
 .plans-card-interactive:hover {
   transform: translateY(-2px);
-  border-color: rgba(242, 243, 238, 0.28);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+  border-color: rgba(var(--spark-ink-rgb), 0.22);
+  box-shadow: 0 12px 28px rgba(var(--spark-ink-rgb), 0.08);
 }
 
 .plans-title {
-  letter-spacing: -0.045em;
-  line-height: 1.1;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
 }
 
 .plans-support {
   color: var(--spark-text-secondary);
-  font-size: 0.95rem;
-  line-height: 1.45;
-  max-width: 36rem;
+  font-size: 0.925rem;
+  line-height: 1.5;
+  max-width: 44rem;
 }
 
 .plans-health {
   display: inline-flex;
   align-items: center;
-  padding: 0.35rem 0.75rem;
+  gap: 0.35rem;
+  padding: 0.28rem 0.68rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   border: 1px solid currentColor;
-  background: transparent;
+  background: rgba(var(--spark-ink-rgb), 0.03);
+  white-space: nowrap;
 }
 
 .plans-btn-primary {
@@ -61,16 +67,17 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  padding: 0.55rem 1.1rem;
+  padding: 0.55rem 1.05rem;
   border-radius: 999px;
   border: none;
   background: var(--spark-lime);
   color: var(--spark-on-accent);
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   cursor: pointer;
   transition: opacity 0.15s ease, transform 0.15s ease;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .plans-btn-primary:disabled {
@@ -79,36 +86,63 @@
 }
 
 .plans-btn-primary:not(:disabled):hover {
-  transform: scale(1.02);
+  opacity: 0.92;
+  transform: translateY(-1px);
 }
 
 .plans-btn-ghost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.55rem 0.95rem;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
   border-radius: 999px;
   border: 1px solid var(--spark-border);
-  background: transparent;
+  background: var(--spark-surface);
   color: var(--spark-text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.84rem;
+  font-weight: 500;
   cursor: pointer;
   text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 
-.plans-btn-ghost:hover {
+.plans-btn-ghost:hover:not(:disabled) {
   color: var(--spark-text);
-  border-color: rgba(var(--spark-ink-rgb), 0.2);
+  border-color: rgba(var(--spark-ink-rgb), 0.22);
+  background: var(--spark-surface-2);
+}
+
+.plans-btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .plans-chip {
-  padding: 0.4rem 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.8rem;
   border-radius: 999px;
-  border: 1px solid rgba(var(--spark-ink-rgb), 0.18);
-  background: transparent;
+  border: 1px solid var(--spark-border);
+  background: var(--spark-surface);
   color: var(--spark-text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 500;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.plans-chip:hover {
+  color: var(--spark-text);
+  border-color: rgba(var(--spark-ink-rgb), 0.22);
 }
 
 .plans-chip-on {
@@ -118,33 +152,47 @@
   font-weight: 600;
 }
 
+.plans-chip-on:hover {
+  color: var(--spark-on-accent);
+  border-color: transparent;
+}
+
 .plans-input {
   width: 100%;
-  padding: 0.65rem 0.9rem;
-  border-radius: 14px;
+  padding: 0.58rem 0.85rem;
+  border-radius: 10px;
   border: 1px solid var(--spark-border);
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--spark-surface);
   color: var(--spark-text);
+  font-size: 0.875rem;
+  line-height: 1.4;
   outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.plans-input::placeholder {
+  color: var(--spark-text-meta);
 }
 
 .plans-input:focus {
-  border-color: rgba(242, 243, 238, 0.45);
-  box-shadow: 0 0 0 3px rgba(242, 243, 238, 0.12);
+  border-color: rgba(var(--spark-accent-rgb), 0.55);
+  box-shadow: 0 0 0 3px rgba(var(--spark-accent-rgb), 0.14);
 }
 
 .plans-fade-in {
-  animation: spark-fade-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: spark-fade-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .plans-slide-down {
-  animation: plans-slide-down 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: plans-slide-down 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes plans-slide-down {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -191,7 +239,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   color: var(--spark-text-secondary);
   text-decoration: none;
 }

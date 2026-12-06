@@ -1,5 +1,8 @@
+import { pipelineLabelsForChannels } from "./planHealth";
+
 /**
  * PINATA-style Planned → Approved → Staffed → Executed → Verified strip.
+ * For pure Case Drop plans, labels adapt to Planned → Approved → Shipped / Ready → Delivered → Verified.
  * Counts come from ActivationPlan.pipeline (filed/verified recaps exclude archived).
  */
 
@@ -11,25 +14,17 @@ export type PlanPipelineCounts = {
   verified: number;
 };
 
-const STAGES: Array<{
-  key: keyof PlanPipelineCounts;
-  label: string;
-}> = [
-  { key: "planned", label: "Planned" },
-  { key: "approved", label: "Approved" },
-  { key: "staffed", label: "Staffed" },
-  { key: "executed", label: "Executed" },
-  { key: "verified", label: "Verified" },
-];
-
 export default function ActivationPlanPipelineStrip({
   pipeline,
   compact = false,
+  channels,
 }: {
   pipeline: PlanPipelineCounts;
   compact?: boolean;
+  channels?: readonly string[] | null;
 }) {
-  const max = Math.max(1, ...STAGES.map((s) => pipeline[s.key] ?? 0));
+  const stages = pipelineLabelsForChannels(channels);
+  const max = Math.max(1, ...stages.map((s) => pipeline[s.key] ?? 0));
 
   return (
     <div
@@ -37,7 +32,7 @@ export default function ActivationPlanPipelineStrip({
       role="group"
       aria-label="Plan pipeline"
     >
-      {STAGES.map((stage, i) => {
+      {stages.map((stage, i) => {
         const value = pipeline[stage.key] ?? 0;
         const fill = Math.max(0.08, value / max);
         return (

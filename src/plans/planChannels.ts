@@ -17,6 +17,7 @@ export interface PlanChannelMeta {
   key: PlanChannelKey;
   label: string;
   shortLabel: string;
+  description: string;
   venuePlaceholder: string;
   targetCountLabel: string;
   pinColor: string;
@@ -36,6 +37,7 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     key: "retail",
     label: "Retail Sampling",
     shortLabel: "Retail",
+    description: "In-store demos & sampling shifts with brand ambassadors",
     venuePlaceholder: "Whole Foods Market — South Lamar",
     targetCountLabel: "Target retail demos",
     pinColor: "#00795c",
@@ -46,6 +48,7 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     key: "event_activation",
     label: "Event Activations",
     shortLabel: "Events",
+    description: "Festivals, sponsorships, run clubs & on-premise events",
     venuePlaceholder: "ACL Run Club / Zilker Park",
     targetCountLabel: "Target events",
     pinColor: "#1f5fa8",
@@ -56,6 +59,7 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     key: "field_sampling",
     label: "Field Sampling",
     shortLabel: "Field Sampling",
+    description: "Street teams, guerilla drops & high-traffic sampling",
     venuePlaceholder: "Venice Beach Boardwalk",
     targetCountLabel: "Target field drops",
     pinColor: "#a16207",
@@ -66,6 +70,7 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     key: "product_seeding",
     label: "Product Seeding / Case Drops",
     shortLabel: "Case Drops",
+    description: "Account, buyer & office case drops — no BA staffing needed",
     venuePlaceholder: "Equinox Venice / Buyer Office",
     targetCountLabel: "Target case drops",
     pinColor: "#c8501a",
@@ -310,4 +315,179 @@ export function extractLatLng(
   const lng = Math.abs(a) > 90 && Math.abs(b) <= 90 ? a : b;
   if (!isPlottable(lat, lng)) return null;
   return { lat, lng };
+}
+
+const TRACKING_TAG_RE = /\[Tracking:\s*([^\]]+)\]/i;
+const TRACKING_LINE_STRIP_RE = /^\s*\[Tracking:[^\]]*\]\s*$/gim;
+
+export function extractTrackingNote(notes?: string | null): string | null {
+  if (!notes) return null;
+  const m = notes.match(TRACKING_TAG_RE);
+  if (!m) return null;
+  const clean = m[1].trim();
+  return clean.length > 0 ? clean : null;
+}
+
+export function stripTrackingNote(notes?: string | null): string {
+  if (!notes) return "";
+  return notes
+    .replace(TRACKING_LINE_STRIP_RE, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export interface ParsedBulkStopRow {
+  venueName: string;
+  address: string;
+  city: string;
+  stateCode: string;
+  date: string;
+  casesToDrop: number | null;
+  onsitePoc: string;
+  channel: PlanChannelKey;
+  baCount: number | null;
+}
+
+function splitDelimitedLine(line: string, delimiter: string): string[] {
+  if (delimiter !== ",") {
+    return line.split(delimiter).map((part) => part.trim());
+  }
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function normalizeParsedDate(raw: string | undefined, fallback: string): string {
+  const clean = (raw ?? "").trim();
+  if (!clean) return fallback;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
+  const slash = clean.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (slash) {
+    const mm = slash[1].padStart(2, "0");
+    const dd = slash[2].padStart(2, "0");
+    const yyyy = slash[3].length === 2 ? `20${slash[3]}` : slash[3];
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  return fallback;
+}
+
+const US_STATE_FROM_ADDR_RE = /,\s*([A-Z]{2})(?:\s+\d{5})?\s*$/;
+
+/**
+ * Parse spreadsheet/CSV/TSV/pipe lines into structured plan stops.
+ * Accepted column order: Venue, Address[, City, State, Date, Cases, POC].
+ * Header rows and blank lines are skipped gracefully.
+ */
+export function parseBulkStopsInput(
+  raw: string,
+  defaults: {
+    fallbackDate: string;
+    defaultChannel: PlanChannelKey;
+    defaultCases?: number | null;
+    defaultBaCount?: number | null;
+  },
+): { rows: ParsedBulkStopRow[]; skippedLines: number } {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const rows: ParsedBulkStopRow[] = [];
+  let skippedLines = 0;
+
+  for (const line of lines) {
+    const delimiter = line.includes("\t")
+      ? "\t"
+      : line.includes("|")
+        ? "|"
+        : ",";
+    const cols = splitDelimitedLine(line, delimiter);
+    const firstLower = (cols[0] ?? "").toLowerCase();
+    const secondLower = (cols[1] ?? "").toLowerCase();
+    if (
+      (firstLower === "venue" ||
+        firstLower === "store" ||
+        firstLower === "recipient" ||
+        firstLower === "account" ||
+        firstLower === "name" ||
+        firstLower === "venue name") &&
+      (secondLower.includes("address") || secondLower.includes("street"))
+    ) {
+      continue;
+    }
+
+    const venueName = (cols[0] ?? "").trim();
+    const address = (cols[1] ?? "").trim();
+    if (!venueName || !address) {
+      skippedLines += 1;
+      continue;
+    }
+
+    let city = (cols[2] ?? "").trim();
+    let stateCode = (cols[3] ?? "").trim().toUpperCase().slice(0, 2);
+    let dateRaw = cols[4];
+    let casesRaw = cols[5];
+    let pocRaw = cols[6];
+
+    // If user entered only `Venue, Address, Date, Cases` (col[2] looks like a date)
+    if (
+      city &&
+      (/^\d{4}-\d{2}-\d{2}$/.test(city) || /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(city))
+    ) {
+      dateRaw = city;
+      casesRaw = cols[3];
+      pocRaw = cols[4];
+      city = "";
+      stateCode = "";
+    }
+
+    if (!stateCode) {
+      const m = address.match(US_STATE_FROM_ADDR_RE);
+      if (m) stateCode = m[1];
+    }
+
+    const parsedCases =
+      casesRaw !== undefined && casesRaw.trim() !== ""
+        ? parseCasesCount(casesRaw)
+        : (defaults.defaultCases ?? null);
+
+    rows.push({
+      venueName,
+      address,
+      city,
+      stateCode,
+      date: normalizeParsedDate(dateRaw, defaults.fallbackDate),
+      casesToDrop:
+        parsedCases && parsedCases > 0
+          ? parsedCases
+          : defaults.defaultChannel === "product_seeding"
+            ? (defaults.defaultCases ?? 1)
+            : null,
+      onsitePoc: (pocRaw ?? "").trim(),
+      channel: defaults.defaultChannel,
+      baCount:
+        defaults.defaultChannel === "product_seeding"
+          ? 0
+          : (defaults.defaultBaCount ?? 1),
+    });
+  }
+
+  return { rows, skippedLines };
 }

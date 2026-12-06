@@ -63,6 +63,112 @@ export function planHealth(pipeline: PlanPipeline): PlanHealth {
   };
 }
 
+export function isPureCaseDropChannels(
+  channels?: readonly string[] | null,
+): boolean {
+  if (!channels || channels.length === 0) return false;
+  const cleaned = channels
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
+  return (
+    cleaned.length > 0 && cleaned.every((c) => c === "product_seeding")
+  );
+}
+
+export function pipelineLabelsForChannels(
+  channels?: readonly string[] | null,
+): Array<{ key: keyof PlanPipeline; label: string }> {
+  if (isPureCaseDropChannels(channels)) {
+    return [
+      { key: "planned", label: "Planned" },
+      { key: "approved", label: "Approved" },
+      { key: "staffed", label: "Shipped / Ready" },
+      { key: "executed", label: "Delivered" },
+      { key: "verified", label: "Verified" },
+    ];
+  }
+  return [
+    { key: "planned", label: "Planned" },
+    { key: "approved", label: "Approved" },
+    { key: "staffed", label: "Staffed" },
+    { key: "executed", label: "Executed" },
+    { key: "verified", label: "Verified" },
+  ];
+}
+
+/**
+ * Channel-aware leadership health for Plans UI.
+ * Pure Case Drop plans never show "Needs staffing" — they report Draft,
+ * Pending approval, In fulfillment, or Completed.
+ */
+export function planHealthForChannels(
+  pipeline: PlanPipeline,
+  channels?: readonly string[] | null,
+  stage?: string | null,
+): PlanHealth {
+  const pureDrop = isPureCaseDropChannels(channels);
+  const normStage = (stage ?? "").trim().toLowerCase();
+  const { planned, approved, executed, verified } = pipeline;
+
+  if (planned <= 0) {
+    return {
+      kind: "empty",
+      label:
+        normStage === "draft"
+          ? pureDrop
+            ? "Draft · 0 drops"
+            : "Draft · 0 stops"
+          : pureDrop
+            ? "No drops yet"
+            : "No stops yet",
+      color: "var(--spark-text-meta)",
+    };
+  }
+
+  if (pureDrop) {
+    if (verified >= planned) {
+      return {
+        kind: "done",
+        label: "Completed",
+        color: "var(--spark-ok-ink, #00795c)",
+      };
+    }
+    if (approved < planned) {
+      return {
+        kind: "needs_staffing",
+        label: "Pending approval",
+        color: "var(--spark-orange, #c8501a)",
+      };
+    }
+    if (executed < planned) {
+      return {
+        kind: "needs_recaps",
+        label: "In fulfillment",
+        color: "var(--spark-ok-ink, #00795c)",
+      };
+    }
+    return {
+      kind: "on_track",
+      label: "On track",
+      color: "var(--spark-ok-ink, #00795c)",
+    };
+  }
+
+  if (approved === 0 && planned > 0) {
+    return {
+      kind: "needs_staffing",
+      label: "Pending approval",
+      color: "var(--spark-orange, #c8501a)",
+    };
+  }
+
+  const base = planHealth(pipeline);
+  if (base.kind === "done" || base.kind === "on_track") {
+    return { ...base, color: "var(--spark-ok-ink, #00795c)" };
+  }
+  return base;
+}
+
 /** Execution rate: verified / planned (0–1). */
 export function planVerifiedRate(pipeline: PlanPipeline): number {
   if (pipeline.planned <= 0) return 0;

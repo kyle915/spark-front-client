@@ -1,0 +1,132 @@
+import type { PlanChannelKey, PlanStageKey } from "./planChannels";
+
+export interface PlanFormInitialValues {
+  name?: string;
+  conceptBrief?: string;
+  startDate?: string;
+  endDate?: string;
+  markets?: readonly string[];
+  activationTypes?: readonly string[];
+  stage?: string;
+  targetCount?: number | null;
+  targetSamples?: number | null;
+  targetUnitsSold?: number | null;
+  targetCases?: number | null;
+  budgetDollars?: number | null;
+  focusRetailers?: readonly string[];
+  focusSkus?: readonly string[];
+  ownerId?: string | null;
+}
+
+export interface PlanTemplatePreset {
+  key: string;
+  label: string;
+  description: string;
+  values: PlanFormInitialValues;
+}
+
+export const PLAN_TEMPLATE_PRESETS: readonly PlanTemplatePreset[] = [
+  {
+    key: "retail_push",
+    label: "Retail Demo Wave",
+    description: "In-store demos with sample & conversion goals",
+    values: {
+      name: "",
+      conceptBrief:
+        "High-velocity retail demo push across priority grocery accounts.",
+      activationTypes: ["retail"],
+      stage: "active",
+      targetCount: 20,
+      targetSamples: 4000,
+      targetUnitsSold: 600,
+    },
+  },
+  {
+    key: "case_drop_blitz",
+    label: "Buyer & Office Case Drops",
+    description: "Unstaffed product seeding & case drops with delivery tracking",
+    values: {
+      name: "",
+      conceptBrief:
+        "Targeted case drops to retail buyers, studios, and VIP offices.",
+      activationTypes: ["product_seeding"],
+      stage: "active",
+      targetCount: 25,
+      targetCases: 50,
+    },
+  },
+  {
+    key: "event_field_launch",
+    label: "Market Launch (Events + Field)",
+    description: "Run clubs, sponsorships, and street-team sampling",
+    values: {
+      name: "",
+      conceptBrief:
+        "Multi-channel market launch pairing anchor events with street-team sampling.",
+      activationTypes: ["event_activation", "field_sampling"],
+      stage: "proposed",
+      targetCount: 12,
+      targetSamples: 8000,
+    },
+  },
+  {
+    key: "omnichannel",
+    label: "Full Multi-Channel Campaign",
+    description: "Retail demos, events, field sampling, and case drops together",
+    values: {
+      name: "",
+      conceptBrief:
+        "Coordinated retail, event, field, and case-drop blitz for maximum velocity.",
+      activationTypes: [
+        "retail",
+        "event_activation",
+        "field_sampling",
+        "product_seeding",
+      ],
+      stage: "proposed",
+      targetCount: 30,
+      targetSamples: 10000,
+      targetCases: 60,
+    },
+  },
+] as const;
+
+export function parseCsvValues(csv: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of csv.split(",")) {
+    const clean = part.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  return out;
+}
+
+export function normalizeFormChannels(
+  raw?: readonly string[],
+): PlanChannelKey[] {
+  const valid = (raw ?? []).filter(
+    (c): c is PlanChannelKey =>
+      c === "retail" ||
+      c === "event_activation" ||
+      c === "field_sampling" ||
+      c === "product_seeding",
+  );
+  return valid.length > 0 ? valid : ["retail"];
+}
+
+export function normalizeFormStage(raw?: string | null): PlanStageKey {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (
+    clean === "draft" ||
+    clean === "proposed" ||
+    clean === "active" ||
+    clean === "completed"
+  ) {
+    return clean;
+  }
+  return "active";
+}

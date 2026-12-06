@@ -53,7 +53,11 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 TRACKER
               </Link>
             </div>
-            <ActivationPlanPipelineStrip pipeline={plan.pipeline} compact />
+            <ActivationPlanPipelineStrip
+              pipeline={plan.pipeline}
+              channels={plan.activationTypes}
+              compact
+            />
           </div>
         ))}
       </div>
