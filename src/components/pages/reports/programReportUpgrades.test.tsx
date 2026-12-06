@@ -186,4 +186,53 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     expect(publicProgramSrc).toContain("PhotoLightbox");
     expect(publicProgramSrc).toContain("RecapKpiStrip");
   });
+
+  it("consolidates SparkReports header & sticky toolbar, elevates 2-tier KPI summary, removes duplicate ShotsCard, and collapses ExecutiveSnapshotCard by default", () => {
+    const reportsSrc = readRel("./SparkReports.tsx");
+    expect(reportsSrc).toContain("Export &amp; share");
+    expect(reportsSrc).toContain("Generate buyer readout");
+    expect(reportsSrc).toContain("PresentModeControl");
+    expect(reportsSrc).toContain("Copy brief");
+    expect(reportsSrc).toContain("Export CSV");
+    expect(reportsSrc).toContain("Export PDF");
+    expect(reportsSrc).toContain("Build deck");
+    expect(reportsSrc).toContain("Share &amp; schedule");
+    expect(reportsSrc).toContain('aria-label="Date range and compare prior window"');
+    expect(reportsSrc).toContain("Compare prior window");
+    expect(reportsSrc).toContain('aria-label="Report sections"');
+    expect(reportsSrc).toContain("Program performance summary");
+
+    // #report-kpis appears directly beneath the sticky toolbar, ahead of monthly digest & narrative cards
+    const toolbarIdx = reportsSrc.indexOf("spark-insights-range");
+    const kpisIdx = reportsSrc.indexOf('id="report-kpis"');
+    const execIdx = reportsSrc.indexOf("<ExecutiveSnapshotCard");
+    const briefIdx = reportsSrc.indexOf("<ProgramBriefCard");
+    const evidenceIdx = reportsSrc.indexOf("<ReportEvidenceStrip");
+    expect(toolbarIdx).toBeGreaterThan(0);
+    expect(kpisIdx).toBeGreaterThan(toolbarIdx);
+    expect(execIdx).toBeGreaterThan(kpisIdx);
+    expect(briefIdx).toBeGreaterThan(kpisIdx);
+    expect(evidenceIdx).toBeGreaterThan(kpisIdx);
+
+    // 2-tier KPI card: --spark-surface-2 inset headline tier above hairline-divided supporting tier
+    const kpiSection = reportsSrc.slice(kpisIdx, execIdx);
+    expect(kpiSection).toContain('background: "var(--spark-surface-2)"');
+    expect(kpiSection).toContain("PeriodUnitsSoldHeadline");
+    expect(kpiSection).toContain("PeriodConversionSupport");
+    expect(kpiSection).toContain("grid-cols-2 md:grid-cols-4");
+
+    // Duplicate pre-KPI ShotsCard removed from ReportEvidenceStrip
+    const evidenceSrc = readRel("./ReportEvidenceStrip.tsx");
+    expect(evidenceSrc).toContain("VoiceCard");
+    expect(evidenceSrc).not.toContain("ShotsCard");
+    expect(evidenceSrc).not.toContain("Best field shots");
+
+    // ExecutiveSnapshotCard collapses its preview (including its monthly KPI grid) by default
+    const execSrc = readRel("./ExecutiveSnapshotCard.tsx");
+    expect(execSrc).toContain("const [previewOpen, setPreviewOpen] = useState(false);");
+    const previewGateIdx = execSrc.indexOf("{previewOpen ? (");
+    const snapKpisIdx = execSrc.indexOf("snap.kpis.map");
+    expect(previewGateIdx).toBeGreaterThan(0);
+    expect(snapKpisIdx).toBeGreaterThan(previewGateIdx);
+  });
 });

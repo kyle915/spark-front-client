@@ -6,6 +6,9 @@ import {
   computeSnapshotHorizon,
   formatPriorCount,
   formatPriorRate,
+  horizonComparisonShortLabel,
+  lookaheadDaysForHorizon,
+  retailerBarFillPct,
   SNAPSHOT_HORIZON_OPTIONS,
 } from "./clientSnapshotHelpers";
 import { splitDeltaLabel } from "@/motion/sparklineMath";
@@ -200,5 +203,68 @@ describe("Brand Client Dashboard Upgrades", () => {
     expect(summarySrc).toContain("Previous week summary");
     expect(summarySrc).toContain("Ask Spark follow-up");
     expect(summarySrc).toContain("dispatchOpenAskSpark");
+  });
+
+  it("unifies Client Home horizon switcher, flattens KPI strip, pairs WeekAhead with Seline retailer bars, and moves FieldProof controls to always-visible footers", () => {
+    expect(lookaheadDaysForHorizon("30d")).toBe(30);
+    expect(lookaheadDaysForHorizon("90d")).toBe(90);
+    expect(lookaheadDaysForHorizon("ytd")).toBe(90);
+
+    expect(horizonComparisonShortLabel("30d")).toBe("vs prior 30d");
+    expect(horizonComparisonShortLabel("90d")).toBe("vs prior 90d");
+    expect(horizonComparisonShortLabel("ytd")).toBe("vs prior YTD");
+
+    expect(retailerBarFillPct(10, 10)).toBe(100);
+    expect(retailerBarFillPct(5, 10)).toBe(50);
+    expect(retailerBarFillPct(1, 50)).toBe(8);
+    expect(retailerBarFillPct(0, 10)).toBe(0);
+    expect(retailerBarFillPct(5, 0)).toBe(0);
+
+    const dashSrc = readFileSync(
+      join(
+        SRC_ROOT,
+        "components/pages/client-dashboard/SparkClientDashboard.tsx",
+      ),
+      "utf8",
+    );
+    expect(dashSrc).toContain('aria-label="Overview date horizon"');
+    expect(dashSrc).toContain("horizonComparisonShortLabel(horizon)");
+    expect(dashSrc).toContain("horizon={horizon}");
+    expect(dashSrc).toContain("startDate={horizonWindow.startDate}");
+    expect(dashSrc).toContain("endDate={horizonWindow.endDate}");
+    expect(dashSrc).not.toContain('aria-label="Schedule horizon"');
+    expect(dashSrc).toContain("lg:grid-cols-2");
+    expect(dashSrc).toContain("retailerBarFillPct(row.count, maxRetailerCount)");
+    expect(dashSrc).toContain('background: "var(--spark-surface-2)"');
+
+    const snapSrc = readFileSync(
+      join(
+        SRC_ROOT,
+        "components/pages/client-dashboard/ClientProgramSnapshot.tsx",
+      ),
+      "utf8",
+    );
+    expect(snapSrc).toContain("horizon?: ClientSnapshotHorizon");
+    expect(snapSrc).toContain("!isControlled");
+    const dlBlock = snapSrc.slice(snapSrc.indexOf("<dl"), snapSrc.indexOf("</dl>"));
+    expect(dlBlock).toContain("lg:grid-cols-5");
+    expect(dlBlock).toContain("var(--spark-hairline");
+    expect(dlBlock).not.toContain("var(--spark-surface-2)");
+
+    const proofSrc = readFileSync(
+      join(
+        SRC_ROOT,
+        "components/pages/client-dashboard/ClientFieldProofStrip.tsx",
+      ),
+      "utf8",
+    );
+    expect(proofSrc).not.toContain("opacity-0");
+    expect(proofSrc).not.toContain(
+      "Click to enlarge · Quick peek or pin to Buyer Deck",
+    );
+    expect(proofSrc).not.toContain("end.getDate() - 90");
+    expect(proofSrc).toContain("startDate?: string");
+    expect(proofSrc).toContain("endDate?: string");
+    expect(proofSrc).toContain('variant="compact"');
   });
 });

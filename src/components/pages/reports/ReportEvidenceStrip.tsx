@@ -7,13 +7,10 @@ import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMen
 import type { TenantCompetitorMentionsQuery as MentionsQuery } from "@api/queries/__generated__/TenantCompetitorMentionsQuery.graphql";
 import { ShelfSummaryQuery } from "@/api/queries/ShelfSummaryQuery";
 import type { ShelfSummaryQuery as ShelfQuery } from "@api/queries/__generated__/ShelfSummaryQuery.graphql";
-import { ReportsBestPhotosQuery } from "@/api/queries/ReportsBestPhotosQuery";
-import type { ReportsBestPhotosQuery as PhotosQuery } from "@api/queries/__generated__/ReportsBestPhotosQuery.graphql";
 import { recapsLabel } from "@/lib/feedbackThemes";
 import { leadThemes } from "@/lib/reportEvidence";
 import { topBrands } from "@/lib/commentInsights";
 import { shelfFigures } from "@/lib/shelfSummary";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
@@ -28,9 +25,9 @@ const Jump: React.FC<{ href: string; children: string }> = ({ href, children }) 
 );
 
 /**
- * Themes, the top competitor, shelf, and the best field photos already
- * computed for this range. No new model call: each block reads the same
- * query the sections further down the report use.
+ * Themes, the top competitor, and shelf summary already computed for this
+ * range. No new model call: each block reads the same query the sections
+ * further down the report use.
  */
 const VoiceCard: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
   const themesData = useLazyLoadQuery<ThemesQuery>(
@@ -111,56 +108,17 @@ const VoiceCard: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
   );
 };
 
-const ShotsCard: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
-  const data = useLazyLoadQuery<PhotosQuery>(
-    ReportsBestPhotosQuery,
-    { tenantId, startDate, endDate, first: 24 },
-    { fetchPolicy: "store-or-network" },
-  );
-  const photos = (data.tenantPhotoGallery?.photos ?? []).slice(0, 4);
-  if (photos.length === 0) return null;
-
-  return (
-    <section className="spark-card p-5 sm:p-6" aria-label="Best field shots">
-      <div className="flex items-baseline justify-between gap-3 mb-3 flex-wrap">
-        <h2 className="display text-lg font-bold" style={{ letterSpacing: "-0.02em" }}>
-          Best field shots
-        </h2>
-        <Jump href="#report-photos">All photos</Jump>
-      </div>
-      <ul className="m-0 p-0 list-none grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {photos.map((photo) => (
-          <li key={photo.id} className="min-w-0">
-            <img
-              src={directThumbUrl(photo.url, 400) || photo.url}
-              onError={(e) => handleThumbError(e.currentTarget, photo.url, 400)}
-              alt={photo.caption || photo.store || "Field photo"}
-              className="w-full aspect-square object-cover rounded-lg"
-              style={{ border: "1px solid var(--spark-border)" }}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-};
-
 const Guard: React.FC<{ children: ReactNode }> = ({ children }) => (
   <ErrorBoundary fallback={null}>
     <Suspense fallback={null}>{children}</Suspense>
   </ErrorBoundary>
 );
 
-/** Voice and best shots above the charts. Each card hides itself when empty. */
+/** Shopper voice, top competitor, and shelf pulse for this range. Hides itself when empty. */
 const ReportEvidenceStrip: React.FC<Window> = (props) => (
-  <>
-    <Guard>
-      <VoiceCard {...props} />
-    </Guard>
-    <Guard>
-      <ShotsCard {...props} />
-    </Guard>
-  </>
+  <Guard>
+    <VoiceCard {...props} />
+  </Guard>
 );
 
 export default ReportEvidenceStrip;

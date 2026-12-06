@@ -2,6 +2,8 @@ import { computePriorDateWindow } from "@/components/pages/reports/programReport
 
 export type ClientSnapshotHorizon = "30d" | "90d" | "ytd";
 
+export type ClientAheadHorizon = 30 | 90;
+
 export const SNAPSHOT_HORIZON_OPTIONS: ReadonlyArray<{
   key: ClientSnapshotHorizon;
   label: string;
@@ -10,6 +12,42 @@ export const SNAPSHOT_HORIZON_OPTIONS: ReadonlyArray<{
   { key: "90d", label: "90d" },
   { key: "ytd", label: "YTD" },
 ];
+
+/**
+ * Maps the shared Client Home horizon (30d / 90d / YTD) to the forward
+ * schedule lookahead window used by WeekAheadPanel & Top retailers.
+ */
+export function lookaheadDaysForHorizon(
+  horizon: ClientSnapshotHorizon,
+): ClientAheadHorizon {
+  return horizon === "30d" ? 30 : 90;
+}
+
+/**
+ * Concise inline comparison label rendered beside the shared Overview horizon
+ * switcher (`vs prior 30d`, `vs prior 90d`, `vs prior YTD`).
+ */
+export function horizonComparisonShortLabel(
+  horizon: ClientSnapshotHorizon,
+): string {
+  return horizon === "ytd" ? "vs prior YTD" : `vs prior ${horizon}`;
+}
+
+/**
+ * Computes proportional horizontal bar fill percentage (8%–100%) for ranked
+ * retailer rows so low counts still show a legible bar while the leader fills 100%.
+ */
+export function retailerBarFillPct(count: number, maxCount: number): number {
+  if (
+    !Number.isFinite(count) ||
+    !Number.isFinite(maxCount) ||
+    count <= 0 ||
+    maxCount <= 0
+  ) {
+    return 0;
+  }
+  return Math.min(100, Math.max(8, Math.round((count / maxCount) * 100)));
+}
 
 export interface SnapshotHorizonWindow {
   startDate: string;

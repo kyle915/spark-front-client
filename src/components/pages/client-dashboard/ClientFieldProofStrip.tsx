@@ -25,13 +25,10 @@ import {
   saveLocalPinnedUrls,
   type ProofRecapMetrics,
 } from "./clientProofHelpers";
-
-const ymd = (d: Date) => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
+import {
+  computeSnapshotHorizon,
+  type ClientSnapshotHorizon,
+} from "./clientSnapshotHelpers";
 
 type ProofFrame = {
   recapId: string;
@@ -85,23 +82,38 @@ const PROOF_RECAP_METRICS_QUERY = `
   }
 `;
 
+export interface ClientFieldProofStripProps {
+  tenantId: string;
+  /** Controlled start/end window from Client Home's shared horizon switcher. */
+  startDate?: string;
+  endDate?: string;
+  /** Fallback horizon when rendered standalone without explicit startDate/endDate. */
+  horizon?: ClientSnapshotHorizon;
+}
+
 /**
  * 4-up editorial contact strip on the Client Dashboard: real approved setup
- * and sampling frames with in-place PhotoLightbox, 1-click LikeBurst Pin to
- * Deck, and RecapQuickPeekSheet (with multi-photo filmstrip + Copy link).
+ * and sampling frames with in-place PhotoLightbox, always-visible touch-friendly
+ * footer actions (Quick peek, LikeBurst Pin to Deck, and Copy card).
  */
-export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
+export function ClientFieldProofStrip({
+  tenantId,
+  startDate: propStartDate,
+  endDate: propEndDate,
+  horizon = "30d",
+}: ClientFieldProofStripProps) {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
   const { startDate, endDate } = useMemo(() => {
-    const end = new Date();
-    const start = new Date(end);
-    start.setDate(end.getDate() - 90);
-    return { startDate: ymd(start), endDate: ymd(end) };
-  }, []);
+    if (propStartDate && propEndDate) {
+      return { startDate: propStartDate, endDate: propEndDate };
+    }
+    const w = computeSnapshotHorizon(horizon);
+    return { startDate: w.startDate, endDate: w.endDate };
+  }, [propStartDate, propEndDate, horizon]);
 
   const photoData = useLazyLoadQuery<ReportsFieldPhotosQueryType>(
     ReportsFieldPhotosQuery,
@@ -179,6 +191,11 @@ export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
   useEffect(() => {
     setLocalPins(loadLocalPinnedUrls(tenantId));
   }, [tenantId]);
+
+  useEffect(() => {
+    setLightboxIndex(null);
+    setPeekIndex(null);
+  }, [startDate, endDate]);
 
   // Match frames against Photo Wall IDs so Pin to Deck syncs server-side when permitted.
   useEffect(() => {
@@ -323,17 +340,12 @@ export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
     <>
       <section className="spark-card p-5 sm:p-6" aria-label="Recent field proof">
         <div className="flex items-baseline justify-between gap-3 flex-wrap mb-4">
-          <div className="flex items-baseline gap-2.5">
-            <h2
-              className="text-base font-semibold"
-              style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
-            >
-              Recent field proof
-            </h2>
-            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-              Click to enlarge · Quick peek or pin to Buyer Deck
-            </span>
-          </div>
+          <h2
+            className="text-base font-semibold m-0"
+            style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
+          >
+            Recent field proof
+          </h2>
           <div className="flex items-center gap-4 text-xs font-medium">
             <Link
               to="/photo-wall"
@@ -352,13 +364,13 @@ export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {frames.map((frame, idx) => {
             const pinned = isFramePinned(frame);
             return (
-              <div
+              <article
                 key={frame.uuid}
-                className="group flex flex-col gap-2 min-w-0"
+                className="group flex flex-col gap-2.5 min-w-0"
               >
                 <div
                   className="relative w-full overflow-hidden rounded-[8px]"
@@ -381,44 +393,65 @@ export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
                       className="transition-transform duration-300 ease-out group-hover:scale-[1.025]"
                     />
                   </button>
+                </div>
 
-                  {/* 1-click Copy Co-Branded Card (top-left) */}
-                  <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 absolute top-2 left-2 transition-opacity">
-                    <CopyBrandedCardButton
-                      variant="overlay"
-                      card={{
-                        kind: "field-photo",
-                        photoUrl: frame.original,
-                        fallbackPhotoUrl: directThumbUrl(frame.original, 800) || frame.url,
-                        title: frame.storeLabel,
-                        subtitle: frame.dateLabel || null,
-                        caption: frame.categoryLabel || null,
-                      }}
-                    />
-                  </div>
-
-                  {/* 1-click Pin to Deck (LikeBurst) */}
-                  <div
-                    className={`absolute top-2 right-2 transition-opacity ${
-                      pinned
-                        ? "opacity-100"
-                        : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
-                    }`}
+                <div className="flex flex-col gap-2 min-w-0 px-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPeekIndex(idx)}
+                    className="min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer"
+                    title={`Quick peek recap · ${frame.storeLabel}`}
                   >
+                    <p
+                      className="text-[13px] font-medium truncate hover:underline m-0"
+                      style={{
+                        color: "var(--spark-text)",
+                        textUnderlineOffset: "3px",
+                      }}
+                    >
+                      {frame.storeLabel}
+                    </p>
+                    <p
+                      className="text-xs truncate tab-num mt-0.5 mb-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {[frame.dateLabel, frame.categoryLabel]
+                        .filter(Boolean)
+                        .join(" · ") || "Approved recap"}
+                    </p>
+                  </button>
+
+                  <div
+                    className="flex flex-wrap items-center gap-1.5"
+                    role="group"
+                    aria-label={`Actions for ${frame.storeLabel}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPeekIndex(idx)}
+                      title="Quick peek recap KPIs & multi-photo filmstrip"
+                      className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        color: "var(--spark-text)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <Eye size={11.5} strokeWidth={1.9} aria-hidden />
+                      <span>Quick peek</span>
+                    </button>
+
                     <LikeBurst active={pinned}>
                       <button
                         type="button"
                         aria-pressed={pinned}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void togglePinFrame(frame);
-                        }}
+                        onClick={() => void togglePinFrame(frame)}
                         title={
                           pinned
                             ? "Pinned to Buyer Pitch Deck (click to unpin)"
                             : "Pin photo to Buyer Pitch Deck"
                         }
-                        className="px-2 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                        className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
                         style={
                           pinned
                             ? {
@@ -427,65 +460,33 @@ export function ClientFieldProofStrip({ tenantId }: { tenantId: string }) {
                                 border: "1px solid var(--spark-lime)",
                               }
                             : {
-                                background: "rgba(15, 19, 16, 0.72)",
-                                color: "#f6f6f2",
-                                border: "1px solid rgba(255,255,255,0.22)",
-                                backdropFilter: "blur(6px)",
+                                background: "var(--spark-surface-2)",
+                                color: "var(--spark-text)",
+                                border: "1px solid var(--spark-border)",
                               }
                         }
                       >
-                        <Pin size={11} strokeWidth={2} />
+                        <Pin size={11.5} strokeWidth={2} aria-hidden />
                         <span>{pinned ? "Pinned" : "Pin"}</span>
                       </button>
                     </LikeBurst>
+
+                    <CopyBrandedCardButton
+                      variant="compact"
+                      className="!px-2.5 !py-1.5"
+                      card={{
+                        kind: "field-photo",
+                        photoUrl: frame.original,
+                        fallbackPhotoUrl:
+                          directThumbUrl(frame.original, 800) || frame.url,
+                        title: frame.storeLabel,
+                        subtitle: frame.dateLabel || null,
+                        caption: frame.categoryLabel || null,
+                      }}
+                    />
                   </div>
-
-                  {/* Quick Peek slide-over trigger */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPeekIndex(idx);
-                    }}
-                    title="Quick peek recap KPIs & multi-photo filmstrip"
-                    className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 absolute bottom-2 right-2 px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
-                    style={{
-                      background: "rgba(15, 19, 16, 0.75)",
-                      color: "#f6f6f2",
-                      border: "1px solid rgba(255,255,255,0.2)",
-                      backdropFilter: "blur(6px)",
-                    }}
-                  >
-                    <Eye size={11} strokeWidth={1.9} />
-                    <span>Quick peek</span>
-                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setPeekIndex(idx)}
-                  className="min-w-0 px-0.5 text-left bg-transparent border-0 p-0 cursor-pointer"
-                  title={`Quick peek recap · ${frame.storeLabel}`}
-                >
-                  <p
-                    className="text-[13px] font-medium truncate group-hover:underline m-0"
-                    style={{
-                      color: "var(--spark-text)",
-                      textUnderlineOffset: "3px",
-                    }}
-                  >
-                    {frame.storeLabel}
-                  </p>
-                  <p
-                    className="text-xs truncate tab-num mt-0.5 mb-0"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {[frame.dateLabel, frame.categoryLabel]
-                      .filter(Boolean)
-                      .join(" · ") || "Approved recap"}
-                  </p>
-                </button>
-              </div>
+              </article>
             );
           })}
         </div>

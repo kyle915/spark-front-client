@@ -300,44 +300,37 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
       id="report-executive-snapshot"
       aria-label="Automated 1st-of-the-Month Executive Snapshot"
       aria-busy={isSwitchingMonth}
-      className={`spark-card p-5 sm:p-6 space-y-4 print:hidden transition-opacity ${isSwitchingMonth ? "opacity-75" : ""}`}
+      className={`spark-card px-4 py-3 sm:px-5 space-y-3 print:hidden transition-opacity ${isSwitchingMonth ? "opacity-75" : ""}`}
     >
-      {/* Header row */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-              style={{
-                background: enabled
-                  ? "var(--spark-ok-bg)"
-                  : "var(--spark-surface-2)",
-                color: enabled ? "var(--spark-ok-ink)" : "var(--spark-text-meta)",
-                border: enabled
-                  ? "1px solid var(--spark-ok-border)"
-                  : "1px solid var(--spark-border)",
-              }}
-            >
-              <CalendarClock size={11} strokeWidth={2} />
-              {enabled ? "Auto-sends on the 1st" : "1st-of-month brief · Off"}
-            </span>
-            <span className="text-xs" style={META}>
-              {isSwitchingMonth
-                ? "Loading month…"
-                : `${snap.monthLabel} vs. ${snap.priorMonthLabel}`}
-            </span>
-          </div>
+      {/* Compact collapsible monthly PDF digest bar */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0"
+            style={{
+              background: enabled
+                ? "var(--spark-ok-bg)"
+                : "var(--spark-surface-2)",
+              color: enabled ? "var(--spark-ok-ink)" : "var(--spark-text-meta)",
+              border: enabled
+                ? "1px solid var(--spark-ok-border)"
+                : "1px solid var(--spark-border)",
+            }}
+          >
+            <CalendarClock size={11} strokeWidth={2} />
+            {enabled ? "Auto-sends on the 1st" : "Monthly PDF · Off"}
+          </span>
           <h3
-            className="display font-semibold text-base"
-            style={{ ...TEXT, letterSpacing: "-0.02em" }}
+            className="display font-semibold text-sm m-0"
+            style={{ ...TEXT, letterSpacing: "-0.015em" }}
           >
             Monthly Executive Snapshot
           </h3>
-          <p className="text-xs max-w-2xl" style={META}>
-            Email + PDF brief with headline KPIs vs. prior month, top 5 converting
-            doors, Shelf OSA &amp; price-drift callouts, top 3 shopper themes, and
-            4 best field photos.
-          </p>
+          <span className="text-xs hidden md:inline" style={META}>
+            {isSwitchingMonth
+              ? "Loading month…"
+              : `${snap.monthLabel} vs. ${snap.priorMonthLabel}`}
+          </span>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -373,7 +366,7 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
 
           {snap.canManage ? (
             <div
-              className="inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold"
+              className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-semibold"
               style={{
                 ...BORDER,
                 background: enabled
@@ -386,7 +379,7 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
                 checked={enabled}
                 onChange={() => toggleEnabled()}
                 disabled={saving}
-                label="Auto-send 1st of month"
+                label="Auto-send"
                 title="Automatically email this brief + PDF on the 1st of every month"
               />
             </div>
@@ -399,7 +392,7 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
             busyLabel="Building PDF…"
             doneLabel="Downloaded"
             successCount={pdfDoneCount}
-            className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-50"
+            className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg cursor-pointer disabled:opacity-50"
           />
 
           <PaperPlaneSendButton
@@ -409,7 +402,7 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
             busyLabel="Sending…"
             doneLabel="Sent"
             successCount={sentDoneCount}
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+            className="text-xs font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer transition hover:opacity-90 disabled:opacity-50"
             style={{
               background: "var(--spark-lime)",
               color: "var(--spark-on-accent)",
@@ -420,14 +413,30 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
             <button
               type="button"
               onClick={() => setSettingsOpen((v) => !v)}
-              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+              className="spark-btn-ghost text-xs px-2 py-1.5 rounded-lg inline-flex items-center gap-1 cursor-pointer"
               aria-expanded={settingsOpen}
+              aria-label="Configure monthly digest settings"
               title="Configure recipients, target MSRP, and photo inclusion"
             >
               <Settings2 size={13} strokeWidth={1.85} />
-              <span className="hidden sm:inline">Settings</span>
+              <span className="hidden xl:inline">Settings</span>
             </button>
           ) : null}
+
+          <button
+            type="button"
+            onClick={() => setPreviewOpen((v) => !v)}
+            className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 cursor-pointer font-semibold"
+            aria-expanded={previewOpen}
+            title={
+              previewOpen
+                ? "Collapse monthly PDF digest preview"
+                : "Expand monthly KPIs, top doors, shelf callouts, and photos"
+            }
+          >
+            <span>{previewOpen ? "Hide preview" : "Preview"}</span>
+            {previewOpen ? <ChevronUp size={13.5} /> : <ChevronDown size={13.5} />}
+          </button>
         </div>
       </div>
 
@@ -525,67 +534,7 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
         </form>
       ) : null}
 
-      {/* Compact Headline KPIs Strip (vs Prior Month) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-        {snap.kpis.map((kpi) => {
-          const dir: KpiDirection =
-            kpi.direction === "up"
-              ? "up"
-              : kpi.direction === "down"
-                ? "down"
-                : "flat";
-          return (
-            <div
-              key={kpi.key}
-              className="rounded-xl p-3 space-y-1.5"
-              style={{
-                background: "var(--spark-surface-2)",
-                ...BORDER,
-              }}
-            >
-              <span className="text-[11px] font-medium block leading-snug" style={META}>
-                {kpi.label}
-              </span>
-              <p className="display text-lg font-bold tab-num" style={TEXT}>
-                {kpi.formattedValue}
-              </p>
-              <KpiDeltaBadge direction={dir} label={kpi.deltaLabel} />
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Footer metadata & Full Brief Preview toggle */}
-      <div
-        className="flex items-center justify-between gap-3 flex-wrap pt-2 text-xs"
-        style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
-      >
-        <div className="flex items-center gap-3 flex-wrap" style={META}>
-          <span className="inline-flex items-center gap-1.5">
-            <Mail size={12} />
-            <span className="truncate max-w-xs sm:max-w-md">{recipientSummary}</span>
-          </span>
-          {snap.config.lastSentAt ? (
-            <span>
-              · Last sent {snap.config.lastSentMonth || ""}{" "}
-              ({snap.config.lastSendStatus || "sent"})
-            </span>
-          ) : null}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setPreviewOpen((v) => !v)}
-          className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer transition hover:opacity-80"
-          style={{ color: "var(--spark-text)", background: "transparent", border: "none", padding: 0 }}
-          aria-expanded={previewOpen}
-        >
-          <span>{previewOpen ? "Hide full brief preview" : "Preview full brief"}</span>
-          {previewOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
-      </div>
-
-      {/* Expandable Full Brief Preview */}
+      {/* Expandable Monthly Digest Preview (collapsed by default so #report-kpis stays the single KPI grid) */}
       {previewOpen ? (
         <div
           className="rounded-xl p-4 sm:p-5 space-y-5"
@@ -594,6 +543,77 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
             ...BORDER,
           }}
         >
+          <div
+            className="flex items-center justify-between gap-3 flex-wrap pb-3 text-xs"
+            style={{
+              borderBottom:
+                "1px solid var(--spark-hairline, var(--spark-border))",
+              ...META,
+            }}
+          >
+            <span>
+              {snap.monthLabel} vs. {snap.priorMonthLabel} · Email + PDF brief
+              (top 5 doors, Shelf OSA &amp; price-drift, top 3 themes, 4 photos)
+            </span>
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="inline-flex items-center gap-1.5">
+                <Mail size={12} />
+                <span className="truncate max-w-xs sm:max-w-md">
+                  {recipientSummary}
+                </span>
+              </span>
+              {snap.config.lastSentAt ? (
+                <span>
+                  · Last sent {snap.config.lastSentMonth || ""}{" "}
+                  ({snap.config.lastSendStatus || "sent"})
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Monthly Headline KPIs Strip (inside collapsible preview) */}
+          <dl
+            className="m-0 rounded-xl grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 overflow-hidden"
+            style={{
+              background: "var(--spark-surface)",
+              ...BORDER,
+            }}
+          >
+            {snap.kpis.map((kpi, idx) => {
+              const dir: KpiDirection =
+                kpi.direction === "up"
+                  ? "up"
+                  : kpi.direction === "down"
+                    ? "down"
+                    : "flat";
+              return (
+                <div
+                  key={kpi.key}
+                  className={`p-3 space-y-1 min-w-0 ${idx > 0 ? "border-t sm:border-t-0 lg:border-l" : ""}`}
+                  style={{
+                    borderColor:
+                      "var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <dt
+                    className="text-[11px] font-medium block leading-snug"
+                    style={META}
+                  >
+                    {kpi.label}
+                  </dt>
+                  <dd className="m-0 space-y-1">
+                    <p
+                      className="display text-lg font-bold tab-num m-0"
+                      style={TEXT}
+                    >
+                      {kpi.formattedValue}
+                    </p>
+                    <KpiDeltaBadge direction={dir} label={kpi.deltaLabel} />
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Top 5 Converting Doors */}
             <div className="space-y-2.5">

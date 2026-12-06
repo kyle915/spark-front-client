@@ -32,8 +32,9 @@ import {
   useMemo,
   useRef,
   useState,
+  useTransition,
 } from "react";
-import { fetchQuery, useLazyLoadQuery } from "react-relay/hooks";
+import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import environment from "@/api/relay/environment";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -67,7 +68,17 @@ import {
 } from "@/components/brandGroup/BrandCompare";
 import { useBrandView } from "@/components/brandGroup/useBrandView";
 import { CountReel } from "@/motion/CountReel";
+import { LeafTabs } from "@/motion/LeafTabs";
 import { ConsumersPerWeekTrend } from "@/components/charts/ConsumerCharts";
+import {
+  computeSnapshotHorizon,
+  horizonComparisonShortLabel,
+  lookaheadDaysForHorizon,
+  retailerBarFillPct,
+  SNAPSHOT_HORIZON_OPTIONS,
+  type ClientAheadHorizon,
+  type ClientSnapshotHorizon,
+} from "./clientSnapshotHelpers";
 
 const loadInsightsModule = () =>
   import("@/components/pages/insights/SparkInsights");
@@ -87,7 +98,6 @@ const ClientApprovalsBody = lazy(() =>
 );
 
 type TabKey = ClientDashboardTabKey;
-type AheadHorizon = 7 | 30 | 90;
 
 const readTabFromHash = (): TabKey => readClientDashboardTabFromHash();
 
@@ -110,13 +120,6 @@ const startOfDay = (d: Date) => {
   return x;
 };
 
-const fmtDayLabel = (d: Date) =>
-  d.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-
 const dayKey = (d: Date) => {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -128,11 +131,10 @@ const isoDay = (d: Date) => dayKey(d);
 
 const WeekAheadPanel: React.FC<{
   tenantId: string | null;
-  horizonDays: AheadHorizon;
-  onHorizonDays: (days: AheadHorizon) => void;
+  horizonDays: ClientAheadHorizon;
   dateWindow: { startDate: string; endDate: string };
   torch: boolean;
-}> = ({ tenantId, horizonDays, onHorizonDays, dateWindow }) => {
+}> = ({ tenantId, horizonDays, dateWindow }) => {
   const navigate = useNavigate();
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
@@ -152,25 +154,13 @@ const WeekAheadPanel: React.FC<{
   );
   const rollup = rollupData.tenantRequestsRollup;
 
-  // Bucket strategy: daily for 7d, weekly for 30d, monthly for 90d.
+  // Bucket strategy: weekly for 30d, monthly for 90d.
   const aheadBuckets: DayBucket[] = useMemo(() => {
     const today = startOfDay(new Date());
     const buckets: DayBucket[] = [];
     const horizonEnd = new Date(today);
     horizonEnd.setDate(today.getDate() + horizonDays - 1);
-    if (horizonDays === 7) {
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(today);
-        d.setDate(today.getDate() + i);
-        buckets.push({
-          key: dayKey(d),
-          label: fmtDayLabel(d),
-          count: 0,
-          startDate: dayKey(d),
-          endDate: dayKey(d),
-        });
-      }
-    } else if (horizonDays === 30) {
+    if (horizonDays === 30) {
       for (let w = 0; w < 5; w++) {
         const start = new Date(today);
         start.setDate(today.getDate() + w * 7);
@@ -216,10 +206,7 @@ const WeekAheadPanel: React.FC<{
       const ms = new Date(y, mo - 1, d).getTime();
       if (!Number.isFinite(ms)) continue;
       if (ms < today.getTime() || ms >= endExclusive.getTime()) continue;
-      if (horizonDays === 7) {
-        const slot = buckets.find((b) => b.key === k);
-        if (slot) slot.count += dayRow.count;
-      } else if (horizonDays === 30) {
+      if (horizonDays === 30) {
         const dayOffset = Math.floor(
           (ms - today.getTime()) / (24 * 60 * 60 * 1000),
         );
@@ -255,81 +242,46 @@ const WeekAheadPanel: React.FC<{
 
   const maxWeekCount = Math.max(1, ...aheadBuckets.map((b) => b.count));
   const totalThisWeek = aheadBuckets.reduce((s, b) => s + b.count, 0);
-  const trackerWhen =
-    horizonDays === 7 ? "next7" : horizonDays === 30 ? "next30" : "next90";
+  const trackerWhen = horizonDays === 30 ? "next30" : "next90";
+  const hasTopRetailers = topRetailers.length > 0;
+  const maxRetailerCount = Math.max(1, ...topRetailers.map((r) => r.count));
+
   return (
-    <>
-      {/* Month-ahead bars */}
-      <div className="spark-card spark-stat-band">
+    <div
+      className={
+        hasTopRetailers
+          ? "grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch"
+          : undefined
+      }
+    >
+      {/* Schedule-ahead bars */}
+      <div className="spark-card spark-stat-band flex flex-col justify-between">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <p className="spark-kpi-label">
+          <p className="spark-kpi-label m-0">
             Coming up in the next {horizonDays} days ·{" "}
             <CountReel value={totalThisWeek} /> {totalThisWeek === 1 ? "event" : "events"}
           </p>
-          <div className="flex items-center gap-2">
-            <div className="pill-group" role="group" aria-label="Schedule horizon">
-              {([7, 30, 90] as AheadHorizon[]).map((d) => {
-                const warmHorizon = () => {
-                  if (d === horizonDays) return;
-                  const today = startOfDay(new Date());
-                  const end = new Date(today);
-                  end.setDate(today.getDate() + d);
-                  void fetchQuery<TenantRequestsRollupQueryType>(
-                    environment,
-                    TenantRequestsRollupQuery,
-                    {
-                      tenantId: tenantId || null,
-                      startDate: isoDay(today),
-                      endDate: isoDay(end),
-                      dateField: "date",
-                      ...territoryArgs,
-                    },
-                  )
-                    .toPromise()
-                    .catch(() => {});
-                };
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onPointerEnter={warmHorizon}
-                    onFocus={warmHorizon}
-                    onClick={() => onHorizonDays(d)}
-                    className={`pill-btn !py-1 !px-2.5 !text-xs ${horizonDays === d ? "on" : ""}`}
-                  >
-                    {d}d
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/requests/list?when=${trackerWhen}`)
-              }
-              className="text-xs font-medium px-2.5 py-1.5 rounded-[8px] transition"
-              style={{
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-border)",
-                background: "transparent",
-              }}
-            >
-              Open tracker
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate(`/requests/list?when=${trackerWhen}`)}
+            className="text-xs font-medium px-2.5 py-1.5 rounded-[8px] transition cursor-pointer"
+            style={{
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-border)",
+              background: "transparent",
+            }}
+          >
+            Open tracker
+          </button>
         </div>
         <div
           className={`grid gap-2 items-end ${
-            horizonDays === 7
-              ? "grid-cols-7"
-              : horizonDays === 30
-                ? "grid-cols-5"
-                : "grid-cols-3"
+            horizonDays === 30 ? "grid-cols-5" : "grid-cols-3"
           }`}
         >
           {aheadBuckets.map((b) => {
-            // A slim bar up to 56px tall. Scaled to the busiest week, so one
-            // event in the only busy week no longer paints a solid block.
+            // A slim bar up to 56px tall. Scaled to the busiest bucket, so one
+            // event in the only busy period no longer paints a solid block.
             const barHeight = b.count > 0 ? Math.max(6, (b.count / maxWeekCount) * 56) : 3;
             return (
               <button
@@ -392,52 +344,69 @@ const WeekAheadPanel: React.FC<{
         </div>
       </div>
 
-      {/* Top retailers — only when something is scheduled. An empty card
-          (and the old Quick links card beside it, which repeated the
-          sidebar) took a third of the screen to say nothing. */}
-      {topRetailers.length === 0 ? null : (
-        <div className="spark-card spark-stat-band">
-          <p className="spark-kpi-label mb-3">
-            Top retailers · next {horizonDays} days
-          </p>
-          {(
-            <ul className="space-y-2">
-              {topRetailers.map((row) => (
+      {/* Top retailers — paired beside Schedule-ahead on desktop with Seline-style
+          proportional surface-2 bar fills and right-aligned tabular counts. */}
+      {hasTopRetailers ? (
+        <div className="spark-card spark-stat-band flex flex-col justify-between">
+          <div className="flex items-baseline justify-between gap-2 mb-3">
+            <p className="spark-kpi-label m-0">
+              Top retailers · next {horizonDays} days
+            </p>
+            <span
+              className="text-[11px] font-medium"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Events
+            </span>
+          </div>
+          <ul className="space-y-1.5 m-0 p-0 list-none">
+            {topRetailers.map((row) => {
+              const fillPct = row.quiet
+                ? 0
+                : retailerBarFillPct(row.count, maxRetailerCount);
+              return (
                 <li
                   key={row.key}
-                  className="flex items-center justify-between gap-3 min-w-0"
+                  className="relative flex items-center justify-between gap-3 px-2.5 py-2 rounded-[8px] overflow-hidden min-w-0"
                 >
+                  {fillPct > 0 ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 rounded-[8px] pointer-events-none transition-[width] duration-300"
+                      style={{
+                        width: `${fillPct}%`,
+                        background: "var(--spark-surface-2)",
+                      }}
+                    />
+                  ) : null}
                   <span
-                    className="text-sm truncate min-w-0"
-                    style={
-                      row.quiet
-                        ? { color: "var(--spark-text-meta)" }
-                        : undefined
-                    }
-                  >
-                    {row.name}
-                  </span>
-                  <span
-                    className="tab-num text-xs font-medium px-2 py-0.5 rounded-[6px] shrink-0 whitespace-nowrap"
+                    className="relative z-10 text-sm font-medium truncate min-w-0"
                     style={{
                       color: row.quiet
                         ? "var(--spark-text-meta)"
                         : "var(--spark-text)",
-                      background: row.quiet
-                        ? "transparent"
-                        : "var(--spark-surface-2)",
-                      border: "1px solid var(--spark-hairline, var(--spark-border))",
                     }}
                   >
-                    {row.count} {row.count === 1 ? "event" : "events"}
+                    {row.name}
+                  </span>
+                  <span
+                    className="relative z-10 tab-num text-xs font-semibold shrink-0 whitespace-nowrap"
+                    style={{
+                      color: row.quiet
+                        ? "var(--spark-text-meta)"
+                        : "var(--spark-text-secondary)",
+                    }}
+                    aria-label={`${row.count} ${row.count === 1 ? "event" : "events"}`}
+                  >
+                    {row.count.toLocaleString()}
                   </span>
                 </li>
-              ))}
-            </ul>
-          )}
+              );
+            })}
+          </ul>
         </div>
-      )}
-    </>
+      ) : null}
+    </div>
   );
 };
 
@@ -538,10 +507,23 @@ const ClientInner: React.FC = () => {
     window.history.replaceState(null, "", url.toString());
   };
 
-  // Horizon: 7 / 30 / 90 days ahead. Defaults to month-ahead (30).
+  // Shared Overview date horizon (30d / 90d / YTD) driving ClientProgramSnapshot,
+  // WeekAheadPanel, and ClientFieldProofStrip together.
   // Intentionally NOT RequestsQuery first:2000 — that pulls products,
   // openShifts, nested location trees this page never renders.
-  const [horizonDays, setHorizonDays] = useState<AheadHorizon>(30);
+  const [horizon, setHorizon] = useState<ClientSnapshotHorizon>("30d");
+  const [isHorizonPending, startHorizonTransition] = useTransition();
+  const handleHorizonChange = useCallback((next: ClientSnapshotHorizon) => {
+    startHorizonTransition(() => {
+      setHorizon(next);
+    });
+  }, []);
+
+  const horizonWindow = useMemo(
+    () => computeSnapshotHorizon(horizon),
+    [horizon],
+  );
+  const horizonDays: ClientAheadHorizon = lookaheadDaysForHorizon(horizon);
 
   const dateWindow = useMemo(() => {
     const today = startOfDay(new Date());
@@ -649,117 +631,151 @@ const ClientInner: React.FC = () => {
           </ErrorBoundary>
         ) : null}
 
-        {counts.approvals > 0 ||
-        counts.recapsDue > 0 ||
-        counts.alertsUnread > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
           <div
+            className="flex flex-wrap items-center gap-2.5"
             role="region"
-            aria-label="Items needing your attention"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 py-0.5 text-sm"
+            aria-label="Overview date horizon"
           >
-            {counts.approvals > 0 ? (
-              <button
-                type="button"
-                onClick={() => setApprovalsOpen(true)}
-                className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
-              >
-                <span
-                  className="font-semibold tab-num"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  <CountReel value={counts.approvals} />
+            <LeafTabs
+              ariaLabel="Program date horizon"
+              value={horizon}
+              onChange={handleHorizonChange}
+              options={SNAPSHOT_HORIZON_OPTIONS}
+            />
+            <span
+              className="text-xs font-medium tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {horizonComparisonShortLabel(horizon)}
+              {horizonWindow.priorRangeDisplay ? (
+                <span className="hidden sm:inline">
+                  {" "}
+                  ({horizonWindow.priorRangeDisplay})
                 </span>
-                <span style={{ color: "var(--spark-text-secondary)" }}>
-                  approval{counts.approvals === 1 ? "" : "s"} waiting
-                </span>
-                <span
-                  className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  Review
-                </span>
-              </button>
-            ) : null}
-            {counts.approvals > 0 &&
-            (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
-              <span
-                aria-hidden="true"
-                className="h-3.5 w-px shrink-0"
-                style={{
-                  background: "var(--spark-hairline, var(--spark-border))",
-                }}
-              />
-            ) : null}
-            {/* recapsDue is server-side (missing_recap_events): past/wrapped
-                only — upcoming scheduled activations are excluded. */}
-            {counts.recapsDue > 0 ? (
-              <button
-                type="button"
-                onClick={() => navigate("/recaps/list")}
-                className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
-              >
-                <span
-                  className="font-semibold tab-num"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  <CountReel value={counts.recapsDue} />
-                </span>
-                <span style={{ color: "var(--spark-text-secondary)" }}>
-                  recap{counts.recapsDue === 1 ? "" : "s"} due
-                </span>
-                <span
-                  className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  Open
-                </span>
-              </button>
-            ) : null}
-            {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
-              <span
-                aria-hidden="true"
-                className="h-3.5 w-px shrink-0"
-                style={{
-                  background: "var(--spark-hairline, var(--spark-border))",
-                }}
-              />
-            ) : null}
-            {counts.alertsUnread > 0 ? (
-              <button
-                type="button"
-                onClick={() => navigate("/inbox")}
-                className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
-              >
-                <span
-                  className="font-semibold tab-num"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  <CountReel value={counts.alertsUnread} />
-                </span>
-                <span style={{ color: "var(--spark-text-secondary)" }}>
-                  unread in inbox
-                </span>
-                <span
-                  className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  Open
-                </span>
-              </button>
-            ) : null}
+              ) : null}
+            </span>
           </div>
-        ) : null}
+
+          {counts.approvals > 0 ||
+          counts.recapsDue > 0 ||
+          counts.alertsUnread > 0 ? (
+            <div
+              role="region"
+              aria-label="Items needing your attention"
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 py-0.5 text-sm"
+            >
+              {counts.approvals > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setApprovalsOpen(true)}
+                  className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+                >
+                  <span
+                    className="font-semibold tab-num"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <CountReel value={counts.approvals} />
+                  </span>
+                  <span style={{ color: "var(--spark-text-secondary)" }}>
+                    approval{counts.approvals === 1 ? "" : "s"} waiting
+                  </span>
+                  <span
+                    className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    Review
+                  </span>
+                </button>
+              ) : null}
+              {counts.approvals > 0 &&
+              (counts.recapsDue > 0 || counts.alertsUnread > 0) ? (
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-px shrink-0"
+                  style={{
+                    background: "var(--spark-hairline, var(--spark-border))",
+                  }}
+                />
+              ) : null}
+              {/* recapsDue is server-side (missing_recap_events): past/wrapped
+                  only — upcoming scheduled activations are excluded. */}
+              {counts.recapsDue > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => navigate("/recaps/list")}
+                  className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+                >
+                  <span
+                    className="font-semibold tab-num"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <CountReel value={counts.recapsDue} />
+                  </span>
+                  <span style={{ color: "var(--spark-text-secondary)" }}>
+                    recap{counts.recapsDue === 1 ? "" : "s"} due
+                  </span>
+                  <span
+                    className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    Open
+                  </span>
+                </button>
+              ) : null}
+              {counts.recapsDue > 0 && counts.alertsUnread > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-px shrink-0"
+                  style={{
+                    background: "var(--spark-hairline, var(--spark-border))",
+                  }}
+                />
+              ) : null}
+              {counts.alertsUnread > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => navigate("/inbox")}
+                  className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
+                >
+                  <span
+                    className="font-semibold tab-num"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <CountReel value={counts.alertsUnread} />
+                  </span>
+                  <span style={{ color: "var(--spark-text-secondary)" }}>
+                    unread in inbox
+                  </span>
+                  <span
+                    className="text-xs font-medium ml-1 underline underline-offset-4 decoration-[var(--spark-border)] group-hover:decoration-[var(--spark-text)] transition-colors"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    Open
+                  </span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
 
         {/* Wide desktop only (xl+): program snapshot left, weekly summary
             right — at lg the w-64 sidebar leaves too little content width
             for three KPI/photo columns beside a 280px summary. Narrower
             viewports stack. Empty right slot keeps the program card full
             width. */}
+        <div
+          className={`space-y-5 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
+        >
         <div className="grid grid-cols-1 gap-5 xl:gap-6 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
           <div className="min-w-0 space-y-5">
             {tenantId ? (
               <Suspense fallback={<PanelSkeleton label="Loading your program" />}>
-                <ClientProgramSnapshot tenantId={tenantId} />
+                <ClientProgramSnapshot
+                  tenantId={tenantId}
+                  horizon={horizon}
+                  onHorizonChange={handleHorizonChange}
+                />
               </Suspense>
             ) : null}
             {tenantId ? (
@@ -784,7 +800,12 @@ const ClientInner: React.FC = () => {
         {tenantId ? (
           <ErrorBoundary fallback={null}>
             <Suspense fallback={null}>
-              <ClientFieldProofStrip tenantId={tenantId} />
+              <ClientFieldProofStrip
+                tenantId={tenantId}
+                startDate={horizonWindow.startDate}
+                endDate={horizonWindow.endDate}
+                horizon={horizon}
+              />
             </Suspense>
           </ErrorBoundary>
         ) : null}
@@ -811,7 +832,6 @@ const ClientInner: React.FC = () => {
           <WeekAheadPanel
             tenantId={tenantId ?? null}
             horizonDays={horizonDays}
-            onHorizonDays={setHorizonDays}
             dateWindow={dateWindow}
             torch={torch}
           />
@@ -819,6 +839,7 @@ const ClientInner: React.FC = () => {
       )}
 
       {tenantId ? <StoreInsightsCards tenantId={tenantId} forClient /> : null}
+        </div>
 
       </>)}
 

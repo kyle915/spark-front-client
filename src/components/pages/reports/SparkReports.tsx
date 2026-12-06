@@ -27,7 +27,21 @@ import ProgramBriefCard from "./ProgramBriefCard";
 import ReportEvidenceStrip from "./ReportEvidenceStrip";
 import { monthOfDate } from "@/lib/storeProfile";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
-import SparkGhostButton, { SparkGhostLink } from "@/shared/SparkGhostButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
+import { Link } from "react-router";
+import {
+  Calendar,
+  Check,
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Layers,
+  Printer,
+  Share2,
+} from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import { InkSwitch } from "@/motion/InkSwitch";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import { useAuthStore } from "@/store/authStore";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
@@ -556,13 +570,31 @@ const SummaryItem: React.FC<{
   figure: React.ReactNode;
   delta?: DeltaBadge | null;
   note?: React.ReactNode;
-}> = ({ label, figure, delta, note }) => (
-  <div className="min-w-0">
-    <dt className="text-[13px] font-medium" style={{ color: "var(--spark-text-secondary)" }}>
+  tier?: "headline" | "supporting";
+  className?: string;
+  style?: React.CSSProperties;
+}> = ({
+  label,
+  figure,
+  delta,
+  note,
+  tier = "supporting",
+  className = "",
+  style,
+}) => (
+  <div className={`min-w-0 ${className}`.trim()} style={style}>
+    <dt
+      className={tier === "headline" ? "text-[13px] font-medium" : "text-xs font-medium"}
+      style={{ color: "var(--spark-text-secondary)" }}
+    >
       {label}
     </dt>
     <dd
-      className="display tab-num m-0 mt-1 text-3xl font-semibold truncate"
+      className={
+        tier === "headline"
+          ? "display tab-num m-0 mt-1 text-3xl sm:text-4xl font-semibold truncate leading-none"
+          : "display tab-num m-0 mt-1 text-2xl font-semibold truncate leading-tight"
+      }
       style={{ color: "var(--spark-text)", letterSpacing: "-0.035em" }}
     >
       {figure}
@@ -612,7 +644,7 @@ const ConsumersSummary: React.FC<{
         Consumers sampled
       </dt>
       <dd
-        className="display tab-num m-0 mt-1 text-3xl font-semibold truncate"
+        className="display tab-num m-0 mt-1 text-3xl sm:text-4xl font-semibold truncate leading-none"
         style={{ color: "var(--spark-text)", letterSpacing: "-0.035em" }}
       >
         {breakdown.total.toLocaleString()}
@@ -630,7 +662,7 @@ const ConsumersSummary: React.FC<{
           </Suspense>
         </ErrorBoundary>
       ) : null}
-      <dd className="m-0 mt-1 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+      <dd className="m-0 mt-1.5 text-xs" style={{ color: "var(--spark-text-meta)" }}>
         on {breakdown.recaps.toLocaleString()} approved{" "}
         {breakdown.recaps === 1 ? "recap" : "recaps"}
         {waiting !== null ? (
@@ -644,10 +676,15 @@ const ConsumersSummary: React.FC<{
 };
 
 const ConsumersUnavailable: React.FC = () => (
-  <SummaryItem label="Consumers sampled" figure="—" note="This figure could not load." />
+  <SummaryItem
+    tier="headline"
+    label="Consumers sampled"
+    figure="—"
+    note="This figure could not load."
+  />
 );
 
-const PeriodConversionAndSales: React.FC<{
+const PeriodUnitsSoldHeadline: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
@@ -660,41 +697,59 @@ const PeriodConversionAndSales: React.FC<{
   );
   const kpis = data.tenantConversionKpis;
   const sold = kpis?.sold ?? 0;
-  const sampled = kpis?.engagements ?? 0;
-  const pct = kpis?.pct;
-  const figure = conversionFigure(sold, sampled, pct);
   const priorLabel = kpis?.previousLabel?.trim() || "prior window";
   const soldDelta = comparePrior
     ? formatPercentDelta(sold, kpis?.previousSold, priorLabel)
     : null;
+  return (
+    <SummaryItem
+      tier="headline"
+      label="Units sold"
+      figure={sold > 0 ? sold.toLocaleString() : "—"}
+      delta={soldDelta}
+      note="retail and on-premise recaps"
+    />
+  );
+};
+
+const PeriodConversionSupport: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  comparePrior: boolean;
+}> = ({ tenantId, startDate, endDate, comparePrior }) => {
+  const data = useLazyLoadQuery<TenantConversionKpisQueryType>(
+    TenantConversionKpisQuery,
+    { tenantId, startDate, endDate },
+    { fetchPolicy: "store-or-network" },
+  );
+  const kpis = data.tenantConversionKpis;
+  const sold = kpis?.sold ?? 0;
+  const sampled = kpis?.engagements ?? 0;
+  const pct = kpis?.pct;
+  const figure = conversionFigure(sold, sampled, pct);
+  const priorLabel = kpis?.previousLabel?.trim() || "prior window";
   const convDelta = comparePrior
     ? formatPointDelta(pct, kpis?.previousPct, priorLabel)
     : null;
   const counts =
     sold > 0 || sampled > 0
-      ? `${sold.toLocaleString()} sold ÷ ${sampled.toLocaleString()} sampled · `
-      : "";
+      ? `${sold.toLocaleString()} ÷ ${sampled.toLocaleString()} sampled`
+      : "retail and on-premise only";
   return (
-    <>
-      <SummaryItem
-        label="Units sold"
-        figure={sold > 0 ? sold.toLocaleString() : "—"}
-        delta={soldDelta}
-        note="retail and on-premise recaps"
-      />
-      <SummaryItem
-        label="Conversion"
-        figure={figure}
-        delta={convDelta}
-        note={`${counts}retail and on-premise only`}
-      />
-    </>
+    <SummaryItem
+      tier="supporting"
+      label="Conversion"
+      figure={figure}
+      delta={convDelta}
+      note={counts}
+    />
   );
 };
 
 const REPORT_SECTIONS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "program-brief", label: "Brief" },
   { id: "report-kpis", label: "Headline KPIs" },
+  { id: "program-brief", label: "Brief" },
   { id: "report-velocity", label: "Velocity & stores" },
   { id: "report-efficiency", label: "Hourly ROI" },
   { id: "report-markets", label: "Markets" },
@@ -728,7 +783,25 @@ export default function SparkReports() {
   const [isPending, startTransition] = useTransition();
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState<"csv" | "brief" | null>(null);
+
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const rangePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(
+    exportMenuOpen,
+    () => setExportMenuOpen(false),
+    exportMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+  useDismissableLayer(
+    rangePopoverOpen,
+    () => setRangePopoverOpen(false),
+    rangePopoverRef,
+    { priority: LAYER_PRIORITY.POPOVER },
+  );
 
   const range = useMemo(
     () => buildReportsRange(rangeKey, customFrom, customTo),
@@ -912,41 +985,130 @@ export default function SparkReports() {
               infoTip="Approved recap metrics, photos, and consumer feedback for the selected window. Consumers counted are sampled — not reach or total samples handed out."
               action={
                 <>
-                  <PresentModeControl />
-                  {isStaffView ? (
-                    <SparkGhostLink
-                      to={`/reports/client-recap?start=${ymdLocal(range.start)}&end=${ymdLocal(range.end)}`}
+                  <div ref={exportMenuRef} className="relative">
+                    <SparkGhostButton
+                      onClick={() => setExportMenuOpen((v) => !v)}
+                      aria-haspopup="menu"
+                      aria-expanded={exportMenuOpen}
+                      aria-label="Export and share report"
                     >
-                      Build deck
-                    </SparkGhostLink>
-                  ) : null}
-                  <SparkGhostButton
-                    onClick={() => void handleCopyBrief()}
-                    disabled={Boolean(exportBusy) || !tenantId}
-                    title="Copy a formatted executive summary for the selected date range"
-                  >
-                    {exportBusy === "brief" ? "Copying…" : "Copy brief"}
-                  </SparkGhostButton>
-                  <SparkGhostButton
-                    onClick={() => void handleExportCsv()}
-                    disabled={Boolean(exportBusy) || !tenantId}
-                    title="Download CSV of KPIs, weekly velocity, top stores, states, and SKUs for this date range"
-                  >
-                    {exportBusy === "csv" ? "Exporting…" : "Export CSV"}
-                  </SparkGhostButton>
-                  <SparkGhostButton
-                    onClick={() => window.print()}
-                    title="Save the current view as a print-ready PDF"
-                  >
-                    Export PDF
-                  </SparkGhostButton>
-                  <SparkGhostButton
-                    onClick={() => setShareSheetOpen(true)}
-                    disabled={!tenantId}
-                    title="Share a live public link or manage monthly report emails"
-                  >
-                    Share &amp; schedule
-                  </SparkGhostButton>
+                      <Download size={14} strokeWidth={1.9} aria-hidden />
+                      <span>Export &amp; share</span>
+                      <ChevronDown
+                        size={13}
+                        strokeWidth={2}
+                        className={`transition-transform duration-150 ${exportMenuOpen ? "rotate-180" : ""}`}
+                        aria-hidden
+                      />
+                    </SparkGhostButton>
+
+                    {/* Kept mounted when closed so PresentModeControl keeps ⌘⇧P and active presentation state intact */}
+                    <div
+                      role="menu"
+                      aria-label="Export and share actions"
+                      aria-hidden={!exportMenuOpen}
+                      className={`${exportMenuOpen ? "block" : "hidden"} absolute right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40`}
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        boxShadow: "var(--spark-elev-2)",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          void handleCopyBrief();
+                        }}
+                        disabled={Boolean(exportBusy) || !tenantId}
+                        title="Copy a formatted executive summary for the selected date range"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <FileText size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                        <span>{exportBusy === "brief" ? "Copying…" : "Copy brief"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          void handleExportCsv();
+                        }}
+                        disabled={Boolean(exportBusy) || !tenantId}
+                        title="Download CSV of KPIs, weekly velocity, top stores, states, and SKUs for this date range"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <FileSpreadsheet size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                        <span>{exportBusy === "csv" ? "Exporting…" : "Export CSV"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          window.setTimeout(() => window.print(), 50);
+                        }}
+                        title="Save the current view as a print-ready PDF"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <Printer size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                        <span>Export PDF</span>
+                      </button>
+
+                      <div
+                        className="my-1 border-t"
+                        style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                      />
+
+                      {isStaffView ? (
+                        <Link
+                          role="menuitem"
+                          to={`/reports/client-recap?start=${ymdLocal(range.start)}&end=${ymdLocal(range.end)}`}
+                          onClick={() => setExportMenuOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium no-underline transition hover:bg-[var(--spark-surface-2)]"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          <Layers size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                          <span>Build deck</span>
+                        </Link>
+                      ) : null}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          setShareSheetOpen(true);
+                        }}
+                        disabled={!tenantId}
+                        title="Share a live public link or manage monthly report emails"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <Share2 size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                        <span>Share &amp; schedule</span>
+                      </button>
+
+                      <div
+                        className="my-1 border-t"
+                        style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                      />
+
+                      <div
+                        className="pt-0.5"
+                        onClick={() => setExportMenuOpen(false)}
+                      >
+                        <PresentModeControl className="w-full justify-start !px-2.5 !py-2" />
+                      </div>
+                    </div>
+                  </div>
+
                   <SparkPrimaryButton
                     onClick={() => setBuyerPackOpen(true)}
                     disabled={!tenantId}
@@ -959,121 +1121,466 @@ export default function SparkReports() {
             />
           </div>
 
-          {/* Sticky Date Range + Compare Prior + Section Quick-Jump Bar */}
-          <div className="sticky top-0 z-20 spark-insights-range space-y-2.5 print:hidden relative">
+          {/* Compact single-row sticky toolbar: Date Range & Compare popover + Section jump pills */}
+          <div className="sticky top-0 z-20 spark-insights-range print:hidden relative">
             {isPending ? (
               <div className="spark-transition-hairline" aria-hidden="true" />
             ) : null}
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="pill-group max-w-full overflow-x-auto spark-scroll-fade">
-                  {(
-                    [
-                      ["30", "30 days"],
-                      ["90", "90 days"],
-                      ["180", "6 months"],
-                      ["ytd", "Year to date"],
-                      ["custom", "Custom"],
-                    ] as [RangeKey, string][]
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => startTransition(() => setRangeKey(key))}
-                      aria-pressed={rangeKey === key}
-                      className={`pill-btn whitespace-nowrap shrink-0 ${rangeKey === key ? "on" : ""}`}
+            <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+              <div ref={rangePopoverRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setRangePopoverOpen((open) => !open)}
+                  aria-haspopup="dialog"
+                  aria-expanded={rangePopoverOpen}
+                  aria-label="Date range and compare prior window"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer transition whitespace-nowrap"
+                  style={{
+                    background: "var(--spark-surface)",
+                    color: "var(--spark-text)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <Calendar
+                    size={13.5}
+                    strokeWidth={1.9}
+                    style={{ color: "var(--spark-text-meta)" }}
+                    aria-hidden
+                  />
+                  <span className="tab-num">{range.label}</span>
+                  {comparePrior ? (
+                    <span
+                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
+                      style={{
+                        background: "var(--spark-lime)",
+                        color: "var(--spark-on-accent)",
+                      }}
                     >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {rangeKey === "custom" && (
-                  <span className="inline-flex items-center gap-2 text-sm">
-                    <input
-                      type="date"
-                      value={customFrom}
-                      max={customTo || undefined}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        startTransition(() => setCustomFrom(v));
-                      }}
-                      aria-label="Range start"
-                      className="rounded-lg px-2 py-1 text-xs"
-                      style={{
-                        background: "transparent",
-                        color: "var(--spark-text)",
-                        border: "1px solid var(--spark-border)",
-                        colorScheme: inputColorScheme(),
-                      }}
-                    />
-                    <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                      to
+                      vs prior
                     </span>
-                    <input
-                      type="date"
-                      value={customTo}
-                      min={customFrom || undefined}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        startTransition(() => setCustomTo(v));
-                      }}
-                      aria-label="Range end"
-                      className="rounded-lg px-2 py-1 text-xs"
+                  ) : null}
+                  <ChevronDown
+                    size={13}
+                    strokeWidth={2}
+                    style={{ color: "var(--spark-text-meta)" }}
+                    className={`transition-transform duration-150 ${rangePopoverOpen ? "rotate-180" : ""}`}
+                    aria-hidden
+                  />
+                </button>
+
+                {rangePopoverOpen ? (
+                  <div
+                    role="dialog"
+                    aria-label="Date range and comparison settings"
+                    className="absolute left-0 mt-1.5 w-[296px] sm:w-[320px] rounded-[12px] p-3 z-40 space-y-3"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                      boxShadow: "var(--spark-elev-2)",
+                    }}
+                  >
+                    <div className="space-y-1">
+                      <p
+                        className="text-[11px] font-semibold uppercase tracking-[0.08em] px-2 m-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Period
+                      </p>
+                      <div
+                        className="space-y-0.5"
+                        role="radiogroup"
+                        aria-label="Report date range"
+                      >
+                        {(
+                          [
+                            ["30", "30 days"],
+                            ["90", "90 days"],
+                            ["180", "6 months"],
+                            ["ytd", "Year to date"],
+                            ["custom", "Custom"],
+                          ] as [RangeKey, string][]
+                        ).map(([key, label]) => {
+                          const active = rangeKey === key;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => {
+                                startTransition(() => setRangeKey(key));
+                                if (key !== "custom") setRangePopoverOpen(false);
+                              }}
+                              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition text-left border-0"
+                              style={{
+                                background: active
+                                  ? "var(--spark-surface-2)"
+                                  : "transparent",
+                                color: active
+                                  ? "var(--spark-text)"
+                                  : "var(--spark-text-secondary)",
+                              }}
+                            >
+                              <span>{label}</span>
+                              {active ? (
+                                <Check
+                                  size={13}
+                                  strokeWidth={2.2}
+                                  style={{ color: "var(--spark-text)" }}
+                                  aria-hidden
+                                />
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {rangeKey === "custom" ? (
+                      <div
+                        className="pt-2.5 space-y-2 border-t"
+                        style={{
+                          borderColor:
+                            "var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block space-y-1">
+                            <span
+                              className="text-[11px] font-medium block"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              From
+                            </span>
+                            <input
+                              type="date"
+                              value={customFrom}
+                              max={customTo || undefined}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                startTransition(() => setCustomFrom(v));
+                              }}
+                              aria-label="Range start"
+                              className="w-full rounded-lg px-2 py-1 text-xs"
+                              style={{
+                                background:
+                                  "var(--spark-field-bg, var(--spark-surface-2))",
+                                color: "var(--spark-text)",
+                                border: "1px solid var(--spark-border)",
+                                colorScheme: inputColorScheme(),
+                              }}
+                            />
+                          </label>
+                          <label className="block space-y-1">
+                            <span
+                              className="text-[11px] font-medium block"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              To
+                            </span>
+                            <input
+                              type="date"
+                              value={customTo}
+                              min={customFrom || undefined}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                startTransition(() => setCustomTo(v));
+                              }}
+                              aria-label="Range end"
+                              className="w-full rounded-lg px-2 py-1 text-xs"
+                              style={{
+                                background:
+                                  "var(--spark-field-bg, var(--spark-surface-2))",
+                                color: "var(--spark-text)",
+                                border: "1px solid var(--spark-border)",
+                                colorScheme: inputColorScheme(),
+                              }}
+                            />
+                          </label>
+                        </div>
+                        {customIncomplete ? (
+                          <p
+                            className="text-[11px] m-0"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            Pick both dates — showing 90 days until then.
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    <div
+                      className="pt-2.5 border-t flex items-center justify-between gap-2"
                       style={{
-                        background: "transparent",
-                        color: "var(--spark-text)",
-                        border: "1px solid var(--spark-border)",
-                        colorScheme: inputColorScheme(),
+                        borderColor:
+                          "var(--spark-hairline, var(--spark-border))",
                       }}
-                    />
-                    {customIncomplete && (
-                      <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                        Pick both dates — showing 90 days until then.
-                      </span>
-                    )}
-                  </span>
-                )}
+                    >
+                      <InkSwitch
+                        checked={comparePrior}
+                        onChange={(next) =>
+                          startTransition(() => setComparePrior(next))
+                        }
+                        label={
+                          <span
+                            className="text-xs font-medium"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            Compare prior window
+                          </span>
+                        }
+                        ariaLabel="Compare prior window"
+                      />
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
-              <button
-                type="button"
-                aria-pressed={comparePrior}
-                onClick={() => startTransition(() => setComparePrior(!comparePrior))}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5"
-                style={{
-                  background: comparePrior
-                    ? "var(--spark-lime)"
-                    : "rgba(var(--spark-ink-rgb),0.035)",
-                  color: comparePrior
-                    ? "var(--spark-on-accent)"
-                    : "var(--spark-text-secondary)",
-                  border: comparePrior
-                    ? "1px solid var(--spark-lime)"
-                    : "1px solid var(--spark-border)",
-                }}
+              <nav
+                aria-label="Report sections"
+                className="flex items-center gap-1 overflow-x-auto spark-scroll-fade text-xs min-w-0"
               >
-                <span>{comparePrior ? "● Comparing prior window" : "Compare prior window"}</span>
-              </button>
+                {REPORT_SECTIONS.map((sec) => (
+                  <a
+                    key={sec.id}
+                    href={`#${sec.id}`}
+                    className="whitespace-nowrap font-medium px-2.5 py-1 rounded-[7px] no-underline transition hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    {sec.label}
+                  </a>
+                ))}
+              </nav>
             </div>
-
-            <nav
-              aria-label="Report sections"
-              className="flex items-center gap-4 overflow-x-auto spark-scroll-fade text-xs"
-            >
-              {REPORT_SECTIONS.map((sec) => (
-                <a
-                  key={sec.id}
-                  href={`#${sec.id}`}
-                  className="whitespace-nowrap font-medium transition hover:underline underline-offset-4"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {sec.label}
-                </a>
-              ))}
-            </nav>
           </div>
 
           <div className={`space-y-6 ${isPending ? "spark-pending-dim" : ""}`}>
+          {/* 2-tier executive performance summary directly beneath the sticky toolbar */}
+          <section
+            id="report-kpis"
+            className="spark-card p-5 sm:p-6 spark-print-keep"
+            aria-label={`Summary, ${range.label}`}
+          >
+            <div className="flex items-baseline justify-between gap-2 flex-wrap mb-4">
+              <div>
+                <h2
+                  className="display font-semibold text-base m-0"
+                  style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+                >
+                  Program performance summary
+                </h2>
+                <p
+                  className="text-xs mt-0.5 m-0 tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {range.label} ({startYmd} → {endYmd})
+                  {comparePrior ? " · compared to prior window" : ""}
+                </p>
+              </div>
+            </div>
+
+            {/* Tier 1: 2 headline figures inside a --spark-surface-2 inset box */}
+            <div
+              className="rounded-[10px] p-4 sm:p-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dl className="m-0 grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-0">
+                <div className="sm:pr-6 min-w-0">
+                  {tenantId ? (
+                    <ErrorBoundary
+                      key={`${tenantId}|${startYmd}|${endYmd}`}
+                      fallback={<ConsumersUnavailable />}
+                    >
+                      <Suspense
+                        fallback={
+                          <StudioKpiSkeleton
+                            variant="inline"
+                            label="Consumers sampled"
+                          />
+                        }
+                      >
+                        <ConsumersSummary
+                          tenantId={tenantId}
+                          startDate={startYmd}
+                          endDate={endYmd}
+                          everyRecap={m.consumersSampled}
+                          comparePrior={comparePrior}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
+                  ) : (
+                    <SummaryItem
+                      tier="headline"
+                      label="Consumers sampled"
+                      figure={fmtNum(m.consumersSampled)}
+                    />
+                  )}
+                </div>
+
+                <div
+                  className="pt-4 border-t sm:pt-0 sm:border-t-0 sm:pl-6 sm:border-l min-w-0"
+                  style={{
+                    borderColor: "var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  {tenantId ? (
+                    <ErrorBoundary
+                      key={`sold|${tenantId}|${startYmd}|${endYmd}`}
+                      fallback={
+                        <SummaryItem
+                          tier="headline"
+                          label="Units sold"
+                          figure="—"
+                          note="retail and on-premise recaps"
+                        />
+                      }
+                    >
+                      <Suspense
+                        fallback={
+                          <StudioKpiSkeleton
+                            variant="inline"
+                            label="Units sold"
+                          />
+                        }
+                      >
+                        <PeriodUnitsSoldHeadline
+                          tenantId={tenantId}
+                          startDate={startYmd}
+                          endDate={endYmd}
+                          comparePrior={comparePrior}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
+                  ) : (
+                    <SummaryItem
+                      tier="headline"
+                      label="Units sold"
+                      figure="—"
+                      note="retail and on-premise recaps"
+                    />
+                  )}
+                </div>
+              </dl>
+            </div>
+
+            {/* Tier 2: Hairline-divided supporting metrics */}
+            <dl
+              className="m-0 mt-4 pt-4 grid grid-cols-2 md:grid-cols-4 border-t"
+              style={{
+                borderColor: "var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <div
+                className="pr-4 pb-3.5 md:p-0 md:pr-5 min-w-0"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                {tenantId ? (
+                  <ErrorBoundary
+                    key={`conv|${tenantId}|${startYmd}|${endYmd}`}
+                    fallback={
+                      <SummaryItem
+                        tier="supporting"
+                        label="Conversion"
+                        figure="—"
+                        note="retail and on-premise only"
+                      />
+                    }
+                  >
+                    <Suspense
+                      fallback={
+                        <StudioKpiSkeleton
+                          variant="inline"
+                          label="Conversion"
+                        />
+                      }
+                    >
+                      <PeriodConversionSupport
+                        tenantId={tenantId}
+                        startDate={startYmd}
+                        endDate={endYmd}
+                        comparePrior={comparePrior}
+                      />
+                    </Suspense>
+                  </ErrorBoundary>
+                ) : (
+                  <SummaryItem
+                    tier="supporting"
+                    label="Conversion"
+                    figure="—"
+                    note="retail and on-premise only"
+                  />
+                )}
+              </div>
+
+              <SummaryItem
+                tier="supporting"
+                label="Events run"
+                figure={fmtNum(m.totalEvents)}
+                note="events with a recap filed"
+                className="pl-4 pb-3.5 border-l md:p-0 md:px-5 md:border-l"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              />
+              <SummaryItem
+                tier="supporting"
+                label="Purchase intent"
+                figure={intent ? intent.rate : "—"}
+                note={
+                  intent
+                    ? (intent.asked ?? undefined)
+                    : "not asked on these recaps"
+                }
+                className="pr-4 pt-3.5 border-t md:p-0 md:px-5 md:border-t-0 md:border-l"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              />
+              <SummaryItem
+                tier="supporting"
+                label="Brand awareness"
+                figure={awareness ? awareness.rate : "—"}
+                note={
+                  awareness
+                    ? (awareness.asked ?? undefined)
+                    : "not asked on these recaps"
+                }
+                className="pl-4 pt-3.5 border-t border-l md:p-0 md:pl-5 md:border-t-0 md:border-l"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              />
+            </dl>
+            {tenantId ? (
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <SampledQuestionNote
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            ) : null}
+          </section>
+
+          {/* Compact collapsible Monthly PDF digest bar */}
+          {tenantId ? (
+            <ErrorBoundary
+              key={`exec-snapshot|${tenantId}`}
+              fallback={null}
+            >
+              <Suspense fallback={null}>
+                <ExecutiveSnapshotCard tenantId={tenantId} />
+              </Suspense>
+            </ErrorBoundary>
+          ) : null}
+
           {/* Shared Recap Decks (renders nothing when none are published) */}
           <div className="print:hidden">
             <RecapDecksCard
@@ -1105,17 +1612,6 @@ export default function SparkReports() {
           ) : null}
 
           {tenantId ? (
-            <ErrorBoundary
-              key={`exec-snapshot|${tenantId}`}
-              fallback={null}
-            >
-              <Suspense fallback={null}>
-                <ExecutiveSnapshotCard tenantId={tenantId} />
-              </Suspense>
-            </ErrorBoundary>
-          ) : null}
-
-          {tenantId ? (
             <ReportEvidenceStrip tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
           ) : null}
 
@@ -1126,92 +1622,6 @@ export default function SparkReports() {
               className="spark-card p-5 sm:p-6 spark-print-keep"
             />
           ) : null}
-
-          {/* Headline numbers, under the brief, before any chart. */}
-          <section
-            id="report-kpis"
-            className="spark-card p-5 sm:p-6 spark-print-keep"
-            aria-label={`Summary, ${range.label}`}
-          >
-            <dl className="m-0 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-x-6 gap-y-5">
-              {tenantId ? (
-                <ErrorBoundary
-                  key={`${tenantId}|${startYmd}|${endYmd}`}
-                  fallback={<ConsumersUnavailable />}
-                >
-                  <Suspense fallback={<StudioKpiSkeleton variant="inline" label="Consumers sampled" />}>
-                    <ConsumersSummary
-                      tenantId={tenantId}
-                      startDate={startYmd}
-                      endDate={endYmd}
-                      everyRecap={m.consumersSampled}
-                      comparePrior={comparePrior}
-                    />
-                  </Suspense>
-                </ErrorBoundary>
-              ) : (
-                <SummaryItem label="Consumers sampled" figure={fmtNum(m.consumersSampled)} />
-              )}
-              {tenantId ? (
-                <ErrorBoundary
-                  key={`conv|${tenantId}|${startYmd}|${endYmd}`}
-                  fallback={
-                    <>
-                      <SummaryItem label="Units sold" figure="—" note="retail and on-premise recaps" />
-                      <SummaryItem label="Conversion" figure="—" note="retail and on-premise only" />
-                    </>
-                  }
-                >
-                  <Suspense
-                    fallback={
-                      <>
-                        <StudioKpiSkeleton variant="inline" label="Units sold" />
-                        <StudioKpiSkeleton variant="inline" label="Conversion" />
-                      </>
-                    }
-                  >
-                    <PeriodConversionAndSales
-                      tenantId={tenantId}
-                      startDate={startYmd}
-                      endDate={endYmd}
-                      comparePrior={comparePrior}
-                    />
-                  </Suspense>
-                </ErrorBoundary>
-              ) : (
-                <>
-                  <SummaryItem label="Units sold" figure="—" note="retail and on-premise recaps" />
-                  <SummaryItem label="Conversion" figure="—" note="retail and on-premise only" />
-                </>
-              )}
-              <SummaryItem
-                label="Events run"
-                figure={fmtNum(m.totalEvents)}
-                note="events with a recap filed"
-              />
-              <SummaryItem
-                label="Purchase intent"
-                figure={intent ? intent.rate : "—"}
-                note={intent ? (intent.asked ?? undefined) : "not asked on these recaps"}
-              />
-              <SummaryItem
-                label="Brand awareness"
-                figure={awareness ? awareness.rate : "—"}
-                note={awareness ? (awareness.asked ?? undefined) : "not asked on these recaps"}
-              />
-            </dl>
-            {tenantId ? (
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <SampledQuestionNote
-                    tenantId={tenantId}
-                    startDate={startYmd}
-                    endDate={endYmd}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            ) : null}
-          </section>
 
           <Suspense fallback={null}>
             <RequestChartsRow />

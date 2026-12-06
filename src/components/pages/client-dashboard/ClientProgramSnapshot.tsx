@@ -35,17 +35,31 @@ import {
 const fmtNum = (v: number | null | undefined) =>
   typeof v === "number" ? v.toLocaleString() : "—";
 
+export interface ClientProgramSnapshotProps {
+  tenantId: string;
+  /** Controlled horizon lifted into SparkClientDashboard (falls back to internal state when omitted). */
+  horizon?: ClientSnapshotHorizon;
+  onHorizonChange?: (next: ClientSnapshotHorizon) => void;
+}
+
 /**
- * Brand Client Program Snapshot — 30d / 90d / YTD LeafTabs, 5 buyer-critical
- * KPIs (Events Run, Consumers Sampled, Units Sold, Sample-to-Sale Conversion %,
- * and Purchase Intent) with crisp unclipped KpiDeltaBadge pills + exact prior
- * figures, plus a welcoming "Launch in progress" onboarding card when a newly
- * launched brand has 0 completed recaps yet.
+ * Brand Client Program Snapshot — 30d / 90d / YTD horizon (controlled from
+ * Client Home or standalone via LeafTabs), 5 buyer-critical KPIs (Events Run,
+ * Consumers Sampled, Units Sold, Sample-to-Sale Conversion %, and Purchase
+ * Intent) flattened into a single-row hairline-divided strip with crisp
+ * KpiDeltaBadge pills + prior figures, plus a welcoming "Launch in progress"
+ * onboarding card when a newly launched brand has 0 completed recaps yet.
  */
-export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
+export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   tenantId,
+  horizon: controlledHorizon,
+  onHorizonChange,
 }) => {
-  const [horizon, setHorizon] = useState<ClientSnapshotHorizon>("30d");
+  const [uncontrolledHorizon, setUncontrolledHorizon] =
+    useState<ClientSnapshotHorizon>("30d");
+  const isControlled = controlledHorizon !== undefined;
+  const horizon = isControlled ? controlledHorizon : uncontrolledHorizon;
+  const handleHorizonChange = onHorizonChange ?? setUncontrolledHorizon;
   const windowInfo = useMemo(() => computeSnapshotHorizon(horizon), [horizon]);
   const {
     startDate,
@@ -162,12 +176,14 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
             />
             Launch in progress
           </span>
-          <LeafTabs
-            ariaLabel="Program snapshot horizon"
-            value={horizon}
-            onChange={setHorizon}
-            options={SNAPSHOT_HORIZON_OPTIONS}
-          />
+          {!isControlled ? (
+            <LeafTabs
+              ariaLabel="Program snapshot horizon"
+              value={horizon}
+              onChange={handleHorizonChange}
+              options={SNAPSHOT_HORIZON_OPTIONS}
+            />
+          ) : null}
         </div>
 
         <div>
@@ -325,20 +341,24 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
           >
             {heading}
           </h2>
-          <LeafTabs
-            ariaLabel="Program snapshot horizon"
-            value={horizon}
-            onChange={setHorizon}
-            options={SNAPSHOT_HORIZON_OPTIONS}
-          />
-          {showComparisonSubtitle ? (
-            <span
-              className="text-xs font-medium tab-num"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              vs {priorLabel}
-              {priorRangeDisplay ? ` (${priorRangeDisplay})` : ""}
-            </span>
+          {!isControlled ? (
+            <>
+              <LeafTabs
+                ariaLabel="Program snapshot horizon"
+                value={horizon}
+                onChange={handleHorizonChange}
+                options={SNAPSHOT_HORIZON_OPTIONS}
+              />
+              {showComparisonSubtitle ? (
+                <span
+                  className="text-xs font-medium tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  vs {priorLabel}
+                  {priorRangeDisplay ? ` (${priorRangeDisplay})` : ""}
+                </span>
+              ) : null}
+            </>
           ) : null}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -371,16 +391,30 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
         </div>
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        {tiles.map((t) => {
+      <dl
+        className="mt-5 pt-4 grid grid-cols-2 lg:grid-cols-5 border-t"
+        style={{
+          borderColor: "var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        {tiles.map((t, idx) => {
           const shortDelta = t.delta ? splitDeltaLabel(t.delta.text).figure : null;
+          const cellDividerClass =
+            idx === 0
+              ? "pr-4 pb-3.5 lg:p-0 lg:pr-4"
+              : idx === 1
+                ? "pl-4 pb-3.5 border-l lg:p-0 lg:px-4 lg:border-l"
+                : idx === 2
+                  ? "pr-4 py-3.5 border-t lg:p-0 lg:px-4 lg:border-t-0 lg:border-l"
+                  : idx === 3
+                    ? "pl-4 py-3.5 border-t border-l lg:p-0 lg:px-4 lg:border-t-0 lg:border-l"
+                    : "col-span-2 pt-3.5 border-t lg:col-span-1 lg:p-0 lg:pl-4 lg:border-t-0 lg:border-l";
           return (
             <div
               key={t.key}
-              className="rounded-xl p-3.5 flex flex-col justify-between gap-2 min-w-0"
+              className={`flex flex-col justify-between gap-2 min-w-0 ${cellDividerClass}`}
               style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-hairline, var(--spark-border))",
+                borderColor: "var(--spark-hairline, var(--spark-border))",
               }}
             >
               <dt
@@ -389,32 +423,34 @@ export const ClientProgramSnapshot: React.FC<{ tenantId: string }> = ({
               >
                 {t.label}
               </dt>
-              <dd className="m-0 space-y-1.5">
-                <div
-                  className="text-2xl font-bold tab-num leading-none"
-                  style={{
-                    letterSpacing: "-0.03em",
-                    color: "var(--spark-text)",
-                  }}
-                >
-                  {t.value}
-                </div>
-                {t.delta && shortDelta ? (
-                  <div title={t.delta.text}>
-                    <KpiDeltaBadge
-                      direction={t.delta.direction}
-                      label={shortDelta}
-                      sublabel={t.priorFigure ?? `vs ${priorLabel}`}
-                    />
-                  </div>
-                ) : (
-                  <p
-                    className="text-xs leading-snug m-0"
-                    style={{ color: "var(--spark-text-meta)" }}
+              <dd className="m-0 space-y-1">
+                <div className="flex items-baseline flex-wrap gap-x-2 gap-y-1">
+                  <span
+                    className="text-2xl font-bold tab-num leading-none"
+                    style={{
+                      letterSpacing: "-0.03em",
+                      color: "var(--spark-text)",
+                    }}
                   >
-                    {t.sub}
-                  </p>
-                )}
+                    {t.value}
+                  </span>
+                  {t.delta && shortDelta ? (
+                    <span title={t.delta.text}>
+                      <KpiDeltaBadge
+                        direction={t.delta.direction}
+                        label={shortDelta}
+                      />
+                    </span>
+                  ) : null}
+                </div>
+                <p
+                  className="text-xs leading-snug m-0 tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {t.delta && shortDelta
+                    ? (t.priorFigure ?? `vs ${priorLabel}`)
+                    : t.sub}
+                </p>
               </dd>
             </div>
           );
