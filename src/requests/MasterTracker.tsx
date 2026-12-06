@@ -600,6 +600,7 @@ export interface TrackerRowOverflowMenuProps {
   onOpen: () => void;
   onOpenStore?: () => void;
   onApprove?: () => void;
+  onDecline?: () => void;
   onCopyCode?: () => void;
   onCopyAddress?: () => void;
   onToggleNotes: () => void;
@@ -623,6 +624,7 @@ export const TrackerRowOverflowMenu: React.FC<TrackerRowOverflowMenuProps> = ({
   onOpen,
   onOpenStore,
   onApprove,
+  onDecline,
   onCopyCode,
   onCopyAddress,
   onToggleNotes,
@@ -643,7 +645,7 @@ export const TrackerRowOverflowMenu: React.FC<TrackerRowOverflowMenuProps> = ({
   useLayoutEffect(() => {
     const h = menuRef.current?.offsetHeight;
     if (h && h > 0) setMeasuredHeight(h);
-  }, [isClient, row.uuid, onApprove, onOpenStore, onCopyAddress]);
+  }, [isClient, row.uuid, onApprove, onDecline, onOpenStore, onCopyAddress]);
 
   useDismissableLayer(true, onClose, menuRef, {
     priority: LAYER_PRIORITY.MENU,
@@ -768,6 +770,20 @@ export const TrackerRowOverflowMenu: React.FC<TrackerRowOverflowMenuProps> = ({
         >
           <Check size={13} strokeWidth={2} aria-hidden="true" />
           <span>Approve request</span>
+        </button>
+      ) : null}
+      {onDecline ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="spark-row-overflow-item spark-row-overflow-item--danger"
+          onClick={() => {
+            onClose();
+            onDecline();
+          }}
+        >
+          <X size={13} strokeWidth={2} aria-hidden="true" />
+          <span>Decline request</span>
         </button>
       ) : null}
       {onCopyCode || onCopyAddress ? (
@@ -938,6 +954,21 @@ const TrackerTable: React.FC<{
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [approvedIds, setApprovedIds] = useState<Set<string>>(new Set());
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [declinedIds, setDeclinedIds] = useState<Set<string>>(new Set());
+  const [decliningId, setDecliningId] = useState<string | null>(null);
+  const [declineTarget, setDeclineTarget] = useState<{
+    row: Row;
+    reason: string;
+  } | null>(null);
+  const declineDialogRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    Boolean(declineTarget),
+    () => {
+      if (!decliningId) setDeclineTarget(null);
+    },
+    declineDialogRef,
+    { priority: LAYER_PRIORITY.TOP, saving: Boolean(decliningId) },
+  );
   const [peekUuid, setPeekUuid] = useState<string | null>(null);
   const [focusedUuid, setFocusedUuid] = useState<string | null>(null);
   const [quickEdit, setQuickEdit] = useState<{
@@ -1016,6 +1047,60 @@ const TrackerTable: React.FC<{
       setApprovingId(null);
     }
   };
+
+  const submitDeclineRow = async (row: Row, rawReason: string) => {
+    const declineReason = rawReason.trim() || "Declined from My requests";
+    setDecliningId(row.uuid);
+    try {
+      const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
+        },
+        body: JSON.stringify({
+          query:
+            "mutation Decline($input: DeclineRequestInput!) { declineRequest(input: $input) { success message } }",
+          variables: { input: { id: row.id, declineReason } },
+        }),
+      });
+      const json = await res.json();
+      if (!json.errors?.length && json?.data?.declineRequest?.success) {
+        setDeclinedIds((prev) => new Set(prev).add(row.uuid));
+        setDeclineTarget(null);
+        commitLocalUpdate(environment, (store) =>
+          applyRequestDecisionToStore(store, [row.id], "declined", {
+            declineReason,
+          }),
+        );
+        notifyRequestApprovalChanged({
+          ids: [row.id],
+          uuids: row.uuid ? [row.uuid] : [],
+          decision: "declined",
+          source: "tracker-inline",
+        });
+        void refreshSidebarCounts(environment, tenantId);
+        useAlertStore
+          .getState()
+          .showAlert(`Declined ${row.venue || "request"}.`, "success");
+      } else {
+        useAlertStore
+          .getState()
+          .showAlert(
+            json.errors?.[0]?.message ||
+              json?.data?.declineRequest?.message ||
+              "Couldn't decline — please try again.",
+            "error",
+          );
+      }
+    } catch {
+      useAlertStore
+        .getState()
+        .showAlert("Couldn't decline — please try again.", "error");
+    } finally {
+      setDecliningId(null);
+    }
+  };
   // Progressive row rendering — large tenants can hit 1,000+ tracker rows
   // and mounting them all at once janks the tab for seconds. Render the
   // first viewport-plus chunk immediately, then grow during idle frames
@@ -1068,7 +1153,8 @@ const TrackerTable: React.FC<{
           blockingOverlayOpen ||
             peekUuid != null ||
             quickEdit != null ||
-            rowMenu != null,
+            rowMenu != null ||
+            declineTarget != null,
         ),
         rowCount: rows.length,
       });
@@ -1107,6 +1193,7 @@ const TrackerTable: React.FC<{
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     blockingOverlayOpen,
+    declineTarget,
     focusedIndex,
     onNotesOpened,
     onToggleSelect,
@@ -1161,8 +1248,10 @@ const TrackerTable: React.FC<{
         address: targetRow.address || targetRow.eventAddress,
         dateLabel: targetRow.dateLabel,
         timeLabel: targetRow.timeLabel || null,
-        statusLabel: STATUS_LABEL[slug] ?? targetRow.statusSlug,
-        statusSlug: slug,
+        statusLabel: declinedIds.has(targetRow.uuid)
+          ? "Declined"
+          : (STATUS_LABEL[slug] ?? targetRow.statusSlug),
+        statusSlug: declinedIds.has(targetRow.uuid) ? "declined" : slug,
         type: targetRow.type,
         skus: targetRow.skus,
         requester: targetRow.rmmLabel || null,
@@ -1184,11 +1273,13 @@ const TrackerTable: React.FC<{
         reportHref: !isClient ? `/report-view/${targetRow.uuid}` : null,
         fullHref: trackerRowDestination(targetRow),
         editHref: canEdit ? `/requests/edit/${targetRow.uuid}` : null,
-        canApprove: slug === "pending" || slug === "queue",
+        canApprove:
+          (slug === "pending" || slug === "queue") &&
+          !declinedIds.has(targetRow.uuid),
         isApprovedOptimistic: approvedIds.has(targetRow.uuid),
       };
     },
-    [isClient, approvedIds],
+    [isClient, approvedIds, declinedIds],
   );
 
   const peekIndex = useMemo(
@@ -1691,29 +1782,11 @@ const TrackerTable: React.FC<{
                           <span className="chip chip-purple chip-sm">
                             Approved
                           </span>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={approvingId === r.uuid}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              approveRow(r);
-                            }}
-                            title="Approve this request"
-                            className="mono text-[10px] px-2 py-0.5 rounded-full"
-                            style={{
-                              letterSpacing: "0.1em",
-                              border: "1px solid var(--spark-lime)",
-                              color: "var(--spark-lime)",
-                              background: "transparent",
-                              cursor:
-                                approvingId === r.uuid ? "default" : "pointer",
-                              opacity: approvingId === r.uuid ? 0.6 : 1,
-                            }}
-                          >
-                            {approvingId === r.uuid ? "Approving…" : "Approve"}
-                          </button>
-                        ))}
+                        ) : declinedIds.has(r.uuid) ? (
+                          <span className="chip chip-orange chip-sm">
+                            Declined
+                          </span>
+                        ) : null)}
                     </div>
                   </td>
                   <td className="whitespace-nowrap">
@@ -1740,30 +1813,80 @@ const TrackerTable: React.FC<{
                     onMouseDown={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                   >
-                    <button
-                      type="button"
-                      className="spark-row-overflow-btn"
-                      aria-label={`More actions for ${r.venue}`}
-                      aria-haspopup="menu"
-                      aria-expanded={rowMenu?.row.uuid === r.uuid}
-                      title="Row actions"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFocusedUuid(r.uuid);
-                        if (rowMenu?.row.uuid === r.uuid) {
-                          setRowMenu(null);
-                          return;
-                        }
-                        const anchorEl = e.currentTarget;
-                        setRowMenu({
-                          row: r,
-                          anchorRect: anchorEl.getBoundingClientRect(),
-                          anchorEl,
-                        });
-                      }}
-                    >
-                      <MoreHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
+                    <div className="inline-flex items-center justify-end gap-1">
+                      {(r.statusSlug === "pending" || r.statusSlug === "queue") &&
+                      !approvedIds.has(r.uuid) &&
+                      !declinedIds.has(r.uuid) ? (
+                        <>
+                          <button
+                            type="button"
+                            className="spark-row-overflow-btn"
+                            disabled={
+                              approvingId === r.uuid || decliningId === r.uuid
+                            }
+                            aria-label={`Approve ${r.venue}`}
+                            title="Approve request"
+                            style={{
+                              color: "var(--spark-ok-ink)",
+                              borderColor: "rgba(var(--spark-ok-rgb), 0.4)",
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void approveRow(r);
+                            }}
+                          >
+                            <Check
+                              size={14}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            className="spark-row-overflow-btn"
+                            disabled={
+                              approvingId === r.uuid || decliningId === r.uuid
+                            }
+                            aria-label={`Decline ${r.venue}`}
+                            title="Decline request"
+                            style={{
+                              color: "var(--spark-flag-ink)",
+                              borderColor: "rgba(210, 72, 27, 0.35)",
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeclineTarget({ row: r, reason: "" });
+                            }}
+                          >
+                            <X size={14} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        </>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="spark-row-overflow-btn"
+                        aria-label={`More actions for ${r.venue}`}
+                        aria-haspopup="menu"
+                        aria-expanded={rowMenu?.row.uuid === r.uuid}
+                        title="Row actions"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFocusedUuid(r.uuid);
+                          if (rowMenu?.row.uuid === r.uuid) {
+                            setRowMenu(null);
+                            return;
+                          }
+                          const anchorEl = e.currentTarget;
+                          setRowMenu({
+                            row: r,
+                            anchorRect: anchorEl.getBoundingClientRect(),
+                            anchorEl,
+                          });
+                        }}
+                      >
+                        <MoreHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
                 {isExpanded && !isClient && (
@@ -1817,6 +1940,17 @@ const TrackerTable: React.FC<{
           const target = rows.find((row) => row.uuid === item.uuid);
           if (target) void approveRow(target);
         }}
+        onDecline={
+          peekRow &&
+          (peekRow.statusSlug === "pending" || peekRow.statusSlug === "queue") &&
+          !approvedIds.has(peekRow.uuid) &&
+          !declinedIds.has(peekRow.uuid)
+            ? (item) => {
+                const target = rows.find((row) => row.uuid === item.uuid);
+                if (target) setDeclineTarget({ row: target, reason: "" });
+              }
+            : undefined
+        }
         onInviteBa={
           onAssignBa
             ? (item) => {
@@ -1886,9 +2020,20 @@ const TrackerTable: React.FC<{
           onApprove={
             (rowMenu.row.statusSlug === "pending" ||
               rowMenu.row.statusSlug === "queue") &&
-            !approvedIds.has(rowMenu.row.uuid)
+            !approvedIds.has(rowMenu.row.uuid) &&
+            !declinedIds.has(rowMenu.row.uuid)
               ? () => {
                   void approveRow(rowMenu.row);
+                }
+              : undefined
+          }
+          onDecline={
+            (rowMenu.row.statusSlug === "pending" ||
+              rowMenu.row.statusSlug === "queue") &&
+            !approvedIds.has(rowMenu.row.uuid) &&
+            !declinedIds.has(rowMenu.row.uuid)
+              ? () => {
+                  setDeclineTarget({ row: rowMenu.row, reason: "" });
                 }
               : undefined
           }
@@ -1944,6 +2089,89 @@ const TrackerTable: React.FC<{
             onRowPatched?.(uuid, patch);
           }}
         />
+      ) : null}
+      {declineTarget ? (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+          style={{ background: "rgba(0, 0, 0, 0.48)", backdropFilter: "blur(3px)" }}
+        >
+          <div
+            ref={declineDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tracker-decline-dialog-title"
+            className="w-full max-w-md rounded-2xl p-5 space-y-4"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              boxShadow: "var(--spark-elev-2, 0 20px 50px rgba(0,0,0,0.35))",
+            }}
+          >
+            <div className="space-y-1">
+              <h3
+                id="tracker-decline-dialog-title"
+                className="text-base font-bold"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Decline request?
+              </h3>
+              <p className="text-xs" style={{ color: "var(--spark-text-secondary)" }}>
+                {declineTarget.row.venue} · {declineTarget.row.dateLabel}
+              </p>
+            </div>
+            <div>
+              <label
+                htmlFor="tracker-decline-reason"
+                className="block text-xs font-medium mb-1.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Reason for requestor (optional)
+              </label>
+              <textarea
+                id="tracker-decline-reason"
+                rows={3}
+                value={declineTarget.reason}
+                onChange={(e) =>
+                  setDeclineTarget((cur) =>
+                    cur ? { ...cur, reason: e.target.value } : null,
+                  )
+                }
+                placeholder="e.g. Date conflicts with store remodel or promo calendar…"
+                className="w-full rounded-xl p-2.5 text-sm outline-none"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={Boolean(decliningId)}
+                onClick={() => setDeclineTarget(null)}
+                className="spark-btn-ghost !py-2 !px-3.5 !text-xs"
+              >
+                Keep pending
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(decliningId)}
+                onClick={() =>
+                  void submitDeclineRow(declineTarget.row, declineTarget.reason)
+                }
+                className="spark-btn-primary !py-2 !px-3.5 !text-xs"
+                style={{
+                  background: "var(--spark-flag-ink, #b53d15)",
+                  color: "#ffffff",
+                  borderColor: "transparent",
+                }}
+              >
+                {decliningId ? "Declining…" : "Decline request"}
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );
@@ -2554,6 +2782,7 @@ const PlanRosterLoader: React.FC<{
 
 export default function MasterTracker() {
   const navigate = useNavigate();
+  const environment = useRelayEnvironment();
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const torchProgram = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const { isClient, isAdmin } = useSparkRole();
@@ -3044,7 +3273,82 @@ export default function MasterTracker() {
   const [editingSheet, setEditingSheet] = useState(false);
   const [savingSheet, setSavingSheet] = useState(false);
   const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
+  const [batchApproving, setBatchApproving] = useState(false);
   const sheetMenuRef = useRef<HTMLDivElement | null>(null);
+  const pendingRowsInView = useMemo(
+    () =>
+      visibleRows.filter(
+        (r) => r.statusSlug === "pending" || r.statusSlug === "queue",
+      ),
+    [visibleRows],
+  );
+  const approveAllPending = async () => {
+    if (pendingRowsInView.length === 0 || batchApproving) return;
+    setBatchApproving(true);
+    const approvedIdsOk: string[] = [];
+    const approvedUuidsOk: string[] = [];
+    let failedCount = 0;
+    try {
+      for (const row of pendingRowsInView) {
+        try {
+          const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
+            },
+            body: JSON.stringify({
+              query:
+                "mutation Approve($input: ApproveRequestInput!) { approveRequest(input: $input) { success message } }",
+              variables: { input: { id: row.id } },
+            }),
+          });
+          const json = await res.json();
+          if (!json.errors?.length && json?.data?.approveRequest?.success) {
+            approvedIdsOk.push(row.id);
+            if (row.uuid) approvedUuidsOk.push(row.uuid);
+          } else {
+            failedCount += 1;
+          }
+        } catch {
+          failedCount += 1;
+        }
+      }
+      if (approvedIdsOk.length > 0) {
+        commitLocalUpdate(environment, (store) =>
+          applyRequestDecisionToStore(store, approvedIdsOk, "approved"),
+        );
+        notifyRequestApprovalChanged({
+          ids: approvedIdsOk,
+          uuids: approvedUuidsOk,
+          decision: "approved",
+          source: "tracker-batch",
+        });
+        void refreshSidebarCounts(environment, tenantId);
+      }
+      if (failedCount === 0 && approvedIdsOk.length > 0) {
+        useAlertStore
+          .getState()
+          .showAlert(
+            `Approved ${approvedIdsOk.length} pending ${approvedIdsOk.length === 1 ? "request" : "requests"}.`,
+            "success",
+          );
+      } else if (approvedIdsOk.length > 0) {
+        useAlertStore
+          .getState()
+          .showAlert(
+            `Approved ${approvedIdsOk.length} requests; ${failedCount} couldn't be approved.`,
+            "warning",
+          );
+      } else {
+        useAlertStore
+          .getState()
+          .showAlert("Couldn't approve pending requests — please try again.", "error");
+      }
+    } finally {
+      setBatchApproving(false);
+    }
+  };
   // Secondary filters (when / market / plan / staffing / sort, grouping,
   // RMM, duplicates) sit behind "More filters" so the tracker opens on one
   // filter row instead of a three-row stack. Opens itself when a refine
@@ -3140,33 +3444,60 @@ export default function MasterTracker() {
                 aria-expanded={sheetMenuOpen}
                 aria-haspopup="menu"
               >
-                Sheet & export{sheetMenuOpen ? " ▴" : " ▾"}
+                Actions{sheetMenuOpen ? " ▴" : " ▾"}
               </SparkGhostButton>
               {sheetMenuOpen ? (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 z-40 w-72 flex flex-col gap-1 p-2 rounded-2xl"
+                  aria-label="Page actions"
+                  className="absolute right-0 mt-2 z-40 w-72 flex flex-col gap-0.5 p-2 rounded-2xl"
                   style={{
-                    background: "var(--spark-bg)",
+                    background: "var(--spark-surface, var(--spark-bg))",
                     border: "1px solid var(--spark-border)",
-                    boxShadow: "0 14px 40px rgba(0,0,0,0.28)",
+                    boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.28))",
                   }}
                 >
-                  <p
-                    className="px-2 py-1 text-xs"
-                    style={{ color: "var(--spark-text-secondary)" }}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={pendingRowsInView.length === 0 || batchApproving}
+                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                    style={{ color: "var(--spark-ok-ink)", background: "transparent" }}
+                    onClick={() => {
+                      setSheetMenuOpen(false);
+                      void approveAllPending();
+                    }}
                   >
-                    {exportScope
-                      ? `Export scope: ${exportScope}. Not the full tracker unless every matching row is loaded.`
-                      : "Nothing loaded to export."}
-                  </p>
+                    {batchApproving
+                      ? "Approving pending…"
+                      : `Approve all pending (${pendingRowsInView.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
+                    style={{ color: "var(--spark-flag-ink)", background: "transparent" }}
+                    onClick={() => {
+                      setSheetMenuOpen(false);
+                      setCancelDemoOpen(true);
+                    }}
+                  >
+                    Cancel event
+                  </button>
+
+                  <div
+                    role="separator"
+                    className="my-1"
+                    style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                  />
+
                   {linkedSheetUrl ? (
                     <a
                       href={linkedSheetUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       role="menuitem"
-                      className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
+                      className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover"
                       style={{ color: "var(--spark-text)" }}
                       title="Open the brand's linked Google Sheet in a new tab"
                       onClick={() => setSheetMenuOpen(false)}
@@ -3177,7 +3508,7 @@ export default function MasterTracker() {
                   <button
                     type="button"
                     role="menuitem"
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
+                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
                     style={{ color: "var(--spark-text)", background: "transparent" }}
                     title="Link this brand to a Google Sheet for tracking"
                     onClick={() => {
@@ -3191,7 +3522,7 @@ export default function MasterTracker() {
                   <button
                     type="button"
                     role="menuitem"
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
+                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover cursor-pointer"
                     style={{ color: "var(--spark-text)", background: "transparent" }}
                     onClick={() => {
                       setSheetMenuOpen(false);
@@ -3200,10 +3531,25 @@ export default function MasterTracker() {
                   >
                     Bulk upload
                   </button>
+
+                  <div
+                    role="separator"
+                    className="my-1"
+                    style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                  />
+
+                  <p
+                    className="px-3 py-1 text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {exportScope
+                      ? `Export scope: ${exportScope}. Not the full tracker unless every matching row is loaded.`
+                      : "Nothing loaded to export."}
+                  </p>
                   <button
                     type="button"
                     role="menuitem"
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left disabled:opacity-50"
+                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover disabled:opacity-50 cursor-pointer"
                     style={{ color: "var(--spark-text)", background: "transparent" }}
                     disabled={visibleRows.length === 0 || copyState === "copying"}
                     title={
@@ -3227,7 +3573,7 @@ export default function MasterTracker() {
                   <button
                     type="button"
                     role="menuitem"
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left disabled:opacity-50"
+                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover disabled:opacity-50 cursor-pointer"
                     style={{ color: "var(--spark-text)", background: "transparent" }}
                     disabled={visibleRows.length === 0}
                     title={exportTitle}
@@ -3241,9 +3587,6 @@ export default function MasterTracker() {
                 </div>
               ) : null}
             </div>
-            <SparkGhostButton onClick={() => setCancelDemoOpen(true)}>
-              Cancel event
-            </SparkGhostButton>
             {/* The topbar already carries Create Request on every page; the
                 page only adds its own button when it can pre-fill a plan. */}
             {planId ? (

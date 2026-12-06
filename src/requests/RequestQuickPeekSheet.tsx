@@ -1,21 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   ArrowUpRight,
-  Calendar,
   Check,
   Clock,
   FileText,
-  MapPin,
   Megaphone,
+  MoreHorizontal,
   Pencil,
   Store,
-  User,
   UserPlus,
-  Users,
   X,
 } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import SparkSheet from "@/shared/SparkSheet";
 import CopyMicroButton from "@/shared/CopyMicroButton";
 import QuickPeekQueueStepper from "@/shared/QuickPeekQueueStepper";
@@ -388,6 +386,16 @@ export const RequestQuickPeekSheet: React.FC<{
     cacheKey ? (PEEK_DETAIL_CACHE.get(cacheKey) ?? null) : null,
   );
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [open, item?.uuid]);
 
   useEffect(() => {
     if (open && nextItem?.uuid) {
@@ -492,6 +500,64 @@ export const RequestQuickPeekSheet: React.FC<{
   const roster = enrichment?.roster ?? [];
   const recaps = enrichment?.recaps ?? [];
 
+  const canApproveNow = Boolean(
+    item.canApprove && !item.isApprovedOptimistic && onApprove,
+  );
+  const canDeclineNow = Boolean(onDecline && !item.isApprovedOptimistic);
+
+  const stickyFooter = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {canApproveNow && onApprove ? (
+          <button
+            type="button"
+            disabled={approving}
+            onClick={() => onApprove(item)}
+            className="spark-btn-primary !py-2 !px-3.5 !text-xs"
+          >
+            <Check size={14} strokeWidth={1.75} />
+            {approving ? "Approving…" : "Approve (a)"}
+          </button>
+        ) : null}
+        {canDeclineNow && onDecline ? (
+          <button
+            type="button"
+            disabled={approving}
+            onClick={() => onDecline(item)}
+            className="spark-btn-ghost !py-2 !px-3.5 !text-xs"
+            style={{
+              color: "var(--spark-flag-ink)",
+              borderColor: "rgba(210,72,27,0.4)",
+            }}
+          >
+            <X size={14} strokeWidth={1.75} />
+            Decline
+          </button>
+        ) : null}
+        {!canApproveNow && !canDeclineNow ? (
+          <span
+            className="text-[11px] mono"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            j / k step · Enter full view · Esc close
+          </span>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        onClick={() => onOpenFull(item)}
+        className={
+          canApproveNow || canDeclineNow
+            ? "spark-btn-ghost !py-2 !px-3 !text-xs"
+            : "spark-btn-primary !py-2 !px-3.5 !text-xs"
+        }
+      >
+        Open full view
+        <ArrowUpRight size={14} strokeWidth={1.75} />
+      </button>
+    </div>
+  );
+
   return (
     <SparkSheet
       open={open}
@@ -502,15 +568,176 @@ export const RequestQuickPeekSheet: React.FC<{
       eyebrow={item.reqLabel}
       title={item.venue || "Request preview"}
       headerActions={
-        <QuickPeekQueueStepper
-          index={index}
-          total={total}
-          onPrev={() => onStep(-1)}
-          onNext={() => onStep(1)}
-          prevAriaLabel="Previous row (k)"
-          nextAriaLabel="Next row (j)"
-        />
+        <div className="inline-flex items-center gap-1">
+          <QuickPeekQueueStepper
+            index={index}
+            total={total}
+            onPrev={() => onStep(-1)}
+            onNext={() => onStep(1)}
+            prevAriaLabel="Previous row (k)"
+            nextAriaLabel="Next row (j)"
+          />
+          <button
+            type="button"
+            onClick={() => onOpenFull(item)}
+            aria-label="Open full view"
+            title="Open full view (Enter)"
+            className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+            style={{
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-border)",
+              background: "var(--spark-surface)",
+            }}
+          >
+            <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label="More request actions"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              title="More request actions"
+              className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+              style={{
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+                background: menuOpen ? "var(--spark-surface-2)" : "var(--spark-surface)",
+              }}
+            >
+              <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {menuOpen ? (
+              <div
+                role="menu"
+                aria-label="Request actions"
+                className="absolute right-0 mt-1.5 z-50 w-52 rounded-xl p-1.5 flex flex-col gap-0.5"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0,0,0,0.2))",
+                }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenFull(item);
+                  }}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Open full view</span>
+                </button>
+                {item.editHref && onEdit ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onEdit(item);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <Pencil size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Edit</span>
+                  </button>
+                ) : null}
+                {item.venue && item.venue !== "—" ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenChange(false);
+                      openStoreSheet({
+                        requestId: item.id,
+                        storeName: item.venue,
+                        address: item.address ?? undefined,
+                        fallbackTitle: item.venue,
+                      });
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <Store size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Store history</span>
+                  </button>
+                ) : null}
+                {!isClient && (canInviteBa || canPostBoard) ? (
+                  <div
+                    className="my-1"
+                    role="separator"
+                    style={{
+                      borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  />
+                ) : null}
+                {!isClient && canInviteBa && onInviteBa ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onInviteBa(item);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <UserPlus size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Invite BA</span>
+                  </button>
+                ) : null}
+                {!isClient && canPostBoard && onPostBoard ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onPostBoard(item);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <Megaphone size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Post to board</span>
+                  </button>
+                ) : null}
+                {item.reportHref ? (
+                  <>
+                    <div
+                      className="my-1"
+                      role="separator"
+                      style={{
+                        borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onOpenChange(false);
+                        navigate(item.reportHref!);
+                      }}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      <FileText size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Campaign report</span>
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
       }
+      footer={stickyFooter}
     >
       <div className="space-y-4 spark-scale">
         {/* Status & metadata pills */}
@@ -562,76 +789,53 @@ export const RequestQuickPeekSheet: React.FC<{
           ) : null}
         </div>
 
-        {/* Shift & store card */}
-        <div
-          className="rounded-[12px] p-4 space-y-2.5 text-sm"
+        {/* Flat two-column hairline property list */}
+        <dl
+          className="text-sm m-0"
           style={{
-            background:
-              "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.03))",
-            border: "1px solid var(--spark-border)",
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
           }}
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <Calendar
-                size={15}
-                strokeWidth={1.75}
-                className="mt-0.5 shrink-0"
-                style={{ color: "var(--spark-text-meta)" }}
-              />
-              <div>
+          {/* When */}
+          <div
+            className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+            style={{
+              borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+            }}
+          >
+            <dt className="text-xs font-medium pt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+              When
+            </dt>
+            <dd className="min-w-0 m-0">
+              <p className="font-medium tab-num" style={{ color: "var(--spark-text)" }}>
+                {item.dateLabel}
+              </p>
+              {item.timeLabel ? (
                 <p
-                  className="font-medium tab-num"
-                  style={{ color: "var(--spark-text)" }}
+                  className="text-xs mt-0.5 inline-flex items-center gap-1 tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
                 >
-                  {item.dateLabel}
+                  <Clock size={12} strokeWidth={1.75} aria-hidden="true" />
+                  {item.timeLabel}
                 </p>
-                {item.timeLabel ? (
-                  <p
-                    className="text-xs mt-0.5 inline-flex items-center gap-1 tab-num"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    <Clock size={12} strokeWidth={1.75} />
-                    {item.timeLabel}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-            {item.venue && item.venue !== "—" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenChange(false);
-                  openStoreSheet({
-                    requestId: item.id,
-                    storeName: item.venue,
-                    address: item.address ?? undefined,
-                    fallbackTitle: item.venue,
-                  });
-                }}
-                className="spark-btn-ghost !py-1 !px-2.5 !text-xs shrink-0"
-                title="View store activation history, contacts, and recaps"
-              >
-                <Store size={13} strokeWidth={1.75} />
-                Store history
-              </button>
-            ) : null}
+              ) : null}
+            </dd>
           </div>
 
-          {(item.market || item.address) && (
-            <div className="flex items-start gap-2.5">
-              <MapPin
-                size={15}
-                strokeWidth={1.75}
-                className="mt-0.5 shrink-0"
-                style={{ color: "var(--spark-text-meta)" }}
-              />
-              <div className="min-w-0">
+          {/* Store */}
+          {(item.venue || item.market || item.address) ? (
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt className="text-xs font-medium pt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Store
+              </dt>
+              <dd className="min-w-0 m-0 space-y-1">
                 {item.market && item.market !== "—" ? (
-                  <p
-                    className="font-medium"
-                    style={{ color: "var(--spark-text)" }}
-                  >
+                  <p className="font-medium" style={{ color: "var(--spark-text)" }}>
                     {item.market}
                   </p>
                 ) : null}
@@ -644,340 +848,371 @@ export const RequestQuickPeekSheet: React.FC<{
                     <CopyMicroButton value={item.address} label="Copy address" alwaysVisible />
                   </p>
                 ) : null}
-              </div>
+                {item.venue && item.venue !== "—" ? (
+                  <div className="pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenChange(false);
+                        openStoreSheet({
+                          requestId: item.id,
+                          storeName: item.venue,
+                          address: item.address ?? undefined,
+                          fallbackTitle: item.venue,
+                        });
+                      }}
+                      className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
+                      title="View store activation history, contacts, and recaps"
+                    >
+                      <Store size={12} strokeWidth={1.75} aria-hidden="true" />
+                      Store history
+                    </button>
+                  </div>
+                ) : null}
+              </dd>
             </div>
-          )}
+          ) : null}
 
+          {/* Owner */}
           {item.requester && item.requester !== "—" ? (
-            <div className="flex items-start gap-2.5">
-              <User
-                size={15}
-                strokeWidth={1.75}
-                className="mt-0.5 shrink-0"
-                style={{ color: "var(--spark-text-meta)" }}
-              />
-              <p
-                className="text-xs"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                RMM / owner:{" "}
-                <strong style={{ color: "var(--spark-text)" }}>
-                  {item.requester}
-                </strong>
-              </p>
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt className="text-xs font-medium pt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Owner
+              </dt>
+              <dd className="min-w-0 m-0 text-xs font-medium" style={{ color: "var(--spark-text)" }}>
+                {item.requester}
+              </dd>
             </div>
           ) : null}
 
+          {/* Contact */}
           {enrichment?.onsitePoc ? (
-            <p
-              className="text-xs pt-1"
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
               style={{
-                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-                color: "var(--spark-text-secondary)",
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
               }}
             >
-              Store contact:{" "}
-              <strong style={{ color: "var(--spark-text)" }}>
+              <dt className="text-xs font-medium pt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Contact
+              </dt>
+              <dd className="min-w-0 m-0 text-xs font-medium" style={{ color: "var(--spark-text)" }}>
                 {enrichment.onsitePoc}
-              </strong>
-            </p>
+              </dd>
+            </div>
           ) : null}
 
+          {/* Notes */}
           {enrichment?.notes ? (
-            <p
-              className="text-xs pt-1.5 whitespace-pre-wrap line-clamp-3"
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
               style={{
-                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-                color: "var(--spark-text-secondary)",
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
               }}
             >
-              {enrichment.notes}
-            </p>
-          ) : null}
-        </div>
-
-        {/* Staffing & BA profile card */}
-        {(roster.length > 0 || canInviteBa || canPostBoard || loadingDetail) && (
-          <div
-            className="rounded-[12px] p-4 space-y-2.5"
-            style={{
-              background: "var(--spark-surface)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p
-                className="text-xs font-semibold inline-flex items-center gap-1.5"
+              <dt className="text-xs font-medium pt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Notes
+              </dt>
+              <dd
+                className="min-w-0 m-0 text-xs whitespace-pre-wrap line-clamp-3"
                 style={{ color: "var(--spark-text-secondary)" }}
               >
-                <Users size={13} strokeWidth={1.75} />
+                {enrichment.notes}
+              </dd>
+            </div>
+          ) : null}
+
+          {/* Staffing */}
+          {(roster.length > 0 || canInviteBa || canPostBoard || loadingDetail) ? (
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt className="text-xs font-medium pt-0.5" style={{ color: "var(--spark-text-meta)" }}>
                 Staffing
                 {roster.length > 0 ? (
-                  <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
-                    ({roster.length})
-                  </span>
+                  <span className="ml-1 tab-num opacity-75">({roster.length})</span>
                 ) : null}
-              </p>
-              {!isClient && (canInviteBa || canPostBoard) ? (
-                <div className="flex items-center gap-1.5">
-                  {canInviteBa && onInviteBa ? (
+              </dt>
+              <dd className="min-w-0 m-0 space-y-2">
+                {roster.length > 0 ? (
+                  <ul className="space-y-1.5 m-0 p-0 list-none">
+                    {roster.map((ba) => {
+                      const display = isClient
+                        ? clientSafeBaName(ba.rawName)
+                        : ba.rawName;
+                      const stateChip =
+                        ba.state === "confirmed"
+                          ? "chip chip-lime chip-sm"
+                          : ba.state === "accepted"
+                            ? "chip chip-sky chip-sm"
+                            : "chip chip-muted chip-sm";
+                      const stateText =
+                        ba.state === "confirmed"
+                          ? "Confirmed"
+                          : ba.state === "accepted"
+                            ? "Accepted"
+                            : "Invited";
+                      const inner = (
+                        <>
+                          <span className="flex items-center gap-2 min-w-0">
+                            {ba.headshotUrl && !isClient ? (
+                              <img
+                                src={ba.headshotUrl}
+                                alt={display}
+                                onError={(e) =>
+                                  handleThumbError(e.currentTarget, ba.headshotUrl)
+                                }
+                                className="w-6 h-6 rounded-[6px] object-cover shrink-0"
+                              />
+                            ) : (
+                              <span
+                                className="spark-avatar shrink-0"
+                                style={{
+                                  width: 24,
+                                  height: 24,
+                                  fontSize: "0.65rem",
+                                  borderRadius: 6,
+                                }}
+                              >
+                                {ba.initials}
+                              </span>
+                            )}
+                            <span className="min-w-0">
+                              <span
+                                className="block text-xs font-semibold truncate"
+                                style={{ color: "var(--spark-text)" }}
+                              >
+                                {display}
+                              </span>
+                              {!isClient && ba.rating != null && ba.rating > 0 ? (
+                                <span
+                                  className="block text-[11px] tab-num"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  ★ {ba.rating.toFixed(1)}
+                                </span>
+                              ) : null}
+                            </span>
+                          </span>
+                          <span className={`${stateChip} shrink-0`}>{stateText}</span>
+                        </>
+                      );
+
+                      if (!isClient && ba.uuid) {
+                        return (
+                          <li key={ba.uuid}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onOpenChange(false);
+                                navigate(`/talent?ba=${encodeURIComponent(ba.uuid)}`);
+                              }}
+                              className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-[8px] text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)] cursor-pointer"
+                              title={`Open ${display}'s ambassador profile`}
+                            >
+                              {inner}
+                            </button>
+                          </li>
+                        );
+                      }
+                      return (
+                        <li
+                          key={ba.uuid || display}
+                          className="flex items-center justify-between gap-2 py-0.5"
+                        >
+                          {inner}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : loadingDetail ? (
+                  <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                    Loading shift roster…
+                  </p>
+                ) : (
+                  <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                    No Brand Ambassador assigned yet.
+                  </p>
+                )}
+                {!isClient && (canInviteBa || canPostBoard) ? (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {canInviteBa && onInviteBa ? (
+                      <button
+                        type="button"
+                        onClick={() => onInviteBa(item)}
+                        className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
+                        title="Invite a Brand Ambassador to this shift (i)"
+                      >
+                        <UserPlus size={12} strokeWidth={1.75} aria-hidden="true" />
+                        Invite BA
+                      </button>
+                    ) : null}
+                    {canPostBoard && onPostBoard ? (
+                      <button
+                        type="button"
+                        onClick={() => onPostBoard(item)}
+                        className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
+                        title="Post shift to the BA job board (b)"
+                      >
+                        <Megaphone size={12} strokeWidth={1.75} aria-hidden="true" />
+                        Post to board
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </dd>
+            </div>
+          ) : null}
+
+          {/* Recaps */}
+          {recaps.length > 0 ? (
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              <dt className="text-xs font-medium pt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Recaps
+                {recaps.length > 1 ? (
+                  <span className="ml-1 tab-num opacity-75">({recaps.length})</span>
+                ) : null}
+              </dt>
+              <dd className="min-w-0 m-0 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="text-[11px] font-medium inline-flex items-center gap-1"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    <FileText size={12} strokeWidth={1.75} aria-hidden="true" />
+                    Linked recap{recaps.length > 1 ? `s (${recaps.length})` : ""}
+                  </span>
+                  {item.reportHref ? (
                     <button
                       type="button"
-                      onClick={() => onInviteBa(item)}
-                      className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
-                      title="Invite a Brand Ambassador to this shift (i)"
+                      onClick={() => {
+                        onOpenChange(false);
+                        navigate(item.reportHref!);
+                      }}
+                      className="text-xs font-medium hover:underline cursor-pointer"
+                      style={{ color: "var(--spark-text-secondary)" }}
                     >
-                      <UserPlus size={12} strokeWidth={1.75} />
-                      Invite BA
-                    </button>
-                  ) : null}
-                  {canPostBoard && onPostBoard ? (
-                    <button
-                      type="button"
-                      onClick={() => onPostBoard(item)}
-                      className="spark-btn-ghost !py-1 !px-2.5 !text-xs"
-                      title="Post shift to the BA job board (b)"
-                    >
-                      <Megaphone size={12} strokeWidth={1.75} />
-                      Post to board
+                      Campaign report →
                     </button>
                   ) : null}
                 </div>
-              ) : null}
-            </div>
-
-            {roster.length > 0 ? (
-              <ul className="space-y-2">
-                {roster.map((ba) => {
-                  const display = isClient
-                    ? clientSafeBaName(ba.rawName)
-                    : ba.rawName;
-                  const stateChip =
-                    ba.state === "confirmed"
-                      ? "chip chip-lime chip-sm"
-                      : ba.state === "accepted"
-                        ? "chip chip-sky chip-sm"
-                        : "chip chip-muted chip-sm";
-                  const stateText =
-                    ba.state === "confirmed"
-                      ? "Confirmed"
-                      : ba.state === "accepted"
-                        ? "Accepted"
-                        : "Invited";
-                  const inner = (
-                    <>
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        {ba.headshotUrl && !isClient ? (
+                <div
+                  className="divide-y"
+                  style={{
+                    borderColor: "var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  {recaps.slice(0, 3).map((rc) => (
+                    <button
+                      key={rc.uuid}
+                      type="button"
+                      onClick={() => {
+                        onOpenChange(false);
+                        navigate(rc.viewPath, { state: { from: "/requests/list" } });
+                      }}
+                      className="w-full flex items-center justify-between gap-2.5 py-2 px-1.5 rounded-[8px] text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)] cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        {rc.heroUrl ? (
                           <img
-                            src={ba.headshotUrl}
-                            alt={display}
+                            src={rc.heroUrl}
+                            alt=""
                             onError={(e) =>
-                              handleThumbError(e.currentTarget, ba.headshotUrl)
+                              handleThumbError(e.currentTarget, rc.heroUrl)
                             }
-                            className="w-7 h-7 rounded-[8px] object-cover shrink-0"
+                            className="w-9 h-9 rounded-[6px] object-cover shrink-0"
                           />
-                        ) : (
-                          <span
-                            className="spark-avatar shrink-0"
-                            style={{
-                              width: 28,
-                              height: 28,
-                              fontSize: "0.7rem",
-                              borderRadius: 8,
-                            }}
-                          >
-                            {ba.initials}
-                          </span>
-                        )}
+                        ) : null}
                         <span className="min-w-0">
                           <span
                             className="block text-xs font-semibold truncate"
                             style={{ color: "var(--spark-text)" }}
                           >
-                            {display}
+                            {rc.name}
                           </span>
-                          {!isClient && ba.rating != null && ba.rating > 0 ? (
-                            <span
-                              className="block text-[11px] tab-num"
-                              style={{ color: "var(--spark-text-meta)" }}
-                            >
-                              ★ {ba.rating.toFixed(1)}
-                            </span>
-                          ) : null}
+                          <span
+                            className="block text-[11px] tab-num mt-0.5"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {[
+                              rc.sampled != null
+                                ? `${rc.sampled.toLocaleString("en-US")} sampled`
+                                : null,
+                              rc.sold != null
+                                ? `${rc.sold.toLocaleString("en-US")} sold`
+                                : null,
+                              rc.fileCount > 0
+                                ? `${rc.fileCount} photo${rc.fileCount === 1 ? "" : "s"}`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || "Open recap details"}
+                          </span>
                         </span>
                       </span>
-                      <span className={`${stateChip} shrink-0`}>{stateText}</span>
-                    </>
-                  );
-
-                  if (!isClient && ba.uuid) {
-                    return (
-                      <li key={ba.uuid}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onOpenChange(false);
-                            navigate(`/talent?ba=${encodeURIComponent(ba.uuid)}`);
-                          }}
-                          className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
-                          title={`Open ${display}'s ambassador profile`}
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={`chip chip-sm ${
+                            rc.approved ? "chip-lime" : "chip-gold"
+                          }`}
                         >
-                          {inner}
-                        </button>
-                      </li>
-                    );
-                  }
-                  return (
-                    <li
-                      key={ba.uuid || display}
-                      className="flex items-center justify-between gap-2 px-2 py-1"
-                    >
-                      {inner}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : loadingDetail ? (
-              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                Loading shift roster…
-              </p>
-            ) : (
-              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                No Brand Ambassador assigned yet.
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Linked recap preview */}
-        {recaps.length > 0 ? (
-          <div
-            className="rounded-[12px] p-4 space-y-2.5"
-            style={{
-              background: "var(--spark-surface)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p
-                className="text-xs font-semibold inline-flex items-center gap-1.5"
-                style={{ color: "var(--spark-text-secondary)" }}
-              >
-                <FileText size={13} strokeWidth={1.75} />
-                Linked recap{recaps.length > 1 ? `s (${recaps.length})` : ""}
-              </p>
-              {item.reportHref ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenChange(false);
-                    navigate(item.reportHref!);
-                  }}
-                  className="text-xs font-medium hover:underline"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  Campaign report →
-                </button>
-              ) : null}
-            </div>
-            <div className="space-y-2">
-              {recaps.slice(0, 3).map((rc) => (
-                <button
-                  key={rc.uuid}
-                  type="button"
-                  onClick={() => {
-                    onOpenChange(false);
-                    navigate(rc.viewPath, { state: { from: "/requests/list" } });
-                  }}
-                  className="w-full flex items-center justify-between gap-3 p-2.5 rounded-[8px] text-left transition hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
-                  style={{
-                    border: "1px solid var(--spark-hairline, var(--spark-border))",
-                  }}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    {rc.heroUrl ? (
-                      <img
-                        src={rc.heroUrl}
-                        alt=""
-                        onError={(e) =>
-                          handleThumbError(e.currentTarget, rc.heroUrl)
-                        }
-                        className="w-10 h-10 rounded-[6px] object-cover shrink-0"
-                      />
-                    ) : null}
-                    <span className="min-w-0">
-                      <span
-                        className="block text-xs font-semibold truncate"
-                        style={{ color: "var(--spark-text)" }}
-                      >
-                        {rc.name}
+                          {rc.approved ? "Approved" : "In review"}
+                        </span>
+                        <ArrowUpRight
+                          size={13}
+                          strokeWidth={1.75}
+                          style={{ color: "var(--spark-text-meta)" }}
+                        />
                       </span>
-                      <span
-                        className="block text-[11px] tab-num mt-0.5"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        {[
-                          rc.sampled != null
-                            ? `${rc.sampled.toLocaleString("en-US")} sampled`
-                            : null,
-                          rc.sold != null
-                            ? `${rc.sold.toLocaleString("en-US")} sold`
-                            : null,
-                          rc.fileCount > 0
-                            ? `${rc.fileCount} photo${rc.fileCount === 1 ? "" : "s"}`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "Open recap details"}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 shrink-0">
-                    <span
-                      className={`chip chip-sm ${
-                        rc.approved ? "chip-lime" : "chip-gold"
-                      }`}
-                    >
-                      {rc.approved ? "Approved" : "In review"}
-                    </span>
-                    <ArrowUpRight
-                      size={13}
-                      strokeWidth={1.75}
-                      style={{ color: "var(--spark-text-meta)" }}
-                    />
-                  </span>
-                </button>
-              ))}
+                    </button>
+                  ))}
+                </div>
+              </dd>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {/* SKUs */}
-        {item.skus && item.skus.length > 0 ? (
-          <div>
-            <p
-              className="text-xs font-medium mb-1.5 tab-num"
-              style={{ color: "var(--spark-text-meta)" }}
+          {/* SKUs */}
+          {item.skus && item.skus.length > 0 ? (
+            <div
+              className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2.5 items-start"
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
             >
-              Products &amp; SKUs ({item.skus.length})
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {item.skus.map((sku) => (
-                <span
-                  key={sku}
-                  className="text-xs px-2.5 py-1 rounded-[8px]"
-                  style={{
-                    background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text-secondary)",
-                  }}
-                >
-                  {sku}
-                </span>
-              ))}
+              <dt className="text-xs font-medium pt-0.5 tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                SKUs ({item.skus.length})
+              </dt>
+              <dd className="min-w-0 m-0 flex flex-wrap gap-1.5">
+                {item.skus.map((sku) => (
+                  <span
+                    key={sku}
+                    className="text-xs px-2 py-0.5 rounded-[6px]"
+                    style={{
+                      background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.03))",
+                      border: "1px solid var(--spark-hairline, var(--spark-border))",
+                      color: "var(--spark-text-secondary)",
+                    }}
+                  >
+                    {sku}
+                  </span>
+                ))}
+              </dd>
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </dl>
 
         {item.statusNote ? (
           <p
@@ -992,61 +1227,6 @@ export const RequestQuickPeekSheet: React.FC<{
           </p>
         ) : null}
 
-        {/* Primary actions */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {item.canApprove && !item.isApprovedOptimistic && onApprove ? (
-            <button
-              type="button"
-              disabled={approving}
-              onClick={() => onApprove(item)}
-              className="spark-btn-primary !py-2 !px-3.5 !text-xs"
-            >
-              <Check size={14} strokeWidth={1.75} />
-              {approving ? "Approving…" : "Approve (a)"}
-            </button>
-          ) : null}
-
-          {onDecline && !item.isApprovedOptimistic ? (
-            <button
-              type="button"
-              disabled={approving}
-              onClick={() => onDecline(item)}
-              className="spark-btn-ghost !py-2 !px-3.5 !text-xs"
-              style={{
-                color: "var(--spark-flag-ink)",
-                borderColor: "rgba(210,72,27,0.4)",
-              }}
-            >
-              <X size={14} strokeWidth={1.75} />
-              Decline
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => onOpenFull(item)}
-            className={
-              item.canApprove && !item.isApprovedOptimistic && onApprove
-                ? "spark-btn-ghost !py-2 !px-3.5 !text-xs"
-                : "spark-btn-primary !py-2 !px-3.5 !text-xs"
-            }
-          >
-            Open full view
-            <ArrowUpRight size={14} strokeWidth={1.75} />
-          </button>
-
-          {item.editHref && onEdit ? (
-            <button
-              type="button"
-              onClick={() => onEdit(item)}
-              className="spark-btn-ghost !py-2 !px-3 !text-xs"
-            >
-              <Pencil size={13} strokeWidth={1.75} />
-              Edit
-            </button>
-          ) : null}
-        </div>
-
         {extraContent ? (
           <div
             className="pt-3"
@@ -1056,22 +1236,21 @@ export const RequestQuickPeekSheet: React.FC<{
           </div>
         ) : null}
 
-        <div
-          className="pt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] mono"
-          style={{
-            borderTop: "1px solid var(--spark-border)",
-            color: "var(--spark-text-meta)",
-          }}
-        >
-          <span>j / k step rows</span>
-          {item.canApprove && !item.isApprovedOptimistic && onApprove ? (
-            <span>· a approve</span>
-          ) : null}
-          {canInviteBa ? <span>· i invite BA</span> : null}
-          {canPostBoard ? <span>· b post board</span> : null}
-          <span>· Enter full view</span>
-          <span>· Esc close</span>
-        </div>
+        {canApproveNow || canDeclineNow ? (
+          <div
+            className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] mono"
+            style={{
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            <span>j / k step rows</span>
+            {canApproveNow ? <span>· a approve</span> : null}
+            {canInviteBa ? <span>· i invite BA</span> : null}
+            {canPostBoard ? <span>· b post board</span> : null}
+            <span>· Enter full view</span>
+            <span>· Esc close</span>
+          </div>
+        ) : null}
       </div>
     </SparkSheet>
   );

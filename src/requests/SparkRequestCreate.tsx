@@ -420,6 +420,7 @@ const SparkRequestInner: React.FC = () => {
   const [storeNumber, setStoreNumber] = useState(
     searchParams.get("storeNumber") ?? "",
   );
+  const [productQuery, setProductQuery] = useState("");
   const [requestTypeId, setRequestTypeId] = useState(qpRequestTypeId);
   const [timezoneId, setTimezoneId] = useState(qpTimezoneId);
   // Value the de-duplicated Time Zone <select> renders: normalize
@@ -2067,10 +2068,11 @@ const SparkRequestInner: React.FC = () => {
                     onClick={() =>
                       setExtraDates((prev) => prev.filter((_, i) => i !== idx))
                     }
-                    className="mono text-[10px] px-3"
+                    aria-label={`Remove additional visit ${idx + 1}`}
+                    title="Remove visit date"
+                    className="spark-btn-ghost shrink-0 w-9 h-9 !p-0 rounded-full grid place-items-center text-sm cursor-pointer"
                     style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-orange)",
+                      color: "var(--spark-flag-ink, var(--spark-orange))",
                     }}
                   >
                     ×
@@ -2090,17 +2092,14 @@ const SparkRequestInner: React.FC = () => {
           )}
           {legacyBulkDates && (
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setExtraDates((d) => [...d, ""])}
-                className="mono text-[10px]"
-                style={{
-                  letterSpacing: "0.14em",
-                  color: "var(--spark-lime)",
-                }}
+                className="spark-btn-ghost rounded-full !px-3.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                style={{ minHeight: 36 }}
               >
-                + ANOTHER VISIT AT THIS VENUE
+                + Another visit at this venue
               </button>
               {date && (
                 <button
@@ -2111,13 +2110,10 @@ const SparkRequestInner: React.FC = () => {
                       ...generateWeeklyRepeatDates(date, prev, 3),
                     ]);
                   }}
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-text-secondary)",
-                  }}
+                  className="spark-btn-ghost rounded-full !px-3.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  style={{ minHeight: 36 }}
                 >
-                  + REPEAT WEEKLY ×3
+                  + Repeat weekly ×3
                 </button>
               )}
             </div>
@@ -2185,9 +2181,14 @@ const SparkRequestInner: React.FC = () => {
         </div>
 
         {/* Products picker */}
-        {products.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between mb-2">
+        {products.length > 0 && (() => {
+          const q = productQuery.trim().toLowerCase();
+          const visibleProducts = q
+            ? products.filter((p) => (p.name ?? "").toLowerCase().includes(q))
+            : products;
+          return (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <label className="label-mini">
                 Products to sample · {selectedProducts.size} selected
               </label>
@@ -2195,7 +2196,7 @@ const SparkRequestInner: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedProducts(new Set())}
-                  className="mono text-[10px] transition"
+                  className="mono text-[10px] transition cursor-pointer"
                   style={{
                     letterSpacing: "0.14em",
                     color: "var(--spark-text-meta)",
@@ -2205,16 +2206,24 @@ const SparkRequestInner: React.FC = () => {
                 </button>
               )}
             </div>
-            <div
-              className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2"
-              style={{ maxHeight: 280, overflowY: "auto" }}
-            >
-              {products.map((p) => {
+            {products.length > 8 ? (
+              <input
+                type="search"
+                value={productQuery}
+                onChange={(e) => setProductQuery(e.target.value)}
+                placeholder="Filter SKUs by name…"
+                aria-label="Filter products"
+                style={inputStyle}
+              />
+            ) : null}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+              {visibleProducts.map((p) => {
                 const on = selectedProducts.has(String(p.id));
                 return (
                   <button
                     key={p.id}
                     type="button"
+                    aria-pressed={on}
                     onClick={() =>
                       setSelectedProducts((prev) => {
                         const next = new Set(prev);
@@ -2224,11 +2233,11 @@ const SparkRequestInner: React.FC = () => {
                         return next;
                       })
                     }
-                    className="aspect-square rounded-xl relative overflow-hidden transition"
+                    className="rounded-xl overflow-hidden text-left flex flex-col transition cursor-pointer"
                     style={{
                       background: on
-                        ? "rgba(var(--spark-ink-rgb),0.06)"
-                        : "rgba(var(--spark-ink-rgb),0.025)",
+                        ? "rgba(var(--spark-ink-rgb),0.05)"
+                        : "var(--spark-surface)",
                       border: on
                         ? "2px solid var(--spark-lime)"
                         : "1px solid var(--spark-border)",
@@ -2236,48 +2245,72 @@ const SparkRequestInner: React.FC = () => {
                     }}
                     title={p.name}
                   >
-                    {p.image ? (
-                      <img
-                        src={p.image}
-                        alt={p.name}
-                        loading="lazy"
-                        className="absolute inset-0 w-full h-full object-contain p-2"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display =
-                            "none";
-                        }}
-                      />
-                    ) : (
-                      <div className="absolute inset-0 grid place-items-center">
+                    <div
+                      className="aspect-[4/3] w-full relative overflow-hidden"
+                      style={{
+                        background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.025))",
+                      }}
+                    >
+                      {p.image ? (
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          loading="lazy"
+                          className="absolute inset-0 w-full h-full object-contain p-2"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display =
+                              "none";
+                          }}
+                        />
+                      ) : (
+                        <div className="absolute inset-0 grid place-items-center px-2">
+                          <span
+                            className="mono text-[10px] text-center"
+                            style={{
+                              letterSpacing: "0.12em",
+                              color: "var(--spark-text-meta)",
+                            }}
+                          >
+                            NO IMAGE
+                          </span>
+                        </div>
+                      )}
+                      {on && (
                         <span
-                          className="mono text-[10px]"
+                          className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full grid place-items-center font-bold"
                           style={{
-                            letterSpacing: "0.14em",
-                            color: "var(--spark-text-meta)",
+                            background: "var(--spark-lime)",
+                            color: "var(--spark-on-accent)",
+                            fontSize: 12,
                           }}
                         >
-                          {p.name?.slice(0, 14)}
+                          ✓
                         </span>
-                      </div>
-                    )}
-                    {on && (
+                      )}
+                    </div>
+                    <div className="px-2.5 py-2 flex-1">
                       <span
-                        className="absolute top-1 right-1 w-5 h-5 rounded-full grid place-items-center font-bold"
-                        style={{
-                          background: "var(--spark-lime)",
-                          color: "var(--spark-on-accent)",
-                          fontSize: 12,
-                        }}
+                        className="block text-xs font-medium leading-snug line-clamp-2"
+                        style={{ color: "var(--spark-text)" }}
                       >
-                        ✓
+                        {p.name}
                       </span>
-                    )}
+                    </div>
                   </button>
                 );
               })}
+              {visibleProducts.length === 0 ? (
+                <p
+                  className="col-span-full text-xs py-3"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  No SKUs match “{productQuery.trim()}”.
+                </p>
+              ) : null}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {coBrandSiblings.length > 0 && (
           <div>
@@ -2456,64 +2489,85 @@ const SparkRequestInner: React.FC = () => {
       </div>
       ) : null}
 
-      {/* Sticky submit bar — shown in Single / Repeat mode */}
+      {/* Sticky submit & mobile (< lg) live booking summary bar */}
       {entryMode === "single" ? (
       <div
+        role="region"
+        aria-label="Booking summary and submit"
         className="fixed left-0 right-0 z-40"
         style={{
           bottom: 0,
-          background: "color-mix(in srgb, var(--spark-bg) 92%, transparent)",
+          background: "color-mix(in srgb, var(--spark-bg) 94%, transparent)",
           backdropFilter: "blur(12px)",
           borderTop: "1px solid var(--spark-border)",
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
         }}
       >
-        <div className="max-w-5xl mx-auto px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3 flex-wrap">
-          <button
-            type="button"
-            onClick={() => navigate("/requests/create-detailed")}
-            className="text-xs font-medium transition underline underline-offset-2"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Detailed form →
-          </button>
-          <div className="flex items-center gap-3 flex-wrap">
-            <div
-              className="text-xs tab-num"
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => navigate("/requests/create-detailed")}
+              className="hidden lg:inline-block text-xs font-medium transition underline underline-offset-2 shrink-0 cursor-pointer"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              {listedVisits > 1 ? `${listedVisits} visits · ` : ""}
-              {`${selectedProducts.size} ${selectedProducts.size === 1 ? "SKU" : "SKUs"}`}
-              {showBaCount ? ` · ${baCount} BAs` : ""}
-              {submitBlocker || timeMissing ? (
-                <span style={{ color: "var(--spark-orange, #ef5a2a)" }}>
-                  {` · Needs ${submitBlocker ?? "time"}`}
-                </span>
-              ) : null}
-            </div>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className="px-5 py-2.5 rounded-lg text-sm font-semibold transition"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-                boxShadow: "none",
-                opacity: !canSubmit ? 0.5 : 1,
-              }}
-            >
-              {isCommitting || submitProgress
-                ? submitProgress && submitProgress.total > 1
-                  ? `Submitting ${submitProgress.current}/${submitProgress.total}…`
-                  : "Submitting…"
-                : isClient
-                  ? listedVisits > 1
-                    ? `Submit ${listedVisits} requests →`
-                    : "Submit request →"
-                  : listedVisits > 1
-                    ? `Create ${listedVisits} requests →`
-                    : "Create request →"}
+              Detailed form →
             </button>
+            <div className="min-w-0 flex-1">
+              <p
+                className="lg:hidden text-xs font-semibold truncate"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {venue.trim() || "No venue selected"}
+                {" · "}
+                <span className="tab-num font-normal" style={{ color: "var(--spark-text-secondary)" }}>
+                  {multiDateEvent
+                    ? listedVisits > 0
+                      ? `${listedVisits} ${listedVisits === 1 ? "slot" : "slots"}`
+                      : "Pick dates"
+                    : date
+                      ? `${date}${startTime && endTime ? ` ${startTime}–${endTime}` : ""}${listedVisits > 1 ? ` +${listedVisits - 1}` : ""}`
+                      : "Pick date"}
+                </span>
+              </p>
+              <div
+                className="text-xs tab-num truncate"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {listedVisits > 1 ? `${listedVisits} visits · ` : ""}
+                {`${selectedProducts.size} ${selectedProducts.size === 1 ? "SKU" : "SKUs"}`}
+                {showBaCount ? ` · ${baCount} BAs` : ""}
+                {submitBlocker || timeMissing ? (
+                  <span style={{ color: "var(--spark-orange, #ef5a2a)" }}>
+                    {` · Needs ${submitBlocker ?? "time"}`}
+                  </span>
+                ) : null}
+              </div>
+            </div>
           </div>
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            className="px-4 sm:px-5 py-2.5 rounded-lg text-sm font-semibold transition shrink-0 cursor-pointer"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+              boxShadow: "none",
+              opacity: !canSubmit ? 0.5 : 1,
+            }}
+          >
+            {isCommitting || submitProgress
+              ? submitProgress && submitProgress.total > 1
+                ? `Submitting ${submitProgress.current}/${submitProgress.total}…`
+                : "Submitting…"
+              : isClient
+                ? listedVisits > 1
+                  ? `Submit ${listedVisits} requests →`
+                  : "Submit request →"
+                : listedVisits > 1
+                  ? `Create ${listedVisits} requests →`
+                  : "Create request →"}
+          </button>
         </div>
       </div>
       ) : null}

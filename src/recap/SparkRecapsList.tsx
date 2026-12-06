@@ -2,7 +2,14 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { Calendar } from "lucide-react";
+import {
+  ArrowUpDown,
+  Calendar,
+  LayoutGrid,
+  List,
+  MoreHorizontal,
+  X,
+} from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
 import { formatRecapDisplayDate } from "@/utils/eventLabel";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
@@ -72,7 +79,7 @@ import {
   holdActionSuccess,
   type ActionPhase,
 } from "@/motion/opsMotion";
-import { SparkBentoTile, SparkStat } from "@/shared/SparkStatBlocks";
+import { SparkStat } from "@/shared/SparkStatBlocks";
 import {
   recapConversionPercent,
   recapListKpis,
@@ -129,7 +136,6 @@ import {
   type RecapTypeKey,
 } from "@/lib/activationBucket";
 import { BaNameFilter } from "./BaNameFilter";
-import { RecapTypeChips } from "./RecapTypeChips";
 import { NeedsEyesWhy } from "./NeedsEyesWhy";
 import { RecapReviewFlagBadges } from "./RecapReviewFlagBadges";
 import { useRecapReviewFlags } from "./useRecapReviewFlags";
@@ -513,7 +519,7 @@ export const RecapCard: React.FC<{
   // parent owns the selected-set state; the card is dumb.
   selected: boolean;
   onToggleSelect: () => void;
-  selectMode: boolean;
+  selectMode?: boolean;
   showSla: boolean;
   forceApproved?: boolean;
   // Ops-only: pick which of this recap's numbers count toward a plan.
@@ -521,10 +527,15 @@ export const RecapCard: React.FC<{
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
   reviewFlags?: readonly ReviewFlagSummary[] | null;
   needsEyesWhy?: string | null;
-}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, selectMode, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy }) => {
+}> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy }) => {
   const baLabel = useBaLabel();
   const [heroFailed, setHeroFailed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
   useEffect(() => {
     return () => {
       if (hoverTimerRef.current != null) {
@@ -559,7 +570,9 @@ export const RecapCard: React.FC<{
       ].join(" · ");
   return (
   <div
-    className="spark-card spark-cv-card hov overflow-hidden cursor-pointer relative"
+    className={`spark-card spark-cv-card hov cursor-pointer relative ${
+      menuOpen ? "overflow-visible z-30" : "overflow-hidden"
+    }`}
     onPointerEnter={() => {
       if (hoverTimerRef.current != null) {
         window.clearTimeout(hoverTimerRef.current);
@@ -602,25 +615,25 @@ export const RecapCard: React.FC<{
       aria-label={`Open recap ${recap.name}`}
       className="absolute inset-0 z-[1]"
     />
-    {/* Checkbox sits above the hero so it's reachable without
-        depending on row-level hover; tapping it doesn't open the
-        recap. Lime when on so it pairs with the brand. */}
-    {(selectMode || selected) && (
+    {/* Always-visible top-left checkbox so multi-select works without toggling a mode first. */}
     <label
       onClick={(e) => e.stopPropagation()}
-      className="absolute top-3 left-2 z-10 cursor-pointer"
+      className="absolute top-2 left-2 z-20 cursor-pointer"
       style={{
-        background: "rgba(0,0,0,0.55)",
-        border: "1px solid rgba(var(--spark-ink-rgb),0.25)",
+        background: selected ? "rgba(239,90,42,0.9)" : "rgba(0,0,0,0.55)",
+        border: selected
+          ? "1px solid rgba(239,90,42,1)"
+          : "1px solid rgba(255,255,255,0.28)",
         borderRadius: 6,
-        padding: "4px 6px",
+        padding: "4px 5px",
       }}
-      title={selected ? "Deselect" : "Select"}
+      title={selected ? "Deselect recap" : "Select recap"}
     >
       <input
         type="checkbox"
         checked={selected}
         onChange={onToggleSelect}
+        aria-label={`Select ${recap.name}`}
         className="cursor-pointer"
         style={{
           accentColor: "var(--spark-orange, #ef5a2a)",
@@ -630,9 +643,8 @@ export const RecapCard: React.FC<{
         }}
       />
     </label>
-    )}
     <div
-      className="h-32 relative overflow-hidden"
+      className="h-32 relative overflow-hidden rounded-t-[inherit]"
       style={{
         background:
           "radial-gradient(circle at 50% 50%, rgba(var(--spark-ok-rgb),0.10), transparent 70%)",
@@ -662,7 +674,7 @@ export const RecapCard: React.FC<{
         </div>
       )}
       <span
-        className="absolute top-2 left-2 mono"
+        className="absolute top-2 left-10 mono"
         style={{
           fontSize: 9,
           letterSpacing: "0.14em",
@@ -843,96 +855,155 @@ export const RecapCard: React.FC<{
         </div>
       ) : null}
 
-      <div className="relative z-10 spark-row-actions spark-row-actions--until-hover mt-2">
-        {recap.requestUuid && onOpenRequest && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenRequest(recap.requestUuid!);
-            }}
-            className="mono inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              background: "rgba(var(--spark-ok-rgb),0.10)",
-              border: "1px solid rgba(var(--spark-ok-rgb),0.30)",
-              color: "var(--spark-ok-ink)",
-            }}
-            title="View the parent request on the Master Tracker"
-          >
-            ← {recap.requestShortId} REQUEST
-          </button>
-        )}
-        {recap.shareToken && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              onShare(recap);
-            }}
-            className="mono inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              background: "rgba(var(--spark-ink-rgb),0.06)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text-secondary)",
-            }}
-            title="Share the public /r/:token link"
-          >
-            ↗ SHARE
-          </button>
-        )}
-        {onPushToPlan && !emptyShell && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              onPushToPlan(recap);
-            }}
-            className="mono inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              background: "rgba(var(--spark-ink-rgb),0.06)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text-secondary)",
-            }}
-            title="Push this recap's metrics to a field marketing plan"
-          >
-            → PLAN
-          </button>
-        )}
-      </div>
-
-      {!emptyShell ? (
       <div
-        className="mt-3 pt-3 grid grid-cols-3 gap-2"
+        className="mt-3 pt-3 flex items-center justify-between gap-2"
         style={{ borderTop: "1px solid var(--spark-border)" }}
       >
-        <SparkStat
-          value={
-            recap.engagements != null
-              ? recap.engagements.toLocaleString()
-              : "—"
-          }
-          label="Engagements"
-        />
-        <SparkStat
-          value={
-            recap.productsSold != null
-              ? recap.productsSold.toLocaleString()
-              : "—"
-          }
-          label="Sold"
-        />
-        <SparkStat
-          tone={convLive ? "lime" : undefined}
-          value={convValue}
-          label="Conv"
-        />
+        {!emptyShell ? (
+          <div className="grid grid-cols-3 gap-2 flex-1 min-w-0">
+            <SparkStat
+              value={
+                recap.engagements != null
+                  ? recap.engagements.toLocaleString()
+                  : "—"
+              }
+              label="Engagements"
+            />
+            <SparkStat
+              value={
+                recap.productsSold != null
+                  ? recap.productsSold.toLocaleString()
+                  : "—"
+              }
+              label="Sold"
+            />
+            <SparkStat
+              tone={convLive ? "lime" : undefined}
+              value={convValue}
+              label="Conv"
+            />
+          </div>
+        ) : (
+          <span
+            className="text-[11px]"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Awaiting recap
+          </span>
+        )}
+        <div
+          ref={menuRef}
+          className="relative z-20 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="spark-row-overflow-btn"
+            aria-label={`More actions for ${recap.name}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            title="Recap actions"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setMenuOpen((v) => !v);
+            }}
+          >
+            <MoreHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          {menuOpen ? (
+            <div
+              role="menu"
+              aria-label={`Actions for ${recap.name}`}
+              className="spark-row-overflow-menu absolute right-0 bottom-full mb-1.5 z-40 w-48"
+            >
+              {onOpenRecap ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="spark-row-overflow-item"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    onOpenRecap(recap, e);
+                  }}
+                >
+                  Quick peek
+                </button>
+              ) : null}
+              <Link
+                to={href}
+                role="menuitem"
+                className="spark-row-overflow-item"
+                onClick={() => setMenuOpen(false)}
+              >
+                Open recap
+              </Link>
+              {recap.shareToken ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="spark-row-overflow-item"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    onShare(recap);
+                  }}
+                >
+                  Share link
+                </button>
+              ) : null}
+              {recap.retailerName && recap.retailerName !== "—" ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="spark-row-overflow-item"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    useStoreSheetStore.getState().openStoreSheet({
+                      recapId: recap.uuid,
+                      storeName: recap.retailerName,
+                      fallbackTitle: recap.retailerName,
+                    });
+                  }}
+                >
+                  Store profile
+                </button>
+              ) : null}
+              {recap.requestUuid && onOpenRequest ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="spark-row-overflow-item"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    onOpenRequest(recap.requestUuid!);
+                  }}
+                >
+                  Open request {recap.requestShortId ?? ""}
+                </button>
+              ) : null}
+              {onPushToPlan && !emptyShell ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="spark-row-overflow-item"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    onPushToPlan(recap);
+                  }}
+                >
+                  Push to plan
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
-      ) : null}
     </div>
   </div>
   );
@@ -968,7 +1039,7 @@ const RecapCompactRow: React.FC<{
   href: string;
   selected: boolean;
   focused: boolean;
-  selectMode: boolean;
+  selectMode?: boolean;
   onToggleSelect: () => void;
   forceApproved?: boolean;
   onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
@@ -978,7 +1049,6 @@ const RecapCompactRow: React.FC<{
   href,
   selected,
   focused,
-  selectMode,
   onToggleSelect,
   forceApproved,
   onOpenRecap,
@@ -1029,20 +1099,18 @@ const RecapCompactRow: React.FC<{
         title={needsEyesWhy ? `${line}. ${needsEyesWhy}` : line}
         className="absolute inset-0 z-[1]"
       />
-      {(selectMode || selected) && (
-        <label
-          onClick={(e) => e.stopPropagation()}
-          className="relative z-10 cursor-pointer shrink-0"
-        >
-          <input
-            type="checkbox"
-            checked={selected}
-            onChange={onToggleSelect}
-            aria-label={`Select ${line}`}
-            style={{ accentColor: "#ef5a2a", width: 14, height: 14 }}
-          />
-        </label>
-      )}
+      <label
+        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 cursor-pointer shrink-0"
+      >
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggleSelect}
+          aria-label={`Select ${line}`}
+          style={{ accentColor: "#ef5a2a", width: 14, height: 14 }}
+        />
+      </label>
       <p
         className="relative z-10 min-w-0 flex-1 truncate text-[13px] leading-tight"
         style={{ color: "var(--spark-text)" }}
@@ -2388,7 +2456,8 @@ export default function SparkRecapsList() {
     });
   }, []);
   const [needsStoreMap, setNeedsStoreMap] = useState(false);
-  const [selectMode, setSelectMode] = useState(false);
+  // Selection is always reachable via each card/row's top-left checkbox.
+  const selectMode = true;
   // Work-queue default: last 30 days for admin AND client. "All published"
   // clears both bounds so the archive is an explicit choice. Clients used
   // to start at month-start, which made the 30d chip look like a lie.
@@ -2487,17 +2556,22 @@ export default function SparkRecapsList() {
   }, [baFromNav]);
   const [opsOpen, setOpsOpen] = useState(false);
   const opsPanelRef = useRef<HTMLDivElement | null>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const toolsMenuRef = useRef<HTMLDivElement | null>(null);
-  // Date-window chip menu (30 / 60 / 90 days / All time).
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
+  const typeMenuRef = useRef<HTMLDivElement | null>(null);
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const sortMenuRef = useRef<HTMLDivElement | null>(null);
+  // Date-window chip menu (30 / 60 / 90 days / All time + custom range).
   const [windowMenuOpen, setWindowMenuOpen] = useState(false);
   const windowMenuRef = useRef<HTMLDivElement | null>(null);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const moreFiltersRef = useRef<HTMLDivElement | null>(null);
-  useDismissableLayer(toolsOpen, () => setToolsOpen(false), toolsMenuRef, {
+  useDismissableLayer(opsOpen, () => setOpsOpen(false), opsPanelRef, {
     priority: LAYER_PRIORITY.MENU,
   });
-  useDismissableLayer(opsOpen, () => setOpsOpen(false), opsPanelRef, {
+  useDismissableLayer(typeMenuOpen, () => setTypeMenuOpen(false), typeMenuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+  useDismissableLayer(sortMenuOpen, () => setSortMenuOpen(false), sortMenuRef, {
     priority: LAYER_PRIORITY.MENU,
   });
   useDismissableLayer(
@@ -2724,7 +2798,6 @@ export default function SparkRecapsList() {
       }
       if (
         e &&
-        !selectMode &&
         e.button === 0 &&
         !e.metaKey &&
         !e.ctrlKey &&
@@ -2735,7 +2808,7 @@ export default function SparkRecapsList() {
         setPeekUuid(r.uuid);
       }
     },
-    [currentReturnHref, environment, isClient, queueItems, selectMode],
+    [currentReturnHref, environment, isClient, queueItems],
   );
 
   const openNextReview = useCallback(async () => {
@@ -2971,13 +3044,13 @@ export default function SparkRecapsList() {
       setNeedsStoreMap(false);
       setTriageFilter("all");
       setSelection(new Map());
-      setSelectMode(false);
       setPeekUuid(null);
       setPeekShareModalRecap(null);
       setMoreFiltersOpen(false);
-      setToolsOpen(false);
       setOpsOpen(false);
       setWindowMenuOpen(false);
+      setTypeMenuOpen(false);
+      setSortMenuOpen(false);
       setPage(1);
     }
     prevTenantUuidRef.current = tenantUuid;
@@ -3926,7 +3999,20 @@ export default function SparkRecapsList() {
               >
                 /
               </kbd>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearchInput("");
+                  startFilterTransition(() => setSearch(""));
+                }}
+                className="absolute right-2 p-0.5 rounded hover:opacity-80 cursor-pointer"
+                style={{ color: "var(--spark-text-meta)", background: "transparent", border: 0 }}
+              >
+                <X size={13} strokeWidth={2} aria-hidden="true" />
+              </button>
+            )}
           </div>
           {!isClient && (
             <LeafTabs
@@ -3951,16 +4037,91 @@ export default function SparkRecapsList() {
               ]}
             />
           )}
+
+          {/* Type filter popover (replaces separate stacked type-chip row) */}
+          <div className="relative shrink-0" ref={typeMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setWindowMenuOpen(false);
+                setMoreFiltersOpen(false);
+                setOpsOpen(false);
+                setSortMenuOpen(false);
+                setTypeMenuOpen((v) => !v);
+              }}
+              className="rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+              style={
+                activationFilter !== "all"
+                  ? limeBtn
+                  : typeMenuOpen
+                    ? { ...ghostBtn, borderColor: "var(--spark-text)" }
+                    : ghostBtn
+              }
+              aria-haspopup="menu"
+              aria-expanded={typeMenuOpen}
+              aria-label="Filter by activation type"
+            >
+              {activationFilter === "all"
+                ? "Type"
+                : recapActivationFilterLabel(activationFilter)}
+              {typeMenuOpen ? " ▴" : " ▾"}
+            </button>
+            {typeMenuOpen && (
+              <div
+                className="absolute left-0 top-full mt-2 z-40 flex flex-col gap-0.5 p-1.5 rounded-xl min-w-[12rem]"
+                style={{
+                  background: "var(--spark-surface, var(--spark-bg))",
+                  border: "1px solid var(--spark-border)",
+                  boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.28))",
+                }}
+                role="menu"
+                aria-label="Activation types"
+              >
+                {typeChips.map((chip) => {
+                  const active = activationFilter === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setActivationFilter(chip.key);
+                        setTypeMenuOpen(false);
+                      }}
+                      className="px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between gap-2 text-left cursor-pointer"
+                      style={{
+                        background: active
+                          ? "rgba(var(--spark-ok-rgb),0.16)"
+                          : "transparent",
+                        color: active ? "var(--spark-ok-ink)" : "var(--spark-text)",
+                      }}
+                    >
+                      <span>{chip.label}</span>
+                      {typeof chip.count === "number" ? (
+                        <span className="mono text-[10px] opacity-70 tab-num">
+                          {chip.count}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Date popover: quick presets + custom date inputs in one place */}
           <div className="relative shrink-0" ref={windowMenuRef}>
             <button
               type="button"
               onClick={() => {
+                setTypeMenuOpen(false);
                 setMoreFiltersOpen(false);
-                setToolsOpen(false);
                 setOpsOpen(false);
+                setSortMenuOpen(false);
                 setWindowMenuOpen((v) => !v);
               }}
-              className="rounded-xl px-2.5 py-1.5 text-xs font-semibold"
+              className="rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
               style={{
                 color: "var(--spark-text)",
                 border: windowMenuOpen
@@ -3985,78 +4146,144 @@ export default function SparkRecapsList() {
             </button>
             {windowMenuOpen && (
               <div
-                className="absolute left-0 top-full mt-2 z-40 flex flex-col gap-0.5 p-1.5 rounded-xl min-w-[9rem]"
+                className="absolute left-0 top-full mt-2 z-40 flex flex-col gap-1.5 p-2.5 rounded-2xl w-[264px] max-w-[calc(100vw-2rem)]"
                 style={{
-                  background: "var(--spark-bg)",
+                  background: "var(--spark-surface, var(--spark-bg))",
                   border: "1px solid var(--spark-border)",
-                  boxShadow: "0 14px 40px rgba(0,0,0,0.28)",
+                  boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.28))",
                 }}
                 role="menu"
+                aria-label="Date range"
               >
-                {(
-                  [
-                    ["30d", "30 days"],
-                    ["60d", "60 days"],
-                    ["90d", "90 days"],
-                    ["all", "All time"],
-                  ] as const
-                ).map(([p, label]) => (
-                  <button
-                    key={p}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={datePreset === p}
-                    onClick={() => {
-                      applyDatePreset(p);
-                      setWindowMenuOpen(false);
-                    }}
-                    className="px-3 py-2 rounded-lg text-sm text-left font-semibold"
-                    style={{
-                      background:
-                        datePreset === p
-                          ? "rgba(var(--spark-ok-rgb),0.16)"
-                          : "transparent",
-                      color:
-                        datePreset === p
-                          ? "var(--spark-ok-ink)"
-                          : "var(--spark-text)",
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
+                <div className="grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      ["30d", "30 days"],
+                      ["60d", "60 days"],
+                      ["90d", "90 days"],
+                      ["all", "All time"],
+                    ] as const
+                  ).map(([p, label]) => (
+                    <button
+                      key={p}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={datePreset === p}
+                      onClick={() => {
+                        applyDatePreset(p);
+                        setWindowMenuOpen(false);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg text-xs text-left font-semibold cursor-pointer"
+                      style={{
+                        background:
+                          datePreset === p
+                            ? "rgba(var(--spark-ok-rgb),0.16)"
+                            : "transparent",
+                        color:
+                          datePreset === p
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div
+                  className="pt-2 space-y-1.5"
+                  style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className="mono text-[10px] uppercase"
+                      style={{
+                        letterSpacing: "0.12em",
+                        color: "var(--spark-text-meta)",
+                      }}
+                    >
+                      Custom dates
+                    </span>
+                    {(dateFrom || dateTo) ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDateFrom("");
+                          setDateTo("");
+                        }}
+                        className="text-[11px] underline cursor-pointer"
+                        style={{ color: "var(--spark-text-meta)", background: "transparent", border: 0 }}
+                      >
+                        Clear
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input
+                      type="date"
+                      value={dateFrom}
+                      onChange={(e) => setDateFrom(e.target.value)}
+                      className="rounded-lg text-xs w-full"
+                      style={{
+                        padding: "0.35rem 0.5rem",
+                        background: "var(--spark-bg)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                        outline: "none",
+                        colorScheme: inputColorScheme(),
+                      }}
+                      title="From date (inclusive)"
+                      aria-label="From date"
+                    />
+                    <input
+                      type="date"
+                      value={dateTo}
+                      onChange={(e) => setDateTo(e.target.value)}
+                      className="rounded-lg text-xs w-full"
+                      style={{
+                        padding: "0.35rem 0.5rem",
+                        background: "var(--spark-bg)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                        outline: "none",
+                        colorScheme: inputColorScheme(),
+                      }}
+                      title="To date (inclusive)"
+                      aria-label="To date"
+                    />
+                  </div>
+                </div>
               </div>
             )}
           </div>
 
-          {/* Filters button + compact floating popover (never pushes or freezes
-              half the screen; dismisses on outside click, Escape, Done, or scroll). */}
-          <div ref={moreFiltersRef} className="shrink-0">
+          {/* + More popover: retailer / state / RMM / BA filters + triage + views + ops */}
+          <div ref={moreFiltersRef} className="relative shrink-0">
             <button
               type="button"
-              className="rounded-xl text-xs px-2.5 py-1.5 font-semibold"
+              className="rounded-xl text-xs px-2.5 py-1.5 font-semibold cursor-pointer"
               style={
                 moreFiltersOpen || activeFilterCount > 0 ? limeBtn : ghostBtn
               }
               aria-expanded={moreFiltersOpen}
               onClick={() => {
+                setTypeMenuOpen(false);
                 setWindowMenuOpen(false);
-                setToolsOpen(false);
                 setOpsOpen(false);
+                setSortMenuOpen(false);
                 setMoreFiltersOpen((v) => !v);
               }}
             >
-              Filters
+              + More
               {activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
               <span aria-hidden> {moreFiltersOpen ? "▴" : "▾"}</span>
             </button>
             {moreFiltersOpen && (
               <div
-                className="absolute left-0 right-0 md:right-auto top-full mt-2 z-40 md:w-[min(100%,680px)] rounded-2xl p-3.5 flex flex-col gap-2.5"
+                className="absolute left-0 top-full mt-2 z-40 w-[min(calc(100vw-2rem),560px)] rounded-2xl p-3.5 flex flex-col gap-3"
                 style={{
-                  background: "var(--spark-bg)",
+                  background: "var(--spark-surface, var(--spark-bg))",
                   border: "1px solid var(--spark-border)",
-                  boxShadow: "0 16px 40px rgba(0,0,0,0.25)",
+                  boxShadow: "var(--spark-elev-2, 0 16px 40px rgba(0,0,0,0.25))",
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -4067,7 +4294,7 @@ export default function SparkRecapsList() {
                       color: "var(--spark-text-meta)",
                     }}
                   >
-                    Filter recaps
+                    More filters &amp; tools
                   </span>
                   <div className="flex items-center gap-2">
                     {activeFilterCount > 0 && (
@@ -4078,9 +4305,10 @@ export default function SparkRecapsList() {
                           setStateFilter("all");
                           setRmmFilter("all");
                           setBaName("");
+                          setTriageFilter("all");
                           applyDatePreset("30d");
                         }}
-                        className="text-xs px-2 py-1 rounded-lg font-medium"
+                        className="text-xs px-2 py-1 rounded-lg font-medium cursor-pointer"
                         style={{ color: "var(--spark-text-secondary)" }}
                       >
                         Reset
@@ -4089,7 +4317,7 @@ export default function SparkRecapsList() {
                     <button
                       type="button"
                       onClick={() => setMoreFiltersOpen(false)}
-                      className="text-xs px-2.5 py-1 rounded-lg font-semibold"
+                      className="text-xs px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
                       style={limeBtn}
                     >
                       Done
@@ -4163,102 +4391,295 @@ export default function SparkRecapsList() {
                     />
                   )}
                 </div>
-                <div className="flex flex-wrap gap-2 items-center">
-                  <span
-                    className="mono text-[10px] uppercase mr-1"
-                    style={{
-                      letterSpacing: "0.12em",
-                      color: "var(--spark-text-meta)",
-                    }}
+
+                {!isClient && flagsEnabled && (
+                  <div
+                    className="pt-2.5 flex flex-wrap items-center gap-2"
+                    style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
                   >
-                    Dates
-                  </span>
-                  <input
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                    className="rounded-xl text-sm"
-                    style={{
-                      padding: "0.45rem 0.75rem",
-                      background: "var(--spark-bg)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
-                      maxWidth: 155,
-                      outline: "none",
-                      colorScheme: inputColorScheme(),
+                    <div
+                      className="pill-group shrink-0"
+                      role="group"
+                      aria-label="Clean versus Needs Eyes triage"
+                    >
+                      {(
+                        [
+                          ["all", "All", triageCounts.clean + triageCounts.needsEyes],
+                          ["clean", "Clean", triageCounts.clean],
+                          ["needs_eyes", "Needs Eyes", triageCounts.needsEyes],
+                        ] as const
+                      ).map(([key, label, count]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setTriageFilter(key)}
+                          className={`pill-btn whitespace-nowrap ${triageFilter === key ? "on" : ""}`}
+                          style={
+                            triageFilter === key && key === "needs_eyes"
+                              ? { color: "var(--spark-orange)" }
+                              : undefined
+                          }
+                        >
+                          {label}
+                          {count > 0 ? (
+                            <span className="mono ml-1 text-[10px] opacity-75">
+                              {count}
+                            </span>
+                          ) : null}
+                        </button>
+                      ))}
+                    </div>
+                    {triage.failed && triage.settled ? (
+                      <button
+                        type="button"
+                        onClick={triage.retry}
+                        className="rounded-xl px-2.5 py-1.5 text-xs font-bold shrink-0 cursor-pointer"
+                        style={ghostBtn}
+                      >
+                        Scoring unavailable · Retry
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={
+                          !triageReady ||
+                          triageCounts.clean === 0 ||
+                          isBulkApproving ||
+                          approvePhase !== "idle"
+                        }
+                        onClick={() => {
+                          setMoreFiltersOpen(false);
+                          void approveAllClean();
+                        }}
+                        className="rounded-xl px-2.5 py-1.5 text-xs font-bold shrink-0 disabled:opacity-40 cursor-pointer"
+                        style={ghostBtn}
+                        title={
+                          !triageReady
+                            ? "Waiting for Clean / Needs Eyes labels…"
+                            : "Approve every Clean recap on this page — Needs Eyes stays for review"
+                        }
+                      >
+                        {isBulkApproving && approvePhase !== "idle"
+                          ? "Approving…"
+                          : flagsEnabled && flagTargets.length > 0 && !triage.settled
+                            ? "Scoring Clean…"
+                            : `Approve all Clean · ${triageCounts.clean}`}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className="pt-2.5 flex flex-wrap gap-1.5 items-center"
+                  style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      dispatchOpenJump(e.currentTarget);
+                      setMoreFiltersOpen(false);
                     }}
-                    title="From date (inclusive)"
-                    placeholder="From"
-                  />
-                  <span
-                    style={{
-                      color: "var(--spark-faint, rgba(var(--spark-ink-rgb),0.38))",
-                      fontSize: 12,
-                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    style={ghostBtn}
                   >
-                    →
-                  </span>
-                  <input
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    className="rounded-xl text-sm"
-                    style={{
-                      padding: "0.45rem 0.75rem",
-                      background: "var(--spark-bg)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
-                      maxWidth: 155,
-                      outline: "none",
-                      colorScheme: inputColorScheme(),
-                    }}
-                    title="To date (inclusive)"
-                    placeholder="To"
-                  />
-                  {(dateFrom || dateTo) && (
+                    Jump to a recap
+                  </button>
+                  {!isClient && (
+                    <button
+                      type="button"
+                      onClick={() => setNeedsStoreMap((v) => !v)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      style={needsStoreMap ? limeBtn : ghostBtn}
+                    >
+                      Map store
+                    </button>
+                  )}
+                  {!isClient && missingRecapsOn && (
                     <button
                       type="button"
                       onClick={() => {
-                        setDateFrom("");
-                        setDateTo("");
+                        navigate("/recaps/missing");
+                        setMoreFiltersOpen(false);
                       }}
-                      className="rounded-xl text-xs px-2.5 py-1.5"
-                      style={{
-                        background: "transparent",
-                        color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                        border: "1px solid var(--spark-border)",
-                      }}
-                      title="Clear date range"
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      style={ghostBtn}
                     >
-                      Clear dates
+                      Missing
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      showAllPublished();
+                      setMoreFiltersOpen(false);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    style={ghostBtn}
+                  >
+                    All published
+                  </button>
+                  {!isClient && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pinCurrentView();
+                        setMoreFiltersOpen(false);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      style={ghostBtn}
+                    >
+                      + Save view
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreFiltersOpen(false);
+                      setOpsOpen(true);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    style={ghostBtn}
+                  >
+                    Export / Import…
+                  </button>
                 </div>
               </div>
             )}
           </div>
 
-          <select
-            value={sortKey}
-            onChange={(e) => setSortKey(e.target.value as SortKey)}
-            className="rounded-xl text-xs font-semibold shrink-0"
-            style={{
-              padding: "0.42rem 0.7rem",
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              maxWidth: 165,
-              outline: "none",
-            }}
-            title="Sort order"
-          >
-            <option value="date-desc">Newest first</option>
-            <option value="date-asc">Oldest first</option>
-            <option value="eng-desc">Most engagements</option>
-            <option value="sold-desc">Most products sold</option>
-          </select>
-
+          {/* Right edge: Sort popover, Cards / Scan icon toggle, Review next */}
           <div className="ml-auto flex items-center gap-1.5 shrink-0">
+            <div className="relative shrink-0" ref={sortMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setTypeMenuOpen(false);
+                  setWindowMenuOpen(false);
+                  setMoreFiltersOpen(false);
+                  setOpsOpen(false);
+                  setSortMenuOpen((v) => !v);
+                }}
+                aria-haspopup="menu"
+                aria-expanded={sortMenuOpen}
+                aria-label="Sort recaps"
+                className="rounded-xl px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                style={
+                  sortMenuOpen
+                    ? { ...ghostBtn, borderColor: "var(--spark-text)" }
+                    : ghostBtn
+                }
+              >
+                <ArrowUpDown size={12} strokeWidth={1.9} aria-hidden="true" />
+                <span>
+                  {sortKey === "date-desc"
+                    ? "Newest"
+                    : sortKey === "date-asc"
+                      ? "Oldest"
+                      : sortKey === "eng-desc"
+                        ? "Engagements"
+                        : "Units sold"}
+                </span>
+              </button>
+              {sortMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Sort order"
+                  className="absolute right-0 top-full mt-2 z-40 w-48 p-1.5 rounded-xl flex flex-col gap-0.5"
+                  style={{
+                    background: "var(--spark-surface, var(--spark-bg))",
+                    border: "1px solid var(--spark-border)",
+                    boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.28))",
+                  }}
+                >
+                  {(
+                    [
+                      ["date-desc", "Newest first"],
+                      ["date-asc", "Oldest first"],
+                      ["eng-desc", "Most engagements"],
+                      ["sold-desc", "Most products sold"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={sortKey === key}
+                      onClick={() => {
+                        setSortKey(key);
+                        setSortMenuOpen(false);
+                      }}
+                      className="px-3 py-2 rounded-lg text-xs font-semibold text-left cursor-pointer"
+                      style={{
+                        background:
+                          sortKey === key
+                            ? "rgba(var(--spark-ok-rgb),0.16)"
+                            : "transparent",
+                        color:
+                          sortKey === key
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Recap view layout"
+              className="inline-flex items-center rounded-xl p-0.5 shrink-0"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setDensity("cards")}
+                aria-pressed={density === "cards"}
+                aria-label="Cards view"
+                title="Cards view"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer transition"
+                style={{
+                  background:
+                    density === "cards"
+                      ? "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.08))"
+                      : "transparent",
+                  color:
+                    density === "cards"
+                      ? "var(--spark-text)"
+                      : "var(--spark-text-meta)",
+                }}
+              >
+                <LayoutGrid size={13} strokeWidth={1.85} aria-hidden="true" />
+                <span className="hidden sm:inline">Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDensity("compact")}
+                aria-pressed={density === "compact"}
+                aria-label="Scan view"
+                title="Scan view"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer transition"
+                style={{
+                  background:
+                    density === "compact"
+                      ? "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.08))"
+                      : "transparent",
+                  color:
+                    density === "compact"
+                      ? "var(--spark-text)"
+                      : "var(--spark-text-meta)",
+                }}
+              >
+                <List size={13} strokeWidth={1.85} aria-hidden="true" />
+                <span className="hidden sm:inline">Scan</span>
+              </button>
+            </div>
+
             {!isClient && (
               <button
                 type="button"
@@ -4266,7 +4687,7 @@ export default function SparkRecapsList() {
                 onClick={() => {
                   void openNextReview();
                 }}
-                className="rounded-xl px-3 py-1.5 text-xs font-bold shrink-0"
+                className="rounded-xl px-3 py-1.5 text-xs font-bold shrink-0 cursor-pointer"
                 style={{
                   color: "var(--spark-on-accent)",
                   background: "var(--spark-lime)",
@@ -4279,204 +4700,17 @@ export default function SparkRecapsList() {
                   : `Review next${visibleReviewCount ? ` · ${visibleReviewCount}` : ""}`}
               </button>
             )}
-            <div className="relative shrink-0" ref={toolsMenuRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreFiltersOpen(false);
-                  setWindowMenuOpen(false);
-                  setOpsOpen(false);
-                  setToolsOpen((v) => !v);
-                }}
-                className="rounded-xl text-xs px-2.5 py-1.5 font-semibold"
-                style={
-                  toolsOpen
-                    ? { ...ghostBtn, borderColor: "var(--spark-text)" }
-                    : ghostBtn
-                }
-                aria-expanded={toolsOpen}
-                aria-haspopup="menu"
-              >
-                More{toolsOpen ? " ▴" : " ▾"}
-              </button>
-              {toolsOpen && (
-                <div
-                  className="absolute right-0 top-full mt-2 z-40 w-64 max-w-[calc(100vw-2rem)] flex flex-col gap-1 p-2 rounded-2xl"
-                  style={{
-                    background: "var(--spark-bg)",
-                    border: "1px solid var(--spark-border)",
-                    boxShadow: "0 14px 40px rgba(0,0,0,0.35)",
-                  }}
-                  role="menu"
-                >
-                  <div
-                    className="flex overflow-hidden rounded-xl"
-                    style={{ border: "1px solid var(--spark-border)" }}
-                  >
-                    {(
-                      [
-                        ["cards", "Cards"],
-                        ["compact", "Scan"],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setDensity(key)}
-                        className="flex-1 px-2.5 py-2 text-xs font-semibold"
-                        style={{
-                          background:
-                            density === key
-                              ? "rgba(var(--spark-ok-rgb),0.16)"
-                              : "transparent",
-                          color:
-                            density === key
-                              ? "var(--spark-ok-ink)"
-                              : "rgba(var(--spark-ink-rgb),0.65)",
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      dispatchOpenJump(e.currentTarget);
-                      setToolsOpen(false);
-                    }}
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
-                    style={ghostBtn}
-                  >
-                    Jump to a recap
-                  </button>
-                  {!isClient && (
-                    <button
-                      type="button"
-                      onClick={() => setNeedsStoreMap((v) => !v)}
-                      className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
-                      style={needsStoreMap ? limeBtn : ghostBtn}
-                    >
-                      Map store
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSelectMode((v) => !v)}
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
-                    style={selectMode ? limeBtn : ghostBtn}
-                  >
-                    {selectMode ? "Selecting" : "Select"}
-                  </button>
-                  {!isClient && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pinCurrentView();
-                        setToolsOpen(false);
-                      }}
-                      className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
-                      style={ghostBtn}
-                    >
-                      Pin view
-                    </button>
-                  )}
-                  {savedViews.length > 0 && (
-                    <select
-                      defaultValue=""
-                      onChange={(e) => {
-                        const v = savedViews.find(
-                          (x) => x.name === e.target.value,
-                        );
-                        if (v) applyView(v);
-                        e.currentTarget.value = "";
-                        setToolsOpen(false);
-                      }}
-                      className="rounded-xl text-sm"
-                      style={{ ...filterStyle, maxWidth: "100%" }}
-                    >
-                      <option value="">Saved views…</option>
-                      {savedViews.map((v) => (
-                        <option key={v.name} value={v.name}>
-                          {v.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {!isClient && missingRecapsOn && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigate("/recaps/missing");
-                        setToolsOpen(false);
-                      }}
-                      className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
-                      style={ghostBtn}
-                    >
-                      Missing
-                    </button>
-                  )}
-                  <div
-                    className="flex overflow-hidden rounded-xl"
-                    style={{ border: "1px solid var(--spark-border)" }}
-                  >
-                    {(["30d", "60d", "90d", "all"] as const).map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => applyDatePreset(p)}
-                        className="flex-1 px-2.5 py-2 text-xs font-semibold"
-                        style={{
-                          background:
-                            datePreset === p
-                              ? "rgba(var(--spark-ok-rgb),0.16)"
-                              : "transparent",
-                          color:
-                            datePreset === p
-                              ? "var(--spark-ok-ink)"
-                              : "rgba(var(--spark-ink-rgb),0.65)",
-                        }}
-                      >
-                        {p === "all" ? "All" : `${parseInt(p, 10)} days`}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      showAllPublished();
-                      setToolsOpen(false);
-                    }}
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
-                    style={ghostBtn}
-                  >
-                    All published
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setToolsOpen(false);
-                      setOpsOpen(true);
-                    }}
-                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
-                    style={ghostBtn}
-                  >
-                    Export / Import…
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
 
-          {/* Export / Import popover when opened from More */}
+          {/* Export / Import popover when opened from + More */}
           {opsOpen && (
             <div
               ref={opsPanelRef}
               className="absolute right-0 top-full mt-2 z-40 w-72 max-w-[calc(100vw-2rem)] flex flex-col gap-1 p-2.5 rounded-2xl"
               style={{
-                background: "var(--spark-bg)",
+                background: "var(--spark-surface, var(--spark-bg))",
                 border: "1px solid var(--spark-border)",
-                boxShadow: "0 14px 40px rgba(0,0,0,0.35)",
+                boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.35))",
               }}
             >
               <div className="flex items-center justify-between px-1 pb-1">
@@ -4492,7 +4726,7 @@ export default function SparkRecapsList() {
                 <button
                   type="button"
                   onClick={() => setOpsOpen(false)}
-                  className="text-xs px-2 py-1 rounded-lg"
+                  className="text-xs px-2 py-1 rounded-lg cursor-pointer"
                   style={ghostBtn}
                 >
                   Close
@@ -4506,7 +4740,7 @@ export default function SparkRecapsList() {
                   setOpsOpen(false);
                 }}
                 disabled={visibleRecaps.length === 0}
-                className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
+                className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer"
                 style={{
                   ...ghostBtn,
                   opacity: visibleRecaps.length === 0 ? 0.5 : 1,
@@ -4524,7 +4758,7 @@ export default function SparkRecapsList() {
                 disabled={
                   visibleRecaps.length === 0 || recapCopyState === "copying"
                 }
-                className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
+                className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer"
                 style={ghostBtn}
               >
                 {recapCopyState === "copied"
@@ -4539,7 +4773,7 @@ export default function SparkRecapsList() {
                   navigate("/imports");
                   setOpsOpen(false);
                 }}
-                className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
+                className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer"
                 style={ghostBtn}
               >
                 ↑ Import Provider CSV
@@ -4551,7 +4785,7 @@ export default function SparkRecapsList() {
                     navigate("/recaps/templates");
                     setOpsOpen(false);
                   }}
-                  className="px-3 py-2 rounded-xl text-sm font-semibold text-left"
+                  className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer"
                   style={ghostBtn}
                 >
                   + Build template
@@ -4560,167 +4794,6 @@ export default function SparkRecapsList() {
             </div>
           )}
         </div>
-
-        {/* Non-sticky secondary strip: type chips, triage pills, and matching
-            count scroll naturally out of the way as you browse recap cards. */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <RecapTypeChips
-              chips={typeChips}
-              active={activationFilter}
-              onChange={setActivationFilter}
-            />
-            <RecapTypeChips
-              compact
-              chips={typeChips}
-              active={activationFilter}
-              onChange={setActivationFilter}
-            />
-            {!isClient && flagsEnabled && (
-              <div
-                className="pill-group shrink-0"
-                role="group"
-                aria-label="Clean versus Needs Eyes triage"
-              >
-                {(
-                  [
-                    ["all", "All", triageCounts.clean + triageCounts.needsEyes],
-                    ["clean", "Clean", triageCounts.clean],
-                    ["needs_eyes", "Needs Eyes", triageCounts.needsEyes],
-                  ] as const
-                ).map(([key, label, count]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setTriageFilter(key)}
-                    className={`pill-btn whitespace-nowrap ${triageFilter === key ? "on" : ""}`}
-                    style={
-                      triageFilter === key && key === "needs_eyes"
-                        ? { color: "var(--spark-orange)" }
-                        : undefined
-                    }
-                  >
-                    {label}
-                    {count > 0 ? (
-                      <span className="mono ml-1 text-[10px] opacity-75">
-                        {count}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!isClient && flagsEnabled && triage.failed && triage.settled ? (
-              <button
-                type="button"
-                onClick={triage.retry}
-                className="rounded-xl px-3 py-1.5 text-xs font-bold shrink-0"
-                style={ghostBtn}
-                title="Clean / Needs Eyes labels didn't load. Recaps still need a manual review."
-              >
-                Scoring unavailable · Retry
-              </button>
-            ) : null}
-            {!isClient && flagsEnabled && !(triage.failed && triage.settled) && (
-              <button
-                type="button"
-                disabled={
-                  !triageReady ||
-                  triageCounts.clean === 0 ||
-                  isBulkApproving ||
-                  approvePhase !== "idle"
-                }
-                onClick={approveAllClean}
-                className="rounded-xl px-3 py-1.5 text-xs font-bold shrink-0 disabled:opacity-40"
-                style={ghostBtn}
-                title={
-                  !triageReady
-                    ? "Waiting for Clean / Needs Eyes labels…"
-                    : "Approve every Clean recap on this page — Needs Eyes stays for review"
-                }
-              >
-                {isBulkApproving && approvePhase !== "idle"
-                  ? "Approving…"
-                  : flagsEnabled && flagTargets.length > 0 && !triage.settled
-                    ? "Scoring Clean…"
-                    : `Approve all Clean · ${triageCounts.clean}`}
-              </button>
-            )}
-          </div>
-          <p
-            className="text-xs ml-auto whitespace-nowrap"
-            aria-label="Current recap filter context"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            <span
-              className="font-semibold tab-num"
-              style={{ color: "var(--spark-text)" }}
-            >
-              {meta.filteredTotal.toLocaleString()}
-            </span>
-            {" of "}
-            <span
-              className="font-semibold tab-num"
-              style={{ color: "var(--spark-text)" }}
-            >
-              <CountReel value={meta.total} />
-            </span>
-            {" · "}
-            <span>{windowLabel}</span>
-          </p>
-        </div>
-
-        {(savedViews.length > 0 || removableChips.length > 0) ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {savedViews.map((v) => (
-              <span
-                key={v.name}
-                className="inline-flex items-center rounded-lg overflow-hidden text-xs"
-                style={{
-                  border: "1px solid var(--spark-border)",
-                  background: "var(--spark-surface)",
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => applyView(v)}
-                  className="px-2.5 py-1 font-medium hover:opacity-85 cursor-pointer"
-                  style={{ color: "var(--spark-text)", background: "transparent", border: 0 }}
-                  title={`Apply saved view "${v.name}"`}
-                >
-                  {v.name}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remove saved view ${v.name}`}
-                  onClick={() => persistViews(savedViews.filter((sv) => sv.name !== v.name))}
-                  className="px-1.5 py-1 hover:opacity-85 cursor-pointer"
-                  style={{
-                    color: "var(--spark-text-meta)",
-                    background: "transparent",
-                    borderLeft: "1px solid var(--spark-hairline, var(--spark-border))",
-                  }}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-            {removableChips.length > 0 ? (
-              <button
-                type="button"
-                onClick={pinCurrentView}
-                className="px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
-                style={{
-                  border: "1px dashed var(--spark-border)",
-                  color: "var(--spark-text-secondary)",
-                  background: "transparent",
-                }}
-              >
-                + Save view
-              </button>
-            ) : null}
-          </div>
-        ) : null}
 
         <ActiveFilterStrip
           chips={removableChips}
@@ -4731,23 +4804,120 @@ export default function SparkRecapsList() {
           <div className="spark-transition-hairline" aria-hidden />
         ) : null}
 
-        <div className="spark-bento" aria-label="Recap totals in view">
-          {demoteEngWhenConvIsLime(
-            recapListKpis({
-              filteredTotal: meta.filteredTotal,
-              loaded: meta.loaded,
-              total: meta.total,
-              engagements: meta.totalConsumers,
-              sold: meta.totalProducts,
-              conversionEngagements: meta.conversionConsumers,
-              conversionSold: meta.conversionProducts,
-              conversionDryDemos: meta.conversionDryDemos,
-              notInTotals: meta.notInTotals,
-              recapType: activationFilter,
-            }),
-          ).map((k) => (
-            <SparkBentoTile key={k.label} {...k} />
-          ))}
+        {/* Inline .tab-num summary strip replacing multi-card bento stack */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-2 rounded-xl text-xs tab-num"
+          aria-label="Recap totals in view"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span aria-label="Current recap filter context">
+              <strong style={{ color: "var(--spark-text)" }}>
+                {meta.filteredTotal.toLocaleString()}
+              </strong>
+              {" of "}
+              <strong style={{ color: "var(--spark-text)" }}>
+                <CountReel value={meta.total} />
+              </strong>
+              {" recaps"}
+              {" · "}
+              <span style={{ color: "var(--spark-text-meta)" }}>{windowLabel}</span>
+            </span>
+            {demoteEngWhenConvIsLime(
+              recapListKpis({
+                filteredTotal: meta.filteredTotal,
+                loaded: meta.loaded,
+                total: meta.total,
+                engagements: meta.totalConsumers,
+                sold: meta.totalProducts,
+                conversionEngagements: meta.conversionConsumers,
+                conversionSold: meta.conversionProducts,
+                conversionDryDemos: meta.conversionDryDemos,
+                notInTotals: meta.notInTotals,
+                recapType: activationFilter,
+              }),
+            )
+              .filter((k) => k.label !== "Recaps")
+              .map((k) => (
+                <span key={k.label} className="inline-flex items-center gap-1">
+                  <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
+                    ·
+                  </span>
+                  <strong
+                    style={{
+                      color:
+                        k.tone === "lime"
+                          ? "var(--spark-ok-ink)"
+                          : k.tone === "orange"
+                            ? "var(--spark-orange)"
+                            : "var(--spark-text)",
+                    }}
+                  >
+                    {k.value}
+                  </strong>
+                  <span style={{ color: "var(--spark-text-meta)" }}>
+                    {k.label.toLowerCase()}
+                  </span>
+                </span>
+              ))}
+          </div>
+          {(savedViews.length > 0 || removableChips.length > 0) ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {savedViews.map((v) => (
+                <span
+                  key={v.name}
+                  className="inline-flex items-center rounded-lg overflow-hidden text-xs"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    background: "var(--spark-bg)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => applyView(v)}
+                    className="px-2 py-0.5 font-medium hover:opacity-85 cursor-pointer"
+                    style={{ color: "var(--spark-text)", background: "transparent", border: 0 }}
+                    title={`Apply saved view "${v.name}"`}
+                  >
+                    {v.name}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove saved view ${v.name}`}
+                    onClick={() =>
+                      persistViews(savedViews.filter((sv) => sv.name !== v.name))
+                    }
+                    className="px-1.5 py-0.5 hover:opacity-85 cursor-pointer"
+                    style={{
+                      color: "var(--spark-text-meta)",
+                      background: "transparent",
+                      borderLeft: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              {removableChips.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={pinCurrentView}
+                  className="px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
+                  style={{
+                    border: "1px dashed var(--spark-border)",
+                    color: "var(--spark-text-secondary)",
+                    background: "transparent",
+                  }}
+                >
+                  + Save view
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
 
@@ -4822,177 +4992,153 @@ export default function SparkRecapsList() {
           tracks the inner padding. Disabled while the mutation is in
           flight; clicking ✕ clears the selection without firing. */}
       {selectedIds.size > 0 && (
-        <div
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center justify-center gap-3 rounded-2xl px-4 py-3 max-w-[calc(100vw-2rem)]"
-          style={{
-            background: "rgba(var(--spark-bg-rgb),0.95)",
-            border: "1px solid var(--spark-border)",
-            boxShadow: "0 14px 40px rgba(0,0,0,0.55)",
-            backdropFilter: "blur(8px)",
-          }}
-        >
-          <span
-            className="mono text-[11px]"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-ok-ink)",
-            }}
+        <div className="spark-floating-bulk-bar fixed bottom-5 inset-x-4 z-30 flex justify-center pointer-events-none">
+          <div
+            role="region"
+            aria-label="Selected recaps actions"
+            className="spark-floating-bulk-pill pointer-events-auto flex flex-wrap items-center justify-center gap-2 max-w-[calc(100vw-2rem)]"
           >
-            {selectedIds.size} SELECTED
-          </span>
-          {selectedIds.size > CAMPAIGN_REPORT_MAX && (
-            <span
-              className="text-[11px]"
-              style={{ color: "var(--spark-orange)" }}
-            >
-              · Max {CAMPAIGN_REPORT_MAX} per export
+            <span className="spark-floating-bulk-count tab-num">
+              {selectedIds.size} selected
             </span>
-          )}
-          <button
-            type="button"
-            onClick={clearSelection}
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-            }}
-          >
-            ✕ CLEAR
-          </button>
-          <button
-            type="button"
-            onClick={toggleSelectAllVisible}
-            className="mono text-[10px]"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-text-secondary)",
-            }}
-            title="Select / unselect every recap currently on screen"
-          >
-            {allVisibleSelected ? "☒ UNSELECT ALL" : "☑ SELECT ALL"}
-          </button>
-          {!isClient && (
-            <ActionMorphButton
-              phase={approvePhase}
-              onClick={approveSelected}
-              disabled={isBulkApproving}
-              className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
-              style={limeBtn}
-              pendingLabel="Approving…"
-              successLabel="Approved"
-            >
-              Approve selected
-            </ActionMorphButton>
-          )}
-          {!isClient && (
+            {selectedIds.size > CAMPAIGN_REPORT_MAX && (
+              <span
+                className="text-[11px]"
+                style={{ color: "var(--spark-orange)" }}
+              >
+                · Max {CAMPAIGN_REPORT_MAX} per export
+              </span>
+            )}
             <button
               type="button"
-              onClick={() => void archiveSelected()}
-              disabled={isBulkArchiving || isBulkApproving}
-              className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
-              style={ghostBtn}
-              title="Archive stamps archived_at only — approval is unchanged and no client email is sent"
+              onClick={clearSelection}
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
             >
-              {isBulkArchiving ? "Archiving…" : "Archive selected"}
+              Clear
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setBulkShareOpen(true)}
-            disabled={isMarkingShared || selectedShareRecaps.length === 0}
-            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
-            style={ghostBtn}
-            title="Copy the public links or email them in one digest"
-          >
-            ↗ Share / Email
-          </button>
-          <button
-            type="button"
-            onClick={() => void downloadSelectedPhotos()}
-            disabled={
-              Boolean(bulkZipState) ||
-              selectedIds.size === 0 ||
-              selectedIds.size > CAMPAIGN_REPORT_MAX
-            }
-            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-40"
-            style={ghostBtn}
-            title={
-              selectedIds.size > CAMPAIGN_REPORT_MAX
-                ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per photo .zip`
-                : "Download all field photos from the selected recaps in one .zip"
-            }
-          >
-            {bulkZipState
-              ? bulkZipState.phase === "scanning"
-                ? `Scanning ${bulkZipState.done}/${bulkZipState.total}…`
-                : `Zipping ${bulkZipState.done}/${bulkZipState.total}…`
-              : "Photos .zip"}
-          </button>
-          {!isClient && (
-          <button
-            type="button"
-            onClick={() => setEmailReportOpen(true)}
-            disabled={
-              isGeneratingReport ||
-              selectedIds.size === 0 ||
-              selectedIds.size > CAMPAIGN_REPORT_MAX
-            }
-            className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text)",
-              border: "1px solid var(--spark-border)",
-            }}
-            title={
-              selectedIds.size > CAMPAIGN_REPORT_MAX
-                ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per report`
-                : "Email the combined PDF straight to a client"
-            }
-          >
-            Email
-          </button>
-          )}
-          {!isClient && (
-            <label
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs cursor-pointer select-none"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: includeInternalPdfNotes
-                  ? "var(--spark-text)"
-                  : "var(--spark-text-secondary)",
-                background: includeInternalPdfNotes
-                  ? "rgba(var(--spark-ink-rgb),0.05)"
-                  : "transparent",
-              }}
-              title="Off by default (Client-Safe): hides internal BA retro prompts and expense receipts in the exported PDF"
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
+              title="Select / unselect every recap currently on screen"
             >
-              <input
-                type="checkbox"
-                checked={includeInternalPdfNotes}
-                onChange={(e) => setIncludeInternalPdfNotes(e.target.checked)}
-                className="accent-[var(--spark-lime)]"
-              />
-              <span>Internal notes</span>
-            </label>
-          )}
-          <button
-            type="button"
-            onClick={generateReport}
-            disabled={
-              isGeneratingReport ||
-              selectedIds.size === 0 ||
-              selectedIds.size > CAMPAIGN_REPORT_MAX
-            }
-            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-40"
-            style={limeBtn}
-            title={
-              selectedIds.size > CAMPAIGN_REPORT_MAX
-                ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per PDF export`
-                : "Download one combined PDF for the selected recaps"
-            }
-          >
-            {formatBulkDownloadPdfLabel(selectedIds.size, isGeneratingReport)}
-          </button>
+              {allVisibleSelected ? "Unselect all" : "Select all"}
+            </button>
+            {!isClient && (
+              <ActionMorphButton
+                phase={approvePhase}
+                onClick={approveSelected}
+                disabled={isBulkApproving}
+                className="px-3.5 py-1.5 rounded-full text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                style={limeBtn}
+                pendingLabel="Approving…"
+                successLabel="Approved"
+              >
+                Approve selected
+              </ActionMorphButton>
+            )}
+            {!isClient && (
+              <button
+                type="button"
+                onClick={() => void archiveSelected()}
+                disabled={isBulkArchiving || isBulkApproving}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs disabled:opacity-40 cursor-pointer"
+                title="Archive stamps archived_at only — approval is unchanged and no client email is sent"
+              >
+                {isBulkArchiving ? "Archiving…" : "Archive selected"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setBulkShareOpen(true)}
+              disabled={isMarkingShared || selectedShareRecaps.length === 0}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs disabled:opacity-40 cursor-pointer"
+              title="Copy the public links or email them in one digest"
+            >
+              ↗ Share / Email
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadSelectedPhotos()}
+              disabled={
+                Boolean(bulkZipState) ||
+                selectedIds.size === 0 ||
+                selectedIds.size > CAMPAIGN_REPORT_MAX
+              }
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer disabled:opacity-40"
+              title={
+                selectedIds.size > CAMPAIGN_REPORT_MAX
+                  ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per photo .zip`
+                  : "Download all field photos from the selected recaps in one .zip"
+              }
+            >
+              {bulkZipState
+                ? bulkZipState.phase === "scanning"
+                  ? `Scanning ${bulkZipState.done}/${bulkZipState.total}…`
+                  : `Zipping ${bulkZipState.done}/${bulkZipState.total}…`
+                : "Photos .zip"}
+            </button>
+            {!isClient && (
+              <button
+                type="button"
+                onClick={() => setEmailReportOpen(true)}
+                disabled={
+                  isGeneratingReport ||
+                  selectedIds.size === 0 ||
+                  selectedIds.size > CAMPAIGN_REPORT_MAX
+                }
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs disabled:opacity-40 cursor-pointer"
+                title={
+                  selectedIds.size > CAMPAIGN_REPORT_MAX
+                    ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per report`
+                    : "Email the combined PDF straight to a client"
+                }
+              >
+                Email
+              </button>
+            )}
+            {!isClient && (
+              <label
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer select-none"
+                style={{
+                  border: "1px solid var(--spark-border)",
+                  color: includeInternalPdfNotes
+                    ? "var(--spark-text)"
+                    : "var(--spark-text-secondary)",
+                  background: includeInternalPdfNotes
+                    ? "rgba(var(--spark-ink-rgb),0.05)"
+                    : "transparent",
+                }}
+                title="Off by default (Client-Safe): hides internal BA retro prompts and expense receipts in the exported PDF"
+              >
+                <input
+                  type="checkbox"
+                  checked={includeInternalPdfNotes}
+                  onChange={(e) => setIncludeInternalPdfNotes(e.target.checked)}
+                  className="accent-[var(--spark-lime)]"
+                />
+                <span>Internal notes</span>
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={generateReport}
+              disabled={
+                isGeneratingReport ||
+                selectedIds.size === 0 ||
+                selectedIds.size > CAMPAIGN_REPORT_MAX
+              }
+              className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-40"
+              style={limeBtn}
+              title={
+                selectedIds.size > CAMPAIGN_REPORT_MAX
+                  ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per PDF export`
+                  : "Download one combined PDF for the selected recaps"
+              }
+            >
+              {formatBulkDownloadPdfLabel(selectedIds.size, isGeneratingReport)}
+            </button>
+          </div>
         </div>
       )}
 

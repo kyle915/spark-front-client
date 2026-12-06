@@ -46,13 +46,26 @@ export default function ProductSelector({
 }: Props) {
   const [page, setPage] = useState(1);
   const [pendingNext, setPendingNext] = useState(false);
+  const [productQuery, setProductQuery] = useState("");
 
-  const loadedPages = Math.max(1, Math.ceil(products.length / ITEMS_PER_PAGE));
+  const trimmedQuery = productQuery.trim().toLowerCase();
+  const filteredProducts = trimmedQuery
+    ? products.filter((p) => p.name.toLowerCase().includes(trimmedQuery))
+    : products;
+
+  const loadedPages = Math.max(
+    1,
+    Math.ceil(filteredProducts.length / ITEMS_PER_PAGE),
+  );
   const totalPages = Math.max(
     1,
-    Math.ceil((totalProductsCount || products.length) / ITEMS_PER_PAGE),
+    Math.ceil(
+      (trimmedQuery
+        ? filteredProducts.length
+        : totalProductsCount || filteredProducts.length) / ITEMS_PER_PAGE,
+    ),
   );
-  const pageItems = products.slice(
+  const pageItems = filteredProducts.slice(
     (page - 1) * ITEMS_PER_PAGE,
     page * ITEMS_PER_PAGE
   );
@@ -129,6 +142,22 @@ export default function ProductSelector({
               </select>
             </div>
 
+            {products.length > 8 ? (
+              <div className="form-control">
+                <input
+                  type="search"
+                  value={productQuery}
+                  onChange={(e) => {
+                    setProductQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Filter SKUs by name…"
+                  aria-label="Filter products"
+                  className="input input-bordered w-full"
+                />
+              </div>
+            ) : null}
+
             {loadingProducts ? (
               <div className="flex justify-center mt-2">
                 <span className="loading loading-spinner loading-xs" />
@@ -171,7 +200,9 @@ export default function ProductSelector({
                         )}
 
                         <div className="text-center space-y-1">
-                          <p className="font-semibold">{p.name}</p>
+                          <p className="font-semibold text-sm leading-snug line-clamp-2">
+                            {p.name}
+                          </p>
                           <p className="text-xs opacity-70">{p.desc}</p>
                         </div>
 

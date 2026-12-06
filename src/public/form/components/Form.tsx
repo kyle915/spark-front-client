@@ -184,8 +184,10 @@ export default function SparkForm(props: SparkFormProps) {
     },
   ];
 
+  const mobileSkuCount = Array.isArray(values.skus) ? values.skus.length : 0;
+
   return (
-    <div className="flex flex-col md:flex-row gap-8 w-full max-w-6xl">
+    <div className="flex flex-col md:flex-row gap-8 w-full max-w-6xl pb-20 md:pb-0">
       <div className="flex-1">
         <FormWizard
           steps={steps}
@@ -201,6 +203,30 @@ export default function SparkForm(props: SparkFormProps) {
         productsFull={products}
         timeZones={timeZones}
       />
+
+      {/* Sticky mobile (< md) booking summary bar when SideSummary is below/hidden */}
+      <div
+        role="region"
+        aria-label="Mobile booking summary"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 px-4 py-3 flex items-center justify-between gap-3 bg-base-100/95 backdrop-blur-md border-t border-base-300/60"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
+      >
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold truncate">
+            {values.name || values.retailer || "Activation request"}
+          </p>
+          <p className="text-[11px] opacity-75 truncate tab-num">
+            {values.date ? String(values.date).slice(0, 10) : "Pick date"}
+            {values.start_time && values.end_time
+              ? ` · ${values.start_time}–${values.end_time}`
+              : ""}
+            {` · ${mobileSkuCount} ${mobileSkuCount === 1 ? "SKU" : "SKUs"}`}
+          </p>
+        </div>
+        <span className="badge badge-sm badge-outline tab-num shrink-0">
+          {Math.round(calculateProgress(values))}% ready
+        </span>
+      </div>
     </div>
   );
 }

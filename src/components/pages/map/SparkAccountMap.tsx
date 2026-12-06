@@ -207,14 +207,15 @@ function StoreRow({
       onMouseLeave={() => onHoverChange(null)}
       style={{
         borderBottom: "1px solid var(--spark-border)",
-        background:
-          selected || checkedForWave
+        background: selected
+          ? "var(--spark-surface-2, rgba(var(--spark-ink-rgb), 0.05))"
+          : checkedForWave
             ? "rgba(var(--spark-ink-rgb), 0.04)"
             : hovered
               ? "rgba(var(--spark-ink-rgb), 0.025)"
               : undefined,
         boxShadow: selected
-          ? "inset 3px 0 0 var(--spark-text)"
+          ? "inset 0 0 0 1.5px var(--spark-text)"
           : checkedForWave
             ? "inset 3px 0 0 var(--spark-ok-ink)"
             : hovered
@@ -250,25 +251,38 @@ function StoreRow({
           ) : (
             <div className="pl-2 pr-4 pt-3 pb-1.5">{body}</div>
           )}
-          <p
-            className="flex flex-wrap gap-x-3 pr-4 pb-3 pl-[38px] text-xs"
+          <div
+            className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pr-4 pb-3 pl-[38px] text-xs"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {onMap ? null : <span>{noPositionWords(store.positionStatus)}</span>}
-            <button
-              type="button"
-              onClick={() => onOpenProfile(store)}
-              className="underline"
-              style={{
-                color: "var(--spark-text-secondary)",
-                background: "none",
-                border: 0,
-                padding: 0,
-                cursor: "pointer",
-              }}
-            >
-              Store profile
-            </button>
+            {selected ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenProfile(store);
+                }}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs cursor-pointer"
+              >
+                Store details
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenProfile(store)}
+                className="underline"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  background: "none",
+                  border: 0,
+                  padding: 0,
+                  cursor: "pointer",
+                }}
+              >
+                Store profile
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onSchedule(store)}
@@ -283,7 +297,7 @@ function StoreRow({
             >
               Schedule a visit
             </button>
-          </p>
+          </div>
         </div>
       </div>
     </li>
@@ -1164,15 +1178,18 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         title="Account map"
         support="One pin per store. Coverage counts filed recaps only: sampled is one visit, repeat is two or more."
         action={
-          <SparkPrimaryButton
-            onClick={() => setBuyerPackOpen(true)}
-            disabled={!tenantId}
-            title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
-          >
-            {selectedRetailerLabel
-              ? `Generate buyer readout · ${selectedRetailerLabel}`
-              : "Generate buyer readout"}
-          </SparkPrimaryButton>
+          <div className="flex flex-wrap items-center gap-2">
+            {stores.length > 0 ? <AccountUploader list={list} quiet /> : null}
+            <SparkPrimaryButton
+              onClick={() => setBuyerPackOpen(true)}
+              disabled={!tenantId}
+              title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
+            >
+              {selectedRetailerLabel
+                ? `Generate buyer readout · ${selectedRetailerLabel}`
+                : "Generate buyer readout"}
+            </SparkPrimaryButton>
+          </div>
         }
       />
 
@@ -1624,6 +1641,59 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           }`}
         >
           <div className="relative flex-1 min-h-0">
+            {prospectAnchor ? (
+              <div
+                className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-2 py-1 rounded-full max-w-[calc(100%-1.5rem)]"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: showProspects
+                    ? "1.5px solid var(--spark-lime)"
+                    : "1px solid var(--spark-border)",
+                  boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0,0,0,0.16))",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowProspects((v) => !v)}
+                  aria-pressed={showProspects}
+                  title={`Find nearby unpitched stores within 8 miles of ${prospectAnchor.label}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                  style={{
+                    background: showProspects ? "var(--spark-lime)" : "transparent",
+                    color: showProspects
+                      ? "var(--spark-on-accent)"
+                      : "var(--spark-text)",
+                    border: "none",
+                  }}
+                >
+                  <Compass size={13} strokeWidth={1.9} aria-hidden="true" />
+                  {prospectsBusy
+                    ? "Scanning nearby…"
+                    : showProspects
+                      ? `Unpitched nearby · ${prospects.length}`
+                      : "Discover unpitched doors"}
+                </button>
+                {showProspects ? (
+                  <select
+                    value={prospectCategory}
+                    onChange={(e) => setProspectCategory(e.target.value)}
+                    aria-label="Unpitched store category"
+                    className="text-xs py-1 px-2 rounded-full outline-none cursor-pointer"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    <option value="all">All retail</option>
+                    <option value="liquor">Liquor stores</option>
+                    <option value="grocery">Grocery &amp; supermarket</option>
+                    <option value="convenience">C-stores</option>
+                    <option value="bar">Bars &amp; on-premise</option>
+                  </select>
+                ) : null}
+              </div>
+            ) : null}
             {mapsReady ? (
               <AccountMapView
                 apiKey={apiKey}
@@ -1654,59 +1724,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             style={{ borderTop: "1px solid var(--spark-border)" }}
           >
             <CoverageLegend showingProspects={showProspects} />
-            <div className="flex flex-wrap items-center gap-2">
-              {prospectAnchor ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowProspects((v) => !v)}
-                    aria-pressed={showProspects}
-                    title={`Find nearby unpitched stores within 8 miles of ${prospectAnchor.label}`}
-                    className="chip chip-sm chip-muted inline-flex items-center gap-1.5 cursor-pointer"
-                    style={
-                      showProspects
-                        ? {
-                            color: "var(--spark-text)",
-                            outline: "1.5px solid #6366f1",
-                          }
-                        : undefined
-                    }
-                  >
-                    <Compass size={12} />
-                    {prospectsBusy
-                      ? "Scanning nearby…"
-                      : showProspects
-                        ? `Unpitched nearby · ${prospects.length}`
-                        : "Discover unpitched doors"}
-                  </button>
-                  {showProspects ? (
-                    <select
-                      value={prospectCategory}
-                      onChange={(e) => setProspectCategory(e.target.value)}
-                      aria-label="Unpitched store category"
-                      className="text-xs py-1 px-2 rounded-lg"
-                      style={{
-                        background: "var(--spark-surface-2)",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
-                    >
-                      <option value="all">All retail</option>
-                      <option value="liquor">Liquor stores</option>
-                      <option value="grocery">Grocery &amp; supermarket</option>
-                      <option value="convenience">C-stores</option>
-                      <option value="bar">Bars &amp; on-premise</option>
-                    </select>
-                  ) : null}
-                </>
-              ) : null}
-              {offMap > 0 ? (
-                <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                  {storesWord(offMap)} in the list {offMap === 1 ? "has" : "have"} no
-                  map position.
-                </p>
-              ) : null}
-            </div>
+            {offMap > 0 ? (
+              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                {storesWord(offMap)} in the list {offMap === 1 ? "has" : "have"} no
+                map position.
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -1754,12 +1777,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   {shown.sampled.toLocaleString("en-US")} sampled ·{" "}
                   {shown.repeat.toLocaleString("en-US")} repeat
                 </p>
-              </div>
-            ) : null}
-
-            {filtered.length > 0 ? (
-              <div>
-                <AccountUploader list={list} quiet />
               </div>
             ) : null}
           </div>
@@ -1836,81 +1853,64 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
 
       {/* Floating Wave Builder Island */}
       {selectedWaveList.length > 0 ? (
-        <div
-          role="region"
-          aria-label="Selected stores wave builder"
-          className="fixed bottom-4 left-4 right-4 md:left-72 md:right-6 z-30 mx-auto max-w-3xl rounded-2xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-xs spark-fade-in"
-          style={{
-            background: "rgba(var(--spark-bg-rgb), 0.94)",
-            border: "1px solid var(--spark-border)",
-            boxShadow: "0 16px 40px rgba(0, 0, 0, 0.42)",
-            backdropFilter: "saturate(180%) blur(14px)",
-            WebkitBackdropFilter: "saturate(180%) blur(14px)",
-          }}
-        >
-          <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold tab-num"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-              }}
-            >
-              <MapPin size={12.5} strokeWidth={2} />
-              {waveIsland.summaryLabel}
-            </span>
-            {waveIsland.topMarkets.map((mkt) => (
-              <span key={mkt} className="chip chip-sm chip-muted">
-                {mkt}
+        <div className="spark-floating-bulk-bar fixed bottom-5 left-4 right-4 md:left-72 md:right-6 z-30 flex justify-center pointer-events-none">
+          <div
+            role="region"
+            aria-label="Selected stores wave builder"
+            className="spark-floating-bulk-pill pointer-events-auto flex flex-wrap items-center justify-between gap-2.5 max-w-3xl text-xs spark-fade-in"
+          >
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="spark-floating-bulk-count inline-flex items-center gap-1.5 tab-num">
+                <MapPin size={12.5} strokeWidth={2} aria-hidden="true" />
+                {waveIsland.summaryLabel}
               </span>
-            ))}
-            {waveIsland.overflowMarkets > 0 ? (
-              <span className="chip chip-sm chip-muted tab-num">
-                +{waveIsland.overflowMarkets} more
-              </span>
-            ) : null}
-          </div>
+              {waveIsland.topMarkets.map((mkt) => (
+                <span key={mkt} className="chip chip-sm chip-muted">
+                  {mkt}
+                </span>
+              ))}
+              {waveIsland.overflowMarkets > 0 ? (
+                <span className="chip chip-sm chip-muted tab-num">
+                  +{waveIsland.overflowMarkets} more
+                </span>
+              ) : null}
+            </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveRoute(null);
-                setSelectedWaveMap(new Map());
-              }}
-              className="underline px-1 cursor-pointer"
-              style={{
-                color: "var(--spark-text-secondary)",
-                background: "none",
-                border: 0,
-              }}
-            >
-              Clear ({selectedWaveList.length.toLocaleString("en-US")})
-            </button>
-            {plottableWaveStores.length >= 2 ? (
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
-                disabled={routingBusy}
-                onClick={() => void handlePlanBlitzRoute()}
-                className="spark-btn-ghost px-3 py-2 rounded-xl font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                onClick={() => {
+                  setActiveRoute(null);
+                  setSelectedWaveMap(new Map());
+                }}
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
               >
-                <RouteIcon size={13} />
-                {routingBusy ? "Optimizing…" : "Plan blitz route"}
+                Clear ({selectedWaveList.length.toLocaleString("en-US")})
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setWaveSheetOpen(true)}
-              className="px-4 py-2 rounded-xl font-semibold cursor-pointer transition hover:opacity-90"
-              style={{
-                background: "var(--spark-lime)",
-                color: "var(--spark-on-accent)",
-                border: "1px solid var(--spark-lime)",
-              }}
-            >
-              Launch Wave Schedule →
-            </button>
+              {plottableWaveStores.length >= 2 ? (
+                <button
+                  type="button"
+                  disabled={routingBusy}
+                  onClick={() => void handlePlanBlitzRoute()}
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RouteIcon size={13} aria-hidden="true" />
+                  {routingBusy ? "Optimizing…" : "Plan blitz route"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setWaveSheetOpen(true)}
+                className="px-4 py-1.5 rounded-full font-semibold cursor-pointer transition hover:opacity-90"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                  border: "1px solid var(--spark-lime)",
+                }}
+              >
+                Launch Wave Schedule →
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

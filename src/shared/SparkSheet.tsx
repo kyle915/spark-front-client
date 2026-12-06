@@ -15,6 +15,7 @@ export function SparkSheet({
   size = "md",
   dismissDisabled = false,
   headerActions,
+  footer,
   children,
 }: {
   open: boolean;
@@ -25,6 +26,7 @@ export function SparkSheet({
   size?: "md" | "lg";
   dismissDisabled?: boolean;
   headerActions?: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   useEscapeClose(open, () => onOpenChange(false), {
@@ -109,6 +111,18 @@ export function SparkSheet({
           >
             {children}
           </div>
+          {footer ? (
+            <div
+              className="spark-sheet-footer shrink-0 px-5 py-3"
+              style={{
+                background: "var(--spark-surface)",
+                borderTop: "1px solid var(--spark-border)",
+                paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
+              }}
+            >
+              {footer}
+            </div>
+          ) : null}
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

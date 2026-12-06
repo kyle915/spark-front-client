@@ -1,5 +1,5 @@
-import { Suspense, useRef, useState } from "react";
-import { Bookmark, X } from "lucide-react";
+import { Suspense, useMemo, useRef, useState } from "react";
+import { Bookmark, Search, X } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { MyPreferencesQuery } from "@/api/queries/MyPreferencesQuery";
@@ -56,7 +56,14 @@ const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
   );
   const [open, setOpen] = useState(false);
   const [draftName, setDraftName] = useState("");
+  const [filterQuery, setFilterQuery] = useState("");
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const filteredViews = useMemo(() => {
+    const q = filterQuery.trim().toLowerCase();
+    if (!q) return views;
+    return views.filter((w) => w.name.toLowerCase().includes(q));
+  }, [views, filterQuery]);
 
   const [commit] = useMutation<SetMyPreferencesMutationType>(
     SetMyPreferencesMutation,
@@ -130,6 +137,32 @@ const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
             ) : null}
           </div>
 
+          {views.length > 3 ? (
+            <div className="relative mb-2">
+              <Search
+                size={12}
+                strokeWidth={1.85}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+                style={{ color: "var(--spark-text-meta)" }}
+              />
+              <input
+                type="search"
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                placeholder="Search saved views…"
+                aria-label="Search saved views"
+                className="w-full rounded-lg text-xs outline-none"
+                style={{
+                  padding: "5px 9px 5px 26px",
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+            </div>
+          ) : null}
+
           {views.length === 0 ? (
             <p
               className="text-xs px-1.5 py-2 leading-relaxed"
@@ -137,9 +170,16 @@ const Inner: React.FC<Props> = ({ snapshot, onApply }) => {
             >
               No saved views yet — set your filters, then name and save them below.
             </p>
+          ) : filteredViews.length === 0 ? (
+            <p
+              className="text-xs px-1.5 py-2 leading-relaxed"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              No saved views match “{filterQuery.trim()}”.
+            </p>
           ) : (
             <div className="space-y-0.5 max-h-56 overflow-y-auto">
-              {views.map((w) => (
+              {filteredViews.map((w) => (
                 <div
                   key={w.name}
                   className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg spark-row-hover"

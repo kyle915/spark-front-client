@@ -178,6 +178,7 @@ function ExpressFormBody() {
   const [casesToBeShipped, setCasesToBeShipped] = useState("");
   // Names for selected product IDs survive product-type filters / pagination.
   const [productNameById, setProductNameById] = useState<Record<string, string>>({});
+  const [productQuery, setProductQuery] = useState("");
   // Torch-only extras gated by the existing Request Type picker.
   const [accountSpendAmount, setAccountSpendAmount] = useState("");
   const [eventAssetsNeeded, setEventAssetsNeeded] = useState("");
@@ -1049,15 +1050,15 @@ function ExpressFormBody() {
           <button
             type="button"
             onClick={() => setExtraDates([...extraDates, ""])}
-            className="mono text-[11px] font-semibold px-3 py-2 rounded-lg"
+            className="text-xs font-medium px-3.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition"
             style={{
-              letterSpacing: "0.14em",
+              minHeight: 36,
               background: "var(--spark-surface-2, #f1f1ec)",
               color: "var(--spark-text, #14160f)",
-              border: "1px dashed var(--spark-border, #c8cac0)",
+              border: "1px solid var(--spark-border, #c8cac0)",
             }}
           >
-            + ANOTHER VISIT AT THIS VENUE
+            + Another visit at this venue
           </button>
           )}
 
@@ -1264,15 +1265,33 @@ function ExpressFormBody() {
               ))}
             </div>
           )}
+          {products.length > 8 && (
+            <input
+              type="search"
+              value={productQuery}
+              onChange={(e) => setProductQuery(e.target.value)}
+              placeholder="Filter SKUs by name…"
+              aria-label="Filter products"
+              className={`${inputCls} mb-2`}
+            />
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {products.map((p) => {
+            {(productQuery.trim()
+              ? products.filter((p) =>
+                  (p.name ?? "")
+                    .toLowerCase()
+                    .includes(productQuery.trim().toLowerCase()),
+                )
+              : products
+            ).map((p) => {
               const selected = productIds.includes(p.id);
               return (
                 <button
                   type="button"
                   key={p.id}
+                  aria-pressed={selected}
                   onClick={() => toggleProduct(p.id)}
-                  className="rounded-xl overflow-hidden text-left transition"
+                  className="rounded-xl overflow-hidden text-left transition cursor-pointer"
                   style={{
                     background: "#ffffff",
                     border: selected ? "2px solid var(--spark-lime, #14160f)" : "1px solid var(--spark-border, #dcddd5)",
@@ -1305,7 +1324,7 @@ function ExpressFormBody() {
                     )}
                   </div>
                   <div className="p-2.5">
-                    <p className="text-xs font-semibold leading-tight" style={{ color: "var(--spark-text, #14160f)" }}>{p.name}</p>
+                    <p className="text-xs font-semibold leading-tight line-clamp-2" style={{ color: "var(--spark-text, #14160f)" }}>{p.name}</p>
                     <p className="mono text-[9px] mt-1" style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta, rgba(20, 22, 15, 0.58))" }}>
                       {p.productType?.name?.toUpperCase()}
                     </p>
@@ -1522,33 +1541,56 @@ function ExpressFormBody() {
             {error}
           </div>
         )}
-        {/* Sticky submit */}
+        {/* Sticky submit & mobile (< lg) live booking summary */}
         <div
-          className="sticky bottom-0 -mx-1 sm:mx-0 px-3 pt-3 flex items-center justify-between gap-3 flex-wrap"
+          role="region"
+          aria-label="Booking summary and submit"
+          className="sticky bottom-0 -mx-1 sm:mx-0 px-3 pt-3 flex items-center justify-between gap-3"
           style={{
-            background: "rgba(246, 246, 242, 0.92)",
+            background: "rgba(246, 246, 242, 0.94)",
             backdropFilter: "blur(12px)",
             WebkitBackdropFilter: "blur(12px)",
             borderTop: "1px solid var(--spark-border, #dcddd5)",
             paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
           }}
         >
-          <div
-            className="mono text-[10px] font-medium"
-            style={{
-              letterSpacing: "0.16em",
-              color: "var(--spark-text-meta, rgba(20, 22, 15, 0.66))",
-            }}
-          >
-            {listedVisits > 1 ? `${listedVisits} VISITS · ` : ""}
-            {`${productIds.length} PRODUCTS`}
-            {showBaCount ? ` · ${baCount} BAs` : ""}
-            {submitBlocker ? ` · Needs ${submitBlocker}` : ""}
+          <div className="min-w-0 flex-1">
+            <p
+              className="lg:hidden text-xs font-semibold truncate"
+              style={{ color: "var(--spark-text, #14160f)" }}
+            >
+              {venue.trim() || "Select a venue"}
+              {" · "}
+              <span
+                className="font-normal tab-num"
+                style={{ color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.72))" }}
+              >
+                {multiDateEvent
+                  ? listedVisits > 0
+                    ? `${listedVisits} ${listedVisits === 1 ? "date" : "dates"}`
+                    : "Pick dates"
+                  : date
+                    ? `${date}${startTime && endTime ? ` ${startTime}–${endTime}` : ""}${allDates.length > 1 ? ` +${allDates.length - 1}` : ""}`
+                    : "Pick date"}
+              </span>
+            </p>
+            <div
+              className="mono text-[10px] font-medium truncate tab-num"
+              style={{
+                letterSpacing: "0.14em",
+                color: "var(--spark-text-meta, rgba(20, 22, 15, 0.66))",
+              }}
+            >
+              {listedVisits > 1 ? `${listedVisits} VISITS · ` : ""}
+              {`${productIds.length} ${productIds.length === 1 ? "SKU" : "SKUs"}`}
+              {showBaCount ? ` · ${baCount} BAs` : ""}
+              {submitBlocker ? ` · Needs ${submitBlocker}` : ""}
+            </div>
           </div>
           <button
             type="submit"
             disabled={!canSubmit}
-            className="px-5 py-2.5 rounded-lg text-sm font-semibold transition"
+            className="px-4 sm:px-5 py-2.5 rounded-lg text-sm font-semibold transition shrink-0 whitespace-nowrap"
             style={{
               background: "var(--spark-lime, #14160f)",
               color: "var(--spark-on-accent, #ffffff)",
