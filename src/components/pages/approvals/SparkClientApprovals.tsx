@@ -98,6 +98,10 @@ import { DeclineRequestMutation } from "@/api/mutations/DeclineRequestMutation";
 import type { DeclineRequestMutation as DeclineRequestMutationType } from "@api/mutations/__generated__/DeclineRequestMutation.graphql";
 import { recapFileUrl } from "@/utils/recapFileUrl";
 import { thumbUrl } from "@/utils/thumb";
+import {
+  ApprovalStoreTriagePane,
+  type TriagePaneItem,
+} from "./ApprovalStoreTriagePane";
 
 type PendingRequestNode = NonNullable<
   NonNullable<RequestsQueryType["response"]["requests"]["edges"][number]>["node"]
@@ -145,6 +149,7 @@ type PendingRecap = {
   venue: string | null;
   /** "Venue · City, ST" — best-effort, "—" when unknown. */
   where: string;
+  address?: string | null;
   /** "Event Activation" / template name / null. */
   typeLabel: string | null;
   /** Sort key — event date (ms), falling back to createdAt, then 0. */
@@ -177,9 +182,18 @@ const ApprovalRow: React.FC<{
   onApproved: (key: string) => void;
   selected: boolean;
   focused?: boolean;
+  onSelect?: () => void;
   onToggleSelected: (key: string) => void;
   onQuickPeek: () => void;
-}> = ({ row, onApproved, selected, focused = false, onToggleSelected, onQuickPeek }) => {
+}> = ({
+  row,
+  onApproved,
+  selected,
+  focused = false,
+  onSelect,
+  onToggleSelected,
+  onQuickPeek,
+}) => {
   const reviewTo =
     row.kind === "custom"
       ? `/recap/view-custom/${row.uuid}`
@@ -231,9 +245,12 @@ const ApprovalRow: React.FC<{
 
   return (
     <li
-      className="spark-card p-4 flex items-center justify-between gap-4 flex-wrap transition"
+      onClick={() => onSelect?.()}
+      className="spark-card p-4 flex items-center justify-between gap-4 flex-wrap transition cursor-pointer"
       style={{
-        background: "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
+        background: focused
+          ? "rgba(var(--spark-ink-rgb),0.035)"
+          : "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
         borderRadius: 14,
         ...(focused
           ? {
@@ -245,6 +262,7 @@ const ApprovalRow: React.FC<{
       <input
         type="checkbox"
         checked={selected}
+        onClick={(e) => e.stopPropagation()}
         onChange={() => onToggleSelected(`${row.kind}:${row.id}`)}
         aria-label={`Select ${row.name} for sign-off`}
         className="w-4 h-4 shrink-0"
@@ -253,7 +271,10 @@ const ApprovalRow: React.FC<{
       {row.heroImage ? (
         <button
           type="button"
-          onClick={onQuickPeek}
+          onClick={(e) => {
+            e.stopPropagation();
+            onQuickPeek();
+          }}
           className="shrink-0 rounded-lg overflow-hidden cursor-pointer"
           aria-label={`Quick peek ${row.name}`}
           title="Quick peek (j / k to step)"
@@ -359,7 +380,10 @@ const ApprovalRow: React.FC<{
         )}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+      <div
+        className="flex items-center gap-2 shrink-0 flex-wrap"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
           onClick={onQuickPeek}
@@ -663,6 +687,7 @@ const ClientApprovalsMerged: React.FC<{
               n.eventRetailer ? null : (n.eventAddress ?? null),
               n.eventState || null,
             ),
+            address: n.eventAddress ?? null,
             typeLabel: n.customRecapTemplate?.name ?? null,
             sortMs: toMs(n.eventDate) || toMs(n.createdAt),
             heroImage: n.heroImageUrl ? thumbUrl(n.heroImageUrl, 400) : null,
@@ -872,8 +897,32 @@ const ClientApprovalsMerged: React.FC<{
     );
   }
 
+  const safeFocusedIdx =
+    filteredRows.length > 0
+      ? Math.min(focusedIdx, filteredRows.length - 1)
+      : 0;
+  const focusedRecap = filteredRows[safeFocusedIdx] ?? null;
+  const focusedRecapTriage: TriagePaneItem | null = focusedRecap
+    ? {
+        kind: "recap",
+        recapKind: focusedRecap.kind,
+        id: focusedRecap.id,
+        uuid: focusedRecap.uuid,
+        title: focusedRecap.name,
+        venue: focusedRecap.venue,
+        where: focusedRecap.where,
+        address: focusedRecap.address ?? null,
+        dateLabel: focusedRecap.date ? fmtDate(focusedRecap.date) : null,
+        typeLabel: focusedRecap.typeLabel,
+        heroImage: focusedRecap.heroImage,
+        fileCount: focusedRecap.fileCount,
+        numbers: focusedRecap.numbers,
+      }
+    : null;
+
   return (
-    <>
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
+      <div className="min-w-0">
       {visibleRows.length > 1 && (
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           <div className="pill-group">
@@ -1024,7 +1073,8 @@ const ClientApprovalsMerged: React.FC<{
               row={r}
               onApproved={onApproved}
               selected={selected.has(`${r.kind}:${r.id}`)}
-              focused={idx === focusedIdx}
+              focused={idx === safeFocusedIdx}
+              onSelect={() => setFocusedIdx(idx)}
               onToggleSelected={toggleSelected}
               onQuickPeek={() => {
                 setFocusedIdx(idx);
@@ -1034,6 +1084,22 @@ const ClientApprovalsMerged: React.FC<{
           ))}
         </ul>
       )}
+      </div>
+
+      <ApprovalStoreTriagePane
+        item={focusedRecapTriage}
+        index={safeFocusedIdx}
+        total={filteredRows.length}
+        onStep={(delta) =>
+          setFocusedIdx((cur) =>
+            stepQuickPeekIndex(cur, filteredRows.length, delta),
+          )
+        }
+        onQuickPeek={
+          focusedRecap ? () => setPeekIndex(safeFocusedIdx) : undefined
+        }
+      />
+
       {(() => {
         const clampedIdx =
           peekIndex != null && filteredRows.length > 0
@@ -1152,7 +1218,7 @@ const ClientApprovalsMerged: React.FC<{
           />
         );
       })()}
-    </>
+    </div>
   );
 };
 
@@ -1179,11 +1245,27 @@ type PendingRequest = {
   reqLabel: string; // "REQ-1481"
   venue: string;
   where: string; // "Market, ST"
+  address: string | null;
+  coordinates: readonly (number | string | null | undefined)[] | null;
   date: string; // formatted event date, or ""
+  timeLabel: string | null;
   requester: string;
   typeLabel: string;
+  products: string[];
   createdMs: number; // submission time — the sort key
   pendingHours: number | null;
+};
+
+const fmtShiftTime = (raw: string | null | undefined): string => {
+  if (!raw) return "";
+  const m = String(raw).match(/(?:T|\s|^)(\d{1,2}):(\d{2})/);
+  if (!m) return "";
+  const hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  if (Number.isNaN(hh)) return "";
+  const ampm = hh >= 12 ? "PM" : "AM";
+  const h12 = ((hh + 11) % 12) + 1;
+  return mm === 0 ? `${h12} ${ampm}` : `${h12}:${String(mm).padStart(2, "0")} ${ampm}`;
 };
 
 // Relay global ids are base64("TypeName:pk"); decode to the human REQ number
@@ -1212,13 +1294,14 @@ const RequestApprovalRow: React.FC<{
   row: PendingRequest;
   selected: boolean;
   focused?: boolean;
+  onSelect?: () => void;
   onToggleSelected: (id: string) => void;
   onDecided: (
     row: PendingRequest,
     decision: RequestDecision,
     declineReason?: string | null,
   ) => void;
-}> = ({ row, selected, focused = false, onToggleSelected, onDecided }) => {
+}> = ({ row, selected, focused = false, onSelect, onToggleSelected, onDecided }) => {
   const [commitApprove, approving] =
     useMutation<ApproveRequestMutationType>(ApproveRequestMutation);
   const [commitDecline, declining] =
@@ -1273,9 +1356,12 @@ const RequestApprovalRow: React.FC<{
 
   return (
     <li
-      className="spark-card p-4 transition"
+      onClick={() => onSelect?.()}
+      className="spark-card p-4 transition cursor-pointer"
       style={{
-        background: "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
+        background: focused
+          ? "rgba(var(--spark-ink-rgb),0.035)"
+          : "var(--spark-card-bg, rgba(var(--spark-ink-rgb),0.02))",
         borderRadius: 14,
         ...(focused
           ? {
@@ -1288,6 +1374,7 @@ const RequestApprovalRow: React.FC<{
         <input
           type="checkbox"
           checked={selected}
+          onClick={(e) => e.stopPropagation()}
           onChange={() => onToggleSelected(row.id)}
           aria-label={`Select ${row.reqLabel} (${row.venue}) for approval`}
           className="w-4 h-4 shrink-0 mt-1"
@@ -1379,7 +1466,10 @@ const RequestApprovalRow: React.FC<{
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div
+          className="flex items-center gap-2 shrink-0 flex-wrap"
+          onClick={(e) => e.stopPropagation()}
+        >
           {mode === null && (
             <>
               <button
@@ -1581,15 +1671,28 @@ const ClientRequestApprovalsInner: React.FC<{
         const pendingHours = createdMs
           ? Math.max(0, Math.round((Date.now() - createdMs) / 3_600_000))
           : null;
+        const startLabel = fmtShiftTime(n.startTime);
+        const endLabel = fmtShiftTime(n.endTime);
+        const timeLabel =
+          startLabel && endLabel
+            ? `${startLabel} – ${endLabel}`
+            : startLabel || null;
+        const products = (n.products ?? [])
+          .map((p) => (p?.name ?? "").trim())
+          .filter(Boolean);
         return {
           id: String(n.id),
           uuid: String(n.uuid),
           reqLabel: reqLabelFromGlobalId(String(n.id)),
           venue: n.retailer?.name ?? n.name ?? "—",
           where: market,
+          address: n.address ?? null,
+          coordinates: n.coordinates ?? null,
           date: n.date ? fmtDate(n.date) : "",
+          timeLabel,
           requester: n.client?.name ?? n.distributor?.name ?? "",
           typeLabel: n.requestType?.name ?? "Activation",
+          products,
           createdMs,
           pendingHours,
         };
@@ -1777,8 +1880,33 @@ const ClientRequestApprovalsInner: React.FC<{
     );
   }
 
+  const safeFocusedReqIdx =
+    filteredRequests.length > 0
+      ? Math.min(focusedReqIdx, filteredRequests.length - 1)
+      : 0;
+  const focusedRequest = filteredRequests[safeFocusedReqIdx] ?? null;
+  const focusedRequestTriage: TriagePaneItem | null = focusedRequest
+    ? {
+        kind: "request",
+        id: focusedRequest.id,
+        uuid: focusedRequest.uuid,
+        codeLabel: focusedRequest.reqLabel,
+        title: focusedRequest.venue,
+        venue: focusedRequest.venue !== "—" ? focusedRequest.venue : null,
+        where: focusedRequest.where,
+        address: focusedRequest.address,
+        coordinates: focusedRequest.coordinates,
+        dateLabel: focusedRequest.date || null,
+        timeLabel: focusedRequest.timeLabel,
+        typeLabel: focusedRequest.typeLabel,
+        requester: focusedRequest.requester || null,
+        products: focusedRequest.products,
+      }
+    : null;
+
   return (
-    <div className="space-y-3">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
+      <div className="space-y-3 min-w-0">
       <div className="flex items-center justify-between gap-3 flex-wrap text-sm">
         <div className="flex items-center gap-3 flex-wrap">
           <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -1887,13 +2015,26 @@ const ClientRequestApprovalsInner: React.FC<{
               key={r.id}
               row={r}
               selected={selectedReqIds.has(r.id)}
-              focused={idx === focusedReqIdx}
+              focused={idx === safeFocusedReqIdx}
+              onSelect={() => setFocusedReqIdx(idx)}
               onToggleSelected={toggleSelectedReq}
               onDecided={handleDecided}
             />
           ))}
         </ul>
       )}
+      </div>
+
+      <ApprovalStoreTriagePane
+        item={focusedRequestTriage}
+        index={safeFocusedReqIdx}
+        total={filteredRequests.length}
+        onStep={(delta) =>
+          setFocusedReqIdx((cur) =>
+            stepQuickPeekIndex(cur, filteredRequests.length, delta),
+          )
+        }
+      />
     </div>
   );
 };
@@ -1924,7 +2065,7 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
       : "Event recaps waiting on your sign-off.";
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       {embedded ? (
         <p
           className="text-xs m-0"

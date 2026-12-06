@@ -40,10 +40,8 @@ import {
   FileText,
   Images,
   BarChart3,
-  Mail,
   MessageCircle,
   Megaphone,
-  Bell,
   Clock,
   CreditCard,
   DollarSign,
@@ -131,6 +129,12 @@ const SECTIONS: NavSection[] = [
         clientTo: "/client-dashboard",
       },
       {
+        label: "Inbox & Activity",
+        Icon: Inbox,
+        to: "/inbox",
+        clientLabel: "Inbox & Activity",
+      },
+      {
         label: "Schedule",
         Icon: CalendarRange,
         to: "/upcoming",
@@ -216,12 +220,6 @@ const SECTIONS: NavSection[] = [
         to: "/weekly-summaries",
         adminOnly: true,
       },
-      {
-        label: "Inbox",
-        Icon: Mail,
-        to: "/inbox",
-        clientLabel: "Inbox",
-      },
     ],
   },
   {
@@ -274,11 +272,6 @@ const SECTIONS: NavSection[] = [
         Icon: BookOpen,
         to: "/setup-guide",
         clientLabel: "Setup Guide",
-      },
-      {
-        label: "Alerts",
-        Icon: Bell,
-        to: "/alerts",
       },
       {
         label: "Help",
@@ -375,7 +368,6 @@ const SECTIONS: NavSection[] = [
 ];
 
 void Radio;
-void Inbox;
 void Route;
 void LayoutGrid;
 void MailCheck;
@@ -694,8 +686,12 @@ const SidebarNav: React.FC<{
           text: String(counts.pendingWalkups),
           tone: "gold",
         };
-      if (it.to === "/alerts" && counts.alertsUnread > 0)
-        chip = { text: String(counts.alertsUnread), tone: "orange" };
+      if (it.to === "/inbox" && counts.alertsUnread > 0)
+        chip = {
+          text: counts.alertsUnread > 99 ? "99+" : String(counts.alertsUnread),
+          tone: "orange",
+          label: `${counts.alertsUnread} unread in Inbox & Activity`,
+        };
       return chip ? { ...it, chip } : it;
     }),
   }));

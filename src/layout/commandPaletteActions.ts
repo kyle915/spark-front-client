@@ -105,15 +105,15 @@ export const COMMAND_PALETTE_ROUTES: readonly CommandPaletteRouteTarget[] = [
   },
   {
     id: "inbox",
-    label: "Inbox",
+    label: "Inbox & Activity",
     to: "/inbox",
-    aliases: ["inbox", "messages"],
+    aliases: ["inbox", "activity", "alerts", "notifications", "feedback", "messages"],
   },
   {
     id: "alerts",
-    label: "Alerts",
-    to: "/alerts",
-    aliases: ["alerts", "notifications"],
+    label: "Recent Activity",
+    to: "/inbox?tab=activity",
+    aliases: ["recent activity", "alert feed"],
   },
   {
     id: "jobs",

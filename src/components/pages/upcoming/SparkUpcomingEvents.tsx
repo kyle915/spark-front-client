@@ -340,7 +340,7 @@ export default function SparkUpcomingEvents() {
 
   return (
     <Layout>
-      <div className="space-y-5 max-w-7xl spark-scale">
+      <div className="space-y-5 w-full spark-scale">
         <SparkHubTabs tabs={SCHEDULE_HUB_TABS} ariaLabel="Schedule views" />
         <Suspense
           fallback={

@@ -159,6 +159,7 @@ export function prefetchHotRoutes(opts?: { isClient?: boolean }): void {
       loadRecapCustomView().catch(() => {});
       loadSparkCalendar().catch(() => {});
       loadSparkReports().catch(() => {});
+      loadSparkInbox().catch(() => {});
       loadSparkPhotoGallery().catch(() => {});
       return;
     }
@@ -350,9 +351,6 @@ const SparkEmailPreferences = lazyDefault(
 const SparkPhotoGallery = lazyDefault(loadSparkPhotoGallery);
 const SparkClientRecapDraft = lazyDefault(
   () => import("@/components/pages/client-recap/SparkClientRecapDraft"),
-);
-const SparkAlerts = lazyDefault(
-  () => import("@/components/pages/alerts/SparkAlerts"),
 );
 const SparkTalent = lazyDefault(
   () => import("@/components/pages/talent/SparkTalent"),
@@ -859,7 +857,7 @@ const RequestsLinks = {
     },
     {
       path: "/alerts",
-      component: <SparkAlerts />,
+      component: <Navigate to="/inbox?tab=activity" replace />,
       isPublic: false,
     },
     {

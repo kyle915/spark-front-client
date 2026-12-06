@@ -82,4 +82,8 @@ export const HUB_PARENT_BY_PREFIX: ReadonlyArray<{
     hubPath: "/photos",
     prefixes: ["/photos", "/photo-wall"],
   },
+  {
+    hubPath: "/inbox",
+    prefixes: ["/inbox", "/alerts"],
+  },
 ];

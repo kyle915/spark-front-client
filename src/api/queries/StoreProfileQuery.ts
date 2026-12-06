@@ -18,6 +18,8 @@ export const StoreProfileQuery = graphql`
       address
       city
       state
+      lat
+      lng
       summary
       summarySource
       visitTotal

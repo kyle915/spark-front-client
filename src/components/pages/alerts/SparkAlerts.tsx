@@ -8,6 +8,7 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import useSparkRole from "@/hooks/useSparkRole";
 import {
   buildAlertReadKey,
   isAlertUnread,
@@ -81,6 +82,7 @@ function timeAgo(iso: string): string {
 const Inner: React.FC = () => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
+  const { isClient } = useSparkRole();
   // Same 300 rows as before; brand users get 200 a request, so the hook
   // walks the rest by cursor.
   const { nodes: requestNodes } = useAllConnectionPages<RequestsQueryType, AlertRequestNode>(
@@ -193,14 +195,14 @@ const Inner: React.FC = () => {
   const openRow = (r: Row) => {
     markRead(r.key);
     if (r.kind === "request") {
-      navigate("/approvals");
+      navigate(isClient ? "/my-approvals" : "/approvals");
     } else {
       navigate(`/request/view/${r.uuid}`);
     }
   };
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 w-full">
       <SparkPageHeader
         eyebrow={`${unread.toLocaleString("en-US")} unread · last 48h`}
         title="Alerts"
@@ -315,7 +317,7 @@ export default function SparkAlerts() {
       <Suspense
         fallback={
           <div
-            className="spark-card p-8 text-center text-sm max-w-4xl"
+            className="spark-card p-8 text-center text-sm w-full"
             style={{ color: "var(--spark-text-meta)" }}
           >
             Loading alerts…

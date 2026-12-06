@@ -863,6 +863,103 @@ const SparkCalendarInner: React.FC<{
           onScheduleSlot={handleScheduleSlot}
           onOpenShift={handleOpenShift}
         />
+      ) : view === "day" ? (
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+          <TimeGrid
+            shifts={shifts}
+            days={visibleDays}
+            hourStart={hourStart}
+            hourEnd={hourEnd}
+            onScheduleSlot={handleScheduleSlot}
+            onOpenShift={handleOpenShift}
+          />
+          <aside
+            className="spark-card overflow-hidden xl:sticky xl:top-4"
+            aria-label="Day agenda summary"
+          >
+            <div
+              className="px-4 py-3 flex items-center justify-between gap-2"
+              style={{ borderBottom: "1px solid var(--spark-border)" }}
+            >
+              <div>
+                <h3
+                  className="text-sm font-semibold m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Day agenda
+                </h3>
+                <p
+                  className="text-xs mt-0.5 m-0 tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {orderedShifts.length}{" "}
+                  {orderedShifts.length === 1 ? "shift" : "shifts"} scheduled
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleScheduleSlot(anchor)}
+                className="spark-btn-ghost text-xs px-2.5 py-1 rounded-lg cursor-pointer"
+              >
+                + Add shift
+              </button>
+            </div>
+            {orderedShifts.length === 0 ? (
+              <p
+                className="px-4 py-6 text-xs m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                No activations scheduled on this day yet. Click any time slot to schedule a
+                demo.
+              </p>
+            ) : (
+              <ul className="m-0 p-0 list-none max-h-[620px] overflow-y-auto">
+                {orderedShifts.map((s, idx) => (
+                  <li
+                    key={s.uuid}
+                    style={
+                      idx > 0
+                        ? { borderTop: "1px solid var(--spark-border)" }
+                        : undefined
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => handleOpenShift(s.uuid, e)}
+                      className="w-full text-left px-4 py-3 spark-row-hover cursor-pointer flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p
+                          className="text-xs font-semibold m-0 truncate"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {s.title}
+                        </p>
+                        {s.market ? (
+                          <p
+                            className="text-[11px] mt-0.5 m-0 truncate"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {s.market}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span
+                          className="text-[11px] font-medium tab-num"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          {s.startLabel}–{s.endLabel}
+                        </span>
+                        <OpsStateBadge state={s.opsState} />
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+        </div>
       ) : (
         <TimeGrid
           shifts={shifts}
@@ -947,7 +1044,7 @@ export default function SparkCalendar() {
 
   return (
     <Layout>
-      <div className="space-y-5 max-w-7xl spark-scale">
+      <div className="space-y-5 w-full spark-scale">
         <SparkHubTabs tabs={SCHEDULE_HUB_TABS} ariaLabel="Schedule views" />
         <SparkPageHeader
           title="Calendar"

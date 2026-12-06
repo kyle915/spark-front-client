@@ -424,12 +424,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       <div
         className={
           showMap
-            ? "grid gap-5 grid-cols-1 lg:grid-cols-[1fr_380px]"
+            ? "grid gap-5 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_460px]"
             : "grid gap-5 grid-cols-1"
         }
       >
         {showMap ? (
-          <div className="spark-card overflow-hidden order-1 flex flex-col h-[460px] lg:h-[640px]">
+          <div className="spark-card overflow-hidden order-1 flex flex-col h-[460px] lg:h-[calc(100dvh-250px)] lg:min-h-[580px] lg:max-h-[820px]">
             <div className="relative flex-1 min-h-0">
               <TodayMapView
                 apiKey={apiKey}
@@ -462,7 +462,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         {/* Roster rail */}
         <div
           className={`spark-card overflow-hidden flex flex-col order-2 ${
-            showMap ? "min-h-[280px] max-h-[460px] lg:max-h-[640px]" : ""
+            showMap
+              ? "min-h-[280px] max-h-[460px] lg:max-h-[calc(100dvh-250px)] lg:h-[calc(100dvh-250px)] lg:min-h-[580px]"
+              : ""
           }`}
         >
           <div
@@ -529,7 +531,7 @@ export default function SparkToday() {
 
   return (
     <Layout>
-      <div className="space-y-5 max-w-7xl spark-fade-in spark-scale">
+      <div className="space-y-5 w-full spark-fade-in spark-scale">
         <SparkHubTabs tabs={SCHEDULE_HUB_TABS} ariaLabel="Schedule views" />
         <SparkPageHeader
           title={isClient ? "Today's activations" : "Today, on the ground"}

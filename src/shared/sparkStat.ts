@@ -80,7 +80,7 @@ export function attentionSnapshotKpis(input: {
       label: "Unread alerts",
       value: input.alertsUnread.toLocaleString(),
       count: input.alertsUnread,
-      to: "/alerts",
+      to: "/inbox?tab=activity",
     });
   }
   tiles.push({
