@@ -22,13 +22,18 @@ function createMockCanvasEnvironment(opts?: {
     height: number;
     ops: string[];
     texts: string[];
+    fillStyles: string[];
+    drawCalls: Array<{ x: number; y: number; w: number; h: number; prevFillStyle: string }>;
     maxWidths: Array<{ text: string; maxWidth: number | undefined }>;
   }> = [];
 
   const createCanvas = (w: number, h: number): HTMLCanvasElement => {
     const ops: string[] = [];
     const texts: string[] = [];
+    const fillStyles: string[] = [];
+    const drawCalls: Array<{ x: number; y: number; w: number; h: number; prevFillStyle: string }> = [];
     const maxWidths: Array<{ text: string; maxWidth: number | undefined }> = [];
+    let lastFillStyle = "";
     const ctx = {
       fillStyle: "#000",
       strokeStyle: "#000",
@@ -44,7 +49,11 @@ function createMockCanvasEnvironment(opts?: {
       lineTo: () => ops.push("lineTo"),
       quadraticCurveTo: () => ops.push("quadraticCurveTo"),
       closePath: () => ops.push("closePath"),
-      fill: () => ops.push("fill"),
+      fill: () => {
+        ops.push("fill");
+        lastFillStyle = String(ctx.fillStyle);
+        fillStyles.push(lastFillStyle);
+      },
       stroke: () => ops.push("stroke"),
       clip: () => ops.push("clip"),
       fillText: (text: string, _x?: number, _y?: number, maxWidth?: number) => {
@@ -53,10 +62,13 @@ function createMockCanvasEnvironment(opts?: {
         maxWidths.push({ text, maxWidth });
       },
       measureText: (text: string) => ({ width: text.length * 8 }),
-      drawImage: () => ops.push("drawImage"),
+      drawImage: (_img: unknown, x = 0, y = 0, dw = 0, dh = 0) => {
+        ops.push("drawImage");
+        drawCalls.push({ x, y, w: dw, h: dh, prevFillStyle: lastFillStyle });
+      },
     } as unknown as CanvasRenderingContext2D;
 
-    const record = { width: w, height: h, ops, texts, maxWidths };
+    const record = { width: w, height: h, ops, texts, fillStyles, drawCalls, maxWidths };
     createdCanvases.push(record);
 
     const canvas = {
@@ -163,6 +175,34 @@ describe("R13 copyBrandedCard 2× compositor & clipboard pipeline", () => {
         );
         expect(valueDraw?.maxWidth).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it("renders the black-on-transparent Spark wordmark on a light surface pill (never black-on-black)", async () => {
+    for (const spec of ALL_SPECS) {
+      const env = createMockCanvasEnvironment();
+      const loadImage = vi.fn(async (url: string) => {
+        if (url === "/legal/spark-logo.png") {
+          return {
+            image: {} as CanvasImageSource,
+            width: 719,
+            height: 304,
+          };
+        }
+        return null;
+      });
+
+      await renderBrandedCardCanvas(spec, {
+        dpr: 2,
+        createCanvas: env.createCanvas,
+        loadImage,
+        waitForFonts: async () => undefined,
+      });
+
+      const sparkDraw = env.createdCanvases[0].drawCalls[0];
+      expect(sparkDraw).toBeDefined();
+      expect(sparkDraw.prevFillStyle).toBe("#FFFFFF");
+      expect(sparkDraw.prevFillStyle).not.toBe("#14160F");
     }
   });
 

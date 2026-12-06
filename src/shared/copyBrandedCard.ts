@@ -492,18 +492,47 @@ function drawCardFrameAndHeader(
   let cursorX = rightEdge;
 
   if (sparkAsset) {
-    const pillW = 92;
+    // `/legal/spark-logo.png` is black ink on transparent (with lime "BY"),
+    // so render it on the same light surface pill as the partner brand logo.
+    const pillW = 96;
     cursorX -= pillW;
-    fillRoundedRect(ctx, cursorX, lockupY, pillW, lockupH, 10, PALETTE.ink);
-    drawImageContain(ctx, sparkAsset, cursorX + 12, lockupY + 7, pillW - 24, lockupH - 14);
+    fillRoundedRect(
+      ctx,
+      cursorX,
+      lockupY,
+      pillW,
+      lockupH,
+      10,
+      PALETTE.surface,
+      PALETTE.border,
+      1,
+    );
+    drawImageContain(
+      ctx,
+      sparkAsset,
+      cursorX + 12,
+      lockupY + 5,
+      pillW - 24,
+      lockupH - 10,
+    );
   } else {
     ctx.font = `700 15px ${DISPLAY_FONT}`;
     const sparkLabel = "SPARK";
     const textW = ctx.measureText(sparkLabel).width;
     const pillW = Math.ceil(textW + 24);
     cursorX -= pillW;
-    fillRoundedRect(ctx, cursorX, lockupY, pillW, lockupH, 10, PALETTE.ink);
-    ctx.fillStyle = "#F2F3EE";
+    fillRoundedRect(
+      ctx,
+      cursorX,
+      lockupY,
+      pillW,
+      lockupH,
+      10,
+      PALETTE.surface,
+      PALETTE.border,
+      1,
+    );
+    ctx.fillStyle = PALETTE.ink;
     ctx.textBaseline = "middle";
     ctx.fillText(sparkLabel, cursorX + 12, lockupY + lockupH / 2 + 1);
   }
