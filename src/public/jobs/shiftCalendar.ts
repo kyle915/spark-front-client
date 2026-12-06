@@ -9,6 +9,7 @@
  */
 
 import { CLIENT_ORIGIN } from "@/utils/publicHosts";
+import type { StorePlaybook } from "@/components/pages/checkin/storePrepKit";
 
 export type BookedShiftPrepKit = {
   logisticsNotes?: string;
@@ -20,6 +21,7 @@ export type BookedShiftPrepKit = {
   } | null;
   skus?: string[];
   stockRisk?: { level?: string; reason?: string } | null;
+  storePlaybook?: StorePlaybook | null;
 };
 
 export type BookedShiftCalendarData = {

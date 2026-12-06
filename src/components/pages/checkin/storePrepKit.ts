@@ -1,5 +1,5 @@
 /**
- * Store Prep Kit payload helpers for BA shift cards.
+ * Store Prep Kit & Store Playbook Cheat Sheet payload helpers for BA shift cards.
  */
 
 import type { CheckinResource } from "./checkinTypes";
@@ -16,16 +16,48 @@ export type StorePrepKitStockRisk = {
   reason: string;
 };
 
+export type StorePlaybookTopSku = {
+  name: string;
+  samples: number;
+  sold: number | null;
+};
+
+export type StorePlaybook = {
+  priorVisits: number;
+  lastVisitDate: string;
+  avgConsumers: number | null;
+  avgUnitsSold: number | null;
+  conversionPct: number | null;
+  topSkuSummary: string;
+  topSkus: StorePlaybookTopSku[];
+  tips: string[];
+};
+
 export type StorePrepKit = {
   logisticsNotes: string;
   lastShelfVisit: StorePrepKitLastShelf | null;
   skus: string[];
   resources: CheckinResource[];
   stockRisk: StorePrepKitStockRisk | null;
+  talkingPoints?: string;
+  targetMsrp?: string | null;
+  storePlaybook?: StorePlaybook | null;
 };
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+function asNullableInt(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
+function asNullableFloat(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
 }
 
 function parseLastShelf(raw: unknown): StorePrepKitLastShelf | null {
@@ -67,27 +99,87 @@ function parseResources(raw: unknown): CheckinResource[] {
   return out;
 }
 
+export function normalizeStorePlaybook(raw: unknown): StorePlaybook | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const priorVisits = Math.max(0, asNullableInt(row.priorVisits) ?? 0);
+  const lastVisitDate = asString(row.lastVisitDate).trim();
+  const avgConsumers = asNullableInt(row.avgConsumers);
+  const avgUnitsSold = asNullableInt(row.avgUnitsSold);
+  const conversionPct = asNullableFloat(row.conversionPct);
+  const topSkuSummary = asString(row.topSkuSummary).trim();
+  const topSkus: StorePlaybookTopSku[] = Array.isArray(row.topSkus)
+    ? row.topSkus
+        .filter((item): item is Record<string, unknown> =>
+          Boolean(item && typeof item === "object"),
+        )
+        .map((item) => ({
+          name: asString(item.name).trim(),
+          samples: Math.max(0, asNullableInt(item.samples) ?? 0),
+          sold: asNullableInt(item.sold),
+        }))
+        .filter((item) => item.name.length > 0)
+    : [];
+  const tips = Array.isArray(row.tips)
+    ? row.tips
+        .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+        .map((t) => t.trim())
+    : [];
+
+  if (
+    priorVisits === 0 &&
+    !topSkuSummary &&
+    tips.length === 0 &&
+    avgConsumers === null &&
+    avgUnitsSold === null
+  ) {
+    return null;
+  }
+
+  return {
+    priorVisits,
+    lastVisitDate,
+    avgConsumers,
+    avgUnitsSold,
+    conversionPct,
+    topSkuSummary,
+    topSkus,
+    tips,
+  };
+}
+
 export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
   const skus = Array.isArray(row.skus)
     ? row.skus.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
     : [];
+  const talkingPoints = asString(row.talkingPoints).trim();
+  const targetMsrp =
+    row.targetMsrp !== null && row.targetMsrp !== undefined && String(row.targetMsrp).trim()
+      ? String(row.targetMsrp).trim()
+      : null;
   return {
     logisticsNotes: asString(row.logisticsNotes).trim(),
     lastShelfVisit: parseLastShelf(row.lastShelfVisit),
     skus,
     resources: parseResources(row.resources),
     stockRisk: parseStockRisk(row.stockRisk),
+    ...(talkingPoints ? { talkingPoints } : {}),
+    ...(targetMsrp ? { targetMsrp } : {}),
+    storePlaybook: normalizeStorePlaybook(row.storePlaybook),
   };
 }
 
 export function storePrepKitHasContent(kit: StorePrepKit | null | undefined): boolean {
   if (!kit) return false;
-  if (kit.logisticsNotes.trim()) return true;
+  if ((kit.logisticsNotes ?? "").trim()) return true;
   if (kit.lastShelfVisit) return true;
-  if (kit.skus.length) return true;
-  if (kit.resources.length) return true;
+  if (kit.skus?.length) return true;
+  if (kit.resources?.length) return true;
+  if ((kit.talkingPoints ?? "").trim()) return true;
+  if ((kit.targetMsrp ?? "").trim()) return true;
+  if (normalizeStorePlaybook(kit.storePlaybook)) return true;
   if (kit.stockRisk && (kit.stockRisk.level === "high" || kit.stockRisk.level === "watch")) {
     return true;
   }
@@ -95,8 +187,9 @@ export function storePrepKitHasContent(kit: StorePrepKit | null | undefined): bo
 }
 
 /**
- * Open the kit by default when stock risk needs eyes before the BA walks in.
- * Quiet "none" / empty risk stays collapsed so the card doesn't dominate.
+ * Open the secondary prep drawer by default when stock risk needs eyes before
+ * the BA walks in. Quiet "none" / empty risk keeps the secondary drawer closed
+ * while the compact Store Playbook Cheat Sheet stays pinned above the fold.
  */
 export function storePrepKitShouldStartOpen(
   kit: StorePrepKit | null | undefined,
@@ -114,6 +207,54 @@ export function storePrepKitShowsPinnedRisk(
   return (
     risk.level === "high" || risk.level === "watch" || risk.level === "none"
   );
+}
+
+/**
+ * True when a compact Store Playbook Cheat Sheet should auto-surface above the
+ * fold immediately on check-in (no tap required).
+ */
+export function storePrepKitShowsPinnedPlaybook(
+  kit: StorePrepKit | null | undefined,
+): boolean {
+  if (!kit) return false;
+  if ((kit.logisticsNotes ?? "").trim()) return true;
+  const playbook = normalizeStorePlaybook(kit.storePlaybook);
+  if (!playbook) return false;
+  return (
+    playbook.tips.length > 0 ||
+    Boolean(playbook.topSkuSummary) ||
+    playbook.avgConsumers !== null ||
+    playbook.avgUnitsSold !== null
+  );
+}
+
+/** Short 1-line historical benchmark at this exact store, or "". */
+export function formatStorePlaybookBenchmark(
+  playbook: StorePlaybook | null | undefined,
+): string {
+  if (!playbook) return "";
+  const parts: string[] = [];
+  if (playbook.avgConsumers !== null) {
+    parts.push(`${playbook.avgConsumers} sampled`);
+  }
+  if (playbook.avgUnitsSold !== null) {
+    parts.push(`${playbook.avgUnitsSold} sold`);
+  }
+  if (playbook.conversionPct !== null) {
+    parts.push(`${playbook.conversionPct}% conv`);
+  }
+  if (parts.length === 0) return "";
+  const metricLine = `Store avg: ${parts.join(" · ")}`;
+  if (!playbook.lastVisitDate) return metricLine;
+  const d = new Date(`${playbook.lastVisitDate}T12:00:00Z`);
+  const dayLabel = Number.isNaN(d.getTime())
+    ? playbook.lastVisitDate
+    : d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      });
+  return `${metricLine} · Last visit ${dayLabel}`;
 }
 
 export function shelfStatusLabel(productOnShelf: string): string {

@@ -16,6 +16,10 @@ import { useParams, useSearchParams } from "react-router";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
 import { inkOnAccent, safeButtonAccent } from "@/components/pages/checkin/checkinStyles";
 import {
+  formatStorePlaybookBenchmark,
+  normalizeStorePlaybook,
+} from "@/components/pages/checkin/storePrepKit";
+import {
   buildAppleCalendarHref,
   buildGoogleCalendarUrl,
   downloadShiftsIcs,
@@ -312,8 +316,13 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
   const notes = (kit?.logisticsNotes || "").trim();
   const risk = kit?.stockRisk;
   const last = kit?.lastShelfVisit;
+  const playbook = normalizeStorePlaybook(kit?.storePlaybook);
+  const benchmark = formatStorePlaybookBenchmark(playbook);
   const hasRisk = risk && (risk.level === "high" || risk.level === "watch") && risk.reason;
-  if (!notes && !skus.length && !hasRisk && !last) return null;
+  const hasPlaybook = Boolean(
+    playbook && (playbook.tips.length > 0 || playbook.topSkuSummary || benchmark),
+  );
+  if (!notes && !skus.length && !hasRisk && !last && !hasPlaybook) return null;
 
   return (
     <div
@@ -327,7 +336,25 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
       }}
       aria-label="Store prep kit"
     >
-      <div style={{ fontSize: 13, fontWeight: 700, color: "#1c1917" }}>Store Prep Kit</div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          flexWrap: "wrap",
+        }}
+      >
+        <span style={{ fontSize: 13, fontWeight: 700, color: "#1c1917" }}>
+          {hasPlaybook ? "Store Playbook" : "Store Prep Kit"}
+        </span>
+        {playbook && playbook.priorVisits > 0 ? (
+          <span style={{ fontSize: 11.5, color: "#57534e", fontWeight: 600 }}>
+            From {playbook.priorVisits} prior visit
+            {playbook.priorVisits === 1 ? "" : "s"}
+          </span>
+        ) : null}
+      </div>
       {hasRisk ? (
         <div
           style={{
@@ -345,9 +372,46 @@ function BookedShiftPrepKitBlock({ shift }: { shift: BookedShiftCalendarData }) 
         </div>
       ) : null}
       {notes ? (
-        <div style={{ fontSize: 13, color: "#44403c", lineHeight: 1.4, whiteSpace: "pre-wrap" }}>
+        <div style={{ fontSize: 13, color: "#1c1917", lineHeight: 1.4, fontWeight: 600, whiteSpace: "pre-wrap" }}>
           {notes}
         </div>
+      ) : null}
+      {playbook?.topSkuSummary ? (
+        <div
+          style={{
+            fontSize: 13,
+            lineHeight: 1.4,
+            color: "#1c1917",
+            background: "#f5f5f4",
+            border: "1px solid rgba(28, 25, 23, 0.12)",
+            borderRadius: 8,
+            padding: "6px 9px",
+            fontWeight: 700,
+          }}
+        >
+          {playbook.topSkuSummary}
+        </div>
+      ) : null}
+      {playbook && playbook.tips.length > 0 ? (
+        <ul
+          style={{
+            margin: 0,
+            paddingLeft: 18,
+            display: "flex",
+            flexDirection: "column",
+            gap: 4,
+            fontSize: 13,
+            lineHeight: 1.4,
+            color: "#292524",
+          }}
+        >
+          {playbook.tips.map((tip, idx) => (
+            <li key={`${idx}-${tip.slice(0, 24)}`}>{tip}</li>
+          ))}
+        </ul>
+      ) : null}
+      {benchmark ? (
+        <div style={{ fontSize: 12, color: "#57534e" }}>{benchmark}</div>
       ) : null}
       {last?.productOnShelf ? (
         <div style={{ fontSize: 13, color: "#44403c" }}>

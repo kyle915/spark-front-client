@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatStorePlaybookBenchmark,
+  normalizeStorePlaybook,
   parseStorePrepKit,
   shelfStatusLabel,
   storePrepKitHasContent,
   storePrepKitShouldStartOpen,
+  storePrepKitShowsPinnedPlaybook,
   storePrepKitShowsPinnedRisk,
 } from "./storePrepKit";
 
@@ -63,5 +66,30 @@ describe("store prep kit", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  it("parses storePlaybook and pins the cheat sheet above the fold", () => {
+    const kit = parseStorePrepKit({
+      storePlaybook: {
+        priorVisits: 3,
+        lastVisitDate: "2026-11-22",
+        avgConsumers: 112,
+        avgUnitsSold: 21,
+        conversionPct: 18.8,
+        topSkuSummary: "Mango 12oz moves fastest (28 sold · 140 sampled)",
+        topSkus: [{ name: "Mango 12oz", samples: 140, sold: 28 }],
+        tips: [
+          "Check in at Customer Service",
+          "Set up: Near cold box #2",
+        ],
+      },
+    });
+    expect(storePrepKitHasContent(kit)).toBe(true);
+    expect(storePrepKitShowsPinnedPlaybook(kit)).toBe(true);
+    expect(storePrepKitShouldStartOpen(kit)).toBe(false);
+    expect(normalizeStorePlaybook({})).toBeNull();
+    expect(formatStorePlaybookBenchmark(kit?.storePlaybook)).toBe(
+      "Store avg: 112 sampled · 21 sold · 18.8% conv · Last visit Nov 22",
+    );
   });
 });
