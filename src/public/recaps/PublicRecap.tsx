@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import {
   RecapClientSignoff,
@@ -14,6 +14,10 @@ import {
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { RecapShareFieldSections } from "@/recap/RecapFieldRows";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import {
+  SharedPhotoGallerySheet,
+  type SharedPhotoGalleryItem,
+} from "@/public/SharedPhotoGallerySheet";
 import { RecapComments } from "./RecapComments";
 import type { RecapCommentItem } from "./recapCommentValidation";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
@@ -145,8 +149,8 @@ const PublicRecap: React.FC = () => {
   const [commentError, setCommentError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [zipBusy, setZipBusy] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [photoCategory, setPhotoCategory] = useState<string>("all");
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [playingVideo, setPlayingVideo] = useState<{
     url: string;
@@ -154,14 +158,8 @@ const PublicRecap: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 240);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
     setPhotoCategory("all");
+    setGalleryOpen(false);
     setLightboxIndex(null);
   }, [endpoint]);
 
@@ -295,6 +293,29 @@ const PublicRecap: React.FC = () => {
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
+  const handleDownloadPhotosZip = useCallback(async () => {
+    if (!recap || zipBusy) return;
+    const recapPhotos = (recap.photos ?? []).filter(
+      (p) => recapFileKind(p.url) !== "video" && recapFileKind(p.url) !== "pdf",
+    );
+    if (recapPhotos.length === 0) return;
+    setZipBusy(true);
+    try {
+      const zipName = buildRecapPhotosZipFilename({
+        brand: recap.brand?.name,
+        store: recap.venue || recap.retailer || recap.name,
+        date: recap.date,
+        fallback: recap.name,
+      });
+      await downloadRecapPhotosZip(
+        recapPhotos.map((p) => ({ url: p.url, name: p.name })),
+        zipName,
+      );
+    } finally {
+      setZipBusy(false);
+    }
+  }, [recap, zipBusy]);
+
   const brandLogoUrl =
     brandName !== "Spark"
       ? (tenantLogoCandidates({ name: brandName })[0] ?? null)
@@ -423,91 +444,17 @@ const PublicRecap: React.FC = () => {
     url: p.url,
     caption: p.category || undefined,
   }));
+  const galleryPhotos: SharedPhotoGalleryItem[] = photos.map((p, idx) => ({
+    url: p.url,
+    title: p.name || p.category || `Photo ${idx + 1}`,
+    caption: p.name || undefined,
+    group: (p.category || "").trim() || "Recap photos",
+    meta: recap.date ? fmtDate(recap.date) : undefined,
+  }));
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
 
   return (
     <>
-      {scrolled ? (
-        <div
-          role="region"
-          aria-label="Recap summary bar"
-          className="fixed top-0 inset-x-0 z-40 px-4 py-2.5 transition-all"
-          style={{
-            background: "rgba(255, 255, 255, 0.92)",
-            backdropFilter: "blur(14px)",
-            WebkitBackdropFilter: "blur(14px)",
-            borderBottom: "1px solid var(--recap-border, #e2e4d8)",
-            color: "var(--recap-text, #14160f)",
-          }}
-        >
-          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold truncate">
-                {recap.retailer || recap.name}
-              </p>
-              <p
-                className="text-[11px] truncate"
-                style={{ color: "var(--recap-muted, #5c6154)" }}
-              >
-                {fmtDate(recap.date)}
-                {recap.city && recap.state ? ` · ${recap.city}, ${recap.state}` : ""}
-              </p>
-            </div>
-            {kpis.length > 0 ? (
-              <div className="hidden md:flex items-center gap-4 tab-num text-xs">
-                {kpis.slice(0, 3).map((k) => (
-                  <div key={k.label} className="flex items-baseline gap-1.5">
-                    <span style={{ color: "var(--recap-muted, #5c6154)" }}>
-                      {k.label}
-                    </span>
-                    <span className="font-semibold">
-                      {typeof k.value === "number" && k.label.includes("$")
-                        ? `$${k.value.toFixed(2)}`
-                        : fmtNum(k.value)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            <div className="flex items-center gap-2 shrink-0">
-              {!recap.clientSignoff?.status ? (
-                <button
-                  type="button"
-                  onClick={scrollToSignoff}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                  style={{
-                    border: "1px solid var(--recap-border, #e2e4d8)",
-                    background: "transparent",
-                    color: "var(--recap-text, #14160f)",
-                  }}
-                >
-                  Sign off
-                </button>
-              ) : null}
-              <CopyMorphButton
-                text={shareUrl}
-                label="Copy link"
-                copiedLabel="Copied"
-                className="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold"
-                style={{
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  background: "transparent",
-                  color: "var(--recap-text, #14160f)",
-                }}
-              />
-              <DownloadRingButton
-                busy={pdfBusy}
-                idleLabel="PDF"
-                busyLabel="Opening…"
-                doneLabel="Opened"
-                onClick={triggerPdfDownload}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                style={recapBrandBtn()}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
       {shell(
         <div className="space-y-6">
           {/* Editorial title + venue/date dateline (co-branded mark sits in sticky header) */}
@@ -549,7 +496,7 @@ const PublicRecap: React.FC = () => {
           {/* Match client: fields fill a 2-col grid; media on the right (xl flex). */}
           <div className="flex flex-col xl:flex-row gap-6 items-start">
             {(photos.length > 0 || videos.length > 0) && (
-              <div className="order-1 w-full xl:order-2 xl:w-[min(42%,32rem)] xl:shrink-0 xl:sticky xl:top-4 space-y-4">
+              <div className="order-1 w-full xl:order-2 xl:w-[min(42%,32rem)] xl:shrink-0 xl:sticky xl:top-20 space-y-4">
                 {photos.length > 0 ? (
                   <section aria-label="Recap photos">
                     {photoCategories.length >= 2 ? (
@@ -660,15 +607,30 @@ const PublicRecap: React.FC = () => {
                         ))}
                       </div>
                     )}
-                    <p
-                      className="mono text-[10px] mt-2"
-                      style={{
-                        letterSpacing: "0.14em",
-                        color: "var(--recap-muted, #5c6154)",
-                      }}
-                    >
-                      {visiblePhotos.length} PHOTO{visiblePhotos.length === 1 ? "" : "S"} · TAP TO ENLARGE
-                    </p>
+                    <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
+                      <p
+                        className="mono text-[10px] m-0"
+                        style={{
+                          letterSpacing: "0.14em",
+                          color: "var(--recap-muted, #5c6154)",
+                        }}
+                      >
+                        {visiblePhotos.length} PHOTO{visiblePhotos.length === 1 ? "" : "S"} · TAP TO ENLARGE
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setGalleryOpen(true)}
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                        style={{
+                          background: "var(--recap-surface, #ffffff)",
+                          border: "1px solid var(--recap-border, #e2e4d8)",
+                          color: "var(--recap-text, #14160f)",
+                        }}
+                      >
+                        View all {photos.length}{" "}
+                        {photos.length === 1 ? "photo" : "photos"}
+                      </button>
+                    </div>
                   </section>
                 ) : null}
 
@@ -759,12 +721,30 @@ const PublicRecap: React.FC = () => {
             </div>
           </div>
         </div>,
-        <div className="flex items-center gap-2">
+        <div
+          role="region"
+          aria-label="Recap summary bar"
+          className="flex items-center gap-2 flex-wrap"
+        >
+          {!recap.clientSignoff?.status ? (
+            <button
+              type="button"
+              onClick={scrollToSignoff}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
+              style={{
+                background: "transparent",
+                border: "1px solid var(--recap-border, #e2e4d8)",
+                color: "var(--recap-text, #14160f)",
+              }}
+            >
+              Sign off
+            </button>
+          ) : null}
           <CopyMorphButton
             text={shareUrl}
             label="Share"
             copiedLabel="Copied"
-            className="px-4 py-2 rounded-xl text-sm font-semibold"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold"
             style={{
               background: "transparent",
               border: "1px solid var(--recap-border, #e2e4d8)",
@@ -775,25 +755,8 @@ const PublicRecap: React.FC = () => {
             <button
               type="button"
               disabled={zipBusy}
-              onClick={async () => {
-                if (zipBusy) return;
-                setZipBusy(true);
-                try {
-                  const zipName = buildRecapPhotosZipFilename({
-                    brand: brand?.name,
-                    store: recap.venue || recap.retailer || recap.name,
-                    date: recap.date,
-                    fallback: recap.name,
-                  });
-                  await downloadRecapPhotosZip(
-                    photos.map((p) => ({ url: p.url, name: p.name })),
-                    zipName,
-                  );
-                } finally {
-                  setZipBusy(false);
-                }
-              }}
-              className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-60"
+              onClick={() => void handleDownloadPhotosZip()}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-85"
               style={{
                 background: "transparent",
                 border: "1px solid var(--recap-border, #e2e4d8)",
@@ -801,7 +764,7 @@ const PublicRecap: React.FC = () => {
               }}
               title="Download all recap photos as a single ZIP archive"
             >
-              {zipBusy ? "Zipping…" : `⬇ Photos (${photos.length})`}
+              {zipBusy ? "Zipping…" : `Photos (${photos.length})`}
             </button>
           )}
           <DownloadRingButton
@@ -810,12 +773,27 @@ const PublicRecap: React.FC = () => {
             busyLabel="Opening PDF…"
             doneLabel="PDF opened"
             onClick={triggerPdfDownload}
-            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
             style={recapBrandBtn()}
             title="Download branded PDF matching this recap"
           />
         </div>,
       )}
+
+      <SharedPhotoGallerySheet
+        open={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+        title={recap.retailer || recap.name || "Recap photos"}
+        photos={galleryPhotos}
+        initialGroup={photoCategory}
+        onSelectPhoto={(idx) => {
+          setPhotoCategory("all");
+          setLightboxIndex(idx);
+        }}
+        onDownloadZip={photos.length > 0 ? handleDownloadPhotosZip : undefined}
+        zipBusy={zipBusy}
+        zipLabel={`Photos .zip (${photos.length})`}
+      />
 
       {lightboxIndex != null && lightboxPhotos.length > 0 && (
         <PhotoLightbox

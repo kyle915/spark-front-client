@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import CampaignReportView from "@/reports/CampaignReportView";
 import type { CampaignReportData } from "@/reports/CampaignReportView";
-import { computeCampaignConversionPct } from "@/reports/campaignFunnel";
+import { buildCampaignFunnel } from "@/reports/campaignFunnel";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
@@ -101,6 +101,45 @@ const Shell: React.FC<{
   </TenantBrandedRecap>
 );
 
+type ReportSectionKey =
+  | "overview"
+  | "funnel"
+  | "activations"
+  | "photos"
+  | "map"
+  | "ambassadors"
+  | "highlights";
+
+interface ReportSectionJump {
+  key: ReportSectionKey;
+  label: string;
+}
+
+function buildReportJumpSections(
+  report: ReportPayload,
+): ReportSectionJump[] {
+  const items: ReportSectionJump[] = [{ key: "overview", label: "Overview" }];
+  if (buildCampaignFunnel(report.kpis).length > 1) {
+    items.push({ key: "funnel", label: "Funnel" });
+  }
+  if (report.events.length > 0) {
+    items.push({ key: "activations", label: "Activations" });
+  }
+  if (report.photos.length > 0) {
+    items.push({ key: "photos", label: "Photos" });
+  }
+  if (report.events.length > 0) {
+    items.push({ key: "map", label: "Map" });
+  }
+  if (report.ambassadors.length > 0) {
+    items.push({ key: "ambassadors", label: "Team" });
+  }
+  if (report.highlights.length > 0) {
+    items.push({ key: "highlights", label: "Highlights" });
+  }
+  return items;
+}
+
 const PublicCampaignReport: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const origin = useMemo(apiOrigin, []);
@@ -115,11 +154,54 @@ const PublicCampaignReport: React.FC = () => {
   const [report, setReport] = useState<ReportPayload | null>(null);
   const [loadErr, setLoadErr] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
-  const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] =
+    useState<ReportSectionKey>("overview");
+  const reportBodyRef = useRef<HTMLDivElement | null>(null);
   const [zipProgress, setZipProgress] = useState<{
     done: number;
     total: number;
   } | null>(null);
+
+  const scrollToSection = useCallback((key: ReportSectionKey) => {
+    setActiveSection(key);
+    if (typeof window === "undefined") return;
+    if (key === "overview") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const container = reportBodyRef.current;
+    if (!container) return;
+
+    let target: HTMLElement | null = null;
+    if (key === "photos") {
+      target = container.querySelector<HTMLElement>("#campaign-report-photos");
+    } else if (key === "funnel") {
+      target = container.querySelector<HTMLElement>(
+        'section[aria-label="Trial and conversion funnel"]',
+      );
+    } else {
+      const headingNeedle: Record<
+        Exclude<ReportSectionKey, "overview" | "photos" | "funnel">,
+        string
+      > = {
+        activations: "Activations in this report",
+        map: "Activation map",
+        ambassadors: "Brand ambassadors",
+        highlights: "Shopper & field highlights",
+      };
+      const expected = headingNeedle[key];
+      const heading = Array.from(container.querySelectorAll("h2")).find(
+        (h) => h.textContent?.trim() === expected,
+      );
+      target = (heading?.closest("section") as HTMLElement | null) ?? heading ?? null;
+    }
+
+    if (target) {
+      const top =
+        target.getBoundingClientRect().top + window.scrollY - 88;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }
+  }, []);
 
   const handleDownloadPhotosZip = useCallback(async () => {
     if (!report || report.photos.length === 0 || zipProgress) return;
@@ -144,13 +226,6 @@ const PublicCampaignReport: React.FC = () => {
       setZipProgress(null);
     }
   }, [report, zipProgress]);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 240);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // Public pages own their theme: force spark-v2 so the brand tokens
   // resolve even when the visitor has never set a theme (no admin shell to
@@ -288,7 +363,7 @@ const PublicCampaignReport: React.FC = () => {
   }
 
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
-  const convPct = computeCampaignConversionPct(report.kpis);
+  const jumpSections = buildReportJumpSections(report);
   const brandLogoUrl = report.brandName
     ? (tenantLogoCandidates({ name: report.brandName })[0] ?? null)
     : null;
@@ -296,183 +371,103 @@ const PublicCampaignReport: React.FC = () => {
     ? tenantLogoPlate({ name: report.brandName }, true)
     : "light";
 
+  const renderJumpPills = (className: string) => (
+    <nav
+      aria-label="Report sections"
+      className={`no-print print:hidden items-center gap-1 ${className}`}
+    >
+      {jumpSections.map((sec) => {
+        const active = activeSection === sec.key;
+        return (
+          <button
+            key={sec.key}
+            type="button"
+            onClick={() => scrollToSection(sec.key)}
+            aria-current={active ? "location" : undefined}
+            className="px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap"
+            style={{
+              background: active ? "#14160f" : "transparent",
+              color: active ? "#f6f6f2" : "var(--recap-muted, #5c6154)",
+              border: active
+                ? "1px solid #14160f"
+                : "1px solid var(--recap-border, #e2e4d8)",
+            }}
+          >
+            {sec.label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <>
-      {scrolled ? (
+    <Shell
+      brandName={report.brandName}
+      brandLogoUrl={brandLogoUrl}
+      brandLogoPlate={brandLogoPlate}
+      status="APPROVED"
+      actions={
         <div
           role="region"
           aria-label="Campaign report summary bar"
-          className="fixed top-0 inset-x-0 z-40 px-4 py-2.5 transition-all"
-          style={{
-            background: "rgba(246, 246, 242, 0.92)",
-            backdropFilter: "saturate(160%) blur(14px)",
-            WebkitBackdropFilter: "saturate(160%) blur(14px)",
-            borderBottom: "1px solid var(--recap-border, #e2e4d8)",
-            color: "var(--recap-text, #14160f)",
-          }}
+          className="flex items-center gap-2 flex-wrap"
         >
-          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {brandLogoUrl ? (
-                <img
-                  src={brandLogoUrl}
-                  alt={report.brandName || "Brand"}
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                  className="h-6 w-auto max-w-[6.5rem] object-contain rounded shrink-0"
-                  style={
-                    brandLogoPlate === "dark"
-                      ? { background: "#0A0B0D", padding: "3px 6px" }
-                      : undefined
-                  }
-                />
-              ) : null}
-              <div className="min-w-0">
-                <p className="text-xs font-semibold truncate">
-                  {report.brandName && !brandLogoUrl
-                    ? `${report.brandName} · `
-                    : ""}
-                  {report.title}
-                </p>
-                {report.dateRange ? (
-                  <p
-                    className="text-[11px] truncate"
-                    style={{ color: "var(--recap-muted, #5c6154)" }}
-                  >
-                    {report.dateRange}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-            <div className="hidden md:flex items-center gap-4 tab-num text-xs">
-              <div className="flex items-baseline gap-1.5">
-                <span style={{ color: "var(--recap-muted, #5c6154)" }}>Events</span>
-                <span className="font-semibold">
-                  {report.kpis.events.toLocaleString()}
-                </span>
-              </div>
-              <div className="flex items-baseline gap-1.5">
-                <span style={{ color: "var(--recap-muted, #5c6154)" }}>Sampled</span>
-                <span className="font-semibold">
-                  {report.kpis.samplesDistributed.toLocaleString()}
-                </span>
-              </div>
-              <div className="flex items-baseline gap-1.5">
-                <span style={{ color: "var(--recap-muted, #5c6154)" }}>Sold</span>
-                <span className="font-semibold">
-                  {report.kpis.productsSold.toLocaleString()}
-                </span>
-              </div>
-              {convPct ? (
-                <div className="flex items-baseline gap-1.5">
-                  <span style={{ color: "var(--recap-muted, #5c6154)" }}>Conv</span>
-                  <span className="font-semibold">{convPct}</span>
-                </div>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <CopyMorphButton
-                text={shareUrl}
-                label="Copy link"
-                copiedLabel="Copied"
-                className="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold"
-                style={{
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  background: "transparent",
-                  color: "var(--recap-text, #14160f)",
-                }}
-              />
-              {report.photos.length > 0 ? (
-                <button
-                  type="button"
-                  disabled={Boolean(zipProgress)}
-                  onClick={() => void handleDownloadPhotosZip()}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-60"
-                  style={{
-                    border: "1px solid var(--recap-border, #e2e4d8)",
-                    background: "#ffffff",
-                    color: "var(--recap-text, #14160f)",
-                  }}
-                >
-                  {zipProgress
-                    ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
-                    : `↓ Photos .zip (${report.photos.length})`}
-                </button>
-              ) : null}
-              <a
-                href={pdfUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90"
-                style={{
-                  background: "#14160f",
-                  color: "#f6f6f2",
-                  textDecoration: "none",
-                }}
-              >
-                ↓ PDF
-              </a>
-            </div>
-          </div>
-        </div>
-      ) : null}
-      <Shell
-        brandName={report.brandName}
-        brandLogoUrl={brandLogoUrl}
-        brandLogoPlate={brandLogoPlate}
-        status="APPROVED"
-        actions={
-          <div className="flex items-center gap-2">
-            <CopyMorphButton
-              text={shareUrl}
-              label="Copy link"
-              copiedLabel="Copied"
-              className="px-3 py-2 rounded-lg text-xs font-semibold"
+          {jumpSections.length > 1
+            ? renderJumpPills("hidden xl:inline-flex mr-1")
+            : null}
+          <CopyMorphButton
+            text={shareUrl}
+            label="Copy link"
+            copiedLabel="Copied"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+            style={{
+              border: "1px solid var(--recap-border, #e2e4d8)",
+              background: "transparent",
+              color: "var(--recap-text, #14160f)",
+            }}
+          />
+          {report.photos.length > 0 ? (
+            <button
+              type="button"
+              disabled={Boolean(zipProgress)}
+              onClick={() => void handleDownloadPhotosZip()}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-60"
               style={{
                 border: "1px solid var(--recap-border, #e2e4d8)",
                 background: "transparent",
                 color: "var(--recap-text, #14160f)",
               }}
-            />
-            {report.photos.length > 0 ? (
-              <button
-                type="button"
-                disabled={Boolean(zipProgress)}
-                onClick={() => void handleDownloadPhotosZip()}
-                className="px-3 py-2 rounded-lg text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-60"
-                style={{
-                  border: "1px solid var(--recap-border, #e2e4d8)",
-                  background: "transparent",
-                  color: "var(--recap-text, #14160f)",
-                }}
-                title="Download field photos in this report as a .zip archive"
-              >
-                {zipProgress
-                  ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
-                  : `↓ Photos .zip (${report.photos.length})`}
-              </button>
-            ) : null}
-            <a
-              href={pdfUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold transition hover:opacity-90"
-              style={{
-                background: "#14160f",
-                color: "#f6f6f2",
-                textDecoration: "none",
-              }}
-              title="Download this report as a PDF"
+              title="Download field photos in this report as a .zip archive"
             >
-              ↓ Download PDF
-            </a>
-          </div>
-        }
-      >
+              {zipProgress
+                ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                : `↓ Photos .zip (${report.photos.length})`}
+            </button>
+          ) : null}
+          <a
+            href={pdfUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90"
+            style={{
+              background: "#14160f",
+              color: "#f6f6f2",
+              textDecoration: "none",
+            }}
+            title="Download this report as a PDF"
+          >
+            ↓ Download PDF
+          </a>
+        </div>
+      }
+    >
+      {jumpSections.length > 1
+        ? renderJumpPills("flex xl:hidden overflow-x-auto pb-4 -mt-1")
+        : null}
+      <div ref={reportBodyRef}>
         <CampaignReportView report={report} />
-      </Shell>
-    </>
+      </div>
+    </Shell>
   );
 };
 

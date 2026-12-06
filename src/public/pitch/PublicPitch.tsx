@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   FileDown,
   FileText,
   LayoutGrid,
+  MoreHorizontal,
   Presentation,
 } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import {
+  SharedPhotoGallerySheet,
+  type SharedPhotoGalleryItem,
+} from "@/public/SharedPhotoGallerySheet";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
@@ -22,6 +30,7 @@ import {
   fmtPitchPct,
   resolveDeckAccentHex,
   type PitchPayload,
+  type PitchPhoto,
   type PitchSlideDescriptor,
 } from "./pitchDeckTypes";
 
@@ -38,6 +47,333 @@ function sectionLabel(section: string): string {
   if (section === "asked") return "Shopper questions";
   if (section === "passed") return "Objections noted";
   return "Shopper feedback";
+}
+
+function buildPitchGalleryItems(
+  photos: ReadonlyArray<PitchPhoto>,
+): SharedPhotoGalleryItem[] {
+  const categories = new Set(
+    photos.map((p) => (p.category || "").trim()).filter(Boolean),
+  );
+  const stores = new Set(
+    photos.map((p) => (p.store || "").trim()).filter(Boolean),
+  );
+  const retailers = new Set(
+    photos.map((p) => (p.retailer || "").trim()).filter(Boolean),
+  );
+
+  return photos.map((p) => {
+    let group = "In-store proof";
+    if (categories.size >= 2) {
+      group = (p.category || "").trim() || "In-store proof";
+    } else if (stores.size >= 2) {
+      group = (p.store || "").trim() || (p.retailer || "").trim() || "In-store proof";
+    } else if (retailers.size >= 2) {
+      group = (p.retailer || "").trim() || "In-store proof";
+    } else {
+      group =
+        (p.category || "").trim() ||
+        (p.store || "").trim() ||
+        (p.retailer || "").trim() ||
+        "In-store proof";
+    }
+
+    return {
+      id: p.id,
+      url: p.url,
+      title: p.store || p.retailer || "Verified retail door",
+      caption: p.caption || p.store || p.retailer || undefined,
+      group,
+      meta: [p.market, p.eventDate].filter(Boolean).join(" · ") || undefined,
+    };
+  });
+}
+
+function MiniSlidePreview({
+  slide,
+  accentHex,
+}: {
+  slide: PitchSlideDescriptor;
+  accentHex: string;
+}) {
+  if (slide.id.startsWith("photos-") && "photos" in slide) {
+    const thumbs = slide.photos.slice(0, 3);
+    return (
+      <div className="grid grid-cols-3 gap-1 h-10">
+        {thumbs.map((p, idx) => (
+          <img
+            key={p.id || `${p.url}-${idx}`}
+            src={p.url}
+            alt=""
+            loading="lazy"
+            className="w-full h-full object-cover rounded-[4px]"
+            style={{ background: "#eeefe8" }}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (slide.id === "cover") {
+    return (
+      <div className="space-y-1.5 h-10 flex flex-col justify-center">
+        <div
+          className="h-2 w-4/5 rounded-sm"
+          style={{ background: "#14160f", opacity: 0.85 }}
+        />
+        <div
+          className="h-1.5 w-3/5 rounded-sm"
+          style={{ background: "#c8ccbe" }}
+        />
+        <div className="grid grid-cols-4 gap-1 pt-0.5">
+          {[0, 1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-2.5 rounded-[3px]"
+              style={{
+                background: n === 3 ? accentHex : "#eeefe8",
+                opacity: n === 3 ? 0.85 : 1,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (slide.id === "halo") {
+    const bars = [38, 92, 68, 56, 50];
+    return (
+      <div className="flex items-end gap-1 h-10 px-1 pt-1">
+        {bars.map((h, i) => (
+          <div
+            key={i}
+            className="flex-1 rounded-t-[2px]"
+            style={{
+              height: `${h}%`,
+              background: i === 0 ? "#c8ccbe" : accentHex,
+              opacity: i === 0 ? 0.85 : 0.85,
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (slide.id === "shelf") {
+    return (
+      <div className="space-y-2 h-10 flex flex-col justify-center">
+        <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#e5e7dd" }}>
+          <div className="h-full w-[88%] rounded-full" style={{ background: okInk }} />
+        </div>
+        <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#e5e7dd" }}>
+          <div className="h-full w-[78%] rounded-full" style={{ background: accentHex }} />
+        </div>
+      </div>
+    );
+  }
+
+  if (slide.id === "footprint") {
+    return (
+      <div className="grid grid-cols-12 gap-1.5 h-10 items-center">
+        <div
+          className="col-span-7 h-full rounded-[4px] p-1 grid grid-cols-3 gap-0.5"
+          style={{ background: "#f4f5ef", border: "1px solid #e2e4d8" }}
+        >
+          {[0.3, 0.85, 0.45, 0.65, 0.9, 0.25].map((op, i) => (
+            <div
+              key={i}
+              className="rounded-[2px]"
+              style={{ background: accentHex, opacity: op }}
+            />
+          ))}
+        </div>
+        <div className="col-span-5 space-y-1">
+          <div className="h-1.5 w-full rounded-sm" style={{ background: "#d4d7cb" }} />
+          <div className="h-1.5 w-4/5 rounded-sm" style={{ background: "#e2e4d8" }} />
+          <div className="h-1.5 w-3/5 rounded-sm" style={{ background: "#e2e4d8" }} />
+        </div>
+      </div>
+    );
+  }
+
+  if (slide.id === "kpis" || slide.id === "stores") {
+    return (
+      <div className="grid grid-cols-2 gap-1 h-10">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="rounded-[4px] p-1 flex flex-col justify-center gap-0.5"
+            style={{ background: "#f4f5ef", border: "1px solid #e2e4d8" }}
+          >
+            <div
+              className="h-1 w-2/3 rounded-sm"
+              style={{ background: i === 0 ? accentHex : "#14160f", opacity: 0.7 }}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5 h-10 flex flex-col justify-center">
+      <div className="h-1.5 w-full rounded-sm" style={{ background: "#d4d7cb" }} />
+      <div className="h-1.5 w-5/6 rounded-sm" style={{ background: "#e2e4d8" }} />
+      <div className="h-1.5 w-2/3 rounded-sm" style={{ background: "#e2e4d8" }} />
+    </div>
+  );
+}
+
+/**
+ * Canva-inspired horizontal bottom slide-thumbnail filmstrip for Deck mode.
+ */
+export function PitchSlideFilmstrip({
+  slides,
+  activeSlide,
+  onSelect,
+  accentHex,
+}: {
+  slides: ReadonlyArray<PitchSlideDescriptor>;
+  activeSlide: number;
+  onSelect: (index: number) => void;
+  accentHex: string;
+}) {
+  const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const clamped = Math.min(Math.max(0, activeSlide), Math.max(0, slides.length - 1));
+  const current = slides[clamped];
+
+  useEffect(() => {
+    const el = cardRefs.current[clamped];
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({
+        behavior: "smooth",
+        inline: "nearest",
+        block: "nearest",
+      });
+    }
+  }, [clamped]);
+
+  if (slides.length <= 1) return null;
+
+  return (
+    <nav
+      aria-label="Slide filmstrip"
+      className="no-print print:hidden rounded-2xl p-3 space-y-2.5"
+      style={{
+        background: "#ffffff",
+        border: `1px solid ${border}`,
+        boxShadow: "0 1px 3px rgba(20,22,15,0.04)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="mono text-[11px] font-semibold tab-num shrink-0"
+            style={{ color: ink }}
+          >
+            {clamped + 1} / {slides.length}
+          </span>
+          {current ? (
+            <span
+              className="text-xs font-medium truncate"
+              style={{ color: muted }}
+            >
+              {current.title}
+            </span>
+          ) : null}
+        </div>
+        <span
+          className="hidden sm:inline mono text-[10px] shrink-0"
+          style={{ color: muted }}
+        >
+          Use ← → keys
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label="Previous slide"
+          disabled={clamped <= 0}
+          onClick={() => onSelect(Math.max(0, clamped - 1))}
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 disabled:opacity-35 cursor-pointer transition hover:opacity-85"
+          style={{
+            background: "#f6f6f2",
+            border: `1px solid ${border}`,
+            color: ink,
+          }}
+        >
+          <ChevronLeft size={15} />
+        </button>
+
+        <div
+          role="tablist"
+          aria-label="Deck slides"
+          className="flex items-stretch gap-2.5 overflow-x-auto py-1 px-0.5 flex-1 min-w-0"
+        >
+          {slides.map((s, idx) => {
+            const active = idx === clamped;
+            return (
+              <button
+                key={s.id}
+                ref={(el) => {
+                  cardRefs.current[idx] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-current={active ? "step" : undefined}
+                onClick={() => onSelect(idx)}
+                className="shrink-0 w-[156px] sm:w-[168px] rounded-xl overflow-hidden text-left transition cursor-pointer flex flex-col focus:outline-none"
+                style={{
+                  background: "#ffffff",
+                  border: active ? "2px solid #14160f" : "1px solid #e2e4d8",
+                  boxShadow: active
+                    ? "0 0 0 2px rgba(20, 22, 15, 0.14)"
+                    : "0 1px 2px rgba(20, 22, 15, 0.03)",
+                }}
+              >
+                <div className="h-1 w-full shrink-0" style={{ background: accentHex }} />
+                <div className="p-2 flex-1 flex flex-col justify-between gap-2">
+                  <MiniSlidePreview slide={s} accentHex={accentHex} />
+                  <div className="flex items-baseline justify-between gap-1.5">
+                    <span
+                      className="text-[11px] font-semibold truncate"
+                      style={{ color: active ? ink : muted }}
+                    >
+                      {s.label}
+                    </span>
+                    <span
+                      className="mono text-[10px] tab-num shrink-0"
+                      style={{ color: active ? ink : muted }}
+                    >
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          aria-label="Next slide"
+          disabled={clamped >= slides.length - 1}
+          onClick={() => onSelect(Math.min(slides.length - 1, clamped + 1))}
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 disabled:opacity-35 cursor-pointer transition hover:opacity-85"
+          style={{
+            background: "#f6f6f2",
+            border: `1px solid ${border}`,
+            color: ink,
+          }}
+        >
+          <ChevronRight size={15} />
+        </button>
+      </div>
+    </nav>
+  );
 }
 
 /**
@@ -59,6 +395,11 @@ const PublicPitch: React.FC = () => {
   const [passcode, setPasscode] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const moreContainerRef = useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const [viewMode, setViewMode] = useState<"readout" | "deck" | "scroll">(() =>
     initialViewParam === "readout"
       ? "readout"
@@ -69,6 +410,16 @@ const PublicPitch: React.FC = () => {
   const [activeSlide, setActiveSlide] = useState(0);
   const [exportingPptx, setExportingPptx] = useState(false);
   const [pptxNotice, setPptxNotice] = useState<string | null>(null);
+
+  useDismissableLayer(moreOpen, () => setMoreOpen(false), moreContainerRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -169,7 +520,12 @@ const PublicPitch: React.FC = () => {
   }, [autoPrint, loading, data]);
 
   useEffect(() => {
-    if (viewMode !== "deck" || slides.length <= 1 || lightboxIndex !== null) {
+    if (
+      viewMode !== "deck" ||
+      slides.length <= 1 ||
+      lightboxIndex !== null ||
+      galleryOpen
+    ) {
       return;
     }
     const onKey = (e: KeyboardEvent) => {
@@ -192,7 +548,30 @@ const PublicPitch: React.FC = () => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [viewMode, slides.length, lightboxIndex]);
+  }, [viewMode, slides.length, lightboxIndex, galleryOpen]);
+
+  const handleCopyLink = useCallback(async () => {
+    const shareUrl =
+      typeof window !== "undefined" ? window.location.href : "";
+    try {
+      if (
+        shareUrl &&
+        typeof navigator !== "undefined" &&
+        navigator.clipboard
+      ) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      setCopiedLink(true);
+      if (copyTimerRef.current != null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedLink(false);
+      }, 1800);
+    } catch {
+      // Clipboard blocked
+    }
+  }, []);
 
   const handleDownloadPptx = async () => {
     if (!data || exportingPptx) return;
@@ -343,6 +722,7 @@ const PublicPitch: React.FC = () => {
       name: store || p.category || undefined,
     };
   });
+  const galleryPhotos = buildPitchGalleryItems(photos);
 
   const winningSkus = data.winningSkus || [];
   const totalVisitsNum = Number(kpis.totalVisits || 0);
@@ -545,12 +925,20 @@ const PublicPitch: React.FC = () => {
                     {slide.title}
                   </h2>
                 </div>
-                <span
-                  className="mono text-[11px] tab-num"
-                  style={{ color: muted }}
-                >
-                  Slide {idx + 1} / {slides.length}
-                </span>
+                {slide.id.startsWith("photos-") && photos.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setGalleryOpen(true)}
+                    className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                    style={{
+                      background: "#ffffff",
+                      border: `1px solid ${border}`,
+                      color: ink,
+                    }}
+                  >
+                    View all {photos.length} photos
+                  </button>
+                ) : null}
               </div>
 
               {slide.id === "kpis" ? (
@@ -1300,9 +1688,8 @@ const PublicPitch: React.FC = () => {
     <RecapDocument
       page
       brandName={brandDisplayName}
-      status={viewMode === "readout" ? "Buyer Proof Pack" : "Buyer QBR Deck"}
       actions={
-        <div className="no-print print:hidden flex flex-wrap items-center gap-2">
+        <div className="no-print print:hidden flex items-center gap-2 shrink-0">
           <div
             className="inline-flex rounded-lg p-0.5"
             style={{ background: "#eeefe8", border: `1px solid ${border}` }}
@@ -1333,46 +1720,99 @@ const PublicPitch: React.FC = () => {
               <Presentation size={13} strokeWidth={1.8} />
               Deck
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("scroll")}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer"
-              style={{
-                background: viewMode === "scroll" ? "#ffffff" : "transparent",
-                color: viewMode === "scroll" ? ink : muted,
-              }}
-            >
-              <LayoutGrid size={13} strokeWidth={1.8} />
-              All slides
-            </button>
           </div>
           <button
             type="button"
             disabled={exportingPptx}
             onClick={() => void handleDownloadPptx()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
             style={{
-              background: ink,
+              background: "#14160f",
               color: "#ffffff",
-              border: `1px solid ${ink}`,
+              border: "1px solid #14160f",
             }}
           >
             <Download size={13} strokeWidth={1.85} />
             {exportingPptx ? "Building .pptx…" : "Download .pptx"}
           </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-            style={{
-              border: `1px solid ${border}`,
-              background: "#ffffff",
-              color: ink,
-            }}
-          >
-            <FileDown size={13} strokeWidth={1.85} />
-            Save PDF
-          </button>
+          <div ref={moreContainerRef} className="relative">
+            <button
+              type="button"
+              aria-label="More options"
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+              style={{
+                border: `1px solid ${border}`,
+                background: "#ffffff",
+                color: ink,
+              }}
+            >
+              <MoreHorizontal size={14} strokeWidth={1.9} />
+              <span className="hidden sm:inline">More</span>
+            </button>
+            {moreOpen ? (
+              <div
+                role="menu"
+                aria-label="Deck actions"
+                className="absolute right-0 mt-1.5 w-44 rounded-xl p-1.5 z-30 space-y-0.5"
+                style={{
+                  background: "#ffffff",
+                  border: `1px solid ${border}`,
+                  boxShadow: "0 12px 28px rgba(20, 22, 15, 0.1)",
+                }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleCopyLink()}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: ink }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {copiedLink ? (
+                      <Check size={13} strokeWidth={2} style={{ color: okInk }} />
+                    ) : (
+                      <Copy size={13} strokeWidth={1.85} />
+                    )}
+                    {copiedLink ? "Copied" : "Copy link"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    window.print();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: ink }}
+                >
+                  <FileDown size={13} strokeWidth={1.85} />
+                  Save PDF
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setViewMode("scroll");
+                    setMoreOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: ink }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <LayoutGrid size={13} strokeWidth={1.85} />
+                    All slides
+                  </span>
+                  {viewMode === "scroll" ? (
+                    <Check size={13} strokeWidth={2} style={{ color: okInk }} />
+                  ) : null}
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
       }
     >
@@ -1683,52 +2123,103 @@ const PublicPitch: React.FC = () => {
                   aria-label="In-store field and shelf photos"
                   className="space-y-3"
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h2
-                      className="display text-lg font-semibold"
-                      style={{ color: ink, letterSpacing: "-0.02em" }}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-2.5 flex-wrap">
+                      <h2
+                        className="display text-lg font-semibold"
+                        style={{ color: ink, letterSpacing: "-0.02em" }}
+                      >
+                        In-store &amp; shelf proof
+                      </h2>
+                      <span className="text-xs tab-num" style={{ color: muted }}>
+                        {photos.length} verified activation{" "}
+                        {photos.length === 1 ? "photo" : "photos"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setGalleryOpen(true)}
+                      className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                      style={{
+                        background: "#ffffff",
+                        border: `1px solid ${border}`,
+                        color: ink,
+                      }}
                     >
-                      In-store &amp; shelf proof
-                    </h2>
-                    <span className="text-xs tab-num" style={{ color: muted }}>
-                      {photos.length} verified activation{" "}
+                      View all {photos.length}{" "}
                       {photos.length === 1 ? "photo" : "photos"}
-                    </span>
+                    </button>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {photos.slice(0, 6).map((p, idx) => (
-                      <button
-                        key={p.id || p.url}
-                        type="button"
-                        onClick={() => setLightboxIndex(idx)}
-                        className="rounded-lg overflow-hidden text-left transition hover:opacity-95 cursor-pointer break-inside-avoid"
-                        style={{
-                          border: `1px solid ${border}`,
-                          background: "#ffffff",
-                        }}
-                      >
-                        <img
-                          src={p.url}
-                          alt={p.caption || p.store || "In-store activation photo"}
-                          className="w-full aspect-[4/3] object-cover"
-                          loading="lazy"
-                        />
-                        <div className="p-2.5 space-y-0.5">
-                          <p
-                            className="text-xs font-semibold truncate"
-                            style={{ color: ink }}
-                          >
-                            {p.store || p.retailer || "Verified retail door"}
-                          </p>
-                          <p
-                            className="text-[11px] tab-num truncate"
-                            style={{ color: muted }}
-                          >
-                            {[p.market, p.eventDate].filter(Boolean).join(" · ")}
-                          </p>
-                        </div>
-                      </button>
-                    ))}
+                    {photos.slice(0, 6).map((p, idx) => {
+                      const overflowCount = Math.max(0, photos.length - 6);
+                      const isOverflowTile = idx === 5 && overflowCount > 0;
+                      return (
+                        <button
+                          key={p.id || p.url}
+                          type="button"
+                          onClick={() =>
+                            isOverflowTile
+                              ? setGalleryOpen(true)
+                              : setLightboxIndex(idx)
+                          }
+                          aria-label={
+                            isOverflowTile
+                              ? `View all ${photos.length} photos (${overflowCount} more)`
+                              : p.caption ||
+                                p.store ||
+                                "In-store activation photo"
+                          }
+                          className="rounded-lg overflow-hidden text-left transition hover:opacity-95 cursor-pointer break-inside-avoid"
+                          style={{
+                            border: `1px solid ${border}`,
+                            background: "#ffffff",
+                          }}
+                        >
+                          <div className="relative">
+                            <img
+                              src={p.url}
+                              alt={
+                                p.caption ||
+                                p.store ||
+                                "In-store activation photo"
+                              }
+                              className="w-full aspect-[4/3] object-cover"
+                              loading="lazy"
+                            />
+                            {isOverflowTile ? (
+                              <span
+                                className="no-print print:hidden absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
+                                style={{
+                                  background: "rgba(20, 22, 15, 0.58)",
+                                  backdropFilter: "blur(4px)",
+                                  WebkitBackdropFilter: "blur(4px)",
+                                  color: "#ffffff",
+                                }}
+                              >
+                                +{overflowCount} more
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="p-2.5 space-y-0.5">
+                            <p
+                              className="text-xs font-semibold truncate"
+                              style={{ color: ink }}
+                            >
+                              {p.store || p.retailer || "Verified retail door"}
+                            </p>
+                            <p
+                              className="text-[11px] tab-num truncate"
+                              style={{ color: muted }}
+                            >
+                              {[p.market, p.eventDate]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </section>
               ) : null}
@@ -1745,71 +2236,29 @@ const PublicPitch: React.FC = () => {
             </div>
           </article>
         ) : (
-          <>
-            {viewMode === "deck" && slides.length > 1 ? (
-              <nav
-                aria-label="Slide navigation"
-                className="no-print print:hidden flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
-                style={{ background: "#ffffff", border: `1px solid ${border}` }}
-              >
-                <div className="flex flex-wrap items-center gap-1">
-                  {slides.map((s, idx) => {
-                    const active = idx === clampedSlide;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        aria-current={active ? "step" : undefined}
-                        onClick={() => setActiveSlide(idx)}
-                        className="px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer"
-                        style={{
-                          background: active ? ink : "transparent",
-                          color: active ? "#ffffff" : muted,
-                        }}
-                      >
-                        {idx + 1}. {s.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="inline-flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    aria-label="Previous slide"
-                    disabled={clampedSlide <= 0}
-                    onClick={() => setActiveSlide((i) => Math.max(0, i - 1))}
-                    className="p-1.5 rounded-md disabled:opacity-35 cursor-pointer"
-                    style={{ border: `1px solid ${border}`, color: ink }}
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <span
-                    className="mono text-[11px] px-1.5 tab-num"
-                    style={{ color: muted }}
-                  >
-                    {clampedSlide + 1} / {slides.length}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Next slide"
-                    disabled={clampedSlide >= slides.length - 1}
-                    onClick={() =>
-                      setActiveSlide((i) => Math.min(slides.length - 1, i + 1))
-                    }
-                    className="p-1.5 rounded-md disabled:opacity-35 cursor-pointer"
-                    style={{ border: `1px solid ${border}`, color: ink }}
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              </nav>
-            ) : null}
-
+          <div className="space-y-4">
             <div className="space-y-6">
               {slides.map((slide, idx) => renderSlideCard(slide, idx))}
             </div>
-          </>
+
+            {viewMode === "deck" && slides.length > 1 ? (
+              <PitchSlideFilmstrip
+                slides={slides}
+                activeSlide={clampedSlide}
+                onSelect={setActiveSlide}
+                accentHex={accentHex}
+              />
+            ) : null}
+          </div>
         )}
+
+        <SharedPhotoGallerySheet
+          open={galleryOpen}
+          onClose={() => setGalleryOpen(false)}
+          title={`${brandDisplayName || "Brand"} · In-store & shelf photos`}
+          photos={galleryPhotos}
+          onSelectPhoto={(idx) => setLightboxIndex(idx)}
+        />
 
         {lightboxIndex !== null && lightbox[lightboxIndex] && (
           <PhotoLightbox
