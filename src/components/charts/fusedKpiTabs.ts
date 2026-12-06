@@ -13,7 +13,6 @@ export interface FusedKpiTabItem {
   figure: ReactNode;
   delta?: FusedKpiDelta | null;
   note?: ReactNode;
-  sparklinePoints?: readonly number[];
   untracked?: boolean;
   /** Optional title tooltip on the tab button. */
   title?: string;

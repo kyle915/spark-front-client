@@ -365,7 +365,6 @@ const TenantKpiComparison: React.FC<{
       {/* Headline KPIs — unified hairline-divided KPI band */}
       <FusedKpiHeaderBand
         items={headlineBandItems}
-        showSparklines={false}
         ariaLabel="Period comparison headline KPIs"
       />
 

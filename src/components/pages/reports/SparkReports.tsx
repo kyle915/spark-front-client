@@ -823,22 +823,6 @@ const VelocityFusedHeader: React.FC<{
   const priorLabel = priorWin?.shortLabel ?? "prior window";
   const priorAvg = priorMetrics ? perEvent(priorMetrics.total, priorMetrics.recaps) : null;
 
-  const weeklySampled = useMemo(
-    () => (breakdown?.byWeek ?? []).map((w) => w.consumers),
-    [breakdown?.byWeek],
-  );
-  const weeklyRecaps = useMemo(
-    () => (breakdown?.byWeek ?? []).map((w) => w.recaps),
-    [breakdown?.byWeek],
-  );
-  const weeklyAvg = useMemo(
-    () =>
-      (breakdown?.byWeek ?? []).map((w) =>
-        w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
-      ),
-    [breakdown?.byWeek],
-  );
-
   const items = useMemo<FusedKpiTabItem[]>(
     () => [
       {
@@ -849,7 +833,6 @@ const VelocityFusedHeader: React.FC<{
           ? toBandDelta(formatPercentDelta(sampled, priorMetrics?.total, priorLabel))
           : null,
         note: `${recaps.toLocaleString("en-US")} approved ${recaps === 1 ? "recap" : "recaps"}`,
-        sparklinePoints: weeklySampled,
       },
       {
         key: "sold",
@@ -892,7 +875,6 @@ const VelocityFusedHeader: React.FC<{
           ? toBandDelta(formatPercentDelta(recaps, priorMetrics?.recaps, priorLabel))
           : null,
         note: "approved activations",
-        sparklinePoints: weeklyRecaps,
       },
       {
         key: "avg",
@@ -902,7 +884,6 @@ const VelocityFusedHeader: React.FC<{
           ? toBandDelta(formatPercentDelta(avg, priorAvg, priorLabel))
           : null,
         note: "sampled per activation",
-        sparklinePoints: weeklyAvg,
       },
     ],
     [
@@ -912,7 +893,6 @@ const VelocityFusedHeader: React.FC<{
       priorMetrics?.recaps,
       priorLabel,
       recaps,
-      weeklySampled,
       sold,
       comparePrior,
       conv?.previousSold,
@@ -920,10 +900,8 @@ const VelocityFusedHeader: React.FC<{
       conv?.previousPct,
       conv?.engagements,
       convPct,
-      weeklyRecaps,
       avg,
       priorAvg,
-      weeklyAvg,
     ],
   );
 

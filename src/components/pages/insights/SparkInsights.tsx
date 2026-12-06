@@ -338,22 +338,6 @@ const InsightsFusedKpiStageInner: React.FC<{
     totalSampled,
   );
 
-  const weeklySampledPoints = useMemo(
-    () => (breakdown?.byWeek ?? []).map((w) => w.consumers),
-    [breakdown?.byWeek],
-  );
-  const weeklyEventsPoints = useMemo(
-    () => (breakdown?.byWeek ?? []).map((w) => w.recaps),
-    [breakdown?.byWeek],
-  );
-  const weeklyAvgPoints = useMemo(
-    () =>
-      (breakdown?.byWeek ?? []).map((w) =>
-        w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
-      ),
-    [breakdown?.byWeek],
-  );
-
   const kpiTabs = useMemo<FusedKpiTabItem[]>(
     () => [
       {
@@ -364,7 +348,6 @@ const InsightsFusedKpiStageInner: React.FC<{
           formatPercentDelta(totalSampled, priorSampled, priorLabel),
         ),
         note: `${totalEvents.toLocaleString("en-US")} approved ${totalEvents === 1 ? "recap" : "recaps"}`,
-        sparklinePoints: weeklySampledPoints,
         title: "Plot consumers sampled trend & top splits",
       },
       {
@@ -406,7 +389,6 @@ const InsightsFusedKpiStageInner: React.FC<{
           formatPercentDelta(totalEvents, priorEvents, priorLabel),
         ),
         note: "approved activations",
-        sparklinePoints: weeklyEventsPoints,
         title: "Plot approved activations per week & splits",
       },
       {
@@ -417,7 +399,6 @@ const InsightsFusedKpiStageInner: React.FC<{
           formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
         ),
         note: "sampled per activation",
-        sparklinePoints: weeklyAvgPoints,
         title: "Plot average sampled per activation",
       },
     ],
@@ -426,7 +407,6 @@ const InsightsFusedKpiStageInner: React.FC<{
       priorSampled,
       priorLabel,
       totalEvents,
-      weeklySampledPoints,
       sold,
       conv?.previousSold,
       conv?.previousLabel,
@@ -434,10 +414,8 @@ const InsightsFusedKpiStageInner: React.FC<{
       convPct,
       convEngagements,
       priorEvents,
-      weeklyEventsPoints,
       avgPerEvent,
       priorAvg,
-      weeklyAvgPoints,
     ],
   );
 

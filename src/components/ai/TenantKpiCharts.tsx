@@ -393,7 +393,6 @@ type KpiTile = {
   metric?: KpiMetric;
   /** Which monthlyTrend series key clicking this tab plots below. */
   seriesKey?: string;
-  sparklinePoints?: readonly number[];
 };
 
 type TileState = {
@@ -511,11 +510,6 @@ const TenantKpiCharts: React.FC<{
   } => {
     if (!kpis) return { tabs: [], audienceTiles: [] };
     const program = kpis.program;
-    const sparkFor = (key: string) => trend.map((m) => seriesValue(m, key));
-    const recapsSpark = trend.map((m) => m.recaps);
-    const convSpark = computeMonthlyConversionSeries(trend).values.map(
-      (v) => v ?? 0,
-    );
 
     if (program) {
       const audience = [
@@ -556,7 +550,6 @@ const TenantKpiCharts: React.FC<{
           count: program.consumersSampled,
           metric: "consumers_reached",
           seriesKey: "consumersSampled",
-          sparklinePoints: sparkFor("consumersSampled"),
           sub:
             program.dryDemos > 0
               ? `${fmt(program.demos)} demos · incl. ${fmt(program.dryDemos)} dry`
@@ -569,7 +562,6 @@ const TenantKpiCharts: React.FC<{
           count: program.unitsSold,
           metric: "products_sold",
           seriesKey: "unitsSold",
-          sparklinePoints: sparkFor("unitsSold"),
           sub: `${fmt(program.cansSold)} cans · ${fmt(program.packsSold)} packs`,
         },
         {
@@ -578,7 +570,6 @@ const TenantKpiCharts: React.FC<{
           value:
             program.conversionPct == null ? "—" : `${program.conversionPct}%`,
           seriesKey: "conversion",
-          sparklinePoints: convSpark,
           sub: formula,
           primary: true,
         },
@@ -588,7 +579,6 @@ const TenantKpiCharts: React.FC<{
           value: fmt(program.demos),
           count: program.demos,
           seriesKey: "recaps",
-          sparklinePoints: recapsSpark,
           sub: `${fmt(program.recaps)} recaps approved`,
         },
         {
@@ -622,7 +612,6 @@ const TenantKpiCharts: React.FC<{
         ...(t.note ? { sub: t.note } : {}),
         metric: samplingTileMetric(t.key, kpis),
         seriesKey: sKey,
-        sparklinePoints: sparkFor(sKey),
       };
     });
     const avgPerEvent =
@@ -642,7 +631,6 @@ const TenantKpiCharts: React.FC<{
         primary: true,
         metric: "products_sold",
         seriesKey: "unitsSold",
-        sparklinePoints: sparkFor("unitsSold"),
       },
       {
         key: "recaps",
@@ -650,7 +638,6 @@ const TenantKpiCharts: React.FC<{
         value: fmt(kpis.events),
         count: kpis.events,
         seriesKey: "recaps",
-        sparklinePoints: recapsSpark,
         sub: `${fmt(kpis.recaps)} recaps`,
       },
       ...(avgPerEvent != null && sampling.length <= 2
@@ -695,7 +682,7 @@ const TenantKpiCharts: React.FC<{
         metric: t.metric,
       }));
     return { tabs, audienceTiles: optional };
-  }, [kpis, trend, series]);
+  }, [kpis, series]);
 
   if (!kpis) return null;
 
@@ -733,7 +720,6 @@ const TenantKpiCharts: React.FC<{
       ),
       untracked: state.untracked,
       note: [t.sub, state.pending].filter(Boolean).join(" · ") || undefined,
-      sparklinePoints: t.sparklinePoints,
       title: `Switch monthly trend to ${t.label}`,
     };
   });

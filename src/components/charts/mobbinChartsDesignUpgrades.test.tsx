@@ -51,7 +51,7 @@ const srcRoot = join(here, "../..");
 const readSrc = (rel: string) => readFileSync(join(srcRoot, rel), "utf8");
 
 describe("1. Fused KPI metric tab header band & unified date range", () => {
-  it("renders all 5 clickable KPI tabs with tabular figures, deltas, and sparklines", () => {
+  it("renders all 5 clickable KPI tabs with tabular figures and deltas without header sparkline clutter", () => {
     const html = renderToStaticMarkup(
       <FusedKpiHeaderBand
         activeKey="sampled"
@@ -62,7 +62,6 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
             label: "Consumers sampled",
             figure: "10,782",
             delta: { direction: "up", label: "+24%", sublabel: "vs prior 30d" },
-            sparklinePoints: [120, 180, 260, 310],
           },
           {
             key: "sold",
@@ -80,7 +79,6 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
             key: "activations",
             label: "Events run",
             figure: "18",
-            sparklinePoints: [3, 4, 5, 6],
           },
           {
             key: "avg",
@@ -102,7 +100,10 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
     expect(html).toContain("Avg / event");
     expect(html).toContain("10,782");
     expect(html).toContain("+24%");
-    expect(html).toContain("<svg");
+    expect(html).not.toContain("linearGradient");
+    expect(readSrc("components/charts/FusedKpiHeaderBand.tsx")).not.toContain(
+      "MiniSparkline",
+    );
   });
 
   it("derives monthly conversion series safely and wires unified range on SparkInsights", () => {

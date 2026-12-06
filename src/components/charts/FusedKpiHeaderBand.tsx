@@ -1,5 +1,5 @@
 import React, { type KeyboardEvent } from "react";
-import { KpiDeltaBadge, MiniSparkline } from "@/motion/StudioKpiCard";
+import { KpiDeltaBadge } from "@/motion/StudioKpiCard";
 import { fusedKpiGridClass, type FusedKpiTabItem } from "./fusedKpiTabs";
 
 export interface FusedKpiHeaderBandProps {
@@ -9,22 +9,19 @@ export interface FusedKpiHeaderBandProps {
   /** Selecting a tab switches the attached chart series below. */
   onSelect?: (key: string) => void;
   ariaLabel?: string;
-  /** Renders optional mini sparklines when points are provided (default true). */
-  showSparklines?: boolean;
   className?: string;
 }
 
 /**
  * Hairline-divided KPI header band fused directly to the top of a chart card.
  * Clicking a KPI tab switches the active chart series below it while displaying
- * tabular numerals, delta pills, and optional mini trend sparklines.
+ * tabular numerals and delta pills.
  */
 export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
   items,
   activeKey = null,
   onSelect,
   ariaLabel = "Chart KPI metrics",
-  showSparklines = true,
   className = "",
 }) => {
   if (items.length === 0) return null;
@@ -53,17 +50,6 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
     >
       {items.map((item, idx) => {
         const isActive = interactive && activeKey === item.key;
-        const sparkTone =
-          item.delta?.direction === "up"
-            ? "positive"
-            : item.delta?.direction === "down"
-              ? "negative"
-              : "neutral";
-        const hasSparkline =
-          showSparklines &&
-          Array.isArray(item.sparklinePoints) &&
-          item.sparklinePoints.length >= 2 &&
-          item.sparklinePoints.some((p) => Number.isFinite(p) && p > 0);
 
         const cellInner = (
           <>
@@ -78,45 +64,32 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               />
             ) : null}
 
-            <div className="flex items-start justify-between gap-2 w-full min-w-0">
-              <div className="min-w-0 flex-1">
-                <p
-                  className="text-xs font-medium m-0 truncate"
-                  style={{
-                    color: isActive
-                      ? "var(--spark-text)"
-                      : "var(--spark-text-secondary)",
-                  }}
-                >
-                  {item.label}
-                </p>
-                <div
-                  className={`display tab-num mt-1.5 font-semibold leading-none truncate ${
-                    item.untracked
-                      ? "text-sm font-normal"
-                      : "text-xl sm:text-2xl"
-                  }`}
-                  style={{
-                    color: item.untracked
-                      ? "var(--spark-text-meta)"
-                      : "var(--spark-text)",
-                    letterSpacing: item.untracked ? undefined : "-0.03em",
-                  }}
-                >
-                  {item.figure}
-                </div>
+            <div className="w-full min-w-0">
+              <p
+                className="text-xs font-medium m-0 truncate"
+                style={{
+                  color: isActive
+                    ? "var(--spark-text)"
+                    : "var(--spark-text-secondary)",
+                }}
+              >
+                {item.label}
+              </p>
+              <div
+                className={`display tab-num mt-1.5 font-semibold leading-none truncate ${
+                  item.untracked
+                    ? "text-sm font-normal"
+                    : "text-xl sm:text-2xl"
+                }`}
+                style={{
+                  color: item.untracked
+                    ? "var(--spark-text-meta)"
+                    : "var(--spark-text)",
+                  letterSpacing: item.untracked ? undefined : "-0.03em",
+                }}
+              >
+                {item.figure}
               </div>
-
-              {hasSparkline && item.sparklinePoints ? (
-                <div className="hidden sm:flex items-center pt-1 shrink-0">
-                  <MiniSparkline
-                    points={item.sparklinePoints}
-                    tone={sparkTone}
-                    width={54}
-                    height={20}
-                  />
-                </div>
-              ) : null}
             </div>
 
             {item.delta ? (
