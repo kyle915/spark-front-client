@@ -10,6 +10,11 @@ import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { subscribeRequestApprovalChanged } from "@/requests/requestApprovalSync";
 import {
+  isAlertUnread,
+  loadAlertReadState,
+  subscribeAlertsReadChanged,
+} from "@/components/pages/alerts/alertsReadSync";
+import {
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
@@ -30,19 +35,6 @@ export type SidebarCounts = {
   recapsNeedsReview: number;
   pendingWalkups: number;
 };
-
-const ALERTS_READ_KEY = "@spark.alerts.readKeys.v1";
-
-function loadReadKeys(): Set<string> {
-  try {
-    const raw = localStorage.getItem(ALERTS_READ_KEY);
-    if (!raw) return new Set();
-    const arr = JSON.parse(raw);
-    return new Set(Array.isArray(arr) ? arr : []);
-  } catch {
-    return new Set();
-  }
-}
 
 const sidebarCountsVariables = (tenantId: string | null | undefined) => ({
   tenantId: tenantId || null,
@@ -74,12 +66,18 @@ export function useSidebarCounts(): SidebarCounts {
 
   const baseApprovals = data?.sidebarRequestCounts?.approvals ?? 0;
   const [approvalEpoch, setApprovalEpoch] = useState(0);
+  const [alertsReadEpoch, setAlertsReadEpoch] = useState(0);
 
   useEffect(
     () =>
       subscribeRequestApprovalChanged(() =>
         setApprovalEpoch((e) => e + 1),
       ),
+    [],
+  );
+
+  useEffect(
+    () => subscribeAlertsReadChanged(() => setAlertsReadEpoch((e) => e + 1)),
     [],
   );
 
@@ -126,21 +124,40 @@ export function useSidebarCounts(): SidebarCounts {
   }, [isClient, scopeKey, tenantId, baseApprovals, approvalEpoch]);
 
   return useMemo(() => {
+    void alertsReadEpoch;
     const counts = data?.sidebarRequestCounts;
     let alertsUnread = 0;
-    const readKeys = loadReadKeys();
+    const { readKeys, clearedAtMs } = loadAlertReadState(tenantId);
     for (const row of data?.sidebarAlertCandidates ?? []) {
       if (!row) continue;
       const slug = (row.statusSlug ?? "").toLowerCase();
       const id = String(row.id);
       if (slug === "pending") {
-        const key = `req:${id}:${row.createdAt}`;
-        if (!readKeys.has(key)) alertsUnread += 1;
+        if (
+          isAlertUnread({
+            kind: "request",
+            id,
+            timestamp: row.createdAt,
+            readKeys,
+            clearedAtMs,
+          })
+        ) {
+          alertsUnread += 1;
+        }
       }
       if (slug === "approved" || slug === "declined") {
         const kind = slug === "approved" ? "approval" : "decline";
-        const key = `${kind}:${id}:${row.updatedAt}`;
-        if (!readKeys.has(key)) alertsUnread += 1;
+        if (
+          isAlertUnread({
+            kind,
+            id,
+            timestamp: row.updatedAt,
+            readKeys,
+            clearedAtMs,
+          })
+        ) {
+          alertsUnread += 1;
+        }
       }
     }
     const approvals =
@@ -158,7 +175,16 @@ export function useSidebarCounts(): SidebarCounts {
       recapsNeedsReview: data?.recapsNeedsReview?.total ?? 0,
       pendingWalkups: data?.pendingWalkupCount ?? 0,
     };
-  }, [data, isClient, scope.active, scopeKey, territoryApprovals, baseApprovals]);
+  }, [
+    data,
+    tenantId,
+    alertsReadEpoch,
+    isClient,
+    scope.active,
+    scopeKey,
+    territoryApprovals,
+    baseApprovals,
+  ]);
 }
 
 export default useSidebarCounts;

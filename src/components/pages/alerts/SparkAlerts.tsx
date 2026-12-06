@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useAllConnectionPages } from "@/hooks/useAllConnectionPages";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
@@ -8,6 +8,16 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import {
+  buildAlertReadKey,
+  isAlertUnread,
+  loadAlertReadState,
+  markAlertKeysRead,
+  markAllAlertsReadForTenant,
+  parseAlertUtcMs,
+  subscribeAlertsReadChanged,
+  type AlertNotifKind,
+} from "./alertsReadSync";
 
 type AlertRequestNode = NonNullable<
   NonNullable<RequestsQueryType["response"]["requests"]["edges"][number]>["node"]
@@ -25,7 +35,7 @@ type AlertRequestNode = NonNullable<
  * derive() body — the UI shape stays.
  */
 
-type NotifKind = "request" | "approval" | "decline";
+type NotifKind = AlertNotifKind;
 
 type Row = {
   key: string;
@@ -49,29 +59,8 @@ const KIND_COLOR: Record<NotifKind, string> = {
   decline: "var(--spark-orange)",
 };
 
-const READ_KEY = "@spark.alerts.readKeys.v1";
-
-function loadRead(): Set<string> {
-  try {
-    const raw = localStorage.getItem(READ_KEY);
-    if (!raw) return new Set();
-    const arr = JSON.parse(raw);
-    return new Set(Array.isArray(arr) ? arr : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function saveRead(set: Set<string>) {
-  try {
-    localStorage.setItem(READ_KEY, JSON.stringify([...set]));
-  } catch {
-    /* ignore quota */
-  }
-}
-
 function timeAgo(iso: string): string {
-  const t = new Date(iso).getTime();
+  const t = parseAlertUtcMs(iso);
   if (!Number.isFinite(t)) return "";
   const diffMs = Date.now() - t;
   if (diffMs < 0) return "just now";
@@ -83,7 +72,7 @@ function timeAgo(iso: string): string {
   const days = Math.floor(hrs / 24);
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} d ago`;
-  return new Date(iso).toLocaleDateString("en-US", {
+  return new Date(t).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
@@ -100,10 +89,17 @@ const Inner: React.FC = () => {
     (response) => response.requests,
   );
 
-  const [readKeys, setReadKeys] = useState<Set<string>>(() => loadRead());
+  const [readEpoch, setReadEpoch] = useState(0);
+
+  useEffect(
+    () => subscribeAlertsReadChanged(() => setReadEpoch((e) => e + 1)),
+    [],
+  );
 
   const rows: Row[] = useMemo(() => {
+    void readEpoch;
     const all = requestNodes;
+    const { readKeys, clearedAtMs } = loadAlertReadState(tenantId);
 
     const cutoffMs = Date.now() - 48 * 60 * 60 * 1000;
     const out: Row[] = [];
@@ -113,18 +109,14 @@ const Inner: React.FC = () => {
       const requester = n.client?.name ?? n.distributor?.name ?? "Someone";
       const venue = n.retailer?.name ?? n.name ?? "an account";
       const locTag = n.market ?? "";
-      const created = n.createdAt
-        ? new Date(n.createdAt).getTime()
-        : Number.NaN;
-      const updated = n.updatedAt
-        ? new Date(n.updatedAt).getTime()
-        : Number.NaN;
+      const created = parseAlertUtcMs(n.createdAt);
+      const updated = parseAlertUtcMs(n.updatedAt);
       const id = String(n.id);
       const reqLabel = `REQ-${id.slice(-4).toUpperCase()}`;
 
       // New submission (pending in the last 48h)
       if (slug === "pending" && Number.isFinite(created) && created >= cutoffMs) {
-        const key = `req:${id}:${n.createdAt}`;
+        const key = buildAlertReadKey("request", id, n.createdAt);
         out.push({
           key,
           uuid: String(n.uuid),
@@ -132,7 +124,13 @@ const Inner: React.FC = () => {
           title: `${requester} submitted ${reqLabel}`,
           body: `${venue}${locTag ? ` · ${locTag}` : ""}`,
           whenIso: n.createdAt ?? "",
-          unread: !readKeys.has(key),
+          unread: isAlertUnread({
+            kind: "request",
+            id,
+            timestamp: n.createdAt,
+            readKeys,
+            clearedAtMs,
+          }),
         });
       }
 
@@ -146,7 +144,7 @@ const Inner: React.FC = () => {
         updated - created > 5_000
       ) {
         const kind: NotifKind = slug === "approved" ? "approval" : "decline";
-        const key = `${kind}:${id}:${n.updatedAt}`;
+        const key = buildAlertReadKey(kind, id, n.updatedAt);
         out.push({
           key,
           uuid: String(n.uuid),
@@ -157,36 +155,39 @@ const Inner: React.FC = () => {
               : `${reqLabel} declined — requestor notified`,
           body: `${venue}${locTag ? ` · ${locTag}` : ""}`,
           whenIso: n.updatedAt ?? "",
-          unread: !readKeys.has(key),
+          unread: isAlertUnread({
+            kind,
+            id,
+            timestamp: n.updatedAt,
+            readKeys,
+            clearedAtMs,
+          }),
         });
       }
     }
 
     out.sort(
-      (a, b) =>
-        new Date(b.whenIso).getTime() - new Date(a.whenIso).getTime(),
+      (a, b) => parseAlertUtcMs(b.whenIso) - parseAlertUtcMs(a.whenIso),
     );
     return out.slice(0, 60);
-  }, [requestNodes, readKeys]);
+  }, [requestNodes, tenantId, readEpoch]);
 
   const unread = rows.filter((r) => r.unread).length;
 
   const markRead = (key: string) => {
-    setReadKeys((prev) => {
-      const next = new Set(prev);
-      next.add(key);
-      saveRead(next);
-      return next;
-    });
+    markAlertKeysRead([key]);
   };
 
   const markAllRead = () => {
-    setReadKeys((prev) => {
-      const next = new Set(prev);
-      for (const r of rows) next.add(r.key);
-      saveRead(next);
-      return next;
-    });
+    const maxRowMs = rows.reduce((best, r) => {
+      const ms = parseAlertUtcMs(r.whenIso);
+      return Number.isFinite(ms) && ms > best ? ms : best;
+    }, Date.now());
+    markAllAlertsReadForTenant(
+      tenantId,
+      rows.map((r) => r.key),
+      maxRowMs,
+    );
   };
 
   const openRow = (r: Row) => {
