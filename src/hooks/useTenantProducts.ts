@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { ProductsQuery } from "@/api/queries/ProductsQuery";
 import type { ProductsQuery as ProductsQueryType } from "@/api/queries/__generated__/ProductsQuery.graphql";
 import { useAllConnectionPages } from "@/hooks/useAllConnectionPages";
@@ -20,17 +21,24 @@ export function useTenantProducts(
   options?: { includeArchived?: boolean },
 ): TenantProduct[] {
   const includeArchived = Boolean(options?.includeArchived);
-  const filters = tenantId
-    ? includeArchived
-      ? { tenantId, includeArchived: true }
-      : { tenantId, isArchived: false }
-    : includeArchived
-      ? { includeArchived: true }
-      : { isArchived: false };
+  const filters = useMemo(
+    () =>
+      tenantId
+        ? includeArchived
+          ? { tenantId, includeArchived: true }
+          : { tenantId, isArchived: false }
+        : includeArchived
+          ? { includeArchived: true }
+          : { isArchived: false },
+    [tenantId, includeArchived],
+  );
   const { nodes } = useAllConnectionPages<ProductsQueryType, TenantProduct>(
     ProductsQuery,
     { first: PRODUCT_PICKER_MAX, filters },
     (response) => response.products,
   );
-  return includeArchived ? nodes : nodes.filter((n) => !n.isArchived);
+  return useMemo(
+    () => (includeArchived ? nodes : nodes.filter((n) => !n.isArchived)),
+    [includeArchived, nodes],
+  );
 }

@@ -51,6 +51,7 @@ export function SparkSheet({
       direction={isRight ? "right" : "bottom"}
       shouldScaleBackground={!isRight}
       handleOnly={isRight}
+      repositionInputs={!isRight}
       dismissible={!dismissDisabled}
     >
       <Drawer.Portal>

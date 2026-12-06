@@ -1,9 +1,18 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useMutation } from "react-relay/hooks";
 import {
+  Calendar,
   Check,
   MapPin,
   Package,
+  RotateCcw,
   Sparkles,
   Store,
   Users,
@@ -11,7 +20,12 @@ import {
 import SparkSheet from "@/shared/SparkSheet";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { ChipInput } from "@/motion/ChipInput";
+import {
+  normalizeChipToken,
+  validateChipToken,
+} from "@/motion/chipInputHelpers";
 import { useTenantProducts } from "@/hooks/useTenantProducts";
 import { useAlertStore } from "@/store/alertStore";
 import { CreateActivationPlanMutation } from "@/api/mutations/CreateActivationPlanMutation";
@@ -27,10 +41,14 @@ import {
   type PlanStageKey,
 } from "./planChannels";
 import {
+  PLAN_DATE_PRESETS,
+  PLAN_TEMPLATE_PRESETS,
+  computePlanDatePreset,
   normalizeFormChannels,
   normalizeFormStage,
   parseCsvValues,
   type PlanFormInitialValues,
+  type PlanTemplatePreset,
 } from "./planFormTypes";
 import { usePlanAccountStores } from "./usePlanAccountStores";
 
@@ -40,6 +58,8 @@ const STAGE_ORDER: readonly PlanStageKey[] = [
   "active",
   "completed",
 ];
+
+const PRESET_LABEL_SET = new Set(PLAN_TEMPLATE_PRESETS.map((p) => p.label));
 
 const CHANNEL_ICONS: Record<PlanChannelKey, React.ReactNode> = {
   retail: <Store size={15} strokeWidth={2} />,
@@ -59,6 +79,7 @@ export interface PlanFormSheetProps {
   tenantId: string | null;
   planId?: string;
   isAdmin?: boolean;
+  isClient?: boolean;
   initialValues?: PlanFormInitialValues;
   ownerOptions?: ReadonlyArray<{ id: string; label: string }>;
   onSaved: (saved?: { uuid?: string | null }) => void;
@@ -78,6 +99,65 @@ function parseOptionalFloat(raw: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+function openNativeDatePicker(e: React.MouseEvent<HTMLInputElement>) {
+  const input = e.currentTarget as HTMLInputElement & {
+    showPicker?: () => void;
+  };
+  try {
+    input.showPicker?.();
+  } catch {
+    // Ignore browsers that block or don't support showPicker()
+  }
+}
+
+const CatalogSkuChips: React.FC<{
+  tenantId: string | null;
+  selectedProductNames: ReadonlySet<string>;
+  onToggleProductSku: (productName: string) => void;
+  onCatalogLoaded: (productNames: readonly string[]) => void;
+}> = ({
+  tenantId,
+  selectedProductNames,
+  onToggleProductSku,
+  onCatalogLoaded,
+}) => {
+  const products = useTenantProducts(tenantId);
+  const productNames = useMemo(
+    () => products.map((p) => p.name.trim()).filter(Boolean),
+    [products],
+  );
+
+  useEffect(() => {
+    if (productNames.length > 0) {
+      onCatalogLoaded(productNames);
+    }
+  }, [productNames, onCatalogLoaded]);
+
+  if (products.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap gap-1.5 mb-2 max-h-32 overflow-y-auto p-0.5">
+      {products.map((p) => {
+        const cleanName = p.name.trim();
+        if (!cleanName) return null;
+        const on = selectedProductNames.has(cleanName);
+        return (
+          <button
+            key={p.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onToggleProductSku(cleanName)}
+            className={`plans-chip text-xs ${on ? "plans-chip-on" : ""}`}
+          >
+            {on ? "✓ " : ""}
+            {cleanName}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
 export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
   open,
   onOpenChange,
@@ -85,13 +165,14 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
   tenantId,
   planId,
   isAdmin = false,
+  isClient = false,
   initialValues,
   ownerOptions = [],
   onSaved,
 }) => {
   const { showAlert } = useAlertStore();
-  const products = useTenantProducts(tenantId);
-  const { retailerSuggestions } = usePlanAccountStores(tenantId, open);
+  const { stores, retailerSuggestions, stateSuggestions } =
+    usePlanAccountStores(tenantId, open);
 
   const [commitCreate, creating] = useMutation<CreatePlanType>(
     CreateActivationPlanMutation,
@@ -101,6 +182,9 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
   );
   const saving = creating || updating;
 
+  const [activeTemplateKey, setActiveTemplateKey] = useState<string | null>(
+    null,
+  );
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
   const [channels, setChannels] = useState<PlanChannelKey[]>(["retail"]);
@@ -118,25 +202,69 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
   const [selectedProductNames, setSelectedProductNames] = useState<Set<string>>(
     () => new Set(),
   );
+  const [hasCatalogProducts, setHasCatalogProducts] = useState(false);
   const [ownerId, setOwnerId] = useState("");
 
-  const catalogNameLookup = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const p of products) {
-      map.set(p.name.trim().toLowerCase(), p.name.trim());
-    }
-    return map;
-  }, [products]);
+  const wasOpenRef = useRef(false);
+  const catalogReconciledRef = useRef(false);
+  const catalogNamesRef = useRef<readonly string[]>([]);
+  const customSkusRef = useRef(customSkusCsv);
+  customSkusRef.current = customSkusCsv;
 
+  const reconcileSkusWithCatalog = useCallback(
+    (rawSkus: readonly string[], catalogNames: readonly string[]) => {
+      const byLower = new Map<string, string>();
+      for (const productName of catalogNames) {
+        byLower.set(productName.toLowerCase(), productName);
+      }
+      const matched: string[] = [];
+      const remaining: string[] = [];
+      for (const sku of rawSkus) {
+        const clean = sku.trim();
+        if (!clean) continue;
+        const canonical = byLower.get(clean.toLowerCase());
+        if (canonical) {
+          matched.push(canonical);
+        } else {
+          remaining.push(clean);
+        }
+      }
+      return { matched, remaining };
+    },
+    [],
+  );
+
+  // Hydrate form state ONLY when opening (false -> true), never wiping active edits
+  // when parent objects or catalog arrays re-render while the sheet stays open.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      catalogReconciledRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+
     const init = initialValues ?? {};
+    const isTemplateInit = Boolean(init.templateKey);
+    const defaultDates =
+      mode === "create" && isTemplateInit && !init.startDate && !init.endDate
+        ? computePlanDatePreset("next_30d")
+        : null;
+
+    setActiveTemplateKey(init.templateKey ?? null);
     setName(init.name ?? "");
     setBrief(init.conceptBrief ?? "");
     setChannels(normalizeFormChannels(init.activationTypes));
     setStage(normalizeFormStage(init.stage));
-    setStartDate(init.startDate ? init.startDate.slice(0, 10) : "");
-    setEndDate(init.endDate ? init.endDate.slice(0, 10) : "");
+    setStartDate(
+      init.startDate
+        ? init.startDate.slice(0, 10)
+        : (defaultDates?.startDate ?? ""),
+    );
+    setEndDate(
+      init.endDate ? init.endDate.slice(0, 10) : (defaultDates?.endDate ?? ""),
+    );
     setTargetCount(init.targetCount != null ? String(init.targetCount) : "");
     setTargetSamples(
       init.targetSamples != null ? String(init.targetSamples) : "",
@@ -152,21 +280,124 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
     setRetailersCsv((init.focusRetailers ?? []).join(", "));
     setOwnerId(init.ownerId ?? "");
 
-    const matchedCatalog = new Set<string>();
-    const unmatchedSkus: string[] = [];
-    for (const sku of init.focusSkus ?? []) {
-      const clean = sku.trim();
-      if (!clean) continue;
-      const canonical = catalogNameLookup.get(clean.toLowerCase());
-      if (canonical) {
-        matchedCatalog.add(canonical);
-      } else {
-        unmatchedSkus.push(clean);
-      }
+    const initialSkus = (init.focusSkus ?? [])
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (catalogNamesRef.current.length > 0) {
+      const { matched, remaining } = reconcileSkusWithCatalog(
+        initialSkus,
+        catalogNamesRef.current,
+      );
+      setSelectedProductNames(new Set(matched));
+      const nextCsv = remaining.join(", ");
+      customSkusRef.current = nextCsv;
+      setCustomSkusCsv(nextCsv);
+      catalogReconciledRef.current = true;
+    } else {
+      setSelectedProductNames(new Set());
+      const nextCsv = initialSkus.join(", ");
+      customSkusRef.current = nextCsv;
+      setCustomSkusCsv(nextCsv);
+      catalogReconciledRef.current = false;
     }
-    setSelectedProductNames(matchedCatalog);
-    setCustomSkusCsv(unmatchedSkus.join(", "));
-  }, [open, initialValues, catalogNameLookup]);
+  }, [open, mode, initialValues, reconcileSkusWithCatalog]);
+
+  // Promote matching initial focusSkus into catalog chips at most once per open session.
+  const handleCatalogLoaded = useCallback(
+    (productNames: readonly string[]) => {
+      catalogNamesRef.current = productNames;
+      setHasCatalogProducts(true);
+      if (!wasOpenRef.current || catalogReconciledRef.current) return;
+      catalogReconciledRef.current = true;
+
+      const currentCustom = parseCsvValues(customSkusRef.current);
+      if (currentCustom.length === 0) return;
+
+      const { matched, remaining } = reconcileSkusWithCatalog(
+        currentCustom,
+        productNames,
+      );
+      if (matched.length > 0) {
+        setSelectedProductNames((prev) => {
+          const next = new Set(prev);
+          for (const m of matched) next.add(m);
+          return next;
+        });
+        const nextCsv = remaining.join(", ");
+        customSkusRef.current = nextCsv;
+        setCustomSkusCsv(nextCsv);
+      }
+    },
+    [reconcileSkusWithCatalog],
+  );
+
+  const applyTemplatePreset = (preset: PlanTemplatePreset) => {
+    setActiveTemplateKey(preset.key);
+    const trimmedName = name.trim();
+    if (!trimmedName || PRESET_LABEL_SET.has(trimmedName)) {
+      setName(preset.label);
+    }
+    setBrief(preset.values.conceptBrief ?? "");
+    setChannels(normalizeFormChannels(preset.values.activationTypes));
+    setStage(
+      isClient && !isAdmin
+        ? "proposed"
+        : normalizeFormStage(preset.values.stage),
+    );
+    setTargetCount(
+      preset.values.targetCount != null
+        ? String(preset.values.targetCount)
+        : "",
+    );
+    setTargetSamples(
+      preset.values.targetSamples != null
+        ? String(preset.values.targetSamples)
+        : "",
+    );
+    setTargetUnitsSold(
+      preset.values.targetUnitsSold != null
+        ? String(preset.values.targetUnitsSold)
+        : "",
+    );
+    setTargetCases(
+      preset.values.targetCases != null
+        ? String(preset.values.targetCases)
+        : "",
+    );
+    if (!startDate && !endDate) {
+      const window30 = computePlanDatePreset("next_30d");
+      setStartDate(window30.startDate);
+      setEndDate(window30.endDate);
+    }
+  };
+
+  const resetTemplatePreset = () => {
+    setActiveTemplateKey(null);
+    if (PRESET_LABEL_SET.has(name.trim())) {
+      setName("");
+    }
+    setBrief("");
+    setChannels(["retail"]);
+    setStage(isClient && !isAdmin ? "proposed" : "active");
+    setStartDate("");
+    setEndDate("");
+    setTargetCount("");
+    setTargetSamples("");
+    setTargetUnitsSold("");
+    setTargetCases("");
+    setBudgetDollars("");
+  };
+
+  const datePresetWindows = useMemo(
+    () =>
+      open
+        ? PLAN_DATE_PRESETS.map((preset) => ({
+            ...preset,
+            ...computePlanDatePreset(preset.key),
+          }))
+        : [],
+    [open],
+  );
 
   const toggleChannel = (key: PlanChannelKey) => {
     setChannels((prev) => {
@@ -180,12 +411,34 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
     });
   };
 
-  const toggleProductSku = (productName: string) => {
+  const toggleProductSku = useCallback((productName: string) => {
     setSelectedProductNames((prev) => {
       const next = new Set(prev);
       if (next.has(productName)) next.delete(productName);
       else next.add(productName);
       return next;
+    });
+  }, []);
+
+  const selectedStatesUpper = useMemo(
+    () =>
+      new Set(
+        parseCsvValues(marketsCsv).map((m) => normalizeChipToken(m, "state")),
+      ),
+    [marketsCsv],
+  );
+
+  const toggleStateSuggestion = (stateCode: string) => {
+    setMarketsCsv((prev) => {
+      const current = parseCsvValues(prev).map((m) =>
+        normalizeChipToken(m, "state"),
+      );
+      const target = stateCode.toUpperCase();
+      const exists = current.some((s) => s.toUpperCase() === target);
+      const next = exists
+        ? current.filter((s) => s.toUpperCase() !== target)
+        : [...current, target];
+      return next.join(", ");
     });
   };
 
@@ -195,14 +448,21 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
   );
 
   const toggleRetailerSuggestion = (retailer: string) => {
-    const current = parseCsvValues(retailersCsv);
-    const key = retailer.toLowerCase();
-    const exists = current.some((r) => r.toLowerCase() === key);
-    const next = exists
-      ? current.filter((r) => r.toLowerCase() !== key)
-      : [...current, retailer];
-    setRetailersCsv(next.join(", "));
+    setRetailersCsv((prev) => {
+      const current = parseCsvValues(prev);
+      const key = retailer.toLowerCase();
+      const exists = current.some((r) => r.toLowerCase() === key);
+      const next = exists
+        ? current.filter((r) => r.toLowerCase() !== key)
+        : [...current, retailer];
+      return next.join(", ");
+    });
   };
+
+  const hasAccountStates = useMemo(
+    () => stores.some((s) => /^[A-Z]{2}$/.test(s.stateCode)),
+    [stores],
+  );
 
   const includesSeeding = channels.includes("product_seeding");
   const includesStaffed = channels.some((c) => c !== "product_seeding");
@@ -216,7 +476,21 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
       return;
     }
 
-    const markets = parseCsvValues(marketsCsv).map((m) => m.toUpperCase());
+    const rawMarkets = parseCsvValues(marketsCsv);
+    const invalidMarket = rawMarkets.find(
+      (m) => validateChipToken(m, "state") !== null,
+    );
+    if (invalidMarket) {
+      showAlert(
+        validateChipToken(invalidMarket, "state") ||
+          `"${invalidMarket}" is not a valid US state.`,
+        "warning",
+      );
+      return;
+    }
+    const markets = Array.from(
+      new Set(rawMarkets.map((m) => normalizeChipToken(m, "state"))),
+    );
     const focusRetailers = parseCsvValues(retailersCsv);
     const focusSkus = Array.from(
       new Set([
@@ -316,7 +590,8 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
     });
   };
 
-  const formId = mode === "create" ? "create-plan-sheet-form" : "edit-plan-sheet-form";
+  const formId =
+    mode === "create" ? "create-plan-sheet-form" : "edit-plan-sheet-form";
 
   return (
     <SparkSheet
@@ -328,7 +603,9 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
       side="right"
       size="lg"
       eyebrow="Campaign Plan"
-      title={mode === "create" ? "Create activation plan" : "Edit activation plan"}
+      title={
+        mode === "create" ? "Create activation plan" : "Edit activation plan"
+      }
       footer={
         <div className="flex items-center justify-end gap-2">
           <SparkGhostButton
@@ -350,6 +627,61 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-6 pb-2">
+        {/* 0. In-drawer Template Preset Strip (create mode) */}
+        {mode === "create" ? (
+          <section
+            className="rounded-xl p-3.5 space-y-2.5"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                style={META_STYLE}
+              >
+                <Sparkles size={12} aria-hidden="true" />
+                Start from template
+              </span>
+              {activeTemplateKey ? (
+                <button
+                  type="button"
+                  onClick={resetTemplatePreset}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline cursor-pointer"
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  <RotateCcw size={11} aria-hidden="true" />
+                  Reset
+                </button>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {PLAN_TEMPLATE_PRESETS.map((preset) => {
+                const active = activeTemplateKey === preset.key;
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => applyTemplatePreset(preset)}
+                    className={`plans-chip text-xs ${active ? "plans-chip-on" : ""}`}
+                    title={preset.description}
+                  >
+                    {active ? "✓ " : ""}
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
         {/* 1. Basics */}
         <section className="space-y-3">
           <label className="block">
@@ -417,7 +749,11 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                       color: on ? "#ffffff" : "var(--spark-text-secondary)",
                     }}
                   >
-                    {on ? <Check size={14} strokeWidth={2.5} /> : CHANNEL_ICONS[key]}
+                    {on ? (
+                      <Check size={14} strokeWidth={2.5} />
+                    ) : (
+                      CHANNEL_ICONS[key]
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span
@@ -451,7 +787,11 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             <span className={LABEL_CLS} style={META_STYLE}>
               Lifecycle stage
             </span>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Plan stage">
+            <div
+              className="flex flex-wrap gap-2"
+              role="radiogroup"
+              aria-label="Plan stage"
+            >
               {STAGE_ORDER.map((s) => {
                 const active = stage === s;
                 return (
@@ -470,29 +810,62 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block">
-              <span className={LABEL_CLS} style={META_STYLE}>
-                Start date
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className="text-[11px] font-medium inline-flex items-center gap-1 mr-1"
+                style={META_STYLE}
+              >
+                <Calendar size={11} aria-hidden="true" />
+                Quick window:
               </span>
-              <input
-                type="date"
-                className="plans-input"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-            </label>
-            <label className="block">
-              <span className={LABEL_CLS} style={META_STYLE}>
-                End date
-              </span>
-              <input
-                type="date"
-                className="plans-input"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
-            </label>
+              {datePresetWindows.map((preset) => {
+                const active =
+                  startDate === preset.startDate && endDate === preset.endDate;
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setStartDate(preset.startDate);
+                      setEndDate(preset.endDate);
+                    }}
+                    className={`plans-chip text-[11px] ${active ? "plans-chip-on" : ""}`}
+                    style={{ padding: "0.22rem 0.6rem" }}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block">
+                <span className={LABEL_CLS} style={META_STYLE}>
+                  Start date
+                </span>
+                <input
+                  type="date"
+                  className="plans-input cursor-pointer"
+                  value={startDate}
+                  onClick={openNativeDatePicker}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </label>
+              <label className="block">
+                <span className={LABEL_CLS} style={META_STYLE}>
+                  End date
+                </span>
+                <input
+                  type="date"
+                  className="plans-input cursor-pointer"
+                  value={endDate}
+                  onClick={openNativeDatePicker}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </label>
+            </div>
           </div>
         </section>
 
@@ -503,7 +876,10 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
           </span>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <label className="block">
-              <span className="block text-xs font-medium mb-1" style={META_STYLE}>
+              <span
+                className="block text-xs font-medium mb-1"
+                style={META_STYLE}
+              >
                 {targetLabel}
               </span>
               <input
@@ -516,7 +892,10 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
               />
             </label>
             <label className="block">
-              <span className="block text-xs font-medium mb-1" style={META_STYLE}>
+              <span
+                className="block text-xs font-medium mb-1"
+                style={META_STYLE}
+              >
                 Budget ($)
               </span>
               <input
@@ -531,7 +910,10 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             </label>
             {includesSeeding ? (
               <label className="block">
-                <span className="block text-xs font-medium mb-1" style={META_STYLE}>
+                <span
+                  className="block text-xs font-medium mb-1"
+                  style={META_STYLE}
+                >
                   Target cases
                 </span>
                 <input
@@ -547,7 +929,10 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             {includesStaffed ? (
               <>
                 <label className="block">
-                  <span className="block text-xs font-medium mb-1" style={META_STYLE}>
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
                     Sample goal
                   </span>
                   <input
@@ -560,7 +945,10 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                   />
                 </label>
                 <label className="block">
-                  <span className="block text-xs font-medium mb-1" style={META_STYLE}>
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
                     Units sold goal
                   </span>
                   <input
@@ -587,9 +975,40 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
               value={marketsCsv}
               onChange={setMarketsCsv}
               mode="state"
-              placeholder="Type state codes like TX, CA, FL and press Enter…"
+              placeholder="Type state names or codes like Texas, CA, FL and press Enter…"
               ariaLabel="Target markets"
             />
+            {stateSuggestions.length > 0 ? (
+              <div className="mt-2">
+                <p
+                  className="text-[11px] mb-1.5 flex items-center gap-1"
+                  style={META_STYLE}
+                >
+                  <MapPin size={11} aria-hidden="true" />
+                  {hasAccountStates
+                    ? "Quick-add from your Account Map:"
+                    : "Common markets:"}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {stateSuggestions.slice(0, 10).map((st) => {
+                    const active = selectedStatesUpper.has(st);
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleStateSuggestion(st)}
+                        className={`plans-chip text-[11px] ${active ? "plans-chip-on" : ""}`}
+                        style={{ padding: "0.24rem 0.65rem" }}
+                      >
+                        {active ? "✓ " : "+ "}
+                        {st}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div>
@@ -605,8 +1024,11 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             />
             {retailerSuggestions.length > 0 ? (
               <div className="mt-2">
-                <p className="text-[11px] mb-1.5 flex items-center gap-1" style={META_STYLE}>
-                  <MapPin size={11} />
+                <p
+                  className="text-[11px] mb-1.5 flex items-center gap-1"
+                  style={META_STYLE}
+                >
+                  <MapPin size={11} aria-hidden="true" />
                   Quick-add from your Account Map:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -618,6 +1040,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                       <button
                         key={retailer}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => toggleRetailerSuggestion(retailer)}
                         className={`plans-chip text-[11px] ${active ? "plans-chip-on" : ""}`}
                         style={{ padding: "0.24rem 0.65rem" }}
@@ -636,32 +1059,24 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
             <span className={LABEL_CLS} style={META_STYLE}>
               Focus SKUs
             </span>
-            {products.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5 mb-2 max-h-32 overflow-y-auto p-0.5">
-                {products.map((p) => {
-                  const cleanName = p.name.trim();
-                  const on = selectedProductNames.has(cleanName);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggleProductSku(cleanName)}
-                      className={`plans-chip text-xs ${on ? "plans-chip-on" : ""}`}
-                    >
-                      {on ? "✓ " : ""}
-                      {cleanName}
-                    </button>
-                  );
-                })}
-              </div>
+            {open ? (
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <CatalogSkuChips
+                    tenantId={tenantId}
+                    selectedProductNames={selectedProductNames}
+                    onToggleProductSku={toggleProductSku}
+                    onCatalogLoaded={handleCatalogLoaded}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             ) : null}
             <ChipInput
               value={customSkusCsv}
               onChange={setCustomSkusCsv}
               mode="text"
               placeholder={
-                products.length > 0
+                hasCatalogProducts
                   ? "Add any extra/upcoming SKU not in catalog…"
                   : "Type SKU names and press Enter…"
               }

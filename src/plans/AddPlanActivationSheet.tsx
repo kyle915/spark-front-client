@@ -6,7 +6,14 @@
  *  3. Paste list — CSV / Excel / Sheets paste with live preview
  */
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useMutation } from "react-relay/hooks";
 import {
   Check,
@@ -22,9 +29,13 @@ import {
 import SparkSheet from "@/shared/SparkSheet";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
-import { useTenantProducts } from "@/hooks/useTenantProducts";
+import {
+  useTenantProducts,
+  type TenantProduct,
+} from "@/hooks/useTenantProducts";
 import { useAlertStore } from "@/store/alertStore";
 import { AddPlanActivationMutation } from "@/api/mutations/AddPlanActivationMutation";
 import { BulkAddPlanActivationsMutation } from "@/api/mutations/BulkAddPlanActivationsMutation";
@@ -123,6 +134,28 @@ function samplePasteForChannel(channel: PlanChannelKey, fallbackDate: string): s
   ].join("\n");
 }
 
+function openNativeDatePicker(e: React.MouseEvent<HTMLInputElement>) {
+  const input = e.currentTarget as HTMLInputElement & {
+    showPicker?: () => void;
+  };
+  try {
+    input.showPicker?.();
+  } catch {
+    // Ignore browsers that block or don't support showPicker()
+  }
+}
+
+const StopCatalogProductsLoader: React.FC<{
+  tenantId: string | null;
+  onLoaded: (products: readonly TenantProduct[]) => void;
+}> = ({ tenantId, onLoaded }) => {
+  const products = useTenantProducts(tenantId);
+  useEffect(() => {
+    onLoaded(products);
+  }, [products, onLoaded]);
+  return null;
+};
+
 export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
   open,
   onOpenChange,
@@ -139,7 +172,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
   onAdded,
 }) => {
   const { showAlert } = useAlertStore();
-  const products = useTenantProducts(tenantId);
+  const [products, setProducts] = useState<readonly TenantProduct[]>([]);
   const { stores, loading: loadingStores } = usePlanAccountStores(
     tenantId,
     open,
@@ -203,8 +236,23 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
   // Paste list fields
   const [pasteText, setPasteText] = useState("");
 
+  const wasOpenRef = useRef(false);
+  const seededFocusSkusRef = useRef(false);
+  const focusSkusRef = useRef(focusSkus);
+  focusSkusRef.current = focusSkus;
+
+  // Hydrate sheet defaults ONLY on open transition (false -> true), never
+  // wiping active user edits if parent props re-render while open.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      seededFocusSkusRef.current = false;
+      setSelectedProductIds(new Set());
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+
     const baseDate =
       defaultDate || planStartDate?.slice(0, 10) || todayIso();
     setChannel(preferredChannel);
@@ -224,16 +272,31 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, preferredChannel, defaultDate, defaultStateCode, planStartDate]);
 
-  useEffect(() => {
-    if (!open || focusSkus.length === 0 || products.length === 0) return;
-    const focusLower = new Set(focusSkus.map((s) => s.trim().toLowerCase()));
-    const matched = products
-      .filter((p) => focusLower.has(p.name.trim().toLowerCase()))
-      .map((p) => p.id);
-    if (matched.length > 0) {
-      setSelectedProductIds(new Set(matched));
-    }
-  }, [open, focusSkus, products]);
+  const handleCatalogProductsLoaded = useCallback(
+    (loaded: readonly TenantProduct[]) => {
+      setProducts((prev) =>
+        prev.length === loaded.length &&
+        prev.every(
+          (p, idx) => p.id === loaded[idx]?.id && p.name === loaded[idx]?.name,
+        )
+          ? prev
+          : loaded,
+      );
+      if (seededFocusSkusRef.current || loaded.length === 0) return;
+      seededFocusSkusRef.current = true;
+
+      const skus = focusSkusRef.current;
+      if (skus.length === 0) return;
+      const focusLower = new Set(skus.map((s) => s.trim().toLowerCase()));
+      const matched = loaded
+        .filter((p) => focusLower.has(p.name.trim().toLowerCase()))
+        .map((p) => p.id);
+      if (matched.length > 0) {
+        setSelectedProductIds(new Set(matched));
+      }
+    },
+    [],
+  );
 
   const meta = PLAN_CHANNELS[channel];
   const isSeeding = channel === "product_seeding";
@@ -627,6 +690,16 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
       }
     >
       <div className="space-y-5 pb-2">
+        {open ? (
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <StopCatalogProductsLoader
+                tenantId={tenantId}
+                onLoaded={handleCatalogProductsLoaded}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        ) : null}
         {/* Top bar: Mode selector + Channel selector */}
         <div className="space-y-3">
           <LeafTabs
@@ -876,8 +949,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                 </span>
                 <input
                   type="date"
-                  className="plans-input"
+                  className="plans-input cursor-pointer"
                   value={date}
+                  onClick={openNativeDatePicker}
                   onChange={(e) => setDate(e.target.value)}
                   required
                 />
@@ -1059,8 +1133,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                   </span>
                   <input
                     type="date"
-                    className="plans-input"
+                    className="plans-input cursor-pointer"
                     value={bulkDate}
+                    onClick={openNativeDatePicker}
                     onChange={(e) => setBulkDate(e.target.value)}
                   />
                 </label>
@@ -1290,8 +1365,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                 </span>
                 <input
                   type="date"
-                  className="plans-input"
+                  className="plans-input cursor-pointer"
                   value={bulkDate}
+                  onClick={openNativeDatePicker}
                   onChange={(e) => setBulkDate(e.target.value)}
                 />
               </label>

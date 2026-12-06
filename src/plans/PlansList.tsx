@@ -451,6 +451,7 @@ const PortfolioInner: React.FC<{
                   onStartPreset({
                     ...preset.values,
                     name: preset.label,
+                    templateKey: preset.key,
                   }),
               }))
             : undefined
@@ -858,6 +859,7 @@ export default function PlansList() {
                             openFromPreset({
                               ...preset.values,
                               name: preset.label,
+                              templateKey: preset.key,
                             })
                           }
                           className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-black/5 transition cursor-pointer"
@@ -895,6 +897,7 @@ export default function PlansList() {
           mode="create"
           tenantId={tenantId}
           isAdmin={isAdmin}
+          isClient={isClient}
           initialValues={initialValues}
           onSaved={(saved) => {
             bump();

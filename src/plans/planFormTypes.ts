@@ -16,6 +16,73 @@ export interface PlanFormInitialValues {
   focusRetailers?: readonly string[];
   focusSkus?: readonly string[];
   ownerId?: string | null;
+  templateKey?: string;
+}
+
+export type PlanDatePresetKey =
+  | "next_30d"
+  | "next_60d"
+  | "this_month"
+  | "next_month"
+  | "next_quarter";
+
+export interface PlanDatePresetOption {
+  key: PlanDatePresetKey;
+  label: string;
+}
+
+export const PLAN_DATE_PRESETS: readonly PlanDatePresetOption[] = [
+  { key: "next_30d", label: "Next 30d" },
+  { key: "next_60d", label: "Next 60d" },
+  { key: "this_month", label: "This month" },
+  { key: "next_month", label: "Next month" },
+  { key: "next_quarter", label: "Next quarter" },
+] as const;
+
+function formatLocalIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function computePlanDatePreset(
+  key: PlanDatePresetKey,
+  baseDate: Date = new Date(),
+): { startDate: string; endDate: string } {
+  const y = baseDate.getFullYear();
+  const m = baseDate.getMonth();
+  const day = baseDate.getDate();
+
+  switch (key) {
+    case "next_30d":
+      return {
+        startDate: formatLocalIsoDate(new Date(y, m, day)),
+        endDate: formatLocalIsoDate(new Date(y, m, day + 30)),
+      };
+    case "next_60d":
+      return {
+        startDate: formatLocalIsoDate(new Date(y, m, day)),
+        endDate: formatLocalIsoDate(new Date(y, m, day + 60)),
+      };
+    case "this_month":
+      return {
+        startDate: formatLocalIsoDate(new Date(y, m, 1)),
+        endDate: formatLocalIsoDate(new Date(y, m + 1, 0)),
+      };
+    case "next_month":
+      return {
+        startDate: formatLocalIsoDate(new Date(y, m + 1, 1)),
+        endDate: formatLocalIsoDate(new Date(y, m + 2, 0)),
+      };
+    case "next_quarter": {
+      const nextQStartMonth = Math.floor(m / 3) * 3 + 3;
+      return {
+        startDate: formatLocalIsoDate(new Date(y, nextQStartMonth, 1)),
+        endDate: formatLocalIsoDate(new Date(y, nextQStartMonth + 3, 0)),
+      };
+    }
+  }
 }
 
 const ISO_DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;

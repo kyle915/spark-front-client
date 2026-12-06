@@ -3248,6 +3248,8 @@ tr:hover > td .spark-row-actions > a,
 .spark-sheet-body {
   /* lf-field-client: clear the home indicator. Parallel PR also edits this file. */
   padding: 0.7rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  touch-action: pan-y;
+  user-select: text;
 }
 
 /* Sticky ops bar — denser dark chrome around the light paper.

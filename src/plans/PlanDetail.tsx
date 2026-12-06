@@ -1653,6 +1653,30 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
     );
   }, [plan]);
 
+  const editInitialValues = useMemo(
+    () =>
+      plan
+        ? {
+            name: plan.name,
+            conceptBrief: plan.conceptBrief,
+            startDate: plan.startDate ?? undefined,
+            endDate: plan.endDate ?? undefined,
+            markets: plan.markets,
+            activationTypes: plan.activationTypes,
+            stage: plan.stage,
+            targetCount: plan.targetCount,
+            targetSamples: plan.targetSamples,
+            targetUnitsSold: plan.targetUnitsSold,
+            targetCases: plan.targetCases,
+            budgetDollars: plan.budgetDollars,
+            focusRetailers: plan.focusRetailers,
+            focusSkus: plan.focusSkus,
+            ownerId: plan.ownerId,
+          }
+        : undefined,
+    [plan],
+  );
+
   const pureDrop = isPureCaseDropChannels(planChannels);
 
   const detailKpis = useMemo<FusedKpiTabItem[]>(() => {
@@ -2353,23 +2377,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
         tenantId={tenantId}
         isAdmin={isAdmin}
         ownerOptions={ownerOptions}
-        initialValues={{
-          name: plan.name,
-          conceptBrief: plan.conceptBrief,
-          startDate: plan.startDate ?? undefined,
-          endDate: plan.endDate ?? undefined,
-          markets: plan.markets,
-          activationTypes: plan.activationTypes,
-          stage: plan.stage,
-          targetCount: plan.targetCount,
-          targetSamples: plan.targetSamples,
-          targetUnitsSold: plan.targetUnitsSold,
-          targetCases: plan.targetCases,
-          budgetDollars: plan.budgetDollars,
-          focusRetailers: plan.focusRetailers,
-          focusSkus: plan.focusSkus,
-          ownerId: plan.ownerId,
-        }}
+        initialValues={editInitialValues}
         onSaved={() => bump()}
       />
 

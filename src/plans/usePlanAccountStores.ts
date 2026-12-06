@@ -19,7 +19,19 @@ export interface PlanAccountStore {
 interface CachedResult {
   stores: PlanAccountStore[];
   retailerSuggestions: string[];
+  stateSuggestions: string[];
 }
+
+const FALLBACK_STATE_SUGGESTIONS = [
+  "CA",
+  "TX",
+  "FL",
+  "NY",
+  "IL",
+  "CO",
+  "AZ",
+  "WA",
+];
 
 const cache = new Map<string, CachedResult>();
 
@@ -28,6 +40,7 @@ function buildStores(
 ): CachedResult {
   const byKey = new Map<string, PlanAccountStore>();
   const retailerCounts = new Map<string, number>();
+  const stateCounts = new Map<string, number>();
 
   for (const pin of rawPins ?? []) {
     if (!pin) continue;
@@ -48,6 +61,9 @@ function buildStores(
         retailerName,
         (retailerCounts.get(retailerName) ?? 0) + 1,
       );
+    }
+    if (/^[A-Z]{2}$/.test(stateCode)) {
+      stateCounts.set(stateCode, (stateCounts.get(stateCode) ?? 0) + 1);
     }
 
     const lat =
@@ -87,7 +103,15 @@ function buildStores(
     .slice(0, 14)
     .map(([label]) => label);
 
-  return { stores, retailerSuggestions };
+  const stateSuggestions =
+    stateCounts.size > 0
+      ? Array.from(stateCounts.entries())
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .slice(0, 12)
+          .map(([code]) => code)
+      : [...FALLBACK_STATE_SUGGESTIONS];
+
+  return { stores, retailerSuggestions, stateSuggestions };
 }
 
 /**
@@ -100,13 +124,19 @@ export function usePlanAccountStores(
 ): {
   stores: PlanAccountStore[];
   retailerSuggestions: string[];
+  stateSuggestions: string[];
   loading: boolean;
 } {
   const environment = useRelayEnvironment();
   const cacheKey = tenantId ?? "__default__";
   const cached = cache.get(cacheKey);
   const [result, setResult] = useState<CachedResult>(
-    () => cached ?? { stores: [], retailerSuggestions: [] },
+    () =>
+      cached ?? {
+        stores: [],
+        retailerSuggestions: [],
+        stateSuggestions: [...FALLBACK_STATE_SUGGESTIONS],
+      },
   );
   const [loading, setLoading] = useState(false);
 
@@ -151,6 +181,7 @@ export function usePlanAccountStores(
   return {
     stores: result.stores,
     retailerSuggestions: result.retailerSuggestions,
+    stateSuggestions: result.stateSuggestions,
     loading,
   };
 }

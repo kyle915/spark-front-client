@@ -55,7 +55,9 @@ describe("Wave 2 UI Moments & BoardUI-inspired enhancements (Relay-free)", () =>
     expect(validateChipToken("maya@brand.com", "email")).toBeNull();
     expect(validateChipToken("not-an-email", "email")).toContain("valid email");
     expect(validateChipToken("TX", "state")).toBeNull();
-    expect(validateChipToken("Texas", "state")).toContain("2-letter");
+    expect(validateChipToken("Texas", "state")).toBeNull();
+    expect(normalizeChipToken("Texas", "state")).toBe("TX");
+    expect(validateChipToken("Narnia", "state")).toContain("2-letter");
   });
 
   it("scores password strength accurately across empty, short, fair, good, and strong inputs", () => {
