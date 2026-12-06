@@ -14,6 +14,7 @@ import { buildIgniteStaffingRequestFromWave } from "./waveScheduleIgniteStaffing
 import { useTenantProducts } from "@/hooks/useTenantProducts";
 import { useAlertStore } from "@/store/alertStore";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import {
   WAVE_WEEKDAYS,
   buildWavePreviewRows,
@@ -46,7 +47,24 @@ interface WaveScheduleSheetProps {
   stores: ReadonlyArray<WaveTargetStore>;
   onWaveCreated: (summary: WaveCreatedSummary) => void;
   initialSchedule?: WaveInitialSchedule | null;
+  initialPlanId?: string | null;
 }
+
+interface WavePlanOption {
+  id: string;
+  name: string;
+  stage?: string | null;
+}
+
+const WAVE_SHEET_PLANS_QUERY = `
+  query WaveSheetPlans($tenantId: ID) {
+    activationPlans(tenantId: $tenantId, first: 100) {
+      id
+      name
+      stage
+    }
+  }
+`;
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const LABEL = "block text-xs font-semibold uppercase tracking-wider mb-1.5";
@@ -67,6 +85,7 @@ const WaveScheduleSheetBody: React.FC<{
   onClose: () => void;
   onWaveCreated: (summary: WaveCreatedSummary) => void;
   initialSchedule?: WaveInitialSchedule | null;
+  initialPlanId?: string | null;
   onBusyChange?: (busy: boolean) => void;
 }> = ({
   tenantId,
@@ -74,6 +93,7 @@ const WaveScheduleSheetBody: React.FC<{
   onClose,
   onWaveCreated,
   initialSchedule,
+  initialPlanId,
   onBusyChange,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -126,6 +146,32 @@ const WaveScheduleSheetBody: React.FC<{
   const initialDates = useMemo(() => defaultWaveWindow(), []);
 
   const [requestTypeId, setRequestTypeId] = useState<string>("");
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(
+    initialPlanId ?? "",
+  );
+  const [planOptions, setPlanOptions] = useState<WavePlanOption[]>([]);
+
+  useEffect(() => {
+    setSelectedPlanId(initialPlanId ?? "");
+  }, [initialPlanId]);
+
+  useEffect(() => {
+    let active = true;
+    executeAuthenticatedGraphQL<{ activationPlans?: WavePlanOption[] | null }>(
+      WAVE_SHEET_PLANS_QUERY,
+      { tenantId },
+    )
+      .then((res) => {
+        if (!active) return;
+        setPlanOptions(res?.data?.activationPlans ?? []);
+      })
+      .catch(() => {
+        if (active) setPlanOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenantId]);
   const [dateMode, setDateMode] = useState<WaveDateMode>("window");
   const [singleDate, setSingleDate] = useState<string>(initialDates.singleDate);
   const [windowStart, setWindowStart] = useState<string>(
@@ -331,6 +377,7 @@ const WaveScheduleSheetBody: React.FC<{
         input: {
           tenantId,
           requestTypeId,
+          ...(selectedPlanId ? { activationPlanId: selectedPlanId } : {}),
           defaultTimezoneId: fallbackTimezoneId || null,
           productIds: Array.from(selectedProductIds),
           schedulingStatus,
@@ -494,6 +541,32 @@ const WaveScheduleSheetBody: React.FC<{
           </select>
         </div>
       </div>
+
+      {/* 1b. Optional Campaign Plan attachment */}
+      {(planOptions.length > 0 || selectedPlanId) ? (
+        <div>
+          <label className={LABEL} style={META} htmlFor="wave-plan-select">
+            Campaign plan (optional)
+          </label>
+          <select
+            id="wave-plan-select"
+            value={selectedPlanId}
+            onChange={(e) => setSelectedPlanId(e.target.value)}
+            className="w-full"
+          >
+            <option value="">No plan (standalone requests)</option>
+            {planOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.stage && p.stage !== "active" ? ` (${p.stage})` : ""}
+              </option>
+            ))}
+            {selectedPlanId && !planOptions.some((p) => p.id === selectedPlanId) ? (
+              <option value={selectedPlanId}>Selected campaign plan</option>
+            ) : null}
+          </select>
+        </div>
+      ) : null}
 
       {/* 2. Date Window vs Single Date */}
       <div
@@ -985,6 +1058,7 @@ export const WaveScheduleSheet: React.FC<WaveScheduleSheetProps> = ({
   stores,
   onWaveCreated,
   initialSchedule,
+  initialPlanId,
 }) => {
   const [busy, setBusy] = useState(false);
 
@@ -1018,6 +1092,7 @@ export const WaveScheduleSheet: React.FC<WaveScheduleSheetProps> = ({
             onClose={onClose}
             onWaveCreated={onWaveCreated}
             initialSchedule={initialSchedule}
+            initialPlanId={initialPlanId}
             onBusyChange={setBusy}
           />
         </Suspense>

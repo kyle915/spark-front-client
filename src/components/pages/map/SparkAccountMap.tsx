@@ -372,6 +372,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [waveInitialSchedule, setWaveInitialSchedule] = useState<AiWavePrefill | null>(
     null,
   );
+  const [wavePlanId, setWavePlanId] = useState<string | null>(null);
   const [planWaveBanner, setPlanWaveBanner] = useState<{
     selectedCount: number;
     requestedCount: number;
@@ -917,6 +918,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       const next = new Map<string, WaveTargetStore>();
       for (const s of picked) next.set(s.key, toWaveStore(s));
       setSelectedWaveMap(next);
+    }
+    if (planWave.activationPlanId) {
+      setWavePlanId(planWave.activationPlanId);
+      if (picked.length > 0) {
+        setWaveSheetOpen(true);
+      }
     }
     setPlanWaveBanner({
       selectedCount: picked.length,
@@ -1922,6 +1929,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         stores={selectedWaveList}
         onWaveCreated={handleWaveCreated}
         initialSchedule={waveInitialSchedule}
+        initialPlanId={wavePlanId}
       />
 
       {buyerPackOpen ? (

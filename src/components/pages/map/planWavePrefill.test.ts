@@ -46,6 +46,22 @@ describe("planWavePrefill (R8 /account-map?planWave=1&count=Z)", () => {
     expect(parsePlanWaveParams(new URLSearchParams("planWave=1&count=0"))).toBeNull();
   });
 
+  it("parses and strips optional planId when launched from a campaign plan", () => {
+    const params = new URLSearchParams(
+      "planWave=1&count=12&planId=plan-42&state=CA",
+    );
+    expect(parsePlanWaveParams(params)).toEqual({
+      count: 12,
+      activationPlanId: "plan-42",
+    });
+
+    const stripped = stripPlanWaveSearchParams(params);
+    expect(stripped.get("planWave")).toBeNull();
+    expect(stripped.get("count")).toBeNull();
+    expect(stripped.get("planId")).toBeNull();
+    expect(stripped.get("state")).toBe("CA");
+  });
+
   it("ranks OOS/reorder signals > never_visited onList > never_visited > overdue repeat/sampled and skips planned/addressless doors", () => {
     const stores: Store[] = [
       makeStore({ key: "planned", name: "Planned Door", planned: true, coverage: "never_visited", onList: true }),

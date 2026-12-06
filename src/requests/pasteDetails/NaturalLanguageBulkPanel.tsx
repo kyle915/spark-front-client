@@ -20,6 +20,7 @@ import {
 interface NaturalLanguageBulkPanelProps {
   tenantId: string;
   requestTypeId: string;
+  activationPlanId?: string | null;
   defaultTimezoneId: string;
   timezones: ReadonlyArray<BulkTimezoneOption>;
   catalogProducts: ReadonlyArray<{ id: string; uuid?: string | null; name?: string | null }>;
@@ -41,6 +42,7 @@ const EXAMPLE_PROMPTS = [
 export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> = ({
   tenantId,
   requestTypeId,
+  activationPlanId,
   defaultTimezoneId,
   timezones,
   catalogProducts,
@@ -174,6 +176,7 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
         input: {
           tenantId,
           requestTypeId,
+          ...(activationPlanId ? { activationPlanId } : {}),
           defaultTimezoneId: defaultTimezoneId || null,
           productIds: mergedProducts,
           schedulingStatus: "needs_scheduling",
@@ -220,7 +223,13 @@ export const NaturalLanguageBulkPanel: React.FC<NaturalLanguageBulkPanelProps> =
           );
           setRows([]);
           setPrompt("");
-          navigate(isClient ? "/upcoming" : "/requests");
+          navigate(
+            activationPlanId
+              ? `/requests/list?plan=${encodeURIComponent(activationPlanId)}`
+              : isClient
+                ? "/upcoming"
+                : "/requests",
+          );
           return;
         }
         const firstErr =

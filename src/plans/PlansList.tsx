@@ -1,5 +1,6 @@
 /**
- * Leadership Activation Plans portfolio — card-first, calm hierarchy.
+ * Multi-Channel Activation Plans portfolio — Retail Sampling, Event Activations,
+ * Field Sampling & Product Seeding / Case Drops with live outcome rollups.
  */
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -30,6 +31,17 @@ import {
   planWindowKind,
   type PlanWindowKind,
 } from "@/plans/planHealth";
+import {
+  PLAN_CHANNELS,
+  PLAN_CHANNEL_ORDER,
+  PLAN_STAGES,
+  isPlanChannelKey,
+  normalizeStageKey,
+  targetInputLabelForChannels,
+  targetUnitLabelForChannels,
+  type PlanChannelKey,
+  type PlanStageKey,
+} from "@/plans/planChannels";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
@@ -43,6 +55,7 @@ type PlanRow = NonNullable<
 >[number];
 
 type WindowFilter = "all" | PlanWindowKind;
+type ChannelFilter = "all" | PlanChannelKey;
 type SortKey = "start" | "name" | "health" | "planned";
 type ViewMode = "cards" | "list";
 
@@ -65,25 +78,72 @@ type PlanPreset = {
   name: string;
   brief: string;
   markets?: string;
+  channels?: PlanChannelKey[];
+  targetCount?: string;
+  targetCases?: string;
 };
+
+function parsePositiveInt(raw: string): number | null {
+  const clean = raw.trim();
+  if (!clean) return null;
+  const n = Number(clean);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+function parsePositiveFloat(raw: string): number | null {
+  const clean = raw.replace(/[$,\s]/g, "").trim();
+  if (!clean) return null;
+  const n = Number(clean);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+}
+
+function parseCsvTags(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function planChannelKeys(plan: PlanRow): PlanChannelKey[] {
+  const set = new Set<PlanChannelKey>();
+  for (const ch of plan.activationTypes ?? []) {
+    if (isPlanChannelKey(ch)) set.add(ch);
+  }
+  for (const c of plan.outcomes?.channelCounts ?? []) {
+    if (isPlanChannelKey(c.channel)) set.add(c.channel);
+  }
+  return PLAN_CHANNEL_ORDER.filter((ch) => set.has(ch));
+}
 
 const CreatePlanSheet: React.FC<{
   open: boolean;
+  isClient: boolean;
   initialPreset?: PlanPreset | null;
   onClose: () => void;
   onCreated: (uuid?: string | null) => void;
-}> = ({ open, initialPreset = null, onClose, onCreated }) => {
+}> = ({ open, isClient, initialPreset = null, onClose, onCreated }) => {
   const { tenantId } = useAuthStore();
   const { showAlert } = useAlertStore();
-  const [commit, inFlight] =
-    useMutation<CreateActivationPlanMutationType>(CreateActivationPlanMutation);
+  const [commit, inFlight] = useMutation<CreateActivationPlanMutationType>(
+    CreateActivationPlanMutation,
+  );
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState("");
+  const [channels, setChannels] = useState<PlanChannelKey[]>(["retail"]);
+  const [stage, setStage] = useState<PlanStageKey>(
+    isClient ? "proposed" : "active",
+  );
   const [brief, setBrief] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [targetCount, setTargetCount] = useState("");
+  const [targetSamples, setTargetSamples] = useState("");
+  const [targetUnitsSold, setTargetUnitsSold] = useState("");
+  const [targetCases, setTargetCases] = useState("");
+  const [budgetDollars, setBudgetDollars] = useState("");
   const [markets, setMarkets] = useState("");
+  const [focusRetailers, setFocusRetailers] = useState("");
+  const [focusSkus, setFocusSkus] = useState("");
 
   useEscapeClose(open, onClose, {
     priority: LAYER_PRIORITY.FILTER,
@@ -91,31 +151,52 @@ const CreatePlanSheet: React.FC<{
   });
 
   useEffect(() => {
-    if (!open || !initialPreset) return;
-    setName(initialPreset.name);
-    setBrief(initialPreset.brief);
-    setMarkets(initialPreset.markets ?? "");
-    setStep(2);
-  }, [open, initialPreset]);
+    if (!open) return;
+    if (initialPreset) {
+      setName(initialPreset.name);
+      setBrief(initialPreset.brief);
+      setMarkets(initialPreset.markets ?? "");
+      setChannels(
+        initialPreset.channels?.length ? initialPreset.channels : ["retail"],
+      );
+      setTargetCount(initialPreset.targetCount ?? "");
+      setTargetCases(initialPreset.targetCases ?? "");
+      setStage(isClient ? "proposed" : "active");
+      setStep(2);
+    } else {
+      setStage(isClient ? "proposed" : "active");
+    }
+  }, [open, initialPreset, isClient]);
+
+  const toggleChannel = (ch: PlanChannelKey) => {
+    setChannels((prev) =>
+      prev.includes(ch)
+        ? prev.filter((item) => item !== ch)
+        : PLAN_CHANNEL_ORDER.filter((k) => k === ch || prev.includes(k)),
+    );
+  };
 
   const reset = () => {
     setStep(1);
     setName("");
+    setChannels(["retail"]);
+    setStage(isClient ? "proposed" : "active");
     setBrief("");
     setStartDate("");
     setEndDate("");
     setTargetCount("");
+    setTargetSamples("");
+    setTargetUnitsSold("");
+    setTargetCases("");
+    setBudgetDollars("");
     setMarkets("");
+    setFocusRetailers("");
+    setFocusSkus("");
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenantId || !name.trim()) return;
-    const parsedTarget = targetCount.trim() ? Number(targetCount.trim()) : null;
-    const safeTarget =
-      parsedTarget !== null && Number.isFinite(parsedTarget) && parsedTarget > 0
-        ? Math.round(parsedTarget)
-        : null;
     commit({
       variables: {
         input: {
@@ -124,11 +205,16 @@ const CreatePlanSheet: React.FC<{
           conceptBrief: brief.trim() || null,
           startDate: startDate || null,
           endDate: endDate || null,
-          targetCount: safeTarget,
-          markets: markets
-            .split(",")
-            .map((m) => m.trim())
-            .filter(Boolean),
+          markets: parseCsvTags(markets),
+          activationTypes: channels,
+          stage,
+          targetCount: parsePositiveInt(targetCount),
+          targetSamples: parsePositiveInt(targetSamples),
+          targetUnitsSold: parsePositiveInt(targetUnitsSold),
+          targetCases: parsePositiveInt(targetCases),
+          budgetDollars: parsePositiveFloat(budgetDollars),
+          focusRetailers: parseCsvTags(focusRetailers),
+          focusSkus: parseCsvTags(focusSkus),
         },
       },
       onCompleted: (resp) => {
@@ -149,6 +235,10 @@ const CreatePlanSheet: React.FC<{
 
   if (!open) return null;
 
+  const showRetailGoals = channels.length === 0 || channels.includes("retail");
+  const showCasesGoal =
+    channels.length === 0 || channels.includes("product_seeding");
+
   return (
     <motion.form
       initial={{ opacity: 0, y: 8 }}
@@ -156,31 +246,93 @@ const CreatePlanSheet: React.FC<{
       exit={{ opacity: 0, y: 4 }}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
       onSubmit={submit}
-      className="spark-card space-y-4 max-w-lg w-full"
+      className="spark-card space-y-4 max-w-2xl w-full"
     >
       <div>
-        <h2 className="spark-title text-xl font-semibold">New plan</h2>
+        <h2 className="spark-title text-xl font-semibold">
+          {isClient ? "Propose a campaign plan" : "New campaign plan"}
+        </h2>
         <p className="spark-support mt-1 text-sm">
           {step === 1
-            ? "Name the slate leadership will review."
-            : "Optional window, markets, and brief."}
+            ? "Name the plan and pick the activation channels included."
+            : "Set the window, targets, budget, and priority accounts or SKUs."}
         </p>
       </div>
 
       {step === 1 ? (
-        <input
-          className="plans-input"
-          placeholder="e.g. Q4 West Coast Retail"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          autoFocus
-        />
+        <div className="space-y-4">
+          <label className="text-sm space-y-1.5 block">
+            <span style={{ color: "var(--plan-muted)" }}>Campaign name</span>
+            <input
+              className="plans-input"
+              placeholder="e.g. Q3 West Coast Retail + Field + Case Drops"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              autoFocus
+            />
+          </label>
+          <div className="space-y-2">
+            <span
+              className="text-sm block"
+              style={{ color: "var(--plan-muted)" }}
+            >
+              Activation channels (select one or more)
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {PLAN_CHANNEL_ORDER.map((ch) => {
+                const meta = PLAN_CHANNELS[ch];
+                const on = channels.includes(ch);
+                return (
+                  <button
+                    key={ch}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleChannel(ch)}
+                    className={`plans-chip ${on ? "plans-chip-on" : ""}`}
+                  >
+                    {meta.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <label className="text-sm space-y-1.5 block">
+            <span style={{ color: "var(--plan-muted)" }}>Plan stage</span>
+            <select
+              className="plans-input"
+              value={stage}
+              onChange={(e) => setStage(normalizeStageKey(e.target.value))}
+            >
+              <option value="draft">Draft — internal planning</option>
+              <option value="proposed">Proposed — ready for co-approval</option>
+              <option value="active">Active — live execution</option>
+            </select>
+          </label>
+        </div>
       ) : (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-3.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PLAN_CHANNEL_ORDER.map((ch) => {
+              const meta = PLAN_CHANNELS[ch];
+              const on = channels.includes(ch);
+              return (
+                <button
+                  key={ch}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleChannel(ch)}
+                  className={`plans-chip text-xs ${on ? "plans-chip-on" : ""}`}
+                >
+                  {meta.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-sm space-y-1.5 block">
-              <span style={{ color: "var(--plan-muted)" }}>Start</span>
+              <span style={{ color: "var(--plan-muted)" }}>Start date</span>
               <input
                 type="date"
                 className="plans-input"
@@ -189,7 +341,7 @@ const CreatePlanSheet: React.FC<{
               />
             </label>
             <label className="text-sm space-y-1.5 block">
-              <span style={{ color: "var(--plan-muted)" }}>End</span>
+              <span style={{ color: "var(--plan-muted)" }}>End date</span>
               <input
                 type="date"
                 className="plans-input"
@@ -198,29 +350,122 @@ const CreatePlanSheet: React.FC<{
               />
             </label>
           </div>
-          <input
-            className="plans-input"
-            placeholder="Markets (CA, TX, NY)"
-            value={markets}
-            onChange={(e) => setMarkets(e.target.value)}
-          />
-          <label className="text-sm space-y-1.5 block">
-            <span style={{ color: "var(--plan-muted)" }}>
-              Target demos (optional)
-            </span>
-            <input
-              type="number"
-              min={1}
-              step={1}
-              className="plans-input"
-              placeholder="e.g. 100"
-              value={targetCount}
-              onChange={(e) => setTargetCount(e.target.value)}
-            />
-          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="text-sm space-y-1.5 block">
+              <span style={{ color: "var(--plan-muted)" }}>
+                {targetInputLabelForChannels(channels)}
+              </span>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                className="plans-input"
+                placeholder="e.g. 40"
+                value={targetCount}
+                onChange={(e) => setTargetCount(e.target.value)}
+              />
+            </label>
+            <label className="text-sm space-y-1.5 block">
+              <span style={{ color: "var(--plan-muted)" }}>
+                Campaign budget (USD, optional)
+              </span>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                className="plans-input"
+                placeholder="e.g. 18000"
+                value={budgetDollars}
+                onChange={(e) => setBudgetDollars(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="text-sm space-y-1.5 block">
+              <span style={{ color: "var(--plan-muted)" }}>
+                Target samples
+              </span>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                className="plans-input"
+                placeholder="e.g. 5000"
+                value={targetSamples}
+                onChange={(e) => setTargetSamples(e.target.value)}
+              />
+            </label>
+            {showRetailGoals ? (
+              <label className="text-sm space-y-1.5 block">
+                <span style={{ color: "var(--plan-muted)" }}>
+                  Target units sold
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  className="plans-input"
+                  placeholder="e.g. 900"
+                  value={targetUnitsSold}
+                  onChange={(e) => setTargetUnitsSold(e.target.value)}
+                />
+              </label>
+            ) : null}
+            {showCasesGoal ? (
+              <label className="text-sm space-y-1.5 block">
+                <span style={{ color: "var(--plan-muted)" }}>
+                  Target cases dropped
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  className="plans-input"
+                  placeholder="e.g. 60"
+                  value={targetCases}
+                  onChange={(e) => setTargetCases(e.target.value)}
+                />
+              </label>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="text-sm space-y-1.5 block">
+              <span style={{ color: "var(--plan-muted)" }}>Markets</span>
+              <input
+                className="plans-input"
+                placeholder="CA, TX, NY"
+                value={markets}
+                onChange={(e) => setMarkets(e.target.value)}
+              />
+            </label>
+            <label className="text-sm space-y-1.5 block">
+              <span style={{ color: "var(--plan-muted)" }}>
+                Focus retailers / accounts
+              </span>
+              <input
+                className="plans-input"
+                placeholder="Whole Foods, Equinox"
+                value={focusRetailers}
+                onChange={(e) => setFocusRetailers(e.target.value)}
+              />
+            </label>
+            <label className="text-sm space-y-1.5 block">
+              <span style={{ color: "var(--plan-muted)" }}>Focus SKUs</span>
+              <input
+                className="plans-input"
+                placeholder="Yuzu Citrus, Ginger Lime"
+                value={focusSkus}
+                onChange={(e) => setFocusSkus(e.target.value)}
+              />
+            </label>
+          </div>
+
           <textarea
-            className="plans-input min-h-[72px]"
-            placeholder="Concept brief"
+            className="plans-input min-h-[76px]"
+            placeholder="Campaign brief, key messaging, or drop instructions"
             value={brief}
             onChange={(e) => setBrief(e.target.value)}
           />
@@ -253,8 +498,14 @@ const CreatePlanSheet: React.FC<{
             >
               {inFlight ? "Creating…" : "Create plan"}
             </SparkPrimaryButton>
-            <SparkGhostButton onClick={() => setStep(1)}>
-              Back
+            <SparkGhostButton onClick={() => setStep(1)}>Back</SparkGhostButton>
+            <SparkGhostButton
+              onClick={() => {
+                reset();
+                onClose();
+              }}
+            >
+              Cancel
             </SparkGhostButton>
           </>
         )}
@@ -267,6 +518,16 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
   const health = planHealth(plan.pipeline);
   const windowKind = planWindowKind(plan.startDate, plan.endDate);
   const owner = plan.ownerName || plan.ownerEmail;
+  const stageKey = normalizeStageKey(plan.stage);
+  const stageMeta = PLAN_STAGES[stageKey];
+  const channels = planChannelKeys(plan);
+  const unitLabel = targetUnitLabelForChannels(channels);
+  const outcomes = plan.outcomes;
+  const pendingCount = outcomes?.pendingApprovalCount ?? 0;
+  const hasOutcomes =
+    (outcomes?.consumersSampled ?? 0) > 0 ||
+    (outcomes?.unitsSold ?? 0) > 0 ||
+    (outcomes?.casesCommitted ?? 0) > 0;
 
   return (
     <Link
@@ -274,12 +535,45 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
       className="spark-card plans-card-interactive block no-underline"
       style={{ color: "inherit" }}
     >
-      <div className="flex items-start justify-between gap-3 mb-4">
+      <div className="flex items-start justify-between gap-3 mb-3">
         <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+            {stageKey !== "active" ? (
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                style={{ background: stageMeta.bg, color: stageMeta.color }}
+              >
+                {stageMeta.label}
+              </span>
+            ) : null}
+            {channels.map((ch) => {
+              const meta = PLAN_CHANNELS[ch];
+              return (
+                <span
+                  key={ch}
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  style={{ background: meta.badgeBg, color: meta.badgeText }}
+                >
+                  {meta.shortLabel}
+                </span>
+              );
+            })}
+            {pendingCount > 0 ? (
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                style={{
+                  background: "rgba(200, 80, 26, 0.14)",
+                  color: "var(--spark-orange, #c8501a)",
+                }}
+              >
+                {pendingCount} awaiting approval
+              </span>
+            ) : null}
+          </div>
           <h2 className="spark-title text-xl font-semibold truncate">
             {plan.name}
           </h2>
-          <p className="mt-1.5 text-sm" style={{ color: "var(--plan-faint)" }}>
+          <p className="mt-1 text-sm" style={{ color: "var(--plan-faint)" }}>
             {WINDOW_LABEL[windowKind]} ·{" "}
             {formatPlanWindow(plan.startDate, plan.endDate)}
             {plan.markets.length > 0
@@ -294,20 +588,96 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
           {health.label}
         </span>
       </div>
+
       {plan.conceptBrief ? (
         <p
-          className="text-sm mb-4 line-clamp-2"
+          className="text-sm mb-3 line-clamp-2"
           style={{ color: "var(--plan-muted)" }}
         >
           {plan.conceptBrief}
         </p>
       ) : null}
+
+      {plan.targetCount ? (
+        <div className="mb-3 space-y-1">
+          <div
+            className="flex items-center justify-between text-xs tab-num"
+            style={{ color: "var(--plan-muted)" }}
+          >
+            <span>
+              {plan.pipeline.planned} of {plan.targetCount} {unitLabel} scheduled
+            </span>
+            <span className="font-semibold">
+              {Math.min(
+                100,
+                Math.round((plan.pipeline.planned / plan.targetCount) * 100),
+              )}
+              %
+            </span>
+          </div>
+          <div
+            className="h-1.5 rounded-full overflow-hidden"
+            style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+          >
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.round((plan.pipeline.planned / plan.targetCount) * 100),
+                )}%`,
+                background: "var(--spark-lime)",
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
+
       <ActivationPlanPipelineStrip pipeline={plan.pipeline} compact />
+
+      {hasOutcomes ? (
+        <div
+          className="mt-3 pt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs tab-num"
+          style={{
+            borderTop: "1px solid var(--spark-border)",
+            color: "var(--plan-muted)",
+          }}
+        >
+          {(outcomes?.consumersSampled ?? 0) > 0 ? (
+            <span>
+              <strong style={{ color: "var(--spark-text)" }}>
+                {outcomes.consumersSampled.toLocaleString("en-US")}
+              </strong>{" "}
+              sampled
+            </span>
+          ) : null}
+          {(outcomes?.unitsSold ?? 0) > 0 ? (
+            <span>
+              <strong style={{ color: "var(--spark-text)" }}>
+                {outcomes.unitsSold.toLocaleString("en-US")}
+              </strong>{" "}
+              units sold
+              {outcomes.conversionPct != null
+                ? ` (${outcomes.conversionPct}%)`
+                : ""}
+            </span>
+          ) : null}
+          {(outcomes?.casesCommitted ?? 0) > 0 ? (
+            <span>
+              <strong style={{ color: "var(--spark-text)" }}>
+                {outcomes.casesCommitted.toLocaleString("en-US")}
+              </strong>{" "}
+              cases dropped
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
       <p
-        className="mt-4 text-sm font-medium"
+        className="mt-3.5 text-sm font-medium"
         style={{ color: "var(--spark-lime)" }}
       >
-        Open plan
+        Open plan →
       </p>
     </Link>
   );
@@ -315,9 +685,9 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
 
 const PortfolioInner: React.FC<{
   refreshKey: number;
-  isAdmin: boolean;
+  canCreatePlan: boolean;
   onStartPreset?: (preset: PlanPreset) => void;
-}> = ({ refreshKey, isAdmin, onStartPreset }) => {
+}> = ({ refreshKey, canCreatePlan, onStartPreset }) => {
   const { tenantId } = useAuthStore();
   const data = useLazyLoadQuery<ActivationPlansQueryType>(
     ActivationPlansQuery,
@@ -334,6 +704,7 @@ const PortfolioInner: React.FC<{
 
   const [search, setSearch] = useState("");
   const [windowFilter, setWindowFilter] = useState<WindowFilter>("all");
+  const [channelFilter, setChannelFilter] = useState<ChannelFilter>("all");
   const [sortKey, setSortKey] = useState<SortKey>("start");
   const [viewMode, setViewMode] = useState<ViewMode>("cards");
 
@@ -345,9 +716,21 @@ const PortfolioInner: React.FC<{
         acc.staffed += p.pipeline.staffed;
         acc.executed += p.pipeline.executed;
         acc.verified += p.pipeline.verified;
+        acc.samples += p.outcomes?.consumersSampled ?? 0;
+        acc.units += p.outcomes?.unitsSold ?? 0;
+        acc.cases += p.outcomes?.casesCommitted ?? 0;
         return acc;
       },
-      { planned: 0, approved: 0, staffed: 0, executed: 0, verified: 0 },
+      {
+        planned: 0,
+        approved: 0,
+        staffed: 0,
+        executed: 0,
+        verified: 0,
+        samples: 0,
+        units: 0,
+        cases: 0,
+      },
     );
   }, [plans]);
 
@@ -359,6 +742,9 @@ const PortfolioInner: React.FC<{
         (p) => planWindowKind(p.startDate, p.endDate) === windowFilter,
       );
     }
+    if (channelFilter !== "all") {
+      rows = rows.filter((p) => planChannelKeys(p).includes(channelFilter));
+    }
     if (q) {
       rows = rows.filter((p) => {
         const hay = [
@@ -367,6 +753,8 @@ const PortfolioInner: React.FC<{
           p.ownerName ?? "",
           p.ownerEmail ?? "",
           ...(p.markets ?? []),
+          ...(p.focusRetailers ?? []),
+          ...(p.focusSkus ?? []),
         ]
           .join(" ")
           .toLowerCase();
@@ -400,47 +788,67 @@ const PortfolioInner: React.FC<{
       }
     });
     return rows;
-  }, [plans, search, windowFilter, sortKey]);
+  }, [plans, search, windowFilter, channelFilter, sortKey]);
 
   if (plans.length === 0) {
     return (
       <SparkEmptyState
-        title="No plans yet"
-        body="Create a named slate for a quarter or market, then add requests from the plan or Master Tracker."
+        title="No campaign plans yet"
+        body="Plan retail demos, event activations, field sampling, and product seeding / case drops in one shared campaign hub."
         presets={
-          isAdmin && onStartPreset
+          canCreatePlan && onStartPreset
             ? [
                 {
                   label: "Quarterly Retail Sampling Slate",
                   description:
-                    "12-week retail velocity & demo wave across priority grocery chains.",
+                    "12-week in-store demo wave across priority grocery chains.",
                   onClick: () =>
                     onStartPreset({
                       name: "Quarterly Retail Sampling Slate",
                       brief:
-                        "Priority retail sampling slate tracking planned vs. staffed vs. verified recaps.",
+                        "Priority retail sampling slate tracking doors scheduled, staffed, and verified velocity.",
+                      channels: ["retail"],
+                      targetCount: "40",
                     }),
                 },
                 {
-                  label: "New Chain Launch Wave",
+                  label: "Event & Festival Activation Push",
                   description:
-                    "First-30-days support blitz across newly authorized retail doors.",
+                    "Run clubs, sponsorships, conferences, and experiential events.",
                   onClick: () =>
                     onStartPreset({
-                      name: "New Chain Launch Wave",
+                      name: "Event & Festival Activation Push",
                       brief:
-                        "New retail authorization launch wave driving early velocity and buyer reorder.",
+                        "High-visibility event activations with brand ambassador staffing and proof photos.",
+                      channels: ["event_activation"],
+                      targetCount: "12",
                     }),
                 },
                 {
-                  label: "Seasonal On-Premise Push",
+                  label: "Field & Guerilla Sampling Blitz",
                   description:
-                    "Targeted tastings and staff education activations for peak season.",
+                    "Street teams, beach/campus drops, and high-traffic neighborhood sampling.",
                   onClick: () =>
                     onStartPreset({
-                      name: "Seasonal On-Premise Push",
+                      name: "Field & Guerilla Sampling Blitz",
                       brief:
-                        "Key account tastings and seasonal on-premise activation slate.",
+                        "Mobile field sampling waves focused on high-foot-traffic trial and consumer reach.",
+                      channels: ["field_sampling"],
+                      targetCount: "20",
+                    }),
+                },
+                {
+                  label: "Product Seeding & Case Drop Wave",
+                  description:
+                    "Office, gym, buyer, and creator case drops tracked by cases committed.",
+                  onClick: () =>
+                    onStartPreset({
+                      name: "Product Seeding & Case Drop Wave",
+                      brief:
+                        "Targeted product seeding & case drops to priority offices, studios, and buyers.",
+                      channels: ["product_seeding"],
+                      targetCount: "25",
+                      targetCases: "50",
                     }),
                 },
               ]
@@ -453,10 +861,43 @@ const PortfolioInner: React.FC<{
   return (
     <div className="space-y-6 spark-fade-in">
       <div className="spark-card">
-        <p className="text-sm mb-4" style={{ color: "var(--plan-muted)" }}>
-          {plans.length} plan{plans.length === 1 ? "" : "s"} · {rollup.planned}{" "}
-          request{rollup.planned === 1 ? "" : "s"} across the portfolio
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <p className="text-sm" style={{ color: "var(--plan-muted)" }}>
+            {plans.length} plan{plans.length === 1 ? "" : "s"} · {rollup.planned}{" "}
+            activation{rollup.planned === 1 ? "" : "s"} across the portfolio
+          </p>
+          {rollup.samples > 0 || rollup.units > 0 || rollup.cases > 0 ? (
+            <div
+              className="flex flex-wrap gap-3 text-xs tab-num"
+              style={{ color: "var(--plan-muted)" }}
+            >
+              {rollup.samples > 0 ? (
+                <span>
+                  <strong style={{ color: "var(--spark-text)" }}>
+                    {rollup.samples.toLocaleString("en-US")}
+                  </strong>{" "}
+                  sampled
+                </span>
+              ) : null}
+              {rollup.units > 0 ? (
+                <span>
+                  <strong style={{ color: "var(--spark-text)" }}>
+                    {rollup.units.toLocaleString("en-US")}
+                  </strong>{" "}
+                  units sold
+                </span>
+              ) : null}
+              {rollup.cases > 0 ? (
+                <span>
+                  <strong style={{ color: "var(--spark-text)" }}>
+                    {rollup.cases.toLocaleString("en-US")}
+                  </strong>{" "}
+                  cases dropped
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         <ActivationPlanPipelineStrip pipeline={rollup} />
       </div>
 
@@ -465,7 +906,7 @@ const PortfolioInner: React.FC<{
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search plans…"
+            placeholder="Search plans, retailers, SKUs…"
             className="spark-filter-search"
             style={{ maxWidth: 260, minWidth: 180 }}
           />
@@ -491,26 +932,41 @@ const PortfolioInner: React.FC<{
       >
         {(
           [
-            ["all", "All"],
-            ["active", "Active"],
-            ["upcoming", "Upcoming"],
-            ["past", "Past"],
-            ["undated", "No dates"],
+            ["all", "All channels"],
+            ["retail", "Retail"],
+            ["event_activation", "Events"],
+            ["field_sampling", "Field Sampling"],
+            ["product_seeding", "Case Drops"],
           ] as const
         ).map(([value, label]) => (
           <button
             key={value}
             type="button"
-            onClick={() => setWindowFilter(value)}
-            className={`plans-chip ${windowFilter === value ? "plans-chip-on" : ""}`}
+            onClick={() => setChannelFilter(value)}
+            className={`plans-chip ${channelFilter === value ? "plans-chip-on" : ""}`}
           >
             {label}
           </button>
         ))}
+
+        <select
+          value={windowFilter}
+          onChange={(e) => setWindowFilter(e.target.value as WindowFilter)}
+          className="plans-chip bg-transparent"
+          aria-label="Filter by window"
+        >
+          <option value="all">All windows</option>
+          <option value="active">Active</option>
+          <option value="upcoming">Upcoming</option>
+          <option value="past">Past</option>
+          <option value="undated">No dates</option>
+        </select>
+
         <select
           value={sortKey}
           onChange={(e) => setSortKey(e.target.value as SortKey)}
           className="plans-chip bg-transparent"
+          aria-label="Sort plans"
         >
           <option value="start">Sort by window</option>
           <option value="health">Sort by health</option>
@@ -520,7 +976,10 @@ const PortfolioInner: React.FC<{
       </SparkFilterBar>
 
       {filtered.length === 0 ? (
-        <p className="text-sm py-8 text-center" style={{ color: "var(--plan-faint)" }}>
+        <p
+          className="text-sm py-8 text-center"
+          style={{ color: "var(--plan-faint)" }}
+        >
           No plans match these filters.
         </p>
       ) : viewMode === "cards" ? (
@@ -542,17 +1001,22 @@ const PortfolioInner: React.FC<{
                   }}
                 >
                   <th className="px-5 py-3 font-medium">Plan</th>
+                  <th className="px-3 py-3 font-medium">Channels</th>
                   <th className="px-3 py-3 font-medium">Window</th>
                   <th className="px-3 py-3 font-medium">Health</th>
                   <th className="px-3 py-3 font-medium text-right">Planned</th>
                   <th className="px-3 py-3 font-medium text-right">Staffed</th>
                   <th className="px-3 py-3 font-medium text-right">Verified</th>
+                  <th className="px-3 py-3 font-medium text-right">Outcomes</th>
                   <th className="px-5 py-3 font-medium text-right" />
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((plan) => {
                   const health = planHealth(plan.pipeline);
+                  const channels = planChannelKeys(plan);
+                  const stageKey = normalizeStageKey(plan.stage);
+                  const outcomes = plan.outcomes;
                   return (
                     <tr
                       key={plan.id}
@@ -565,6 +1029,39 @@ const PortfolioInner: React.FC<{
                         >
                           {plan.name}
                         </Link>
+                        {stageKey !== "active" ? (
+                          <span
+                            className="ml-2 text-[11px] font-medium"
+                            style={{ color: PLAN_STAGES[stageKey].color }}
+                          >
+                            {PLAN_STAGES[stageKey].label}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <div className="flex flex-wrap gap-1">
+                          {channels.length > 0 ? (
+                            channels.map((ch) => (
+                              <span
+                                key={ch}
+                                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                                style={{
+                                  background: PLAN_CHANNELS[ch].badgeBg,
+                                  color: PLAN_CHANNELS[ch].badgeText,
+                                }}
+                              >
+                                {PLAN_CHANNELS[ch].shortLabel}
+                              </span>
+                            ))
+                          ) : (
+                            <span
+                              className="text-xs"
+                              style={{ color: "var(--plan-faint)" }}
+                            >
+                              —
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td
                         className="px-3 py-3.5 text-sm whitespace-nowrap"
@@ -582,6 +1079,14 @@ const PortfolioInner: React.FC<{
                       </td>
                       <td className="px-3 py-3.5 text-right tab-num font-semibold">
                         {plan.pipeline.planned}
+                        {plan.targetCount ? (
+                          <span
+                            className="block text-xs font-normal"
+                            style={{ color: "var(--plan-faint)" }}
+                          >
+                            / {plan.targetCount}
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-3 py-3.5 text-right tab-num font-semibold">
                         {plan.pipeline.staffed}
@@ -600,6 +1105,16 @@ const PortfolioInner: React.FC<{
                         >
                           {Math.round(planVerifiedRate(plan.pipeline) * 100)}%
                         </span>
+                      </td>
+                      <td
+                        className="px-3 py-3.5 text-right tab-num text-xs whitespace-nowrap"
+                        style={{ color: "var(--plan-muted)" }}
+                      >
+                        {outcomes?.consumersSampled
+                          ? `${outcomes.consumersSampled.toLocaleString("en-US")} sampled`
+                          : outcomes?.casesCommitted
+                            ? `${outcomes.casesCommitted} cases`
+                            : "—"}
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <Link
@@ -628,7 +1143,8 @@ export default function PlansList() {
   const [initialPreset, setInitialPreset] = useState<PlanPreset | null>(null);
   const environment = useRelayEnvironment();
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
-  const { isAdmin } = useSparkRole();
+  const { isAdmin, isClient } = useSparkRole();
+  const canCreatePlan = isAdmin || isClient;
   const navigate = useNavigate();
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   if (torch) {
@@ -654,9 +1170,9 @@ export default function PlansList() {
       <div className="plans-shell spark-fade-in">
         <SparkPageHeader
           title="Plans"
-          support="Proposed vs staffed vs done across every activation slate."
+          support="Retail demos, event activations, field sampling, and product seeding / case drops in one campaign hub."
           action={
-            isAdmin && !createOpen ? (
+            canCreatePlan && !createOpen ? (
               <SparkPrimaryButton
                 onClick={() => {
                   setInitialPreset(null);
@@ -673,6 +1189,7 @@ export default function PlansList() {
           {createOpen ? (
             <CreatePlanSheet
               open={createOpen}
+              isClient={isClient && !isAdmin}
               initialPreset={initialPreset}
               onClose={() => {
                 setInitialPreset(null);
@@ -700,7 +1217,7 @@ export default function PlansList() {
           >
             <PortfolioInner
               refreshKey={refreshKey}
-              isAdmin={isAdmin}
+              canCreatePlan={canCreatePlan}
               onStartPreset={(preset) => {
                 setInitialPreset(preset);
                 setCreateOpen(true);

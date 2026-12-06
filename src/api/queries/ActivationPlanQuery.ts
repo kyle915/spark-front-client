@@ -10,8 +10,16 @@ export const ActivationPlanQuery = graphql`
       startDate
       endDate
       markets
+      activationTypes
+      stage
       requestCount
       targetCount
+      targetSamples
+      targetUnitsSold
+      targetCases
+      budgetDollars
+      focusRetailers
+      focusSkus
       ownerId
       ownerName
       ownerEmail
@@ -21,6 +29,20 @@ export const ActivationPlanQuery = graphql`
         staffed
         executed
         verified
+      }
+      outcomes {
+        consumersSampled
+        samplesDistributed
+        unitsSold
+        casesCommitted
+        conversionPct
+        actualSpend
+        pendingApprovalCount
+        channelCounts {
+          channel
+          label
+          count
+        }
       }
     }
   }

@@ -1374,28 +1374,35 @@ const SparkRequestInner: React.FC = () => {
                 aria-label="Wave activation type"
               >
                 <option value="">Select activation type</option>
-                {requestTypes
-                  .filter((t) =>
+                {(() => {
+                  const preferred = requestTypes.filter((t) =>
                     [
                       "retail sampling",
                       "event activation",
+                      "field sampling",
+                      "product seeding",
+                      "product seeding / case drop",
+                      "case drop",
                       "on-premise sampling",
                       "on-premise",
                     ].includes((t.name ?? "").toLowerCase()),
-                  )
-                  .map((t) => (
+                  );
+                  const visible = preferred.length > 0 ? preferred : requestTypes;
+                  return visible.map((t) => (
                     <option key={t.id} value={t.id}>
                       {(t.name ?? "").toLowerCase() === "on-premise"
                         ? "On-Premise Sampling"
                         : t.name}
                     </option>
-                  ))}
+                  ));
+                })()}
               </select>
             </div>
           ) : null}
           <NaturalLanguageBulkPanel
             tenantId={tenantId}
             requestTypeId={requestTypeId}
+            activationPlanId={activationPlanId}
             defaultTimezoneId={timezoneId}
             timezones={timezones}
             catalogProducts={products}

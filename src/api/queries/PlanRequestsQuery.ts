@@ -1,7 +1,7 @@
 import { graphql } from "react-relay";
 
 /**
- * Slim request rows for a single Activation Plan detail page.
+ * Request rows for a single Activation Plan detail page (Roster, Calendar & Map).
  */
 export const PlanRequestsQuery = graphql`
   query PlanRequestsQuery(
@@ -16,7 +16,21 @@ export const PlanRequestsQuery = graphql`
           uuid
           name
           date
+          startTime
+          endTime
           address
+          coordinates
+          casesToBeShipped
+          onsitePoc
+          baCount
+          notes
+          retailerName
+          productNames
+          schedulingStatus
+          recapEventUuid
+          timezone {
+            code
+          }
           status {
             id
             name
