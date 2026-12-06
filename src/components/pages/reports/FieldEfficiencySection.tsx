@@ -1,6 +1,7 @@
-import { Suspense } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { graphql } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import type { FieldEfficiencySectionQuery as QueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import {
@@ -61,62 +62,150 @@ const Query = graphql`
 
 const meta = { color: "var(--spark-text-meta)" } as const;
 
-const Table: React.FC<{
+export type EfficiencySortKey =
+  | "recaps"
+  | "sold"
+  | "samplesPerHour"
+  | "unitsPerHour";
+
+export interface EfficiencySortState {
+  key: EfficiencySortKey;
+  direction: "asc" | "desc";
+}
+
+const SortGlyph: React.FC<{
+  column: EfficiencySortKey;
+  sort: EfficiencySortState | null;
+}> = ({ column, sort }) => {
+  if (sort?.key === column) {
+    return sort.direction === "asc" ? (
+      <ArrowUp size={12} strokeWidth={2} aria-hidden />
+    ) : (
+      <ArrowDown size={12} strokeWidth={2} aria-hidden />
+    );
+  }
+  return <ArrowUpDown size={11} strokeWidth={1.75} className="opacity-45" aria-hidden />;
+};
+
+export const EfficiencyTable: React.FC<{
   title: string;
   first: string;
   rows: readonly EfficiencyRow[];
   showSold?: boolean;
   cleanStoreLabels?: boolean;
-}> = ({ title, first, rows, showSold = false, cleanStoreLabels = false }) => (
-  <section className="spark-card p-5 overflow-hidden" aria-label={title}>
-    <h4 className="label-mini mb-3">{title}</h4>
-    <div className="overflow-x-auto -mx-1 px-1">
-      <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
-        <thead>
-          <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
-            <th
-              className="text-left text-xs font-medium pb-2.5 pr-4 whitespace-nowrap"
-              style={meta}
-            >
-              {first}
-            </th>
-            <th
-              className="text-right text-xs font-medium pb-2.5 pl-4 sm:pl-6 whitespace-nowrap"
-              style={meta}
-            >
-              Activations
-            </th>
-            {showSold ? (
+  initialSort?: EfficiencySortState | null;
+}> = ({
+  title,
+  first,
+  rows,
+  showSold = false,
+  cleanStoreLabels = false,
+  initialSort = null,
+}) => {
+  const [sort, setSort] = useState<EfficiencySortState | null>(initialSort);
+
+  const normalizedRows = useMemo(() => rows.map(cleanRates), [rows]);
+
+  const sortedRows = useMemo(() => {
+    if (!sort) return normalizedRows;
+    const { key, direction } = sort;
+    const dir = direction === "asc" ? 1 : -1;
+    return normalizedRows
+      .map((row, index) => ({ row, index }))
+      .sort((a, b) => {
+        const av = a.row[key];
+        const bv = b.row[key];
+        const aMissing = av == null || !Number.isFinite(av);
+        const bMissing = bv == null || !Number.isFinite(bv);
+        if (aMissing && bMissing) return a.index - b.index;
+        if (aMissing) return 1;
+        if (bMissing) return -1;
+        if (av !== bv) return (av - bv) * dir;
+        return a.index - b.index;
+      })
+      .map(({ row }) => row);
+  }, [normalizedRows, sort]);
+
+  const { maxBarVal, bestSamplesPerHour, bestUnitsPerHour } = useMemo(() => {
+    let maxBar = 1;
+    let bestSph: number | null = null;
+    let bestUph: number | null = null;
+    for (const r of normalizedRows) {
+      const barMetric = showSold ? r.sold : (r.samplesPerHour ?? 0);
+      if (barMetric > maxBar) maxBar = barMetric;
+      if (r.samplesPerHour != null && r.samplesPerHour > 0) {
+        bestSph = bestSph == null ? r.samplesPerHour : Math.max(bestSph, r.samplesPerHour);
+      }
+      if (r.unitsPerHour != null && r.unitsPerHour > 0) {
+        bestUph = bestUph == null ? r.unitsPerHour : Math.max(bestUph, r.unitsPerHour);
+      }
+    }
+    return {
+      maxBarVal: maxBar,
+      bestSamplesPerHour: bestSph,
+      bestUnitsPerHour: bestUph,
+    };
+  }, [normalizedRows, showSold]);
+
+  const toggleSort = (key: EfficiencySortKey) => {
+    setSort((prev) => {
+      if (!prev || prev.key !== key) return { key, direction: "desc" };
+      if (prev.direction === "desc") return { key, direction: "asc" };
+      return null;
+    });
+  };
+
+  const ariaSortFor = (
+    key: EfficiencySortKey,
+  ): "ascending" | "descending" | "none" => {
+    if (sort?.key !== key) return "none";
+    return sort.direction === "asc" ? "ascending" : "descending";
+  };
+
+  const renderSortHeader = (key: EfficiencySortKey, label: string) => (
+    <th
+      scope="col"
+      aria-sort={ariaSortFor(key)}
+      className="text-right text-xs font-medium pb-2.5 pl-4 sm:pl-6 whitespace-nowrap"
+      style={meta}
+    >
+      <button
+        type="button"
+        onClick={() => toggleSort(key)}
+        className="inline-flex items-center justify-end gap-1 font-medium cursor-pointer transition-colors hover:text-[var(--spark-text)]"
+        style={{
+          color:
+            sort?.key === key ? "var(--spark-text)" : "var(--spark-text-meta)",
+        }}
+      >
+        <span>{label}</span>
+        <SortGlyph column={key} sort={sort} />
+      </button>
+    </th>
+  );
+
+  return (
+    <section className="spark-card p-5 overflow-hidden" aria-label={title}>
+      <h4 className="label-mini mb-3">{title}</h4>
+      <div className="overflow-x-auto -mx-1 px-1">
+        <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
+          <thead>
+            <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
               <th
-                className="text-right text-xs font-medium pb-2.5 pl-4 sm:pl-6 whitespace-nowrap"
+                scope="col"
+                className="text-left text-xs font-medium pb-2.5 pr-4 whitespace-nowrap"
                 style={meta}
               >
-                Units sold
+                {first}
               </th>
-            ) : null}
-            <th
-              className="text-right text-xs font-medium pb-2.5 pl-4 sm:pl-6 whitespace-nowrap"
-              style={meta}
-            >
-              Samples / hr
-            </th>
-            <th
-              className="text-right text-xs font-medium pb-2.5 pl-4 sm:pl-6 whitespace-nowrap"
-              style={meta}
-            >
-              Sold / hr
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {(() => {
-            const maxBarVal = Math.max(
-              1,
-              ...rows.map((r) =>
-                showSold ? r.sold : (r.samplesPerHour ?? 0),
-              ),
-            );
-            return rows.map((r, idx) => {
+              {renderSortHeader("recaps", "Activations")}
+              {showSold ? renderSortHeader("sold", "Units sold") : null}
+              {renderSortHeader("samplesPerHour", "Samples / hr")}
+              {renderSortHeader("unitsPerHour", "Sold / hr")}
+            </tr>
+          </thead>
+          <tbody>
+            {sortedRows.map((r, idx) => {
               const displayLabel = cleanStoreLabels
                 ? formatStoreEfficiencyLabel(r.label) || r.label
                 : r.label;
@@ -125,6 +214,14 @@ const Table: React.FC<{
                 barMetric > 0
                   ? Math.min(100, Math.max(4, Math.round((barMetric / maxBarVal) * 100)))
                   : 0;
+              const isSamplesLeader =
+                bestSamplesPerHour != null &&
+                r.samplesPerHour != null &&
+                r.samplesPerHour === bestSamplesPerHour;
+              const isUnitsLeader =
+                bestUnitsPerHour != null &&
+                r.unitsPerHour != null &&
+                r.unitsPerHour === bestUnitsPerHour;
               return (
                 <tr
                   key={`${idx}-${r.label}`}
@@ -172,29 +269,57 @@ const Table: React.FC<{
                       </div>
                     ) : null}
                   </td>
-                  <td className="py-2.5 pl-4 sm:pl-6 text-right tabular-nums whitespace-nowrap align-top">
+                  <td className="py-2.5 pl-4 sm:pl-6 text-right tab-num whitespace-nowrap align-top">
                     {r.recaps}
                   </td>
                   {showSold ? (
-                    <td className="py-2.5 pl-4 sm:pl-6 text-right tabular-nums font-semibold whitespace-nowrap align-top">
+                    <td className="py-2.5 pl-4 sm:pl-6 text-right tab-num font-semibold whitespace-nowrap align-top">
                       {unitsSoldText(r)}
                     </td>
                   ) : null}
-                  <td className="py-2.5 pl-4 sm:pl-6 text-right tabular-nums whitespace-nowrap align-top">
-                    {samplesPerHourText(r)}
+                  <td className="py-2.5 pl-4 sm:pl-6 text-right tab-num whitespace-nowrap align-top">
+                    {isSamplesLeader ? (
+                      <span
+                        data-leader="samplesPerHour"
+                        title="Top samples/hr in this table"
+                        className="inline-flex items-center px-1.5 py-0.5 rounded-md font-semibold"
+                        style={{
+                          background: "var(--spark-ok-bg)",
+                          color: "var(--spark-ok-ink)",
+                        }}
+                      >
+                        {samplesPerHourText(r)}
+                      </span>
+                    ) : (
+                      samplesPerHourText(r)
+                    )}
                   </td>
-                  <td className="py-2.5 pl-4 sm:pl-6 text-right tabular-nums font-semibold whitespace-nowrap align-top">
-                    {unitsPerHourText(r)}
+                  <td className="py-2.5 pl-4 sm:pl-6 text-right tab-num font-semibold whitespace-nowrap align-top">
+                    {isUnitsLeader ? (
+                      <span
+                        data-leader="unitsPerHour"
+                        title="Top units sold/hr in this table"
+                        className="inline-flex items-center px-1.5 py-0.5 rounded-md font-semibold"
+                        style={{
+                          background: "var(--spark-ok-bg)",
+                          color: "var(--spark-ok-ink)",
+                        }}
+                      >
+                        {unitsPerHourText(r)}
+                      </span>
+                    ) : (
+                      unitsPerHourText(r)
+                    )}
                   </td>
                 </tr>
               );
-            });
-          })()}
-        </tbody>
-      </table>
-    </div>
-  </section>
-);
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
 
 const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> = (props) => {
   const data = useLazyLoadQuery<QueryType>(Query, props, {
@@ -241,16 +366,16 @@ const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> =
       {weekdays.length > 0 || dayparts.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2">
           {weekdays.length > 0 ? (
-            <Table title="By day of week" first="Day" rows={weekdays} />
+            <EfficiencyTable title="By day of week" first="Day" rows={weekdays} />
           ) : null}
           {dayparts.length > 0 ? (
-            <Table title="By time of day" first="Shift start" rows={dayparts} />
+            <EfficiencyTable title="By time of day" first="Shift start" rows={dayparts} />
           ) : null}
         </div>
       ) : null}
       {stores.length > 0 ? (
         <div className={weekdays.length > 0 || dayparts.length > 0 ? "mt-4" : undefined}>
-          <Table
+          <EfficiencyTable
             title="Top stores by units sold"
             first="Store"
             rows={stores}

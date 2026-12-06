@@ -137,21 +137,11 @@ const comparisonPeriodForRange = (
   }
 };
 
-const ActivationBreakdown: React.FC<{
-  tenantId: string;
-  startDate: string;
-  endDate: string;
+export const ActivationBreakdownView: React.FC<{
+  buckets: ReadonlyArray<{ key: string; label: string; count: number }>;
   rangeLabel: string;
-}> = ({ tenantId, startDate, endDate, rangeLabel }) => {
-  const data = useLazyLoadQuery<TenantActivationBreakdownQueryType>(
-    TenantActivationBreakdownQuery,
-    { tenantId, startDate, endDate },
-    { fetchPolicy: "store-or-network" },
-  );
-
-  const display = (data.tenantActivationBreakdown?.buckets ?? []).filter(
-    (b) => b.key !== "other" || b.count > 0,
-  );
+}> = ({ buckets, rangeLabel }) => {
+  const display = buckets.filter((b) => b.key !== "other" || b.count > 0);
   const total = display.reduce((sum, b) => sum + b.count, 0);
   const zeroCount = display.filter((b) => b.count === 0).length;
   /** Demote when mostly empty — don't compete with real KPI lime. */
@@ -190,19 +180,30 @@ const ActivationBreakdown: React.FC<{
           const color = active
             ? (BUCKET_COLORS[s.key] ?? BUCKET_COLORS.other)
             : MUTED_BUCKET;
+          const sharePct = total > 0 ? Math.round((s.count / total) * 100) : 0;
           return (
             <div
               key={s.key}
               style={{ opacity: active ? 1 : 0.5 }}
             >
-              <div className="flex items-center gap-2 mb-1.5">
-                <span
-                  className="spark-dot"
-                  style={{
-                    background: color,
-                  }}
-                />
-                <p className="label-mini">{s.label}</p>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="spark-dot"
+                    style={{
+                      background: color,
+                    }}
+                  />
+                  <p className="label-mini">{s.label}</p>
+                </div>
+                {total > 0 ? (
+                  <span
+                    className="text-xs font-medium tab-num shrink-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {sharePct}%
+                  </span>
+                ) : null}
               </div>
               <p
                 className="display tab-num font-semibold"
@@ -215,11 +216,48 @@ const ActivationBreakdown: React.FC<{
               >
                 <CountReel value={s.count} />
               </p>
+              <div
+                className="mt-2.5 h-[3px] w-full rounded-full overflow-hidden"
+                style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                role="progressbar"
+                aria-valuenow={sharePct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`${s.label} ${sharePct}%`}
+              >
+                <div
+                  className="h-full rounded-full transition-[width] duration-300"
+                  style={{
+                    width: `${sharePct}%`,
+                    background: color,
+                  }}
+                />
+              </div>
             </div>
           );
         })}
       </div>
     </div>
+  );
+};
+
+const ActivationBreakdown: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  rangeLabel: string;
+}> = ({ tenantId, startDate, endDate, rangeLabel }) => {
+  const data = useLazyLoadQuery<TenantActivationBreakdownQueryType>(
+    TenantActivationBreakdownQuery,
+    { tenantId, startDate, endDate },
+    { fetchPolicy: "store-or-network" },
+  );
+
+  return (
+    <ActivationBreakdownView
+      buckets={data.tenantActivationBreakdown?.buckets ?? []}
+      rangeLabel={rangeLabel}
+    />
   );
 };
 

@@ -19,13 +19,11 @@ const TITLE = "On shelf";
 
 type Window = { tenantId: string; startDate: string; endDate: string };
 
-const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
-  const data = useLazyLoadQuery<ShelfSummaryQueryType>(
-    ShelfSummaryQuery,
-    { tenantId, startDate, endDate },
-    { fetchPolicy: "store-or-network" },
-  );
-  const summary = data.shelfSummary;
+type ShelfSummaryResult = ShelfSummaryQueryType["response"]["shelfSummary"];
+
+export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
+  summary,
+}) => {
   const figures = shelfFigures(summary);
   const notes = shelfNotes(summary);
 
@@ -47,21 +45,42 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
 
       {figures.length > 0 ? (
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 m-0">
-          {figures.map((figure) => (
-            <div key={figure.key} className="min-w-0">
-              <dt className="text-[13px] font-medium" style={SECONDARY}>
-                {figure.label}
-              </dt>
-              <dd className="m-0">
-                <span className="display text-2xl font-bold tabular-nums" style={TEXT}>
-                  {figure.share}
-                </span>
-                <span className="block text-[13px] mt-0.5" style={META}>
-                  {figure.basis}
-                </span>
-              </dd>
-            </div>
-          ))}
+          {figures.map((figure) => {
+            const pct = Math.min(100, Math.max(0, Number.parseFloat(figure.share) || 0));
+            const barFill = pct >= 70 ? "var(--spark-lime)" : "var(--spark-orange)";
+            return (
+              <div key={figure.key} className="min-w-0">
+                <dt className="text-[13px] font-medium" style={SECONDARY}>
+                  {figure.label}
+                </dt>
+                <dd className="m-0">
+                  <span className="display text-2xl font-bold tab-num" style={TEXT}>
+                    {figure.share}
+                  </span>
+                  <div
+                    className="mt-2 mb-1.5 h-1.5 w-full rounded-full overflow-hidden"
+                    style={{ background: "rgba(var(--spark-ink-rgb), 0.1)" }}
+                    role="progressbar"
+                    aria-valuenow={pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${figure.label} ${figure.share}`}
+                  >
+                    <div
+                      className="h-full rounded-full transition-[width] duration-300"
+                      style={{
+                        width: `${pct}%`,
+                        background: barFill,
+                      }}
+                    />
+                  </div>
+                  <span className="block text-[13px]" style={META}>
+                    {figure.basis}
+                  </span>
+                </dd>
+              </div>
+            );
+          })}
         </dl>
       ) : null}
 
@@ -115,6 +134,15 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
       ) : null}
     </section>
   );
+};
+
+const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const data = useLazyLoadQuery<ShelfSummaryQueryType>(
+    ShelfSummaryQuery,
+    { tenantId, startDate, endDate },
+    { fetchPolicy: "store-or-network" },
+  );
+  return <OnShelfSummaryView summary={data.shelfSummary} />;
 };
 
 /**
