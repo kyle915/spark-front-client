@@ -1690,37 +1690,6 @@ const PublicPitch: React.FC = () => {
       brandName={brandDisplayName}
       actions={
         <div className="no-print print:hidden flex items-center gap-2 shrink-0">
-          <div
-            className="inline-flex rounded-lg p-0.5"
-            style={{ background: "#eeefe8", border: `1px solid ${border}` }}
-            role="group"
-            aria-label="Deck view mode"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode("readout")}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer"
-              style={{
-                background: viewMode === "readout" ? "#ffffff" : "transparent",
-                color: viewMode === "readout" ? ink : muted,
-              }}
-            >
-              <FileText size={13} strokeWidth={1.8} />
-              Readout
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("deck")}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer"
-              style={{
-                background: viewMode === "deck" ? "#ffffff" : "transparent",
-                color: viewMode === "deck" ? ink : muted,
-              }}
-            >
-              <Presentation size={13} strokeWidth={1.8} />
-              Deck
-            </button>
-          </div>
           <button
             type="button"
             disabled={exportingPptx}
@@ -1756,7 +1725,7 @@ const PublicPitch: React.FC = () => {
               <div
                 role="menu"
                 aria-label="Deck actions"
-                className="absolute right-0 mt-1.5 w-44 rounded-xl p-1.5 z-30 space-y-0.5"
+                className="absolute right-0 mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
                 style={{
                   background: "#ffffff",
                   border: `1px solid ${border}`,
@@ -1791,6 +1760,47 @@ const PublicPitch: React.FC = () => {
                 >
                   <FileDown size={13} strokeWidth={1.85} />
                   Save PDF
+                </button>
+                <div
+                  role="separator"
+                  className="my-1"
+                  style={{ borderTop: `1px solid ${border}` }}
+                />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setViewMode("readout");
+                    setMoreOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: ink }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileText size={13} strokeWidth={1.85} />
+                    Readout
+                  </span>
+                  {viewMode === "readout" ? (
+                    <Check size={13} strokeWidth={2} style={{ color: okInk }} />
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setViewMode("deck");
+                    setMoreOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: ink }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Presentation size={13} strokeWidth={1.85} />
+                    Deck
+                  </span>
+                  {viewMode === "deck" ? (
+                    <Check size={13} strokeWidth={2} style={{ color: okInk }} />
+                  ) : null}
                 </button>
                 <button
                   type="button"

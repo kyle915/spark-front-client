@@ -82,9 +82,6 @@ import {
 import "./masterTrackerNav.css";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
-import ActiveFilterStrip, {
-  type ActiveFilterChipItem,
-} from "@/shared/ActiveFilterStrip";
 import {
   buildTrackerUrlParams,
   parseTrackerUrlParams,
@@ -3295,7 +3292,21 @@ export default function MasterTracker() {
                 placeholder="Search venue, address, market, or REQ-…"
                 className="spark-filter-search pr-7"
               />
-              {!searchInput ? (
+              {searchInput ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setSearchInput("");
+                    startFilterTransition(() => setSearch(""));
+                    searchInputRef.current?.focus();
+                  }}
+                  className="inline-flex items-center justify-center w-5 h-5 rounded absolute right-1.5 cursor-pointer border-0 bg-transparent transition hover:opacity-80"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  <X size={12} strokeWidth={2} aria-hidden />
+                </button>
+              ) : (
                 <kbd
                   aria-hidden
                   className="pointer-events-none hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono absolute right-2"
@@ -3307,7 +3318,7 @@ export default function MasterTracker() {
                 >
                   /
                 </kbd>
-              ) : null}
+              )}
             </div>
           }
           trailing={
@@ -3502,134 +3513,6 @@ export default function MasterTracker() {
             </button>
           ) : null}
         </div>
-        {(() => {
-          const dateLabels: Record<string, string> = {
-            next7: "Next 7 days",
-            next30: "Next 30 days",
-            next90: "Next 90 days",
-            month: "This month",
-            past7: "Past 7 days",
-            past30: "Past 30 days",
-          };
-          const schedLabels: Record<string, string> = {
-            already_scheduled: "Already scheduled",
-            needs_scheduling: "Needs scheduling",
-            [STAFFING_UNSTAFFED]: "No ambassador assigned",
-            [STAFFING_STAFFED]: "Ambassador assigned",
-          };
-          const sortLabels: Record<string, string> = {
-            "date-asc": "Date · oldest",
-            venue: "Venue · A → Z",
-            status: "Status · urgency",
-          };
-          const activeChips: ActiveFilterChipItem[] = [];
-            if (search.trim()) {
-              activeChips.push({
-                key: "search",
-                label: `Search: "${search.trim()}"`,
-                onRemove: () => {
-                  setSearchInput("");
-                  startFilterTransition(() => setSearch(""));
-                },
-              });
-            }
-          if (groupBy !== "none") {
-            activeChips.push({
-              key: "group",
-              label: `Group: ${groupBy === "date" ? "By date" : "By RMM"}`,
-              onRemove: () => setGroupBy("none"),
-            });
-          }
-          if (rmmFilter !== "all") {
-            const rmmName =
-              rmmList.find((r) => r.id === rmmFilter)?.name ?? rmmFilter;
-            activeChips.push({
-              key: "rmm",
-              label: `RMM: ${rmmName}`,
-              onRemove: () => setRmmFilter("all"),
-            });
-          }
-          if (dateRange !== "all" || customRange !== null) {
-            const whenLabel =
-              dateRange === "custom" && customRange
-                ? `${customRange.startDate} → ${customRange.endDate}`
-                : dateLabels[dateRange] ?? dateRange;
-            activeChips.push({
-              key: "when",
-              label: `When: ${whenLabel}`,
-              onRemove: () => {
-                setCustomRange(null);
-                updateDateRangeFilter("all");
-              },
-            });
-          }
-          if (marketFilter !== "all") {
-            activeChips.push({
-              key: "market",
-              label: `Market: ${marketFilter}`,
-              onRemove: () => updateMarketFilter("all"),
-            });
-          }
-          if (schedulingFilter !== "all") {
-            activeChips.push({
-              key: "staffing",
-              label: `Staffing: ${schedLabels[schedulingFilter] ?? schedulingFilter}`,
-              onRemove: () => setSchedulingFilter("all"),
-            });
-          }
-          if (sortMode !== "date-desc") {
-            activeChips.push({
-              key: "sort",
-              label: `Sort: ${sortLabels[sortMode] ?? sortMode}`,
-              onRemove: () => setSortMode("date-desc"),
-            });
-          }
-          if (planId) {
-            const planLabel =
-              planList.find((p) => p.id === planId)?.name ?? "Activation plan";
-            activeChips.push({
-              key: "plan",
-              label: `Plan: ${planLabel}`,
-              onRemove: () => setPlanFilter(null),
-            });
-          }
-          if (typeFilter !== "all") {
-            activeChips.push({
-              key: "type",
-              label: `Type: ${typeFilter}`,
-              onRemove: () => setTypeFilter("all"),
-            });
-          }
-          return (
-            <ActiveFilterStrip
-              className="mt-1.5"
-              chips={activeChips}
-              onResetAll={() => {
-                setSearchInput("");
-                startFilterTransition(() => {
-                  setSearch("");
-                  setGroupBy("none");
-                  setRmmFilter("all");
-                  setTypeFilter("all");
-                  setDateRange("all");
-                  setCustomRange(null);
-                  setMarketFilter("all");
-                  setSchedulingFilter("all");
-                  setSortMode("date-desc");
-                  setPlanId(null);
-                });
-                setSearchParams(
-                  buildTrackerUrlParams(searchParams, {
-                    dateRange: "all",
-                    market: "all",
-                    planId: null,
-                  }),
-                  { replace: true },
-                );
-              }}
-            />
-          );
-        })()}
         {isFilterPending ? (
           <div className="spark-transition-hairline mt-1" aria-hidden />
         ) : null}

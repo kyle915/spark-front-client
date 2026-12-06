@@ -7,6 +7,7 @@ import {
   type SharedPhotoGalleryItem,
 } from "./SharedPhotoGallerySheet";
 import { PitchSlideFilmstrip } from "./pitch/PublicPitch";
+import { PublicRecapSignoffDock } from "./recaps/PublicRecap";
 import { buildPitchSlidePlan, type PitchPayload } from "./pitch/pitchDeckTypes";
 import {
   PublicApproveDock,
@@ -199,6 +200,16 @@ describe("Public Shareable Brand Links Polish", () => {
     expect(pitchSrc).not.toContain("borderLeft");
     expect(pitchSrc).not.toContain('aria-label="Slide navigation"');
     expect(pitchSrc).not.toContain("Slide {idx + 1} / {slides.length}");
+    // View mode switcher lives inside the More (...) menu rather than crowding the header
+    expect(pitchSrc).not.toContain('aria-label="Deck view mode"');
+    const deckMenuIdx = pitchSrc.indexOf('aria-label="Deck actions"');
+    const mainIdx = pitchSrc.indexOf("<main", deckMenuIdx);
+    expect(deckMenuIdx).toBeGreaterThan(0);
+    expect(mainIdx).toBeGreaterThan(deckMenuIdx);
+    const deckMenuSlice = pitchSrc.slice(deckMenuIdx, mainIdx);
+    expect(deckMenuSlice).toContain("Readout");
+    expect(deckMenuSlice).toContain("Deck");
+    expect(deckMenuSlice).toContain("All slides");
   });
 
   it("wires SharedPhotoGallerySheet into CampaignPhotoHighlights and removes duplicate z-40 headers in PublicRecap & PublicCampaignReport", () => {
@@ -222,8 +233,23 @@ describe("Public Shareable Brand Links Polish", () => {
     expect(recapSrc).not.toContain("fixed top-0 inset-x-0 z-40");
     expect(recapSrc).toContain("xl:top-20");
     expect(recapSrc).toContain("Sign off");
+    expect(recapSrc).toContain("<PublicRecapSignoffDock");
     expect(recapSrc).toContain("SharedPhotoGallerySheet");
     expect(recapSrc).toContain("View all {photos.length}");
+
+    const summaryBarIdx = recapSrc.indexOf('aria-label="Recap summary bar"');
+    const dockCallIdx = recapSrc.indexOf("<PublicRecapSignoffDock");
+    expect(summaryBarIdx).toBeGreaterThan(0);
+    expect(dockCallIdx).toBeGreaterThan(summaryBarIdx);
+    const summaryBarSlice = recapSrc.slice(summaryBarIdx, dockCallIdx);
+    expect(summaryBarSlice).not.toContain("Sign off");
+
+    const recapDockHtml = renderToStaticMarkup(
+      <PublicRecapSignoffDock onSignOff={() => {}} />,
+    );
+    expect(recapDockHtml).toContain('aria-label="Recap review actions"');
+    expect(recapDockHtml).toContain("background:#ffffff");
+    expect(recapDockHtml).toContain("Sign off");
 
     const reportSrc = read("src/public/reports/PublicCampaignReport.tsx");
     expect(reportSrc).not.toContain("scrollY > 240");

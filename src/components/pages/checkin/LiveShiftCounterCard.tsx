@@ -514,40 +514,40 @@ export default function LiveShiftCounterCard({
 
                       <div
                         style={{
-                          display: "grid",
-                          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                          gap: 8,
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 6,
                         }}
                       >
-                        {/* Samples stepper */}
+                        {/* Samples stepper — full-width row */}
                         <div
+                          data-testid={`sku-samples-row-${sku.id}`}
                           style={{
                             display: "flex",
-                            flexDirection: "column",
-                            gap: 4,
-                            padding: "6px",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 10,
+                            padding: "6px 10px",
                             borderRadius: 10,
                             background: "#faf7f1",
                           }}
                         >
                           <span
                             style={{
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 700,
                               color: "#44403c",
                               textTransform: "uppercase",
                               letterSpacing: "0.04em",
-                              textAlign: "center",
                             }}
                           >
                             Samples
                           </span>
                           <div
                             style={{
-                              display: "flex",
+                              display: "inline-flex",
                               alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: 2,
+                              gap: 8,
                             }}
                           >
                             <button
@@ -566,7 +566,7 @@ export default function LiveShiftCounterCard({
                               −
                             </button>
                             <span
-                              style={{ ...countDisplayStyle, minWidth: 26 }}
+                              style={{ ...countDisplayStyle, minWidth: 32 }}
                               data-testid={`sku-samples-${sku.id}`}
                             >
                               {counts.samples}
@@ -589,35 +589,35 @@ export default function LiveShiftCounterCard({
                           </div>
                         </div>
 
-                        {/* Sold stepper */}
+                        {/* Sold stepper — full-width row */}
                         <div
+                          data-testid={`sku-sold-row-${sku.id}`}
                           style={{
                             display: "flex",
-                            flexDirection: "column",
-                            gap: 4,
-                            padding: "6px",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 10,
+                            padding: "6px 10px",
                             borderRadius: 10,
                             background: "#faf7f1",
                           }}
                         >
                           <span
                             style={{
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 700,
                               color: "#44403c",
                               textTransform: "uppercase",
                               letterSpacing: "0.04em",
-                              textAlign: "center",
                             }}
                           >
                             Sold
                           </span>
                           <div
                             style={{
-                              display: "flex",
+                              display: "inline-flex",
                               alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: 2,
+                              gap: 8,
                             }}
                           >
                             <button
@@ -636,7 +636,7 @@ export default function LiveShiftCounterCard({
                               −
                             </button>
                             <span
-                              style={{ ...countDisplayStyle, minWidth: 26 }}
+                              style={{ ...countDisplayStyle, minWidth: 32 }}
                               data-testid={`sku-sold-${sku.id}`}
                             >
                               {counts.sold}

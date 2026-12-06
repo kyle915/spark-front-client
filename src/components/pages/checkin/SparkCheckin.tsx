@@ -947,13 +947,17 @@ function Header({ ctx }: { ctx: Context }) {
 }
 
 
-/** Live tabular elapsed shift duration badge shown while clocked in. */
+/** Live tabular elapsed shift duration badge or centered hero lockup shown while clocked in. */
 export function ShiftElapsedBadge({
   clockInAt,
   nowMs,
+  variant = "badge",
+  queued = false,
 }: {
   clockInAt: string;
   nowMs?: number;
+  variant?: "badge" | "hero";
+  queued?: boolean;
 }) {
   const [tickNowMs, setTickNowMs] = useState(() => nowMs ?? Date.now());
   useEffect(() => {
@@ -970,6 +974,75 @@ export function ShiftElapsedBadge({
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
   const formatted = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+  if (variant === "hero") {
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          textAlign: "center",
+          marginTop: 10,
+          padding: "18px 14px 16px",
+          borderRadius: 14,
+          background: "#faf7f1",
+          border: "1px solid rgba(28, 25, 23, 0.08)",
+        }}
+      >
+        <div
+          data-testid="checkin-elapsed-timer"
+          aria-label={`Elapsed shift time ${hrs} hours ${mins} minutes`}
+          style={{
+            fontFamily:
+              "'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif",
+            fontSize: "clamp(40px, 11vw, 52px)",
+            fontWeight: 700,
+            lineHeight: 1.04,
+            letterSpacing: "-0.03em",
+            fontVariantNumeric: "tabular-nums",
+            color: "#14160f",
+          }}
+        >
+          {formatted}
+        </div>
+        <span
+          data-testid="checkin-hero-status-pill"
+          style={{
+            marginTop: 10,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "5px 12px",
+            borderRadius: 999,
+            fontSize: 11.5,
+            fontWeight: 700,
+            letterSpacing: "0.1em",
+            textTransform: "uppercase",
+            background: queued
+              ? "rgba(180, 83, 9, 0.12)"
+              : "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
+            color: queued ? "#92400e" : "var(--spark-ok-ink, #2b4c08)",
+            border: queued
+              ? "1px solid rgba(180, 83, 9, 0.28)"
+              : "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))",
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: 999,
+              background: queued ? "#d97706" : "var(--spark-ok-ink, #2b4c08)",
+              flexShrink: 0,
+            }}
+          />
+          <span>{queued ? "ON THE CLOCK · SAVED ON DEVICE" : "ON THE CLOCK"}</span>
+        </span>
+      </div>
+    );
+  }
 
   return (
     <span
@@ -2464,6 +2537,88 @@ function CheckedInFlow({
     >
       <CheckinSyncPill state={syncPill} />
       <div style={card}>
+        {effectiveClock === "clocked_in" && clockInAt ? (
+          <div>
+            <div
+              style={{
+                color: "#44403c",
+                fontSize: 12,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                textAlign: "center",
+                opacity: 1,
+              }}
+            >
+              Time clock
+            </div>
+            <ShiftElapsedBadge
+              clockInAt={clockInAt}
+              variant="hero"
+              queued={Boolean(queuedClock)}
+            />
+            <dl style={{ margin: "12px 0 0", padding: 0 }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  padding: "8px 0",
+                  fontSize: 13,
+                }}
+              >
+                <dt style={{ color: "#57534e", fontWeight: 500 }}>Since</dt>
+                <dd
+                  style={{
+                    margin: 0,
+                    color: "#1c1917",
+                    fontWeight: 600,
+                    fontVariantNumeric: "tabular-nums",
+                    textAlign: "right",
+                  }}
+                >
+                  {fmtTime(clockInAt)}
+                </dd>
+              </div>
+              {ctx.event?.address || ctx.event?.date ? (
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    padding: "8px 0",
+                    borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+                    fontSize: 13,
+                  }}
+                >
+                  <dt style={{ color: "#57534e", fontWeight: 500 }}>Where</dt>
+                  <dd style={{ margin: 0, color: "#1c1917", fontWeight: 500, textAlign: "right" }}>
+                    {[ctx.event?.date ? fmtDay(ctx.event.date) : null, ctx.event?.address]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            <div
+              style={{
+                color: "#44403c",
+                fontSize: 13,
+                marginTop: 8,
+                paddingTop: 8,
+                borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+                textAlign: "center",
+              }}
+            >
+              {queuedClock
+                ? "Saved on this phone. It will send when you're back online."
+                : ts
+                  ? TIMESHEET_CLOCKED_IN_HINT
+                  : hasRecap
+                    ? "Your hours are running. Clock out when you finish."
+                    : "Your hours are running. Your recap is still open."}
+            </div>
+          </div>
+        ) : (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div>
             <div style={{ color: "#44403c", fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 1 }}>
@@ -2489,18 +2644,13 @@ function CheckedInFlow({
                 }}
               >
                 {effectiveClock === "clocked_in"
-                  ? clockInAt
-                    ? `Clocked in at ${fmtTime(clockInAt)}`
-                    : "Clocked in"
+                  ? "Clocked in"
                   : effectiveClock === "clocked_out"
                     ? "Clocked out"
                     : pastDay
                       ? "Not started"
                       : "You are not clocked in yet"}
               </div>
-              {effectiveClock === "clocked_in" && clockInAt ? (
-                <ShiftElapsedBadge clockInAt={clockInAt} />
-              ) : null}
             </div>
             {effectiveClock === "clocked_in" ? (
               <div style={{ color: "#44403c", fontSize: 13, marginTop: 2 }}>
@@ -2551,6 +2701,7 @@ function CheckedInFlow({
             </span>
           ) : null}
         </div>
+        )}
         {clockState === "clocked_in" &&
         (ctx.event?.storeManagerName || ctx.event?.storeManagerPhone) ? (
           <div

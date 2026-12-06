@@ -202,20 +202,30 @@ describe("Program Report, Charting, and Leave-Behind Upgrades", () => {
     expect(reportsSrc).toContain('aria-label="Report sections"');
     expect(reportsSrc).toContain("Program performance summary");
 
-    // #report-kpis appears directly beneath the sticky toolbar, ahead of monthly digest & narrative cards
+    // #report-kpis appears directly beneath the sticky toolbar, ahead of narrative cards,
+    // while ExecutiveSnapshotCard is merged into the Share & monthly schedule sheet
     const toolbarIdx = reportsSrc.indexOf("spark-insights-range");
     const kpisIdx = reportsSrc.indexOf('id="report-kpis"');
-    const execIdx = reportsSrc.indexOf("<ExecutiveSnapshotCard");
     const briefIdx = reportsSrc.indexOf("<ProgramBriefCard");
     const evidenceIdx = reportsSrc.indexOf("<ReportEvidenceStrip");
+    const shareSheetIdx = reportsSrc.indexOf('title="Share & monthly schedule"');
+    const execIdx = reportsSrc.indexOf("<ExecutiveSnapshotCard");
     expect(toolbarIdx).toBeGreaterThan(0);
     expect(kpisIdx).toBeGreaterThan(toolbarIdx);
-    expect(execIdx).toBeGreaterThan(kpisIdx);
     expect(briefIdx).toBeGreaterThan(kpisIdx);
     expect(evidenceIdx).toBeGreaterThan(kpisIdx);
+    expect(shareSheetIdx).toBeGreaterThan(evidenceIdx);
+    expect(execIdx).toBeGreaterThan(shareSheetIdx);
+
+    // Visual dual-month calendar (react-day-picker) replaces raw <input type="date"> fields,
+    // and ReportSubscriptionToggle is replaced by ExecutiveSnapshotCard inside Share & schedule
+    expect(reportsSrc).toContain("DayPicker");
+    expect(reportsSrc).toContain("numberOfMonths={2}");
+    expect(reportsSrc).not.toContain('type="date"');
+    expect(reportsSrc).not.toContain("ReportSubscriptionToggle");
 
     // 2-tier KPI card: --spark-surface-2 inset headline tier above hairline-divided supporting tier
-    const kpiSection = reportsSrc.slice(kpisIdx, execIdx);
+    const kpiSection = reportsSrc.slice(kpisIdx, briefIdx);
     expect(kpiSection).toContain('background: "var(--spark-surface-2)"');
     expect(kpiSection).toContain("PeriodUnitsSoldHeadline");
     expect(kpiSection).toContain("PeriodConversionSupport");

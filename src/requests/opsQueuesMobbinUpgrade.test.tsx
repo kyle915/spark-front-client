@@ -173,6 +173,7 @@ describe("Admin Operations Queues & Live Dispatch Mobbin Upgrade", () => {
     expect(tracker).toContain('label="Type"');
     expect(tracker).toContain("clearRefineFilters");
     expect(tracker).toContain("spark-inline-filter-badge tab-num");
+    expect(tracker).not.toContain("<ActiveFilterStrip");
 
     // SparkLiveBoard removes duplicate summary pills & uses useAppearance()
     expect(liveBoard).not.toContain("ON THE CLOCK</span>");

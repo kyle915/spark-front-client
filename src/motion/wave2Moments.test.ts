@@ -183,8 +183,9 @@ describe("Wave 2 UI Moments & BoardUI-inspired enhancements (Relay-free)", () =>
       "<AskSparkEvidenceBar",
     );
 
-    // 8. Active Filter Summary Strip
-    expect(read("requests/MasterTracker.tsx")).toContain("<ActiveFilterStrip");
+    // 8. Active Filter Summary Strip (MasterTracker uses inline TrackerFilterPopover triggers instead)
+    expect(read("requests/MasterTracker.tsx")).not.toContain("<ActiveFilterStrip");
+    expect(read("requests/MasterTracker.tsx")).toContain("TrackerFilterPopover");
     expect(read("recap/SparkRecapsList.tsx")).toContain("<ActiveFilterStrip");
 
     // 9. Unified KPI Card Anatomy (Delta + Skeletons, no header sparkline clutter)

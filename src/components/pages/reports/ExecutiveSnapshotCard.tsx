@@ -46,6 +46,7 @@ import {
   recentSnapshotMonths,
 } from "./executiveSnapshotHelpers";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import ReportSubscriptionToggle from "./ReportSubscriptionToggle";
 
 const TEXT = { color: "var(--spark-text)" } as const;
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -74,9 +75,10 @@ function downloadBase64Pdf(base64: string, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
-  tenantId,
-}) => {
+export const ExecutiveSnapshotCard: React.FC<{
+  tenantId: string;
+  embeddedInSheet?: boolean;
+}> = ({ tenantId, embeddedInSheet = false }) => {
   const monthOptions = useMemo(() => recentSnapshotMonths(6), []);
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(
     () => monthOptions[0]?.key ?? "",
@@ -300,10 +302,16 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
       id="report-executive-snapshot"
       aria-label="Automated 1st-of-the-Month Executive Snapshot"
       aria-busy={isSwitchingMonth}
-      className={`spark-card px-4 py-3 sm:px-5 space-y-3 print:hidden transition-opacity ${isSwitchingMonth ? "opacity-75" : ""}`}
+      className={`spark-card ${embeddedInSheet ? "p-4" : "px-4 py-3 sm:px-5"} space-y-3 print:hidden transition-opacity ${isSwitchingMonth ? "opacity-75" : ""}`}
     >
       {/* Compact collapsible monthly PDF digest bar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div
+        className={
+          embeddedInSheet
+            ? "space-y-3"
+            : "flex items-center justify-between gap-3 flex-wrap"
+        }
+      >
         <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
           <span
             className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0"
@@ -382,6 +390,12 @@ export const ExecutiveSnapshotCard: React.FC<{ tenantId: string }> = ({
                 label="Auto-send"
                 title="Automatically email this brief + PDF on the 1st of every month"
               />
+            </div>
+          ) : null}
+
+          {!snap.canManage ? (
+            <div className="w-full pt-1">
+              <ReportSubscriptionToggle tenantId={tenantId} />
             </div>
           ) : null}
 

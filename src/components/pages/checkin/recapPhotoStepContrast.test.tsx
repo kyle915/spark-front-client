@@ -20,9 +20,11 @@ describe("BA Check-In photo library visibility & contrast guards", () => {
           accent={lightAccent}
         />,
       );
-      expect(html).toContain("+ Swag (Library)");
-      expect(html).toContain("+ Swag (Camera)");
-      // Library button must never carry white/cream text or border on cream background.
+      expect(html).toContain("+ Upload photo");
+      expect(html).toContain('aria-label="+ Swag"');
+      expect(html).not.toContain("(Library)");
+      expect(html).not.toContain("(Camera)");
+      // Upload tile must never carry white/cream text or border on cream background.
       expect(html.toLowerCase()).not.toContain(`color:${lightAccent.toLowerCase()}`);
       expect(html.toLowerCase()).not.toContain(`dashed ${lightAccent.toLowerCase()}`);
 

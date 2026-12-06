@@ -1,7 +1,6 @@
 import TenantGeoHeatmap from "@/components/ai/TenantGeoHeatmap";
 import useStickyState from "@/hooks/useStickyState";
 import { pickFieldPhoto } from "@/utils/fieldPhoto";
-import ReportSubscriptionToggle from "./ReportSubscriptionToggle";
 import ExecutiveSnapshotCard from "./ExecutiveSnapshotCard";
 import RecapFieldTotalsSection, { SampledQuestionNote } from "./RecapFieldTotalsSection";
 import FieldEfficiencySection from "./FieldEfficiencySection";
@@ -33,6 +32,8 @@ import {
   Calendar,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   FileText,
@@ -40,6 +41,7 @@ import {
   Printer,
   Share2,
 } from "lucide-react";
+import { DayPicker, type DateRange } from "react-day-picker";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { InkSwitch } from "@/motion/InkSwitch";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
@@ -47,9 +49,7 @@ import { useAuthStore } from "@/store/authStore";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
 import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { fetchQuery } from "relay-runtime";
-import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
-import { SendTestClientReportMutation } from "@/api/mutations/SendTestClientReportMutation";
-import type { SendTestClientReportMutation as SendTestClientReportMutationType } from "@api/mutations/__generated__/SendTestClientReportMutation.graphql";
+import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { useAlertStore } from "@/store/alertStore";
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import type { TenantRequestsRollupQuery as TenantRequestsRollupQueryType } from "@api/queries/__generated__/TenantRequestsRollupQuery.graphql";
@@ -64,7 +64,6 @@ import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
 import { foldToOther } from "@/lib/sparkChart";
-import { inputColorScheme } from "@/theme/inputColorScheme";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import RecapDecksCard from "@/components/pages/client-recap/RecapDecksCard";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -757,6 +756,13 @@ const REPORT_SECTIONS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "report-photos", label: "Photos & shelf" },
 ];
 
+function parseYmdLocal(ymd: string): Date | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return undefined;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
 export default function SparkReports() {
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const { isAdmin: isStaffView } = useSparkRole();
@@ -823,26 +829,16 @@ export default function SparkReports() {
   );
   const { dashboard } = useEventDashboardData(tenantId || "", filters, 0);
   const showAlert = useAlertStore((st) => st.showAlert);
-  const [commitEmail, emailing] = useMutation<SendTestClientReportMutationType>(
-    SendTestClientReportMutation,
-  );
-  const emailLastMonth = () => {
-    if (emailing || !tenantId) return;
-    commitEmail({
-      variables: { input: { tenantId } },
-      onCompleted: (res) => {
-        const r = res.sendTestClientReport;
-        showAlert(
-          r?.success
-            ? "Sent. Check your inbox for last month's report."
-            : r?.message || "Couldn't send the report. Please try again.",
-          r?.success ? "success" : "error",
-        );
-      },
-      onError: () =>
-        showAlert("Couldn't send the report. Please try again.", "error"),
-    });
-  };
+  const selectedDayRange: DateRange | undefined = useMemo(() => {
+    const from = parseYmdLocal(customFrom);
+    const to = parseYmdLocal(customTo);
+    if (!from && !to) return undefined;
+    return { from, to };
+  }, [customFrom, customTo]);
+  const defaultCalendarMonth = useMemo(() => {
+    const anchor = selectedDayRange?.from ?? selectedDayRange?.to ?? new Date();
+    return new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
+  }, [selectedDayRange?.from, selectedDayRange?.to]);
   const m = dashboard.metrics;
   const intent = ofAsked(m.purchaseIntent, m.purchaseIntentBase);
   const awareness = ofAsked(m.brandAwareness, m.brandAwarenessBase);
@@ -1172,165 +1168,232 @@ export default function SparkReports() {
                   <div
                     role="dialog"
                     aria-label="Date range and comparison settings"
-                    className="absolute left-0 mt-1.5 w-[296px] sm:w-[320px] rounded-[12px] p-3 z-40 space-y-3"
+                    className={`absolute left-0 mt-1.5 rounded-[12px] p-3 z-40 ${
+                      rangeKey === "custom"
+                        ? "w-[calc(100vw-2rem)] max-w-[660px]"
+                        : "w-[296px] sm:w-[320px]"
+                    }`}
                     style={{
                       background: "var(--spark-surface)",
                       border: "1px solid var(--spark-border)",
                       boxShadow: "var(--spark-elev-2)",
                     }}
                   >
-                    <div className="space-y-1">
-                      <p
-                        className="text-[11px] font-semibold uppercase tracking-[0.08em] px-2 m-0"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        Period
-                      </p>
-                      <div
-                        className="space-y-0.5"
-                        role="radiogroup"
-                        aria-label="Report date range"
-                      >
-                        {(
-                          [
-                            ["30", "30 days"],
-                            ["90", "90 days"],
-                            ["180", "6 months"],
-                            ["ytd", "Year to date"],
-                            ["custom", "Custom"],
-                          ] as [RangeKey, string][]
-                        ).map(([key, label]) => {
-                          const active = rangeKey === key;
-                          return (
-                            <button
-                              key={key}
-                              type="button"
-                              role="radio"
-                              aria-checked={active}
-                              onClick={() => {
-                                startTransition(() => setRangeKey(key));
-                                if (key !== "custom") setRangePopoverOpen(false);
-                              }}
-                              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition text-left border-0"
-                              style={{
-                                background: active
-                                  ? "var(--spark-surface-2)"
-                                  : "transparent",
-                                color: active
-                                  ? "var(--spark-text)"
-                                  : "var(--spark-text-secondary)",
-                              }}
-                            >
-                              <span>{label}</span>
-                              {active ? (
-                                <Check
-                                  size={13}
-                                  strokeWidth={2.2}
-                                  style={{ color: "var(--spark-text)" }}
-                                  aria-hidden
-                                />
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {rangeKey === "custom" ? (
-                      <div
-                        className="pt-2.5 space-y-2 border-t"
-                        style={{
-                          borderColor:
-                            "var(--spark-hairline, var(--spark-border))",
-                        }}
-                      >
-                        <div className="grid grid-cols-2 gap-2">
-                          <label className="block space-y-1">
-                            <span
-                              className="text-[11px] font-medium block"
-                              style={{ color: "var(--spark-text-meta)" }}
-                            >
-                              From
-                            </span>
-                            <input
-                              type="date"
-                              value={customFrom}
-                              max={customTo || undefined}
-                              onChange={(e) => {
-                                const v = e.target.value;
-                                startTransition(() => setCustomFrom(v));
-                              }}
-                              aria-label="Range start"
-                              className="w-full rounded-lg px-2 py-1 text-xs"
-                              style={{
-                                background:
-                                  "var(--spark-field-bg, var(--spark-surface-2))",
-                                color: "var(--spark-text)",
-                                border: "1px solid var(--spark-border)",
-                                colorScheme: inputColorScheme(),
-                              }}
-                            />
-                          </label>
-                          <label className="block space-y-1">
-                            <span
-                              className="text-[11px] font-medium block"
-                              style={{ color: "var(--spark-text-meta)" }}
-                            >
-                              To
-                            </span>
-                            <input
-                              type="date"
-                              value={customTo}
-                              min={customFrom || undefined}
-                              onChange={(e) => {
-                                const v = e.target.value;
-                                startTransition(() => setCustomTo(v));
-                              }}
-                              aria-label="Range end"
-                              className="w-full rounded-lg px-2 py-1 text-xs"
-                              style={{
-                                background:
-                                  "var(--spark-field-bg, var(--spark-surface-2))",
-                                color: "var(--spark-text)",
-                                border: "1px solid var(--spark-border)",
-                                colorScheme: inputColorScheme(),
-                              }}
-                            />
-                          </label>
-                        </div>
-                        {customIncomplete ? (
+                    <div
+                      className={
+                        rangeKey === "custom"
+                          ? "grid grid-cols-1 md:grid-cols-[176px_1fr] gap-3"
+                          : "space-y-3"
+                      }
+                    >
+                      <div className="space-y-3">
+                        <div className="space-y-1">
                           <p
-                            className="text-[11px] m-0"
+                            className="text-[11px] font-semibold uppercase tracking-[0.08em] px-2 m-0"
                             style={{ color: "var(--spark-text-meta)" }}
                           >
-                            Pick both dates — showing 90 days until then.
+                            Period
                           </p>
-                        ) : null}
-                      </div>
-                    ) : null}
-
-                    <div
-                      className="pt-2.5 border-t flex items-center justify-between gap-2"
-                      style={{
-                        borderColor:
-                          "var(--spark-hairline, var(--spark-border))",
-                      }}
-                    >
-                      <InkSwitch
-                        checked={comparePrior}
-                        onChange={(next) =>
-                          startTransition(() => setComparePrior(next))
-                        }
-                        label={
-                          <span
-                            className="text-xs font-medium"
-                            style={{ color: "var(--spark-text)" }}
+                          <div
+                            className="space-y-0.5"
+                            role="radiogroup"
+                            aria-label="Report date range"
                           >
-                            Compare prior window
-                          </span>
-                        }
-                        ariaLabel="Compare prior window"
-                      />
+                            {(
+                              [
+                                ["30", "30 days"],
+                                ["90", "90 days"],
+                                ["180", "6 months"],
+                                ["ytd", "Year to date"],
+                                ["custom", "Custom"],
+                              ] as [RangeKey, string][]
+                            ).map(([key, label]) => {
+                              const active = rangeKey === key;
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={active}
+                                  onClick={() => {
+                                    startTransition(() => setRangeKey(key));
+                                    if (key !== "custom") setRangePopoverOpen(false);
+                                  }}
+                                  className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition text-left border-0"
+                                  style={{
+                                    background: active
+                                      ? "var(--spark-surface-2)"
+                                      : "transparent",
+                                    color: active
+                                      ? "var(--spark-text)"
+                                      : "var(--spark-text-secondary)",
+                                  }}
+                                >
+                                  <span>{label}</span>
+                                  {active ? (
+                                    <Check
+                                      size={13}
+                                      strokeWidth={2.2}
+                                      style={{ color: "var(--spark-text)" }}
+                                      aria-hidden
+                                    />
+                                  ) : null}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div
+                          className="pt-2.5 border-t flex items-center justify-between gap-2"
+                          style={{
+                            borderColor:
+                              "var(--spark-hairline, var(--spark-border))",
+                          }}
+                        >
+                          <InkSwitch
+                            checked={comparePrior}
+                            onChange={(next) =>
+                              startTransition(() => setComparePrior(next))
+                            }
+                            label={
+                              <span
+                                className="text-xs font-medium"
+                                style={{ color: "var(--spark-text)" }}
+                              >
+                                Compare prior window
+                              </span>
+                            }
+                            ariaLabel="Compare prior window"
+                          />
+                        </div>
+                      </div>
+
+                      {rangeKey === "custom" ? (
+                        <div
+                          className="pt-3 md:pt-0 md:pl-3 border-t md:border-t-0 md:border-l space-y-2.5 min-w-0"
+                          style={{
+                            borderColor:
+                              "var(--spark-hairline, var(--spark-border))",
+                          }}
+                        >
+                          <DayPicker
+                            mode="range"
+                            numberOfMonths={2}
+                            showOutsideDays
+                            selected={selectedDayRange}
+                            defaultMonth={defaultCalendarMonth}
+                            onSelect={(next) => {
+                              startTransition(() => {
+                                setCustomFrom(next?.from ? ymdLocal(next.from) : "");
+                                setCustomTo(next?.to ? ymdLocal(next.to) : "");
+                              });
+                            }}
+                            className="text-xs tab-num select-none"
+                            classNames={{
+                              root: "w-full",
+                              months: "grid grid-cols-1 sm:grid-cols-2 gap-4 relative",
+                              month: "space-y-2",
+                              month_caption:
+                                "flex items-center justify-center h-7 font-semibold text-xs",
+                              caption_label: "text-xs font-semibold",
+                              nav: "flex items-center justify-between absolute top-0 inset-x-0 z-10 pointer-events-none",
+                              button_previous:
+                                "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
+                              button_next:
+                                "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
+                              month_grid: "w-full border-collapse",
+                              weekdays: "grid grid-cols-7 mb-1",
+                              weekday:
+                                "text-center text-[10.5px] font-medium py-0.5 opacity-60",
+                              week: "grid grid-cols-7",
+                              day: "p-0 text-center",
+                              day_button:
+                                "w-full h-7 rounded-md text-xs font-medium cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]",
+                              today: "font-bold underline underline-offset-2",
+                              outside: "opacity-35",
+                              disabled: "opacity-25 cursor-not-allowed",
+                            }}
+                            styles={{
+                              root: { color: "var(--spark-text)" },
+                              range_start: {
+                                backgroundColor: "var(--spark-lime)",
+                                color: "var(--spark-on-accent)",
+                                borderRadius: "6px 0 0 6px",
+                                fontWeight: 700,
+                              },
+                              range_end: {
+                                backgroundColor: "var(--spark-lime)",
+                                color: "var(--spark-on-accent)",
+                                borderRadius: "0 6px 6px 0",
+                                fontWeight: 700,
+                              },
+                              range_middle: {
+                                backgroundColor: "var(--spark-surface-2)",
+                                color: "var(--spark-text)",
+                                borderRadius: 0,
+                              },
+                              selected: {
+                                backgroundColor: "var(--spark-lime)",
+                                color: "var(--spark-on-accent)",
+                                borderRadius: 6,
+                                fontWeight: 700,
+                              },
+                            }}
+                            components={{
+                              Chevron: ({ orientation }) =>
+                                orientation === "left" ? (
+                                  <ChevronLeft
+                                    size={14}
+                                    strokeWidth={2}
+                                    style={{ color: "var(--spark-text-secondary)" }}
+                                  />
+                                ) : (
+                                  <ChevronRight
+                                    size={14}
+                                    strokeWidth={2}
+                                    style={{ color: "var(--spark-text-secondary)" }}
+                                  />
+                                ),
+                            }}
+                          />
+                          <div
+                            className="flex items-center justify-between gap-2 pt-2 border-t text-[11px] tab-num"
+                            style={{
+                              borderColor:
+                                "var(--spark-hairline, var(--spark-border))",
+                              color: "var(--spark-text-secondary)",
+                            }}
+                          >
+                            <span>
+                              {customFrom || "Start date"} → {customTo || "End date"}
+                            </span>
+                            {customFrom || customTo ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  startTransition(() => {
+                                    setCustomFrom("");
+                                    setCustomTo("");
+                                  });
+                                }}
+                                className="text-[11px] font-semibold cursor-pointer bg-transparent border-0 p-0 hover:underline"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                Clear
+                              </button>
+                            ) : null}
+                          </div>
+                          {customIncomplete ? (
+                            <p
+                              className="text-[11px] m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              Pick both dates — showing 90 days until then.
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -1569,18 +1632,6 @@ export default function SparkReports() {
             ) : null}
           </section>
 
-          {/* Compact collapsible Monthly PDF digest bar */}
-          {tenantId ? (
-            <ErrorBoundary
-              key={`exec-snapshot|${tenantId}`}
-              fallback={null}
-            >
-              <Suspense fallback={null}>
-                <ExecutiveSnapshotCard tenantId={tenantId} />
-              </Suspense>
-            </ErrorBoundary>
-          ) : null}
-
           {/* Shared Recap Decks (renders nothing when none are published) */}
           <div className="print:hidden">
             <RecapDecksCard
@@ -1772,23 +1823,16 @@ export default function SparkReports() {
           <div className="space-y-5">
             <ProgramShareControl tenantId={tenantId || null} />
 
-            <div className="spark-card p-4 space-y-3">
-              <div>
-                <h3 className="font-semibold text-sm">Monthly PDF email</h3>
-                <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
-                  Delivered automatically on the 1st of each month, or send last month&apos;s report to yourself right now.
-                </p>
-              </div>
-              <ReportSubscriptionToggle tenantId={tenantId || null} />
-              <div className="pt-1">
-                <SparkGhostButton
-                  onClick={emailLastMonth}
-                  disabled={emailing || !tenantId}
-                >
-                  {emailing ? "Sending…" : "Email me last month's PDF"}
-                </SparkGhostButton>
-              </div>
-            </div>
+            {tenantId ? (
+              <ErrorBoundary
+                key={`exec-snapshot|${tenantId}`}
+                fallback={null}
+              >
+                <Suspense fallback={null}>
+                  <ExecutiveSnapshotCard tenantId={tenantId} embeddedInSheet />
+                </Suspense>
+              </ErrorBoundary>
+            ) : null}
           </div>
         </SparkSheet>
 

@@ -20,6 +20,7 @@ import LocationPermissionModal, {
   type GrantedGpsCoords,
 } from "@/shared/LocationPermissionModal";
 import { inkOnAccent, safeButtonAccent } from "@/components/pages/checkin/checkinStyles";
+import { SwipeToConfirm } from "@/motion/ConfirmGestures";
 import {
   CLOCK_FETCH_TIMEOUT_MS,
   clearPendingPublicClockIn,
@@ -1213,7 +1214,6 @@ export function ClockedIn({
   attachingGps,
   gpsAttachedMsg,
   nowMs,
-  initialConfirmingClockOut = false,
 }: {
   session: Session;
   accent: string;
@@ -1227,10 +1227,8 @@ export function ClockedIn({
   attachingGps?: boolean;
   gpsAttachedMsg?: string | null;
   nowMs?: number;
-  initialConfirmingClockOut?: boolean;
 }) {
   const [tickNowMs, setTickNowMs] = useState(() => nowMs ?? Date.now());
-  const [confirmingOut, setConfirmingOut] = useState(initialConfirmingClockOut);
 
   useEffect(() => {
     if (nowMs !== undefined) return;
@@ -1238,12 +1236,10 @@ export function ClockedIn({
     return () => window.clearInterval(id);
   }, [nowMs]);
 
-  useEffect(() => {
-    setConfirmingOut(initialConfirmingClockOut);
-  }, [session.id, initialConfirmingClockOut]);
-
   const effectiveNowMs = nowMs ?? tickNowMs;
   const elapsedDisplay = formatElapsedClock(session.clockInAt, effectiveNowMs);
+  const trackAccent = safeButtonAccent(accent);
+  const trackInk = inkOnAccent(trackAccent);
 
   return (
     <div style={card}>
@@ -1334,97 +1330,27 @@ export function ClockedIn({
       <GpsNotice
         status={gps}
         onOpenGuide={onOpenLocationGuide}
-        onAttachGps={
-          onAttachGps
-            ? () => {
-                setConfirmingOut(false);
-                onAttachGps();
-              }
-            : undefined
-        }
+        onAttachGps={onAttachGps}
         attachingGps={attachingGps}
         attachedMessage={gpsAttachedMsg}
       />
 
       <p style={{ ...hint, marginTop: 14, textAlign: "center" }}>
-        Keep this page handy. Tap Clock out when your shift ends.
+        Keep this page handy. Slide to clock out when your shift ends.
       </p>
 
-      {confirmingOut ? (
-        <div
-          role="group"
-          aria-label="Confirm clock out"
-          data-testid="public-clock-out-confirm"
-          style={{
-            marginTop: 14,
-            padding: 12,
-            borderRadius: 14,
-            background: "#faf7f1",
-            border: "1px solid rgba(28, 25, 23, 0.14)",
-          }}
-        >
-          <p
-            style={{
-              margin: "0 0 10px",
-              fontSize: 13.5,
-              fontWeight: 600,
-              color: "#1c1917",
-              textAlign: "center",
-            }}
-          >
-            End your shift now?
-          </p>
-          <div style={{ display: "flex", gap: 10 }}>
-            <button
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={() => setConfirmingOut(false)}
-              style={{
-                flex: 1,
-                minHeight: 48,
-                padding: "12px 14px",
-                borderRadius: 12,
-                border: "1px solid rgba(28, 25, 23, 0.18)",
-                background: "#ffffff",
-                color: "#1c1917",
-                fontSize: 15,
-                fontWeight: 600,
-                cursor: busy ? "not-allowed" : "pointer",
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={onClockOut}
-              style={{
-                flex: 1,
-                minHeight: 48,
-                padding: "12px 14px",
-                borderRadius: 12,
-                border: "none",
-                background: "#14160f",
-                color: "#ffffff",
-                fontSize: 15,
-                fontWeight: 700,
-                opacity: busy ? 0.65 : 1,
-                cursor: busy ? "wait" : "pointer",
-              }}
-            >
-              {busy || "Confirm clock out"}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <PrimaryButton
-          accent={accent}
-          busy={busy}
-          onClick={() => setConfirmingOut(true)}
-        >
-          Clock out
-        </PrimaryButton>
-      )}
+      <div data-testid="public-clock-out-swipe" style={{ marginTop: 14 }}>
+        <SwipeToConfirm
+          label="Clock out"
+          busyLabel={busy || "Clocking out…"}
+          doneLabel="Clocked out"
+          accent={trackAccent}
+          textColor={trackInk}
+          busy={Boolean(busy)}
+          disabled={Boolean(busy)}
+          onConfirm={onClockOut}
+        />
+      </div>
       <ErrorText error={error} />
     </div>
   );

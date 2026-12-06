@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link, useNavigate } from "react-router";
-import { Eye, Pin } from "lucide-react";
+import { Eye, Maximize2, Pin } from "lucide-react";
 import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
@@ -383,9 +383,9 @@ export function ClientFieldProofStrip({
                 >
                   <button
                     type="button"
-                    onClick={() => setLightboxIndex(idx)}
-                    aria-label={`Enlarge photo from ${frame.storeLabel}`}
-                    className="block w-full h-full p-0 border-0 bg-transparent cursor-zoom-in"
+                    onClick={() => setPeekIndex(idx)}
+                    aria-label={`Quick peek recap from ${frame.storeLabel}`}
+                    className="block w-full h-full p-0 border-0 bg-transparent cursor-pointer"
                   >
                     <SparkThumb
                       sources={thumbSources(frame.original, 800)}
@@ -439,6 +439,21 @@ export function ClientFieldProofStrip({
                     >
                       <Eye size={11.5} strokeWidth={1.9} aria-hidden />
                       <span>Quick peek</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIndex(idx)}
+                      aria-label={`Enlarge photo from ${frame.storeLabel}`}
+                      title="Open full-screen photo lightbox"
+                      className="px-2 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center justify-center cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        color: "var(--spark-text)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <Maximize2 size={11.5} strokeWidth={1.9} aria-hidden />
                     </button>
 
                     <LikeBurst active={pinned}>

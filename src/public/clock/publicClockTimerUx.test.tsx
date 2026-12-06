@@ -118,7 +118,7 @@ describe("PublicClock focal shift timer, GPS verified chip & safe clock-out", ()
     expect(html).toContain("GPS verified");
   });
 
-  it("guards Clock out behind a 2-step inline Confirm clock out + Cancel prompt", () => {
+  it("guards Clock out behind SparkCheckin's SwipeToConfirm slide track", () => {
     const idleHtml = renderToStaticMarkup(
       <ClockedIn
         session={SAMPLE_SESSION}
@@ -131,26 +131,25 @@ describe("PublicClock focal shift timer, GPS verified chip & safe clock-out", ()
         onOpenLocationGuide={() => {}}
       />,
     );
-    expect(idleHtml).toContain("Clock out");
-    expect(idleHtml).not.toContain("Confirm clock out");
+    expect(idleHtml).toContain('data-testid="public-clock-out-swipe"');
+    expect(idleHtml).toContain("spark-swipe-track");
+    expect(idleHtml).toContain('aria-label="Clock out"');
+    expect(idleHtml).toContain("Slide to clock out");
 
-    const confirmHtml = renderToStaticMarkup(
+    const busyHtml = renderToStaticMarkup(
       <ClockedIn
         session={SAMPLE_SESSION}
         accent="#C4D82E"
-        busy={null}
+        busy="Clocking out…"
         error={null}
         gps="ok"
         nowMs={Date.parse("2026-12-05T16:15:00.000Z")}
-        initialConfirmingClockOut={true}
         onClockOut={() => {}}
         onOpenLocationGuide={() => {}}
       />,
     );
-    expect(confirmHtml).toContain('data-testid="public-clock-out-confirm"');
-    expect(confirmHtml).toContain("Confirm clock out");
-    expect(confirmHtml).toContain("Cancel");
-    expect(confirmHtml).toContain("min-height:48px");
+    expect(busyHtml).toContain("Clocking out…");
+    expect(busyHtml).toContain('aria-disabled="true"');
   });
 
   it("shows GPS verified when status is ok without attachedMessage, preserves attachedMessage verbatim, and raises denied CTAs to 44px", () => {
@@ -177,20 +176,34 @@ describe("PublicClock focal shift timer, GPS verified chip & safe clock-out", ()
   });
 });
 
-describe("SparkCheckin live elapsed shift timer badge", () => {
-  it("renders tabular elapsed duration badge and wires it in CheckedInFlow Time clock card", () => {
-    const html = renderToStaticMarkup(
+describe("SparkCheckin live elapsed shift timer hero lockup", () => {
+  it("renders tabular elapsed duration in badge & hero variants and wires hero lockup in CheckedInFlow Time clock card", () => {
+    const badgeHtml = renderToStaticMarkup(
       <ShiftElapsedBadge
         clockInAt="2026-12-05T15:00:00.000Z"
         nowMs={Date.parse("2026-12-05T17:05:09.000Z")}
       />,
     );
-    expect(html).toContain('data-testid="checkin-elapsed-timer"');
-    expect(html).toContain("02:05:09");
-    expect(html).toContain("font-variant-numeric:tabular-nums");
+    expect(badgeHtml).toContain('data-testid="checkin-elapsed-timer"');
+    expect(badgeHtml).toContain("02:05:09");
+    expect(badgeHtml).toContain("font-variant-numeric:tabular-nums");
+
+    const heroHtml = renderToStaticMarkup(
+      <ShiftElapsedBadge
+        clockInAt="2026-12-05T15:00:00.000Z"
+        nowMs={Date.parse("2026-12-05T17:05:09.000Z")}
+        variant="hero"
+      />,
+    );
+    expect(heroHtml).toContain('data-testid="checkin-elapsed-timer"');
+    expect(heroHtml).toContain("02:05:09");
+    expect(heroHtml).toContain("clamp(40px, 11vw, 52px)");
+    expect(heroHtml).toContain('data-testid="checkin-hero-status-pill"');
+    expect(heroHtml).toContain("ON THE CLOCK");
 
     const checkinSrc = readRepo("src/components/pages/checkin/SparkCheckin.tsx");
-    expect(checkinSrc).toContain("<ShiftElapsedBadge clockInAt={clockInAt} />");
+    expect(checkinSrc).toContain("<ShiftElapsedBadge");
+    expect(checkinSrc).toContain('variant="hero"');
   });
 });
 
@@ -216,8 +229,10 @@ describe("RecapPhotoStep, RecapCompleteness, RecapForm & LiveShiftCounterCard up
 
     expect(bucketHtml).toContain("1 of 2 suggested");
     expect(bucketHtml).not.toContain("1/100");
-    expect(bucketHtml).toContain("+ Setup (Library)");
-    expect(bucketHtml).toContain("+ Setup (Camera)");
+    expect(bucketHtml).toContain("+ Upload photo");
+    expect(bucketHtml).toContain('aria-label="+ Setup"');
+    expect(bucketHtml).not.toContain("(Library)");
+    expect(bucketHtml).not.toContain("(Camera)");
     expect(bucketHtml).toContain('data-testid="photo-thumbnail-grid"');
     expect(bucketHtml).toContain("grid-template-columns:repeat(3, minmax(0, 1fr))");
     expect(bucketHtml).toContain("Retake");
@@ -348,6 +363,9 @@ describe("RecapPhotoStep, RecapCompleteness, RecapForm & LiveShiftCounterCard up
     expect(tenSkuActiveHtml).toContain("Flavor 1");
     expect(tenSkuActiveHtml).not.toContain("max-height:340px");
     expect(tenSkuActiveHtml).not.toContain("min-width:40px");
+    expect(tenSkuActiveHtml).toContain('data-testid="sku-samples-row-sku-1"');
+    expect(tenSkuActiveHtml).toContain('data-testid="sku-sold-row-sku-1"');
+    expect(tenSkuActiveHtml).not.toContain("repeat(2, minmax(0, 1fr))");
 
     const skuButtons = [
       ...tenSkuActiveHtml.matchAll(

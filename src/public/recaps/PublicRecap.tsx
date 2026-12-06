@@ -39,6 +39,41 @@ import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
 
 type ApiError = { error: string; message: string };
 
+/**
+ * Compact floating Slite-style bottom pill docked at the viewport edge for
+ * client sign-off on shared public recaps (mirrors PublicApproveDock).
+ */
+export const PublicRecapSignoffDock: React.FC<{ onSignOff: () => void }> = ({
+  onSignOff,
+}) => (
+  <div
+    role="region"
+    aria-label="Recap review actions"
+    className="no-print print:hidden fixed bottom-4 inset-x-4 z-30 mx-auto max-w-md rounded-full px-4 py-2.5 flex items-center justify-between gap-3"
+    style={{
+      background: "#ffffff",
+      border: "1px solid #dcddd5",
+      boxShadow:
+        "0 10px 28px rgba(20, 22, 15, 0.10), 0 1px 3px rgba(20, 22, 15, 0.05)",
+    }}
+  >
+    <span
+      className="text-xs font-medium truncate"
+      style={{ color: "rgba(20, 22, 15, 0.72)" }}
+    >
+      Ready to sign off on this activation?
+    </span>
+    <button
+      type="button"
+      onClick={onSignOff}
+      className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-90 shrink-0"
+      style={recapBrandBtn()}
+    >
+      Sign off
+    </button>
+  </div>
+);
+
 type PublicKpi = { label: string; value: number | null };
 type PublicSample = { name: string | null; quantity: number | null };
 type PublicField = {
@@ -325,6 +360,8 @@ const PublicRecap: React.FC = () => {
       ? tenantLogoPlate({ name: brandName }, true)
       : "light";
 
+  const showSignoffDock = Boolean(recap && !recap.clientSignoff?.status);
+
   const shell = (children: React.ReactNode, actions?: React.ReactNode) => (
     <TenantBrandedRecap
       cssVariables={brand?.cssVariables}
@@ -341,7 +378,11 @@ const PublicRecap: React.FC = () => {
       >
         <main
           className="recap-doc-body"
-          style={{ paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))" }}
+          style={{
+            paddingBottom: showSignoffDock
+              ? "calc(5.5rem + env(safe-area-inset-bottom, 0px))"
+              : "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
+          }}
         >
           {children}
         </main>
@@ -726,20 +767,6 @@ const PublicRecap: React.FC = () => {
           aria-label="Recap summary bar"
           className="flex items-center gap-2 flex-wrap"
         >
-          {!recap.clientSignoff?.status ? (
-            <button
-              type="button"
-              onClick={scrollToSignoff}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
-              style={{
-                background: "transparent",
-                border: "1px solid var(--recap-border, #e2e4d8)",
-                color: "var(--recap-text, #14160f)",
-              }}
-            >
-              Sign off
-            </button>
-          ) : null}
           <CopyMorphButton
             text={shareUrl}
             label="Share"
@@ -779,6 +806,10 @@ const PublicRecap: React.FC = () => {
           />
         </div>,
       )}
+
+      {showSignoffDock ? (
+        <PublicRecapSignoffDock onSignOff={scrollToSignoff} />
+      ) : null}
 
       <SharedPhotoGallerySheet
         open={galleryOpen}

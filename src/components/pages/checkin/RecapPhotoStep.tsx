@@ -115,10 +115,6 @@ export function PhotoBucketZone({
     setExpanded(true);
     libraryRef.current?.click();
   };
-  const triggerCamera = () => {
-    setExpanded(true);
-    cameraRef.current?.click();
-  };
 
   return (
     <div
@@ -193,7 +189,7 @@ export function PhotoBucketZone({
         </div>
       ) : (
         <>
-          {/* Compact 2-column bucket header: title + single count hint on left, uniform Library/Camera triggers on right */}
+          {/* Compact 2-column bucket header: title + single count hint on left, single dashed upload tile on right */}
           <div
             style={{
               display: "flex",
@@ -272,25 +268,23 @@ export function PhotoBucketZone({
             {!atCap ? (
               <div
                 style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 6,
                   flex: "0 0 auto",
-                  width: "clamp(146px, 44%, 192px)",
+                  width: "clamp(140px, 42%, 184px)",
                 }}
               >
                 <button
                   type="button"
                   onClick={triggerLibrary}
+                  aria-label={actionLabel}
                   style={{
                     width: "100%",
-                    minHeight: 44,
-                    padding: "10px 10px",
+                    minHeight: 48,
+                    padding: "10px 12px",
                     borderRadius: 12,
                     background: "#ffffff",
                     border: `1.5px dashed ${strokeOnLight}`,
                     color: "#1c1917",
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: 700,
                     lineHeight: 1.25,
                     textAlign: "center",
@@ -302,31 +296,7 @@ export function PhotoBucketZone({
                     boxShadow: "0 1px 2px rgba(28, 25, 23, 0.04)",
                   }}
                 >
-                  {`${actionLabel} (Library)`}
-                </button>
-                <button
-                  type="button"
-                  onClick={triggerCamera}
-                  style={{
-                    width: "100%",
-                    minHeight: 44,
-                    padding: "8px 10px",
-                    borderRadius: 10,
-                    background: "rgba(28, 25, 23, 0.04)",
-                    border: "1px solid rgba(28, 25, 23, 0.18)",
-                    color: "#1c1917",
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    lineHeight: 1.25,
-                    textAlign: "center",
-                    cursor: "pointer",
-                    touchAction: "manipulation",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  {`${actionLabel} (Camera)`}
+                  {allowVideo ? "+ Upload media" : "+ Upload photo"}
                 </button>
               </div>
             ) : (

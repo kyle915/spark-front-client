@@ -266,5 +266,9 @@ describe("Brand Client Dashboard Upgrades", () => {
     expect(proofSrc).toContain("startDate?: string");
     expect(proofSrc).toContain("endDate?: string");
     expect(proofSrc).toContain('variant="compact"');
+    expect(proofSrc).toContain(
+      "aria-label={`Quick peek recap from ${frame.storeLabel}`}",
+    );
+    expect(proofSrc).not.toContain("cursor-zoom-in");
   });
 });
