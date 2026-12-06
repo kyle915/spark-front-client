@@ -264,10 +264,38 @@ export function chartOptions<T extends "bar" | "line">({
         boxHeight: 8,
         usePointStyle: true,
         callbacks: {
-          label: (ctx: { dataset: { label?: string }; parsed: { x: number; y: number } }) => {
+          label: (ctx: {
+            dataset: { label?: string; data?: ReadonlyArray<unknown> };
+            parsed: { x: number; y: number };
+            chart?: { data?: { datasets?: ReadonlyArray<unknown> } };
+          }) => {
             const value = horizontal ? ctx.parsed.x : ctx.parsed.y;
             const name = ctx.dataset.label ? `${ctx.dataset.label}: ` : "";
-            return `${legend ? name : ""}${format(value)}`;
+            const formatted = format(value);
+            const baseLabel = `${legend ? name : ""}${formatted}`;
+            if (
+              horizontal &&
+              !legend &&
+              format !== percentLabel &&
+              !formatted.includes("%") &&
+              !isNonAdditiveHeader(ctx.dataset.label) &&
+              (ctx.chart?.data?.datasets?.length ?? 1) === 1 &&
+              typeof value === "number" &&
+              Number.isFinite(value) &&
+              value >= 0 &&
+              Array.isArray(ctx.dataset.data)
+            ) {
+              const nums = ctx.dataset.data.filter(
+                (d): d is number => typeof d === "number" && Number.isFinite(d),
+              );
+              if (nums.length > 0 && nums.every((d) => d >= 0)) {
+                const total = nums.reduce((sum, d) => sum + d, 0);
+                if (total > 0) {
+                  return `${baseLabel} (${((value / total) * 100).toFixed(1)}%)`;
+                }
+              }
+            }
+            return baseLabel;
           },
         },
       },
@@ -287,6 +315,246 @@ export function labelledPoints(
   if (mode === "all") return real.map((p) => p.i);
   if (mode === "last") return [real[real.length - 1].i];
   return [real.reduce((best, p) => (p.v > best.v ? p : best)).i];
+}
+
+const NON_ADDITIVE_HEADER_RE = /%|(?:\b(?:avg|average|rate|ratio|pct|percent|share|index)\b)/i;
+
+function isNonAdditiveHeader(label?: string | null): boolean {
+  return Boolean(label && NON_ADDITIVE_HEADER_RE.test(label));
+}
+
+/**
+ * Lightweight Chart.js plugin that draws a subtle 1px vertical dashed crosshair
+ * guide at the currently hovered point on line charts using `chartGrid()`.
+ */
+export const hoverCrosshairPlugin: Plugin<"line"> = {
+  id: "sparkHoverCrosshair",
+  afterDatasetsDraw(chart: Chart) {
+    if (typeof chart.tooltip?.opacity === "number" && chart.tooltip.opacity === 0) {
+      return;
+    }
+    const active =
+      chart.tooltip?.getActiveElements?.() ?? chart.getActiveElements?.() ?? [];
+    if (!active.length) return;
+    const first = active[0];
+    const meta = chart.getDatasetMeta?.(first.datasetIndex);
+    const point =
+      (first as { element?: { x: number } }).element ?? meta?.data?.[first.index];
+    if (!point || !Number.isFinite(point.x)) return;
+    const { ctx, chartArea } = chart;
+    if (!chartArea) return;
+    const x = Math.round(point.x) + 0.5;
+    if (x < chartArea.left || x > chartArea.right) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = chartGrid();
+    ctx.moveTo(x, chartArea.top);
+    ctx.lineTo(x, chartArea.bottom);
+    ctx.stroke();
+    ctx.restore();
+  },
+};
+
+export type ChartTableSortColumn = "label" | "value" | "secondary";
+export type ChartTableSortDirection = "asc" | "desc";
+
+export interface ChartTableSortState {
+  column: ChartTableSortColumn;
+  direction: ChartTableSortDirection;
+}
+
+export interface ChartTableRowLike {
+  label: string;
+  value: string | number;
+  secondary?: string | number | null;
+}
+
+/** Cycles column sort state: default -> primary direction -> opposite -> default. */
+export function nextChartTableSort(
+  current: ChartTableSortState | null,
+  column: ChartTableSortColumn,
+): ChartTableSortState | null {
+  const firstDir: ChartTableSortDirection = column === "label" ? "asc" : "desc";
+  const secondDir: ChartTableSortDirection = firstDir === "asc" ? "desc" : "asc";
+  if (!current || current.column !== column) {
+    return { column, direction: firstDir };
+  }
+  if (current.direction === firstDir) {
+    return { column, direction: secondDir };
+  }
+  return null;
+}
+
+const isMissingCell = (v: string | number | null | undefined): boolean =>
+  v == null || v === "" || v === "—";
+
+/** Stable sort over chart table rows with empty/dash cells pinned to the bottom. */
+export function sortChartTableRows<T extends ChartTableRowLike>(
+  rows: readonly T[],
+  sort: ChartTableSortState | null,
+): T[] {
+  if (!sort) return [...rows];
+  const { column, direction } = sort;
+  const dir = direction === "asc" ? 1 : -1;
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const av =
+        column === "label"
+          ? a.row.label
+          : column === "value"
+            ? a.row.value
+            : a.row.secondary;
+      const bv =
+        column === "label"
+          ? b.row.label
+          : column === "value"
+            ? b.row.value
+            : b.row.secondary;
+      const aMissing = isMissingCell(av);
+      const bMissing = isMissingCell(bv);
+      if (aMissing && bMissing) return a.index - b.index;
+      if (aMissing) return 1;
+      if (bMissing) return -1;
+      let cmp = 0;
+      if (typeof av === "number" && typeof bv === "number") {
+        cmp = av - bv;
+      } else {
+        cmp = String(av).localeCompare(String(bv), undefined, {
+          numeric: true,
+          sensitivity: "base",
+        });
+      }
+      if (cmp !== 0) return cmp * dir;
+      return a.index - b.index;
+    })
+    .map(({ row }) => row);
+}
+
+/** Computes share eligibility and numeric totals for a ChartBlock table. */
+export function analyzeChartTableTotals(
+  rows: readonly ChartTableRowLike[],
+  valueHeader?: string,
+  secondaryHeader?: string,
+): {
+  showShare: boolean;
+  valueTotal: number;
+  secondaryTotal: number | null;
+} {
+  if (rows.length === 0) {
+    return { showShare: false, valueTotal: 0, secondaryTotal: null };
+  }
+  const allNumericNonNegative = rows.every(
+    (r) => typeof r.value === "number" && Number.isFinite(r.value) && r.value >= 0,
+  );
+  const valueTotal = allNumericNonNegative
+    ? rows.reduce((sum, r) => sum + (r.value as number), 0)
+    : 0;
+  const showShare =
+    allNumericNonNegative && valueTotal > 0 && !isNonAdditiveHeader(valueHeader);
+
+  let secondaryTotal: number | null = null;
+  if (secondaryHeader && !isNonAdditiveHeader(secondaryHeader)) {
+    let seenNumber = false;
+    let valid = true;
+    let sum = 0;
+    for (const r of rows) {
+      if (isMissingCell(r.secondary)) continue;
+      if (typeof r.secondary === "number" && Number.isFinite(r.secondary) && r.secondary >= 0) {
+        seenNumber = true;
+        sum += r.secondary;
+      } else {
+        valid = false;
+        break;
+      }
+    }
+    if (valid && seenNumber) secondaryTotal = sum;
+  }
+
+  return { showShare, valueTotal, secondaryTotal };
+}
+
+/** Escapes one CSV field per RFC 4180. */
+export function escapeCsvCell(value: string | number | null | undefined): string {
+  const str = value == null ? "" : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/** Builds a clean RFC 4180 CSV string for a ChartBlock table. */
+export function buildChartTableCsv(opts: {
+  rows: readonly ChartTableRowLike[];
+  categoryHeader: string;
+  valueHeader: string;
+  secondaryHeader?: string;
+  hasSecondary?: boolean;
+  showShare?: boolean;
+  valueTotal?: number;
+  secondaryTotal?: number | null;
+}): string {
+  const {
+    rows,
+    categoryHeader,
+    valueHeader,
+    secondaryHeader,
+    hasSecondary = false,
+    showShare = false,
+    valueTotal = 0,
+    secondaryTotal = null,
+  } = opts;
+  const header = [
+    categoryHeader,
+    valueHeader,
+    ...(showShare ? ["Share"] : []),
+    ...(hasSecondary && secondaryHeader ? [secondaryHeader] : []),
+  ]
+    .map(escapeCsvCell)
+    .join(",");
+
+  const body = rows.map((r) => {
+    const shareStr =
+      showShare && typeof r.value === "number" && valueTotal > 0
+        ? `${((r.value / valueTotal) * 100).toFixed(1)}%`
+        : "";
+    return [
+      r.label,
+      r.value,
+      ...(showShare ? [shareStr] : []),
+      ...(hasSecondary && secondaryHeader ? [r.secondary ?? ""] : []),
+    ]
+      .map(escapeCsvCell)
+      .join(",");
+  });
+
+  if (showShare && valueTotal > 0) {
+    body.push(
+      [
+        "Total",
+        valueTotal,
+        "100.0%",
+        ...(hasSecondary && secondaryHeader
+          ? [secondaryTotal != null ? secondaryTotal : ""]
+          : []),
+      ]
+        .map(escapeCsvCell)
+        .join(","),
+    );
+  }
+
+  return [header, ...body].join("\n");
+}
+
+/** Turns a chart title into a safe lowercase CSV filename stem. */
+export function slugifyChartFilename(title: string): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "chart-data";
 }
 
 /**

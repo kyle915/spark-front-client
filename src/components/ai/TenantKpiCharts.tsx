@@ -8,7 +8,9 @@ import {
   MAX_SERIES,
   barSeries,
   chartOptions,
+  hoverCrosshairPlugin,
   lineSeries,
+  peakIndex,
   seriesColor,
   valueLabels,
 } from "@/lib/sparkChart";
@@ -83,11 +85,12 @@ const NOTE_STYLE = { color: "var(--spark-text-meta)" } as const;
 
 /* ───────────────────────── trend charts ───────────────────────── */
 
-const TrendChart: React.FC<{
+export const MonthlyTrendSection: React.FC<{
   data: readonly MonthRow[];
   series: readonly TrendSeries[];
   note?: string | null;
-}> = ({ data, series, note }) => {
+  defaultTableMode?: boolean;
+}> = ({ data, series, note, defaultTableMode = false }) => {
   useAppearance();
   const { labels, measures, recaps } = useMemo(
     () => splitMonthlyTrend(data, series.slice(0, MAX_SERIES)),
@@ -98,10 +101,91 @@ const TrendChart: React.FC<{
     [data, series],
   );
   const several = measures.length > 1;
+  const primaryMeasure = measures[0];
+  const secondaryMeasure = measures[1];
+
+  const primaryTableRows = useMemo(
+    () =>
+      labels.map((month, idx) => ({
+        label: month,
+        value: primaryMeasure?.data[idx] ?? 0,
+        secondary: secondaryMeasure
+          ? (secondaryMeasure.data[idx] ?? 0)
+          : (recaps[idx] ?? 0),
+      })),
+    [labels, primaryMeasure, secondaryMeasure, recaps],
+  );
+
+  const recapsTableRows = useMemo(
+    () =>
+      labels.map((month, idx) => ({
+        label: month,
+        value: recaps[idx] ?? 0,
+        secondary: primaryMeasure ? (primaryMeasure.data[idx] ?? 0) : undefined,
+      })),
+    [labels, recaps, primaryMeasure],
+  );
+
+  const summary = useMemo(() => {
+    const vals = primaryMeasure ? primaryMeasure.data : recaps;
+    const total = vals.reduce((sum, v) => sum + v, 0);
+    const months = vals.length;
+    const avg = months > 0 ? Math.round(total / months) : 0;
+    const bestIdx = peakIndex(vals);
+    const peakLabel = bestIdx >= 0 ? labels[bestIdx] : null;
+    const peakVal = bestIdx >= 0 ? vals[bestIdx] : 0;
+    const measureName = primaryMeasure ? primaryMeasure.label : "Recaps";
+    return { total, months, avg, peakLabel, peakVal, measureName };
+  }, [labels, primaryMeasure, recaps]);
 
   return (
     <div className="flex flex-col gap-5">
-      <ChartBlock title={`${measures.map((m) => m.label).join(" and ")} by month`} height={220}>
+      {summary.months > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2 px-3 rounded-lg text-xs tab-num"
+          style={{
+            background: "rgba(var(--spark-ink-rgb), 0.025)",
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          <span>
+            <span style={NOTE_STYLE}>{summary.months}-mo total: </span>
+            <strong className="font-semibold" style={{ color: "var(--spark-text)" }}>
+              {fmt(summary.total)}
+            </strong>{" "}
+            <span style={NOTE_STYLE}>{summary.measureName.toLowerCase()}</span>
+          </span>
+          <span aria-hidden style={NOTE_STYLE}>
+            ·
+          </span>
+          <span>
+            <span style={NOTE_STYLE}>Peak month: </span>
+            <strong className="font-semibold" style={{ color: "var(--spark-text)" }}>
+              {summary.peakLabel && summary.peakVal > 0
+                ? `${summary.peakLabel} (${fmt(summary.peakVal)})`
+                : "—"}
+            </strong>
+          </span>
+          <span aria-hidden style={NOTE_STYLE}>
+            ·
+          </span>
+          <span>
+            <span style={NOTE_STYLE}>Monthly avg: </span>
+            <strong className="font-semibold" style={{ color: "var(--spark-text)" }}>
+              {fmt(summary.avg)}
+            </strong>
+          </span>
+        </div>
+      ) : null}
+      <ChartBlock
+        title={`${measures.map((m) => m.label).join(" and ")} by month`}
+        height={220}
+        categoryHeader="Month"
+        valueHeader={primaryMeasure?.label ?? "Total"}
+        secondaryHeader={secondaryMeasure?.label ?? "Recaps"}
+        tableRows={primaryTableRows}
+        defaultMode={defaultTableMode ? "table" : "chart"}
+      >
         <Bar
           data={{
             labels,
@@ -117,14 +201,22 @@ const TrendChart: React.FC<{
           options={chartOptions<"bar">({ legend: several })}
         />
       </ChartBlock>
-      <ChartBlock title="Recaps by month" height={130}>
+      <ChartBlock
+        title="Recaps by month"
+        height={130}
+        categoryHeader="Month"
+        valueHeader="Recaps"
+        secondaryHeader={primaryMeasure?.label}
+        tableRows={recapsTableRows}
+        defaultMode={defaultTableMode ? "table" : "chart"}
+      >
         <Line
           data={{
             labels,
             datasets: [lineSeries({ label: "Recaps", data: recaps, area: true })],
           }}
           options={chartOptions<"line">()}
-          plugins={[lastValue]}
+          plugins={[lastValue, hoverCrosshairPlugin]}
         />
       </ChartBlock>
       {sparseCount > 0 && (
@@ -547,7 +639,7 @@ const TenantKpiCharts: React.FC<{
               Monthly trend
             </p>
             {hasTrend ? (
-              <TrendChart data={trend} series={series} note={kpis.trendNote} />
+              <MonthlyTrendSection data={trend} series={series} note={kpis.trendNote} />
             ) : (
               <div className="spark-chart-empty min-h-[180px]">
                 No monthly trend data yet.

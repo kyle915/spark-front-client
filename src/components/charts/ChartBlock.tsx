@@ -1,4 +1,22 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Download,
+  Maximize2,
+  X,
+} from "lucide-react";
+import {
+  analyzeChartTableTotals,
+  buildChartTableCsv,
+  nextChartTableSort,
+  slugifyChartFilename,
+  sortChartTableRows,
+  type ChartTableSortColumn,
+  type ChartTableSortState,
+} from "@/lib/sparkChart";
 
 export interface ChartTableRow {
   label: string;
@@ -6,9 +24,24 @@ export interface ChartTableRow {
   secondary?: string | number | null;
 }
 
+const SortGlyph: React.FC<{
+  column: ChartTableSortColumn;
+  sort: ChartTableSortState | null;
+}> = ({ column, sort }) => {
+  if (sort?.column === column) {
+    return sort.direction === "asc" ? (
+      <ArrowUp size={12} strokeWidth={2} aria-hidden />
+    ) : (
+      <ArrowDown size={12} strokeWidth={2} aria-hidden />
+    );
+  }
+  return <ArrowUpDown size={11} strokeWidth={1.75} className="opacity-45" aria-hidden />;
+};
+
 /**
- * One small titled chart with an optional `Chart ⇄ Table` studio toggle
- * and 1-click TSV copy for spreadsheet workflows.
+ * One small titled chart with an optional `Chart ⇄ Table` studio toggle,
+ * sortable columns, inline share-of-total bars, sticky totals footer,
+ * 1-click TSV copy + CSV export, and a fullscreen expand modal.
  */
 export default function ChartBlock({
   title,
@@ -21,6 +54,10 @@ export default function ChartBlock({
   categoryHeader = "Item",
   valueHeader = "Value",
   secondaryHeader,
+  defaultMode = "chart",
+  defaultExpanded = false,
+  initialSort = null,
+  expandable = true,
   children,
 }: {
   title: string;
@@ -35,36 +72,89 @@ export default function ChartBlock({
   categoryHeader?: string;
   valueHeader?: string;
   secondaryHeader?: string;
+  defaultMode?: "chart" | "table";
+  defaultExpanded?: boolean;
+  initialSort?: ChartTableSortState | null;
+  expandable?: boolean;
   children: ReactNode;
 }) {
-  const [mode, setMode] = useState<"chart" | "table">("chart");
+  const [mode, setMode] = useState<"chart" | "table">(defaultMode);
   const [copied, setCopied] = useState(false);
+  const [sort, setSort] = useState<ChartTableSortState | null>(initialSort);
+  const [expanded, setExpanded] = useState(defaultExpanded);
+
   const hasTable = Boolean(tableRows && tableRows.length > 0);
   const hasSecondary = Boolean(
     secondaryHeader && tableRows?.some((r) => r.secondary != null && r.secondary !== ""),
   );
+
+  const sortedRows = useMemo(
+    () => (tableRows ? sortChartTableRows(tableRows, sort) : []),
+    [tableRows, sort],
+  );
+
+  const { showShare, valueTotal, secondaryTotal } = useMemo(
+    () =>
+      analyzeChartTableTotals(
+        tableRows ?? [],
+        valueHeader,
+        hasSecondary ? secondaryHeader : undefined,
+      ),
+    [tableRows, valueHeader, secondaryHeader, hasSecondary],
+  );
+
+  useEffect(() => {
+    if (!expanded || typeof window === "undefined") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [expanded]);
 
   const switchMode = (next: "chart" | "table") => {
     setMode(next);
     onModeChange?.(next);
   };
 
+  const toggleSort = (column: ChartTableSortColumn) => {
+    setSort((prev) => nextChartTableSort(prev, column));
+  };
+
+  const ariaSortFor = (
+    column: ChartTableSortColumn,
+  ): "ascending" | "descending" | "none" => {
+    if (sort?.column !== column) return "none";
+    return sort.direction === "asc" ? "ascending" : "descending";
+  };
+
   const copyTable = async () => {
-    if (!tableRows?.length) return;
+    if (!sortedRows.length) return;
     const header = [
       categoryHeader,
       valueHeader,
+      ...(showShare ? ["Share"] : []),
       ...(hasSecondary ? [secondaryHeader!] : []),
     ].join("\t");
-    const body = tableRows.map((r) =>
-      [
+    const body = sortedRows.map((r) => {
+      const shareStr =
+        showShare && typeof r.value === "number" && valueTotal > 0
+          ? `${((r.value / valueTotal) * 100).toFixed(1)}%`
+          : "";
+      return [
         r.label,
-        typeof r.value === "number" ? r.value : r.value,
+        r.value,
+        ...(showShare ? [shareStr] : []),
         ...(hasSecondary ? [r.secondary ?? ""] : []),
       ]
         .map((c) => String(c).replace(/\t|\r|\n/g, " "))
-        .join("\t"),
-    );
+        .join("\t");
+    });
     try {
       await navigator.clipboard.writeText([header, ...body].join("\n"));
       setCopied(true);
@@ -73,6 +163,360 @@ export default function ChartBlock({
       /* clipboard unavailable */
     }
   };
+
+  const downloadCsv = () => {
+    if (!sortedRows.length || typeof document === "undefined") return;
+    const csv = buildChartTableCsv({
+      rows: sortedRows,
+      categoryHeader,
+      valueHeader,
+      secondaryHeader,
+      hasSecondary,
+      showShare,
+      valueTotal,
+      secondaryTotal,
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slugifyChartFilename(title)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const renderControls = (inModal: boolean) => (
+    <div className="flex items-center gap-2 flex-wrap print:hidden">
+      {mode === "chart" ? headerAction : null}
+      {hasTable && mode === "table" ? (
+        <>
+          <button
+            type="button"
+            onClick={() => void copyTable()}
+            className="px-2 py-1 rounded-md text-xs font-medium transition cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+            }}
+          >
+            {copied ? "✓ Copied" : "Copy rows"}
+          </button>
+          <button
+            type="button"
+            onClick={downloadCsv}
+            aria-label={`Download ${title} as CSV`}
+            className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+            }}
+          >
+            <Download size={12} strokeWidth={1.75} aria-hidden />
+            <span>CSV</span>
+          </button>
+        </>
+      ) : null}
+      {hasTable ? (
+        <div className="pill-group" role="group" aria-label={`${title} view`}>
+          <button
+            type="button"
+            onClick={() => switchMode("chart")}
+            className={`pill-btn ${mode === "chart" ? "on" : ""}`}
+          >
+            Chart
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode("table")}
+            className={`pill-btn ${mode === "table" ? "on" : ""}`}
+          >
+            Table
+          </button>
+        </div>
+      ) : null}
+      {!inModal && expandable ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          aria-label={`Expand ${title}`}
+          title={`Expand ${title}`}
+          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 cursor-pointer"
+          style={{
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+            background: "transparent",
+          }}
+        >
+          <Maximize2 size={12} strokeWidth={1.75} aria-hidden />
+          <span>Expand</span>
+        </button>
+      ) : null}
+      {inModal ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          aria-label={`Close ${title} expanded view`}
+          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 cursor-pointer"
+          style={{
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+            background: "transparent",
+          }}
+        >
+          <X size={13} strokeWidth={1.75} aria-hidden />
+          <span>Close</span>
+        </button>
+      ) : null}
+    </div>
+  );
+
+  const renderTable = (inModal: boolean) => (
+    <div
+      className="overflow-y-auto rounded-lg"
+      style={{
+        maxHeight: inModal ? "65vh" : Math.max(height, 220),
+        border: "1px solid var(--spark-hairline, var(--spark-border))",
+      }}
+    >
+      <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
+        <thead>
+          <tr
+            className="sticky top-0 z-[2]"
+            style={{
+              borderBottom: "1px solid var(--spark-border)",
+              background: "var(--spark-surface-2)",
+            }}
+          >
+            <th
+              scope="col"
+              aria-sort={ariaSortFor("label")}
+              className="text-left font-medium py-2 px-3"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <button
+                type="button"
+                onClick={() => toggleSort("label")}
+                className="inline-flex items-center gap-1 font-medium cursor-pointer transition-colors hover:text-[var(--spark-text)]"
+                style={{
+                  color:
+                    sort?.column === "label"
+                      ? "var(--spark-text)"
+                      : "var(--spark-text-meta)",
+                }}
+              >
+                <span>{categoryHeader}</span>
+                <SortGlyph column="label" sort={sort} />
+              </button>
+            </th>
+            <th
+              scope="col"
+              aria-sort={ariaSortFor("value")}
+              className="text-right font-medium py-2 px-3 whitespace-nowrap"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <button
+                type="button"
+                onClick={() => toggleSort("value")}
+                className="inline-flex items-center justify-end gap-1 font-medium cursor-pointer transition-colors hover:text-[var(--spark-text)]"
+                style={{
+                  color:
+                    sort?.column === "value"
+                      ? "var(--spark-text)"
+                      : "var(--spark-text-meta)",
+                }}
+              >
+                <span>{valueHeader}</span>
+                <SortGlyph column="value" sort={sort} />
+              </button>
+            </th>
+            {showShare ? (
+              <th
+                scope="col"
+                className="text-right font-medium py-2 px-3 whitespace-nowrap"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Share
+              </th>
+            ) : null}
+            {hasSecondary ? (
+              <th
+                scope="col"
+                aria-sort={ariaSortFor("secondary")}
+                className="text-right font-medium py-2 px-3 whitespace-nowrap"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSort("secondary")}
+                  className="inline-flex items-center justify-end gap-1 font-medium cursor-pointer transition-colors hover:text-[var(--spark-text)]"
+                  style={{
+                    color:
+                      sort?.column === "secondary"
+                        ? "var(--spark-text)"
+                        : "var(--spark-text-meta)",
+                  }}
+                >
+                  <span>{secondaryHeader}</span>
+                  <SortGlyph column="secondary" sort={sort} />
+                </button>
+              </th>
+            ) : null}
+          </tr>
+        </thead>
+        <tbody>
+          {sortedRows.map((r, idx) => {
+            const sharePct =
+              showShare && typeof r.value === "number" && valueTotal > 0
+                ? (r.value / valueTotal) * 100
+                : 0;
+            return (
+              <tr
+                key={`${idx}-${r.label}`}
+                style={
+                  idx > 0
+                    ? { borderTop: "1px solid var(--spark-hairline)" }
+                    : undefined
+                }
+              >
+                <td
+                  className={`py-1.5 px-3 font-medium ${
+                    inModal ? "break-words" : "truncate max-w-[240px]"
+                  }`}
+                  style={{ color: "var(--spark-text)" }}
+                  title={r.label}
+                >
+                  {r.label}
+                </td>
+                <td
+                  className="py-1.5 px-3 text-right tab-num font-semibold whitespace-nowrap"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {typeof r.value === "number"
+                    ? r.value.toLocaleString("en-US")
+                    : r.value}
+                </td>
+                {showShare ? (
+                  <td className="py-1.5 px-3 text-right tab-num whitespace-nowrap w-[92px]">
+                    <div className="relative inline-flex w-full items-center justify-end px-1.5 py-0.5 rounded-[4px] overflow-hidden">
+                      {sharePct > 0 ? (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute inset-y-0 right-0 rounded-[4px]"
+                          style={{
+                            width: `${Math.min(100, Math.max(4, sharePct))}%`,
+                            background: "rgba(var(--spark-ink-rgb), 0.14)",
+                          }}
+                        />
+                      ) : null}
+                      <span
+                        className="relative z-[1] text-[11px] font-medium"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {sharePct.toFixed(1)}%
+                      </span>
+                    </div>
+                  </td>
+                ) : null}
+                {hasSecondary ? (
+                  <td
+                    className={`py-1.5 px-3 text-right tab-num ${
+                      inModal ? "whitespace-normal" : "whitespace-nowrap"
+                    }`}
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {typeof r.secondary === "number"
+                      ? r.secondary.toLocaleString("en-US")
+                      : (r.secondary ?? "—")}
+                  </td>
+                ) : null}
+              </tr>
+            );
+          })}
+        </tbody>
+        {showShare ? (
+          <tfoot>
+            <tr
+              className="sticky bottom-0 z-[2] tab-num font-semibold"
+              style={{
+                background: "var(--spark-surface-2)",
+                borderTop: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            >
+              <td className="py-2 px-3 text-left">Total</td>
+              <td className="py-2 px-3 text-right whitespace-nowrap">
+                {valueTotal.toLocaleString("en-US")}
+              </td>
+              <td
+                className="py-2 px-3 text-right whitespace-nowrap text-[11px]"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                100%
+              </td>
+              {hasSecondary ? (
+                <td
+                  className="py-2 px-3 text-right whitespace-nowrap"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  {secondaryTotal != null
+                    ? secondaryTotal.toLocaleString("en-US")
+                    : "—"}
+                </td>
+              ) : null}
+            </tr>
+          </tfoot>
+        ) : null}
+      </table>
+    </div>
+  );
+
+  const modalNode = expanded ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={() => setExpanded(false)}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      style={{
+        background: "rgba(0, 0, 0, 0.62)",
+        backdropFilter: "blur(2px)",
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-5xl max-h-[88vh] flex flex-col rounded-2xl p-5 sm:p-6 overflow-hidden"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-border)",
+          boxShadow: "var(--spark-elev-3)",
+        }}
+      >
+        <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
+          <h3
+            className="display text-base sm:text-lg font-semibold m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {title}
+          </h3>
+          {renderControls(true)}
+        </div>
+        {headline ? <div className="mb-3">{headline}</div> : null}
+        {hasTable && mode === "table" ? (
+          renderTable(true)
+        ) : (
+          <div
+            className="relative w-full"
+            style={{ height: Math.min(540, Math.max(height * 1.65, 360)) }}
+            onMouseLeave={onPlotMouseLeave}
+          >
+            {children}
+          </div>
+        )}
+      </div>
+    </div>
+  ) : null;
 
   return (
     <figure className="m-0">
@@ -83,125 +527,22 @@ export default function ChartBlock({
         >
           {title}
         </figcaption>
-        {headerAction || hasTable ? (
-          <div className="flex items-center gap-2 flex-wrap print:hidden">
-            {mode === "chart" ? headerAction : null}
-            {hasTable && mode === "table" ? (
-              <button
-                type="button"
-                onClick={() => void copyTable()}
-                className="px-2 py-1 rounded-md text-xs font-medium transition"
-                style={{
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text-secondary)",
-                  background: "transparent",
-                }}
-              >
-                {copied ? "✓ Copied" : "Copy rows"}
-              </button>
-            ) : null}
-            {hasTable ? (
-              <div className="pill-group" role="group" aria-label={`${title} view`}>
-                <button
-                  type="button"
-                  onClick={() => switchMode("chart")}
-                  className={`pill-btn ${mode === "chart" ? "on" : ""}`}
-                >
-                  Chart
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchMode("table")}
-                  className={`pill-btn ${mode === "table" ? "on" : ""}`}
-                >
-                  Table
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+        {headerAction || hasTable || expandable ? renderControls(false) : null}
       </div>
 
       {headline ? <div className="mb-2">{headline}</div> : null}
 
       {hasTable && mode === "table" ? (
+        renderTable(false)
+      ) : expanded ? (
         <div
-          className="overflow-y-auto rounded-lg"
+          className="relative w-full rounded-lg"
           style={{
-            maxHeight: Math.max(height, 200),
-            border: "1px solid var(--spark-hairline, var(--spark-border))",
+            height,
+            background: "rgba(var(--spark-ink-rgb), 0.025)",
           }}
-        >
-          <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
-            <thead>
-              <tr
-                style={{
-                  borderBottom: "1px solid var(--spark-border)",
-                  background: "rgba(var(--spark-ink-rgb),0.025)",
-                }}
-              >
-                <th
-                  className="text-left font-medium py-2 px-3"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {categoryHeader}
-                </th>
-                <th
-                  className="text-right font-medium py-2 px-3 whitespace-nowrap"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  {valueHeader}
-                </th>
-                {hasSecondary ? (
-                  <th
-                    className="text-right font-medium py-2 px-3 whitespace-nowrap"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {secondaryHeader}
-                  </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {tableRows!.map((r, idx) => (
-                <tr
-                  key={`${idx}-${r.label}`}
-                  style={
-                    idx > 0
-                      ? { borderTop: "1px solid var(--spark-hairline)" }
-                      : undefined
-                  }
-                >
-                  <td
-                    className="py-1.5 px-3 font-medium truncate max-w-[240px]"
-                    style={{ color: "var(--spark-text)" }}
-                    title={r.label}
-                  >
-                    {r.label}
-                  </td>
-                  <td
-                    className="py-1.5 px-3 text-right tabular-nums font-semibold whitespace-nowrap"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    {typeof r.value === "number"
-                      ? r.value.toLocaleString("en-US")
-                      : r.value}
-                  </td>
-                  {hasSecondary ? (
-                    <td
-                      className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      {typeof r.secondary === "number"
-                        ? r.secondary.toLocaleString("en-US")
-                        : (r.secondary ?? "—")}
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          aria-hidden
+        />
       ) : (
         <div
           className="relative w-full"
@@ -211,6 +552,12 @@ export default function ChartBlock({
           {children}
         </div>
       )}
+
+      {modalNode
+        ? typeof document !== "undefined"
+          ? createPortal(modalNode, document.body)
+          : modalNode
+        : null}
     </figure>
   );
 }

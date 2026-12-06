@@ -80,17 +80,25 @@ const Guard: React.FC<Window & { title: string; children: ReactNode }> = ({
 
 /* ───────────────────── other brands people mentioned ───────────────────── */
 
-const MentionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+type CompetitorMentionsResult = MentionsQueryType["response"]["tenantCompetitorMentions"];
+
+export const CompetitorMentionsView: React.FC<{
+  result: CompetitorMentionsResult;
+  defaultTableMode?: boolean;
+}> = ({ result, defaultTableMode = false }) => {
   useAppearance();
-  const data = useLazyLoadQuery<MentionsQueryType>(
-    TenantCompetitorMentionsQuery,
-    { tenantId, startDate, endDate },
-    { fetchPolicy: "store-or-network" },
-  );
-  const result = data.tenantCompetitorMentions;
   const brands = useMemo(() => topBrands(result.brands), [result]);
   const bars = useMemo(() => brandBars(result.brands), [result]);
   const more = moreBrands(result.brands);
+  const tableRows = useMemo(
+    () =>
+      brands.map((brand) => ({
+        label: brand.brand,
+        value: brand.recapCount,
+        secondary: stanceWords(brand) || "—",
+      })),
+    [brands],
+  );
 
   if (result.status === "too_few") {
     return (
@@ -120,7 +128,15 @@ const MentionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
 
       {/* One brand is a sentence in the list below, not a one-bar chart. */}
       {bars.length > 1 ? (
-        <ChartBlock title={BRANDS_CHART_TITLE} height={Math.max(96, bars.length * ROW_HEIGHT + 36)}>
+        <ChartBlock
+          title={BRANDS_CHART_TITLE}
+          height={Math.max(96, bars.length * ROW_HEIGHT + 36)}
+          categoryHeader="Brand"
+          valueHeader="Recaps"
+          secondaryHeader="Sentiment split"
+          tableRows={tableRows}
+          defaultMode={defaultTableMode ? "table" : "chart"}
+        >
           <Bar
             data={{
               labels: bars.map((b) => shortLabel(b.label)),
@@ -159,6 +175,15 @@ const MentionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
       ) : null}
     </section>
   );
+};
+
+const MentionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const data = useLazyLoadQuery<MentionsQueryType>(
+    TenantCompetitorMentionsQuery,
+    { tenantId, startDate, endDate },
+    { fetchPolicy: "store-or-network" },
+  );
+  return <CompetitorMentionsView result={data.tenantCompetitorMentions} />;
 };
 
 /**

@@ -44,6 +44,7 @@ import {
   chartOptions,
   chartQuiet,
   chartSurface,
+  hoverCrosshairPlugin,
   lineSeries,
   valueLabels,
 } from "@/lib/sparkChart";
@@ -93,7 +94,7 @@ const Guard: React.FC<Window & { title: string; height: number; children: ReactN
   >
     <Suspense
       fallback={
-        <ChartBlock title={title} height={height}>
+        <ChartBlock title={title} height={height} expandable={false}>
           <div
             className="flex items-center justify-center rounded-lg px-4"
             style={{
@@ -482,7 +483,11 @@ const WeeklyPlot: React.FC<{
             datasets,
           }}
           options={lineOptions}
-          plugins={cappedPeakPlugin ? [lastValue, cappedPeakPlugin] : [lastValue]}
+          plugins={
+            cappedPeakPlugin
+              ? [lastValue, hoverCrosshairPlugin, cappedPeakPlugin]
+              : [lastValue, hoverCrosshairPlugin]
+          }
         />
       </ChartBlock>
       {focusTypical && spikeMeta ? (
