@@ -162,6 +162,26 @@ export function lastWeeksWindow(
 }
 
 /**
+ * The last `weeks` finished Monday-to-Sunday weeks PLUS the current in-progress
+ * week through `today`, so trend charts can draw the current week as a dashed
+ * provisional segment without waiting for Sunday night.
+ */
+export function weeksWindowWithCurrent(
+  weeks: number,
+  today: Date = new Date(),
+): { startDate: string; endDate: string } {
+  const start = mondayOf(today);
+  start.setDate(start.getDate() - weeks * 7);
+  return { startDate: ymd(start), endDate: ymd(today) };
+}
+
+/** Returns the index of the in-progress current week ("This week"), or null. */
+export function findProvisionalWeekIndex(labels: readonly string[]): number | null {
+  const idx = labels.findIndex((label) => label === "This week");
+  return idx >= 0 ? idx : null;
+}
+
+/**
  * Labels and values for the weekly trend. A week is named by the day it
  * starts ("Oct 5"); the week still in progress is named "This week" so its
  * lower figure does not read as a drop.

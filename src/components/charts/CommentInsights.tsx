@@ -1,15 +1,14 @@
-import { Suspense, useMemo, type ReactNode } from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Bar } from "react-chartjs-2";
-import "@/lib/sparkChartRegister";
 import ChartBlock from "@/components/charts/ChartBlock";
+import { RankedBarList, RankedBarModeToggle } from "@/components/charts/RankedBarList";
+import type { RankedDisplayMode } from "@/components/charts/rankedBarListMath";
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
 import type { TenantCompetitorMentionsQuery as MentionsQueryType } from "@api/queries/__generated__/TenantCompetitorMentionsQuery.graphql";
 import { TenantProductRegionsQuery } from "@/api/queries/TenantProductRegionsQuery";
 import type { TenantProductRegionsQuery as RegionsQueryType } from "@api/queries/__generated__/TenantProductRegionsQuery.graphql";
-import { shortLabel } from "@/lib/consumerBreakdown";
 import {
   brandBars,
   mentionsBasis,
@@ -20,10 +19,6 @@ import {
   stanceWords,
   topBrands,
 } from "@/lib/commentInsights";
-import { barSeries, chartOptions, valueLabels } from "@/lib/sparkChart";
-import { useAppearance } from "@/theme/appearance";
-
-const everyValue = valueLabels("all");
 
 const TEXT = { color: "var(--spark-text)" } as const;
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -86,7 +81,7 @@ export const CompetitorMentionsView: React.FC<{
   result: CompetitorMentionsResult;
   defaultTableMode?: boolean;
 }> = ({ result, defaultTableMode = false }) => {
-  useAppearance();
+  const [displayMode, setDisplayMode] = useState<RankedDisplayMode>("absolute");
   const brands = useMemo(() => topBrands(result.brands), [result]);
   const bars = useMemo(() => brandBars(result.brands), [result]);
   const more = moreBrands(result.brands);
@@ -99,6 +94,18 @@ export const CompetitorMentionsView: React.FC<{
       })),
     [brands],
   );
+  const rankedRows = useMemo(() => {
+    const byBrand = new Map(brands.map((b) => [b.brand, b]));
+    return bars.map((b, idx) => {
+      const match = byBrand.get(b.label);
+      return {
+        key: `${idx}-${b.label}`,
+        label: b.label,
+        value: b.value,
+        sublabel: match ? stanceWords(match) || undefined : undefined,
+      };
+    });
+  }, [bars, brands]);
 
   if (result.status === "too_few") {
     return (
@@ -131,21 +138,24 @@ export const CompetitorMentionsView: React.FC<{
         <ChartBlock
           title={BRANDS_CHART_TITLE}
           height={Math.max(96, bars.length * ROW_HEIGHT + 36)}
+          autoHeight
           categoryHeader="Brand"
           valueHeader="Recaps"
           secondaryHeader="Sentiment split"
+          headerAction={
+            <RankedBarModeToggle
+              mode={displayMode}
+              onChange={setDisplayMode}
+              ariaLabel={`${BRANDS_CHART_TITLE} display mode`}
+            />
+          }
           tableRows={tableRows}
           defaultMode={defaultTableMode ? "table" : "chart"}
         >
-          <Bar
-            data={{
-              labels: bars.map((b) => shortLabel(b.label)),
-              datasets: [
-                barSeries({ label: "Recaps", data: bars.map((b) => b.value), horizontal: true }),
-              ],
-            }}
-            options={chartOptions<"bar">({ horizontal: true })}
-            plugins={[everyValue]}
+          <RankedBarList
+            rows={rankedRows}
+            mode={displayMode}
+            ariaLabel={BRANDS_CHART_TITLE}
           />
         </ChartBlock>
       ) : null}

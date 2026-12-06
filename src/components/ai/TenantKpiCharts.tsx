@@ -4,6 +4,11 @@ import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import "@/lib/sparkChartRegister";
 import { Bar, Line } from "react-chartjs-2";
 import ChartBlock from "@/components/charts/ChartBlock";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import {
+  computeMonthlyConversionSeries,
+  type FusedKpiTabItem,
+} from "@/components/charts/fusedKpiTabs";
 import {
   MAX_SERIES,
   barSeries,
@@ -11,6 +16,7 @@ import {
   hoverCrosshairPlugin,
   lineSeries,
   peakIndex,
+  percentLabel,
   seriesColor,
   valueLabels,
 } from "@/lib/sparkChart";
@@ -80,6 +86,7 @@ const seriesValue = (row: MonthRow, key: string): number =>
 const fmt = (n: number) => n.toLocaleString();
 
 const lastValue = valueLabels("last");
+const lastPctValue = valueLabels("last", percentLabel);
 
 const NOTE_STYLE = { color: "var(--spark-text-meta)" } as const;
 
@@ -90,7 +97,9 @@ export const MonthlyTrendSection: React.FC<{
   series: readonly TrendSeries[];
   note?: string | null;
   defaultTableMode?: boolean;
-}> = ({ data, series, note, defaultTableMode = false }) => {
+  /** Optional KPI tab key to focus a single metric series below the fused KPI header band. */
+  activeSeriesKey?: string | null;
+}> = ({ data, series, note, defaultTableMode = false, activeSeriesKey = null }) => {
   useAppearance();
   const { labels, measures, recaps } = useMemo(
     () => splitMonthlyTrend(data, series.slice(0, MAX_SERIES)),
@@ -103,6 +112,68 @@ export const MonthlyTrendSection: React.FC<{
   const several = measures.length > 1;
   const primaryMeasure = measures[0];
   const secondaryMeasure = measures[1];
+
+  const conversionTrend = useMemo(
+    () => computeMonthlyConversionSeries(data),
+    [data],
+  );
+
+  const focusedSingle = useMemo(() => {
+    if (!activeSeriesKey || activeSeriesKey === "all") return null;
+    if (activeSeriesKey === "conversion") {
+      return {
+        kind: "percent" as const,
+        title: "Conversion % by month",
+        measureLabel: "Conversion %",
+        values: conversionTrend.values,
+        hasData: conversionTrend.hasData,
+      };
+    }
+    if (activeSeriesKey === "recaps") {
+      return {
+        kind: "count" as const,
+        title: "Events with recaps by month",
+        measureLabel: "Recaps",
+        values: recaps as Array<number | null>,
+        hasData: recaps.some((v) => v > 0),
+      };
+    }
+    const matchedIdx = series
+      .slice(0, MAX_SERIES)
+      .findIndex((s) => s.key === activeSeriesKey);
+    const matched = matchedIdx >= 0 ? measures[matchedIdx] : null;
+    if (matched) {
+      return {
+        kind: "count" as const,
+        title: `${matched.label} by month`,
+        measureLabel: matched.label,
+        values: matched.data as Array<number | null>,
+        hasData: matched.data.some((v) => v > 0),
+      };
+    }
+    if (
+      activeSeriesKey === "consumersSampled" ||
+      activeSeriesKey === "unitsSold" ||
+      activeSeriesKey === "engagements" ||
+      activeSeriesKey === "samples"
+    ) {
+      const labelMap: Record<string, string> = {
+        consumersSampled: "Consumers sampled",
+        unitsSold: "Units sold",
+        engagements: "Engagements",
+        samples: "Samples",
+      };
+      const vals = data.map((row) => seriesValue(row, activeSeriesKey));
+      return {
+        kind: "count" as const,
+        title: `${labelMap[activeSeriesKey]} by month`,
+        measureLabel: labelMap[activeSeriesKey],
+        values: vals as Array<number | null>,
+        hasData: vals.some((v) => v > 0),
+      };
+    }
+    return null;
+  }, [activeSeriesKey, conversionTrend, data, measures, recaps, series]);
 
   const primaryTableRows = useMemo(
     () =>
@@ -127,16 +198,91 @@ export const MonthlyTrendSection: React.FC<{
   );
 
   const summary = useMemo(() => {
-    const vals = primaryMeasure ? primaryMeasure.data : recaps;
+    const vals =
+      focusedSingle && focusedSingle.kind === "count"
+        ? focusedSingle.values.map((v) => v ?? 0)
+        : primaryMeasure
+          ? primaryMeasure.data
+          : recaps;
     const total = vals.reduce((sum, v) => sum + v, 0);
     const months = vals.length;
     const avg = months > 0 ? Math.round(total / months) : 0;
     const bestIdx = peakIndex(vals);
     const peakLabel = bestIdx >= 0 ? labels[bestIdx] : null;
     const peakVal = bestIdx >= 0 ? vals[bestIdx] : 0;
-    const measureName = primaryMeasure ? primaryMeasure.label : "Recaps";
+    const measureName =
+      focusedSingle && focusedSingle.kind === "count"
+        ? focusedSingle.measureLabel
+        : primaryMeasure
+          ? primaryMeasure.label
+          : "Recaps";
     return { total, months, avg, peakLabel, peakVal, measureName };
-  }, [labels, primaryMeasure, recaps]);
+  }, [focusedSingle, labels, primaryMeasure, recaps]);
+
+  if (focusedSingle) {
+    const tableRows = labels.map((month, idx) => ({
+      label: month,
+      value:
+        focusedSingle.values[idx] == null
+          ? "—"
+          : focusedSingle.kind === "percent"
+            ? `${focusedSingle.values[idx]}%`
+            : (focusedSingle.values[idx] as number),
+      secondary: recaps[idx] ?? 0,
+    }));
+    return (
+      <div className="flex flex-col gap-4">
+        {focusedSingle.hasData ? (
+          <ChartBlock
+            title={focusedSingle.title}
+            height={230}
+            categoryHeader="Month"
+            valueHeader={focusedSingle.measureLabel}
+            secondaryHeader="Recaps"
+            tableRows={tableRows}
+            defaultMode={defaultTableMode ? "table" : "chart"}
+          >
+            <Line
+              data={{
+                labels,
+                datasets: [
+                  lineSeries({
+                    label: focusedSingle.measureLabel,
+                    data: focusedSingle.values,
+                    area: true,
+                  }),
+                ],
+              }}
+              options={
+                focusedSingle.kind === "percent"
+                  ? chartOptions<"line">({ format: percentLabel })
+                  : chartOptions<"line">()
+              }
+              plugins={[
+                focusedSingle.kind === "percent" ? lastPctValue : lastValue,
+                hoverCrosshairPlugin,
+              ]}
+            />
+          </ChartBlock>
+        ) : (
+          <div className="spark-chart-empty min-h-[180px]">
+            No monthly {focusedSingle.measureLabel.toLowerCase()} data yet.
+          </div>
+        )}
+        {sparseCount > 0 && (
+          <p className="text-xs" style={NOTE_STYLE}>
+            {sparseCount} light month{sparseCount === 1 ? "" : "s"}: low volume
+            against the peak, so percentage swings there can mislead.
+          </p>
+        )}
+        {note && (
+          <p className="text-xs" style={NOTE_STYLE}>
+            {note}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -237,6 +383,7 @@ export const MonthlyTrendSection: React.FC<{
 /* ───────────────────────── primary + quiet supporting stats ───────────────────────── */
 
 type KpiTile = {
+  key: string;
   label: string;
   value: string;
   count?: number;
@@ -244,6 +391,9 @@ type KpiTile = {
   primary?: boolean;
   /** Server metric this tile shows; set when the tile can explain itself. */
   metric?: KpiMetric;
+  /** Which monthlyTrend series key clicking this tab plots below. */
+  seriesKey?: string;
+  sparklinePoints?: readonly number[];
 };
 
 type TileState = {
@@ -252,59 +402,6 @@ type TileState = {
   /** "+3 pending approval" when recaps waiting would add to it. */
   pending?: string | null;
 };
-
-const PrimaryFigure: React.FC<{
-  label: string;
-  value: string;
-  count?: number;
-  sub?: string;
-} & TileState> = ({ label, value, count, sub, untracked, pending }) => (
-  <div className="spark-kpi-lockup py-1">
-    <p className="spark-kpi-label">{label}</p>
-    {untracked ? (
-      <p className="spark-kpi-untracked">{NOT_TRACKED_TEXT}</p>
-    ) : (
-      <p className="spark-kpi-value spark-kpi-value-lg">
-        {typeof count === "number" ? <CountReel value={count} /> : value}
-      </p>
-    )}
-    {sub ? (
-      <p
-        className="spark-stat-hint"
-        style={{ fontSize: "0.8125rem" }}
-      >
-        {sub}
-      </p>
-    ) : null}
-    {pending ? <p className="spark-stat-hint">{pending}</p> : null}
-  </div>
-);
-
-const QuietStat: React.FC<{
-  label: string;
-  value: string;
-  count?: number;
-  sub?: string;
-} & TileState> = ({ label, value, count, sub, untracked, pending }) => (
-  <div className="spark-kpi-lockup min-w-0 px-3 first:pl-0 last:pr-0">
-    <p className="spark-kpi-label" style={{ fontSize: "0.75rem" }}>
-      {label}
-    </p>
-    {untracked ? (
-      <p className="spark-kpi-untracked">{NOT_TRACKED_TEXT}</p>
-    ) : (
-      <p className="spark-kpi-value spark-kpi-value-sm">
-        {typeof count === "number" ? <CountReel value={count} /> : value}
-      </p>
-    )}
-    {sub ? (
-      <p className="spark-stat-hint">
-        {sub}
-      </p>
-    ) : null}
-    {pending ? <p className="spark-stat-hint">{pending}</p> : null}
-  </div>
-);
 
 /**
  * Untracked metrics + pending-approval counts for the tiles. Its own request,
@@ -368,13 +465,25 @@ const TenantKpiCharts: React.FC<{
   scopeNote?: string;
   /** Skip outer spark-card when nested in a connected bento. */
   chromeless?: boolean;
-}> = ({ tenantId, scopeNote, chromeless = false }) => {
+  /** Lock calendar year from a parent page so no second range dropdown competes. */
+  lockedYear?: number | null;
+  /** Hide the internal year `<select>` when controlled by a parent page. */
+  hideYearSelect?: boolean;
+}> = ({
+  tenantId,
+  scopeNote,
+  chromeless = false,
+  lockedYear,
+  hideYearSelect = false,
+}) => {
   const yearOptions = useYearOptions();
   // Default = This year (current calendar year). The selected value drives the
   // query variable below, so changing it refetches via useLazyLoadQuery.
   const [yearValue, setYearValue] = useState<string>(yearOptions[0].value);
   const selectedYear: YearChoice =
-    yearOptions.find((o) => o.value === yearValue)?.year ?? null;
+    lockedYear !== undefined
+      ? lockedYear
+      : (yearOptions.find((o) => o.value === yearValue)?.year ?? null);
 
   const data = useLazyLoadQuery<TenantKpisQueryType>(
     TenantKpisQuery,
@@ -384,31 +493,46 @@ const TenantKpiCharts: React.FC<{
 
   const kpis = data?.tenantKpis;
   const status = useKpiStatus(tenantId, selectedYear);
+  const [activeTabKey, setActiveTabKey] = useState<string | null>(null);
   const tileState = (t: KpiTile): TileState => ({
     untracked: isNotTracked(t.metric, t.count ?? -1, status),
     pending: pendingHint(t.metric, status),
   });
 
-  const { primary, supporting } = useMemo((): {
-    primary: KpiTile | null;
-    supporting: KpiTile[];
+  const trend = useMemo(() => kpis?.monthlyTrend ?? [], [kpis?.monthlyTrend]);
+  const series: readonly TrendSeries[] = useMemo(
+    () => (kpis?.trendSeries?.length ? kpis.trendSeries : DEFAULT_SERIES),
+    [kpis?.trendSeries],
+  );
+
+  const { tabs, audienceTiles } = useMemo((): {
+    tabs: KpiTile[];
+    audienceTiles: KpiTile[];
   } => {
-    if (!kpis) return { primary: null, supporting: [] };
+    if (!kpis) return { tabs: [], audienceTiles: [] };
     const program = kpis.program;
+    const sparkFor = (key: string) => trend.map((m) => seriesValue(m, key));
+    const recapsSpark = trend.map((m) => m.recaps);
+    const convSpark = computeMonthlyConversionSeries(trend).values.map(
+      (v) => v ?? 0,
+    );
+
     if (program) {
-      // Retail-sales programs: conversion is the primary figure when present.
       const audience = [
         {
+          key: "first_time",
           label: "First-time consumers",
           value: program.firstTimeConsumers,
           metric: "first_time_consumers" as KpiMetric,
         },
         {
+          key: "brand_aware",
           label: "Brand-aware",
           value: program.brandAwareConsumers,
           metric: "brand_aware_consumers" as KpiMetric,
         },
         {
+          key: "willing",
           label: "Willing to purchase",
           value: program.willingToPurchase,
           metric: "willing_to_purchase" as KpiMetric,
@@ -416,74 +540,147 @@ const TenantKpiCharts: React.FC<{
       ]
         .filter((t) => t.value > 0)
         .map((t) => ({ ...t, value: fmt(t.value), count: t.value }));
+      const avgPerDemo =
+        program.demos > 0
+          ? Math.round(program.consumersSampled / program.demos)
+          : null;
       const formula =
         program.dryDemos > 0
-          ? "Units sold ÷ consumers sampled · dry demos ÷ people engaged"
+          ? "Units sold ÷ sampled · incl. dry demos"
           : "Units sold ÷ consumers sampled";
-      const primary: KpiTile = {
-        label: "Conversion",
-        value:
-          program.conversionPct == null ? "—" : `${program.conversionPct}%`,
-        sub: formula,
-        primary: true,
-      };
-      const supporting: KpiTile[] = [
+      const tabs: KpiTile[] = [
         {
+          key: "consumersSampled",
           label: "Consumers sampled",
           value: fmt(program.consumersSampled),
           count: program.consumersSampled,
           metric: "consumers_reached",
+          seriesKey: "consumersSampled",
+          sparklinePoints: sparkFor("consumersSampled"),
           sub:
             program.dryDemos > 0
-              ? `${fmt(program.demos)} demos · incl. ${fmt(program.dryDemos)} dry (${fmt(program.dryPeopleEngaged)} people engaged)`
+              ? `${fmt(program.demos)} demos · incl. ${fmt(program.dryDemos)} dry`
               : `${fmt(program.demos)} demos`,
         },
         {
+          key: "unitsSold",
           label: "Units sold",
           value: fmt(program.unitsSold),
           count: program.unitsSold,
           metric: "products_sold",
+          seriesKey: "unitsSold",
+          sparklinePoints: sparkFor("unitsSold"),
           sub: `${fmt(program.cansSold)} cans · ${fmt(program.packsSold)} packs`,
         },
-        ...audience,
+        {
+          key: "conversion",
+          label: "Conversion %",
+          value:
+            program.conversionPct == null ? "—" : `${program.conversionPct}%`,
+          seriesKey: "conversion",
+          sparklinePoints: convSpark,
+          sub: formula,
+          primary: true,
+        },
+        {
+          key: "recaps",
+          label: "Events run",
+          value: fmt(program.demos),
+          count: program.demos,
+          seriesKey: "recaps",
+          sparklinePoints: recapsSpark,
+          sub: `${fmt(program.recaps)} recaps approved`,
+        },
+        {
+          key: "avg",
+          label: "Avg / event",
+          value: avgPerDemo != null ? fmt(avgPerDemo) : "—",
+          count: avgPerDemo ?? undefined,
+          seriesKey: "consumersSampled",
+          sub: "consumers per demo",
+        },
       ];
-      return { primary, supporting };
+      return { tabs, audienceTiles: audience };
     }
-    // Core metrics every tenant tracks — always shown, even at 0 (a real 0 is
-    // meaningful here). The consumer-signal metrics below are template-
-    // dependent: a bread tenant (Stone House Bread) never collects brand
-    // awareness / first-time, so those come back 0 — hide them rather than
-    // show empty tiles (per kyle's "if we're not tracking it, delete it").
+
     const sampling = collapseSamplingKpis({
       consumersReached: kpis.consumersReached,
       samplesDistributed: kpis.samplesDistributed,
       totalEngagements: kpis.totalEngagements,
-    }).map((t) => ({
-      label: t.label,
-      value: fmt(t.value),
-      count: t.value,
-      ...(t.note ? { sub: t.note } : {}),
-      metric: samplingTileMetric(t.key, kpis),
-    }));
-    const sold: KpiTile = {
-      label: "Products sold",
-      value: fmt(kpis.productsSold),
-      count: kpis.productsSold,
-      primary: true,
-      metric: "products_sold",
-    };
-    const optional = [
+    }).map((t) => {
+      const sKey =
+        t.key === "samplesDistributed"
+          ? "samples"
+          : t.key === "totalEngagements"
+            ? "engagements"
+            : "consumersSampled";
+      return {
+        key: sKey,
+        label: t.label,
+        value: fmt(t.value),
+        count: t.value,
+        ...(t.note ? { sub: t.note } : {}),
+        metric: samplingTileMetric(t.key, kpis),
+        seriesKey: sKey,
+        sparklinePoints: sparkFor(sKey),
+      };
+    });
+    const avgPerEvent =
+      kpis.events > 0
+        ? Math.round(
+            (kpis.consumersReached || kpis.samplesDistributed || kpis.totalEngagements) /
+              kpis.events,
+          )
+        : null;
+    const tabs: KpiTile[] = [
+      ...sampling,
       {
+        key: "unitsSold",
+        label: "Products sold",
+        value: fmt(kpis.productsSold),
+        count: kpis.productsSold,
+        primary: true,
+        metric: "products_sold",
+        seriesKey: "unitsSold",
+        sparklinePoints: sparkFor("unitsSold"),
+      },
+      {
+        key: "recaps",
+        label: "Events run",
+        value: fmt(kpis.events),
+        count: kpis.events,
+        seriesKey: "recaps",
+        sparklinePoints: recapsSpark,
+        sub: `${fmt(kpis.recaps)} recaps`,
+      },
+      ...(avgPerEvent != null && sampling.length <= 2
+        ? [
+            {
+              key: "avg",
+              label: "Avg / event",
+              value: fmt(avgPerEvent),
+              count: avgPerEvent,
+              seriesKey: series[0]?.key ?? "engagements",
+              sub: "per event with recap",
+            },
+          ]
+        : []),
+    ];
+    const optional: KpiTile[] = [
+      {
+        key: "first_time",
         label: "First-time consumers",
         value: kpis.firstTimeConsumers,
         metric: "first_time_consumers" as KpiMetric,
       },
       {
+        key: "brand_aware",
         label: "Brand-aware",
         value: kpis.brandAwareConsumers,
         metric: "brand_aware_consumers" as KpiMetric,
       },
       {
+        key: "willing",
         label: "Willing to purchase",
         value: kpis.willingToPurchase,
         metric: "willing_to_purchase" as KpiMetric,
@@ -491,20 +688,16 @@ const TenantKpiCharts: React.FC<{
     ]
       .filter((t) => t.value > 0)
       .map((t) => ({
+        key: t.key,
         label: t.label,
         value: fmt(t.value),
         count: t.value,
         metric: t.metric,
       }));
-    return { primary: sold, supporting: [...sampling, ...optional] };
-  }, [kpis]);
+    return { tabs, audienceTiles: optional };
+  }, [kpis, trend, series]);
 
   if (!kpis) return null;
-
-  const trend = kpis.monthlyTrend ?? [];
-  const series: readonly TrendSeries[] = kpis.trendSeries?.length
-    ? kpis.trendSeries
-    : DEFAULT_SERIES;
 
   // All-zero / empty: a brand-new tenant with nothing logged yet. Show a quiet
   // empty state rather than a grid of zeros and a blank chart.
@@ -520,11 +713,45 @@ const TenantKpiCharts: React.FC<{
     (m) => m.recaps > 0 || series.some((s) => seriesValue(m, s.key) > 0),
   );
 
+  const resolvedActiveKey =
+    activeTabKey && tabs.some((t) => t.key === activeTabKey)
+      ? activeTabKey
+      : (tabs[0]?.key ?? null);
+  const activeTile = tabs.find((t) => t.key === resolvedActiveKey) ?? null;
+
+  const fusedItems: FusedKpiTabItem[] = tabs.map((t) => {
+    const state = tileState(t);
+    return {
+      key: t.key,
+      label: t.label,
+      figure: state.untracked ? (
+        NOT_TRACKED_TEXT
+      ) : typeof t.count === "number" ? (
+        <CountReel value={t.count} />
+      ) : (
+        t.value
+      ),
+      untracked: state.untracked,
+      note: [t.sub, state.pending].filter(Boolean).join(" · ") || undefined,
+      sparklinePoints: t.sparklinePoints,
+      title: `Switch monthly trend to ${t.label}`,
+    };
+  });
+
   return (
     <div
-      className={chromeless ? undefined : "spark-card p-6 lg:p-8"}
+      className={chromeless ? undefined : "spark-card overflow-hidden"}
     >
-      <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
+      <div
+        className={`flex items-center justify-between flex-wrap gap-2 ${
+          chromeless ? "mb-4" : "px-5 pt-5 pb-3.5 lg:px-6 lg:pt-6"
+        }`}
+        style={
+          chromeless
+            ? undefined
+            : { borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }
+        }
+      >
         <div className="flex items-center gap-1.5">
           <h2 className="display text-lg lg:text-xl font-bold">
             Program KPIs
@@ -546,25 +773,25 @@ const TenantKpiCharts: React.FC<{
                   : `${selectedYear}`}
             </p>
           ) : null}
-          {/* Compact year dropdown — drives the $year query variable above, so
-              selecting a year refetches the KPI rollup. Default = This year. */}
-          <select
-            aria-label="KPI time range"
-            value={yearValue}
-            onChange={(e) => setYearValue(e.target.value)}
-            className="display text-[12px] rounded-[8px] px-2.5 py-1.5 cursor-pointer"
-            style={{
-              background: inkRgba(0.04),
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-            }}
-          >
-            {yearOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          {!hideYearSelect ? (
+            <select
+              aria-label="KPI time range"
+              value={yearValue}
+              onChange={(e) => setYearValue(e.target.value)}
+              className="display text-[12px] rounded-[8px] px-2.5 py-1.5 cursor-pointer"
+              style={{
+                background: inkRgba(0.04),
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            >
+              {yearOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </div>
       </div>
 
@@ -577,74 +804,99 @@ const TenantKpiCharts: React.FC<{
         </p>
       ) : (
         <>
-          {primary && (
-            <KpiExplainTrigger
-              tenantId={tenantId}
-              metric={primary.metric}
-              year={selectedYear}
-              label={primary.label}
-            >
-              <PrimaryFigure
-                label={primary.label}
-                value={primary.value}
-                count={primary.count}
-                sub={primary.sub}
-                {...tileState(primary)}
-              />
-            </KpiExplainTrigger>
-          )}
-          {supporting.length > 0 && (
-            <div
-              className="mt-5 flex flex-wrap gap-y-4"
-              style={{
-                borderTop: "1px solid var(--spark-border)",
-                paddingTop: 16,
-              }}
-            >
-              {supporting.map((t, i) => (
-                <div
-                  key={t.label}
-                  className="min-w-[140px] flex-1"
-                  style={{
-                    borderLeft:
-                      i === 0 ? "none" : "1px solid var(--spark-border)",
-                    paddingLeft: i === 0 ? 0 : 16,
-                    marginLeft: i === 0 ? 0 : 4,
-                  }}
+          <FusedKpiHeaderBand
+            items={fusedItems}
+            activeKey={resolvedActiveKey}
+            onSelect={(key) => setActiveTabKey(key)}
+            ariaLabel="Program KPI metric tabs"
+          />
+
+          <div className={chromeless ? "pt-5" : "p-5 lg:p-6"}>
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+              <div className="flex items-center gap-3 flex-wrap">
+                <p
+                  className="display text-[13px] font-medium m-0"
+                  style={{ color: "var(--spark-text)" }}
                 >
+                  Monthly trend
+                  {activeTile ? ` · ${activeTile.label}` : ""}
+                </p>
+                {activeTile?.metric ? (
                   <KpiExplainTrigger
                     tenantId={tenantId}
-                    metric={t.metric}
+                    metric={activeTile.metric}
                     year={selectedYear}
-                    label={t.label}
+                    label={activeTile.label}
                   >
-                    <QuietStat
-                      label={t.label}
-                      value={t.value}
-                      count={t.count}
-                      sub={t.sub}
-                      {...tileState(t)}
-                    />
+                    <span
+                      className="text-xs underline underline-offset-2 cursor-pointer"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      How this is calculated
+                    </span>
                   </KpiExplainTrigger>
-                </div>
-              ))}
+                ) : null}
+              </div>
+              {activeTabKey ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveTabKey(null)}
+                  className="text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Show all series
+                </button>
+              ) : null}
             </div>
-          )}
-
-          <div className="mt-6">
-            <p
-              className="display text-[13px] font-medium mb-3"
-              style={{ color: "var(--spark-text)" }}
-            >
-              Monthly trend
-            </p>
             {hasTrend ? (
-              <MonthlyTrendSection data={trend} series={series} note={kpis.trendNote} />
+              <MonthlyTrendSection
+                data={trend}
+                series={series}
+                note={kpis.trendNote}
+                activeSeriesKey={activeTabKey ? activeTile?.seriesKey ?? null : null}
+              />
             ) : (
               <div className="spark-chart-empty min-h-[180px]">
                 No monthly trend data yet.
               </div>
             )}
+
+            {audienceTiles.length > 0 ? (
+              <div
+                className="mt-5 pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4"
+                style={{
+                  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                {audienceTiles.map((t) => {
+                  const st = tileState(t);
+                  return (
+                    <KpiExplainTrigger
+                      key={t.key}
+                      tenantId={tenantId}
+                      metric={t.metric}
+                      year={selectedYear}
+                      label={t.label}
+                    >
+                      <div className="min-w-0">
+                        <p
+                          className="text-xs font-medium m-0"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {t.label}
+                        </p>
+                        <p
+                          className="display tab-num text-lg font-semibold m-0 mt-1"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {st.untracked ? NOT_TRACKED_TEXT : t.value}
+                        </p>
+                      </div>
+                    </KpiExplainTrigger>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         </>
       )}

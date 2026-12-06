@@ -61,6 +61,9 @@ import FieldEfficiencySectionQueryNode from "./__generated__/FieldEfficiencySect
 import type { FieldEfficiencySectionQuery as FieldEfficiencySectionQueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import type { Chart as ChartJS } from "chart.js";
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
+import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
 import { foldToOther } from "@/lib/sparkChart";
@@ -74,7 +77,8 @@ import {
   KpiDeltaBadge,
   StudioKpiSkeleton,
 } from "@/motion/StudioKpiCard";
-import { ofAsked } from "@/lib/consumerBreakdown";
+import { splitDeltaLabel } from "@/motion/sparklineMath";
+import { ofAsked, perEvent } from "@/lib/consumerBreakdown";
 import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
 import type { TenantConversionKpisQuery as TenantConversionKpisQueryType } from "@api/queries/__generated__/TenantConversionKpisQuery.graphql";
 import {
@@ -746,6 +750,230 @@ const PeriodConversionSupport: React.FC<{
   );
 };
 
+type VelocityKpiTab = "sampled" | "sold" | "conversion" | "activations" | "avg";
+
+const toBandDelta = (badge: DeltaBadge | null) => {
+  if (!badge) return null;
+  const { figure, context } = splitDeltaLabel(badge.text);
+  return {
+    direction: badge.direction,
+    label: figure,
+    sublabel: context ?? undefined,
+  };
+};
+
+const VelocityPriorKpiLoader: React.FC<{
+  tenantId: string;
+  priorStartDate: string;
+  priorEndDate: string;
+  onData: (d: { total: number; recaps: number }) => void;
+}> = ({ tenantId, priorStartDate, priorEndDate, onData }) => {
+  const prior = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
+  useEffect(() => {
+    if (prior) onData({ total: prior.total, recaps: prior.recaps });
+  }, [prior, onData]);
+  return null;
+};
+
+const VelocityFusedHeader: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  comparePrior: boolean;
+  activeTab: VelocityKpiTab;
+  onSelectTab: (tab: VelocityKpiTab) => void;
+  rangeLabel: string;
+}> = ({
+  tenantId,
+  startDate,
+  endDate,
+  comparePrior,
+  activeTab,
+  onSelectTab,
+  rangeLabel,
+}) => {
+  const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
+  const convData = useLazyLoadQuery<TenantConversionKpisQueryType>(
+    TenantConversionKpisQuery,
+    { tenantId, startDate, endDate },
+    { fetchPolicy: "store-or-network" },
+  );
+  const priorWin = useMemo(
+    () => (comparePrior ? computePriorDateWindow(startDate, endDate) : null),
+    [comparePrior, startDate, endDate],
+  );
+  const [priorMetrics, setPriorMetrics] = useState<{
+    total: number;
+    recaps: number;
+  } | null>(null);
+  const onPriorData = useCallback((next: { total: number; recaps: number }) => {
+    setPriorMetrics((prev) =>
+      prev && prev.total === next.total && prev.recaps === next.recaps
+        ? prev
+        : next,
+    );
+  }, []);
+
+  const conv = convData.tenantConversionKpis;
+  const sampled = breakdown?.total ?? 0;
+  const recaps = breakdown?.recaps ?? 0;
+  const avg = perEvent(sampled, recaps);
+  const sold = conv?.sold ?? 0;
+  const convPct = conv?.pct != null && sold > 0 && (conv?.engagements ?? 0) > 0 ? conv.pct : null;
+  const priorLabel = priorWin?.shortLabel ?? "prior window";
+  const priorAvg = priorMetrics ? perEvent(priorMetrics.total, priorMetrics.recaps) : null;
+
+  const weeklySampled = useMemo(
+    () => (breakdown?.byWeek ?? []).map((w) => w.consumers),
+    [breakdown?.byWeek],
+  );
+  const weeklyRecaps = useMemo(
+    () => (breakdown?.byWeek ?? []).map((w) => w.recaps),
+    [breakdown?.byWeek],
+  );
+  const weeklyAvg = useMemo(
+    () =>
+      (breakdown?.byWeek ?? []).map((w) =>
+        w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
+      ),
+    [breakdown?.byWeek],
+  );
+
+  const items = useMemo<FusedKpiTabItem[]>(
+    () => [
+      {
+        key: "sampled",
+        label: "Consumers sampled",
+        figure: sampled.toLocaleString("en-US"),
+        delta: priorWin
+          ? toBandDelta(formatPercentDelta(sampled, priorMetrics?.total, priorLabel))
+          : null,
+        note: `${recaps.toLocaleString("en-US")} approved ${recaps === 1 ? "recap" : "recaps"}`,
+        sparklinePoints: weeklySampled,
+      },
+      {
+        key: "sold",
+        label: "Units sold",
+        figure: sold > 0 ? sold.toLocaleString("en-US") : "—",
+        delta: comparePrior
+          ? toBandDelta(
+              formatPercentDelta(
+                sold,
+                conv?.previousSold,
+                conv?.previousLabel?.trim() || priorLabel,
+              ),
+            )
+          : null,
+        note: "retail & on-premise",
+      },
+      {
+        key: "conversion",
+        label: "Conversion %",
+        figure: convPct != null ? `${convPct.toFixed(1)}%` : "—",
+        delta: comparePrior
+          ? toBandDelta(
+              formatPointDelta(
+                convPct,
+                conv?.previousPct,
+                conv?.previousLabel?.trim() || priorLabel,
+              ),
+            )
+          : null,
+        note:
+          sold > 0 && (conv?.engagements ?? 0) > 0
+            ? `${sold.toLocaleString("en-US")} ÷ ${(conv?.engagements ?? 0).toLocaleString("en-US")}`
+            : "retail & on-premise",
+      },
+      {
+        key: "activations",
+        label: "Events run",
+        figure: recaps.toLocaleString("en-US"),
+        delta: priorWin
+          ? toBandDelta(formatPercentDelta(recaps, priorMetrics?.recaps, priorLabel))
+          : null,
+        note: "approved activations",
+        sparklinePoints: weeklyRecaps,
+      },
+      {
+        key: "avg",
+        label: "Avg / event",
+        figure: avg != null ? avg.toLocaleString("en-US") : "—",
+        delta: priorWin
+          ? toBandDelta(formatPercentDelta(avg, priorAvg, priorLabel))
+          : null,
+        note: "sampled per activation",
+        sparklinePoints: weeklyAvg,
+      },
+    ],
+    [
+      sampled,
+      priorWin,
+      priorMetrics?.total,
+      priorMetrics?.recaps,
+      priorLabel,
+      recaps,
+      weeklySampled,
+      sold,
+      comparePrior,
+      conv?.previousSold,
+      conv?.previousLabel,
+      conv?.previousPct,
+      conv?.engagements,
+      convPct,
+      weeklyRecaps,
+      avg,
+      priorAvg,
+      weeklyAvg,
+    ],
+  );
+
+  const engagedCount = Math.max(
+    sampled + (conv?.dryEngagements ?? 0),
+    conv?.engagements ?? 0,
+    sampled,
+  );
+
+  return (
+    <>
+      {priorWin ? (
+        <ErrorBoundary key={`${tenantId}|${priorWin.startDate}|${priorWin.endDate}`} fallback={null}>
+          <Suspense fallback={null}>
+            <VelocityPriorKpiLoader
+              tenantId={tenantId}
+              priorStartDate={priorWin.startDate}
+              priorEndDate={priorWin.endDate}
+              onData={onPriorData}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
+      <FusedKpiHeaderBand
+        items={items}
+        activeKey={activeTab}
+        onSelect={(key) => onSelectTab(key as VelocityKpiTab)}
+        ariaLabel="Sampling velocity metric switcher"
+      />
+      {(activeTab === "sold" || activeTab === "conversion") && sold > 0 ? (
+        <div
+          className="px-5 sm:px-6 pt-5"
+          style={{
+            borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+            paddingBottom: 20,
+          }}
+        >
+          <FunnelConversionStrip
+            engaged={engagedCount}
+            sampled={sampled}
+            sold={sold}
+            explicitConvPct={convPct}
+            rangeLabel={rangeLabel}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+};
+
 const REPORT_SECTIONS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "report-kpis", label: "Headline KPIs" },
   { id: "program-brief", label: "Brief" },
@@ -786,6 +1014,7 @@ export default function SparkReports() {
     (raw) => (typeof raw === "boolean" ? raw : null),
   );
   const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
+  const [velocityKpiTab, setVelocityKpiTab] = useState<VelocityKpiTab>("sampled");
   const [isPending, startTransition] = useTransition();
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
@@ -1678,71 +1907,78 @@ export default function SparkReports() {
             <RequestChartsRow />
           </Suspense>
 
-          {/* Velocity, Stores, States & SKUs with unified Metric Switcher */}
+          {/* Velocity, Stores, States & SKUs with fused clickable KPI metric tabs */}
           {tenantId ? (
             <section
               id="report-velocity"
-              className="spark-card p-5 sm:p-6 space-y-6 spark-print-keep"
+              className="spark-card overflow-hidden spark-print-keep"
             >
-              <div className="flex items-center justify-between gap-3 flex-wrap pb-3" style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+              <div
+                className="flex items-center justify-between gap-3 flex-wrap px-5 sm:px-6 pt-5 pb-3.5"
+                style={{
+                  borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
                 <div>
-                  <h3 className="display font-semibold text-base" style={{ letterSpacing: "-0.02em" }}>
+                  <h3 className="display font-semibold text-base m-0" style={{ letterSpacing: "-0.02em" }}>
                     Sampling velocity &amp; account breakdown
                   </h3>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
-                    Click any store or state bar to inspect its account profile or market map.
+                  <p className="text-xs mt-0.5 m-0" style={{ color: "var(--spark-text-meta)" }}>
+                    Click a KPI tab above the chart to switch series, or click any store or state row to drill in.
                   </p>
-                </div>
-                <div
-                  className="pill-group print:hidden"
-                  role="group"
-                  aria-label="Chart metric"
-                >
-                  {(
-                    [
-                      ["sampled", "Total sampled"],
-                      ["avg", "Avg / activation"],
-                      ["activations", "Activations"],
-                    ] as [ReportChartMetric, string][]
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => startTransition(() => setChartMetric(key))}
-                      aria-pressed={chartMetric === key}
-                      className={`pill-btn whitespace-nowrap ${chartMetric === key ? "on" : ""}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
                 </div>
               </div>
 
-              <Suspense fallback={<div className="min-h-[240px]" aria-hidden="true" />}>
-                <ConsumersPerWeek
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  metric={chartMetric}
-                  comparePrior={comparePrior}
-                />
-              </Suspense>
-              <Suspense fallback={<div className="min-h-[260px]" aria-hidden="true" />}>
-                <ConsumerSplits
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  metric={chartMetric}
-                />
-              </Suspense>
-              <Suspense fallback={null}>
-                <ConsumersAddUpNote
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  metric={chartMetric}
-                />
-              </Suspense>
+              <ErrorBoundary key={`vel-head|${tenantId}|${startYmd}|${endYmd}`} fallback={null}>
+                <Suspense fallback={null}>
+                  <VelocityFusedHeader
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    comparePrior={comparePrior}
+                    activeTab={velocityKpiTab}
+                    onSelectTab={(tab) => {
+                      startTransition(() => {
+                        setVelocityKpiTab(tab);
+                        if (tab === "sampled" || tab === "avg" || tab === "activations") {
+                          setChartMetric(tab);
+                        } else {
+                          setChartMetric("sampled");
+                        }
+                      });
+                    }}
+                    rangeLabel={range.label}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+
+              <div className="p-5 sm:p-6 space-y-6">
+                <Suspense fallback={<div className="min-h-[240px]" aria-hidden="true" />}>
+                  <ConsumersPerWeek
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    metric={chartMetric}
+                    comparePrior={comparePrior}
+                  />
+                </Suspense>
+                <Suspense fallback={<div className="min-h-[260px]" aria-hidden="true" />}>
+                  <ConsumerSplits
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    metric={chartMetric}
+                  />
+                </Suspense>
+                <Suspense fallback={null}>
+                  <ConsumersAddUpNote
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    metric={chartMetric}
+                  />
+                </Suspense>
+              </div>
             </section>
           ) : null}
 

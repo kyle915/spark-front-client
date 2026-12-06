@@ -143,26 +143,432 @@ export function barSeries({
   };
 }
 
+/** Converts a hex or rgb/rgba color string to rgba(r, g, b, alpha). */
+export function colorWithAlpha(color: string, alpha: number): string {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(alpha) ? alpha : 0));
+  const raw = color.trim();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(raw);
+  if (hex) {
+    const body = hex[1];
+    const full =
+      body.length === 3
+        ? `${body[0]}${body[0]}${body[1]}${body[1]}${body[2]}${body[2]}`
+        : body;
+    const r = Number.parseInt(full.slice(0, 2), 16);
+    const g = Number.parseInt(full.slice(2, 4), 16);
+    const b = Number.parseInt(full.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${clamped})`;
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(raw);
+  if (rgb) {
+    return `rgba(${Number(rgb[1])}, ${Number(rgb[2])}, ${Number(rgb[3])}, ${clamped})`;
+  }
+  return inkRgba(clamped);
+}
+
+export interface LineAreaGradientContext {
+  chart?: {
+    ctx?: Pick<CanvasRenderingContext2D, "createLinearGradient">;
+    chartArea?: { top: number; bottom: number };
+  };
+}
+
+/**
+ * Scriptable vertical linear gradient for line/area charts:
+ * fades from `topOpacity` (default 12%) at the top of the plot area to 0% at the baseline.
+ */
+export function verticalAreaGradient(
+  strokeColor?: string,
+  topOpacity = 0.12,
+): (ctx: LineAreaGradientContext) => string | CanvasGradient {
+  return (ctx: LineAreaGradientContext) => {
+    const stroke = strokeColor ?? chartInk();
+    const fallback = colorWithAlpha(stroke, topOpacity);
+    const chart = ctx?.chart;
+    const canvasCtx = chart?.ctx;
+    const area = chart?.chartArea;
+    if (
+      !canvasCtx ||
+      typeof canvasCtx.createLinearGradient !== "function" ||
+      !area ||
+      !Number.isFinite(area.top) ||
+      !Number.isFinite(area.bottom) ||
+      area.bottom <= area.top
+    ) {
+      return fallback;
+    }
+    const gradient = canvasCtx.createLinearGradient(0, area.top, 0, area.bottom);
+    gradient.addColorStop(0, colorWithAlpha(stroke, topOpacity));
+    gradient.addColorStop(1, colorWithAlpha(stroke, 0));
+    return gradient;
+  };
+}
+
+export interface HoverComparisonCardData {
+  title: string;
+  isProvisional: boolean;
+  currentFormatted: string;
+  priorColumnLabel: string;
+  priorFormatted: string;
+  varianceFormatted: string;
+  varianceDeltaAbs: string | null;
+  direction: "up" | "down" | "flat" | "none";
+}
+
+/**
+ * Builds structured Current | Prior | Variance column data for HTML hover cards.
+ * Never emits NaN or Infinity.
+ */
+export function buildHoverComparisonCardData(opts: {
+  label: string;
+  current: number;
+  prior?: number | null;
+  priorLabel?: string;
+  format?: (value: number) => string;
+  isProvisional?: boolean;
+  nonAdditive?: boolean;
+}): HoverComparisonCardData {
+  const {
+    label,
+    current,
+    prior = null,
+    priorLabel = "Prior",
+    format = compactNumber,
+    isProvisional = false,
+  } = opts;
+  const safeCurrent = Number.isFinite(current) ? current : 0;
+  const currentFormatted = format(safeCurrent) || "0";
+
+  if (prior == null || !Number.isFinite(prior)) {
+    return {
+      title: label,
+      isProvisional,
+      currentFormatted,
+      priorColumnLabel: priorLabel,
+      priorFormatted: "—",
+      varianceFormatted: "—",
+      varianceDeltaAbs: null,
+      direction: "none",
+    };
+  }
+
+  const priorFormatted = format(prior) || "0";
+  const diff = safeCurrent - prior;
+  const absSign = diff > 0 ? "+" : diff < 0 ? "-" : "";
+  const formattedAbsDiff = format(Math.abs(diff)) || "0";
+  const varianceDeltaAbs = diff === 0 ? "0" : `${absSign}${formattedAbsDiff}`;
+
+  if (prior <= 0) {
+    if (safeCurrent > 0) {
+      return {
+        title: label,
+        isProvisional,
+        currentFormatted,
+        priorColumnLabel: priorLabel,
+        priorFormatted,
+        varianceFormatted: "New",
+        varianceDeltaAbs,
+        direction: "flat",
+      };
+    }
+    return {
+      title: label,
+      isProvisional,
+      currentFormatted,
+      priorColumnLabel: priorLabel,
+      priorFormatted,
+      varianceFormatted: "0%",
+      varianceDeltaAbs: "0",
+      direction: "flat",
+    };
+  }
+
+  const pct = (diff / prior) * 100;
+  const rounded = Math.round(pct * 10) / 10;
+  if (Math.abs(rounded) < 0.5) {
+    return {
+      title: label,
+      isProvisional,
+      currentFormatted,
+      priorColumnLabel: priorLabel,
+      priorFormatted,
+      varianceFormatted: "0%",
+      varianceDeltaAbs,
+      direction: "flat",
+    };
+  }
+  const pctText =
+    Math.abs(rounded) >= 10 ? String(Math.round(rounded)) : rounded.toFixed(1);
+  return {
+    title: label,
+    isProvisional,
+    currentFormatted,
+    priorColumnLabel: priorLabel,
+    priorFormatted,
+    varianceFormatted: `${rounded > 0 ? "+" : ""}${pctText}%`,
+    varianceDeltaAbs,
+    direction: rounded > 0 ? "up" : "down",
+  };
+}
+
+function getOrCreateTooltipEl(chart: Chart): HTMLDivElement | null {
+  const parent = chart.canvas?.parentNode as HTMLElement | null;
+  if (!parent || typeof document === "undefined") return null;
+  let el = parent.querySelector<HTMLDivElement>(":scope > [data-spark-html-tooltip='true']");
+  if (!el) {
+    el = document.createElement("div");
+    el.dataset.sparkHtmlTooltip = "true";
+    el.setAttribute("role", "status");
+    el.style.position = "absolute";
+    el.style.pointerEvents = "none";
+    el.style.zIndex = "30";
+    el.style.opacity = "0";
+    el.style.transition = "opacity 110ms ease, transform 110ms ease";
+    el.style.borderRadius = "10px";
+    el.style.padding = "8px 11px";
+    el.style.minWidth = "144px";
+    el.style.maxWidth = "280px";
+    el.style.background = "var(--spark-surface, #ffffff)";
+    el.style.border = "1px solid var(--spark-border, rgba(20,22,15,0.14))";
+    el.style.boxShadow = "var(--spark-elev-2, 0 8px 24px rgba(0,0,0,0.14))";
+    el.style.color = "var(--spark-text, #14160f)";
+    el.style.fontSize = "12px";
+    el.style.lineHeight = "1.35";
+    el.style.fontVariantNumeric = "tabular-nums";
+    parent.appendChild(el);
+  }
+  return el;
+}
+
+export interface SparkExternalTooltipContext {
+  chart: Chart;
+  tooltip: {
+    opacity: number;
+    caretX: number;
+    caretY: number;
+    title?: string[];
+    body?: Array<{ lines?: string[] }>;
+    labelColors?: Array<{ borderColor?: unknown; backgroundColor?: unknown }>;
+    dataPoints?: Array<{
+      parsed?: { x?: number; y?: number };
+      dataset?: { label?: string };
+    }>;
+  };
+}
+
+/**
+ * External HTML hover card for Chart.js charts (replaces Chart.js's built-in
+ * #14160f canvas tooltip). Renders aligned Current | Prior | Variance columns
+ * when 2 comparable numeric series are hovered, or clean labeled rows otherwise.
+ */
+export function sparkExternalHtmlTooltip(
+  context: SparkExternalTooltipContext,
+): void {
+  const { chart, tooltip } = context;
+  const el = getOrCreateTooltipEl(chart);
+  if (!el) return;
+
+  if (!tooltip || tooltip.opacity === 0) {
+    el.style.opacity = "0";
+    return;
+  }
+
+  const titleLines = tooltip.title ?? [];
+  const dataPoints = tooltip.dataPoints ?? [];
+  const bodyLines = (tooltip.body ?? []).flatMap((b) => b.lines ?? []);
+  el.textContent = "";
+
+  const header = document.createElement("div");
+  header.style.display = "flex";
+  header.style.alignItems = "center";
+  header.style.justifyContent = "space-between";
+  header.style.gap = "8px";
+  header.style.marginBottom = "6px";
+  header.style.paddingBottom = "5px";
+  header.style.borderBottom = "1px solid var(--spark-hairline, var(--spark-border))";
+
+  const titleSpan = document.createElement("span");
+  titleSpan.textContent = titleLines.join(" · ") || "";
+  titleSpan.style.fontWeight = "600";
+  titleSpan.style.fontSize = "11.5px";
+  titleSpan.style.color = "var(--spark-text)";
+  header.appendChild(titleSpan);
+
+  const isProvisional = titleLines.some((line) => line.trim() === "This week");
+  if (isProvisional) {
+    const pill = document.createElement("span");
+    pill.textContent = "In progress";
+    pill.style.fontSize = "10px";
+    pill.style.fontWeight = "600";
+    pill.style.padding = "1px 6px";
+    pill.style.borderRadius = "999px";
+    pill.style.background = "var(--spark-surface-2)";
+    pill.style.color = "var(--spark-text-secondary)";
+    pill.style.border = "1px solid var(--spark-border)";
+    header.appendChild(pill);
+  }
+  el.appendChild(header);
+
+  const horizontal = chart.options.indexAxis === "y";
+  const hasCurrentAndPrior =
+    !horizontal &&
+    dataPoints.length === 2 &&
+    typeof dataPoints[0]?.parsed?.y === "number" &&
+    typeof dataPoints[1]?.parsed?.y === "number" &&
+    /prior|prev|last/i.test(dataPoints[1]?.dataset?.label ?? "");
+
+  if (hasCurrentAndPrior) {
+    const curVal = dataPoints[0]?.parsed?.y as number;
+    const prevVal = dataPoints[1]?.parsed?.y as number;
+    const card = buildHoverComparisonCardData({
+      label: titleLines.join(" · "),
+      current: curVal,
+      prior: prevVal,
+      priorLabel: "Prior",
+      isProvisional,
+    });
+    const grid = document.createElement("div");
+    grid.style.display = "grid";
+    grid.style.gridTemplateColumns = "repeat(3, minmax(0, auto))";
+    grid.style.gap = "4px 12px";
+
+    const cols: Array<[string, string, string]> = [
+      ["Current", card.currentFormatted, "var(--spark-text)"],
+      [card.priorColumnLabel, card.priorFormatted, "var(--spark-text-secondary)"],
+      [
+        "Variance",
+        card.varianceFormatted,
+        card.direction === "up"
+          ? "var(--spark-ok-ink)"
+          : card.direction === "down"
+            ? "var(--spark-orange)"
+            : "var(--spark-text-secondary)",
+      ],
+    ];
+    for (const [colTitle, val, valColor] of cols) {
+      const col = document.createElement("div");
+      const k = document.createElement("div");
+      k.textContent = colTitle;
+      k.style.fontSize = "10px";
+      k.style.color = "var(--spark-text-meta)";
+      const v = document.createElement("div");
+      v.textContent = val;
+      v.style.fontWeight = "700";
+      v.style.fontSize = "12.5px";
+      v.style.color = valColor;
+      col.appendChild(k);
+      col.appendChild(v);
+      grid.appendChild(col);
+    }
+    el.appendChild(grid);
+  } else {
+    const list = document.createElement("div");
+    list.style.display = "flex";
+    list.style.flexDirection = "column";
+    list.style.gap = "4px";
+    bodyLines.forEach((line, idx) => {
+      const row = document.createElement("div");
+      row.style.display = "flex";
+      row.style.alignItems = "center";
+      row.style.justifyContent = "space-between";
+      row.style.gap = "10px";
+      const colors = tooltip.labelColors?.[idx];
+      const dotColor =
+        typeof colors?.borderColor === "string"
+          ? colors.borderColor
+          : typeof colors?.backgroundColor === "string"
+            ? colors.backgroundColor
+            : null;
+      const left = document.createElement("div");
+      left.style.display = "flex";
+      left.style.alignItems = "center";
+      left.style.gap = "6px";
+      if (dotColor && bodyLines.length > 1) {
+        const dot = document.createElement("span");
+        dot.style.display = "inline-block";
+        dot.style.width = "7px";
+        dot.style.height = "7px";
+        dot.style.borderRadius = "999px";
+        dot.style.background = dotColor;
+        dot.style.flexShrink = "0";
+        left.appendChild(dot);
+      }
+      const colonIdx = line.indexOf(":");
+      if (colonIdx > 0 && colonIdx < line.length - 1) {
+        const nameEl = document.createElement("span");
+        nameEl.textContent = line.slice(0, colonIdx).trim();
+        nameEl.style.color = "var(--spark-text-secondary)";
+        left.appendChild(nameEl);
+        const valEl = document.createElement("span");
+        valEl.textContent = line.slice(colonIdx + 1).trim();
+        valEl.style.fontWeight = "700";
+        valEl.style.color = "var(--spark-text)";
+        row.appendChild(left);
+        row.appendChild(valEl);
+      } else {
+        const valEl = document.createElement("span");
+        valEl.textContent = line;
+        valEl.style.fontWeight = "700";
+        valEl.style.color = "var(--spark-text)";
+        left.appendChild(valEl);
+        row.appendChild(left);
+      }
+      list.appendChild(row);
+    });
+    el.appendChild(list);
+  }
+
+  const { offsetLeft, offsetTop } = chart.canvas;
+  const chartW = chart.width || 300;
+  const leftPx = offsetLeft + tooltip.caretX;
+  const topPx = Math.max(4, offsetTop + tooltip.caretY - 12);
+  const alignRight = tooltip.caretX > chartW * 0.68;
+  const alignLeft = tooltip.caretX < chartW * 0.28;
+  el.style.left = `${leftPx}px`;
+  el.style.top = `${topPx}px`;
+  el.style.transform = alignRight
+    ? "translate(-100%, -100%)"
+    : alignLeft
+      ? "translate(0%, -100%)"
+      : "translate(-50%, -100%)";
+  el.style.opacity = "1";
+}
+
 type LineOpts = {
   label: string;
   data: Array<number | null>;
   color?: string;
-  /** A faint wash under a single series. Never for several. */
+  /** A vertical gradient wash (12% → 0%) under a single series. Never for several. */
   area?: boolean;
   /** The comparison line: last period, a target. Drawn quiet. */
   quiet?: boolean;
+  /** Index from which the line represents an in-progress provisional period (drawn dashed). */
+  provisionalFromIndex?: number | null;
 };
 
-/** A 2px line with a marker only on its last point. */
+/** A 2px line with a marker only on its last point (hollow ring when provisional). */
 export function lineSeries({
   label,
   data,
   color,
   area = false,
   quiet = false,
+  provisionalFromIndex = null,
 }: LineOpts): ChartDataset<"line", Array<number | null>> {
   const stroke = quiet ? chartQuiet() : (color ?? chartInk());
   const last = data.reduce<number>((idx, v, i) => (v == null ? idx : i), -1);
+  const hasProvisional =
+    !quiet &&
+    typeof provisionalFromIndex === "number" &&
+    provisionalFromIndex >= 0 &&
+    provisionalFromIndex < data.length;
+  const pointBackgroundColor = hasProvisional
+    ? data.map((_, i) => (i >= provisionalFromIndex ? chartSurface() : stroke))
+    : stroke;
+  const pointBorderColor = hasProvisional
+    ? data.map((_, i) => (i >= provisionalFromIndex ? stroke : chartSurface()))
+    : chartSurface();
+
   return {
     label,
     data,
@@ -174,14 +580,22 @@ export function lineSeries({
     cubicInterpolationMode: "monotone",
     tension: 0.25,
     fill: area && !quiet ? "origin" : false,
-    backgroundColor: area && !quiet ? inkRgba(light() ? 0.06 : 0.1) : stroke,
+    backgroundColor: area && !quiet ? verticalAreaGradient(stroke, 0.12) : stroke,
     pointRadius: data.map((_, i) => (i === last && !quiet ? 4 : 0)),
     pointHoverRadius: 5,
-    pointBackgroundColor: stroke,
-    // A ring in the card colour keeps the end dot clear of the line.
-    pointBorderColor: chartSurface(),
+    pointBackgroundColor,
+    // A ring in the card colour keeps completed end dots clear; provisional dots are hollow.
+    pointBorderColor,
     pointBorderWidth: 2,
     spanGaps: true,
+    ...(hasProvisional
+      ? {
+          segment: {
+            borderDash: (ctx: { p1DataIndex: number }) =>
+              ctx.p1DataIndex >= provisionalFromIndex ? [5, 4] : undefined,
+          },
+        }
+      : {}),
   };
 }
 
@@ -195,6 +609,8 @@ type OptionOpts = {
   beginAtZero?: boolean;
   /** Stack series on the value axis. */
   stacked?: boolean;
+  /** Use the rich external HTML hover card instead of Chart.js canvas tooltip (default true). */
+  externalTooltip?: boolean;
 };
 
 /** Axes, grid, tooltip and legend for a bar or line chart. */
@@ -204,7 +620,9 @@ export function chartOptions<T extends "bar" | "line">({
   legend = false,
   beginAtZero = true,
   stacked = false,
+  externalTooltip = true,
 }: OptionOpts = {}): ChartOptions<T> {
+  const useExternalHtml = externalTooltip && typeof document !== "undefined";
   const tick = { color: chartTextMuted(), font: { size: 12 }, padding: 8 };
   const valueAxis = {
     beginAtZero,
@@ -252,6 +670,8 @@ export function chartOptions<T extends "bar" | "line">({
         },
       },
       tooltip: {
+        enabled: !useExternalHtml,
+        ...(useExternalHtml ? { external: sparkExternalHtmlTooltip } : {}),
         backgroundColor: "#14160f",
         titleColor: "rgba(242,243,238,0.72)",
         bodyColor: "#f2f3ee",
@@ -329,7 +749,7 @@ function isNonAdditiveHeader(label?: string | null): boolean {
  */
 export const hoverCrosshairPlugin: Plugin<"line"> = {
   id: "sparkHoverCrosshair",
-  afterDatasetsDraw(chart: Chart) {
+  afterDatasetsDraw(chart) {
     if (typeof chart.tooltip?.opacity === "number" && chart.tooltip.opacity === 0) {
       return;
     }

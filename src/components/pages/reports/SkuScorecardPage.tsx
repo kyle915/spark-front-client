@@ -13,6 +13,7 @@ import {
   Check,
   Download,
   MessageSquareQuote,
+  Palette,
   Search,
   Store,
   X,
@@ -48,10 +49,19 @@ import {
   pickDefaultComparisonIds,
   sortSkuScorecardItems,
   toggleComparisonSku,
+  type DeckWinners,
+  type SkuScorecardItemLike,
   type SkuScorecardRangeKey,
   type SkuSortDir,
   type SkuSortKey,
 } from "./skuScorecardHelpers";
+import {
+  computeMicroBarPct,
+  computeNumericRange,
+  computeRateTintAlpha,
+  computeSkuTableFooter,
+  rateCellTintStyle,
+} from "./tableMagnitudeMath";
 
 const RANGE_OPTIONS: ReadonlyArray<{
   key: SkuScorecardRangeKey;
@@ -98,66 +108,926 @@ const ScorecardSkeleton: React.FC = () => (
   </div>
 );
 
-const MetricCell: React.FC<{
-  label: string;
-  value: number | null | undefined;
-  suffix?: string;
-  decimals?: number;
-  isLeader: boolean;
-}> = ({ label, value, suffix = "", decimals = 0, isLeader }) => {
-  const displayValue =
-    value !== null && value !== undefined && Number.isFinite(value)
-      ? decimals > 0
-        ? Number(value.toFixed(decimals))
-        : Math.round(value)
-      : null;
+const LeaderPill: React.FC = () => (
+  <span
+    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold shrink-0"
+    style={{
+      background: "var(--spark-ok-bg)",
+      color: "var(--spark-ok-ink)",
+      border: "1px solid var(--spark-ok-border)",
+    }}
+  >
+    <Award size={10.5} strokeWidth={2.2} aria-hidden="true" />
+    <span>Leader</span>
+  </span>
+);
+
+const VolumeMicroBar: React.FC<{ pct: number; accent?: boolean }> = ({
+  pct,
+  accent = false,
+}) =>
+  pct > 0 ? (
+    <div
+      className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[84px]"
+      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+      aria-hidden="true"
+    >
+      <div
+        className="h-full rounded-full"
+        style={{
+          width: `${pct}%`,
+          background: accent
+            ? "rgba(var(--spark-ok-rgb), 0.72)"
+            : "rgba(var(--spark-ink-rgb), 0.34)",
+        }}
+      />
+    </div>
+  ) : null;
+
+/**
+ * Shared-row SKU comparison matrix: aligns Units / Demo, Conversion %,
+ * First-Time Buyer %, Units Sold, Samples, Top Retailers, and Shopper Feedback
+ * across horizontal rows instead of nesting each stat inside separate boxes.
+ */
+export const SkuComparisonMatrix: React.FC<{
+  items: readonly SkuScorecardItemLike[];
+  winners: DeckWinners;
+  showRateColors?: boolean;
+}> = ({ items, winners, showRateColors = true }) => {
+  const convRange = useMemo(
+    () => computeNumericRange(items.map((i) => i.conversionPct)),
+    [items],
+  );
+  const firstTimeRange = useMemo(
+    () => computeNumericRange(items.map((i) => i.firstTimePct)),
+    [items],
+  );
+  const maxSold = useMemo(
+    () => items.reduce((m, i) => Math.max(m, i.unitsSold), 0),
+    [items],
+  );
+  const maxSamples = useMemo(
+    () => items.reduce((m, i) => Math.max(m, i.samplesCount), 0),
+    [items],
+  );
+
+  if (items.length === 0) return null;
 
   return (
     <div
-      className="rounded-xl p-2.5"
-      style={
-        isLeader
-          ? {
-              background: "var(--spark-ok-bg)",
-              border: "1px solid var(--spark-ok-border)",
-            }
-          : {
-              background: "var(--spark-surface-2)",
-              border: "1px solid var(--spark-border)",
-            }
-      }
+      data-sku-comparison-matrix="true"
+      className="spark-card overflow-x-auto"
     >
-      <div className="flex items-center justify-between gap-1">
-        <span
-          className="text-[11px] font-medium"
-          style={{ color: isLeader ? "var(--spark-ok-ink)" : "var(--spark-text-meta)" }}
-        >
-          {label}
-        </span>
-        {isLeader ? (
-          <span
-            className="inline-flex items-center gap-0.5 text-[10px] font-semibold"
-            style={{ color: "var(--spark-ok-ink)" }}
+      <table className="w-full text-sm border-collapse min-w-[540px]">
+        <thead>
+          <tr
+            style={{
+              borderBottom: "1px solid var(--spark-border)",
+              background: "var(--spark-surface-2)",
+            }}
           >
-            <Award size={11} strokeWidth={2.2} />
-            Leader
-          </span>
-        ) : null}
-      </div>
-      <div
-        className="text-lg font-bold tab-num mt-0.5"
-        style={{ color: isLeader ? "var(--spark-ok-ink)" : "var(--spark-text)" }}
-      >
-        {displayValue !== null ? (
-          <>
-            <CountReel value={displayValue} />
-            {suffix}
-          </>
-        ) : (
-          <span style={{ color: "var(--spark-text-meta)" }}>—</span>
-        )}
-      </div>
+            <th
+              scope="col"
+              className="text-left text-xs font-semibold px-4 py-3.5 w-40 align-bottom whitespace-nowrap"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Metric
+            </th>
+            {items.map((sku) => {
+              const initials = sku.productName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w.charAt(0).toUpperCase())
+                .join("");
+              return (
+                <th
+                  key={sku.productId}
+                  scope="col"
+                  className="text-left px-4 py-3.5 align-top min-w-[180px]"
+                  style={{
+                    borderLeft:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <div
+                      className="w-10 h-10 rounded-lg overflow-hidden shrink-0 flex items-center justify-center text-[11px] font-bold"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text-secondary)",
+                      }}
+                    >
+                      {sku.imageUrl ? (
+                        <SparkThumb
+                          sources={[
+                            directThumbUrl(sku.imageUrl, 400),
+                            sku.imageUrl,
+                          ]}
+                          alt={sku.productName}
+                          unavailableLabel={initials || "SKU"}
+                        />
+                      ) : (
+                        <span>{initials || "SKU"}</span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className="text-sm font-semibold truncate m-0"
+                        style={{ color: "var(--spark-text)" }}
+                        title={sku.productName}
+                      >
+                        {sku.productName}
+                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                        {sku.category ? (
+                          <span className="chip chip-sm chip-muted">
+                            {sku.category}
+                          </span>
+                        ) : null}
+                        <span
+                          className="text-[11px] font-normal tab-num"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {sku.demosCount} demos
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {/* Row 1: Units / Demo */}
+          <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+            <th
+              scope="row"
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Units / Demo
+            </th>
+            {items.map((sku) => {
+              const isLeader = winners.unitsPerDemoMaxId === sku.productId;
+              return (
+                <td
+                  key={sku.productId}
+                  className="px-4 py-3 tab-num"
+                  style={{
+                    borderLeft:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                    ...(isLeader ? { background: "var(--spark-ok-bg)" } : {}),
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-base font-bold"
+                      style={{
+                        color: isLeader
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text)",
+                      }}
+                    >
+                      {sku.unitsPerDemo != null ? (
+                        <CountReel value={Number(sku.unitsPerDemo.toFixed(1))} />
+                      ) : (
+                        "—"
+                      )}
+                    </span>
+                    {isLeader ? <LeaderPill /> : null}
+                  </div>
+                </td>
+              );
+            })}
+          </tr>
+
+          {/* Row 2: Conversion % */}
+          <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+            <th
+              scope="row"
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Conversion %
+            </th>
+            {items.map((sku) => {
+              const isLeader = winners.conversionMaxId === sku.productId;
+              const tint = rateCellTintStyle(
+                computeRateTintAlpha(sku.conversionPct, convRange),
+                showRateColors,
+              );
+              return (
+                <td
+                  key={sku.productId}
+                  className="px-4 py-3 tab-num"
+                  style={{
+                    borderLeft:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                    ...(tint ?? {}),
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-base font-bold"
+                      style={{
+                        color: isLeader
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text)",
+                      }}
+                    >
+                      {sku.conversionPct != null
+                        ? `${sku.conversionPct.toFixed(1)}%`
+                        : "—"}
+                    </span>
+                    {isLeader ? <LeaderPill /> : null}
+                  </div>
+                </td>
+              );
+            })}
+          </tr>
+
+          {/* Row 3: First-Time Buyer % */}
+          <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+            <th
+              scope="row"
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              First-Time Buyer %
+            </th>
+            {items.map((sku) => {
+              const isLeader = winners.firstTimeMaxId === sku.productId;
+              const tint = rateCellTintStyle(
+                computeRateTintAlpha(sku.firstTimePct, firstTimeRange),
+                showRateColors,
+              );
+              return (
+                <td
+                  key={sku.productId}
+                  className="px-4 py-3 tab-num"
+                  style={{
+                    borderLeft:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                    ...(tint ?? {}),
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-base font-bold"
+                      style={{
+                        color: isLeader
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text)",
+                      }}
+                    >
+                      {sku.firstTimePct != null
+                        ? `${sku.firstTimePct.toFixed(1)}%`
+                        : "—"}
+                    </span>
+                    {isLeader ? <LeaderPill /> : null}
+                  </div>
+                </td>
+              );
+            })}
+          </tr>
+
+          {/* Row 4: Units Sold */}
+          <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+            <th
+              scope="row"
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Units Sold
+            </th>
+            {items.map((sku) => {
+              const isLeader = winners.unitsSoldMaxId === sku.productId;
+              const pct = computeMicroBarPct(sku.unitsSold, maxSold);
+              return (
+                <td
+                  key={sku.productId}
+                  className="px-4 py-3 tab-num"
+                  style={{
+                    borderLeft:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-base font-bold"
+                      style={{
+                        color: isLeader
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text)",
+                      }}
+                    >
+                      <CountReel value={sku.unitsSold} />
+                    </span>
+                    {isLeader ? <LeaderPill /> : null}
+                  </div>
+                  {pct > 0 ? (
+                    <div
+                      className="mt-1.5 h-1.5 w-full rounded-full overflow-hidden"
+                      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${pct}%`,
+                          background: isLeader
+                            ? "rgba(var(--spark-ok-rgb), 0.72)"
+                            : "rgba(var(--spark-ink-rgb), 0.34)",
+                        }}
+                      />
+                    </div>
+                  ) : null}
+                </td>
+              );
+            })}
+          </tr>
+
+          {/* Row 5: Samples Handed Out */}
+          <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+            <th
+              scope="row"
+              className="text-left text-xs font-medium px-4 py-3 whitespace-nowrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Samples
+            </th>
+            {items.map((sku) => {
+              const pct = computeMicroBarPct(sku.samplesCount, maxSamples);
+              return (
+                <td
+                  key={sku.productId}
+                  className="px-4 py-3 tab-num"
+                  style={{
+                    borderLeft:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <span
+                    className="text-sm font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {sku.samplesCount.toLocaleString("en-US")}
+                  </span>
+                  {pct > 0 ? (
+                    <div
+                      className="mt-1.5 h-1 w-full rounded-full overflow-hidden"
+                      style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${pct}%`,
+                          background: "rgba(var(--spark-ink-rgb), 0.34)",
+                        }}
+                      />
+                    </div>
+                  ) : null}
+                </td>
+              );
+            })}
+          </tr>
+
+          {/* Row 6: Top Retailers */}
+          <tr style={{ borderBottom: "1px solid var(--spark-hairline, var(--spark-border))" }}>
+            <th
+              scope="row"
+              className="text-left text-xs font-medium px-4 py-3 align-top whitespace-nowrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Store size={13} strokeWidth={1.85} aria-hidden="true" />
+                <span>Top Retailers</span>
+              </span>
+            </th>
+            {items.map((sku) => (
+              <td
+                key={sku.productId}
+                className="px-4 py-3 align-top"
+                style={{
+                  borderLeft:
+                    "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                {sku.topRetailers.length === 0 ? (
+                  <span
+                    className="text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    No retailer breakdown yet.
+                  </span>
+                ) : (
+                  <ul className="space-y-1.5 list-none p-0 m-0 text-xs">
+                    {sku.topRetailers.slice(0, 5).map((r) => (
+                      <li
+                        key={r.retailerName}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span
+                          className="truncate font-medium"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          {r.retailerName}
+                        </span>
+                        <span
+                          className="tab-num shrink-0"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {r.unitsSold}u ·{" "}
+                          {r.unitsPerDemo != null
+                            ? `${r.unitsPerDemo.toFixed(1)}/d`
+                            : `${r.demosCount}d`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </td>
+            ))}
+          </tr>
+
+          {/* Row 7: Shopper Taste & Price Feedback */}
+          <tr>
+            <th
+              scope="row"
+              className="text-left text-xs font-medium px-4 py-3 align-top whitespace-nowrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <MessageSquareQuote
+                  size={13}
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+                <span>Shopper Feedback</span>
+              </span>
+            </th>
+            {items.map((sku) => (
+              <td
+                key={sku.productId}
+                className="px-4 py-3 align-top"
+                style={{
+                  borderLeft:
+                    "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                {sku.feedbackThemes.length === 0 &&
+                sku.sampleQuotes.length === 0 ? (
+                  <span
+                    className="text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    No shopper quotes captured yet.
+                  </span>
+                ) : (
+                  <div className="space-y-2">
+                    {sku.feedbackThemes.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {sku.feedbackThemes.slice(0, 4).map((t) => (
+                          <span
+                            key={`${t.category}-${t.label}`}
+                            className={sentimentChipClass(t.sentiment)}
+                          >
+                            {t.label} ({t.mentionCount})
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {sku.sampleQuotes.slice(0, 2).map((q, idx) => (
+                      <blockquote
+                        key={idx}
+                        className="text-xs rounded-lg p-2.5 m-0 space-y-1"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <p
+                          className="m-0 leading-relaxed"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          “{q.text}”
+                        </p>
+                        {q.retailerName || q.state || q.eventDate ? (
+                          <footer
+                            className="text-[11px]"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {[q.retailerName, q.state, q.eventDate]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </footer>
+                        ) : null}
+                      </blockquote>
+                    ))}
+                  </div>
+                )}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
     </div>
+  );
+};
+
+/**
+ * Pure presentation component for the All SKUs sortable table with single-hue
+ * rate cell tints (`Values & colors` toggle), inline volume micro-bars under
+ * Samples & Sold, and a sticky `Total / Avg` footer row.
+ */
+export const SkuScorecardTable: React.FC<{
+  items: readonly SkuScorecardItemLike[];
+  totalCount: number;
+  activeComparisonIds: readonly string[];
+  sortKey: SkuSortKey;
+  sortDir: SkuSortDir;
+  skuSearch: string;
+  showRateColors: boolean;
+  onSkuSearchChange: (q: string) => void;
+  onToggleRateColors: () => void;
+  onSort: (key: SkuSortKey) => void;
+  onToggleSku: (productId: string) => void;
+}> = ({
+  items,
+  totalCount,
+  activeComparisonIds,
+  sortKey,
+  sortDir,
+  skuSearch,
+  showRateColors,
+  onSkuSearchChange,
+  onToggleRateColors,
+  onSort,
+  onToggleSku,
+}) => {
+  const maxSamples = useMemo(
+    () => items.reduce((m, i) => Math.max(m, i.samplesCount), 0),
+    [items],
+  );
+  const maxSold = useMemo(
+    () => items.reduce((m, i) => Math.max(m, i.unitsSold), 0),
+    [items],
+  );
+  const convRange = useMemo(
+    () => computeNumericRange(items.map((i) => i.conversionPct)),
+    [items],
+  );
+  const firstTimeRange = useMemo(
+    () => computeNumericRange(items.map((i) => i.firstTimePct)),
+    [items],
+  );
+  const footer = useMemo(() => computeSkuTableFooter(items), [items]);
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-base font-semibold m-0">
+            {skuSearch.trim()
+              ? `All SKUs (${items.length} of ${totalCount})`
+              : `All SKUs (${totalCount})`}
+          </h2>
+          <div className="relative flex items-center">
+            <Search
+              size={13}
+              strokeWidth={1.85}
+              className="pointer-events-none absolute left-2.5"
+              style={{ color: "var(--spark-text-meta)" }}
+            />
+            <input
+              type="search"
+              value={skuSearch}
+              onChange={(e) => onSkuSearchChange(e.target.value)}
+              placeholder="Filter SKUs, pack size, retailer…"
+              aria-label="Filter SKUs"
+              className="rounded-lg pl-8 pr-7 py-1.5 text-xs w-56 sm:w-64 outline-none"
+              style={{
+                background: "var(--spark-field-bg, var(--spark-surface))",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            />
+            {skuSearch ? (
+              <button
+                type="button"
+                onClick={() => onSkuSearchChange("")}
+                aria-label="Clear SKU filter"
+                className="absolute right-2 inline-flex items-center justify-center cursor-pointer bg-transparent border-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                <X size={13} strokeWidth={2} />
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            aria-pressed={showRateColors}
+            onClick={onToggleRateColors}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition"
+            style={
+              showRateColors
+                ? {
+                    background: "var(--spark-ok-bg)",
+                    color: "var(--spark-ok-ink)",
+                    border: "1px solid var(--spark-ok-border)",
+                  }
+                : {
+                    background: "var(--spark-surface)",
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                  }
+            }
+            title="Toggle single-hue magnitude tinting on rate columns"
+          >
+            <Palette size={12.5} strokeWidth={1.9} aria-hidden="true" />
+            <span>{showRateColors ? "Values & colors" : "Values only"}</span>
+          </button>
+          <span
+            className="text-xs"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Click any row to toggle it in the comparison matrix above.
+          </span>
+        </div>
+      </div>
+
+      <div className="spark-card overflow-x-auto max-h-[68vh] overflow-y-auto">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr
+              className="sticky top-0 z-[2] text-left text-xs"
+              style={{
+                background: "var(--spark-surface-2)",
+                borderBottom: "1px solid var(--spark-border)",
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              {(
+                [
+                  { key: "productName", label: "SKU", align: "left" },
+                  { key: "demosCount", label: "Demos", align: "right" },
+                  {
+                    key: "samplesCount",
+                    label: "Samples",
+                    align: "right",
+                  },
+                  {
+                    key: "unitsSold",
+                    label: "Sold",
+                    align: "right",
+                  },
+                  {
+                    key: "unitsPerDemo",
+                    label: "Units/Demo",
+                    align: "right",
+                  },
+                  {
+                    key: "conversionPct",
+                    label: "Conv %",
+                    align: "right",
+                  },
+                  {
+                    key: "firstTimePct",
+                    label: "First-Time",
+                    align: "right",
+                  },
+                ] as const
+              ).map((col, idx) => {
+                const active = sortKey === col.key;
+                return (
+                  <th
+                    key={col.key}
+                    aria-sort={
+                      active
+                        ? sortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                    className={`${idx === 0 ? "pl-4 pr-3" : "px-2.5 lg:px-3"} py-2.5 font-semibold whitespace-nowrap ${
+                      col.align === "right" ? "text-right" : "text-left"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSort(col.key)}
+                      className={`inline-flex items-center gap-1 cursor-pointer hover:underline bg-transparent border-0 p-0 ${
+                        col.align === "right" ? "flex-row-reverse" : ""
+                      }`}
+                      style={{
+                        color: active
+                          ? "var(--spark-text)"
+                          : "var(--spark-text-secondary)",
+                      }}
+                    >
+                      <span>{col.label}</span>
+                      <ArrowDownUp size={11} strokeWidth={1.85} />
+                    </button>
+                  </th>
+                );
+              })}
+              <th className="px-2.5 lg:px-3 py-2.5 font-semibold whitespace-nowrap">
+                Top Retailer
+              </th>
+              <th className="pl-2.5 lg:pl-3 pr-4 py-2.5 font-semibold whitespace-nowrap">
+                Top Theme
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={9}
+                  className="px-4 py-8 text-center text-xs"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  No SKUs match “{skuSearch.trim()}”.{" "}
+                  <button
+                    type="button"
+                    onClick={() => onSkuSearchChange("")}
+                    className="underline font-semibold cursor-pointer bg-transparent border-0 p-0"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    Clear filter
+                  </button>
+                </td>
+              </tr>
+            ) : null}
+            {items.map((item) => {
+              const inDeck = activeComparisonIds.includes(item.productId);
+              const topRetailer = item.topRetailers[0];
+              const topTheme = item.feedbackThemes[0];
+              const samplesBarPct = computeMicroBarPct(
+                item.samplesCount,
+                maxSamples,
+              );
+              const soldBarPct = computeMicroBarPct(item.unitsSold, maxSold);
+              const convTint = rateCellTintStyle(
+                computeRateTintAlpha(item.conversionPct, convRange),
+                showRateColors,
+              );
+              const firstTimeTint = rateCellTintStyle(
+                computeRateTintAlpha(item.firstTimePct, firstTimeRange),
+                showRateColors,
+              );
+              return (
+                <tr
+                  key={item.productId}
+                  onClick={() => onToggleSku(item.productId)}
+                  className="cursor-pointer transition"
+                  style={{
+                    borderBottom: "1px solid var(--spark-border)",
+                    background: inDeck
+                      ? "var(--spark-surface-2)"
+                      : "transparent",
+                    contentVisibility: "auto",
+                    containIntrinsicSize: "auto 48px",
+                  }}
+                >
+                  <td className="pl-4 pr-2.5 py-2.5 font-semibold max-w-[16rem]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="truncate" title={item.productName}>
+                        {item.productName}
+                      </span>
+                      {inDeck ? (
+                        <span className="chip chip-sm chip-lime shrink-0">
+                          Comparing
+                        </span>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
+                    {item.demosCount.toLocaleString("en-US")}
+                  </td>
+                  <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
+                    <div>{item.samplesCount.toLocaleString("en-US")}</div>
+                    <VolumeMicroBar pct={samplesBarPct} />
+                  </td>
+                  <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-semibold whitespace-nowrap align-top">
+                    <div>{item.unitsSold.toLocaleString("en-US")}</div>
+                    <VolumeMicroBar pct={soldBarPct} accent />
+                  </td>
+                  <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
+                    {item.unitsPerDemo != null
+                      ? item.unitsPerDemo.toFixed(1)
+                      : "—"}
+                  </td>
+                  <td
+                    className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top"
+                    style={convTint}
+                  >
+                    {item.conversionPct != null
+                      ? `${item.conversionPct.toFixed(1)}%`
+                      : "—"}
+                  </td>
+                  <td
+                    className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top"
+                    style={firstTimeTint}
+                  >
+                    {item.firstTimePct != null
+                      ? `${item.firstTimePct.toFixed(1)}%`
+                      : "—"}
+                  </td>
+                  <td
+                    className="px-2.5 lg:px-3 py-2.5 max-w-[10.5rem] align-top"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    <span
+                      className="block truncate"
+                      title={topRetailer ? topRetailer.retailerName : undefined}
+                    >
+                      {topRetailer ? topRetailer.retailerName : "—"}
+                    </span>
+                  </td>
+                  <td className="pl-2.5 lg:pl-3 pr-4 py-2.5 whitespace-nowrap align-top">
+                    {topTheme ? (
+                      <span
+                        className={`${sentimentChipClass(topTheme.sentiment)} max-w-[12.5rem]`}
+                        title={topTheme.label}
+                      >
+                        <span className="truncate">{topTheme.label}</span>
+                      </span>
+                    ) : (
+                      <span style={{ color: "var(--spark-text-meta)" }}>—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          {items.length > 0 ? (
+            <tfoot>
+              <tr
+                className="sticky bottom-0 z-[2] tab-num font-semibold text-xs"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderTop: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <td className="pl-4 pr-2.5 py-2.5 text-left whitespace-nowrap">
+                  Total / Avg{" "}
+                  <span
+                    className="font-normal"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    ({footer.skuCount} SKUs)
+                  </span>
+                </td>
+                <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
+                  {footer.totalDemos.toLocaleString("en-US")}
+                </td>
+                <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
+                  {footer.totalSamples.toLocaleString("en-US")}
+                </td>
+                <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
+                  {footer.totalUnitsSold.toLocaleString("en-US")}
+                </td>
+                <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
+                  {footer.avgUnitsPerDemo != null
+                    ? `avg ${footer.avgUnitsPerDemo.toFixed(1)}`
+                    : "—"}
+                </td>
+                <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
+                  {footer.avgConversionPct != null
+                    ? `avg ${footer.avgConversionPct.toFixed(1)}%`
+                    : "—"}
+                </td>
+                <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
+                  {footer.avgFirstTimePct != null
+                    ? `avg ${footer.avgFirstTimePct.toFixed(1)}%`
+                    : "—"}
+                </td>
+                <td
+                  className="px-2.5 lg:px-3 py-2.5"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  —
+                </td>
+                <td
+                  className="pl-2.5 lg:pl-3 pr-4 py-2.5"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  —
+                </td>
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
+    </section>
   );
 };
 
@@ -210,6 +1080,7 @@ const SkuScorecardBody: React.FC<{
   const [sortKey, setSortKey] = useState<SkuSortKey>("unitsSold");
   const [sortDir, setSortDir] = useState<SkuSortDir>("desc");
   const [skuSearch, setSkuSearch] = useState("");
+  const [showRateColors, setShowRateColors] = useState(true);
 
   const activeComparisonIds = useMemo(() => {
     const validIds = new Set(items.map((i) => i.productId));
@@ -283,15 +1154,6 @@ const SkuScorecardBody: React.FC<{
     onExportReady(sortedItems.length > 0 ? handleExportCsv : null);
     return () => onExportReady(null);
   }, [sortedItems.length, handleExportCsv, onExportReady]);
-
-  const deckGridCols =
-    comparisonItems.length <= 1
-      ? "grid-cols-1"
-      : comparisonItems.length === 2
-        ? "grid-cols-1 md:grid-cols-2"
-        : comparisonItems.length === 3
-          ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
-          : "grid-cols-1 md:grid-cols-2 xl:grid-cols-4";
 
   return (
     <div
@@ -417,453 +1279,27 @@ const SkuScorecardBody: React.FC<{
               </div>
             </div>
 
-            <div className={`grid ${deckGridCols} gap-4 items-stretch`}>
-              {comparisonItems.map((sku) => {
-                const initials = sku.productName
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((w) => w.charAt(0).toUpperCase())
-                  .join("");
-                return (
-                  <article
-                    key={sku.productId}
-                    className="spark-card p-5 flex flex-col gap-4"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div
-                        className="w-12 h-12 rounded-xl overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold"
-                        style={{
-                          background: "var(--spark-surface-2)",
-                          border: "1px solid var(--spark-border)",
-                          color: "var(--spark-text-secondary)",
-                        }}
-                      >
-                        {sku.imageUrl ? (
-                          <SparkThumb
-                            sources={[
-                              directThumbUrl(sku.imageUrl, 400),
-                              sku.imageUrl,
-                            ]}
-                            alt={sku.productName}
-                            unavailableLabel={initials || "SKU"}
-                          />
-                        ) : (
-                          <span>{initials || "SKU"}</span>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3
-                          className="text-sm font-semibold truncate"
-                          title={sku.productName}
-                        >
-                          {sku.productName}
-                        </h3>
-                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                          {sku.category ? (
-                            <span className="chip chip-sm chip-muted">
-                              {sku.category}
-                            </span>
-                          ) : null}
-                          <span
-                            className="text-xs tab-num"
-                            style={{ color: "var(--spark-text-meta)" }}
-                          >
-                            {sku.demosCount} demos
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <MetricCell
-                        label="Units / Demo"
-                        value={sku.unitsPerDemo}
-                        decimals={1}
-                        isLeader={winners.unitsPerDemoMaxId === sku.productId}
-                      />
-                      <MetricCell
-                        label="Conversion"
-                        value={sku.conversionPct}
-                        decimals={1}
-                        suffix="%"
-                        isLeader={winners.conversionMaxId === sku.productId}
-                      />
-                      <MetricCell
-                        label="First-Time Buyer"
-                        value={sku.firstTimePct}
-                        decimals={1}
-                        suffix="%"
-                        isLeader={winners.firstTimeMaxId === sku.productId}
-                      />
-                      <MetricCell
-                        label="Units Sold"
-                        value={sku.unitsSold}
-                        decimals={0}
-                        isLeader={winners.unitsSoldMaxId === sku.productId}
-                      />
-                    </div>
-
-                    {/* Top Retailers */}
-                    <div
-                      className="pt-3 space-y-2"
-                      style={{ borderTop: "1px solid var(--spark-border)" }}
-                    >
-                      <div className="flex items-center gap-1.5 text-xs font-semibold">
-                        <Store
-                          size={13}
-                          strokeWidth={1.85}
-                          style={{ color: "var(--spark-text-secondary)" }}
-                        />
-                        <span>Top Retailers</span>
-                      </div>
-                      {sku.topRetailers.length === 0 ? (
-                        <p
-                          className="text-xs"
-                          style={{ color: "var(--spark-text-meta)" }}
-                        >
-                          No retailer breakdown yet.
-                        </p>
-                      ) : (
-                        <ul className="space-y-1.5 list-none p-0 m-0 text-xs">
-                          {sku.topRetailers.slice(0, 5).map((r) => (
-                            <li
-                              key={r.retailerName}
-                              className="flex items-center justify-between gap-2"
-                            >
-                              <span
-                                className="truncate font-medium"
-                                style={{ color: "var(--spark-text-secondary)" }}
-                              >
-                                {r.retailerName}
-                              </span>
-                              <span
-                                className="tab-num shrink-0"
-                                style={{ color: "var(--spark-text-meta)" }}
-                              >
-                                {r.unitsSold}u ·{" "}
-                                {r.unitsPerDemo != null
-                                  ? `${r.unitsPerDemo.toFixed(1)}/d`
-                                  : `${r.demosCount}d`}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    {/* Shopper Taste & Price Feedback */}
-                    <div
-                      className="pt-3 space-y-2 mt-auto"
-                      style={{ borderTop: "1px solid var(--spark-border)" }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                          <MessageSquareQuote
-                            size={13}
-                            strokeWidth={1.85}
-                            style={{ color: "var(--spark-text-secondary)" }}
-                          />
-                          <span>Shopper Taste & Price Feedback</span>
-                        </span>
-                      </div>
-                      {sku.feedbackThemes.length === 0 &&
-                      sku.sampleQuotes.length === 0 ? (
-                        <p
-                          className="text-xs"
-                          style={{ color: "var(--spark-text-meta)" }}
-                        >
-                          No shopper quotes captured yet.
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          {sku.feedbackThemes.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {sku.feedbackThemes.slice(0, 4).map((t) => (
-                                <span
-                                  key={`${t.category}-${t.label}`}
-                                  className={sentimentChipClass(t.sentiment)}
-                                >
-                                  {t.label} ({t.mentionCount})
-                                </span>
-                              ))}
-                            </div>
-                          ) : null}
-                          {sku.sampleQuotes.slice(0, 2).map((q, idx) => (
-                            <blockquote
-                              key={idx}
-                              className="text-xs rounded-lg p-2.5 m-0 space-y-1"
-                              style={{
-                                background: "var(--spark-surface-2)",
-                                border: "1px solid var(--spark-border)",
-                              }}
-                            >
-                              <p
-                                className="m-0 leading-relaxed"
-                                style={{ color: "var(--spark-text-secondary)" }}
-                              >
-                                “{q.text}”
-                              </p>
-                              {(q.retailerName || q.state || q.eventDate) ? (
-                                <footer
-                                  className="text-[11px]"
-                                  style={{ color: "var(--spark-text-meta)" }}
-                                >
-                                  {[q.retailerName, q.state, q.eventDate]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </footer>
-                              ) : null}
-                            </blockquote>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+            <SkuComparisonMatrix
+              items={comparisonItems}
+              winners={winners}
+              showRateColors={showRateColors}
+            />
           </section>
 
-          {/* Full Sortable Table */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-base font-semibold">
-                  {skuSearch.trim()
-                    ? `All SKUs (${filteredItems.length} of ${sortedItems.length})`
-                    : `All SKUs (${sortedItems.length})`}
-                </h2>
-                <div className="relative flex items-center">
-                  <Search
-                    size={13}
-                    strokeWidth={1.85}
-                    className="pointer-events-none absolute left-2.5"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  />
-                  <input
-                    type="search"
-                    value={skuSearch}
-                    onChange={(e) => setSkuSearch(e.target.value)}
-                    placeholder="Filter SKUs, pack size, retailer…"
-                    aria-label="Filter SKUs"
-                    className="rounded-lg pl-8 pr-7 py-1.5 text-xs w-56 sm:w-64 outline-none"
-                    style={{
-                      background: "var(--spark-field-bg, var(--spark-surface))",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
-                    }}
-                  />
-                  {skuSearch ? (
-                    <button
-                      type="button"
-                      onClick={() => setSkuSearch("")}
-                      aria-label="Clear SKU filter"
-                      className="absolute right-2 inline-flex items-center justify-center cursor-pointer"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      <X size={13} strokeWidth={2} />
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-              <span
-                className="text-xs"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Click any row to toggle it in the comparison deck above.
-              </span>
-            </div>
-
-            <div className="spark-card overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr
-                    className="text-left text-xs"
-                    style={{
-                      borderBottom: "1px solid var(--spark-border)",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    {(
-                      [
-                        { key: "productName", label: "SKU", align: "left" },
-                        { key: "demosCount", label: "Demos", align: "right" },
-                        {
-                          key: "samplesCount",
-                          label: "Samples",
-                          align: "right",
-                        },
-                        {
-                          key: "unitsSold",
-                          label: "Sold",
-                          align: "right",
-                        },
-                        {
-                          key: "unitsPerDemo",
-                          label: "Units/Demo",
-                          align: "right",
-                        },
-                        {
-                          key: "conversionPct",
-                          label: "Conv %",
-                          align: "right",
-                        },
-                        {
-                          key: "firstTimePct",
-                          label: "First-Time",
-                          align: "right",
-                        },
-                      ] as const
-                    ).map((col, idx) => {
-                      const active = sortKey === col.key;
-                      return (
-                        <th
-                          key={col.key}
-                          aria-sort={
-                            active
-                              ? sortDir === "asc"
-                                ? "ascending"
-                                : "descending"
-                              : "none"
-                          }
-                          className={`${idx === 0 ? "pl-4 pr-3" : "px-2.5 lg:px-3"} py-2.5 font-semibold whitespace-nowrap ${
-                            col.align === "right" ? "text-right" : "text-left"
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleSort(col.key)}
-                            className={`inline-flex items-center gap-1 cursor-pointer hover:underline ${
-                              col.align === "right" ? "flex-row-reverse" : ""
-                            }`}
-                            style={{
-                              color: active
-                                ? "var(--spark-text)"
-                                : "var(--spark-text-secondary)",
-                            }}
-                          >
-                            <span>{col.label}</span>
-                            <ArrowDownUp size={11} strokeWidth={1.85} />
-                          </button>
-                        </th>
-                      );
-                    })}
-                    <th className="px-2.5 lg:px-3 py-2.5 font-semibold whitespace-nowrap">
-                      Top Retailer
-                    </th>
-                    <th className="pl-2.5 lg:pl-3 pr-4 py-2.5 font-semibold whitespace-nowrap">
-                      Top Theme
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredItems.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={9}
-                        className="px-4 py-8 text-center text-xs"
-                        style={{ color: "var(--spark-text-meta)" }}
-                      >
-                        No SKUs match “{skuSearch.trim()}”.{" "}
-                        <button
-                          type="button"
-                          onClick={() => setSkuSearch("")}
-                          className="underline font-semibold cursor-pointer"
-                          style={{ color: "var(--spark-text)" }}
-                        >
-                          Clear filter
-                        </button>
-                      </td>
-                    </tr>
-                  ) : null}
-                  {filteredItems.map((item) => {
-                    const inDeck = activeComparisonIds.includes(
-                      item.productId,
-                    );
-                    const topRetailer = item.topRetailers[0];
-                    const topTheme = item.feedbackThemes[0];
-                    return (
-                      <tr
-                        key={item.productId}
-                        onClick={() => handleToggleSku(item.productId)}
-                        className="cursor-pointer transition"
-                        style={{
-                          borderBottom: "1px solid var(--spark-border)",
-                          background: inDeck
-                            ? "var(--spark-surface-2)"
-                            : "transparent",
-                          contentVisibility: "auto",
-                          containIntrinsicSize: "auto 44px",
-                        }}
-                      >
-                        <td className="pl-4 pr-2.5 py-2.5 font-semibold max-w-[16rem]">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="truncate" title={item.productName}>
-                              {item.productName}
-                            </span>
-                            {inDeck ? (
-                              <span className="chip chip-sm chip-lime shrink-0">
-                                Comparing
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
-                          {item.demosCount.toLocaleString("en-US")}
-                        </td>
-                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
-                          {item.samplesCount.toLocaleString("en-US")}
-                        </td>
-                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-semibold whitespace-nowrap">
-                          {item.unitsSold.toLocaleString("en-US")}
-                        </td>
-                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
-                          {item.unitsPerDemo != null
-                            ? item.unitsPerDemo.toFixed(1)
-                            : "—"}
-                        </td>
-                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
-                          {item.conversionPct != null
-                            ? `${item.conversionPct.toFixed(1)}%`
-                            : "—"}
-                        </td>
-                        <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap">
-                          {item.firstTimePct != null
-                            ? `${item.firstTimePct.toFixed(1)}%`
-                            : "—"}
-                        </td>
-                        <td
-                          className="px-2.5 lg:px-3 py-2.5 max-w-[10.5rem]"
-                          style={{ color: "var(--spark-text-secondary)" }}
-                        >
-                          <span
-                            className="block truncate"
-                            title={topRetailer ? topRetailer.retailerName : undefined}
-                          >
-                            {topRetailer ? topRetailer.retailerName : "—"}
-                          </span>
-                        </td>
-                        <td className="pl-2.5 lg:pl-3 pr-4 py-2.5 whitespace-nowrap">
-                          {topTheme ? (
-                            <span
-                              className={`${sentimentChipClass(topTheme.sentiment)} max-w-[12.5rem]`}
-                              title={topTheme.label}
-                            >
-                              <span className="truncate">{topTheme.label}</span>
-                            </span>
-                          ) : (
-                            <span style={{ color: "var(--spark-text-meta)" }}>
-                              —
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          {/* Full Sortable Table with Rate Cell Tints, Micro-Bars & Sticky Total / Avg Footer */}
+          <SkuScorecardTable
+            items={filteredItems}
+            totalCount={sortedItems.length}
+            activeComparisonIds={activeComparisonIds}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            skuSearch={skuSearch}
+            showRateColors={showRateColors}
+            onSkuSearchChange={setSkuSearch}
+            onToggleRateColors={() => setShowRateColors((v) => !v)}
+            onSort={handleSort}
+            onToggleSku={handleToggleSku}
+          />
         </>
       )}
     </div>

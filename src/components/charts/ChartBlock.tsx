@@ -58,6 +58,7 @@ export default function ChartBlock({
   defaultExpanded = false,
   initialSort = null,
   expandable = true,
+  autoHeight = false,
   children,
 }: {
   title: string;
@@ -76,6 +77,8 @@ export default function ChartBlock({
   defaultExpanded?: boolean;
   initialSort?: ChartTableSortState | null;
   expandable?: boolean;
+  /** Allow HTML visualizations (e.g. ranked bar lists) to size to their content height. */
+  autoHeight?: boolean;
   children: ReactNode;
 }) {
   const [mode, setMode] = useState<"chart" | "table">(defaultMode);
@@ -507,8 +510,12 @@ export default function ChartBlock({
           renderTable(true)
         ) : (
           <div
-            className="relative w-full"
-            style={{ height: Math.min(540, Math.max(height * 1.65, 360)) }}
+            className={`relative w-full ${autoHeight ? "overflow-y-auto max-h-[65vh]" : ""}`.trim()}
+            style={
+              autoHeight
+                ? undefined
+                : { height: Math.min(540, Math.max(height * 1.65, 360)) }
+            }
             onMouseLeave={onPlotMouseLeave}
           >
             {children}
@@ -545,8 +552,8 @@ export default function ChartBlock({
         />
       ) : (
         <div
-          className="relative w-full"
-          style={{ height }}
+          className={`relative w-full ${autoHeight ? "min-h-[64px]" : ""}`.trim()}
+          style={autoHeight ? undefined : { height }}
           onMouseLeave={onPlotMouseLeave}
         >
           {children}

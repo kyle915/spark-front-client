@@ -24,6 +24,20 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkInfoTip from "@/shared/SparkInfoTip";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { CountReel } from "@/motion/CountReel";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
+import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
+import { computeStackedMixSegments } from "@/components/insights/pacingAndFunnelMath";
+import { useConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
+import { perEvent, weeksWindowWithCurrent } from "@/lib/consumerBreakdown";
+import {
+  computePriorDateWindow,
+  formatPercentDelta,
+  formatPointDelta,
+  type ReportChartMetric,
+} from "@/components/pages/reports/programReportHelpers";
+import { splitDeltaLabel } from "@/motion/sparklineMath";
 import { cleanEventName, formatTimelineDay, timelineKind } from "@/utils/eventLabel";
 import {
   buildProgramPulseCopy,
@@ -43,9 +57,9 @@ import type { TenantGoalsQuery as TenantGoalsQueryType } from "@api/queries/__ge
 import environment from "@/api/relay/environment";
 
 const TenantKpiCharts = lazy(() => import("@/components/ai/TenantKpiCharts"));
-const ConsumersPerWeekTrend = lazy(() =>
+const ConsumersPerWeek = lazy(() =>
   import("@/components/charts/ConsumerCharts").then((m) => ({
-    default: m.ConsumersPerWeekTrend,
+    default: m.ConsumersPerWeek,
   })),
 );
 const ConsumersByStore = lazy(() =>
@@ -94,9 +108,10 @@ const MetroBreakdownCard = lazy(
 
 type RangeKey = "7d" | "30d" | "qtd" | "ytd";
 type ChartStageKey = "velocity" | "stores" | "states" | "skus";
+type InsightsKpiTabKey = "sampled" | "sold" | "conversion" | "activations" | "avg";
 
 const CHART_STAGE_TABS: readonly { key: ChartStageKey; label: string }[] = [
-  { key: "velocity", label: "Weekly Velocity" },
+  { key: "velocity", label: "Weekly Trend" },
   { key: "stores", label: "Top Stores" },
   { key: "states", label: "By State" },
   { key: "skus", label: "SKU Mix" },
@@ -141,105 +156,486 @@ export const ActivationBreakdownView: React.FC<{
   buckets: ReadonlyArray<{ key: string; label: string; count: number }>;
   rangeLabel: string;
 }> = ({ buckets, rangeLabel }) => {
-  const display = buckets.filter((b) => b.key !== "other" || b.count > 0);
-  const total = display.reduce((sum, b) => sum + b.count, 0);
-  const zeroCount = display.filter((b) => b.count === 0).length;
-  /** Demote when mostly empty — don't compete with real KPI lime. */
-  const demoted = total === 0 || zeroCount >= Math.max(1, display.length - 1);
+  const { segments, total, demoted } = computeStackedMixSegments(buckets);
 
   return (
     <div
+      data-activation-stacked-bar="true"
       className="spark-card p-6 lg:p-8"
       style={{
-        opacity: demoted ? 0.62 : 1,
+        opacity: demoted ? 0.68 : 1,
       }}
     >
-      <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
-        <h2
-          className="display text-lg lg:text-xl font-bold"
-          style={{
-            letterSpacing: "-0.02em",
-            color: demoted ? "rgba(var(--spark-ink-rgb),0.65)" : undefined,
-          }}
-        >
-          By activation type
-        </h2>
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div>
+          <h2
+            className="display text-lg lg:text-xl font-bold m-0"
+            style={{
+              letterSpacing: "-0.02em",
+              color: demoted ? "rgba(var(--spark-ink-rgb),0.65)" : undefined,
+            }}
+          >
+            By activation type
+          </h2>
+          <p
+            className="text-xs tab-num m-0 mt-0.5"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Confirmed &amp; completed · {rangeLabel}
+            {demoted ? " · mostly quiet" : ""}
+          </p>
+        </div>
         <p
-          className="text-xs tab-num"
-          style={{
-            color: "var(--spark-text-meta)",
-          }}
+          className="display tab-num text-xl font-semibold m-0"
+          style={{ color: "var(--spark-text)", letterSpacing: "-0.025em" }}
         >
-          Confirmed &amp; completed · {rangeLabel}
-          {demoted ? " · mostly quiet" : ""}
+          <CountReel value={total} />{" "}
+          <span
+            className="text-xs font-normal"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {total === 1 ? "activation" : "activations"}
+          </span>
         </p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        {display.map((s) => {
-          const active = s.count > 0;
-          const color = active
+
+      {/* Single segmented 100% stacked bar */}
+      <div
+        className="h-3.5 w-full rounded-full overflow-hidden flex gap-[2px]"
+        style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
+        aria-label={`Activation mix across ${total} activations`}
+      >
+        {segments.map((s) => {
+          const color = s.active
             ? (BUCKET_COLORS[s.key] ?? BUCKET_COLORS.other)
             : MUTED_BUCKET;
-          const sharePct = total > 0 ? Math.round((s.count / total) * 100) : 0;
+          if (!s.active || s.sharePct <= 0) return null;
           return (
             <div
               key={s.key}
-              style={{ opacity: active ? 1 : 0.5 }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="spark-dot"
-                    style={{
-                      background: color,
-                    }}
-                  />
-                  <p className="label-mini">{s.label}</p>
-                </div>
-                {total > 0 ? (
-                  <span
-                    className="text-xs font-medium tab-num shrink-0"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {sharePct}%
-                  </span>
-                ) : null}
-              </div>
-              <p
-                className="display tab-num font-semibold"
-                style={{
-                  fontSize: demoted ? "2rem" : "2.5rem",
-                  letterSpacing: "-0.035em",
-                  lineHeight: 1,
-                  color,
-                }}
-              >
-                <CountReel value={s.count} />
-              </p>
-              <div
-                className="mt-2.5 h-[3px] w-full rounded-full overflow-hidden"
-                style={{ background: "rgba(var(--spark-ink-rgb), 0.08)" }}
-                role="progressbar"
-                aria-valuenow={sharePct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={`${s.label} ${sharePct}%`}
-              >
-                <div
-                  className="h-full rounded-full transition-[width] duration-300"
-                  style={{
-                    width: `${sharePct}%`,
-                    background: color,
-                  }}
-                />
-              </div>
-            </div>
+              role="progressbar"
+              aria-valuenow={s.sharePct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${s.label} ${s.sharePct}%`}
+              title={`${s.label}: ${s.count.toLocaleString("en-US")} (${s.sharePct}%)`}
+              className="h-full transition-[width] duration-300 first:rounded-l-full last:rounded-r-full"
+              style={{
+                width: `${s.sharePct}%`,
+                background: color,
+              }}
+            />
           );
         })}
+      </div>
+
+      {/* Dot-keyed legend with aligned tabular counts and % share */}
+      <ul className="m-0 p-0 list-none mt-4 flex flex-wrap items-center gap-x-6 gap-y-2.5">
+        {segments.map((s) => {
+          const color = s.active
+            ? (BUCKET_COLORS[s.key] ?? BUCKET_COLORS.other)
+            : MUTED_BUCKET;
+          return (
+            <li
+              key={s.key}
+              className="inline-flex items-center gap-2 min-w-0"
+              style={{ opacity: s.active ? 1 : 0.55 }}
+            >
+              <span
+                className="spark-dot shrink-0"
+                style={{ background: color }}
+                aria-hidden="true"
+              />
+              <span
+                className="text-xs font-medium"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {s.label}
+              </span>
+              <span
+                className="display tab-num text-sm font-semibold"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <CountReel value={s.count} />
+              </span>
+              {total > 0 ? (
+                <span
+                  className="text-xs font-medium tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {s.sharePct}%
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+const toFusedDelta = (
+  badge: { text: string; direction: "up" | "down" | "flat" } | null,
+) => {
+  if (!badge) return null;
+  const { figure, context } = splitDeltaLabel(badge.text);
+  return {
+    direction: badge.direction,
+    label: figure,
+    sublabel: context ?? undefined,
+  };
+};
+
+/**
+ * Fused KPI metric tab band + switchable chart stage under the single page range.
+ */
+const InsightsFusedKpiStageInner: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  range: RangeKey;
+  rangeLabel: string;
+}> = ({ tenantId, startDate, endDate, range, rangeLabel }) => {
+  const [activeKpi, setActiveKpi] = useState<InsightsKpiTabKey>("sampled");
+  const [chartStageTab, setChartStageTab] = useState<ChartStageKey>("velocity");
+
+  const priorWin = useMemo(
+    () => computePriorDateWindow(startDate, endDate),
+    [startDate, endDate],
+  );
+  const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
+  const priorBreakdown = useConsumerBreakdown(
+    tenantId,
+    priorWin?.startDate ?? startDate,
+    priorWin?.endDate ?? endDate,
+  );
+  const convData = useLazyLoadQuery<TenantConversionKpisQueryType>(
+    TenantConversionKpisQuery,
+    { tenantId, startDate, endDate },
+    { fetchPolicy: "store-or-network" },
+  );
+  const conv = convData.tenantConversionKpis;
+
+  const totalSampled = breakdown?.total ?? 0;
+  const totalEvents = breakdown?.recaps ?? 0;
+  const avgPerEvent = perEvent(totalSampled, totalEvents);
+
+  const priorSampled = priorWin ? (priorBreakdown?.total ?? null) : null;
+  const priorEvents = priorWin ? (priorBreakdown?.recaps ?? null) : null;
+  const priorAvg =
+    priorWin && priorBreakdown
+      ? perEvent(priorBreakdown.total, priorBreakdown.recaps)
+      : null;
+  const priorLabel = priorWin?.shortLabel ?? "prior";
+
+  const sold = conv?.sold ?? 0;
+  const convEngagements = conv?.engagements ?? 0;
+  const convPct =
+    conv?.pct != null && sold > 0 && convEngagements > 0 ? conv.pct : null;
+  const engagedCount = Math.max(
+    totalSampled + (conv?.dryEngagements ?? 0),
+    convEngagements,
+    totalSampled,
+  );
+
+  const weeklySampledPoints = useMemo(
+    () => (breakdown?.byWeek ?? []).map((w) => w.consumers),
+    [breakdown?.byWeek],
+  );
+  const weeklyEventsPoints = useMemo(
+    () => (breakdown?.byWeek ?? []).map((w) => w.recaps),
+    [breakdown?.byWeek],
+  );
+  const weeklyAvgPoints = useMemo(
+    () =>
+      (breakdown?.byWeek ?? []).map((w) =>
+        w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0,
+      ),
+    [breakdown?.byWeek],
+  );
+
+  const kpiTabs = useMemo<FusedKpiTabItem[]>(
+    () => [
+      {
+        key: "sampled",
+        label: "Consumers sampled",
+        figure: <CountReel value={totalSampled} />,
+        delta: toFusedDelta(
+          formatPercentDelta(totalSampled, priorSampled, priorLabel),
+        ),
+        note: `${totalEvents.toLocaleString("en-US")} approved ${totalEvents === 1 ? "recap" : "recaps"}`,
+        sparklinePoints: weeklySampledPoints,
+        title: "Plot consumers sampled trend & top splits",
+      },
+      {
+        key: "sold",
+        label: "Units sold",
+        figure: sold > 0 ? <CountReel value={sold} /> : "—",
+        delta: toFusedDelta(
+          formatPercentDelta(
+            sold,
+            conv?.previousSold,
+            conv?.previousLabel?.trim() || priorLabel,
+          ),
+        ),
+        note: "retail & on-premise recaps",
+        title: "Inspect SKU mix & funnel for units sold",
+      },
+      {
+        key: "conversion",
+        label: "Conversion %",
+        figure: convPct != null ? `${convPct.toFixed(1)}%` : "—",
+        delta: toFusedDelta(
+          formatPointDelta(
+            convPct,
+            conv?.previousPct,
+            conv?.previousLabel?.trim() || priorLabel,
+          ),
+        ),
+        note:
+          sold > 0 && convEngagements > 0
+            ? `${sold.toLocaleString("en-US")} ÷ ${convEngagements.toLocaleString("en-US")}`
+            : "retail & on-premise",
+        title: "Inspect Engaged → Sampled → Sold conversion funnel",
+      },
+      {
+        key: "activations",
+        label: "Events run",
+        figure: <CountReel value={totalEvents} />,
+        delta: toFusedDelta(
+          formatPercentDelta(totalEvents, priorEvents, priorLabel),
+        ),
+        note: "approved activations",
+        sparklinePoints: weeklyEventsPoints,
+        title: "Plot approved activations per week & splits",
+      },
+      {
+        key: "avg",
+        label: "Avg / event",
+        figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
+        delta: toFusedDelta(
+          formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
+        ),
+        note: "sampled per activation",
+        sparklinePoints: weeklyAvgPoints,
+        title: "Plot average sampled per activation",
+      },
+    ],
+    [
+      totalSampled,
+      priorSampled,
+      priorLabel,
+      totalEvents,
+      weeklySampledPoints,
+      sold,
+      conv?.previousSold,
+      conv?.previousLabel,
+      conv?.previousPct,
+      convPct,
+      convEngagements,
+      priorEvents,
+      weeklyEventsPoints,
+      avgPerEvent,
+      priorAvg,
+      weeklyAvgPoints,
+    ],
+  );
+
+  // When 7d is selected, keep KPIs strictly 7d while giving the weekly line chart 6 weeks of context.
+  const trendWindow = useMemo(
+    () =>
+      range === "7d"
+        ? weeksWindowWithCurrent(6)
+        : { startDate, endDate },
+    [range, startDate, endDate],
+  );
+
+  const reportMetric: ReportChartMetric =
+    activeKpi === "activations"
+      ? "activations"
+      : activeKpi === "avg"
+        ? "avg"
+        : "sampled";
+
+  const showDimensionTabs =
+    activeKpi === "sampled" ||
+    activeKpi === "activations" ||
+    activeKpi === "avg";
+
+  return (
+    <div className="spark-card overflow-hidden">
+      <FusedKpiHeaderBand
+        items={kpiTabs}
+        activeKey={activeKpi}
+        onSelect={(key) => setActiveKpi(key as InsightsKpiTabKey)}
+        ariaLabel="Program KPI chart switcher"
+      />
+
+      <div className="p-5 lg:p-6 space-y-5">
+        {showDimensionTabs ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p
+                  className="text-xs font-medium m-0 tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Approved recaps ·{" "}
+                  {chartStageTab === "velocity" && range === "7d"
+                    ? "6-week trend context (KPIs scoped to 7d)"
+                    : `${startDate} → ${endDate}`}
+                </p>
+                <h2
+                  className="display text-base sm:text-lg font-semibold mt-0.5 m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {activeKpi === "activations"
+                    ? "Activation cadence & account mix"
+                    : activeKpi === "avg"
+                      ? "Average per activation & account efficiency"
+                      : "Sampling velocity & account mix"}
+                </h2>
+              </div>
+              <div
+                className="pill-group max-w-full overflow-x-auto"
+                role="tablist"
+                aria-label="Chart breakdown view"
+              >
+                {CHART_STAGE_TABS.map((tab) => {
+                  const active = chartStageTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setChartStageTab(tab.key)}
+                      className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <Suspense fallback={<PanelSkeleton label="Loading chart" />}>
+              {chartStageTab === "velocity" ? (
+                <ConsumersPerWeek
+                  tenantId={tenantId}
+                  startDate={trendWindow.startDate}
+                  endDate={trendWindow.endDate}
+                  metric={reportMetric}
+                  comparePrior={range !== "7d"}
+                />
+              ) : (
+                <div className="space-y-5">
+                  <ConsumersPerEvent
+                    tenantId={tenantId}
+                    startDate={startDate}
+                    endDate={endDate}
+                  />
+                  {chartStageTab === "stores" ? (
+                    <ConsumersByStore
+                      tenantId={tenantId}
+                      startDate={startDate}
+                      endDate={endDate}
+                      metric={reportMetric}
+                    />
+                  ) : chartStageTab === "states" ? (
+                    <ConsumersByState
+                      tenantId={tenantId}
+                      startDate={startDate}
+                      endDate={endDate}
+                      metric={reportMetric}
+                    />
+                  ) : (
+                    <SamplesByProduct
+                      tenantId={tenantId}
+                      startDate={startDate}
+                      endDate={endDate}
+                    />
+                  )}
+                </div>
+              )}
+            </Suspense>
+          </>
+        ) : activeKpi === "sold" ? (
+          <div className="space-y-5">
+            <FunnelConversionStrip
+              engaged={engagedCount}
+              sampled={totalSampled}
+              sold={sold}
+              explicitConvPct={convPct}
+              rangeLabel={rangeLabel}
+            />
+            <Suspense fallback={<PanelSkeleton label="Loading SKU mix" />}>
+              <SamplesByProduct
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+              />
+            </Suspense>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <FunnelConversionStrip
+              engaged={engagedCount}
+              sampled={totalSampled}
+              sold={sold}
+              explicitConvPct={convPct}
+              rangeLabel={rangeLabel}
+            />
+            <Suspense fallback={<PanelSkeleton label="Loading store mix" />}>
+              <ConsumersByStore
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                metric="sampled"
+              />
+            </Suspense>
+          </div>
+        )}
+
+        {/* Always show compact step-to-step funnel badges when retail sales exist */}
+        {showDimensionTabs && sold > 0 ? (
+          <div
+            className="pt-4"
+            style={{
+              borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+            }}
+          >
+            <FunnelConversionStrip
+              engaged={engagedCount}
+              sampled={totalSampled}
+              sold={sold}
+              explicitConvPct={convPct}
+              rangeLabel={rangeLabel}
+              compact
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );
 };
+
+const InsightsFusedKpiStage: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  range: RangeKey;
+  rangeLabel: string;
+}> = (props) => (
+  <ErrorBoundary
+    key={`${props.tenantId}|${props.startDate}|${props.endDate}`}
+    fallback={null}
+  >
+    <Suspense fallback={<PanelSkeleton label="Loading program KPIs & chart" />}>
+      <InsightsFusedKpiStageInner {...props} />
+    </Suspense>
+  </ErrorBoundary>
+);
 
 const ActivationBreakdown: React.FC<{
   tenantId: string;
@@ -577,7 +973,6 @@ export function InsightsBody({
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [range, setRange] = useState<RangeKey>("30d");
-  const [chartStageTab, setChartStageTab] = useState<ChartStageKey>("velocity");
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [copying, setCopying] = useState(false);
@@ -717,7 +1112,7 @@ export function InsightsBody({
           {selectedState ? ` · ${selectedState}` : ""}
         </span>
         <SparkInfoTip
-          note="Date range scopes pulse metrics, activation mix, geo map, and timeline. Program KPIs below show calendar-year totals."
+          note="One shared date range drives KPIs, charts, funnel, activation mix, geo map, and timeline across this page."
           label="Range scope"
         />
       </p>
@@ -779,141 +1174,56 @@ export function InsightsBody({
 
       {!fieldProgram ? (
       <>
-      {/* One band: executive one-liner + supporting tiles + one chart.
-          Everything heavier sits behind More detail so the first paint is
-          a single answer instead of a wall of panels. */}
-      {tenantId && (
-        <div className="spark-card overflow-hidden">
-          <div className="p-5 lg:p-6">
-            <ExecutiveInsightsStrip
-              tenantId={tenantId}
-              startDate={startDate}
-              endDate={endDate}
-              rangeLabel={rangeLabel}
-              comparisonPeriod={comparisonPeriod}
-              chromeless
-              detail={showDetail}
-            />
-            <WhatChangedLine
-              tenantId={tenantId}
-              startDate={startDate}
-              endDate={endDate}
-              className="mt-4"
-            />
-            <Callouts
-              tenantId={tenantId}
-              startDate={startDate}
-              endDate={endDate}
-              className="mt-5"
-            />
-            <LatestMonthHighlight tenantId={tenantId} className="mt-5" />
-          </div>
-          <div style={{ borderTop: "1px solid var(--spark-border)" }} />
-          <div className="p-5 lg:p-6">
-            <Suspense fallback={<PanelSkeleton label="Loading program KPIs" />}>
-              <TenantKpiCharts
-                tenantId={tenantId}
-                scopeNote={`Calendar ${kpiYear} · not scoped to ${rangeLabel}`}
-                chromeless
-              />
-            </Suspense>
-          </div>
-        </div>
-      )}
-
-      {tenantId && !omitNarration && <WeeklySummaryCard tenantId={tenantId} />}
-
-      {/* Tabbed analytical stage paired alongside Next Moves (StoreInsightsCards) */}
+      {/* Unified KPI header tabs fused to the active chart stage under one page range,
+          paired alongside Next Moves (StoreInsightsCards) on xl viewports. */}
       {tenantId && (
         <div
           className={
             !omitNarration
-              ? "grid gap-6 grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-start"
+              ? "grid gap-6 grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start"
               : "space-y-6"
           }
         >
-          <section
-            className="spark-card p-5 lg:p-6 space-y-5"
-            aria-label="Sampling analytics stage"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p
-                  className="text-xs font-medium"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  Approved recaps ·{" "}
-                  {chartStageTab === "velocity"
-                    ? "12-week trend"
-                    : `${startDate} to ${endDate}`}
-                </p>
-                <h2
-                  className="display text-lg font-semibold mt-0.5"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  Sampling velocity &amp; mix
-                </h2>
-              </div>
-              <div
-                className="pill-group max-w-full overflow-x-auto"
-                role="tablist"
-                aria-label="Chart views"
-              >
-                {CHART_STAGE_TABS.map((tab) => {
-                  const active = chartStageTab === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setChartStageTab(tab.key)}
-                      className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <div className="space-y-6 min-w-0">
+            <InsightsFusedKpiStage
+              tenantId={tenantId}
+              startDate={startDate}
+              endDate={endDate}
+              range={range}
+              rangeLabel={rangeLabel}
+            />
 
-            <Suspense fallback={<PanelSkeleton label="Loading chart" />}>
-              {chartStageTab === "velocity" ? (
-                <ConsumersPerWeekTrend tenantId={tenantId} />
-              ) : (
-                <div className="space-y-5">
-                  <ConsumersPerEvent
-                    tenantId={tenantId}
-                    startDate={startDate}
-                    endDate={endDate}
-                  />
-                  {chartStageTab === "stores" ? (
-                    <ConsumersByStore
-                      tenantId={tenantId}
-                      startDate={startDate}
-                      endDate={endDate}
-                    />
-                  ) : chartStageTab === "states" ? (
-                    <ConsumersByState
-                      tenantId={tenantId}
-                      startDate={startDate}
-                      endDate={endDate}
-                    />
-                  ) : (
-                    <SamplesByProduct
-                      tenantId={tenantId}
-                      startDate={startDate}
-                      endDate={endDate}
-                    />
-                  )}
-                </div>
-              )}
-            </Suspense>
-          </section>
+            <div className="spark-card p-5 lg:p-6">
+              <ExecutiveInsightsStrip
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                rangeLabel={rangeLabel}
+                comparisonPeriod={comparisonPeriod}
+                chromeless
+                detail={showDetail}
+              />
+              <WhatChangedLine
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                className="mt-4"
+              />
+              <Callouts
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                className="mt-5"
+              />
+              <LatestMonthHighlight tenantId={tenantId} className="mt-5" />
+            </div>
+          </div>
 
           {!omitNarration ? <StoreInsightsCards tenantId={tenantId} /> : null}
         </div>
       )}
+
+      {tenantId && !omitNarration && <WeeklySummaryCard tenantId={tenantId} />}
 
       {/* Pace, markets, year-over-year, AI, geo, and the timeline. Gated on
           state rather than <details> so none of their queries fire until
@@ -1000,6 +1310,15 @@ export function InsightsBody({
           </Suspense>
 
           <PaceToGoalHero tenantId={tenantId} />
+
+          <Suspense fallback={<PanelSkeleton label="Loading 12-month trend" />}>
+            <TenantKpiCharts
+              tenantId={tenantId}
+              lockedYear={kpiYear}
+              hideYearSelect
+              scopeNote={`Calendar ${kpiYear} monthly rollup`}
+            />
+          </Suspense>
 
           <MarketConcentrationStrip
             tenantId={tenantId}

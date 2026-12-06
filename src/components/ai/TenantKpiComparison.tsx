@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { TenantKpiComparisonQuery } from "@/api/queries/TenantKpiComparisonQuery";
 import type { TenantKpiComparisonQuery as TenantKpiComparisonQueryType } from "@api/queries/__generated__/TenantKpiComparisonQuery.graphql";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
+import type { FusedKpiDelta, FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
+import { KpiDeltaBadge, type KpiDirection } from "@/motion/StudioKpiCard";
 import {
   collapseSamplingKpis,
   previousForSamplingTile,
@@ -56,63 +59,25 @@ const HIDDEN_DELTA: PeriodDelta = { kind: "sparse", label: "n/a", note: "" };
 
 /* ───────────────────────── delta ───────────────────────── */
 
-// Calm palette: up leans on the brand lime; down on the restrained spark-orange
-// (the same hue the sentiment card reserves for a negative move) — deliberately
-// NOT an alarm red, since a KPI dipping isn't a crisis. Flat / New / none /
-// sparse sit quietly in a muted neutral. Solid `text` color + matching rgba bg
-// / border tints, the same way <TenantKpiCharts> tints
-// pills.
-type ChipStyle = { label: string; text: string; bg: string; border: string };
-
-const MUTED: Pick<ChipStyle, "text" | "bg" | "border"> = {
-  text: "rgba(var(--spark-ink-rgb),0.55)",
-  bg: "rgba(var(--spark-ink-rgb),0.04)",
-  border: "rgba(var(--spark-ink-rgb),0.14)",
-};
-
-const chipForDelta = (d: PeriodDelta): ChipStyle => {
+const toFusedDelta = (d: PeriodDelta): FusedKpiDelta | null => {
   switch (d.kind) {
     case "up":
-      // bone #f2f3ee → 242,243,238
-      return {
-        label: `↑ ${d.pct}%`,
-        text: "var(--spark-lime)",
-        bg: "rgba(var(--spark-accent-rgb),0.10)",
-        border: "rgba(var(--spark-accent-rgb),0.30)",
-      };
+      return { direction: "up", label: `+${d.pct}%` };
     case "down":
-      // orange #ef5a2a → 239,90,42 (restrained, not an alarm red).
-      // Math.abs so we show "↓ 8%", not "↓ -8%".
-      return {
-        label: `↓ ${Math.abs(d.pct)}%`,
-        text: "var(--spark-orange)",
-        bg: "rgba(239,90,42,0.10)",
-        border: "rgba(239,90,42,0.32)",
-      };
+      return { direction: "down", label: `-${Math.abs(d.pct)}%` };
     case "flat":
-      return { label: "→ 0%", ...MUTED };
+      return { direction: "flat", label: "0%" };
     case "new":
-      return { label: "New", ...MUTED };
+      return { direction: "flat", label: "New" };
     case "none":
-      return { label: "—", ...MUTED };
+      return null;
     case "sparse":
-      return { label: d.label, ...MUTED };
+      return { direction: "flat", label: d.label };
     case "large":
-      // Cap at >500% — no fake precision on wild swings. Same hue family as
-      // a normal up/down so the direction is still scannable.
-      if (d.direction === "up") {
-        return {
-          label: `↑ >${d.cappedPct}%`,
-          text: "var(--spark-lime)",
-          bg: "rgba(var(--spark-accent-rgb),0.10)",
-          border: "rgba(var(--spark-accent-rgb),0.30)",
-        };
-      }
       return {
-        label: `↓ >${d.cappedPct}%`,
-        text: "var(--spark-orange)",
-        bg: "rgba(239,90,42,0.10)",
-        border: "rgba(239,90,42,0.32)",
+        direction: d.direction === "up" ? "up" : "down",
+        label:
+          d.direction === "up" ? `>+${d.cappedPct}%` : `>-${d.cappedPct}%`,
       };
     default: {
       const _exhaustive: never = d;
@@ -121,229 +86,59 @@ const chipForDelta = (d: PeriodDelta): ChipStyle => {
   }
 };
 
-/* ───────────────────────── delta chip ───────────────────────── */
-
-const DeltaChip: React.FC<{ delta: PeriodDelta }> = ({ delta }) => {
-  const chip = chipForDelta(delta);
-  return (
-    <span
-      className="mono text-[11px] px-2 py-0.5 rounded-full inline-flex items-center shrink-0"
-      style={{
-        color: chip.text,
-        background: chip.bg,
-        border: `1px solid ${chip.border}`,
-        letterSpacing: "0.04em",
-        fontWeight: 600,
-      }}
-    >
-      {chip.label}
-    </span>
-  );
-};
-
-const DeltaNote: React.FC<{ delta: PeriodDelta }> = ({ delta }) => {
-  const note = periodDeltaNote(delta);
-  if (!note) return null;
-  return (
-    <p
-      className="text-[11px] mt-1.5 leading-snug"
-      style={{ color: "var(--spark-text-meta)" }}
-    >
-      {note}
-    </p>
-  );
-};
-
-/* ───────────────────────── comparison tile ───────────────────────── */
-
-type Tone = "lime" | "sky" | "gold" | "purple";
-
-const TONE_COLOR: Record<Tone, string> = {
-  lime: "var(--spark-lime)",
-  sky: "var(--spark-sky)",
-  gold: "var(--spark-gold)",
-  purple: "var(--spark-purple)",
-};
-
-// Prominent headline tile — same `spark-card` chrome + accent top border as the
-// StatTile in <TenantKpiCharts>: the CURRENT value large up top, the delta chip
-// beside it, and the PREVIOUS value muted/smaller below ("was 1,234").
-const ComparisonTile: React.FC<{
-  label: string;
-  current: number;
-  previous: number;
-  tone: Tone;
-  hidePct?: boolean;
-}> = ({ label, current, previous, tone, hidePct }) => {
-  const delta = hidePct ? HIDDEN_DELTA : computePeriodDelta(current, previous);
-  return (
-    <div
-      className="spark-card rounded-2xl px-4 py-4"
-      style={{ borderTop: `2px solid ${TONE_COLOR[tone]}` }}
-    >
-      <p
-        className="mono text-[9px]"
-        style={{
-          letterSpacing: "0.18em",
-          color: "var(--spark-text-meta)",
-          textTransform: "uppercase",
-        }}
-      >
-        {label}
-      </p>
-      <div className="flex items-baseline justify-between gap-2 mt-1.5 flex-wrap">
-        <p
-          className="display tab-num font-bold"
-          style={{
-            fontSize: "clamp(1.4rem, 3vw, 1.9rem)",
-            letterSpacing: "-0.03em",
-            lineHeight: 1.05,
-            color: "var(--spark-text)",
-          }}
-        >
-          {fmt(current)}
-        </p>
-        <DeltaChip delta={delta} />
-      </div>
-      <p
-        className="tab-num text-[12px] mt-1"
-        style={{ color: "var(--spark-text-meta)" }}
-      >
-        was {fmt(previous)}
-      </p>
-      <DeltaNote delta={delta} />
-    </div>
-  );
-};
-
-/* ───────────────────────── conversion tile ───────────────────────── */
-
-// Conversion is a rate, so its change is in percentage points, not %.
-const ConversionTile: React.FC<{
-  current: number | null | undefined;
-  previous: number | null | undefined;
-  sparseNote?: string | null;
-}> = ({ current, previous, sparseNote }) => {
-  const delta = computeRateDelta(current, previous, sparseNote);
-  const label = formatRateDeltaLabel(delta);
-  let chip: ChipStyle;
-  if (delta.kind !== "pts" || delta.pts === 0) chip = { label, ...MUTED };
-  else if (delta.pts > 0)
-    chip = {
-      label,
-      text: "var(--spark-lime)",
-      bg: "rgba(var(--spark-accent-rgb),0.10)",
-      border: "rgba(var(--spark-accent-rgb),0.30)",
-    };
-  else
-    chip = {
-      label,
-      text: "var(--spark-orange)",
-      bg: "rgba(239,90,42,0.10)",
-      border: "rgba(239,90,42,0.32)",
-    };
-  return (
-    <div
-      className="spark-card rounded-2xl px-4 py-4"
-      style={{ borderTop: `2px solid ${TONE_COLOR.sky}` }}
-    >
-      <p
-        className="mono text-[9px]"
-        style={{
-          letterSpacing: "0.18em",
-          color: "var(--spark-text-meta)",
-          textTransform: "uppercase",
-        }}
-      >
-        Conversion
-      </p>
-      <div className="flex items-baseline justify-between gap-2 mt-1.5 flex-wrap">
-        <p
-          className="display tab-num font-bold"
-          style={{
-            fontSize: "clamp(1.4rem, 3vw, 1.9rem)",
-            letterSpacing: "-0.03em",
-            lineHeight: 1.05,
-            color: "var(--spark-text)",
-          }}
-        >
-          {current == null ? "—" : `${current.toFixed(1)}%`}
-        </p>
-        <span
-          className="mono text-[11px] px-2 py-0.5 rounded-full inline-flex items-center shrink-0"
-          style={{
-            color: chip.text,
-            background: chip.bg,
-            border: `1px solid ${chip.border}`,
-            letterSpacing: "0.04em",
-            fontWeight: 600,
-          }}
-        >
-          {chip.label}
-        </span>
-      </div>
-      <p
-        className="tab-num text-[12px] mt-1"
-        style={{ color: "var(--spark-text-meta)" }}
-      >
-        was {previous == null ? "—" : `${previous.toFixed(1)}%`}
-      </p>
-    </div>
-  );
-};
-
 /* ───────────────────────── secondary row ───────────────────────── */
 
-// Compact secondary KPI — the same numbers, smaller chrome: label, current
-// value, delta chip, and a muted "was N" so the row stays scannable.
 const SecondaryRow: React.FC<{
   label: string;
   current: number;
   previous: number;
   hidePct?: boolean;
-}> = ({ label, current, previous, hidePct }) => {
+  index: number;
+}> = ({ label, current, previous, hidePct, index }) => {
   const delta = hidePct ? HIDDEN_DELTA : computePeriodDelta(current, previous);
+  const badge = toFusedDelta(delta);
+  const note = periodDeltaNote(delta);
   return (
     <div
-      className="rounded-xl px-3.5 py-3"
+      className="px-4 py-3 min-w-0"
       style={{
-        background: "rgba(var(--spark-ink-rgb),0.02)",
-        border: "1px solid var(--spark-border)",
+        borderLeft:
+          index > 0
+            ? "1px solid var(--spark-hairline, var(--spark-border))"
+            : undefined,
       }}
     >
-      <div className="flex items-center justify-between gap-2">
+      <p
+        className="text-xs font-medium m-0 truncate"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        {label}
+      </p>
+      <div className="flex items-baseline gap-2 mt-1 flex-wrap">
         <p
-          className="mono text-[9px]"
-          style={{
-            letterSpacing: "0.16em",
-            color: "var(--spark-text-meta)",
-            textTransform: "uppercase",
-          }}
-        >
-          {label}
-        </p>
-        <DeltaChip delta={delta} />
-      </div>
-      <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
-        <p
-          className="display tab-num font-bold"
-          style={{
-            fontSize: "1.15rem",
-            letterSpacing: "-0.02em",
-            lineHeight: 1.05,
-            color: "var(--spark-text)",
-          }}
+          className="display tab-num font-semibold text-lg m-0 leading-none"
+          style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
         >
           {fmt(current)}
         </p>
-        <span
-          className="tab-num text-[11px]"
+        {badge ? (
+          <KpiDeltaBadge direction={badge.direction} label={badge.label} />
+        ) : null}
+      </div>
+      <p
+        className="tab-num text-[11px] m-0 mt-1"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
+        prior {fmt(previous)}
+      </p>
+      {note ? (
+        <p
+          className="text-[11px] m-0 mt-1 leading-snug"
           style={{ color: "var(--spark-text-meta)" }}
         >
-          was {fmt(previous)}
-        </span>
-      </div>
-      <DeltaNote delta={delta} />
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 };
@@ -409,13 +204,11 @@ const TenantKpiComparison: React.FC<{
           label: "Consumers sampled",
           current: salesProgram.c.consumersSampled,
           previous: salesProgram.p.consumersSampled,
-          tone: "lime" as Tone,
         },
         {
           label: "Units sold",
           current: salesProgram.c.unitsSold,
           previous: salesProgram.p.unitsSold,
-          tone: "gold" as Tone,
         },
       ];
     }
@@ -431,11 +224,10 @@ const TenantKpiComparison: React.FC<{
         samplesDistributed: p.samplesDistributed,
         totalEngagements: p.totalEngagements,
       }),
-      tone: (t.key === "totalEngagements" ? "sky" : "lime") as Tone,
     }));
     return [
       ...sampling,
-      { label: "Products sold", current: c.productsSold, previous: p.productsSold, tone: "gold" as const },
+      { label: "Products sold", current: c.productsSold, previous: p.productsSold },
     ];
   }, [comparison, salesProgram]);
 
@@ -465,18 +257,67 @@ const TenantKpiComparison: React.FC<{
   // No data for this period → render NOTHING (no empty frame).
   if (!comparison) return null;
 
+  const headlineBandItems: FusedKpiTabItem[] = headline.map((t) => {
+    const delta = hidePct
+      ? HIDDEN_DELTA
+      : computePeriodDelta(t.current, t.previous);
+    const note = periodDeltaNote(delta);
+    return {
+      key: t.label,
+      label: t.label,
+      figure: fmt(t.current),
+      delta: toFusedDelta(delta),
+      note: note ? `prior ${fmt(t.previous)} · ${note}` : `prior ${fmt(t.previous)}`,
+    };
+  });
+
+  if (salesProgram) {
+    const rateDelta = computeRateDelta(
+      salesProgram.c.conversionPct,
+      salesProgram.p.conversionPct,
+      comparison.sparseNote,
+    );
+    const rateDir: KpiDirection =
+      rateDelta.kind === "pts" && rateDelta.pts > 0
+        ? "up"
+        : rateDelta.kind === "pts" && rateDelta.pts < 0
+          ? "down"
+          : "flat";
+    headlineBandItems.push({
+      key: "Conversion %",
+      label: "Conversion %",
+      figure:
+        salesProgram.c.conversionPct == null
+          ? "—"
+          : `${salesProgram.c.conversionPct.toFixed(1)}%`,
+      delta:
+        rateDelta.kind === "none"
+          ? null
+          : { direction: rateDir, label: formatRateDeltaLabel(rateDelta) },
+      note:
+        salesProgram.p.conversionPct == null
+          ? "prior —"
+          : `prior ${salesProgram.p.conversionPct.toFixed(1)}%`,
+    });
+  }
+
   return (
-    <div className="spark-card p-6 lg:p-8" style={{ borderRadius: 22 }}>
-      <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
+    <div className="spark-card overflow-hidden">
+      <div
+        className="flex items-center justify-between flex-wrap gap-2 px-5 pt-5 pb-4 lg:px-6 lg:pt-6"
+        style={{
+          borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
         <div className="min-w-0">
           <h2
-            className="display text-lg lg:text-xl font-bold"
+            className="display text-lg lg:text-xl font-bold m-0"
             style={{ letterSpacing: "-0.02em" }}
           >
             Period comparison
           </h2>
           <p
-            className="text-[13px] mt-1"
+            className="text-xs mt-1 m-0 tab-num"
             style={{ color: "var(--spark-text-meta)" }}
           >
             {comparison.currentLabel} vs {comparison.previousLabel}
@@ -484,43 +325,32 @@ const TenantKpiComparison: React.FC<{
           </p>
           {comparison.sparseNote && (
             <p
-              className="mono text-[10px] mt-1.5"
-              style={{
-                letterSpacing: "0.12em",
-                color: "var(--spark-text-meta)",
-              }}
+              className="text-xs mt-1 m-0"
+              style={{ color: "var(--spark-text-meta)" }}
             >
               {comparison.sparseNote}
             </p>
           )}
           {audienceGap && (
             <p
-              className="mono text-[10px] mt-1.5"
-              style={{
-                letterSpacing: "0.12em",
-                color: "var(--spark-text-meta)",
-              }}
+              className="text-xs mt-1 m-0"
+              style={{ color: "var(--spark-text-meta)" }}
             >
               {audienceGap} recaps didn't all ask first-time / brand-aware
               / willing — those % changes hidden.
             </p>
           )}
         </div>
-        {/* Compact period toggle — drives the $period query variable above, so
-            switching refetches the comparison. Default = Month. Styled like the
-            year dropdown in <TenantKpiCharts>. Hidden when Insights locks the
-            period from the page range. */}
         {!periodProp && (
           <select
             aria-label="Comparison period"
             value={period}
             onChange={(e) => setPeriodLocal(e.target.value)}
-            className="mono text-[11px] rounded-lg px-2.5 py-1.5 cursor-pointer"
+            className="display text-[12px] rounded-[8px] px-2.5 py-1.5 cursor-pointer"
             style={{
               background: "rgba(var(--spark-ink-rgb),0.04)",
               border: "1px solid var(--spark-border)",
               color: "var(--spark-text)",
-              letterSpacing: "0.06em",
             }}
           >
             {PERIOD_OPTIONS.map((o) => (
@@ -532,32 +362,19 @@ const TenantKpiComparison: React.FC<{
         )}
       </div>
 
-      {/* Headline KPIs — prominent comparison tiles. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {headline.map((t) => (
-          <ComparisonTile
-            key={t.label}
-            label={t.label}
-            current={t.current}
-            previous={t.previous}
-            tone={t.tone}
-            hidePct={hidePct}
-          />
-        ))}
-        {salesProgram && (
-          <ConversionTile
-            current={salesProgram.c.conversionPct}
-            previous={salesProgram.p.conversionPct}
-            sparseNote={comparison.sparseNote}
-          />
-        )}
-      </div>
+      {/* Headline KPIs — unified hairline-divided KPI band */}
+      <FusedKpiHeaderBand
+        items={headlineBandItems}
+        showSparklines={false}
+        ariaLabel="Period comparison headline KPIs"
+      />
 
-      {/* Secondary KPIs — compact grid below. */}
-      <div className="mt-5 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
-        {secondary.map((s) => (
+      {/* Secondary KPIs — hairline-divided strip below */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+        {secondary.map((s, idx) => (
           <SecondaryRow
             key={s.label}
+            index={idx}
             label={s.label}
             current={s.current}
             previous={s.previous}

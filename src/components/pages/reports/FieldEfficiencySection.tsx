@@ -1,7 +1,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { graphql } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Palette } from "lucide-react";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import type { FieldEfficiencySectionQuery as QueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import {
@@ -13,6 +13,13 @@ import {
   unitsSoldText,
   type EfficiencyRow,
 } from "./fieldEfficiency";
+import {
+  computeEfficiencyTableFooter,
+  computeMicroBarPct,
+  computeNumericRange,
+  computeRateTintAlpha,
+  rateCellTintStyle,
+} from "./tableMagnitudeMath";
 
 const Query = graphql`
   query FieldEfficiencySectionQuery($tenantId: ID!, $startDate: String, $endDate: String) {
@@ -94,6 +101,7 @@ export const EfficiencyTable: React.FC<{
   showSold?: boolean;
   cleanStoreLabels?: boolean;
   initialSort?: EfficiencySortState | null;
+  initialShowRateColors?: boolean;
 }> = ({
   title,
   first,
@@ -101,8 +109,10 @@ export const EfficiencyTable: React.FC<{
   showSold = false,
   cleanStoreLabels = false,
   initialSort = null,
+  initialShowRateColors = true,
 }) => {
   const [sort, setSort] = useState<EfficiencySortState | null>(initialSort);
+  const [showRateColors, setShowRateColors] = useState(initialShowRateColors);
 
   const normalizedRows = useMemo(() => rows.map(cleanRates), [rows]);
 
@@ -126,13 +136,22 @@ export const EfficiencyTable: React.FC<{
       .map(({ row }) => row);
   }, [normalizedRows, sort]);
 
-  const { maxBarVal, bestSamplesPerHour, bestUnitsPerHour } = useMemo(() => {
-    let maxBar = 1;
+  const {
+    maxRecaps,
+    maxSold,
+    bestSamplesPerHour,
+    bestUnitsPerHour,
+    sphRange,
+    uphRange,
+    footer,
+  } = useMemo(() => {
+    let maxR = 0;
+    let maxS = 0;
     let bestSph: number | null = null;
     let bestUph: number | null = null;
     for (const r of normalizedRows) {
-      const barMetric = showSold ? r.sold : (r.samplesPerHour ?? 0);
-      if (barMetric > maxBar) maxBar = barMetric;
+      if (r.recaps > maxR) maxR = r.recaps;
+      if (r.sold > maxS) maxS = r.sold;
       if (r.samplesPerHour != null && r.samplesPerHour > 0) {
         bestSph = bestSph == null ? r.samplesPerHour : Math.max(bestSph, r.samplesPerHour);
       }
@@ -141,11 +160,15 @@ export const EfficiencyTable: React.FC<{
       }
     }
     return {
-      maxBarVal: maxBar,
+      maxRecaps: maxR,
+      maxSold: maxS,
       bestSamplesPerHour: bestSph,
       bestUnitsPerHour: bestUph,
+      sphRange: computeNumericRange(normalizedRows.map((r) => r.samplesPerHour)),
+      uphRange: computeNumericRange(normalizedRows.map((r) => r.unitsPerHour)),
+      footer: computeEfficiencyTableFooter(normalizedRows),
     };
-  }, [normalizedRows, showSold]);
+  }, [normalizedRows]);
 
   const toggleSort = (key: EfficiencySortKey) => {
     setSort((prev) => {
@@ -166,13 +189,13 @@ export const EfficiencyTable: React.FC<{
     <th
       scope="col"
       aria-sort={ariaSortFor(key)}
-      className="text-right text-xs font-medium pb-2.5 pl-4 sm:pl-6 whitespace-nowrap"
+      className="text-right text-xs font-medium py-2.5 px-3 sm:px-4 whitespace-nowrap"
       style={meta}
     >
       <button
         type="button"
         onClick={() => toggleSort(key)}
-        className="inline-flex items-center justify-end gap-1 font-medium cursor-pointer transition-colors hover:text-[var(--spark-text)]"
+        className="inline-flex items-center justify-end gap-1 font-medium cursor-pointer bg-transparent border-0 p-0 transition-colors hover:text-[var(--spark-text)]"
         style={{
           color:
             sort?.key === key ? "var(--spark-text)" : "var(--spark-text-meta)",
@@ -186,14 +209,45 @@ export const EfficiencyTable: React.FC<{
 
   return (
     <section className="spark-card p-5 overflow-hidden" aria-label={title}>
-      <h4 className="label-mini mb-3">{title}</h4>
-      <div className="overflow-x-auto -mx-1 px-1">
+      <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+        <h4 className="label-mini m-0">{title}</h4>
+        <button
+          type="button"
+          aria-pressed={showRateColors}
+          onClick={() => setShowRateColors((v) => !v)}
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[7px] text-[11px] font-medium cursor-pointer transition"
+          style={
+            showRateColors
+              ? {
+                  background: "var(--spark-ok-bg)",
+                  color: "var(--spark-ok-ink)",
+                  border: "1px solid var(--spark-ok-border)",
+                }
+              : {
+                  background: "var(--spark-surface)",
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                }
+          }
+          title="Toggle single-hue magnitude tinting on hourly rate columns"
+        >
+          <Palette size={11.5} strokeWidth={1.9} aria-hidden="true" />
+          <span>{showRateColors ? "Values & colors" : "Values only"}</span>
+        </button>
+      </div>
+      <div className="overflow-x-auto -mx-1 px-1 max-h-[420px] overflow-y-auto">
         <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
+            <tr
+              className="sticky top-0 z-[2]"
+              style={{
+                borderBottom: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+              }}
+            >
               <th
                 scope="col"
-                className="text-left text-xs font-medium pb-2.5 pr-4 whitespace-nowrap"
+                className="text-left text-xs font-medium py-2.5 pr-4 whitespace-nowrap"
                 style={meta}
               >
                 {first}
@@ -209,11 +263,8 @@ export const EfficiencyTable: React.FC<{
               const displayLabel = cleanStoreLabels
                 ? formatStoreEfficiencyLabel(r.label) || r.label
                 : r.label;
-              const barMetric = showSold ? r.sold : (r.samplesPerHour ?? 0);
-              const barPct =
-                barMetric > 0
-                  ? Math.min(100, Math.max(4, Math.round((barMetric / maxBarVal) * 100)))
-                  : 0;
+              const recapsBarPct = computeMicroBarPct(r.recaps, maxRecaps);
+              const soldBarPct = computeMicroBarPct(r.sold, maxSold);
               const isSamplesLeader =
                 bestSamplesPerHour != null &&
                 r.samplesPerHour != null &&
@@ -222,6 +273,14 @@ export const EfficiencyTable: React.FC<{
                 bestUnitsPerHour != null &&
                 r.unitsPerHour != null &&
                 r.unitsPerHour === bestUnitsPerHour;
+              const sphTint = rateCellTintStyle(
+                computeRateTintAlpha(r.samplesPerHour, sphRange),
+                showRateColors,
+              );
+              const uphTint = rateCellTintStyle(
+                computeRateTintAlpha(r.unitsPerHour, uphRange),
+                showRateColors,
+              );
               return (
                 <tr
                   key={`${idx}-${r.label}`}
@@ -244,7 +303,7 @@ export const EfficiencyTable: React.FC<{
                             fallbackTitle: displayLabel,
                           })
                         }
-                        className="text-left font-medium underline decoration-[var(--spark-border)] hover:decoration-[var(--spark-text)] underline-offset-2 truncate block max-w-full transition"
+                        className="text-left font-medium underline decoration-[var(--spark-border)] hover:decoration-[var(--spark-text)] underline-offset-2 truncate block max-w-full transition bg-transparent border-0 p-0 cursor-pointer"
                         style={{ color: "var(--spark-text)" }}
                         title={`Open store profile for ${displayLabel}`}
                       >
@@ -253,31 +312,49 @@ export const EfficiencyTable: React.FC<{
                     ) : (
                       <span className="truncate block">{displayLabel}</span>
                     )}
-                    {barPct > 0 ? (
+                  </td>
+                  <td className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top">
+                    <div>{r.recaps}</div>
+                    {recapsBarPct > 0 ? (
                       <div
-                        className="mt-1 h-1 rounded-sm overflow-hidden max-w-[180px]"
-                        style={{ background: "rgba(var(--spark-ink-rgb),0.06)" }}
-                        aria-hidden
+                        className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[68px]"
+                        style={{ background: "rgba(var(--spark-ink-rgb),0.07)" }}
+                        aria-hidden="true"
                       >
                         <div
-                          className="h-full rounded-sm"
+                          className="h-full rounded-full"
                           style={{
-                            width: `${barPct}%`,
+                            width: `${recapsBarPct}%`,
                             background: "rgba(var(--spark-ink-rgb),0.32)",
                           }}
                         />
                       </div>
                     ) : null}
                   </td>
-                  <td className="py-2.5 pl-4 sm:pl-6 text-right tab-num whitespace-nowrap align-top">
-                    {r.recaps}
-                  </td>
                   {showSold ? (
-                    <td className="py-2.5 pl-4 sm:pl-6 text-right tab-num font-semibold whitespace-nowrap align-top">
-                      {unitsSoldText(r)}
+                    <td className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top">
+                      <div>{unitsSoldText(r)}</div>
+                      {soldBarPct > 0 ? (
+                        <div
+                          className="mt-1 h-1 w-full rounded-full overflow-hidden ml-auto max-w-[76px]"
+                          style={{ background: "rgba(var(--spark-ink-rgb),0.07)" }}
+                          aria-hidden="true"
+                        >
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${soldBarPct}%`,
+                              background: "rgba(var(--spark-ok-rgb),0.72)",
+                            }}
+                          />
+                        </div>
+                      ) : null}
                     </td>
                   ) : null}
-                  <td className="py-2.5 pl-4 sm:pl-6 text-right tab-num whitespace-nowrap align-top">
+                  <td
+                    className="py-2.5 px-3 sm:px-4 text-right tab-num whitespace-nowrap align-top"
+                    style={sphTint}
+                  >
                     {isSamplesLeader ? (
                       <span
                         data-leader="samplesPerHour"
@@ -294,7 +371,10 @@ export const EfficiencyTable: React.FC<{
                       samplesPerHourText(r)
                     )}
                   </td>
-                  <td className="py-2.5 pl-4 sm:pl-6 text-right tab-num font-semibold whitespace-nowrap align-top">
+                  <td
+                    className="py-2.5 px-3 sm:px-4 text-right tab-num font-semibold whitespace-nowrap align-top"
+                    style={uphTint}
+                  >
                     {isUnitsLeader ? (
                       <span
                         data-leader="unitsPerHour"
@@ -315,6 +395,40 @@ export const EfficiencyTable: React.FC<{
               );
             })}
           </tbody>
+          {sortedRows.length > 0 ? (
+            <tfoot>
+              <tr
+                className="sticky bottom-0 z-[2] tab-num font-semibold text-xs"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderTop: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <td className="py-2.5 pr-4 text-left whitespace-nowrap">
+                  Total / Avg
+                </td>
+                <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  {footer.totalRecaps.toLocaleString("en-US")}
+                </td>
+                {showSold ? (
+                  <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                    {footer.totalSold.toLocaleString("en-US")}
+                  </td>
+                ) : null}
+                <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  {footer.avgSamplesPerHour != null
+                    ? `${footer.avgSamplesPerHour.toFixed(1)}`
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
+                  {footer.avgUnitsPerHour != null
+                    ? `${footer.avgUnitsPerHour.toFixed(1)}`
+                    : "—"}
+                </td>
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
     </section>

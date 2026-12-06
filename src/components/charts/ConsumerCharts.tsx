@@ -1,31 +1,34 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Bar, Line } from "react-chartjs-2";
+import { Line } from "react-chartjs-2";
 import "@/lib/sparkChartRegister";
 import ChartBlock from "@/components/charts/ChartBlock";
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
+import { ChartHoverCard } from "@/components/charts/ChartHoverCard";
+import { RankedBarList, RankedBarModeToggle } from "@/components/charts/RankedBarList";
+import type { RankedDisplayMode } from "@/components/charts/rankedBarListMath";
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import AskAboutChart from "@/components/explain/AskAboutChart";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { StoreChartLinks } from "@/components/store/StoreLinks";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useConsumerBreakdown, type ConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 import { ConsumersPerEventQuery } from "@/api/queries/ConsumersPerEventQuery";
 import type { ConsumersPerEventQuery as ConsumersPerEventQueryType } from "@api/queries/__generated__/ConsumersPerEventQuery.graphql";
+import { StoreLinksQuery } from "@/api/queries/StoreLinksQuery";
+import type { StoreLinksQuery as StoreLinksQueryType } from "@api/queries/__generated__/StoreLinksQuery.graphql";
 import { TenantSkuPulseQuery } from "@/api/queries/TenantSkuPulseQuery";
 import type { TenantSkuPulseQuery as TenantSkuPulseQueryType } from "@api/queries/__generated__/TenantSkuPulseQuery.graphql";
-import { labelsEveryRow } from "@/lib/chartRows";
+import { linksForLabels } from "@/lib/storeProfile";
 import {
-  barLabel,
   barTitle,
-  contextIndexes,
-  lastWeeksWindow,
+  findProvisionalWeekIndex,
   perEvent,
   perEventSentence,
   productSplit,
   rankedSplit,
+  weeksWindowWithCurrent,
   type RankedSplit,
 } from "@/lib/consumerBreakdown";
 import {
@@ -39,7 +42,7 @@ import {
 import type { ChartKind } from "@/lib/dashboardExplain";
 import type { Chart as ChartJS, ChartDataset, ChartOptions, Plugin, TooltipItem } from "chart.js";
 import {
-  barSeries,
+  buildHoverComparisonCardData,
   chartInk,
   chartOptions,
   chartQuiet,
@@ -52,7 +55,6 @@ import { computeTypicalWeeksScale } from "@/lib/typicalWeeksScale";
 import { useAppearance } from "@/theme/appearance";
 
 const lastValue = valueLabels("last");
-const everyValue = valueLabels("all");
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
@@ -138,11 +140,15 @@ const WeeklyPlot: React.FC<{
   const appearance = useAppearance();
   const [focusTypical, setFocusTypical] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [hoveredXPct, setHoveredXPct] = useState<number>(50);
   const lastHoveredIndexRef = useRef<number | null>(null);
   const canvasCleanupRef = useRef<(() => void) | null>(null);
   const axisCopy = metricAxisTitle("week", metric);
 
-  const setHoveredIndexSafe = useCallback((next: number | null) => {
+  const setHoveredIndexSafe = useCallback((next: number | null, xPct?: number) => {
+    if (typeof xPct === "number" && Number.isFinite(xPct)) {
+      setHoveredXPct(xPct);
+    }
     if (lastHoveredIndexRef.current === next) return;
     lastHoveredIndexRef.current = next;
     setHoveredIndex(next);
@@ -172,6 +178,11 @@ const WeeklyPlot: React.FC<{
   const trend = useMemo(
     () => transformWeeklyByMetric(breakdown?.byWeek ?? [], metric),
     [breakdown, metric],
+  );
+
+  const provisionalIdx = useMemo(
+    () => findProvisionalWeekIndex(trend.labels),
+    [trend.labels],
   );
 
   const alignedPrior = useMemo(() => {
@@ -211,6 +222,8 @@ const WeeklyPlot: React.FC<{
       const main = lineSeries({
         label: alignedPrior ? "Selected window" : axisCopy.measure,
         data: trend.values,
+        area: true,
+        provisionalFromIndex: provisionalIdx,
       });
       if (!alignedPrior) return [main];
       const ghost: ChartDataset<"line", Array<number | null>> = {
@@ -226,6 +239,8 @@ const WeeklyPlot: React.FC<{
     const baseMain = lineSeries({
       label: axisCopy.measure,
       data: spikeMeta.typicalData,
+      area: true,
+      provisionalFromIndex: provisionalIdx,
     });
     const lastTypicalIdx = spikeMeta.typicalData.reduce<number>(
       (acc, val, idx) => (val == null ? acc : idx),
@@ -265,6 +280,7 @@ const WeeklyPlot: React.FC<{
     focusTypical,
     spikeMeta,
     trend.values,
+    provisionalIdx,
     alignedPrior,
     priorShortLabel,
     axisCopy.measure,
@@ -325,19 +341,45 @@ const WeeklyPlot: React.FC<{
 
   const lineOptions = useMemo(() => {
     void appearance;
-    const base = chartOptions<"line">({ legend: Boolean(alignedPrior && !focusTypical) });
-    const onHover: ChartOptions<"line">["onHover"] = (event, elements) => {
+    // WeeklyPlot renders our React <ChartHoverCard> directly above the plot;
+    // keep Chart.js tooltip external as a no-op so hoverCrosshairPlugin stays active
+    // without painting Chart.js's built-in #14160f canvas tooltip.
+    const base = chartOptions<"line">({
+      legend: Boolean(alignedPrior && !focusTypical),
+      externalTooltip: false,
+    });
+    const silentTooltip = {
+      ...base.plugins?.tooltip,
+      enabled: false,
+      external: () => {},
+    };
+    const onHover: ChartOptions<"line">["onHover"] = (event, elements, chart) => {
       if (event.type === "mouseout" || elements.length === 0) {
         setHoveredIndexSafe(null);
         return;
       }
-      const idx = elements[0]?.index;
-      setHoveredIndexSafe(typeof idx === "number" ? idx : null);
+      const first = elements[0];
+      const idx = first?.index;
+      if (typeof idx !== "number") {
+        setHoveredIndexSafe(null);
+        return;
+      }
+      const elX = (first as { element?: { x?: number } }).element?.x;
+      const chartWidth = chart?.width ?? 0;
+      const xPct =
+        typeof elX === "number" && Number.isFinite(elX) && chartWidth > 0
+          ? (elX / chartWidth) * 100
+          : ((idx + 0.5) / Math.max(1, trend.labels.length)) * 100;
+      setHoveredIndexSafe(idx, xPct);
     };
     if (!focusTypical || !spikeMeta) {
       return {
         ...base,
         onHover,
+        plugins: {
+          ...base.plugins,
+          tooltip: silentTooltip,
+        },
       } as ChartOptions<"line">;
     }
     const tooltip = base.plugins?.tooltip;
@@ -356,7 +398,7 @@ const WeeklyPlot: React.FC<{
       plugins: {
         ...base.plugins,
         tooltip: {
-          ...tooltip,
+          ...silentTooltip,
           filter: (item: TooltipItem<"line">) => {
             const isOutlier =
               (trend.values[item.dataIndex] ?? 0) > spikeMeta.axisMax;
@@ -386,7 +428,34 @@ const WeeklyPlot: React.FC<{
         },
       },
     } as ChartOptions<"line">;
-  }, [focusTypical, spikeMeta, trend.values, alignedPrior, appearance, setHoveredIndexSafe]);
+  }, [focusTypical, spikeMeta, trend.values, trend.labels.length, alignedPrior, appearance, setHoveredIndexSafe]);
+
+  const hoverCardData = useMemo(() => {
+    if (
+      hoveredIndex === null ||
+      hoveredIndex < 0 ||
+      hoveredIndex >= trend.values.length
+    ) {
+      return null;
+    }
+    const label = trend.labels[hoveredIndex] ?? `Week ${hoveredIndex + 1}`;
+    const current = trend.values[hoveredIndex] ?? 0;
+    const isProvisional =
+      provisionalIdx !== null && hoveredIndex >= provisionalIdx;
+    const priorVal = alignedPrior
+      ? (alignedPrior[hoveredIndex] ?? null)
+      : hoveredIndex > 0
+        ? (trend.values[hoveredIndex - 1] ?? null)
+        : null;
+    return buildHoverComparisonCardData({
+      label,
+      current,
+      prior: priorVal,
+      priorLabel: alignedPrior ? "Prior" : "Prev wk",
+      isProvisional,
+      nonAdditive: metric === "avg",
+    });
+  }, [hoveredIndex, trend.labels, trend.values, provisionalIdx, alignedPrior, metric]);
 
   const restingContextLabel = useMemo(() => {
     if (metric === "avg") return "Period avg";
@@ -474,21 +543,26 @@ const WeeklyPlot: React.FC<{
           ) : null
         }
       >
-        <Line
-          ref={attachChartRef}
-          key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${focusTypical ? "typical" : "full"}`}
-          aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
-          data={{
-            labels: trend.labels,
-            datasets,
-          }}
-          options={lineOptions}
-          plugins={
-            cappedPeakPlugin
-              ? [lastValue, hoverCrosshairPlugin, cappedPeakPlugin]
-              : [lastValue, hoverCrosshairPlugin]
-          }
-        />
+        <div className="relative h-full w-full">
+          {hoverCardData ? (
+            <ChartHoverCard data={hoverCardData} xPct={hoveredXPct} />
+          ) : null}
+          <Line
+            ref={attachChartRef}
+            key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${focusTypical ? "typical" : "full"}`}
+            aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
+            data={{
+              labels: trend.labels,
+              datasets,
+            }}
+            options={lineOptions}
+            plugins={
+              cappedPeakPlugin
+                ? [lastValue, hoverCrosshairPlugin, cappedPeakPlugin]
+                : [lastValue, hoverCrosshairPlugin]
+            }
+          />
+        </div>
       </ChartBlock>
       {focusTypical && spikeMeta ? (
         <p className="text-xs" style={META}>
@@ -591,20 +665,20 @@ export const ConsumersPerWeek: React.FC<Window & { note?: string }> = (props) =>
 const TREND_WEEKS = 12;
 
 export const ConsumersPerWeekTrend: React.FC<{ tenantId: string }> = ({ tenantId }) => {
-  const window = useMemo(() => lastWeeksWindow(TREND_WEEKS), []);
+  const window = useMemo(() => weeksWindowWithCurrent(TREND_WEEKS), []);
   return (
     <ConsumersPerWeek
       tenantId={tenantId}
       {...window}
-      note={`Last ${TREND_WEEKS} completed weeks, from approved recaps. This week is added once it ends.`}
+      note={`Last ${TREND_WEEKS} completed weeks plus this week in progress (dashed), from approved recaps.`}
     />
   );
 };
 
 /* ───────────────────────── ranked splits ───────────────────────── */
 
-const ROW_HEIGHT = 34;
-const splitHeight = (rows: number) => Math.max(96, rows * ROW_HEIGHT + 36);
+const ROW_HEIGHT = 40;
+const splitHeight = (rows: number) => Math.max(96, rows * ROW_HEIGHT + 24);
 
 const RankedSplitChart: React.FC<{
   title: string;
@@ -615,6 +689,7 @@ const RankedSplitChart: React.FC<{
   where: string;
   ask: { tenantId: string; startDate: string; endDate: string; chart: ChartKind };
   showFoldedTailNote?: boolean;
+  hrefByLabel?: Record<string, string>;
   onBarSelect?: (bar: RankedSplit["bars"][number]) => void;
 }> = ({
   title,
@@ -625,45 +700,26 @@ const RankedSplitChart: React.FC<{
   where,
   ask,
   showFoldedTailNote = true,
+  hrefByLabel,
   onBarSelect,
 }) => {
   const { bars, aside } = split;
-  const appearance = useAppearance();
-  const options = useMemo(() => {
-    void appearance;
-    const base = chartOptions<"bar">({ horizontal: true });
-    const tooltip = base.plugins?.tooltip;
-    return {
-      ...base,
-      ...(onBarSelect
-        ? {
-            onHover: (event, elements) => {
-              const target = event.native?.target as HTMLElement | null;
-              if (!target) return;
-              const hit = elements[0] ? bars[elements[0].index] : null;
-              target.style.cursor = hit && !hit.context ? "pointer" : "default";
-            },
-            onClick: (_event, elements) => {
-              const hit = elements[0] ? bars[elements[0].index] : null;
-              if (hit && !hit.context) onBarSelect(hit);
-            },
-          }
-        : {}),
-      plugins: {
-        ...base.plugins,
-        tooltip: {
-          ...tooltip,
-          callbacks: {
-            ...tooltip?.callbacks,
-            title: (items: TooltipItem<"bar">[]) => {
-              const bar = bars[items[0]?.dataIndex ?? -1];
-              return bar ? barTitle(bar) : "";
-            },
-          },
-        },
-      },
-    } as ChartOptions<"bar">;
-  }, [bars, appearance, onBarSelect]);
+  const [displayMode, setDisplayMode] = useState<RankedDisplayMode>("absolute");
+  const nonAdditive = /avg|average|rate|%|per /i.test(measure);
+
+  const listRows = useMemo(
+    () =>
+      bars.map((b, idx) => ({
+        key: `${idx}-${b.label}`,
+        label: b.label,
+        value: b.value,
+        quiet: b.context,
+        venue: b.venue,
+        href: !b.context && !b.venue ? (hrefByLabel?.[b.label] ?? null) : null,
+      })),
+    [bars, hrefByLabel],
+  );
+
   if (bars.length === 0) return <Nothing title={title}>{empty}</Nothing>;
   if (bars.length === 1 && !aside) {
     const only = bars[0];
@@ -684,28 +740,37 @@ const RankedSplitChart: React.FC<{
       <ChartBlock
         title={title}
         height={splitHeight(bars.length)}
+        autoHeight
         categoryHeader={categoryTitle}
         valueHeader={measure}
+        headerAction={
+          !nonAdditive ? (
+            <RankedBarModeToggle
+              mode={displayMode}
+              onChange={setDisplayMode}
+              ariaLabel={`${title} display mode`}
+            />
+          ) : undefined
+        }
         tableRows={bars.map((b) => ({
           label: barTitle(b),
           value: b.value,
         }))}
       >
-        <Bar
-          aria-label={`${title}: top ${bars[0]?.label ?? ""} (${count(bars[0]?.value ?? 0)})`}
-          data={{
-            labels: bars.map((b) => barLabel(b, b.context ? 28 : 18)),
-            datasets: [
-              barSeries({
-                label: measure,
-                data: bars.map((b) => b.value),
-                quiet: contextIndexes(bars),
-                horizontal: true,
-              }),
-            ],
-          }}
-          options={options}
-          plugins={labelsEveryRow(bars.length) ? [everyValue] : []}
+        <RankedBarList
+          rows={listRows}
+          total={split.total}
+          mode={displayMode}
+          nonAdditive={nonAdditive}
+          ariaLabel={`${title}: top ${bars[0]?.label ?? ""} (${count(bars[0]?.value ?? 0)})`}
+          onRowSelect={
+            onBarSelect
+              ? (_row, idx) => {
+                  const hit = bars[idx];
+                  if (hit && !hit.context) onBarSelect(hit);
+                }
+              : undefined
+          }
         />
       </ChartBlock>
       {aside && showFoldedTailNote ? (
@@ -732,6 +797,27 @@ const RankedSplitChart: React.FC<{
 
 const PRODUCT_TITLE = "Samples handed out by product";
 
+const StoreHrefLoader: React.FC<{
+  tenantId: string;
+  labels: ReadonlyArray<string>;
+  onResolved: (map: Record<string, string>) => void;
+}> = ({ tenantId, labels, onResolved }) => {
+  const data = useLazyLoadQuery<StoreLinksQueryType>(
+    StoreLinksQuery,
+    { tenantId },
+    { fetchPolicy: "store-or-network" },
+  );
+  useEffect(() => {
+    const links = linksForLabels(labels, data.tenantStoreLinks ?? []);
+    const next: Record<string, string> = {};
+    for (const l of links) {
+      next[l.name] = l.href;
+    }
+    onResolved(next);
+  }, [labels, data.tenantStoreLinks, onResolved]);
+  return null;
+};
+
 const StoreInner: React.FC<Window> = ({
   tenantId,
   startDate,
@@ -740,6 +826,7 @@ const StoreInner: React.FC<Window> = ({
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const axisCopy = metricAxisTitle("store", metric);
+  const [hrefByLabel, setHrefByLabel] = useState<Record<string, string>>({});
   const { split, liftedUnlinked } = useMemo(() => {
     const rawRows = transformSplitRowsByMetric(breakdown?.byStore ?? [], metric);
     const hasNamed = rawRows.some(
@@ -761,9 +848,40 @@ const StoreInner: React.FC<Window> = ({
         metric === "sampled" && hasNamed && missingTotal > 0 ? missingTotal : 0,
     };
   }, [breakdown, metric]);
+
+  const storeLabels = useMemo(
+    () => split.bars.filter((b) => !b.context && !b.venue).map((b) => b.label),
+    [split.bars],
+  );
+
+  const handleLinksResolved = useCallback((next: Record<string, string>) => {
+    setHrefByLabel((prev) => {
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(next);
+      if (
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => prev[k] === next[k])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+
   if (!breakdown) return <Nothing title={axisCopy.title}>This chart could not load.</Nothing>;
   return (
     <div className="flex flex-col gap-2">
+      {tenantId && storeLabels.length > 0 ? (
+        <ErrorBoundary key={tenantId} fallback={null}>
+          <Suspense fallback={null}>
+            <StoreHrefLoader
+              tenantId={tenantId}
+              labels={storeLabels}
+              onResolved={handleLinksResolved}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
       <RankedSplitChart
         title={axisCopy.title}
         measure={axisCopy.measure}
@@ -773,9 +891,16 @@ const StoreInner: React.FC<Window> = ({
         ask={{ tenantId, startDate, endDate, chart: "consumers_by_store" }}
         where="at"
         showFoldedTailNote={metric !== "avg"}
+        hrefByLabel={hrefByLabel}
         onBarSelect={(bar) => {
           if (bar.venue) return;
+          const href = hrefByLabel[bar.label];
+          const storeKey =
+            href && href.startsWith("/store/")
+              ? href.slice("/store/".length)
+              : undefined;
           useStoreSheetStore.getState().openStoreSheet({
+            ...(storeKey ? { storeKey } : {}),
             storeName: bar.label,
             fallbackTitle: bar.label,
           });
@@ -791,10 +916,6 @@ const StoreInner: React.FC<Window> = ({
           </Link>
         </p>
       ) : null}
-      <StoreChartLinks
-        tenantId={tenantId}
-        labels={split.bars.filter((b) => !b.context && !b.venue).map((b) => b.label)}
-      />
     </div>
   );
 };
