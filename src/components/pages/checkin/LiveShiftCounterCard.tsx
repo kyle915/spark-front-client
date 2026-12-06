@@ -1,9 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Template } from "./checkinTypes";
-import { card, h2, helperText, input, label, secondaryBtn } from "./checkinStyles";
+import {
+  card,
+  h2,
+  helperText,
+  inkOnAccent,
+  input,
+  label,
+  safeButtonAccent,
+  secondaryBtn,
+} from "./checkinStyles";
 import type { StorageLike } from "./offlineClock";
 import {
   hasLiveCounterActivity,
+  hasSavedLiveCounterActivity,
   liveCounterTotals,
   readLiveShiftCounter,
   resolveActiveCounterSkus,
@@ -67,14 +77,19 @@ export default function LiveShiftCounterCard({
   storage,
   onActivityChange,
 }: LiveShiftCounterCardProps) {
+  const skus = useMemo(() => resolveActiveCounterSkus(template), [template]);
   const [state, setState] = useState<LiveShiftCounterState>(() =>
     readLiveShiftCounter(code, token, storage),
   );
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(
+    () => skus.length > 4 && !hasSavedLiveCounterActivity(code, token, storage),
+  );
   const [skuFilter, setSkuFilter] = useState("");
   const [quoteDraft, setQuoteDraft] = useState("");
   const [dictating, setDictating] = useState(false);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const accentBg = safeButtonAccent(accent);
+  const accentInk = inkOnAccent(accentBg);
 
   useEffect(() => {
     const loaded = readLiveShiftCounter(code, token, storage);
@@ -108,7 +123,6 @@ export default function LiveShiftCounterCard({
     });
   };
 
-  const skus = useMemo(() => resolveActiveCounterSkus(template), [template]);
   const totals = useMemo(() => liveCounterTotals(state), [state]);
 
   const filteredSkus = useMemo(() => {
@@ -315,8 +329,9 @@ export default function LiveShiftCounterCard({
             background: "#faf7f1",
             color: "#1c1917",
             borderRadius: 10,
-            padding: "8px 12px",
-            minHeight: 40,
+            padding: "8px 14px",
+            minWidth: 44,
+            minHeight: 44,
             fontSize: 13,
             fontWeight: 600,
             cursor: "pointer",
@@ -395,9 +410,9 @@ export default function LiveShiftCounterCard({
                 onClick={() => setConsumersSampled(state.consumersSampled + 1)}
                 style={{
                   ...stepperBtnBase,
-                  background: accent,
+                  background: accentBg,
                   borderColor: "rgba(10, 13, 9, 0.14)",
-                  color: "#0a0d09",
+                  color: accentInk,
                 }}
               >
                 +
@@ -444,18 +459,17 @@ export default function LiveShiftCounterCard({
                   onChange={(e) => setSkuFilter(e.target.value)}
                   placeholder="Filter SKUs…"
                   aria-label="Filter SKUs"
-                  style={{ ...input, marginTop: 0, marginBottom: 10, minHeight: 42, padding: "9px 12px", fontSize: 14 }}
+                  style={{ ...input, marginTop: 0, marginBottom: 10, minHeight: 44, padding: "9px 12px", fontSize: 14 }}
                 />
                 </>
               ) : null}
 
               <div
+                data-testid="live-sku-list"
                 style={{
                   display: "flex",
                   flexDirection: "column",
                   gap: 8,
-                  maxHeight: skus.length > 8 ? 340 : undefined,
-                  overflowY: skus.length > 8 ? "auto" : undefined,
                 }}
               >
                 {filteredSkus.map((sku) => {
@@ -502,17 +516,16 @@ export default function LiveShiftCounterCard({
                         style={{
                           display: "grid",
                           gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                          gap: 10,
+                          gap: 8,
                         }}
                       >
                         {/* Samples stepper */}
                         <div
                           style={{
                             display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
+                            flexDirection: "column",
                             gap: 4,
-                            padding: "4px 6px",
+                            padding: "6px",
                             borderRadius: 10,
                             background: "#faf7f1",
                           }}
@@ -524,12 +537,19 @@ export default function LiveShiftCounterCard({
                               color: "#44403c",
                               textTransform: "uppercase",
                               letterSpacing: "0.04em",
-                              paddingLeft: 2,
+                              textAlign: "center",
                             }}
                           >
                             Samples
                           </span>
-                          <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 2,
+                            }}
+                          >
                             <button
                               type="button"
                               aria-label={`Decrease samples for ${sku.name}`}
@@ -537,8 +557,8 @@ export default function LiveShiftCounterCard({
                               onClick={() => bumpSku(sku.id, "samples", -1)}
                               style={{
                                 ...stepperBtnBase,
-                                width: 40,
-                                minWidth: 40,
+                                minWidth: 44,
+                                minHeight: 44,
                                 background: "#fff",
                                 opacity: counts.samples <= 0 ? 0.38 : 1,
                               }}
@@ -546,7 +566,7 @@ export default function LiveShiftCounterCard({
                               −
                             </button>
                             <span
-                              style={countDisplayStyle}
+                              style={{ ...countDisplayStyle, minWidth: 26 }}
                               data-testid={`sku-samples-${sku.id}`}
                             >
                               {counts.samples}
@@ -557,11 +577,11 @@ export default function LiveShiftCounterCard({
                               onClick={() => bumpSku(sku.id, "samples", 1)}
                               style={{
                                 ...stepperBtnBase,
-                                width: 40,
-                                minWidth: 40,
-                                background: accent,
+                                minWidth: 44,
+                                minHeight: 44,
+                                background: accentBg,
                                 borderColor: "rgba(10, 13, 9, 0.14)",
-                                color: "#0a0d09",
+                                color: accentInk,
                               }}
                             >
                               +
@@ -573,10 +593,9 @@ export default function LiveShiftCounterCard({
                         <div
                           style={{
                             display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
+                            flexDirection: "column",
                             gap: 4,
-                            padding: "4px 6px",
+                            padding: "6px",
                             borderRadius: 10,
                             background: "#faf7f1",
                           }}
@@ -588,12 +607,19 @@ export default function LiveShiftCounterCard({
                               color: "#44403c",
                               textTransform: "uppercase",
                               letterSpacing: "0.04em",
-                              paddingLeft: 2,
+                              textAlign: "center",
                             }}
                           >
                             Sold
                           </span>
-                          <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 2,
+                            }}
+                          >
                             <button
                               type="button"
                               aria-label={`Decrease sold for ${sku.name}`}
@@ -601,8 +627,8 @@ export default function LiveShiftCounterCard({
                               onClick={() => bumpSku(sku.id, "sold", -1)}
                               style={{
                                 ...stepperBtnBase,
-                                width: 40,
-                                minWidth: 40,
+                                minWidth: 44,
+                                minHeight: 44,
                                 background: "#fff",
                                 opacity: counts.sold <= 0 ? 0.38 : 1,
                               }}
@@ -610,7 +636,7 @@ export default function LiveShiftCounterCard({
                               −
                             </button>
                             <span
-                              style={countDisplayStyle}
+                              style={{ ...countDisplayStyle, minWidth: 26 }}
                               data-testid={`sku-sold-${sku.id}`}
                             >
                               {counts.sold}
@@ -621,8 +647,8 @@ export default function LiveShiftCounterCard({
                               onClick={() => bumpSku(sku.id, "sold", 1)}
                               style={{
                                 ...stepperBtnBase,
-                                width: 40,
-                                minWidth: 40,
+                                minWidth: 44,
+                                minHeight: 44,
                                 background: "#fff",
                               }}
                             >
@@ -708,8 +734,8 @@ export default function LiveShiftCounterCard({
                   padding: "0 14px",
                   borderRadius: 12,
                   border: "none",
-                  background: quoteDraft.trim() ? accent : "rgba(28, 25, 23, 0.1)",
-                  color: quoteDraft.trim() ? "#0a0d09" : "#78716c",
+                  background: quoteDraft.trim() ? accentBg : "rgba(28, 25, 23, 0.1)",
+                  color: quoteDraft.trim() ? accentInk : "#78716c",
                   fontSize: 14,
                   fontWeight: 700,
                   cursor: quoteDraft.trim() ? "pointer" : "default",
@@ -766,10 +792,10 @@ export default function LiveShiftCounterCard({
                           color: "#57534e",
                           fontSize: 18,
                           fontWeight: 700,
-                          width: 36,
-                          height: 36,
-                          minWidth: 36,
-                          minHeight: 36,
+                          width: 44,
+                          height: 44,
+                          minWidth: 44,
+                          minHeight: 44,
                           borderRadius: 8,
                           cursor: "pointer",
                           flexShrink: 0,

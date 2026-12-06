@@ -23,11 +23,20 @@ export function RecapCompletionBar({
     <div
       role="region"
       aria-label="Recap completion progress"
+      data-testid="recap-completion-bar"
       style={{
-        padding: "10px 14px",
+        position: "sticky",
+        top: 0,
+        zIndex: 20,
+        padding: "8px 12px 10px",
         borderRadius: 12,
-        background: done ? "#f0fdf4" : "#ffffff",
-        border: done ? "1px solid #86efac" : "1px solid rgba(0,0,0,0.12)",
+        background: done
+          ? "var(--spark-ok-bg, #f0fdf4)"
+          : "#ffffff",
+        border: done
+          ? "1px solid var(--spark-ok-border, #86efac)"
+          : "1px solid rgba(28, 25, 23, 0.12)",
+        boxShadow: "0 2px 8px rgba(28, 25, 23, 0.05)",
       }}
     >
       <div
@@ -36,47 +45,58 @@ export function RecapCompletionBar({
           alignItems: "center",
           justifyContent: "space-between",
           gap: 8,
+          minHeight: 28,
           marginBottom: 6,
         }}
       >
         <span
+          data-testid="recap-completion-summary"
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 8,
+            gap: 6,
             fontSize: 13,
             fontWeight: 700,
-            color: done ? "#166534" : "#1c1917",
+            fontVariantNumeric: "tabular-nums",
+            color: done ? "var(--spark-ok-ink, #2b4c08)" : "#1c1917",
           }}
         >
-          {done ? <StrokeCheckBadge done accent="#166534" size={18} /> : null}
-          {summary.label}
+          {done ? <StrokeCheckBadge done accent="#2b4c08" size={16} /> : null}
+          <span>
+            {summary.completed} of {summary.total} ready
+          </span>
         </span>
         {nextItem ? (
           <button
             type="button"
             onClick={() => scrollToCompletenessTarget(nextItem.target)}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              minHeight: 44,
+              margin: "-8px -4px -8px 0",
               border: "none",
               background: "transparent",
               color: "#1c1917",
-              fontSize: 12,
-              fontWeight: 600,
+              fontSize: 12.5,
+              fontWeight: 700,
               textDecoration: "underline",
+              textUnderlineOffset: 2,
               cursor: "pointer",
-              padding: 0,
+              padding: "0 6px",
               whiteSpace: "nowrap",
             }}
           >
-            Jump to next
+            Next needed
           </button>
         ) : null}
       </div>
       <div
         style={{
-          height: 6,
+          height: 4,
           borderRadius: 999,
-          background: "rgba(0,0,0,0.08)",
+          background: "rgba(28, 25, 23, 0.1)",
           overflow: "hidden",
         }}
       >
@@ -85,7 +105,7 @@ export function RecapCompletionBar({
             width: `${summary.pct}%`,
             height: "100%",
             borderRadius: 999,
-            background: done ? "#166534" : "#14160f",
+            background: done ? "var(--spark-ok-ink, #2b4c08)" : "#14160f",
             transition: "width 180ms ease-out",
           }}
         />

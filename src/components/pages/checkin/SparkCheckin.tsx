@@ -947,6 +947,67 @@ function Header({ ctx }: { ctx: Context }) {
 }
 
 
+/** Live tabular elapsed shift duration badge shown while clocked in. */
+export function ShiftElapsedBadge({
+  clockInAt,
+  nowMs,
+}: {
+  clockInAt: string;
+  nowMs?: number;
+}) {
+  const [tickNowMs, setTickNowMs] = useState(() => nowMs ?? Date.now());
+  useEffect(() => {
+    if (nowMs !== undefined) return;
+    const id = window.setInterval(() => setTickNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [nowMs]);
+
+  const startMs = new Date(clockInAt).getTime();
+  if (!Number.isFinite(startMs)) return null;
+  const effectiveNowMs = nowMs ?? tickNowMs;
+  const totalSeconds = Math.max(0, Math.floor((effectiveNowMs - startMs) / 1000));
+  const hrs = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  const formatted = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+  return (
+    <span
+      data-testid="checkin-elapsed-timer"
+      aria-label={`Elapsed shift time ${hrs} hours ${mins} minutes`}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "4px 10px",
+        borderRadius: 999,
+        background: "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
+        border: "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))",
+        color: "var(--spark-ok-ink, #2b4c08)",
+        fontFamily:
+          "'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif",
+        fontSize: 13.5,
+        fontWeight: 700,
+        letterSpacing: "-0.01em",
+        fontVariantNumeric: "tabular-nums",
+        whiteSpace: "nowrap",
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: 999,
+          background: "var(--spark-ok-ink, #2b4c08)",
+          flexShrink: 0,
+        }}
+      />
+      <span>{formatted}</span>
+    </span>
+  );
+}
+
 // ── Steps 2-4: clock in/out + recap ─────────────────────────────────────────
 function CheckedInFlow({
   code,
@@ -2412,22 +2473,34 @@ function CheckedInFlow({
                 clock-in was saved, and at what time. */}
             <div
               style={{
-                fontSize: 18,
-                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 8,
                 marginTop: 2,
-                color:
-                  effectiveClock === "not_started" && !pastDay ? "#a8340f" : "#1c1917",
               }}
             >
-              {effectiveClock === "clocked_in"
-                ? clockInAt
-                  ? `Clocked in at ${fmtTime(clockInAt)}`
-                  : "Clocked in"
-                : effectiveClock === "clocked_out"
-                  ? "Clocked out"
-                  : pastDay
-                    ? "Not started"
-                    : "You are not clocked in yet"}
+              <div
+                style={{
+                  fontSize: 18,
+                  fontWeight: 700,
+                  color:
+                    effectiveClock === "not_started" && !pastDay ? "#a8340f" : "#1c1917",
+                }}
+              >
+                {effectiveClock === "clocked_in"
+                  ? clockInAt
+                    ? `Clocked in at ${fmtTime(clockInAt)}`
+                    : "Clocked in"
+                  : effectiveClock === "clocked_out"
+                    ? "Clocked out"
+                    : pastDay
+                      ? "Not started"
+                      : "You are not clocked in yet"}
+              </div>
+              {effectiveClock === "clocked_in" && clockInAt ? (
+                <ShiftElapsedBadge clockInAt={clockInAt} />
+              ) : null}
             </div>
             {effectiveClock === "clocked_in" ? (
               <div style={{ color: "#44403c", fontSize: 13, marginTop: 2 }}>
@@ -2552,12 +2625,16 @@ function CheckedInFlow({
               onClick={() => setShowLocationGuide(true)}
               style={{
                 marginTop: 8,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minHeight: 44,
                 background: "#ffffff",
                 border: "1px solid rgba(154, 52, 18, 0.38)",
                 color: "#9a3412",
-                borderRadius: 8,
-                padding: "6px 12px",
-                fontSize: 12.5,
+                borderRadius: 10,
+                padding: "10px 14px",
+                fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
               }}
@@ -2987,7 +3064,7 @@ function Shell({
   brand?: Context["brand"] | null;
 }) {
   return (
-    <div className="spark-checkin" style={wrap}>
+    <div className="spark-checkin" data-spark-mode="light" style={wrap}>
       <div style={{ width: "100%", maxWidth: 560 }}>
         <header
           style={{

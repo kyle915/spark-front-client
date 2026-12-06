@@ -54,7 +54,6 @@ import {
   formatDuration,
   gpsNote,
   loadDevice,
-  minutesBetween,
   saveProfile,
   saveSessionToken,
 } from "./clockDevice";
@@ -129,6 +128,16 @@ function timeIn(iso: string, timezone: string): string {
   } catch {
     return d.toLocaleString();
   }
+}
+
+function formatElapsedClock(startIso: string, nowMs: number): string {
+  const start = new Date(startIso).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(nowMs)) return "00:00:00";
+  const totalSeconds = Math.max(0, Math.floor((nowMs - start) / 1000));
+  const hrs = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 async function postJson(
@@ -775,7 +784,7 @@ export default function PublicClock() {
   };
 
   return (
-    <Shell brand={link?.brand ?? null} label={link?.label}>
+    <PublicClockShell brand={link?.brand ?? null} label={link?.label}>
       {lostPunch ? (
         <LostPunchAlert
           lostPunch={lostPunch}
@@ -879,7 +888,7 @@ export default function PublicClock() {
             {formatDuration(view.session.durationMinutes ?? 0)} logged.
           </h1>
           <dl style={facts}>
-            <Fact label="In">
+            <Fact label="In" first>
               {timeIn(view.session.clockInAt, view.session.timezone)}
               {queuedIn ? " (queued)" : ""}
             </Fact>
@@ -930,7 +939,7 @@ export default function PublicClock() {
           }
         }}
       />
-    </Shell>
+    </PublicClockShell>
   );
 }
 
@@ -1144,12 +1153,16 @@ function ClockInForm({
             onClick={onOpenLocationGuide}
             style={{
               marginTop: 8,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              minHeight: 44,
               background: "#ffffff",
               border: "1px solid rgba(154,52,18,0.38)",
               color: "#9a3412",
-              borderRadius: 8,
-              padding: "6px 12px",
-              fontSize: 12.5,
+              borderRadius: 10,
+              padding: "10px 14px",
+              fontSize: 13,
               fontWeight: 700,
               cursor: "pointer",
             }}
@@ -1187,7 +1200,7 @@ function ClockInForm({
   );
 }
 
-function ClockedIn({
+export function ClockedIn({
   session,
   accent,
   busy,
@@ -1199,6 +1212,8 @@ function ClockedIn({
   onAttachGps,
   attachingGps,
   gpsAttachedMsg,
+  nowMs,
+  initialConfirmingClockOut = false,
 }: {
   session: Session;
   accent: string;
@@ -1211,39 +1226,205 @@ function ClockedIn({
   onAttachGps?: () => void;
   attachingGps?: boolean;
   gpsAttachedMsg?: string | null;
+  nowMs?: number;
+  initialConfirmingClockOut?: boolean;
 }) {
-  const [now, setNow] = useState(() => new Date());
+  const [tickNowMs, setTickNowMs] = useState(() => nowMs ?? Date.now());
+  const [confirmingOut, setConfirmingOut] = useState(initialConfirmingClockOut);
+
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30000);
+    if (nowMs !== undefined) return;
+    const id = window.setInterval(() => setTickNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [nowMs]);
+
+  useEffect(() => {
+    setConfirmingOut(initialConfirmingClockOut);
+  }, [session.id, initialConfirmingClockOut]);
+
+  const effectiveNowMs = nowMs ?? tickNowMs;
+  const elapsedDisplay = formatElapsedClock(session.clockInAt, effectiveNowMs);
+
   return (
     <div style={card}>
-      <p style={{ ...kicker, color: queued ? "#92400e" : "#3f6212" }}>
-        {queued ? "● ON THE CLOCK · QUEUED OFFLINE" : "● ON THE CLOCK"}
-      </p>
-      <h1 style={h1}>
-        {session.firstName}, you're clocked in ·{" "}
-        {formatDuration(minutesBetween(session.clockInAt, now))}
+      <h1
+        style={{
+          ...h1,
+          textAlign: "center",
+          fontSize: 19,
+          fontWeight: 700,
+          color: "#1c1917",
+        }}
+      >
+        {session.firstName}, you&apos;re clocked in
       </h1>
+
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          textAlign: "center",
+          marginTop: 14,
+          padding: "20px 14px 18px",
+          borderRadius: 14,
+          background: "#faf7f1",
+          border: "1px solid rgba(28, 25, 23, 0.08)",
+        }}
+      >
+        <div
+          data-testid="public-clock-elapsed-timer"
+          style={{
+            fontFamily:
+              "'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif",
+            fontSize: "clamp(42px, 12vw, 54px)",
+            fontWeight: 700,
+            lineHeight: 1.04,
+            letterSpacing: "-0.03em",
+            fontVariantNumeric: "tabular-nums",
+            color: "#14160f",
+          }}
+        >
+          {elapsedDisplay}
+        </div>
+        <span
+          data-testid="public-clock-status-pill"
+          style={{
+            marginTop: 10,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "5px 12px",
+            borderRadius: 999,
+            fontSize: 11.5,
+            fontWeight: 700,
+            letterSpacing: "0.1em",
+            textTransform: "uppercase",
+            background: queued
+              ? "rgba(180, 83, 9, 0.12)"
+              : "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
+            color: queued ? "#92400e" : "var(--spark-ok-ink, #2b4c08)",
+            border: queued
+              ? "1px solid rgba(180, 83, 9, 0.28)"
+              : "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))",
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: 999,
+              background: queued ? "#d97706" : "var(--spark-ok-ink, #2b4c08)",
+              flexShrink: 0,
+            }}
+          />
+          <span>{queued ? "ON THE CLOCK · QUEUED OFFLINE" : "ON THE CLOCK"}</span>
+        </span>
+      </div>
+
       <dl style={facts}>
-        <Fact label="Since">{timeIn(session.clockInAt, session.timezone)}</Fact>
+        <Fact label="Since" first>
+          {timeIn(session.clockInAt, session.timezone)}
+        </Fact>
         <Fact label="Where">{session.address}</Fact>
         <Fact label="Market">{session.market}</Fact>
       </dl>
+
       <GpsNotice
         status={gps}
         onOpenGuide={onOpenLocationGuide}
-        onAttachGps={onAttachGps}
+        onAttachGps={
+          onAttachGps
+            ? () => {
+                setConfirmingOut(false);
+                onAttachGps();
+              }
+            : undefined
+        }
         attachingGps={attachingGps}
         attachedMessage={gpsAttachedMsg}
       />
-      <p style={{ ...hint, marginTop: 14 }}>
+
+      <p style={{ ...hint, marginTop: 14, textAlign: "center" }}>
         Keep this page handy. Tap Clock out when your shift ends.
       </p>
-      <PrimaryButton accent={accent} busy={busy} onClick={onClockOut}>
-        Clock out
-      </PrimaryButton>
+
+      {confirmingOut ? (
+        <div
+          role="group"
+          aria-label="Confirm clock out"
+          data-testid="public-clock-out-confirm"
+          style={{
+            marginTop: 14,
+            padding: 12,
+            borderRadius: 14,
+            background: "#faf7f1",
+            border: "1px solid rgba(28, 25, 23, 0.14)",
+          }}
+        >
+          <p
+            style={{
+              margin: "0 0 10px",
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: "#1c1917",
+              textAlign: "center",
+            }}
+          >
+            End your shift now?
+          </p>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={() => setConfirmingOut(false)}
+              style={{
+                flex: 1,
+                minHeight: 48,
+                padding: "12px 14px",
+                borderRadius: 12,
+                border: "1px solid rgba(28, 25, 23, 0.18)",
+                background: "#ffffff",
+                color: "#1c1917",
+                fontSize: 15,
+                fontWeight: 600,
+                cursor: busy ? "not-allowed" : "pointer",
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={onClockOut}
+              style={{
+                flex: 1,
+                minHeight: 48,
+                padding: "12px 14px",
+                borderRadius: 12,
+                border: "none",
+                background: "#14160f",
+                color: "#ffffff",
+                fontSize: 15,
+                fontWeight: 700,
+                opacity: busy ? 0.65 : 1,
+                cursor: busy ? "wait" : "pointer",
+              }}
+            >
+              {busy || "Confirm clock out"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <PrimaryButton
+          accent={accent}
+          busy={busy}
+          onClick={() => setConfirmingOut(true)}
+        >
+          Clock out
+        </PrimaryButton>
+      )}
       <ErrorText error={error} />
     </div>
   );
@@ -1317,23 +1498,38 @@ export function GpsNotice({
   attachingGps?: boolean;
   attachedMessage?: string | null;
 }) {
-  if (status === "ok" && attachedMessage) {
+  if (status === "ok") {
     return (
       <div
         role="status"
+        data-testid="public-clock-gps-verified"
         style={{
           marginTop: 14,
+          display: attachedMessage ? "flex" : "inline-flex",
+          alignItems: "center",
+          gap: 7,
           fontSize: 13,
-          lineHeight: 1.45,
-          background: "rgba(63,98,18,0.08)",
-          border: "1px solid rgba(63,98,18,0.28)",
-          color: "#3f6212",
-          borderRadius: 12,
-          padding: "10px 12px",
+          lineHeight: 1.4,
+          background: "var(--spark-ok-bg, rgba(63, 92, 18, 0.11))",
+          border: "1px solid var(--spark-ok-border, rgba(63, 92, 18, 0.28))",
+          color: "var(--spark-ok-ink, #2b4c08)",
+          borderRadius: attachedMessage ? 12 : 999,
+          padding: attachedMessage ? "10px 12px" : "6px 12px",
           fontWeight: 600,
+          boxSizing: "border-box",
         }}
       >
-        {attachedMessage}
+        <span
+          aria-hidden="true"
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: 999,
+            background: "var(--spark-ok-ink, #2b4c08)",
+            flexShrink: 0,
+          }}
+        />
+        <span>{attachedMessage || "GPS verified"}</span>
       </div>
     );
   }
@@ -1350,14 +1546,14 @@ export function GpsNotice({
         border: "1px solid rgba(239,90,42,0.3)",
         color: "#9a3412",
         borderRadius: 12,
-        padding: "10px 12px",
+        padding: "12px 12px",
       }}
     >
       <p style={{ margin: 0 }}>{note}</p>
       {onAttachGps || (status === "denied" && onOpenGuide) ? (
         <div
           style={{
-            marginTop: 8,
+            marginTop: 10,
             display: "flex",
             flexWrap: "wrap",
             gap: 8,
@@ -1370,12 +1566,16 @@ export function GpsNotice({
               onClick={onAttachGps}
               disabled={attachingGps}
               style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minHeight: 44,
                 background: "#14160f",
                 border: "1px solid #14160f",
                 color: "#ffffff",
-                borderRadius: 8,
-                padding: "6px 12px",
-                fontSize: 12.5,
+                borderRadius: 10,
+                padding: "10px 14px",
+                fontSize: 13,
                 fontWeight: 700,
                 cursor: attachingGps ? "wait" : "pointer",
                 opacity: attachingGps ? 0.6 : 1,
@@ -1389,12 +1589,16 @@ export function GpsNotice({
               type="button"
               onClick={onOpenGuide}
               style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minHeight: 44,
                 background: "#ffffff",
                 border: "1px solid rgba(154,52,18,0.38)",
                 color: "#9a3412",
-                borderRadius: 8,
-                padding: "6px 12px",
-                fontSize: 12.5,
+                borderRadius: 10,
+                padding: "10px 14px",
+                fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
               }}
@@ -1430,7 +1634,8 @@ function PrimaryButton({
       style={{
         marginTop: 16,
         width: "100%",
-        padding: "15px 16px",
+        minHeight: 50,
+        padding: "14px 16px",
         borderRadius: 14,
         border: "none",
         fontSize: 16,
@@ -1455,16 +1660,39 @@ function ErrorText({ error }: { error: string | null }) {
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({
+  label,
+  children,
+  first = false,
+}: {
+  label: string;
+  children: ReactNode;
+  first?: boolean;
+}) {
   return (
-    <div style={{ display: "flex", gap: 10, fontSize: 14, lineHeight: 1.4 }}>
-      <dt style={{ minWidth: 56, color: "#78716c" }}>{label}</dt>
-      <dd style={{ margin: 0, color: "#1c1917" }}>{children}</dd>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "baseline",
+        justifyContent: "space-between",
+        gap: 12,
+        padding: "10px 0",
+        borderTop: first ? "none" : "1px solid rgba(28, 25, 23, 0.08)",
+        fontSize: 14,
+        lineHeight: 1.4,
+      }}
+    >
+      <dt style={{ minWidth: 58, color: "#78716c", fontWeight: 500, flexShrink: 0 }}>
+        {label}
+      </dt>
+      <dd style={{ margin: 0, color: "#1c1917", fontWeight: 500, textAlign: "right" }}>
+        {children}
+      </dd>
     </div>
   );
 }
 
-function Shell({
+export function PublicClockShell({
   brand,
   label,
   children,
@@ -1474,7 +1702,7 @@ function Shell({
   children: ReactNode;
 }) {
   return (
-    <div style={wrap}>
+    <div data-spark-mode="light" style={wrap}>
       <div style={{ width: "100%", maxWidth: 480 }}>
         <header
           style={{
@@ -1482,16 +1710,34 @@ function Shell({
             alignItems: "center",
             justifyContent: "space-between",
             gap: 12,
-            marginBottom: 22,
+            marginBottom: 20,
           }}
         >
-          <a href={IGNITE_HOME} style={{ display: "inline-flex", alignItems: "center" }}>
-            <img
-              src="/legal/spark-logo.png"
-              alt="Spark by Ignite"
-              style={{ height: 38, width: "auto" }}
-            />
-          </a>
+          <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+            <a href={IGNITE_HOME} style={{ display: "inline-flex", alignItems: "center" }}>
+              <img
+                src="/legal/spark-logo.png"
+                alt="Spark by Ignite"
+                style={{ height: 34, width: "auto" }}
+              />
+            </a>
+            {label ? (
+              <span
+                data-testid="public-clock-subtitle"
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  color: "#78716c",
+                  lineHeight: 1.3,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {label}
+              </span>
+            ) : null}
+          </div>
           {brand ? (
             <TenantLogo
               variant="header"
@@ -1503,7 +1749,6 @@ function Shell({
             />
           ) : null}
         </header>
-        {label ? <p style={{ ...kicker, marginBottom: 10 }}>{label.toUpperCase()}</p> : null}
         {children}
       </div>
     </div>
@@ -1555,7 +1800,13 @@ const input: CSSProperties = {
   outline: "none",
   fontWeight: 400,
 };
-const facts: CSSProperties = { display: "grid", gap: 6, margin: "14px 0 0" };
+const facts: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  margin: "16px 0 0",
+  borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+  borderBottom: "1px solid rgba(28, 25, 23, 0.08)",
+};
 const linkBtn: CSSProperties = {
   display: "block",
   margin: "14px auto 0",
