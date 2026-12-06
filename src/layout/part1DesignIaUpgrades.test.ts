@@ -142,7 +142,7 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
     expect(createProductSrc).toContain('to="/products/products-list"');
   });
 
-  it("consolidates Client Home executive header, auto-collapses welcome banner, and expands to 1600px", () => {
+  it("consolidates Client Home executive header, auto-collapses welcome banner, and expands to full width", () => {
     const clientDash = read(
       "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
     );
@@ -151,11 +151,13 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
     );
     const insights = read("src/components/pages/insights/SparkInsights.tsx");
 
-    expect(clientDash).toContain("w-full max-w-[1600px]");
+    expect(clientDash).toContain("space-y-5 w-full");
+    expect(clientDash).not.toContain("max-w-[1600px]");
     expect(clientDash).toContain("hasLiveProgram={hasLiveProgram}");
     expect(clientDash).not.toContain("hover:bg-base-300/40");
     expect(welcomeBanner).toContain("if (!isClient || dismissed || hasLiveProgram) return null;");
-    expect(insights).toContain("w-full max-w-[1600px]");
+    expect(insights).toContain("space-y-6 lg:space-y-8 w-full");
+    expect(insights).not.toContain("max-w-[1600px]");
   });
 
   it("enriches RequestQuickPeekSheet with BA staffing, store history, linked recaps, and tactile table CSS", () => {

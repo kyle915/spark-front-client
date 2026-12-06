@@ -69,7 +69,8 @@ import {
 import { useBrandView } from "@/components/brandGroup/useBrandView";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
-import { ConsumersPerWeekTrend } from "@/components/charts/ConsumerCharts";
+import { ProgramPerformanceStage } from "@/components/charts/ProgramPerformanceStage";
+import { ArrowRight } from "lucide-react";
 import {
   computeSnapshotHorizon,
   horizonComparisonShortLabel,
@@ -539,7 +540,7 @@ const ClientInner: React.FC = () => {
     counts.tracker > 0 || counts.upcoming > 0 || counts.recapsDue > 0;
 
   return (
-    <div className="space-y-5 w-full max-w-[1600px] spark-fade-in spark-scale">
+    <div className="space-y-5 w-full spark-fade-in spark-scale">
       <div
         className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-2.5"
         style={{
@@ -798,6 +799,40 @@ const ClientInner: React.FC = () => {
         </div>
 
         {tenantId ? (
+          <ProgramPerformanceStage
+            tenantId={tenantId}
+            startDate={horizonWindow.startDate}
+            endDate={horizonWindow.endDate}
+            range={horizon}
+            rangeLabel={horizonWindow.heading}
+            sectionTitle="Program performance"
+            headerControls={
+              <>
+                <LeafTabs
+                  ariaLabel="Chart date horizon"
+                  value={horizon}
+                  onChange={handleHorizonChange}
+                  options={SNAPSHOT_HORIZON_OPTIONS}
+                />
+                <button
+                  type="button"
+                  onClick={() => switchTab("performance")}
+                  className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
+                  style={{
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                    background: "transparent",
+                  }}
+                >
+                  <span>Deep dive</span>
+                  <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </>
+            }
+          />
+        ) : null}
+
+        {tenantId ? (
           <ErrorBoundary fallback={null}>
             <Suspense fallback={null}>
               <ClientFieldProofStrip
@@ -819,12 +854,6 @@ const ClientInner: React.FC = () => {
               />
             </Suspense>
           </ErrorBoundary>
-        ) : null}
-
-        {tenantId ? (
-          <div className="spark-card p-5 sm:p-6">
-            <ConsumersPerWeekTrend tenantId={tenantId} />
-          </div>
         ) : null}
 
       {program === "field" ? null : (

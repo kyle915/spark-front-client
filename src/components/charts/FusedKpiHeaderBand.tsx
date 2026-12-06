@@ -56,7 +56,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
             {interactive ? (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[2px] transition-opacity duration-150"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] transition-opacity duration-150"
                 style={{
                   background: "var(--spark-lime)",
                   opacity: isActive ? 1 : 0,
@@ -66,7 +66,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
             <div className="w-full min-w-0">
               <p
-                className="text-xs font-medium m-0 truncate"
+                className="text-xs font-medium m-0 leading-snug"
                 style={{
                   color: isActive
                     ? "var(--spark-text)"
@@ -76,7 +76,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
                 {item.label}
               </p>
               <div
-                className={`display tab-num mt-1.5 font-semibold leading-none truncate ${
+                className={`display tab-num mt-1.5 font-semibold leading-none ${
                   item.untracked
                     ? "text-sm font-normal"
                     : "text-xl sm:text-2xl"
@@ -104,7 +104,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
 
             {item.note ? (
               <p
-                className="text-[11px] tab-num m-0 mt-1.5 truncate w-full"
+                className="text-[11px] tab-num m-0 mt-1.5 leading-snug w-full"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {item.note}
@@ -125,6 +125,15 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               : undefined,
         };
 
+        const resetTopBorderClass =
+          idx < 2
+            ? ""
+            : items.length >= 5
+              ? "xl:!border-t-0"
+              : items.length === 4
+                ? "lg:!border-t-0"
+                : "sm:!border-t-0";
+
         if (interactive) {
           return (
             <button
@@ -135,9 +144,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
               onClick={() => onSelect(item.key)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
               title={item.title}
-              className={`relative flex flex-col items-start text-left px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 border-0 cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] ${
-                idx >= 2 ? "lg:!border-t-0" : ""
-              }`}
+              className={`relative flex flex-col items-start text-left px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 border-0 cursor-pointer transition-colors hover:bg-[var(--spark-surface-2)] ${resetTopBorderClass}`}
               style={cellStyle}
             >
               {cellInner}
@@ -149,9 +156,7 @@ export const FusedKpiHeaderBand: React.FC<FusedKpiHeaderBandProps> = ({
           <div
             key={item.key}
             title={item.title}
-            className={`relative flex flex-col items-start text-left px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 ${
-              idx >= 2 ? "lg:!border-t-0" : ""
-            }`}
+            className={`relative flex flex-col items-start text-left px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 ${resetTopBorderClass}`}
             style={cellStyle}
           >
             {cellInner}

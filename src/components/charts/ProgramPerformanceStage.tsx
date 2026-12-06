@@ -1,0 +1,625 @@
+import React, { lazy, Suspense, useMemo, useState } from "react";
+import { Link } from "react-router";
+import { ArrowRight } from "lucide-react";
+import { useLazyLoadQuery } from "react-relay/hooks";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { CountReel } from "@/motion/CountReel";
+import { splitDeltaLabel } from "@/motion/sparklineMath";
+import { FusedKpiHeaderBand } from "./FusedKpiHeaderBand";
+import type { FusedKpiDelta, FusedKpiTabItem } from "./fusedKpiTabs";
+import ChartBlock from "./ChartBlock";
+import { RankedBarList, RankedBarModeToggle } from "./RankedBarList";
+import type { RankedDisplayMode } from "./rankedBarListMath";
+import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
+import { useConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
+import { perEvent, weeksWindowWithCurrent } from "@/lib/consumerBreakdown";
+import {
+  computePriorDateWindow,
+  formatPercentDelta,
+  formatPointDelta,
+  type ReportChartMetric,
+} from "@/components/pages/reports/programReportHelpers";
+import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
+import type { TenantConversionKpisQuery as TenantConversionKpisQueryType } from "@api/queries/__generated__/TenantConversionKpisQuery.graphql";
+import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
+import type { TenantSkuScorecardQuery as TenantSkuScorecardQueryType } from "@api/queries/__generated__/TenantSkuScorecardQuery.graphql";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
+import {
+  aggregateSkuSalesBreakdown,
+  formatFriendlyDateRange,
+  normalizeDeltaSublabel,
+  stageHeaderCopy,
+  type ActivityStageView,
+  type PerformanceKpiTabKey,
+  type SalesStageView,
+} from "./programPerformanceHelpers";
+
+const ConsumersPerWeek = lazy(() =>
+  import("./ConsumerCharts").then((m) => ({
+    default: m.ConsumersPerWeek,
+  })),
+);
+const ConsumersByStore = lazy(() =>
+  import("./ConsumerCharts").then((m) => ({
+    default: m.ConsumersByStore,
+  })),
+);
+const ConsumersByState = lazy(() =>
+  import("./ConsumerCharts").then((m) => ({
+    default: m.ConsumersByState,
+  })),
+);
+const SamplesByProduct = lazy(() =>
+  import("./ConsumerCharts").then((m) => ({
+    default: m.SamplesByProduct,
+  })),
+);
+const ConsumersPerEvent = lazy(() =>
+  import("./ConsumerCharts").then((m) => ({
+    default: m.ConsumersPerEvent,
+  })),
+);
+
+const ACTIVITY_VIEWS: ReadonlyArray<{
+  key: ActivityStageView;
+  label: string;
+  sampledOnly?: boolean;
+}> = [
+  { key: "velocity", label: "Weekly Trend" },
+  { key: "stores", label: "Top Stores" },
+  { key: "states", label: "By State" },
+  { key: "products", label: "By Product", sampledOnly: true },
+];
+
+const SALES_VIEWS: ReadonlyArray<{ key: SalesStageView; label: string }> = [
+  { key: "products", label: "By Product" },
+  { key: "retailers", label: "Top Retailers" },
+];
+
+function toUniformBandDelta(
+  badge: { text: string; direction: "up" | "down" | "flat" } | null,
+  uniformSublabel: string,
+): FusedKpiDelta | null {
+  if (!badge) return null;
+  const { figure } = splitDeltaLabel(badge.text);
+  return {
+    direction: badge.direction,
+    label: figure,
+    sublabel: uniformSublabel,
+  };
+}
+
+export interface ProgramPerformanceStageProps {
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  range?: "7d" | "30d" | "90d" | "ytd";
+  rangeLabel: string;
+  /** Optional header strip title when mounted as a standalone dashboard section (e.g. Client Home). */
+  sectionTitle?: string;
+  /** Optional right-aligned controls in the top header strip (e.g. synced horizon pills + deep-dive link). */
+  headerControls?: React.ReactNode;
+}
+
+const SalesAndConversionStageBody: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  mode: "sold" | "conversion";
+  view: SalesStageView;
+}> = ({ tenantId, startDate, endDate, mode, view }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const [barMode, setBarMode] = useState<RankedDisplayMode>("absolute");
+
+  const data = useLazyLoadQuery<TenantSkuScorecardQueryType>(
+    TenantSkuScorecardQuery,
+    {
+      tenantId,
+      startDate,
+      endDate,
+      limit: 50,
+      ...territoryArgs,
+    },
+    { fetchPolicy: "store-or-network" },
+  );
+
+  const aggregated = useMemo(
+    () => aggregateSkuSalesBreakdown(data.tenantSkuScorecard?.items ?? []),
+    [data.tenantSkuScorecard?.items],
+  );
+
+  const rows =
+    mode === "sold"
+      ? view === "retailers"
+        ? aggregated.byRetailerSold
+        : aggregated.byProductSold
+      : view === "retailers"
+        ? aggregated.byRetailerConversion
+        : aggregated.byProductConversion;
+
+  if (rows.length === 0) {
+    return (
+      <Suspense fallback={<PanelSkeleton label="Loading breakdown" />}>
+        {mode === "sold" ? (
+          <SamplesByProduct
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+          />
+        ) : (
+          <ConsumersByStore
+            tenantId={tenantId}
+            startDate={startDate}
+            endDate={endDate}
+            metric="sampled"
+          />
+        )}
+      </Suspense>
+    );
+  }
+
+  const isConversion = mode === "conversion";
+  const categoryHeader = view === "retailers" ? "Retailer" : "Product";
+  const valueHeader = isConversion ? "Conversion %" : "Units sold";
+  const secondaryHeader = isConversion ? "Units sold" : "Samples";
+  const blockTitle = isConversion
+    ? view === "retailers"
+      ? "Conversion rate by retailer"
+      : "Conversion rate by product"
+    : view === "retailers"
+      ? "Units sold by retailer"
+      : "Units sold by product";
+
+  const tableRows = rows.map((r) => ({
+    label: r.label,
+    value: isConversion ? `${r.value.toFixed(1)}%` : r.value,
+    secondary: r.secondary,
+  }));
+
+  return (
+    <div className="space-y-3">
+      <ChartBlock
+        title={blockTitle}
+        height={240}
+        autoHeight
+        categoryHeader={categoryHeader}
+        valueHeader={valueHeader}
+        secondaryHeader={secondaryHeader}
+        tableRows={tableRows}
+        headerAction={
+          !isConversion ? (
+            <RankedBarModeToggle
+              mode={barMode}
+              onChange={setBarMode}
+              ariaLabel={`${blockTitle} display mode`}
+            />
+          ) : null
+        }
+      >
+        <RankedBarList
+          rows={rows}
+          mode={isConversion ? "absolute" : barMode}
+          nonAdditive={isConversion}
+          ariaLabel={blockTitle}
+          formatValue={
+            isConversion
+              ? (n) => `${n.toFixed(1)}%`
+              : (n) => n.toLocaleString("en-US")
+          }
+        />
+      </ChartBlock>
+
+      <div className="flex items-center justify-end">
+        <Link
+          to="/reports/skus"
+          className="inline-flex items-center gap-1 text-xs font-medium no-underline hover:underline underline-offset-4"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <span>Open full SKU scorecard</span>
+          <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
+        </Link>
+      </div>
+    </div>
+  );
+};
+
+const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
+  tenantId,
+  startDate,
+  endDate,
+  range,
+  rangeLabel,
+  sectionTitle,
+  headerControls,
+}) => {
+  const [activeKpi, setActiveKpi] = useState<PerformanceKpiTabKey>("sampled");
+  const [activityView, setActivityView] =
+    useState<ActivityStageView>("velocity");
+  const [salesView, setSalesView] = useState<SalesStageView>("products");
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+
+  const priorWin = useMemo(
+    () => computePriorDateWindow(startDate, endDate),
+    [startDate, endDate],
+  );
+  const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
+  const priorBreakdown = useConsumerBreakdown(
+    tenantId,
+    priorWin?.startDate ?? startDate,
+    priorWin?.endDate ?? endDate,
+  );
+  const convData = useLazyLoadQuery<TenantConversionKpisQueryType>(
+    TenantConversionKpisQuery,
+    { tenantId, startDate, endDate, ...territoryArgs },
+    { fetchPolicy: "store-or-network" },
+  );
+  const conv = convData.tenantConversionKpis;
+
+  const totalSampled = breakdown?.total ?? 0;
+  const totalEvents = breakdown?.recaps ?? 0;
+  const avgPerEvent = perEvent(totalSampled, totalEvents);
+
+  const priorSampled = priorWin ? (priorBreakdown?.total ?? null) : null;
+  const priorEvents = priorWin ? (priorBreakdown?.recaps ?? null) : null;
+  const priorAvg =
+    priorWin && priorBreakdown
+      ? perEvent(priorBreakdown.total, priorBreakdown.recaps)
+      : null;
+  const priorLabel = priorWin?.shortLabel ?? "prior period";
+  const uniformSublabel = normalizeDeltaSublabel(range, priorLabel);
+  const friendlyDates = useMemo(
+    () => formatFriendlyDateRange(startDate, endDate),
+    [startDate, endDate],
+  );
+
+  const sold = conv?.sold ?? 0;
+  const convEngagements = conv?.engagements ?? 0;
+  const convPct =
+    conv?.pct != null && sold > 0 && convEngagements > 0 ? conv.pct : null;
+  const engagedCount = Math.max(
+    totalSampled + (conv?.dryEngagements ?? 0),
+    convEngagements,
+    totalSampled,
+  );
+
+  const kpiTabs = useMemo<FusedKpiTabItem[]>(
+    () => [
+      {
+        key: "sampled",
+        label: "Consumers sampled",
+        figure: <CountReel value={totalSampled} />,
+        delta: toUniformBandDelta(
+          formatPercentDelta(totalSampled, priorSampled, priorLabel),
+          uniformSublabel,
+        ),
+        note: `${totalEvents.toLocaleString("en-US")} approved ${totalEvents === 1 ? "recap" : "recaps"}`,
+        title: "Plot consumers sampled over time and top splits",
+      },
+      {
+        key: "sold",
+        label: "Units sold",
+        figure: sold > 0 ? <CountReel value={sold} /> : "—",
+        delta: toUniformBandDelta(
+          formatPercentDelta(sold, conv?.previousSold, priorLabel),
+          uniformSublabel,
+        ),
+        note: "retail & on-premise recaps",
+        title: "Inspect units sold by product and retailer",
+      },
+      {
+        key: "conversion",
+        label: "Conversion %",
+        figure: convPct != null ? `${convPct.toFixed(1)}%` : "—",
+        delta: toUniformBandDelta(
+          formatPointDelta(convPct, conv?.previousPct, priorLabel),
+          uniformSublabel,
+        ),
+        note:
+          sold > 0 && convEngagements > 0
+            ? `${sold.toLocaleString("en-US")} ÷ ${convEngagements.toLocaleString("en-US")}`
+            : "retail & on-premise",
+        title: "Inspect sample-to-sale conversion by product and retailer",
+      },
+      {
+        key: "activations",
+        label: "Events run",
+        figure: <CountReel value={totalEvents} />,
+        delta: toUniformBandDelta(
+          formatPercentDelta(totalEvents, priorEvents, priorLabel),
+          uniformSublabel,
+        ),
+        note: "approved activations",
+        title: "Plot approved events run per week and top stores",
+      },
+      {
+        key: "avg",
+        label: "Avg / event",
+        figure: avgPerEvent != null ? <CountReel value={avgPerEvent} /> : "—",
+        delta: toUniformBandDelta(
+          formatPercentDelta(avgPerEvent, priorAvg, priorLabel),
+          uniformSublabel,
+        ),
+        note: "sampled per activation",
+        title: "Plot average sampled per activation",
+      },
+    ],
+    [
+      totalSampled,
+      priorSampled,
+      priorLabel,
+      uniformSublabel,
+      totalEvents,
+      sold,
+      conv?.previousSold,
+      conv?.previousPct,
+      convPct,
+      convEngagements,
+      priorEvents,
+      avgPerEvent,
+      priorAvg,
+    ],
+  );
+
+  // When 7d is selected, keep KPIs strictly 7d while giving the weekly line chart 6 weeks of context.
+  const trendWindow = useMemo(
+    () =>
+      range === "7d"
+        ? weeksWindowWithCurrent(6)
+        : { startDate, endDate },
+    [range, startDate, endDate],
+  );
+
+  const reportMetric: ReportChartMetric =
+    activeKpi === "activations"
+      ? "activations"
+      : activeKpi === "avg"
+        ? "avg"
+        : "sampled";
+
+  const isActivityKpi =
+    activeKpi === "sampled" ||
+    activeKpi === "activations" ||
+    activeKpi === "avg";
+
+  const effectiveActivityView: ActivityStageView =
+    activeKpi !== "sampled" && activityView === "products"
+      ? "velocity"
+      : activityView;
+
+  const visibleActivityViews = useMemo(
+    () =>
+      ACTIVITY_VIEWS.filter(
+        (v) => !v.sampledOnly || activeKpi === "sampled",
+      ),
+    [activeKpi],
+  );
+
+  const stageCopy = useMemo(
+    () =>
+      stageHeaderCopy(
+        activeKpi,
+        effectiveActivityView,
+        salesView,
+        effectiveActivityView === "velocity" && isActivityKpi && range === "7d"
+          ? `${friendlyDates} (showing 6-week trend)`
+          : friendlyDates,
+      ),
+    [
+      activeKpi,
+      effectiveActivityView,
+      salesView,
+      isActivityKpi,
+      range,
+      friendlyDates,
+    ],
+  );
+
+  return (
+    <section
+      data-program-performance-stage="true"
+      aria-label={sectionTitle || "Program performance"}
+      className="spark-card w-full overflow-hidden"
+    >
+      {sectionTitle || headerControls ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6"
+          style={{
+            borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
+            {sectionTitle ? (
+              <h2
+                className="display text-base sm:text-lg font-semibold m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {sectionTitle}
+              </h2>
+            ) : null}
+            <span
+              className="text-xs font-medium tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {friendlyDates}
+            </span>
+          </div>
+          {headerControls ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {headerControls}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <FusedKpiHeaderBand
+        items={kpiTabs}
+        activeKey={activeKpi}
+        onSelect={(key) => setActiveKpi(key as PerformanceKpiTabKey)}
+        ariaLabel="Program KPI chart switcher"
+      />
+
+      <div className="p-5 lg:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3
+              className="display text-base sm:text-lg font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {stageCopy.title}
+            </h3>
+            <p
+              className="text-xs mt-0.5 m-0 leading-relaxed"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {stageCopy.subtitle}
+            </p>
+          </div>
+
+          {isActivityKpi ? (
+            <div
+              className="pill-group max-w-full overflow-x-auto"
+              role="tablist"
+              aria-label="Chart breakdown view"
+            >
+              {visibleActivityViews.map((tab) => {
+                const active = effectiveActivityView === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActivityView(tab.key)}
+                    className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div
+              className="pill-group max-w-full overflow-x-auto"
+              role="tablist"
+              aria-label="Sales breakdown view"
+            >
+              {SALES_VIEWS.map((tab) => {
+                const active = salesView === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSalesView(tab.key)}
+                    className={`pill-btn whitespace-nowrap ${active ? "on" : ""}`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {isActivityKpi ? (
+          <Suspense fallback={<PanelSkeleton label="Loading chart" />}>
+            {effectiveActivityView === "velocity" ? (
+              <ConsumersPerWeek
+                tenantId={tenantId}
+                startDate={trendWindow.startDate}
+                endDate={trendWindow.endDate}
+                metric={reportMetric}
+                comparePrior={range !== "7d"}
+                hideRestingHeadline
+                height={256}
+              />
+            ) : effectiveActivityView === "stores" ? (
+              <div className="space-y-5">
+                <ConsumersByStore
+                  tenantId={tenantId}
+                  startDate={startDate}
+                  endDate={endDate}
+                  metric={reportMetric}
+                />
+                <ConsumersPerEvent
+                  tenantId={tenantId}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              </div>
+            ) : effectiveActivityView === "states" ? (
+              <ConsumersByState
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                metric={reportMetric}
+              />
+            ) : (
+              <SamplesByProduct
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+              />
+            )}
+          </Suspense>
+        ) : (
+          <ErrorBoundary
+            key={`sales|${tenantId}|${startDate}|${endDate}|${activeKpi}`}
+            fallback={null}
+          >
+            <Suspense fallback={<PanelSkeleton label="Loading sales breakdown" />}>
+              <SalesAndConversionStageBody
+                tenantId={tenantId}
+                startDate={startDate}
+                endDate={endDate}
+                mode={activeKpi === "conversion" ? "conversion" : "sold"}
+                view={salesView}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        )}
+
+        {sold > 0 ? (
+          <div
+            className="pt-4"
+            style={{
+              borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+            }}
+          >
+            <FunnelConversionStrip
+              engaged={engagedCount}
+              sampled={totalSampled}
+              sold={sold}
+              explicitConvPct={convPct}
+              rangeLabel={rangeLabel || friendlyDates}
+              collapseEqualEngaged
+              compact={isActivityKpi}
+            />
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+};
+
+export const ProgramPerformanceStage: React.FC<ProgramPerformanceStageProps> = (
+  props,
+) => (
+  <ErrorBoundary
+    key={`${props.tenantId}|${props.startDate}|${props.endDate}`}
+    fallback={null}
+  >
+    <Suspense fallback={<PanelSkeleton label="Loading program KPIs & chart" />}>
+      <ProgramPerformanceStageInner {...props} />
+    </Suspense>
+  </ErrorBoundary>
+);
+
+export default ProgramPerformanceStage;

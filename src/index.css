@@ -1722,14 +1722,15 @@ a.spark-upcoming-row:focus-visible {
   box-shadow: 0 1px 2px rgba(20, 22, 15, 0.08), 0 0 0 1px rgba(20, 22, 15, 0.06);
 }
 
-/* Dashboard page frame. One column up to a laptop; from 1720px the
-   working detail (sheets, staffing, time clock) moves into a second
-   column beside the page. */
+/* Dashboard page frame. Full page width on every screen; from 1720px the
+   working detail (sheets, staffing, time clock) sits beside the top ops
+   triage row while Program Analytics (#performance) spans full width below. */
 .spark-dash {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: 1.5rem;
-  max-width: 80rem;
+  width: 100%;
+  max-width: none;
 }
 .spark-dash > * {
   min-width: 0;
@@ -1740,12 +1741,18 @@ a.spark-upcoming-row:focus-visible {
 @media (min-width: 1720px) {
   .spark-dash {
     max-width: none;
-    grid-template-columns: minmax(0, 80rem) minmax(340px, 440px);
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
     grid-template-areas:
       "top rail"
-      "rest rail";
+      "rest rest";
     column-gap: 1.5rem;
     align-items: start;
+  }
+  .spark-dash:not(:has(.spark-dash-rail)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "top"
+      "rest";
   }
   .spark-dash-top {
     grid-area: top;

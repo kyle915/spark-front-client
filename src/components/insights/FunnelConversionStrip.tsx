@@ -9,6 +9,8 @@ export interface FunnelConversionStripProps {
   explicitConvPct?: number | null;
   rangeLabel?: string;
   compact?: boolean;
+  /** When true and engaged <= sampled (no dry engagements), collapse to Sampled → Sold. */
+  collapseEqualEngaged?: boolean;
   className?: string;
 }
 
@@ -25,6 +27,7 @@ export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
   explicitConvPct,
   rangeLabel,
   compact = false,
+  collapseEqualEngaged = false,
   className = "",
 }) => {
   const funnel = computeFunnelSteps({
@@ -37,6 +40,8 @@ export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
   if (!funnel.hasData) return null;
 
   const [stepEngaged, stepSampled, stepSold] = funnel.steps;
+  const collapseToTwoSteps =
+    collapseEqualEngaged && (engaged ?? 0) <= (sampled ?? 0);
 
   const renderBadge = (label: string | null, ariaDesc: string) => (
     <div
@@ -120,7 +125,9 @@ export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
           className="text-xs font-semibold m-0"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          Shopper funnel · Engaged → Sampled → Sold
+          {collapseToTwoSteps
+            ? "Sample-to-sale conversion · Sampled → Sold"
+            : "Shopper funnel · Engaged → Sampled → Sold"}
         </p>
         {rangeLabel ? (
           <span
@@ -132,19 +139,38 @@ export const FunnelConversionStrip: React.FC<FunnelConversionStripProps> = ({
         ) : null}
       </div>
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-        {renderStep(stepEngaged, "rgba(var(--spark-ink-rgb), 0.35)")}
-        {renderBadge(
-          funnel.engagedToSampledBadge,
-          `Engaged to sampled rate: ${funnel.engagedToSampledBadge ?? "unavailable"}`,
-        )}
-        {renderStep(stepSampled, "rgba(var(--spark-ink-rgb), 0.65)")}
-        {renderBadge(
-          funnel.sampledToSoldBadge,
-          `Sampled to sold conversion rate: ${funnel.sampledToSoldBadge ?? "unavailable"}`,
-        )}
-        {renderStep(stepSold, "var(--spark-ok-ink)")}
-      </div>
+      {collapseToTwoSteps ? (
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          {renderStep(
+            { ...stepSampled, label: "Consumers sampled", barPct: 100 },
+            "rgba(var(--spark-ink-rgb), 0.65)",
+          )}
+          {renderBadge(
+            funnel.sampledToSoldBadge
+              ? `${funnel.sampledToSoldBadge} converted`
+              : null,
+            `Sampled to sold conversion rate: ${funnel.sampledToSoldBadge ?? "unavailable"}`,
+          )}
+          {renderStep(
+            { ...stepSold, label: "Units sold" },
+            "var(--spark-ok-ink)",
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          {renderStep(stepEngaged, "rgba(var(--spark-ink-rgb), 0.35)")}
+          {renderBadge(
+            funnel.engagedToSampledBadge,
+            `Engaged to sampled rate: ${funnel.engagedToSampledBadge ?? "unavailable"}`,
+          )}
+          {renderStep(stepSampled, "rgba(var(--spark-ink-rgb), 0.65)")}
+          {renderBadge(
+            funnel.sampledToSoldBadge,
+            `Sampled to sold conversion rate: ${funnel.sampledToSoldBadge ?? "unavailable"}`,
+          )}
+          {renderStep(stepSold, "var(--spark-ok-ink)")}
+        </div>
+      )}
     </div>
   );
 };

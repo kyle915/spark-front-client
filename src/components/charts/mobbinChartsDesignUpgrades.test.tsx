@@ -6,6 +6,12 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { FusedKpiHeaderBand } from "./FusedKpiHeaderBand";
 import { computeMonthlyConversionSeries } from "./fusedKpiTabs";
+import {
+  aggregateSkuSalesBreakdown,
+  formatFriendlyDateRange,
+  formatPriorLegendLabel,
+  normalizeDeltaSublabel,
+} from "./programPerformanceHelpers";
 import { ChartHoverCard } from "./ChartHoverCard";
 import { RankedBarList, RankedBarModeToggle } from "./RankedBarList";
 import { computeRankedBarItems } from "./rankedBarListMath";
@@ -101,12 +107,13 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
     expect(html).toContain("10,782");
     expect(html).toContain("+24%");
     expect(html).not.toContain("linearGradient");
+    expect(html).not.toContain("truncate");
     expect(readSrc("components/charts/FusedKpiHeaderBand.tsx")).not.toContain(
       "MiniSparkline",
     );
   });
 
-  it("derives monthly conversion series safely and wires unified range on SparkInsights", () => {
+  it("derives monthly conversion series safely and mounts full-width ProgramPerformanceStage on Admin & Client dashboards", () => {
     const conv = computeMonthlyConversionSeries([
       { month: "Jan", consumersSampled: 200, unitsSold: 50 },
       { month: "Feb", consumersSampled: 0, unitsSold: 0 },
@@ -115,10 +122,87 @@ describe("1. Fused KPI metric tab header band & unified date range", () => {
     expect(conv.values).toEqual([25, null, 30]);
     expect(conv.hasData).toBe(true);
 
+    const stageSrc = readSrc("components/charts/ProgramPerformanceStage.tsx");
+    expect(stageSrc).toContain("FusedKpiHeaderBand");
+    expect(stageSrc).toContain("TenantSkuScorecardQuery");
+    expect(stageSrc).toContain("collapseEqualEngaged");
+
     const insightsSrc = readSrc("components/pages/insights/SparkInsights.tsx");
-    expect(insightsSrc).toContain("FusedKpiHeaderBand");
-    expect(insightsSrc).toContain("InsightsFusedKpiStage");
+    expect(insightsSrc).toContain("ProgramPerformanceStage");
     expect(insightsSrc).toContain("hideYearSelect");
+    expect(insightsSrc).toContain("insights-store-slot");
+
+    const clientDashSrc = readSrc(
+      "components/pages/client-dashboard/SparkClientDashboard.tsx",
+    );
+    expect(clientDashSrc).toContain("<ProgramPerformanceStage");
+
+    const cssSrc = readSrc("index.css");
+    expect(cssSrc).toContain('"rest rest"');
+  });
+
+  it("formats human-friendly dates, non-stuttering prior legends, uniform delta sublabels, and SKU/retailer sales splits", () => {
+    expect(formatFriendlyDateRange("2026-11-05", "2026-11-30")).toBe(
+      "Nov 5 – 30, 2026",
+    );
+    expect(formatFriendlyDateRange("2026-11-05", "2026-12-05")).toBe(
+      "Nov 5 – Dec 5, 2026",
+    );
+    expect(formatFriendlyDateRange("2025-12-28", "2026-01-27")).toBe(
+      "Dec 28, 2025 – Jan 27, 2026",
+    );
+
+    expect(formatPriorLegendLabel("prior 31d")).toBe("Prior 31d");
+    expect(formatPriorLegendLabel("Oct 5 – Nov 4")).toBe(
+      "Prior (Oct 5 – Nov 4)",
+    );
+
+    expect(normalizeDeltaSublabel("30d", "Oct 5 – Nov 4, 2026")).toBe(
+      "vs prior 30d",
+    );
+    expect(normalizeDeltaSublabel("ytd", "prior year")).toBe("vs prior YTD");
+
+    const agg = aggregateSkuSalesBreakdown([
+      {
+        productId: "p1",
+        productName: "Mango 12oz",
+        unitsSold: 120,
+        samplesCount: 400,
+        conversionPct: 30,
+        demosCount: 10,
+        topRetailers: [
+          { retailerName: "H-E-B", unitsSold: 80, samplesCount: 200, demosCount: 5 },
+          { retailerName: "Whole Foods", unitsSold: 40, samplesCount: 200, demosCount: 5 },
+        ],
+      },
+      {
+        productId: "p2",
+        productName: "Berry 12oz",
+        unitsSold: 50,
+        samplesCount: 250,
+        conversionPct: 20,
+        demosCount: 6,
+        topRetailers: [
+          { retailerName: "H-E-B", unitsSold: 50, samplesCount: 250, demosCount: 6 },
+        ],
+      },
+    ]);
+    expect(agg.byProductSold.map((r) => [r.label, r.value])).toEqual([
+      ["Mango 12oz", 120],
+      ["Berry 12oz", 50],
+    ]);
+    expect(agg.byRetailerSold.map((r) => [r.label, r.value])).toEqual([
+      ["H-E-B", 130],
+      ["Whole Foods", 40],
+    ]);
+    expect(agg.byProductConversion[0]).toMatchObject({
+      label: "Mango 12oz",
+      value: 30,
+    });
+    expect(agg.byRetailerConversion[0]).toMatchObject({
+      label: "H-E-B",
+      value: 28.9,
+    });
   });
 });
 
@@ -363,6 +447,23 @@ describe("4. Goal pacing bullet bar, 100% stacked activation mix & funnel badges
     expect(html).toContain("2,000");
     expect(html).toContain("1,500");
     expect(html).toContain("375");
+
+    // When collapseEqualEngaged is enabled and engaged === sampled, avoid redundant "814 -> 100% -> 814"
+    const collapsed = renderToStaticMarkup(
+      <FunnelConversionStrip
+        engaged={814}
+        sampled={814}
+        sold={168}
+        explicitConvPct={20.6}
+        rangeLabel="30d"
+        collapseEqualEngaged
+      />,
+    );
+    expect(collapsed).toContain("Consumers sampled");
+    expect(collapsed).toContain("Units sold");
+    expect(collapsed).toContain("20.6% converted");
+    expect(collapsed).not.toContain("Engaged");
+    expect(collapsed).not.toContain(">100%<");
   });
 });
 

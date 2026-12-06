@@ -52,6 +52,7 @@ import {
   valueLabels,
 } from "@/lib/sparkChart";
 import { computeTypicalWeeksScale } from "@/lib/typicalWeeksScale";
+import { formatPriorLegendLabel } from "./programPerformanceHelpers";
 import { useAppearance } from "@/theme/appearance";
 
 const lastValue = valueLabels("last");
@@ -79,6 +80,10 @@ type Window = {
   endDate: string;
   metric?: ReportChartMetric;
   comparePrior?: boolean;
+  /** Suppress the resting KPI headline when fused under a KPI header band. */
+  hideRestingHeadline?: boolean;
+  /** Optional plot height override in px. */
+  height?: number;
 };
 
 /** Keeps one chart's failed or slow query from taking the page with it. */
@@ -127,6 +132,8 @@ const WeeklyPlot: React.FC<{
   priorShortLabel?: string;
   metric: ReportChartMetric;
   note?: string;
+  hideRestingHeadline?: boolean;
+  height?: number;
 }> = ({
   tenantId,
   startDate,
@@ -136,6 +143,8 @@ const WeeklyPlot: React.FC<{
   priorShortLabel = "prior window",
   metric,
   note,
+  hideRestingHeadline = false,
+  height = WEEKLY_HEIGHT,
 }) => {
   const appearance = useAppearance();
   const [focusTypical, setFocusTypical] = useState(false);
@@ -220,7 +229,7 @@ const WeeklyPlot: React.FC<{
     void appearance;
     if (!focusTypical || !spikeMeta) {
       const main = lineSeries({
-        label: alignedPrior ? "Selected window" : axisCopy.measure,
+        label: alignedPrior ? "This period" : axisCopy.measure,
         data: trend.values,
         area: true,
         provisionalFromIndex: provisionalIdx,
@@ -228,7 +237,7 @@ const WeeklyPlot: React.FC<{
       if (!alignedPrior) return [main];
       const ghost: ChartDataset<"line", Array<number | null>> = {
         ...lineSeries({
-          label: `Prior (${priorShortLabel})`,
+          label: formatPriorLegendLabel(priorShortLabel),
           data: alignedPrior,
           quiet: true,
         }),
@@ -513,12 +522,16 @@ const WeeklyPlot: React.FC<{
     <div className="flex flex-col gap-2">
       <ChartBlock
         title={axisCopy.title}
-        height={WEEKLY_HEIGHT}
+        height={height}
         categoryHeader="Week"
         valueHeader={axisCopy.measure}
-        secondaryHeader={alignedPrior ? `Prior (${priorShortLabel})` : undefined}
+        secondaryHeader={
+          alignedPrior ? formatPriorLegendLabel(priorShortLabel) : undefined
+        }
         tableRows={tableRows}
-        headline={<ChartHeadlineMetric readout={readout} />}
+        headline={
+          hideRestingHeadline ? undefined : <ChartHeadlineMetric readout={readout} />
+        }
         onModeChange={handleModeChange}
         onPlotMouseLeave={resetHover}
         headerAction={
@@ -592,6 +605,8 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
   endDate,
   metric = "sampled",
   note,
+  hideRestingHeadline = false,
+  height,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   return (
@@ -602,6 +617,8 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
       breakdown={breakdown}
       metric={metric}
       note={note}
+      hideRestingHeadline={hideRestingHeadline}
+      height={height}
     />
   );
 };
@@ -617,6 +634,8 @@ const WeeklyCompared: React.FC<
   priorShortLabel,
   metric = "sampled",
   note,
+  hideRestingHeadline = false,
+  height,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const priorBreakdown = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
@@ -630,6 +649,8 @@ const WeeklyCompared: React.FC<
       priorShortLabel={priorShortLabel}
       metric={metric}
       note={note}
+      hideRestingHeadline={hideRestingHeadline}
+      height={height}
     />
   );
 };
@@ -643,7 +664,7 @@ export const ConsumersPerWeek: React.FC<Window & { note?: string }> = (props) =>
   return (
     <Guard
       title={axisCopy.title}
-      height={WEEKLY_HEIGHT}
+      height={props.height ?? WEEKLY_HEIGHT}
       tenantId={props.tenantId}
       startDate={props.startDate}
       endDate={props.endDate}
