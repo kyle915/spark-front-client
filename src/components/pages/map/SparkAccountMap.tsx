@@ -37,6 +37,7 @@ import { COVERAGE_MARK } from "@/shared/map/markerIcons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
+import SavedFilterViews from "@/shared/SavedFilterViews";
 import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
 import { matchesTerritory } from "@/shared/usStates";
 import {
@@ -85,6 +86,13 @@ import {
   stripAiWaveSearchParams,
   type AiWavePrefill,
 } from "./aiWaveParams";
+import {
+  buildAccountMapShareUrl,
+  normalizeAccountMapSnapshot,
+  parseAccountMapSearchParams,
+  writeAccountMapSearchParams,
+  type AccountMapViewSnapshot,
+} from "./accountMapViewUrl";
 import StoreSignalsCard from "./StoreSignalsCard";
 import {
   isOosOrReorderSignal,
@@ -125,23 +133,6 @@ function shortDay(iso: string | null): string | null {
 }
 
 const LIST_ROWS = 200;
-
-const coverageFilterFromParam = (raw: string | null): CoverageFilter => {
-  switch ((raw ?? "").toLowerCase()) {
-    case "sampled":
-      return "sampled";
-    case "repeat":
-      return "repeat";
-    case "never_visited":
-    case "never-visited":
-    case "never":
-      return "never_visited";
-    case "planned":
-      return "planned";
-    default:
-      return "all";
-  }
-};
 
 function StoreRow({
   store,
@@ -306,28 +297,6 @@ function StoreRow({
 
 const selectStyle: React.CSSProperties = { maxWidth: 220 };
 
-const STATE_NAME_TO_CODE: Record<string, string> = {
-  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA",
-  colorado: "CO", connecticut: "CT", delaware: "DE", florida: "FL", georgia: "GA",
-  hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA",
-  kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD",
-  massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO",
-  montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ",
-  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND",
-  ohio: "OH", oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI",
-  "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT",
-  vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV",
-  wisconsin: "WI", wyoming: "WY", "district of columbia": "DC",
-};
-
-const normalizeStateParam = (raw: string | null): string => {
-  if (!raw) return "all";
-  const t = raw.trim();
-  if (!t || t.toLowerCase() === "all") return "all";
-  if (t.length === 2) return t.toUpperCase();
-  return STATE_NAME_TO_CODE[t.toLowerCase()] ?? t.toUpperCase();
-};
-
 const isStoreOverdueBy = (store: Store, cutoffMs: number): boolean => {
   if (store.planned || !store.lastVisitDate) return false;
   const ms = Date.parse(store.lastVisitDate);
@@ -344,25 +313,30 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
 
-  const [coverage, setCoverage] = useState<CoverageFilter>(() =>
-    coverageFilterFromParam(searchParams.get("coverage")),
+  const [initialMapView] = useState<AccountMapViewSnapshot>(() =>
+    parseAccountMapSearchParams(searchParams),
   );
-  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
-  const [stateFilter, setStateFilter] = useState(() =>
-    normalizeStateParam(searchParams.get("state")),
+  const lastWrittenSearchRef = useRef<string>(searchParams.toString());
+
+  const [coverage, setCoverage] = useState<CoverageFilter>(
+    () => initialMapView.coverage,
   );
-  const [aiStates, setAiStates] = useState<string[]>([]);
+  const [search, setSearch] = useState(() => initialMapView.q);
+  const [stateFilter, setStateFilter] = useState(() => initialMapView.state);
+  const [aiStates, setAiStates] = useState<string[]>(
+    () => initialMapView.states,
+  );
   const [aiBanner, setAiBanner] = useState<string | null>(null);
   const [aiParsing, setAiParsing] = useState(false);
-  const [overdueDaysWindow, setOverdueDaysWindow] = useState<number>(60);
-  const [overdueOnly, setOverdueOnly] = useState(
-    () => searchParams.get("overdue") === "1",
+  const [overdueDaysWindow, setOverdueDaysWindow] = useState<number>(
+    () => initialMapView.overdueDays,
   );
-  const [signalsOnly, setSignalsOnly] = useState(
-    () => searchParams.get("signals") === "1",
+  const [overdueOnly, setOverdueOnly] = useState(() => initialMapView.overdue);
+  const [signalsOnly, setSignalsOnly] = useState(() => initialMapView.signals);
+  const [retailerFilter, setRetailerFilter] = useState(
+    () => initialMapView.retailer,
   );
-  const [retailerFilter, setRetailerFilter] = useState("all");
-  const [marketFilter, setMarketFilter] = useState("all");
+  const [marketFilter, setMarketFilter] = useState(() => initialMapView.market);
   const [extraPins, setExtraPins] = useState<MapPinRow[]>([]);
   const [waveRefreshKey, setWaveRefreshKey] = useState(0);
   const [selectedWaveMap, setSelectedWaveMap] = useState<Map<string, WaveTargetStore>>(
@@ -422,23 +396,90 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     };
   }, [tenantId, pageSize]);
 
+  const mapViewSnapshot = useMemo<AccountMapViewSnapshot>(
+    () => ({
+      q: search,
+      coverage,
+      state: stateFilter,
+      states: aiStates,
+      retailer: retailerFilter,
+      market: marketFilter,
+      overdue: overdueOnly,
+      overdueDays: overdueDaysWindow,
+      signals: signalsOnly,
+    }),
+    [
+      search,
+      coverage,
+      stateFilter,
+      aiStates,
+      retailerFilter,
+      marketFilter,
+      overdueOnly,
+      overdueDaysWindow,
+      signalsOnly,
+    ],
+  );
+
+  // Sync local filter changes into the URL so any map slice can be copied or
+  // shared as a permalink (without stripping transient planWave/aiWave params).
   useEffect(() => {
-    const q = searchParams.get("q");
-    if (q != null && q !== search) setSearch(q);
-    const cov = coverageFilterFromParam(searchParams.get("coverage"));
-    if (cov !== coverage) setCoverage(cov);
-    const st = normalizeStateParam(searchParams.get("state"));
-    if (st !== "all" && st !== stateFilter) setStateFilter(st);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- URL seeds Jump deep-links once
+    const nextParams = writeAccountMapSearchParams(
+      searchParams,
+      mapViewSnapshot,
+    );
+    const nextStr = nextParams.toString();
+    if (nextStr !== searchParams.toString()) {
+      lastWrittenSearchRef.current = nextStr;
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [mapViewSnapshot, searchParams, setSearchParams]);
+
+  // Apply external deep-links (Jump / Cmd+K / shared URLs / Back-Forward).
+  useEffect(() => {
+    const currentStr = searchParams.toString();
+    if (currentStr === lastWrittenSearchRef.current) return;
+    lastWrittenSearchRef.current = currentStr;
+    const parsed = parseAccountMapSearchParams(searchParams);
+    setSearch(parsed.q);
+    setCoverage(parsed.coverage);
+    setStateFilter(parsed.state);
+    setAiStates(parsed.states);
+    setRetailerFilter(parsed.retailer);
+    setMarketFilter(parsed.market);
+    setOverdueOnly(parsed.overdue);
+    setOverdueDaysWindow(parsed.overdueDays);
+    setSignalsOnly(parsed.signals);
   }, [searchParams]);
 
   const setCoverageFilter = (next: CoverageFilter) => {
     setCoverage(next);
-    const params = new URLSearchParams(searchParams);
-    if (next === "all") params.delete("coverage");
-    else params.set("coverage", next);
-    setSearchParams(params, { replace: true });
   };
+
+  const applyMapViewSnapshot = useCallback((raw: AccountMapViewSnapshot) => {
+    const snap = normalizeAccountMapSnapshot(raw);
+    setSearch(snap.q);
+    setCoverage(snap.coverage);
+    setStateFilter(snap.state);
+    setAiStates(snap.states);
+    setRetailerFilter(snap.retailer);
+    setMarketFilter(snap.market);
+    setOverdueOnly(snap.overdue);
+    setOverdueDaysWindow(snap.overdueDays);
+    setSignalsOnly(snap.signals);
+    setAiBanner(null);
+  }, []);
+
+  const buildMapShareUrl = useCallback(
+    (snap: AccountMapViewSnapshot) => {
+      const originAndPath =
+        typeof window !== "undefined"
+          ? `${window.location.origin}${window.location.pathname}`
+          : "/account-map";
+      return buildAccountMapShareUrl(originAndPath, searchParams, snap);
+    },
+    [searchParams],
+  );
 
   useEffect(() => {
     setExtraPins([]);
@@ -632,28 +673,33 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     () => marketOptions(scopedStores, stateFilter),
     [scopedStores, stateFilter],
   );
+  const optionsSettled =
+    scopedStores.length > 0 && list.status !== "loading" && !loadingRest;
   useEffect(() => {
+    if (!optionsSettled) return;
     if (stateFilter !== "all" && !states.includes(stateFilter)) {
       setStateFilter("all");
       setMarketFilter("all");
     }
-  }, [stateFilter, states]);
+  }, [optionsSettled, stateFilter, states]);
   useEffect(() => {
+    if (!optionsSettled) return;
     if (
       retailerFilter !== "all" &&
       !retailers.some((r) => r.key === retailerFilter)
     ) {
       setRetailerFilter("all");
     }
-  }, [retailerFilter, retailers]);
+  }, [optionsSettled, retailerFilter, retailers]);
   useEffect(() => {
+    if (!optionsSettled) return;
     if (
       marketFilter !== "all" &&
       !markets.some((m) => m.key === marketFilter)
     ) {
       setMarketFilter("all");
     }
-  }, [marketFilter, markets]);
+  }, [optionsSettled, marketFilter, markets]);
   const filtering =
     hasFilters({ ...filters, q: search }) || overdueOnly || signalsOnly;
 
@@ -876,7 +922,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       setWaveInitialSchedule(prefill);
       setWaveSheetOpen(true);
     }
-    setSearchParams(stripAiWaveSearchParams(searchParams), { replace: true });
+    const stripped = stripAiWaveSearchParams(searchParams);
+    lastWrittenSearchRef.current = stripped.toString();
+    setSearchParams(stripped, { replace: true });
   }, [
     loadRest,
     loadingRest,
@@ -929,9 +977,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       selectedCount: picked.length,
       requestedCount: planWave.count,
     });
-    setSearchParams(stripPlanWaveSearchParams(searchParams), {
-      replace: true,
-    });
+    const stripped = stripPlanWaveSearchParams(searchParams);
+    lastWrittenSearchRef.current = stripped.toString();
+    setSearchParams(stripped, { replace: true });
   }, [
     filtered,
     loadRest,
@@ -1119,12 +1167,18 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setMarketFilter("all");
     setRetailerFilter("all");
     setSearch("");
-    const params = new URLSearchParams(searchParams);
-    params.delete("q");
-    params.delete("coverage");
-    params.delete("state");
-    params.delete("overdue");
-    params.delete("signals");
+    const params = writeAccountMapSearchParams(searchParams, {
+      q: "",
+      coverage: "all",
+      state: "all",
+      states: [],
+      retailer: "all",
+      market: "all",
+      overdue: false,
+      overdueDays: 60,
+      signals: false,
+    });
+    lastWrittenSearchRef.current = params.toString();
     setSearchParams(params, { replace: true });
   };
 
@@ -1366,6 +1420,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           style={selectStyle}
         >
           <option value="all">All states</option>
+          {stateFilter !== "all" && !states.includes(stateFilter) ? (
+            <option value={stateFilter}>{stateFilter}</option>
+          ) : null}
           {states.map((s) => (
             <option key={s} value={s}>
               {s}
@@ -1379,6 +1436,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           style={selectStyle}
         >
           <option value="all">All markets</option>
+          {marketFilter !== "all" &&
+          !markets.some((m) => m.key === marketFilter) ? (
+            <option value={marketFilter}>{marketFilter.replace("|", ", ")}</option>
+          ) : null}
           {markets.map((m) => (
             <option key={m.key} value={m.key}>
               {m.name} · {m.count}
@@ -1392,12 +1453,23 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           style={selectStyle}
         >
           <option value="all">All retailers</option>
+          {retailerFilter !== "all" &&
+          !retailers.some((r) => r.key === retailerFilter) ? (
+            <option value={retailerFilter}>{retailerFilter}</option>
+          ) : null}
           {retailers.map((r) => (
             <option key={r.key} value={r.key}>
               {r.name} · {r.count}
             </option>
           ))}
         </select>
+        <SavedFilterViews
+          prefsKey="accountMapViews"
+          snapshot={mapViewSnapshot}
+          onApply={applyMapViewSnapshot}
+          buildShareUrl={buildMapShareUrl}
+          placeholder="e.g. TX H-E-B Unvisited Doors"
+        />
         {filtering ? (
           <button
             type="button"

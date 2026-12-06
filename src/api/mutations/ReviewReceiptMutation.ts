@@ -21,6 +21,11 @@ export const ReviewReceiptMutation = graphql`
         status
         reviewNote
         reviewedAt
+        isFlagged
+        flagReason
+        precheckStatus
+        precheckSummary
+        matchedProduct
         reviewedBy {
           __typename
           uuid

@@ -1,6 +1,14 @@
-import { Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Check, ChevronLeft, ChevronRight, FileDown, Layers, Maximize2, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -29,7 +37,6 @@ import {
   DATE_RANGES,
   DECK_LAYOUTS,
   fallBackToAll,
-  INITIAL_GALLERY_VIEW,
   moveOrderedPhoto,
   photoCaption,
   photoFileName,
@@ -44,13 +51,22 @@ import {
   type GalleryView,
   type GalleryViewState,
 } from "./photoGallery";
+import {
+  buildPhotoViewShareUrl,
+  hasActivePhotoGalleryFilters,
+  hydratePhotoLibraryFilters,
+  normalizePhotoViewSnapshot,
+  parsePhotoViewSearchParams,
+  writePhotoViewSearchParams,
+  type PhotoViewSnapshot,
+} from "./photoViewUrl";
+import SavedFilterViews from "@/shared/SavedFilterViews";
 import { buildDeckHtml, openDeck } from "./photoDeck";
 import {
   buildRecapPhotosZipFilename,
   downloadRecapPhotosZip,
 } from "@/recap/recapPhotosZip";
 import {
-  EMPTY_LIBRARY_FILTERS,
   EMPTY_OPTIONS,
   isSearching,
   toGalleryPhoto,
@@ -634,9 +650,19 @@ const SparkPhotoGallery: React.FC = () => {
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const resetToNational = useCallback(() => setMode("national"), [setMode]);
-  const [library, setLibrary] = useState<LibraryFilters>(EMPTY_LIBRARY_FILTERS);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [initialSnap] = useState<PhotoViewSnapshot>(() =>
+    parsePhotoViewSearchParams(searchParams),
+  );
+  const lastWrittenSearchRef = useRef<string>(searchParams.toString());
+
+  const [library, setLibrary] = useState<LibraryFilters>(() =>
+    hydratePhotoLibraryFilters(initialSnap.library),
+  );
   const [libraryOptions, setLibraryOptions] = useState<LibraryOptions>(EMPTY_OPTIONS);
-  const [includePending, setIncludePending] = useState(false);
+  const [includePending, setIncludePending] = useState(
+    () => Boolean(initialSnap.includePending),
+  );
   const [isFilterPending, startFilterTransition] = useTransition();
   const searching = isSearching(library);
   const changeLibrary = (next: LibraryFilters) => {
@@ -645,15 +671,18 @@ const SparkPhotoGallery: React.FC = () => {
       setPage(0);
     });
   };
-  const [filters, setFilters] = useState<Filters>({
-    range: "90",
-    state: "",
-    category: "",
-    store: "",
-  });
-  const [storeDraft, setStoreDraft] = useState("");
+  const [filters, setFilters] = useState<Filters>(() => ({
+    range: initialSnap.range,
+    state: initialSnap.state,
+    category: initialSnap.category,
+    store: initialSnap.store,
+  }));
+  const [storeDraft, setStoreDraft] = useState(() => initialSnap.store);
   const [page, setPage] = useState(0);
-  const [view, setView] = useState<GalleryViewState>(INITIAL_GALLERY_VIEW);
+  const [view, setView] = useState<GalleryViewState>(() => ({
+    view: initialSnap.view,
+    chosen: Boolean(initialSnap.viewChosen),
+  }));
   const [noBestNote, setNoBestNote] = useState(false);
   const showAll = useCallback(() => {
     setView({ view: "all", chosen: false });
@@ -666,6 +695,100 @@ const SparkPhotoGallery: React.FC = () => {
       setPage(0);
     });
   };
+
+  const currentViewSnapshot = useMemo<PhotoViewSnapshot>(
+    () => ({
+      range: filters.range,
+      state: filters.state,
+      category: filters.category,
+      store: filters.store,
+      view: view.view,
+      viewChosen: view.chosen,
+      includePending: isAdmin ? includePending : false,
+      library: isSearching(library) ? library : undefined,
+    }),
+    [filters, view, isAdmin, includePending, library],
+  );
+
+  // Sync local filter changes into the URL so any filtered view can be copied
+  // or bookmarked directly.
+  useEffect(() => {
+    const nextParams = writePhotoViewSearchParams(
+      searchParams,
+      currentViewSnapshot,
+    );
+    const nextStr = nextParams.toString();
+    if (nextStr !== searchParams.toString()) {
+      lastWrittenSearchRef.current = nextStr;
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [currentViewSnapshot, searchParams, setSearchParams]);
+
+  // Apply external URL navigations (e.g. clicking a shared permalink or
+  // Back/Forward) without colliding with local edits.
+  useEffect(() => {
+    const currentStr = searchParams.toString();
+    if (currentStr === lastWrittenSearchRef.current) return;
+    lastWrittenSearchRef.current = currentStr;
+    const parsed = parsePhotoViewSearchParams(searchParams);
+    startFilterTransition(() => {
+      setFilters({
+        range: parsed.range,
+        state: parsed.state,
+        category: parsed.category,
+        store: parsed.store,
+      });
+      setStoreDraft(parsed.store);
+      setView({ view: parsed.view, chosen: Boolean(parsed.viewChosen) });
+      setNoBestNote(false);
+      setIncludePending(isAdmin ? Boolean(parsed.includePending) : false);
+      setLibrary(hydratePhotoLibraryFilters(parsed.library));
+      setPage(0);
+    });
+  }, [searchParams, isAdmin]);
+
+  const applyPhotoViewSnapshot = useCallback(
+    (snap: PhotoViewSnapshot) => {
+      const normalized = normalizePhotoViewSnapshot(snap);
+      startFilterTransition(() => {
+        setFilters({
+          range: normalized.range,
+          state: normalized.state,
+          category: normalized.category,
+          store: normalized.store,
+        });
+        setStoreDraft(normalized.store);
+        setView({
+          view: normalized.view,
+          chosen: Boolean(normalized.viewChosen ?? true),
+        });
+        setNoBestNote(false);
+        setIncludePending(isAdmin ? Boolean(normalized.includePending) : false);
+        setLibrary(hydratePhotoLibraryFilters(normalized.library));
+        setPage(0);
+      });
+    },
+    [isAdmin],
+  );
+
+  const buildPhotoShareUrl = useCallback(
+    (snap: PhotoViewSnapshot) => {
+      const originAndPath =
+        typeof window !== "undefined"
+          ? `${window.location.origin}${window.location.pathname}`
+          : "/photos";
+      return buildPhotoViewShareUrl(originAndPath, searchParams, snap);
+    },
+    [searchParams],
+  );
+
+  const clearGalleryFilters = useCallback(() => {
+    startFilterTransition(() => {
+      setFilters({ range: "90", state: "", category: "", store: "" });
+      setStoreDraft("");
+      setPage(0);
+    });
+  }, []);
   const [choices, setChoices] = useState<{
     categories: readonly string[];
     states: readonly string[];
@@ -844,6 +967,9 @@ const SparkPhotoGallery: React.FC = () => {
                 onChange={(e) => update({ state: e.target.value })}
               >
                 <option value="">All states</option>
+                {filters.state && !choices.states.includes(filters.state) ? (
+                  <option value={filters.state}>{filters.state}</option>
+                ) : null}
                 {choices.states.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -857,6 +983,10 @@ const SparkPhotoGallery: React.FC = () => {
                 onChange={(e) => update({ category: e.target.value })}
               >
                 <option value="">All photo types</option>
+                {filters.category &&
+                !choices.categories.includes(filters.category) ? (
+                  <option value={filters.category}>{filters.category}</option>
+                ) : null}
                 {choices.categories.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -870,6 +1000,20 @@ const SparkPhotoGallery: React.FC = () => {
                 value={storeDraft}
                 onChange={(e) => setStoreDraft(e.target.value)}
               />
+              {hasActivePhotoGalleryFilters(filters) ? (
+                <button
+                  type="button"
+                  onClick={clearGalleryFilters}
+                  className="text-xs underline px-1 cursor-pointer"
+                  style={{
+                    color: "var(--spark-text-secondary)",
+                    background: "none",
+                    border: 0,
+                  }}
+                >
+                  Clear filters
+                </button>
+              ) : null}
             </>
           ) : null}
           {searching && isAdmin ? (
@@ -886,6 +1030,15 @@ const SparkPhotoGallery: React.FC = () => {
               Include recaps waiting for approval
             </label>
           ) : null}
+          <div className="ml-auto flex items-center gap-1.5">
+            <SavedFilterViews
+              prefsKey="photoViews"
+              snapshot={currentViewSnapshot}
+              onApply={applyPhotoViewSnapshot}
+              buildShareUrl={buildPhotoShareUrl}
+              placeholder="e.g. TX H-E-B Endcaps — Last 30d"
+            />
+          </div>
         </div>
 
         {isFilterPending ? (

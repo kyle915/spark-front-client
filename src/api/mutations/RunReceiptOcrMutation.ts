@@ -17,11 +17,16 @@ export const RunReceiptOcrMutation = graphql`
       clientMutationId
       receipt {
         id
+        isFlagged
+        flagReason
         ocrStore
         ocrAmount
         ocrDate
         ocrText
         ocrRanAt
+        precheckStatus
+        precheckSummary
+        matchedProduct
       }
     }
   }

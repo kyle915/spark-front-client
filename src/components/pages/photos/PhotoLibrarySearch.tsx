@@ -54,10 +54,14 @@ export const LibrarySearchBar: React.FC<{
   options: Options;
   onFilters: (f: LibraryFilters) => void;
 }> = ({ tenantId, filters, options, onFilters }) => {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(filters.text);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const chips = useMemo(() => filterChips(filters, options), [filters, options]);
+
+  useEffect(() => {
+    setDraft(filters.text);
+  }, [filters.text]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

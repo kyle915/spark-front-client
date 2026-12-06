@@ -39,6 +39,15 @@ import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
 import { receiptCampaignPublicUrl } from "@/utils/publicHosts";
 import { inkRgba } from "@/theme/chartInk";
+import {
+  filterPendingByPrecheck,
+  normalizePrecheckStatus,
+  pickAutoOcrCandidateIds,
+  precheckBadgeMeta,
+  summarizePendingPrechecks,
+  type PendingTriageFilter,
+  type PrecheckStatus,
+} from "./receiptPrecheck";
 
 /**
  * Upload a single File to GCS and return its blob name, or throw. Mirrors
@@ -156,6 +165,9 @@ type Receipt = {
   ocrDate: string | null;
   ocrText: string | null;
   ocrRanAt: string | null;
+  precheckStatus: PrecheckStatus;
+  precheckSummary: string;
+  matchedProduct: string | null;
 };
 
 // Local overrides applied after a review / payout / OCR run so the row
@@ -166,11 +178,16 @@ type ReceiptOverride = {
   paidAt?: string | null;
   payoutLink?: string | null;
   rewardAmount?: string | null;
+  isFlagged?: boolean;
+  flagReason?: string | null;
   ocrStore?: string | null;
   ocrAmount?: string | null;
   ocrDate?: string | null;
   ocrText?: string | null;
   ocrRanAt?: string | null;
+  precheckStatus?: PrecheckStatus;
+  precheckSummary?: string;
+  matchedProduct?: string | null;
 };
 
 const formatDateTime = (raw: string | null | undefined): string => {
@@ -1007,6 +1024,26 @@ const ReceiptCard: React.FC<{
   const handle = receipt.payoutHandle?.trim() ?? "";
   const ocrLine = ocrSummary(receipt);
   const ocrRan = Boolean(receipt.ocrRanAt) || ocrLine != null;
+  const badge = precheckBadgeMeta(receipt.precheckStatus);
+  const effectiveStore =
+    receipt.storeName || receipt.ocrStore || "Unknown store";
+  const effectiveDate = receipt.purchaseDate || receipt.ocrDate;
+  const effectiveAmount = receipt.amount || receipt.ocrAmount;
+  const effectiveProduct = receipt.product || receipt.matchedProduct;
+  const usedOcrFallback =
+    (!receipt.storeName && Boolean(receipt.ocrStore)) ||
+    (!receipt.purchaseDate && Boolean(receipt.ocrDate)) ||
+    (!receipt.amount && Boolean(receipt.ocrAmount)) ||
+    (!receipt.product && Boolean(receipt.matchedProduct));
+  const summaryText = receipt.precheckSummary || receipt.flagReason || "";
+  const summaryColor =
+    receipt.precheckStatus === "matched"
+      ? "var(--spark-ok-ink, #1f5132)"
+      : receipt.precheckStatus === "duplicate"
+        ? "var(--spark-warn-badge-ink)"
+        : receipt.precheckStatus === "wrong_item"
+          ? "var(--spark-orange)"
+          : "var(--spark-text-meta)";
 
   return (
     <div className="spark-card overflow-hidden">
@@ -1073,29 +1110,30 @@ const ReceiptCard: React.FC<{
             </div>
             <div className="flex flex-col items-end gap-1.5 shrink-0">
               <span className={chip.cls}>{chip.label}</span>
-              {receipt.isFlagged && (
-                <span
-                  className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px]"
-                  style={{
-                    letterSpacing: "0.06em",
-                    background: "var(--spark-warn-badge-bg)",
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-warn-badge-ink)",
-                  }}
-                  title={receipt.flagReason || "Possible duplicate submission"}
-                >
-                  ⚠ Possible duplicate
-                </span>
-              )}
+              <span
+                className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px]"
+                style={{
+                  letterSpacing: "0.06em",
+                  background: badge.bg,
+                  border: `1px solid ${badge.border}`,
+                  color: badge.color,
+                }}
+                title={summaryText || badge.label}
+              >
+                {ocrBusy ? (
+                  <>
+                    <Spinner /> Scanning receipt…
+                  </>
+                ) : (
+                  badge.label
+                )}
+              </span>
             </div>
           </div>
 
-          {receipt.isFlagged && receipt.flagReason && (
-            <p
-              className="text-[11px] mt-1.5"
-              style={{ color: "var(--spark-warn-badge-ink)" }}
-            >
-              {receipt.flagReason}
+          {summaryText && (
+            <p className="text-[11px] mt-1.5" style={{ color: summaryColor }}>
+              {summaryText}
             </p>
           )}
 
@@ -1103,10 +1141,11 @@ const ReceiptCard: React.FC<{
             className="mono text-[10px] uppercase mt-2"
             style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
           >
-            {receipt.storeName || "Unknown store"}
-            {receipt.purchaseDate ? ` · ${formatDate(receipt.purchaseDate)}` : ""}
-            {receipt.amount ? ` · ${receipt.amount}` : ""}
-            {receipt.product ? ` · ${receipt.product}` : ""}
+            {effectiveStore}
+            {effectiveDate ? ` · ${formatDate(effectiveDate)}` : ""}
+            {effectiveAmount ? ` · ${formatMoney(effectiveAmount)}` : ""}
+            {effectiveProduct ? ` · ${effectiveProduct}` : ""}
+            {usedOcrFallback ? " · VIA OCR" : ""}
           </div>
 
           {/* OCR comparison + admin trigger */}
@@ -1288,7 +1327,8 @@ const SubmissionsQueue: React.FC<{
   campaignId: string;
   tab: TabKey;
   refreshKey: number;
-}> = ({ campaignId, tab, refreshKey }) => {
+  onQueueChanged?: () => void;
+}> = ({ campaignId, tab, refreshKey, onQueueChanged }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const { status, paid } = tabFilters(tab);
 
@@ -1320,6 +1360,11 @@ const SubmissionsQueue: React.FC<{
   const [busyId, setBusyId] = useState<string | null>(null);
   // OCR runs independently of review/payout, so it has its own busy id.
   const [ocrBusyId, setOcrBusyId] = useState<string | null>(null);
+  const [triageFilter, setTriageFilter] = useState<PendingTriageFilter>("all");
+  const [batchConfirmOpen, setBatchConfirmOpen] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const autoOcrAttemptedRef = useRef<Set<string>>(new Set());
+  const autoOcrHaltedRef = useRef(false);
 
   const receipts: Receipt[] = useMemo(() => {
     return (
@@ -1335,6 +1380,11 @@ const SubmissionsQueue: React.FC<{
               .trim() ||
             n.reviewedBy?.email ||
             null;
+          const isFlagged = ov.isFlagged ?? n.isFlagged ?? false;
+          const ocrRanAt = ov.ocrRanAt ?? n.ocrRanAt ?? null;
+          const precheckStatus =
+            ov.precheckStatus ??
+            normalizePrecheckStatus(n.precheckStatus, isFlagged, ocrRanAt);
           return {
             id: String(n.id),
             uuid: String(n.uuid),
@@ -1355,13 +1405,16 @@ const SubmissionsQueue: React.FC<{
             rewardAmount: ov.rewardAmount ?? n.rewardAmount ?? null,
             paidAt: ov.paidAt ?? n.paidAt ?? null,
             payoutLink: ov.payoutLink ?? n.payoutLink ?? null,
-            isFlagged: n.isFlagged ?? false,
-            flagReason: n.flagReason ?? null,
+            isFlagged,
+            flagReason: ov.flagReason ?? n.flagReason ?? null,
             ocrStore: ov.ocrStore ?? n.ocrStore ?? null,
             ocrAmount: ov.ocrAmount ?? n.ocrAmount ?? null,
             ocrDate: ov.ocrDate ?? n.ocrDate ?? null,
             ocrText: ov.ocrText ?? n.ocrText ?? null,
-            ocrRanAt: ov.ocrRanAt ?? n.ocrRanAt ?? null,
+            ocrRanAt,
+            precheckStatus,
+            precheckSummary: ov.precheckSummary ?? n.precheckSummary ?? "",
+            matchedProduct: ov.matchedProduct ?? n.matchedProduct ?? null,
           } satisfies Receipt;
         }) ?? []
     );
@@ -1372,6 +1425,30 @@ const SubmissionsQueue: React.FC<{
   const visible = useMemo(
     () => receipts.filter((r) => matchesTab(r, tab)),
     [receipts, tab],
+  );
+
+  const precheckCounts = useMemo(
+    () => summarizePendingPrechecks(visible),
+    [visible],
+  );
+
+  const displayed = useMemo(
+    () =>
+      tab === "pending"
+        ? filterPendingByPrecheck(visible, triageFilter)
+        : visible,
+    [tab, visible, triageFilter],
+  );
+
+  const readyToValidate = useMemo(
+    () =>
+      visible.filter(
+        (r) =>
+          r.status === "pending" &&
+          !r.isFlagged &&
+          r.precheckStatus === "matched",
+      ),
+    [visible],
   );
 
   const review = (
@@ -1451,43 +1528,142 @@ const SubmissionsQueue: React.FC<{
     });
   };
 
-  // Admin-triggered OCR. Independent of review/payout so it doesn't block
-  // them. OCR can be unavailable — surface the server message and never
-  // throw.
-  const runOcr = (receipt: Receipt) => {
-    if (ocrBusyId) return;
-    setOcrBusyId(receipt.id);
-    ocrCommit({
-      variables: { input: { id: receipt.id } },
-      onCompleted: (res) => {
-        setOcrBusyId(null);
-        const payload = res.runReceiptOcr;
-        if (payload?.success) {
-          showAlert(payload.message || "Receipt read.", "success");
-          setOverrides((prev) => ({
-            ...prev,
-            [receipt.id]: {
-              ...prev[receipt.id],
-              ocrStore: payload.receipt?.ocrStore ?? prev[receipt.id]?.ocrStore,
-              ocrAmount:
-                payload.receipt?.ocrAmount ?? prev[receipt.id]?.ocrAmount,
-              ocrDate: payload.receipt?.ocrDate ?? prev[receipt.id]?.ocrDate,
-              ocrText: payload.receipt?.ocrText ?? prev[receipt.id]?.ocrText,
-              ocrRanAt:
-                payload.receipt?.ocrRanAt ??
-                prev[receipt.id]?.ocrRanAt ??
-                new Date().toISOString(),
+  // Admin-triggered or silent background OCR for unscanned pending receipts.
+  // Independent of review/payout so it never blocks them, and degrades safely
+  // when Vision is unavailable.
+  const runOcr = useCallback(
+    (receipt: Receipt, opts?: { silent?: boolean }) => {
+      if (ocrBusyId) return;
+      setOcrBusyId(receipt.id);
+      ocrCommit({
+        variables: { input: { id: receipt.id } },
+        onCompleted: (res) => {
+          setOcrBusyId(null);
+          const payload = res.runReceiptOcr;
+          if (payload?.success) {
+            if (!opts?.silent) {
+              showAlert(payload.message || "Receipt read.", "success");
+            }
+            const nextFlagged =
+              payload.receipt?.isFlagged ?? receipt.isFlagged;
+            const nextRanAt =
+              payload.receipt?.ocrRanAt ?? new Date().toISOString();
+            setOverrides((prev) => ({
+              ...prev,
+              [receipt.id]: {
+                ...prev[receipt.id],
+                isFlagged: nextFlagged,
+                flagReason:
+                  payload.receipt?.flagReason ??
+                  prev[receipt.id]?.flagReason ??
+                  receipt.flagReason,
+                ocrStore:
+                  payload.receipt?.ocrStore ?? prev[receipt.id]?.ocrStore,
+                ocrAmount:
+                  payload.receipt?.ocrAmount ?? prev[receipt.id]?.ocrAmount,
+                ocrDate: payload.receipt?.ocrDate ?? prev[receipt.id]?.ocrDate,
+                ocrText: payload.receipt?.ocrText ?? prev[receipt.id]?.ocrText,
+                ocrRanAt: nextRanAt,
+                precheckStatus: normalizePrecheckStatus(
+                  payload.receipt?.precheckStatus,
+                  nextFlagged,
+                  nextRanAt,
+                ),
+                precheckSummary:
+                  payload.receipt?.precheckSummary ??
+                  prev[receipt.id]?.precheckSummary ??
+                  "",
+                matchedProduct:
+                  payload.receipt?.matchedProduct ??
+                  prev[receipt.id]?.matchedProduct ??
+                  null,
+              },
+            }));
+          } else {
+            if (opts?.silent) {
+              autoOcrHaltedRef.current = true;
+            } else {
+              showAlert(
+                payload?.message ?? "OCR is unavailable right now.",
+                "error",
+              );
+            }
+          }
+        },
+        onError: (err) => {
+          setOcrBusyId(null);
+          if (opts?.silent) {
+            autoOcrHaltedRef.current = true;
+          } else {
+            showAlert(`OCR failed: ${err.message}`, "error");
+          }
+        },
+      });
+    },
+    [ocrBusyId, ocrCommit, showAlert],
+  );
+
+  // Automatically pre-check any legacy pending receipts that arrived without
+  // OCR (one at a time, halting silently if Vision reports unavailable).
+  useEffect(() => {
+    if (tab !== "pending" || ocrBusyId || autoOcrHaltedRef.current) return;
+    const candidateIds = pickAutoOcrCandidateIds(
+      visible,
+      autoOcrAttemptedRef.current,
+    );
+    if (candidateIds.length === 0) return;
+    const nextReceipt = visible.find((r) => r.id === candidateIds[0]);
+    if (!nextReceipt) return;
+    autoOcrAttemptedRef.current.add(nextReceipt.id);
+    runOcr(nextReceipt, { silent: true });
+  }, [tab, ocrBusyId, visible, runOcr]);
+
+  const batchValidatePreMatched = async () => {
+    if (batchBusy || readyToValidate.length === 0) return;
+    setBatchBusy(true);
+    let validated = 0;
+    for (const receipt of readyToValidate) {
+      await new Promise<void>((resolve) => {
+        reviewCommit({
+          variables: {
+            input: {
+              id: receipt.id,
+              status: "validated",
+              note: "Auto-OCR pre-check matched",
             },
-          }));
-        } else {
-          showAlert(payload?.message ?? "OCR is unavailable right now.", "error");
-        }
-      },
-      onError: (err) => {
-        setOcrBusyId(null);
-        showAlert(`OCR failed: ${err.message}`, "error");
-      },
-    });
+          },
+          onCompleted: (res) => {
+            const payload = res.reviewReceipt;
+            if (payload?.success) {
+              validated += 1;
+              setOverrides((prev) => ({
+                ...prev,
+                [receipt.id]: {
+                  ...prev[receipt.id],
+                  status: payload.receipt?.status ?? "validated",
+                  reviewNote:
+                    payload.receipt?.reviewNote ??
+                    "Auto-OCR pre-check matched",
+                },
+              }));
+            }
+            resolve();
+          },
+          onError: () => resolve(),
+        });
+      });
+    }
+    setBatchBusy(false);
+    setBatchConfirmOpen(false);
+    if (validated > 0) {
+      showAlert(
+        `Validated ${validated} pre-matched receipt${validated === 1 ? "" : "s"}.`,
+        "success",
+      );
+      onQueueChanged?.();
+    } else {
+      showAlert("No receipts could be validated.", "warning");
+    }
   };
 
   if (visible.length === 0) {
@@ -1498,21 +1674,106 @@ const SubmissionsQueue: React.FC<{
     );
   }
 
-  const busy = reviewing || payingMut;
+  const busy = reviewing || payingMut || batchBusy;
+
+  const triageOptions: Array<{
+    key: PendingTriageFilter;
+    label: string;
+    count: number;
+  }> = [
+    { key: "all", label: "All pending", count: precheckCounts.all },
+    {
+      key: "matched",
+      label: "✓ Ready to validate",
+      count: precheckCounts.matched,
+    },
+    {
+      key: "flagged",
+      label: "⚠ Duplicate / Wrong item",
+      count: precheckCounts.flagged,
+    },
+    {
+      key: "needs_review",
+      label: "Needs manual check",
+      count: precheckCounts.needsReview,
+    },
+  ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {visible.map((r) => (
-        <ReceiptCard
-          key={r.uuid}
-          receipt={r}
-          busy={busy && busyId === r.id}
-          ocrBusy={ocrBusyId === r.id}
-          onReview={(status, note) => review(r, status, note)}
-          onMarkPaid={() => markPaid(r)}
-          onOcr={() => runOcr(r)}
+    <div className="space-y-4">
+      {tab === "pending" && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {triageOptions.map((opt) => {
+              const active = triageFilter === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setTriageFilter(opt.key)}
+                  className={`pill-btn text-xs cursor-pointer ${active ? "on" : ""}`}
+                >
+                  {opt.label} ({opt.count})
+                </button>
+              );
+            })}
+          </div>
+          {readyToValidate.length >= 2 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setBatchConfirmOpen(true)}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              style={limeButton}
+            >
+              ✓ Validate {readyToValidate.length} pre-matched
+            </button>
+          )}
+        </div>
+      )}
+
+      {displayed.length === 0 ? (
+        <SparkEmptyState title="No pending receipts match this pre-check filter." />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {displayed.map((r) => (
+            <ReceiptCard
+              key={r.uuid}
+              receipt={r}
+              busy={busy && busyId === r.id}
+              ocrBusy={ocrBusyId === r.id}
+              onReview={(status, note) => review(r, status, note)}
+              onMarkPaid={() => markPaid(r)}
+              onOcr={() => runOcr(r)}
+            />
+          ))}
+        </div>
+      )}
+
+      {batchConfirmOpen && (
+        <ConfirmDialog
+          title={`Validate ${readyToValidate.length} pre-matched receipts?`}
+          kicker="Batch validate"
+          confirmLabel={`Validate ${readyToValidate.length} receipts`}
+          busy={batchBusy}
+          body={
+            <>
+              All {readyToValidate.length} receipts passed automatic OCR
+              pre-check (matched brand/SKU, total, and date) with zero
+              duplicate flags. They will move to{" "}
+              <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                Awaiting payout
+              </span>
+              .
+            </>
+          }
+          onConfirm={() => void batchValidatePreMatched()}
+          onCancel={() => {
+            if (batchBusy) return;
+            setBatchConfirmOpen(false);
+          }}
         />
-      ))}
+      )}
     </div>
   );
 };
@@ -1894,6 +2155,7 @@ export default function SparkReceipts() {
                 campaignId={selected.id}
                 tab={tab}
                 refreshKey={queueKey}
+                onQueueChanged={() => setCampaignsKey((k) => k + 1)}
               />
             </Suspense>
           </div>

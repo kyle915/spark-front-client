@@ -69,6 +69,9 @@ export const ReceiptsQuery = graphql`
           ocrDate
           ocrText
           ocrRanAt
+          precheckStatus
+          precheckSummary
+          matchedProduct
           reviewedBy {
             __typename
             uuid
