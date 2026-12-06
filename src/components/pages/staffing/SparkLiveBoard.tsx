@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { shiftTime } from "@/components/dashboard/todayAttention";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { LiveShiftBoardQuery } from "@/api/queries/LiveShiftBoardQuery";
 import type { LiveShiftBoardQuery as LiveShiftBoardQueryType } from "@api/queries/__generated__/LiveShiftBoardQuery.graphql";
@@ -12,9 +12,11 @@ import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
-import { RotateCw } from "lucide-react";
+import { MessageCircle, MessageSquare, MoreHorizontal, Phone, RotateCw } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import { useAppearance } from "@/theme/appearance";
 import AdminPunchControls from "@/components/staffing/AdminPunchControls";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { checkinUrl } from "@/utils/publicHosts";
@@ -161,15 +163,16 @@ const BARow: React.FC<{
   const s = STATUS[ba.status] ?? STATUS.upcoming;
   const times = clockLabel(ba);
   const hasFix = ba.lat != null && ba.lng != null;
+  const dial = cleanDialablePhone(ba.phone);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+
   return (
-    <div
-      className="flex items-center gap-3 flex-wrap py-1.5"
-      style={{ borderTop: "1px solid var(--spark-border)" }}
-    >
-      <span
-        className="inline-flex items-center gap-1.5 text-[13px] min-w-0"
-        style={{ flex: "1 1 11rem" }}
-      >
+    <div className="spark-live-ba-row">
+      <div className="spark-live-ba-name text-[13px]">
         <span
           style={{
             width: 7,
@@ -180,127 +183,147 @@ const BARow: React.FC<{
             opacity: ba.status === "clocked_in" ? 1 : 0.75,
           }}
         />
-        <span className="truncate">{ba.name}</span>
-      </span>
+        <span className="truncate font-medium">{ba.name}</span>
+        {ba.pendingApproval ? (
+          <span
+            className="mono text-[9px] whitespace-nowrap"
+            style={{
+              letterSpacing: "0.1em",
+              color: "var(--spark-gold)",
+              border: "1px solid rgba(255,196,0,0.4)",
+              borderRadius: 999,
+              padding: "1px 6px",
+            }}
+            title="Walk-up — hours log when you approve their recap"
+          >
+            PENDING RECAP
+          </span>
+        ) : null}
+      </div>
 
       <span
-        className="mono text-[10px] whitespace-nowrap"
+        className="spark-live-ba-status mono text-[10px]"
         style={{ letterSpacing: "0.1em", color: s.fg }}
       >
         {s.label.toUpperCase()}
       </span>
 
-      {times && (
-        <span
-          className="mono text-[11px] whitespace-nowrap tabular-nums"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          {times}
-        </span>
-      )}
-
-      {ba.workedHours != null && (
-        <span
-          className="mono text-[11px] whitespace-nowrap tabular-nums"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          {ba.workedHours}h
-        </span>
-      )}
-
-      {hasFix ? (
-        <a
-          href={`https://www.google.com/maps?q=${ba.lat},${ba.lng}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mono text-[11px] whitespace-nowrap"
-          style={{ color: "var(--spark-lime)", textDecoration: "underline" }}
-          title={`${ba.lat}, ${ba.lng}${
-            ba.locationSource ? ` · ${ba.locationSource}` : ""
-          }`}
-        >
-          Map
-          {ba.locationAt ? (
-            <span style={{ opacity: 0.65 }}> · {fmtAgo(ba.locationAt)}</span>
-          ) : null}
-        </a>
-      ) : (
-        <span
-          className="mono text-[11px] whitespace-nowrap"
-          style={{ color: "var(--spark-text-meta)" }}
-          title="No GPS fix — the BA declined location or the browser never got one"
-        >
-          no GPS
-        </span>
-      )}
-
-      {ba.pendingApproval && (
-        <span
-          className="mono text-[9px] whitespace-nowrap"
-          style={{
-            letterSpacing: "0.12em",
-            color: "var(--spark-gold)",
-            border: "1px solid rgba(255,196,0,0.4)",
-            borderRadius: 999,
-            padding: "2px 7px",
-          }}
-          title="Walk-up — hours log when you approve their recap"
-        >
-          PENDING RECAP
-        </span>
-      )}
-
-      {(() => {
-        const dial = cleanDialablePhone(ba.phone);
-        if (!dial) return null;
-        return (
-          <span className="inline-flex items-center gap-1.5">
-            <a
-              href={dial.smsHref}
-              className="mono text-[10px] px-2 py-0.5 rounded-md no-underline"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text-secondary)",
-              }}
-              title={`Text ${ba.name} (${dial.display})`}
-            >
-              Text
-            </a>
-            <a
-              href={dial.telHref}
-              className="mono text-[10px] px-2 py-0.5 rounded-md no-underline"
-              style={{
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text-secondary)",
-              }}
-              title={`Call ${ba.name} (${dial.display})`}
-            >
-              Call
-            </a>
-          </span>
-        );
-      })()}
-
-      <Link
-        to={`/chat?q=${encodeURIComponent(ba.name)}`}
-        className="mono text-[10px] px-2 py-0.5 rounded-md no-underline"
-        style={{
-          border: "1px solid var(--spark-border)",
-          color: "var(--spark-text-meta)",
-        }}
-        title={`Open chat threads for ${ba.name}`}
+      <span
+        className="spark-live-ba-clock mono text-[11px] tab-num"
+        style={{ color: times ? "var(--spark-text-secondary)" : "var(--spark-text-meta)" }}
       >
-        DM
-      </Link>
+        {times || "—"}
+        {ba.workedHours != null ? (
+          <span style={{ color: "var(--spark-text-meta)" }}> · {ba.workedHours}h</span>
+        ) : null}
+      </span>
 
-      <AdminPunchControls
-        eventUuid={eventUuid}
-        ambassadorUuid={ba.ambassadorUuid}
-        status={ba.status}
-        clockInAt={ba.clockInAt}
-        clockOutAt={ba.clockOutAt}
-        onDone={onPunchChange}
-      />
+      <div className="spark-live-ba-gps">
+        {hasFix ? (
+          <a
+            href={`https://www.google.com/maps?q=${ba.lat},${ba.lng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mono text-[11px] whitespace-nowrap"
+            style={{ color: "var(--spark-lime)", textDecoration: "underline" }}
+            title={`${ba.lat}, ${ba.lng}${
+              ba.locationSource ? ` · ${ba.locationSource}` : ""
+            }`}
+          >
+            Map
+            {ba.locationAt ? (
+              <span style={{ opacity: 0.65 }}> · {fmtAgo(ba.locationAt)}</span>
+            ) : null}
+          </a>
+        ) : (
+          <span
+            className="mono text-[11px] whitespace-nowrap"
+            style={{ color: "var(--spark-text-meta)" }}
+            title="No GPS fix — the BA declined location or the browser never got one"
+          >
+            no GPS
+          </span>
+        )}
+      </div>
+
+      <div className="spark-live-ba-punch">
+        <AdminPunchControls
+          eventUuid={eventUuid}
+          ambassadorUuid={ba.ambassadorUuid}
+          status={ba.status}
+          clockInAt={ba.clockInAt}
+          clockOutAt={ba.clockOutAt}
+          onDone={onPunchChange}
+        />
+      </div>
+
+      <div ref={menuRef} className="spark-live-ba-more">
+        <button
+          type="button"
+          className="spark-row-overflow-btn"
+          aria-label={`Contact actions for ${ba.name}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          title={`Text, call, or DM ${ba.name}`}
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          <MoreHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        {menuOpen ? (
+          <div
+            role="menu"
+            aria-label={`Contact ${ba.name}`}
+            className="spark-row-overflow-menu absolute right-0 top-full mt-1 z-30"
+          >
+            {dial ? (
+              <>
+                <a
+                  href={dial.smsHref}
+                  role="menuitem"
+                  className="spark-row-overflow-item"
+                  title={`Text ${ba.name} (${dial.display})`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <MessageSquare size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Text</span>
+                  <span
+                    className="ml-auto text-[11px] tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {dial.display}
+                  </span>
+                </a>
+                <a
+                  href={dial.telHref}
+                  role="menuitem"
+                  className="spark-row-overflow-item"
+                  title={`Call ${ba.name} (${dial.display})`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <Phone size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Call</span>
+                  <span
+                    className="ml-auto text-[11px] tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {dial.display}
+                  </span>
+                </a>
+              </>
+            ) : null}
+            <Link
+              to={`/chat?q=${encodeURIComponent(ba.name)}`}
+              role="menuitem"
+              className="spark-row-overflow-item"
+              title={`Open chat threads for ${ba.name}`}
+              onClick={() => setMenuOpen(false)}
+            >
+              <MessageCircle size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>DM</span>
+            </Link>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 };
@@ -339,18 +362,7 @@ const Inner: React.FC<{
     return keys;
   }, [cascadeData]);
 
-  const { onClock, noShows, pending } = useMemo(() => {
-    let oc = 0;
-    let ns = 0;
-    let pa = 0;
-    for (const s of shifts) {
-      oc += s.onClock;
-      ns += s.noShows;
-      pa += s.pendingApproval;
-    }
-    return { onClock: oc, noShows: ns, pending: pa };
-  }, [shifts]);
-
+  const appearance = useAppearance();
   const [statusFilter, setStatusFilter] = useState<LiveBoardFilterKey>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -373,74 +385,46 @@ const Inner: React.FC<{
 
   return (
     <>
-      <div className="flex items-center gap-3 mb-5 flex-wrap">
-        <span
-          className="mono text-[11px]"
-          style={{
-            letterSpacing: "0.12em",
-            color: "var(--spark-lime)",
-            background: "rgba(var(--spark-accent-rgb),0.1)",
-            border: "1px solid rgba(var(--spark-accent-rgb),0.3)",
-            padding: "4px 12px",
-            borderRadius: 999,
-          }}
-        >
-          {onClock} ON THE CLOCK
-        </span>
-        <span
-          className="mono text-[11px]"
-          style={{
-            letterSpacing: "0.12em",
-            color: noShows > 0 ? "var(--spark-orange)" : "rgba(var(--spark-ink-rgb),0.45)",
-            background: noShows > 0 ? "rgba(239,90,42,0.12)" : "transparent",
-            border: `1px solid ${noShows > 0 ? "rgba(239,90,42,0.4)" : "var(--spark-border)"}`,
-            padding: "4px 12px",
-            borderRadius: 999,
-          }}
-        >
-          {noShows} NO-SHOW{noShows === 1 ? "" : "S"}
-        </span>
-        {pending > 0 && (
-          <span
-            className="mono text-[11px]"
-            style={{
-              letterSpacing: "0.12em",
-              color: "var(--spark-gold)",
-              background: "rgba(255,196,0,0.1)",
-              border: "1px solid rgba(255,196,0,0.35)",
-              padding: "4px 12px",
-              borderRadius: 999,
-            }}
-            title="Walk-ups from the check-in link — hours log when you approve their recap"
-          >
-            {pending} AWAITING RECAP
-          </span>
-        )}
-      </div>
-
       {shifts.length > 0 ? (
         <div className="space-y-3 mb-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="pill-group">
+            <div className="pill-group flex-wrap">
               {(
                 [
-                  { id: "all", label: `All (${filterCounts.all})` },
-                  { id: "late", label: `Late / No-show (${filterCounts.late})` },
-                  { id: "awaiting", label: `Not in yet (${filterCounts.awaiting})` },
-                  { id: "clocked_in", label: `On the clock (${filterCounts.clocked_in})` },
-                  { id: "done", label: `Done (${filterCounts.done})` },
-                  { id: "upcoming", label: `Upcoming (${filterCounts.upcoming})` },
+                  { id: "all", label: "All", count: filterCounts.all },
+                  { id: "late", label: "Late / No-show", count: filterCounts.late },
+                  { id: "awaiting", label: "Not in yet", count: filterCounts.awaiting },
+                  { id: "clocked_in", label: "On the clock", count: filterCounts.clocked_in },
+                  { id: "done", label: "Done", count: filterCounts.done },
+                  { id: "upcoming", label: "Upcoming", count: filterCounts.upcoming },
                 ] as const
-              ).map((pillItem) => (
-                <button
-                  key={pillItem.id}
-                  type="button"
-                  onClick={() => setStatusFilter(pillItem.id)}
-                  className={`pill-btn ${statusFilter === pillItem.id ? "on" : ""}`}
-                >
-                  {pillItem.label}
-                </button>
-              ))}
+              ).map((pillItem) => {
+                const isLateAlert = pillItem.id === "late" && pillItem.count > 0;
+                return (
+                  <button
+                    key={pillItem.id}
+                    type="button"
+                    onClick={() => setStatusFilter(pillItem.id)}
+                    className={`pill-btn inline-flex items-center gap-1.5 ${statusFilter === pillItem.id ? "on" : ""}`}
+                    style={
+                      isLateAlert
+                        ? { color: "var(--spark-orange)" }
+                        : undefined
+                    }
+                  >
+                    <span>{pillItem.label}</span>
+                    <span
+                      className="tab-num"
+                      style={{
+                        opacity: isLateAlert ? 1 : 0.72,
+                        fontWeight: isLateAlert ? 700 : undefined,
+                      }}
+                    >
+                      {pillItem.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <input
               type="search"
@@ -458,7 +442,7 @@ const Inner: React.FC<{
             />
           </div>
 
-          <LiveShiftMapPanel points={mapPoints} tone="dark" />
+          <LiveShiftMapPanel points={mapPoints} tone={appearance} />
         </div>
       ) : null}
 

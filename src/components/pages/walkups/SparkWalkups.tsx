@@ -1,5 +1,6 @@
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { Check, X } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { WalkupShiftsQuery } from "@/api/queries/WalkupShiftsQuery";
 import type { WalkupShiftsQuery as WalkupShiftsQueryType } from "@api/queries/__generated__/WalkupShiftsQuery.graphql";
@@ -77,6 +78,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
 
   // Bulk triage: select pending walk-ups and confirm/reject them in one go.
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
   const pendingUuids = rows
     .filter((r) => !r.isApproved)
     .map((r) => r.ambassadorEventUuid);
@@ -92,6 +94,13 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   const toggleAll = () =>
     setSelected(allSelected ? new Set() : new Set(pendingUuids));
   const selectedList = pendingUuids.filter((u) => selected.has(u));
+  const someSelected = !allSelected && selectedList.length > 0;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
 
   const runBulk = (kind: "confirm" | "reject") => {
     if (selectedList.length === 0) return;
@@ -180,61 +189,64 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   return (
     <div className="flex flex-col gap-3">
       {pendingUuids.length > 0 && (
-        <div
-          className="flex items-center justify-between gap-3 flex-wrap spark-card p-3"
-          style={{ borderRadius: 14 }}
-        >
-          <button
-            onClick={toggleAll}
-            className="text-sm font-semibold"
-            style={{ color: "var(--spark-text)" }}
-          >
-            {allSelected ? "☑ Deselect all" : "☐ Select all pending"}
-            <span style={{ color: "var(--spark-text-meta)" }}>
-              {" "}
-              ({pendingUuids.length})
+        <div className="spark-card overflow-hidden" style={{ borderRadius: 12 }}>
+          <div className="spark-queue-header px-4 py-2.5" style={{ borderBottom: "none" }}>
+            <input
+              ref={selectAllRef}
+              type="checkbox"
+              checked={allSelected}
+              onChange={toggleAll}
+              className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+              aria-label={
+                allSelected
+                  ? "Deselect all pending walk-ups"
+                  : "Select all pending walk-ups"
+              }
+            />
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="text-xs font-semibold"
+              style={{
+                background: "transparent",
+                border: 0,
+                padding: 0,
+                color: "var(--spark-text)",
+                cursor: "pointer",
+              }}
+            >
+              {allSelected ? "Deselect all pending" : "Select all pending"}
+            </button>
+            <span className="tab-num ml-auto" style={{ color: "var(--spark-text-meta)" }}>
+              {selectedList.length > 0
+                ? `${selectedList.length} of ${pendingUuids.length} selected`
+                : `${pendingUuids.length} pending`}
             </span>
-          </button>
-          {selectedList.length > 0 && (
-            <div className="flex items-center gap-2">
-              <span
-                className="mono text-[11px]"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                {selectedList.length} selected
-              </span>
-              <button
-                onClick={() => runBulk("reject")}
-                disabled={busy}
-                className="px-3 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
-                style={{
-                  background: "transparent",
-                  color: "var(--spark-orange)",
-                  border: "1px solid rgba(239,90,42,0.35)",
-                }}
-              >
-                Reject {selectedList.length}
-              </button>
-              <button
-                onClick={() => runBulk("confirm")}
-                disabled={busy}
-                className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
-                style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
-              >
-                Confirm {selectedList.length}
-              </button>
-            </div>
-          )}
+          </div>
         </div>
       )}
-      {rows.map((r) => (
+      {rows.map((r) => {
+        const isSelected = !r.isApproved && selected.has(r.ambassadorEventUuid);
+        return (
         <div
           key={r.ambassadorEventUuid}
-          className="spark-card p-4"
+          className={`spark-card p-4 ${isSelected ? "spark-row-selected" : ""}`}
           style={{ borderRadius: 16 }}
         >
           <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div className="min-w-0">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              {!r.isApproved ? (
+                <input
+                  type="checkbox"
+                  checked={selected.has(r.ambassadorEventUuid)}
+                  onChange={() => toggleSel(r.ambassadorEventUuid)}
+                  aria-label={`Select ${r.ambassadorName}'s walk-up`}
+                  className="mt-1 w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+                />
+              ) : pendingUuids.length > 0 ? (
+                <span className="w-4 shrink-0" aria-hidden="true" />
+              ) : null}
+              <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-base font-semibold">
                   {r.ambassadorName || "(unnamed)"}
@@ -337,17 +349,9 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                   {programChangeNote(r)}
                 </p>
               ) : null}
+              </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              {!r.isApproved && (
-                <input
-                  type="checkbox"
-                  checked={selected.has(r.ambassadorEventUuid)}
-                  onChange={() => toggleSel(r.ambassadorEventUuid)}
-                  aria-label={`Select ${r.ambassadorName}'s walk-up`}
-                  style={{ width: 18, height: 18, accentColor: "var(--spark-lime)", cursor: "pointer" }}
-                />
-              )}
               <button
                 type="button"
                 onClick={() => onReject(r)}
@@ -375,7 +379,8 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
             </div>
           </div>
         </div>
-      ))}
+        );
+      })}
       {rejectPrompt ? (
         <SparkConfirm
           tone="danger"
@@ -397,6 +402,48 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
             if (!busy) setRejectPrompt(null);
           }}
         />
+      ) : null}
+      {selectedList.length > 0 ? (
+        <div
+          className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+          role="region"
+          aria-label="Bulk actions for selected walk-ups"
+        >
+          <div className="spark-floating-bulk-pill">
+            <span className="spark-floating-bulk-count tab-num">
+              {selectedList.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelected(new Set())}
+              disabled={busy}
+              aria-label="Clear selection"
+              title="Clear selection"
+              className="spark-floating-bulk-clear"
+            >
+              <X size={13} strokeWidth={2} aria-hidden />
+            </button>
+            <span className="spark-floating-bulk-divider" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => runBulk("reject")}
+              disabled={busy}
+              className="spark-floating-bulk-danger"
+            >
+              <X size={14} strokeWidth={1.75} aria-hidden />
+              <span className="tab-num">Reject {selectedList.length}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => runBulk("confirm")}
+              disabled={busy}
+              className="spark-floating-bulk-primary"
+            >
+              <Check size={14} strokeWidth={1.75} aria-hidden />
+              <span className="tab-num">Confirm {selectedList.length}</span>
+            </button>
+          </div>
+        </div>
       ) : null}
     </div>
   );

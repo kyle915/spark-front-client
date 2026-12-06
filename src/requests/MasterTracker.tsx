@@ -36,16 +36,30 @@ import {
   notifyRequestApprovalChanged,
   subscribeRequestApprovalChanged,
 } from "./requestApprovalSync";
-import TrackerPlanFilter from "@/plans/TrackerPlanFilter";
+import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
+import type { ActivationPlansQuery as ActivationPlansQueryType } from "@api/queries/__generated__/ActivationPlansQuery.graphql";
 import TrackerPlanAttachBar from "@/plans/TrackerPlanAttachBar";
 import TrackerBulkBar from "./TrackerBulkBar";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import ListSearch from "@/components/search/ListSearch";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import { ArrowUpRight, PanelRightOpen, Pencil } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Copy,
+  FileText,
+  Megaphone,
+  MessageSquare,
+  MoreHorizontal,
+  PanelRightOpen,
+  Pencil,
+  Trash2,
+  UserPlus,
+  X,
+} from "lucide-react";
 import { trackerRowDestination } from "./trackerRowDestination";
 import RequestQuickPeekSheet from "./RequestQuickPeekSheet";
 import { prefetchRequestQuickPeekDetail } from "./requestQuickPeekPrefetch";
@@ -164,40 +178,175 @@ const STATUS_FILTERS: { key: string; label: string; chip: string }[] = [
 
 type RecapStatus = "submitted" | "due" | "none";
 
+type FilterOption = {
+  value: string;
+  label: string;
+  count?: number;
+};
+
 /**
- * Small chrome-matched label+select used by the tracker's REFINE
- * row (date range, market, sort). Sits inline next to the status
- * chips + search so all the filter controls feel like one bar.
+ * Compact single-row inline filter popover trigger (HubSpot + Deputy pattern).
+ * Replaces tall native `<select>` walls with searchable popover menus and
+ * active count badges inside `#tracker-more-filters`.
  */
-const FilterSelect: React.FC<{
+const TrackerFilterPopover: React.FC<{
   label: string;
   value: string;
+  defaultValue?: string;
+  options: FilterOption[];
   onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-}> = ({ label, value, onChange, options }) => (
-  <label className="flex items-center gap-1.5">
-    <span className="label-mini">{label}</span>
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg text-xs"
-      style={{
-        padding: "0.28rem 0.65rem",
-        minHeight: 30,
-        background: "var(--spark-bg)",
-        border: "1px solid var(--spark-border)",
-        color: "var(--spark-text)",
-        outline: "none",
-      }}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  </label>
-);
+  searchable?: boolean;
+  footer?: React.ReactNode;
+}> = ({
+  label,
+  value,
+  defaultValue = "all",
+  options,
+  onChange,
+  searchable = false,
+  footer,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(open, () => setOpen(false), containerRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+
+  const active = value !== defaultValue;
+  const activeOption = options.find((o) => o.value === value);
+  const showSearch = searchable || options.length > 6;
+  const filteredOptions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => o.label.toLowerCase().includes(q));
+  }, [options, query]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((v) => !v);
+          setQuery("");
+        }}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className={`spark-inline-filter-trigger ${active ? "is-active" : ""}`}
+      >
+        <span>{label}</span>
+        {active && activeOption ? (
+          <span
+            className="max-w-[110px] truncate"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            · {activeOption.label}
+          </span>
+        ) : null}
+        {active ? (
+          <span className="spark-inline-filter-badge tab-num" aria-hidden="true">
+            1
+          </span>
+        ) : null}
+        <ChevronDown
+          size={12}
+          strokeWidth={1.75}
+          aria-hidden="true"
+          style={{
+            transform: open ? "rotate(180deg)" : "none",
+            transition: "transform 140ms ease",
+          }}
+        />
+      </button>
+      {open ? (
+        <div
+          role="listbox"
+          aria-label={label}
+          className="spark-inline-filter-popover"
+        >
+          {showSearch ? (
+            <div className="mb-1.5">
+              <input
+                autoFocus
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`Filter ${label.toLowerCase()}…`}
+                aria-label={`Search ${label}`}
+                className="w-full rounded-lg px-2.5 py-1.5 text-xs"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                  outline: "none",
+                }}
+              />
+            </div>
+          ) : null}
+          <div className="max-h-60 overflow-y-auto space-y-0.5">
+            {filteredOptions.length === 0 ? (
+              <p
+                className="px-2 py-2 text-xs"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                No matches
+              </p>
+            ) : (
+              filteredOptions.map((o) => {
+                const selected = o.value === value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      onChange(o.value);
+                      setOpen(false);
+                    }}
+                    className={`spark-inline-filter-option ${selected ? "is-selected" : ""}`}
+                  >
+                    <span className="truncate">
+                      {o.label}
+                      {o.count != null && o.count > 0 ? (
+                        <span
+                          className="ml-1.5 tab-num text-[11px]"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          ({o.count})
+                        </span>
+                      ) : null}
+                    </span>
+                    {selected ? (
+                      <Check size={13} strokeWidth={2} aria-hidden="true" />
+                    ) : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+          {footer ? (
+            <div
+              className="mt-1.5 pt-1.5 px-1.5 flex items-center justify-between text-[11px]"
+              style={{
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              {footer}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+type PlanOption = {
+  id: string;
+  uuid: string;
+  name: string;
+  requestCount: number;
+};
 
 type Row = {
   uuid: string;
@@ -437,12 +586,211 @@ const rmmGroupKey = (r: Row): string => r.rmmId ?? "";
 const rmmGroupHeading = (r: Row): string =>
   r.rmmLabel.trim() || UNASSIGNED_RMM_LABEL;
 
+const TrackerRowOverflowMenu: React.FC<{
+  row: Row;
+  anchorRect: AnchorRectLike;
+  anchorEl: HTMLElement | null;
+  isClient: boolean;
+  isExpanded: boolean;
+  onClose: () => void;
+  onQuickEdit: () => void;
+  onPeek: () => void;
+  onOpen: () => void;
+  onToggleNotes: () => void;
+  onReport: () => void;
+  onClone?: () => void;
+  onAssignBa?: () => void;
+  onPostBoard?: () => void;
+  onDelete?: () => void;
+}> = ({
+  row,
+  anchorRect,
+  anchorEl,
+  isClient,
+  isExpanded,
+  onClose,
+  onQuickEdit,
+  onPeek,
+  onOpen,
+  onToggleNotes,
+  onReport,
+  onClone,
+  onAssignBa,
+  onPostBoard,
+  onDelete,
+}) => {
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(true, onClose, menuRef, {
+    priority: LAYER_PRIORITY.MENU,
+    ignoreElements: anchorEl ? [anchorEl] : undefined,
+  });
+
+  useEffect(() => {
+    const closeOnScroll = () => onClose();
+    window.addEventListener("scroll", closeOnScroll, true);
+    window.addEventListener("resize", closeOnScroll);
+    return () => {
+      window.removeEventListener("scroll", closeOnScroll, true);
+      window.removeEventListener("resize", closeOnScroll);
+    };
+  }, [onClose]);
+
+  const menuWidth = 200;
+  const approxHeight = isClient ? 88 : 340;
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  const left = Math.max(12, Math.min(anchorRect.right - menuWidth, vw - menuWidth - 12));
+  const openUpward = anchorRect.bottom + approxHeight + 12 > vh && anchorRect.top > approxHeight;
+  const top = openUpward
+    ? Math.max(12, anchorRect.top - approxHeight - 6)
+    : Math.min(vh - approxHeight - 12, anchorRect.bottom + 6);
+
+  return (
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={`Actions for ${row.venue}`}
+      className="spark-row-overflow-menu fixed z-[70]"
+      style={{ top, left, width: menuWidth }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {!isClient ? (
+        <button
+          type="button"
+          role="menuitem"
+          aria-label="Quick edit"
+          className="spark-row-overflow-item"
+          onClick={() => {
+            onClose();
+            onQuickEdit();
+          }}
+        >
+          <Pencil size={13} strokeWidth={1.75} aria-hidden="true" />
+          <span>Quick edit</span>
+        </button>
+      ) : null}
+      <button
+        type="button"
+        role="menuitem"
+        className="spark-row-overflow-item"
+        onClick={() => {
+          onClose();
+          onPeek();
+        }}
+      >
+        <PanelRightOpen size={13} strokeWidth={1.75} aria-hidden="true" />
+        <span>Peek</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="spark-row-overflow-item"
+        onClick={() => {
+          onClose();
+          onOpen();
+        }}
+      >
+        <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
+        <span>Open</span>
+      </button>
+      {!isClient ? (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            className="spark-row-overflow-item"
+            onClick={() => {
+              onClose();
+              onToggleNotes();
+            }}
+          >
+            <MessageSquare size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>{isExpanded ? "Close notes" : "Notes"}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="spark-row-overflow-item"
+            onClick={() => {
+              onClose();
+              onReport();
+            }}
+          >
+            <FileText size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Report</span>
+          </button>
+          {onClone ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="spark-row-overflow-item"
+              onClick={() => {
+                onClose();
+                onClone();
+              }}
+            >
+              <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>Clone</span>
+            </button>
+          ) : null}
+          {onAssignBa && row.eventId ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="spark-row-overflow-item"
+              onClick={() => {
+                onClose();
+                onAssignBa();
+              }}
+            >
+              <UserPlus size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>Assign BA</span>
+            </button>
+          ) : null}
+          {onPostBoard && row.eventId ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="spark-row-overflow-item"
+              onClick={() => {
+                onClose();
+                onPostBoard();
+              }}
+            >
+              <Megaphone size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>Post to board</span>
+            </button>
+          ) : null}
+          {onDelete ? (
+            <>
+              <div className="spark-row-overflow-divider" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                className="spark-row-overflow-item is-danger"
+                onClick={() => {
+                  onClose();
+                  onDelete();
+                }}
+              >
+                <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Delete</span>
+              </button>
+            </>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+};
+
 const TrackerTable: React.FC<{
   rows: Row[];
   mentionables: Mentionable[];
   groupBy: TrackerGroupBy;
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
+  onToggleSelectAllVisible?: () => void;
   selectionEnabled?: boolean;
   blockingOverlayOpen?: boolean;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
@@ -457,6 +805,7 @@ const TrackerTable: React.FC<{
   groupBy,
   selectedIds,
   onToggleSelect,
+  onToggleSelectAllVisible,
   selectionEnabled,
   blockingOverlayOpen = false,
   onRowPatched,
@@ -480,8 +829,24 @@ const TrackerTable: React.FC<{
     anchorRect: AnchorRectLike;
     anchorEl: HTMLElement | null;
   } | null>(null);
+  const [rowMenu, setRowMenu] = useState<{
+    row: Row;
+    anchorRect: AnchorRectLike;
+    anchorEl: HTMLElement | null;
+  } | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
   const colCount = selectionEnabled ? 6 : 5;
+  const allVisibleSelected =
+    rows.length > 0 && rows.every((r) => Boolean(selectedIds?.has(r.id)));
+  const someVisibleSelected =
+    !allVisibleSelected && rows.some((r) => Boolean(selectedIds?.has(r.id)));
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
 
   // Inline request approval from the Tracker (clients + admins). Backend
   // `approveRequest` enforces tenant membership + blocks BAs (same as the
@@ -581,7 +946,10 @@ const TrackerTable: React.FC<{
       const action = resolveTrackerKeyAction(e, {
         selectionEnabled: Boolean(selectionEnabled && onToggleSelect),
         blockingOverlayOpen: Boolean(
-          blockingOverlayOpen || peekUuid != null || quickEdit != null,
+          blockingOverlayOpen ||
+            peekUuid != null ||
+            quickEdit != null ||
+            rowMenu != null,
         ),
         rowCount: rows.length,
       });
@@ -624,6 +992,7 @@ const TrackerTable: React.FC<{
     onToggleSelect,
     peekUuid,
     quickEdit,
+    rowMenu,
     rows,
     selectionEnabled,
     visibleCount,
@@ -873,15 +1242,40 @@ const TrackerTable: React.FC<{
           <thead className="spark-sticky-thead">
             <tr className="text-left mono">
               {selectionEnabled ? (
-                <th className="w-10 spark-table-sticky-bg" aria-label="Select" />
+                <th className="w-10 spark-table-sticky-select" aria-label="Select">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    disabled={rows.length === 0 || !onToggleSelectAllVisible}
+                    onChange={() => onToggleSelectAllVisible?.()}
+                    aria-label={
+                      allVisibleSelected
+                        ? "Deselect all visible requests"
+                        : "Select all visible requests"
+                    }
+                    className="checkbox checkbox-xs"
+                    style={{
+                      borderColor: "rgba(var(--spark-ink-rgb),0.35)",
+                      accentColor: "var(--spark-orange, #ef5a2a)",
+                    }}
+                  />
+                </th>
               ) : null}
-              <th className="spark-table-sticky-date" title="Event date and requested hours">
+              <th
+                className={
+                  selectionEnabled
+                    ? "spark-table-sticky-date spark-table-sticky-date--with-select"
+                    : "spark-table-sticky-date"
+                }
+                title="Event date and requested hours"
+              >
                 When
               </th>
               <th className="spark-table-sticky-bg">Venue</th>
               <th className="spark-table-sticky-bg">Status</th>
               <th className="spark-table-sticky-bg">Recap</th>
-              <th className="spark-table-sticky-bg">Notes</th>
+              <th className="spark-table-sticky-actions" aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -924,18 +1318,6 @@ const TrackerTable: React.FC<{
               const chipClass = STATUS_CHIP[slug] ?? "chip chip-muted";
               const label = STATUS_LABEL[slug] ?? r.statusSlug;
               const isExpanded = expanded.has(r.uuid);
-              const toggleExpand = (e: React.MouseEvent) => {
-                e.stopPropagation();
-                setExpanded((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(r.uuid)) next.delete(r.uuid);
-                  else {
-                    next.add(r.uuid);
-                    onNotesOpened?.();
-                  }
-                  return next;
-                });
-              };
               // Click target by row state:
               //   has recap        → the event that HOLDS the recap
               //                      (recapEventUuid), so a "N RECAP" row
@@ -1008,7 +1390,7 @@ const TrackerTable: React.FC<{
                 >
                   {selectionEnabled && onToggleSelect ? (
                     <td
-                      className="align-top"
+                      className="align-top spark-table-sticky-select"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <input
@@ -1024,7 +1406,13 @@ const TrackerTable: React.FC<{
                       />
                     </td>
                   ) : null}
-                  <td className="align-top spark-table-sticky-date whitespace-nowrap">
+                  <td
+                    className={`align-top whitespace-nowrap ${
+                      selectionEnabled
+                        ? "spark-table-sticky-date spark-table-sticky-date--with-select"
+                        : "spark-table-sticky-date"
+                    }`}
+                  >
                     <p className="text-[13px] leading-tight spark-tracker-cell-primary">
                       {r.dateLabel}
                     </p>
@@ -1035,27 +1423,6 @@ const TrackerTable: React.FC<{
                       >
                         {r.timeLabel}
                       </p>
-                    ) : null}
-                    {!isClient ? (
-                      <button
-                        type="button"
-                        aria-label="Quick edit"
-                        title="Quick edit"
-                        className="spark-quick-edit-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setFocusedUuid(r.uuid);
-                          const anchorEl = e.currentTarget;
-                          setQuickEdit({
-                            row: r,
-                            anchorRect: anchorEl.getBoundingClientRect(),
-                            anchorEl,
-                          });
-                        }}
-                      >
-                        <Pencil size={11} strokeWidth={1.75} />
-                        <span>Quick edit</span>
-                      </button>
                     ) : null}
                   </td>
                   <td>
@@ -1247,174 +1614,34 @@ const TrackerTable: React.FC<{
                       </span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap">
-                    {isClient ? (
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setFocusedUuid(r.uuid);
-                            setPeekUuid(r.uuid);
-                          }}
-                          className="text-xs font-medium inline-flex items-center gap-1 hover:underline"
-                          style={{ color: "var(--spark-text-meta)" }}
-                          title="Quick-peek shift inspector (Space)"
-                          aria-label={`Quick peek ${r.venue}`}
-                        >
-                          <PanelRightOpen size={13} strokeWidth={1.75} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openRow(r);
-                          }}
-                          className="text-xs font-medium inline-flex items-center gap-1 hover:underline"
-                          style={{ color: "var(--spark-text-secondary)" }}
-                          title="Open full page"
-                        >
-                          Open
-                          <ArrowUpRight size={13} strokeWidth={1.75} />
-                        </button>
-                      </div>
-                    ) : (
-                      // Cap the action cluster's width + allow wrapping so a
-                      // full row of actions (incl. DELETE) never pushes the
-                      // table wider than the viewport — otherwise the last
-                      // action lands in the horizontal-scroll region and you
-                      // have to scroll sideways to reach it.
-                      <div
-                        className="spark-row-actions spark-row-actions--until-hover"
-                        style={{ maxWidth: 340 }}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onNotesOpened?.();
-                            setFocusedUuid(r.uuid);
-                            setPeekUuid(r.uuid);
-                          }}
-                          className="mono text-[10px] inline-flex items-center gap-0.5 transition"
-                          style={{
-                            letterSpacing: "0.1em",
-                            color: "var(--spark-text-secondary)",
-                          }}
-                          title="Quick-peek shift inspector (Space)"
-                        >
-                          <PanelRightOpen size={11} strokeWidth={1.75} />
-                          PEEK
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openRow(r);
-                          }}
-                          className="mono text-[10px] inline-flex items-center gap-0.5 transition"
-                          style={{
-                            letterSpacing: "0.1em",
-                            color: "var(--spark-text)",
-                          }}
-                          title="Open full event or request page"
-                        >
-                          OPEN
-                          <ArrowUpRight size={11} strokeWidth={1.75} />
-                        </button>
-                        <button
-                          onClick={toggleExpand}
-                          className="mono text-[10px] transition"
-                          style={{
-                            letterSpacing: "0.14em",
-                            color: isExpanded
-                              ? "var(--spark-lime)"
-                              : "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                          }}
-                          title="Internal notes & shipments"
-                        >
-                          {isExpanded ? "× CLOSE" : "✎ NOTES"}
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/report-view/${r.uuid}`);
-                          }}
-                          className="mono text-[10px] transition"
-                          style={{
-                            letterSpacing: "0.14em",
-                            color: "var(--spark-lime)",
-                          }}
-                          title="Open this request's branded campaign report"
-                        >
-                          REPORT
-                        </button>
-                        {onClone && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onClone(r);
-                            }}
-                            className="mono text-[10px] transition"
-                            style={{
-                              letterSpacing: "0.14em",
-                              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                            }}
-                            title="Clone this request to N new dates"
-                          >
-                            ⎘ CLONE
-                          </button>
-                        )}
-                        {onAssignBa && r.eventId && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onAssignBa(r);
-                            }}
-                            className="mono text-[10px] transition"
-                            style={{
-                              letterSpacing: "0.14em",
-                              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                            }}
-                            title="Assign a BA to this event — sends a shift offer"
-                          >
-                            ✚ ASSIGN BA
-                          </button>
-                        )}
-                        {onPostBoard && r.eventId && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onPostBoard(r);
-                            }}
-                            className="mono text-[10px] transition"
-                            style={{
-                              letterSpacing: "0.14em",
-                              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                            }}
-                            title="Post this event's job to the public BA board — open to all eligible BAs"
-                          >
-                            POST TO BOARD
-                          </button>
-                        )}
-                        {onDelete && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDelete(r);
-                            }}
-                            className="mono text-[10px] transition"
-                            style={{
-                              letterSpacing: "0.14em",
-                              color: "var(--spark-orange)",
-                            }}
-                            title="Delete this gig — removes it from the tracker (recoverable)"
-                          >
-                            DELETE
-                          </button>
-                        )}
-                      </div>
-                    )}
+                  <td
+                    className="align-top whitespace-nowrap spark-table-sticky-actions"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className="spark-row-overflow-btn"
+                      aria-label={`More actions for ${r.venue}`}
+                      aria-haspopup="menu"
+                      aria-expanded={rowMenu?.row.uuid === r.uuid}
+                      title="Row actions"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFocusedUuid(r.uuid);
+                        if (rowMenu?.row.uuid === r.uuid) {
+                          setRowMenu(null);
+                          return;
+                        }
+                        const anchorEl = e.currentTarget;
+                        setRowMenu({
+                          row: r,
+                          anchorRect: anchorEl.getBoundingClientRect(),
+                          anchorEl,
+                        });
+                      }}
+                    >
+                      <MoreHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
                   </td>
                 </tr>
                 {isExpanded && !isClient && (
@@ -1501,6 +1728,46 @@ const TrackerTable: React.FC<{
           ) : null
         }
       />
+      {rowMenu ? (
+        <TrackerRowOverflowMenu
+          row={rowMenu.row}
+          anchorRect={rowMenu.anchorRect}
+          anchorEl={rowMenu.anchorEl}
+          isClient={isClient}
+          isExpanded={expanded.has(rowMenu.row.uuid)}
+          onClose={() => setRowMenu(null)}
+          onQuickEdit={() => {
+            setQuickEdit({
+              row: rowMenu.row,
+              anchorRect: rowMenu.anchorRect,
+              anchorEl: rowMenu.anchorEl,
+            });
+          }}
+          onPeek={() => {
+            onNotesOpened?.();
+            setFocusedUuid(rowMenu.row.uuid);
+            setPeekUuid(rowMenu.row.uuid);
+          }}
+          onOpen={() => openRow(rowMenu.row)}
+          onToggleNotes={() => {
+            const targetUuid = rowMenu.row.uuid;
+            setExpanded((prev) => {
+              const next = new Set(prev);
+              if (next.has(targetUuid)) next.delete(targetUuid);
+              else {
+                next.add(targetUuid);
+                onNotesOpened?.();
+              }
+              return next;
+            });
+          }}
+          onReport={() => navigate(`/report-view/${rowMenu.row.uuid}`)}
+          onClone={onClone ? () => onClone(rowMenu.row) : undefined}
+          onAssignBa={onAssignBa ? () => onAssignBa(rowMenu.row) : undefined}
+          onPostBoard={onPostBoard ? () => onPostBoard(rowMenu.row) : undefined}
+          onDelete={onDelete ? () => onDelete(rowMenu.row) : undefined}
+        />
+      ) : null}
       {quickEdit ? (
         <TrackerQuickEditPopover
           row={quickEdit.row}
@@ -1655,6 +1922,7 @@ const MasterTrackerInner: React.FC<{
   activeStatus: string;
   search: string;
   rmmFilter: string;
+  typeFilter: string;
   groupBy: TrackerGroupBy;
   dateRange: TrackerDateRange;
   customRange: TrackerCustomRange | null;
@@ -1666,12 +1934,14 @@ const MasterTrackerInner: React.FC<{
   listRefreshKey: number;
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
+  onToggleSelectAllVisible?: () => void;
   selectionEnabled?: boolean;
   blockingOverlayOpen?: boolean;
   rowEdits?: Record<string, TrackerQuickEditPatch>;
   onRowPatched?: (uuid: string, patch: TrackerQuickEditPatch) => void;
   onNotesOpened?: () => void;
   onVisibleRowsChange?: (rows: Row[]) => void;
+  onTypesChange?: (types: string[]) => void;
   onClone?: (row: Row) => void;
   onAssignBa?: (row: Row) => void;
   onPostBoard?: (row: Row) => void;
@@ -1680,6 +1950,7 @@ const MasterTrackerInner: React.FC<{
   activeStatus,
   search,
   rmmFilter,
+  typeFilter,
   groupBy,
   dateRange,
   customRange,
@@ -1691,12 +1962,14 @@ const MasterTrackerInner: React.FC<{
   listRefreshKey,
   selectedIds,
   onToggleSelect,
+  onToggleSelectAllVisible,
   selectionEnabled,
   blockingOverlayOpen = false,
   rowEdits,
   onRowPatched,
   onNotesOpened,
   onVisibleRowsChange,
+  onTypesChange,
   onClone,
   onAssignBa,
   onPostBoard,
@@ -1945,11 +2218,25 @@ const MasterTrackerInner: React.FC<{
     return () => obs.disconnect();
   }, [hasMore, loadMore, filterKey]);
 
-  // REQ-number search is client-side only (backend q doesn't match id suffix).
+  useEffect(() => {
+    if (!onTypesChange) return;
+    const set = new Set<string>();
+    for (const r of allRows) {
+      const t = r.type?.trim();
+      if (t && t !== "—") set.add(t);
+    }
+    onTypesChange([...set].sort((a, b) => a.localeCompare(b)));
+  }, [allRows, onTypesChange]);
+
+  // REQ-number search and activation-type filter apply over loaded rows.
   const rows = useMemo(() => {
-    const base = reqNeedle
+    const byReq = reqNeedle
       ? allRows.filter((r) => reqCodeOf(r.id).includes(reqNeedle))
       : allRows;
+    const base =
+      typeFilter !== "all"
+        ? byReq.filter((r) => r.type === typeFilter)
+        : byReq;
     const out = [...base];
     if (reqNeedle) return out;
     switch (sortMode) {
@@ -1999,7 +2286,7 @@ const MasterTrackerInner: React.FC<{
       });
     }
     return out;
-  }, [allRows, sortMode, reqNeedle, groupBy]);
+  }, [allRows, sortMode, reqNeedle, groupBy, typeFilter]);
 
   const patchedRows = useMemo(() => {
     if (!rowEdits || Object.keys(rowEdits).length === 0) return rows;
@@ -2021,6 +2308,7 @@ const MasterTrackerInner: React.FC<{
         groupBy={groupBy}
         selectedIds={selectedIds}
         onToggleSelect={onToggleSelect}
+        onToggleSelectAllVisible={onToggleSelectAllVisible}
         selectionEnabled={selectionEnabled}
         blockingOverlayOpen={blockingOverlayOpen}
         onRowPatched={onRowPatched}
@@ -2046,12 +2334,10 @@ const MasterTrackerInner: React.FC<{
 
 /* ─────────────────────────── PAGE ────────────────────────────── */
 
-const RmmFilterInner: React.FC<{
+const RmmRosterLoader: React.FC<{
   tenantId: string;
-  value: string;
-  onChange: (v: string) => void;
   onRmms: (rmms: Mentionable[]) => void;
-}> = ({ tenantId, value, onChange, onRmms }) => {
+}> = ({ tenantId, onRmms }) => {
   const data = useLazyLoadQuery<RmmClientsQueryType>(
     RmmClientsQuery,
     { tenantId },
@@ -2074,32 +2360,31 @@ const RmmFilterInner: React.FC<{
     );
   }, [rmms, onRmms]);
 
-  return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg text-xs"
-      style={{
-        padding: "0.28rem 0.65rem",
-        minHeight: 30,
-        background: "var(--spark-bg)",
-        border: "1px solid var(--spark-border)",
-        color: "var(--spark-text)",
-        maxWidth: 200,
-        outline: "none",
-      }}
-    >
-      <option value="all">All RMMs</option>
-      {rmms.map((r) =>
-        r ? (
-          <option key={r.id} value={String(r.id)}>
-            {[r.firstName, r.lastName].filter(Boolean).join(" ") ||
-              r.username}
-          </option>
-        ) : null,
-      )}
-    </select>
+  return null;
+};
+
+const PlanRosterLoader: React.FC<{
+  tenantId: string;
+  onPlans: (plans: PlanOption[]) => void;
+}> = ({ tenantId, onPlans }) => {
+  const data = useLazyLoadQuery<ActivationPlansQueryType>(
+    ActivationPlansQuery,
+    { tenantId, first: 200 },
+    { fetchPolicy: "store-or-network" },
   );
+  useEffect(() => {
+    const next: PlanOption[] = (data.activationPlans ?? [])
+      .filter(Boolean)
+      .map((p) => ({
+        id: String(p.id),
+        uuid: String(p.uuid),
+        name: p.name,
+        requestCount: p.requestCount ?? 0,
+      }));
+    onPlans(next);
+  }, [data, onPlans]);
+
+  return null;
 };
 
 export default function MasterTracker() {
@@ -2119,7 +2404,10 @@ export default function MasterTracker() {
   const [isFilterPending, startFilterTransition] = useTransition();
   const [cancelDemoOpen, setCancelDemoOpen] = useState(false);
   const [rmmFilter, setRmmFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [availableTypes, setAvailableTypes] = useState<string[]>([]);
   const [rmmList, setRmmList] = useState<Mentionable[]>([]);
+  const [planList, setPlanList] = useState<PlanOption[]>([]);
   const [adminList, setAdminList] = useState<Mentionable[]>([]);
   // Defer UsersQuery until someone expands Notes — most tracker visits
   // never open the @-mention panel.
@@ -2343,11 +2631,20 @@ export default function MasterTracker() {
       { ignoreSource: "tracker-bulk" },
     );
   }, []);
-  // Multi-select for Add to plan / Remove from plan.
+  // Multi-select for bulk actions + Add/Remove from plan.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [planId, activeStatus, search, rmmFilter, dateRange, marketFilter, schedulingFilter]);
+  }, [
+    planId,
+    activeStatus,
+    search,
+    rmmFilter,
+    typeFilter,
+    dateRange,
+    marketFilter,
+    schedulingFilter,
+  ]);
   const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -2356,6 +2653,19 @@ export default function MasterTracker() {
       return next;
     });
   }, []);
+  const toggleSelectAllVisible = useCallback(() => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const allSelected =
+        visibleRows.length > 0 && visibleRows.every((r) => next.has(r.id));
+      if (allSelected) {
+        for (const r of visibleRows) next.delete(r.id);
+      } else {
+        for (const r of visibleRows) next.add(r.id);
+      }
+      return next;
+    });
+  }, [visibleRows]);
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
 
   // CSV export of the currently-visible tracker rows. Quotes any field
@@ -2582,9 +2892,31 @@ export default function MasterTracker() {
     sortMode !== "date-desc",
     Boolean(planId),
     rmmFilter !== "all",
+    typeFilter !== "all",
     groupBy !== "none",
   ].filter(Boolean).length;
   const refineOpen = moreFiltersOpen || refineActiveCount > 0;
+  const clearRefineFilters = () => {
+    startFilterTransition(() => {
+      setDateRange("all");
+      setCustomRange(null);
+      setMarketFilter("all");
+      setSchedulingFilter("all");
+      setRmmFilter("all");
+      setTypeFilter("all");
+      setSortMode("date-desc");
+      setGroupBy("none");
+      setPlanId(null);
+    });
+    setSearchParams(
+      buildTrackerUrlParams(searchParams, {
+        dateRange: "all",
+        market: "all",
+        planId: null,
+      }),
+      { replace: true },
+    );
+  };
   useDismissableLayer(sheetMenuOpen, () => setSheetMenuOpen(false), sheetMenuRef, {
     priority: LAYER_PRIORITY.MENU,
   });
@@ -2618,6 +2950,23 @@ export default function MasterTracker() {
           className="spark-tracker-header"
           titleClassName="text-3xl md:text-4xl font-bold"
           title={isClient ? "My requests" : "Master tracker"}
+          support={
+            <span
+              className="inline-flex items-center gap-1.5 tab-num"
+              title="Master Tracker requests, the same number as All. Not the rows loaded on this page, and not Insights events."
+            >
+              <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                <CountReel value={total} />
+              </span>
+              <span>{total === 1 ? "request" : "requests"}</span>
+              {visibleRows.length > 0 && exportMatching > visibleRows.length ? (
+                <span>
+                  · {visibleRows.length.toLocaleString("en-US")} of{" "}
+                  {exportMatching.toLocaleString("en-US")} loaded
+                </span>
+              ) : null}
+            </span>
+          }
           action={
             <>
             <div ref={sheetMenuRef} className="relative">
@@ -2836,40 +3185,15 @@ export default function MasterTracker() {
           })}
         </SparkFilterBar>
 
-        {/* Kept mounted while closed (CSS-hidden) so the RMM list still
-            loads for "By RMM" grouping and saved views. */}
-        <div id="tracker-more-filters" hidden={!refineOpen}>
-        {tenantId ? (
-          <ListSearch
-            list="events"
-            tenantId={String(tenantId)}
-            isClient={isClient}
-            className="mb-2 mt-2"
-          />
-        ) : null}
-        <SparkFilterBar label="Refine">
-            <LeafTabs
-              ariaLabel="Group tracker rows"
-              value={groupBy}
-              onChange={setGroupBy}
-              options={[
-                { key: "none", label: "Flat" },
-                { key: "date", label: "By date" },
-                { key: "rmm", label: "By RMM" },
-              ]}
-            />
-            <DuplicateEventsButton />
-            {tenantId && (
-              <Suspense fallback={null}>
-                <RmmFilterInner
-                  tenantId={tenantId}
-                  value={rmmFilter}
-                  onChange={setRmmFilter}
-                  onRmms={setRmmList}
-                />
-              </Suspense>
-            )}
-          <FilterSelect
+        {/* Single compact row of inline popover filter triggers (HubSpot + Deputy pattern). */}
+        <div
+          id="tracker-more-filters"
+          hidden={!refineOpen}
+          className="spark-inline-filter-row"
+          role="toolbar"
+          aria-label="Refine filters"
+        >
+          <TrackerFilterPopover
             label="When"
             value={dateRange}
             onChange={(v) => updateDateRangeFilter(v as TrackerDateRange)}
@@ -2891,35 +3215,89 @@ export default function MasterTracker() {
                 : []),
             ]}
           />
-          <FilterSelect
+          <TrackerFilterPopover
             label="Market"
             value={marketFilter}
+            searchable
             onChange={updateMarketFilter}
             options={[
               { value: "all", label: "All markets" },
               ...markets.map((m) => ({ value: m, label: m })),
             ]}
           />
-          <TrackerPlanFilter
-            tenantId={tenantId}
-            planId={planId}
-            onChange={setPlanFilter}
-          />
-          <FilterSelect
+          {tenantId ? (
+            <TrackerFilterPopover
+              label="Plan"
+              value={planId ?? "all"}
+              searchable
+              onChange={(v) => setPlanFilter(v === "all" ? null : v)}
+              options={[
+                { value: "all", label: "All plans" },
+                ...planList.map((p) => ({
+                  value: p.id,
+                  label: p.name,
+                  count: p.requestCount,
+                })),
+              ]}
+              footer={
+                planId ? (
+                  <Link
+                    to={`/plans/${planList.find((p) => p.id === planId)?.uuid ?? ""}`}
+                    className="font-semibold hover:underline"
+                    style={{ color: "var(--spark-lime)" }}
+                  >
+                    Open selected plan ↗
+                  </Link>
+                ) : (
+                  <Link
+                    to={torchProgram ? "/field-marketing" : "/plans"}
+                    className="hover:underline"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Manage plans ↗
+                  </Link>
+                )
+              }
+            />
+          ) : null}
+          <TrackerFilterPopover
             label="Staffing"
             value={schedulingFilter}
             onChange={setSchedulingFilter}
             options={[
-              { value: "all", label: "All scheduling" },
+              { value: "all", label: "All staffing" },
               { value: "already_scheduled", label: "Already scheduled" },
               { value: "needs_scheduling", label: "Needs scheduling" },
               { value: STAFFING_UNSTAFFED, label: "No ambassador assigned" },
               { value: STAFFING_STAFFED, label: "Ambassador assigned" },
             ]}
           />
-          <FilterSelect
+          {tenantId ? (
+            <TrackerFilterPopover
+              label="RMM"
+              value={rmmFilter}
+              searchable
+              onChange={setRmmFilter}
+              options={[
+                { value: "all", label: "All RMMs" },
+                ...rmmList.map((r) => ({ value: r.id, label: r.name })),
+              ]}
+            />
+          ) : null}
+          <TrackerFilterPopover
+            label="Type"
+            value={typeFilter}
+            searchable
+            onChange={setTypeFilter}
+            options={[
+              { value: "all", label: "All types" },
+              ...availableTypes.map((t) => ({ value: t, label: t })),
+            ]}
+          />
+          <TrackerFilterPopover
             label="Sort"
             value={sortMode}
+            defaultValue="date-desc"
             onChange={(v) =>
               setSortMode(v as "date-desc" | "date-asc" | "venue" | "status")
             }
@@ -2930,41 +3308,31 @@ export default function MasterTracker() {
               { value: "status", label: "Status · urgency" },
             ]}
           />
-          {(dateRange !== "all" ||
-            customRange !== null ||
-            marketFilter !== "all" ||
-            schedulingFilter !== "all" ||
-            sortMode !== "date-desc" ||
-            planId) && (
+          <LeafTabs
+            ariaLabel="Group tracker rows"
+            value={groupBy}
+            onChange={setGroupBy}
+            options={[
+              { key: "none", label: "Flat" },
+              { key: "date", label: "By date" },
+              { key: "rmm", label: "By RMM" },
+            ]}
+          />
+          <DuplicateEventsButton />
+          {refineActiveCount > 0 ? (
             <button
-              onClick={() => {
-                setDateRange("all");
-                setCustomRange(null);
-                setMarketFilter("all");
-                setSchedulingFilter("all");
-                setSortMode("date-desc");
-                setPlanId(null);
-                setSearchParams(
-                  buildTrackerUrlParams(searchParams, {
-                    dateRange: "all",
-                    market: "all",
-                    planId: null,
-                  }),
-                  { replace: true },
-                );
-              }}
-              className="mono text-[10px] px-3 py-1.5 rounded-xl"
-              style={{
-                letterSpacing: "0.16em",
-                color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                border: "1px solid var(--spark-border)",
-                background: "transparent",
-              }}
+              type="button"
+              onClick={clearRefineFilters}
+              className="spark-inline-filter-trigger"
+              style={{ color: "var(--spark-text-meta)" }}
             >
-              × RESET REFINE
+              <X size={12} strokeWidth={2} aria-hidden="true" />
+              <span>Clear</span>
+              <span className="spark-inline-filter-badge tab-num">
+                {refineActiveCount}
+              </span>
             </button>
-          )}
-        </SparkFilterBar>
+          ) : null}
         </div>
         {(() => {
           const dateLabels: Record<string, string> = {
@@ -3049,10 +3417,19 @@ export default function MasterTracker() {
             });
           }
           if (planId) {
+            const planLabel =
+              planList.find((p) => p.id === planId)?.name ?? "Activation plan";
             activeChips.push({
               key: "plan",
-              label: "Activation plan",
+              label: `Plan: ${planLabel}`,
               onRemove: () => setPlanFilter(null),
+            });
+          }
+          if (typeFilter !== "all") {
+            activeChips.push({
+              key: "type",
+              label: `Type: ${typeFilter}`,
+              onRemove: () => setTypeFilter("all"),
             });
           }
           return (
@@ -3065,6 +3442,7 @@ export default function MasterTracker() {
                   setSearch("");
                   setGroupBy("none");
                   setRmmFilter("all");
+                  setTypeFilter("all");
                   setDateRange("all");
                   setCustomRange(null);
                   setMarketFilter("all");
@@ -3132,29 +3510,14 @@ export default function MasterTracker() {
           </div>
         ) : null}
 
-        {/* Request count only. Sampled totals live on Insights. */}
-        <div className="spark-tracker-kpis">
-          <div className="spark-card p-3 max-w-sm">
-            <p className="label-mini">Total requests</p>
-            <p
-              className="tab-num text-2xl font-bold mt-1"
-              style={{ color: "var(--spark-text)" }}
-              title="Master Tracker requests, the same number as All. Not the rows loaded on this page, and not Insights events."
-            >
-              <CountReel value={total} />
-            </p>
-            <p
-              className="text-xs mt-1"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              Tracker requests. Matches All, not the rows in view.
-            </p>
-          </div>
-        </div>
-
-        {/* Background loader: populates the @-mention roster with the
-            tenant's real admins. Only mounts after Notes is expanded so
-            cold tracker visits skip the Users query. */}
+        {/* Background loaders: populate RMM, Plan, status-chip counts, and
+            (after Notes opens) the tenant's admin @-mention roster. */}
+        {tenantId && (
+          <Suspense fallback={null}>
+            <RmmRosterLoader tenantId={tenantId} onRmms={setRmmList} />
+            <PlanRosterLoader tenantId={tenantId} onPlans={setPlanList} />
+          </Suspense>
+        )}
         {tenantId && needAdminRoster && (
           <Suspense fallback={null}>
             <AdminMentionablesLoader
@@ -3183,29 +3546,6 @@ export default function MasterTracker() {
         )}
 
         {/* Table */}
-        {isAdmin && selectedIds.size > 0 ? (
-          <TrackerBulkBar
-            rows={visibleRows
-              .filter((r) => selectedIds.has(r.id))
-              .map((r) => ({ id: r.id, statusSlug: r.statusSlug, eventId: r.eventId }))}
-            onDone={() => {
-              clearSelection();
-              setRefetchTick((t) => t + 1);
-            }}
-          />
-        ) : null}
-        {isAdmin && tenantId && selectedIds.size > 0 ? (
-          <TrackerPlanAttachBar
-            tenantId={tenantId}
-            planId={planId}
-            selectedIds={[...selectedIds]}
-            onClear={clearSelection}
-            onDone={() => {
-              clearSelection();
-              setRefetchTick((t) => t + 1);
-            }}
-          />
-        ) : null}
         <Suspense
           fallback={
             <div className="spark-card p-8 flex items-center justify-center">
@@ -3220,6 +3560,7 @@ export default function MasterTracker() {
             activeStatus={activeStatus}
             search={search}
             rmmFilter={rmmFilter}
+            typeFilter={typeFilter}
             groupBy={groupBy}
             dateRange={dateRange}
             customRange={customRange}
@@ -3229,6 +3570,7 @@ export default function MasterTracker() {
             planId={planId}
             selectedIds={selectedIds}
             onToggleSelect={toggleSelect}
+            onToggleSelectAllVisible={toggleSelectAllVisible}
             selectionEnabled={isAdmin}
             blockingOverlayOpen={
               sheetMenuOpen ||
@@ -3246,6 +3588,7 @@ export default function MasterTracker() {
             ]}
             onNotesOpened={() => setNeedAdminRoster(true)}
             onVisibleRowsChange={handleVisibleRowsChange}
+            onTypesChange={setAvailableTypes}
             onClone={(row) =>
               setCloneSource({
                 id: row.uuid,
@@ -3276,6 +3619,35 @@ export default function MasterTracker() {
           />
           </div>
         </Suspense>
+
+        {/* Unified bottom-centered floating selection pill (zero layout shift) */}
+        {isAdmin && selectedIds.size > 0 ? (
+          <TrackerBulkBar
+            rows={visibleRows
+              .filter((r) => selectedIds.has(r.id))
+              .map((r) => ({ id: r.id, statusSlug: r.statusSlug, eventId: r.eventId }))}
+            onClear={clearSelection}
+            onDone={() => {
+              clearSelection();
+              setRefetchTick((t) => t + 1);
+            }}
+            planSlot={
+              tenantId ? (
+                <TrackerPlanAttachBar
+                  embedded
+                  tenantId={tenantId}
+                  planId={planId}
+                  selectedIds={[...selectedIds]}
+                  onClear={clearSelection}
+                  onDone={() => {
+                    clearSelection();
+                    setRefetchTick((t) => t + 1);
+                  }}
+                />
+              ) : null
+            }
+          />
+        ) : null}
       </div>
 
       {/* Bulk-clone modal — triggered by the ⎘ CLONE row action.

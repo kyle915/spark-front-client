@@ -1,16 +1,20 @@
 /**
- * Master Tracker selection bar — Add selected rows to a plan, or Remove
- * them when the tracker is scoped with ?plan=.
+ * Master Tracker plan attach control — adds selected rows to a plan, or removes
+ * them when the tracker is scoped with ?plan=. Designed to embed cleanly inside
+ * the unified bottom floating selection pill (and also renders as a floating
+ * pill if mounted standalone).
  */
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { ChevronUp, FolderPlus, X } from "lucide-react";
 import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
 import type { ActivationPlansQuery as ActivationPlansQueryType } from "@api/queries/__generated__/ActivationPlansQuery.graphql";
 import { AttachRequestsToPlanMutation } from "@/api/mutations/AttachRequestsToPlanMutation";
 import type { AttachRequestsToPlanMutation as AttachRequestsToPlanMutationType } from "@api/mutations/__generated__/AttachRequestsToPlanMutation.graphql";
 import { DetachRequestsFromPlanMutation } from "@/api/mutations/DetachRequestsFromPlanMutation";
 import type { DetachRequestsFromPlanMutation as DetachRequestsFromPlanMutationType } from "@api/mutations/__generated__/DetachRequestsFromPlanMutation.graphql";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useAlertStore } from "@/store/alertStore";
 
 function PlanPickerInner({
@@ -40,16 +44,16 @@ function PlanPickerInner({
   }
   return (
     <select
+      aria-label="Choose activation plan"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="rounded-xl text-xs"
+      className="w-full rounded-lg text-xs"
       style={{
-        padding: "0.45rem 0.9rem",
+        padding: "0.42rem 0.65rem",
         background: "var(--spark-bg)",
         border: "1px solid var(--spark-border)",
         color: "var(--spark-text)",
         outline: "none",
-        maxWidth: 240,
       }}
     >
       <option value="">Choose plan…</option>
@@ -68,21 +72,30 @@ export default function TrackerPlanAttachBar({
   selectedIds,
   onClear,
   onDone,
+  embedded = false,
 }: {
   tenantId: string;
   planId: string | null;
   selectedIds: string[];
   onClear: () => void;
   onDone: () => void;
+  embedded?: boolean;
 }) {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [pickedPlanId, setPickedPlanId] = useState("");
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const [commitAttach, attaching] =
     useMutation<AttachRequestsToPlanMutationType>(AttachRequestsToPlanMutation);
   const [commitDetach, detaching] =
     useMutation<DetachRequestsFromPlanMutationType>(
       DetachRequestsFromPlanMutation,
     );
+
+  useDismissableLayer(popoverOpen, () => setPopoverOpen(false), popoverRef, {
+    priority: LAYER_PRIORITY.MENU,
+    saving: attaching || detaching,
+  });
 
   const targetPlanId = planId || pickedPlanId || null;
   const busy = attaching || detaching;
@@ -116,6 +129,7 @@ export default function TrackerPlanAttachBar({
           `Added ${resp.attachRequestsToPlan.updatedCount} to plan`,
           "success",
         );
+        setPopoverOpen(false);
         onClear();
         onDone();
       },
@@ -139,6 +153,7 @@ export default function TrackerPlanAttachBar({
           `Removed ${resp.detachRequestsFromPlan.updatedCount} from plan`,
           "success",
         );
+        setPopoverOpen(false);
         onClear();
         onDone();
       },
@@ -146,77 +161,118 @@ export default function TrackerPlanAttachBar({
     });
   };
 
-  return (
-    <div
-      className="flex flex-wrap items-center gap-2 px-4 py-3 rounded-2xl"
-      style={{
-        background: "rgba(var(--spark-accent-rgb),0.06)",
-        border: "1px solid rgba(var(--spark-accent-rgb),0.22)",
-      }}
-    >
-      <span
-        className="mono text-[10px]"
-        style={{ letterSpacing: "0.14em", color: "var(--spark-lime)" }}
-      >
-        {label?.toUpperCase()}
-      </span>
-      {!planId ? (
-        <Suspense fallback={null}>
-          <PlanPickerInner
-            tenantId={tenantId}
-            value={pickedPlanId}
-            onChange={setPickedPlanId}
-          />
-        </Suspense>
-      ) : null}
-      <button
-        type="button"
-        disabled={busy || !targetPlanId}
-        onClick={attach}
-        className="px-3 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40"
-        style={{
-          background: targetPlanId ? "var(--spark-lime)" : "transparent",
-          color: targetPlanId ? "var(--spark-on-accent)" : "rgba(var(--spark-ink-rgb),0.4)",
-          border: targetPlanId
-            ? "none"
-            : "1px solid var(--spark-border)",
-        }}
-      >
-        {attaching
-          ? "Adding…"
-          : planId
-            ? `Add to this plan`
-            : "Add to plan"}
-      </button>
-      {planId ? (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={detach}
-          className="px-3 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text-secondary)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          {detaching ? "Removing…" : "Remove from plan"}
-        </button>
-      ) : null}
+  const planControls = planId ? (
+    <div className="inline-flex items-center gap-1.5">
       <button
         type="button"
         disabled={busy}
-        onClick={onClear}
-        className="mono text-[10px] ml-auto"
-        style={{
-          letterSpacing: "0.12em",
-          color: "var(--spark-text-meta)",
-          background: "transparent",
-          border: "none",
-        }}
+        onClick={attach}
+        className="spark-floating-bulk-secondary"
       >
-        CLEAR
+        <FolderPlus size={13} strokeWidth={1.75} aria-hidden />
+        {attaching ? "Adding…" : "Add to plan"}
       </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={detach}
+        className="spark-floating-bulk-secondary"
+      >
+        {detaching ? "Removing…" : "Remove from plan"}
+      </button>
+    </div>
+  ) : (
+    <div ref={popoverRef} className="relative">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => setPopoverOpen((v) => !v)}
+        aria-expanded={popoverOpen}
+        aria-haspopup="dialog"
+        className="spark-floating-bulk-secondary"
+      >
+        <FolderPlus size={13} strokeWidth={1.75} aria-hidden />
+        <span>Plan</span>
+        <ChevronUp
+          size={12}
+          strokeWidth={1.75}
+          aria-hidden
+          style={{
+            transform: popoverOpen ? "rotate(180deg)" : "none",
+            transition: "transform 140ms ease",
+          }}
+        />
+      </button>
+      {popoverOpen ? (
+        <div
+          role="dialog"
+          aria-label="Attach selected requests to plan"
+          className="spark-floating-bulk-popover space-y-2.5"
+        >
+          <p className="text-xs font-semibold" style={{ color: "var(--spark-text)" }}>
+            Add <span className="tab-num">{count}</span> to activation plan
+          </p>
+          <Suspense
+            fallback={
+              <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                Loading plans…
+              </span>
+            }
+          >
+            <PlanPickerInner
+              tenantId={tenantId}
+              value={pickedPlanId}
+              onChange={setPickedPlanId}
+            />
+          </Suspense>
+          <div className="flex items-center justify-end gap-1.5 pt-1">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setPopoverOpen(false)}
+              className="spark-floating-bulk-secondary text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy || !targetPlanId}
+              onClick={attach}
+              className="spark-floating-bulk-primary text-xs"
+            >
+              {attaching ? "Adding…" : "Add to plan"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  if (embedded) {
+    return planControls;
+  }
+
+  return (
+    <div
+      className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+      role="region"
+      aria-label="Activation plan selection actions"
+    >
+      <div className="spark-floating-bulk-pill">
+        <span className="spark-floating-bulk-count tab-num">{label}</span>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onClear}
+          aria-label="Clear selection"
+          title="Clear selection"
+          className="spark-floating-bulk-clear"
+        >
+          <X size={13} strokeWidth={2} aria-hidden />
+        </button>
+        <span className="spark-floating-bulk-divider" aria-hidden="true" />
+        {planControls}
+      </div>
     </div>
   );
 }

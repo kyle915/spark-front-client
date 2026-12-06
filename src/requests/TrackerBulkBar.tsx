@@ -1,6 +1,7 @@
-import { Suspense, useState } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate } from "relay-runtime";
+import { Check, UserPlus, X } from "lucide-react";
 import { BulkAssignAmbassadorMutation } from "@/api/mutations/BulkAssignAmbassadorMutation";
 import type { BulkAssignAmbassadorMutation as BulkAssignType } from "@api/mutations/__generated__/BulkAssignAmbassadorMutation.graphql";
 import { BulkBaPicker } from "@/components/pages/staffing/SparkStaffingBoard";
@@ -36,22 +37,17 @@ async function approveOne(id: string): Promise<boolean> {
   }
 }
 
-const btn: React.CSSProperties = {
-  color: "var(--spark-text)",
-  border: "1px solid var(--spark-border)",
-  background: "transparent",
-};
-
 /**
- * Bulk actions for the rows ticked on the Master Tracker: approve every
- * pending request, or book one ambassador onto every selected event. Uses
- * the same server calls as the single-row buttons, so permissions and
- * emails behave identically. Sits beside the plan bar.
+ * Unified floating bottom selection pill for ticked Master Tracker rows:
+ * approve pending requests, book an ambassador onto selected events, and
+ * attach/detach from an activation plan without shifting the table layout.
  */
 export const TrackerBulkBar: React.FC<{
   rows: BulkRow[];
   onDone: () => void;
-}> = ({ rows, onDone }) => {
+  onClear?: () => void;
+  planSlot?: ReactNode;
+}> = ({ rows, onDone, onClear, planSlot }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const showUndoable = useAlertStore((s) => s.showUndoable);
   const { tenantId } = useAuthStore();
@@ -114,50 +110,91 @@ export const TrackerBulkBar: React.FC<{
 
   if (rows.length === 0) return null;
 
+  const approveIsPrimary = approvable.length > 0;
+  const assignIsPrimary = !approveIsPrimary && assignable.length > 0;
+
   return (
-    <div
-      className="spark-card p-3 flex items-center gap-2 flex-wrap text-sm"
-      role="region"
-      aria-label="Bulk actions for selected events"
-    >
-      <span className="font-semibold">{rows.length} selected</span>
-      <button
-        type="button"
-        onClick={() => {
-          // No "are you sure?" — hold it for a few seconds with Undo.
-          const targets = approvable;
-          setApproving(true);
-          showUndoable(
-            `Approving ${targets.length} request${targets.length === 1 ? "" : "s"} — each sends its usual confirmation email.`,
-            () => void runApprove(targets),
-            { onUndo: () => setApproving(false) },
-          );
-        }}
-        disabled={approving || approvable.length === 0}
-        title={
-          approvable.length === 0
-            ? "None of the selected rows are pending approval"
-            : undefined
-        }
-        className="px-3 py-1.5 rounded-xl font-semibold disabled:opacity-50"
-        style={btn}
+    <>
+      <div
+        className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+        role="region"
+        aria-label="Bulk actions for selected events"
       >
-        {approving ? "Approving…" : `Approve (${approvable.length})`}
-      </button>
-      <button
-        type="button"
-        onClick={() => setPickerOpen(true)}
-        disabled={assigning || assignable.length === 0}
-        title={
-          assignable.length === 0
-            ? "None of the selected rows have an event to staff yet"
-            : undefined
-        }
-        className="px-3 py-1.5 rounded-xl font-semibold disabled:opacity-50"
-        style={btn}
-      >
-        Assign ambassador ({assignable.length})
-      </button>
+        <div className="spark-floating-bulk-pill">
+          <span className="spark-floating-bulk-count tab-num">
+            {rows.length} selected
+          </span>
+          <button
+            type="button"
+            onClick={onClear ?? onDone}
+            disabled={approving || assigning}
+            aria-label="Clear selection"
+            title="Clear selection"
+            className="spark-floating-bulk-clear"
+          >
+            <X size={13} strokeWidth={2} aria-hidden />
+          </button>
+
+          <span className="spark-floating-bulk-divider" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={() => {
+              // No "are you sure?" — hold it for a few seconds with Undo.
+              const targets = approvable;
+              setApproving(true);
+              showUndoable(
+                `Approving ${targets.length} request${targets.length === 1 ? "" : "s"} — each sends its usual confirmation email.`,
+                () => void runApprove(targets),
+                { onUndo: () => setApproving(false) },
+              );
+            }}
+            disabled={approving || approvable.length === 0}
+            title={
+              approvable.length === 0
+                ? "None of the selected rows are pending approval"
+                : undefined
+            }
+            className={
+              approveIsPrimary
+                ? "spark-floating-bulk-primary"
+                : "spark-floating-bulk-secondary"
+            }
+          >
+            <Check size={13} strokeWidth={2} aria-hidden />
+            <span className="tab-num">
+              {approving ? "Approving…" : `Approve (${approvable.length})`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            disabled={assigning || assignable.length === 0}
+            title={
+              assignable.length === 0
+                ? "None of the selected rows have an event to staff yet"
+                : undefined
+            }
+            className={
+              assignIsPrimary
+                ? "spark-floating-bulk-primary"
+                : "spark-floating-bulk-secondary"
+            }
+          >
+            <UserPlus size={13} strokeWidth={1.75} aria-hidden />
+            <span className="tab-num">Assign BA ({assignable.length})</span>
+          </button>
+
+          {planSlot ? (
+            <>
+              <span className="spark-floating-bulk-divider" aria-hidden="true" />
+              {planSlot}
+            </>
+          ) : null}
+        </div>
+      </div>
+
       {pickerOpen ? (
         <Suspense fallback={null}>
           <BulkBaPicker
@@ -168,7 +205,7 @@ export const TrackerBulkBar: React.FC<{
           />
         </Suspense>
       ) : null}
-    </div>
+    </>
   );
 };
 
