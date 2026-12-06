@@ -91,6 +91,200 @@ function publicApprovalBaseUrl(): string {
 const ROW_LABEL_CLS = "text-xs font-medium";
 const ROW_VALUE_CLS = "text-sm font-medium";
 
+export type PublicApproveBadgeState = "pending" | "approved" | "declined";
+
+/**
+ * Crisp sentence-case status badge rendered directly above the PublicApprove heading.
+ */
+export const PublicApproveStatusBadge: React.FC<{
+  state: PublicApproveBadgeState;
+}> = ({ state }) => {
+  if (state === "approved") {
+    return (
+      <span className="recap-doc-badge is-approved">
+        <span className="recap-doc-badge-dot" aria-hidden />
+        Approved
+      </span>
+    );
+  }
+  if (state === "declined") {
+    return (
+      <span className="recap-doc-badge is-draft">
+        <span className="recap-doc-badge-dot" aria-hidden />
+        Declined
+      </span>
+    );
+  }
+  return (
+    <span
+      className="recap-doc-badge"
+      style={{
+        color: "#5c4a12",
+        background: "rgba(181, 137, 0, 0.09)",
+        borderColor: "rgba(148, 112, 16, 0.28)",
+      }}
+    >
+      <span className="recap-doc-badge-dot" aria-hidden />
+      Pending approval
+    </span>
+  );
+};
+
+export interface PublicApproveDockProps {
+  showDecline: boolean;
+  confirmingApprove: boolean;
+  submitting: boolean;
+  canSendDecline: boolean;
+  onStartApprove: () => void;
+  onConfirmApprove: () => void;
+  onCancelApprove: () => void;
+  onOpenDecline: () => void;
+  onCancelDecline: () => void;
+  onSendDecline: () => void;
+}
+
+/**
+ * Compact floating Slite-style bottom action bar docked below the PublicApprove card.
+ * Hides `Approve request` whenever the decline form is open and enforces an inline
+ * 2-step confirmation before posting an approval.
+ */
+export const PublicApproveDock: React.FC<PublicApproveDockProps> = ({
+  showDecline,
+  confirmingApprove,
+  submitting,
+  canSendDecline,
+  onStartApprove,
+  onConfirmApprove,
+  onCancelApprove,
+  onOpenDecline,
+  onCancelDecline,
+  onSendDecline,
+}) => {
+  return (
+    <div
+      role="region"
+      aria-label="Approval actions"
+      className="sticky bottom-4 z-20 mt-4 rounded-xl px-4 py-3"
+      style={{
+        background: "#ffffff",
+        border: "1px solid #dcddd5",
+        boxShadow:
+          "0 10px 28px rgba(20, 22, 15, 0.08), 0 1px 3px rgba(20, 22, 15, 0.04)",
+      }}
+    >
+      {showDecline ? (
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <p
+            className="text-xs font-medium m-0"
+            style={{ color: "rgba(20, 22, 15, 0.68)" }}
+          >
+            Add a reason above to send this decline.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onCancelDecline}
+              disabled={submitting}
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              style={{
+                background: "#ffffff",
+                color: "#14160f",
+                border: "1px solid #dcddd5",
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={onSendDecline}
+              disabled={submitting || !canSendDecline}
+              className="px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+              style={{
+                background: "#a8340f",
+                color: "#ffffff",
+              }}
+            >
+              {submitting ? "Sending…" : "Send decline"}
+            </button>
+          </div>
+        </div>
+      ) : confirmingApprove ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p
+            className="text-xs leading-snug m-0"
+            style={{ color: "rgba(20, 22, 15, 0.74)" }}
+          >
+            Approving notifies the requestor and the Ignite staffing team to confirm this activation.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onCancelApprove}
+              disabled={submitting}
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              style={{
+                background: "#ffffff",
+                color: "#14160f",
+                border: "1px solid #dcddd5",
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={onConfirmApprove}
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              style={{
+                background: "#14160f",
+                color: "#ffffff",
+              }}
+            >
+              {submitting ? "Approving…" : "Confirm approval"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <p
+            className="text-xs font-medium m-0"
+            style={{ color: "rgba(20, 22, 15, 0.62)" }}
+          >
+            Ready to confirm this activation?
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenDecline}
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+              style={{
+                background: "#ffffff",
+                color: "#14160f",
+                border: "1px solid #dcddd5",
+              }}
+            >
+              Decline
+            </button>
+            <button
+              type="button"
+              onClick={onStartApprove}
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+              style={{
+                background: "#14160f",
+                color: "#ffffff",
+              }}
+            >
+              Approve request
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const PublicApprove: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const [data, setData] = useState<ApprovalResponse | null>(null);
@@ -98,6 +292,7 @@ const PublicApprove: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showDecline, setShowDecline] = useState(false);
+  const [confirmingApprove, setConfirmingApprove] = useState(false);
   const [reason, setReason] = useState("");
   const [doneState, setDoneState] = useState<"approved" | "declined" | null>(null);
 
@@ -181,6 +376,8 @@ const PublicApprove: React.FC = () => {
           });
         } else {
           setData(json as ApprovalResponse);
+          setConfirmingApprove(false);
+          setShowDecline(false);
           setDoneState(action === "approve" ? "approved" : "declined");
         }
       } catch (e) {
@@ -254,14 +451,22 @@ const PublicApprove: React.FC = () => {
 
   // Already-resolved or just-resolved success state.
   if (doneState) {
+    const resolvedEyebrow = [req.tenantName, req.displayId]
+      .filter(Boolean)
+      .join(" · ");
     return (
       <Shell req={req}>
-        <p
-          className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-2"
-          style={{ color: doneState === "approved" ? "#2b4c08" : "#a8340f" }}
-        >
-          {doneState === "approved" ? "Request approved" : "Request declined"}
-        </p>
+        <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
+          <PublicApproveStatusBadge state={doneState} />
+          {resolvedEyebrow ? (
+            <span
+              className="text-xs font-medium tab-num"
+              style={{ color: "rgba(20, 22, 15, 0.58)" }}
+            >
+              {resolvedEyebrow}
+            </span>
+          ) : null}
+        </div>
         <h1
           className="display text-2xl font-bold mb-3"
           style={{ letterSpacing: "-0.025em", color: "#14160f" }}
@@ -303,13 +508,46 @@ const PublicApprove: React.FC = () => {
     "Activation request";
 
   return (
-    <Shell req={req}>
-      <p
-        className="text-xs font-medium mb-1.5 tab-num"
-        style={{ color: "rgba(20, 22, 15, 0.58)" }}
-      >
-        {headerEyebrow}
-      </p>
+    <Shell
+      req={req}
+      dock={
+        <PublicApproveDock
+          showDecline={showDecline}
+          confirmingApprove={confirmingApprove}
+          submitting={submitting}
+          canSendDecline={Boolean(reason.trim())}
+          onStartApprove={() => {
+            setShowDecline(false);
+            setConfirmingApprove(true);
+            setErr(null);
+          }}
+          onConfirmApprove={() => void submit("approve")}
+          onCancelApprove={() => {
+            setConfirmingApprove(false);
+            setErr(null);
+          }}
+          onOpenDecline={() => {
+            setConfirmingApprove(false);
+            setShowDecline(true);
+            setErr(null);
+          }}
+          onCancelDecline={() => {
+            setShowDecline(false);
+            setErr(null);
+          }}
+          onSendDecline={() => void submit("decline")}
+        />
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
+        <PublicApproveStatusBadge state="pending" />
+        <span
+          className="text-xs font-medium tab-num"
+          style={{ color: "rgba(20, 22, 15, 0.58)" }}
+        >
+          {headerEyebrow}
+        </span>
+      </div>
       <h1
         className="display text-2xl sm:text-3xl font-bold mb-1"
         style={{ letterSpacing: "-0.025em", color: "#14160f" }}
@@ -338,7 +576,6 @@ const PublicApprove: React.FC = () => {
         className="rounded-xl overflow-hidden divide-y"
         style={{ border: "1px solid #dcddd5", background: "#ffffff", borderColor: "#dcddd5" }}
       >
-        <Row label="Request ID" value={req.displayId} />
         <Row
           label="Address"
           value={req.address || "—"}
@@ -397,45 +634,21 @@ const PublicApprove: React.FC = () => {
         </div>
       )}
 
-      <div className="mt-6 flex flex-wrap gap-2.5 items-center">
-        <button
-          type="button"
-          onClick={() => submit("approve")}
-          disabled={submitting}
-          className="px-5 py-2.5 rounded-lg text-sm font-semibold transition cursor-pointer"
-          style={{
-            background: "#14160f",
-            color: "#ffffff",
-            opacity: submitting ? 0.5 : 1,
-          }}
-        >
-          {submitting ? "Working…" : "Approve request"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowDecline((v) => !v)}
-          disabled={submitting}
-          className="px-4 py-2.5 rounded-lg text-sm font-semibold transition cursor-pointer"
-          style={{
-            background: "#ffffff",
-            color: "#14160f",
-            border: "1px solid #dcddd5",
-            opacity: submitting ? 0.5 : 1,
-          }}
-        >
-          {showDecline ? "Cancel decline" : "Decline"}
-        </button>
-      </div>
-
       {showDecline && (
         <div
+          id="decline"
           className="mt-4 rounded-xl p-4"
           style={{ border: "1px solid #dcddd5", background: "#f6f6f2" }}
         >
-          <label className="block mono text-[10px] font-semibold uppercase tracking-[0.16em] mb-2" style={{ color: "rgba(20, 22, 15, 0.62)" }}>
+          <label
+            htmlFor="public-approve-decline-reason"
+            className="block mono text-[10px] font-semibold uppercase tracking-[0.16em] mb-2"
+            style={{ color: "rgba(20, 22, 15, 0.62)" }}
+          >
             What's the reason?
           </label>
           <textarea
+            id="public-approve-decline-reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
@@ -443,26 +656,13 @@ const PublicApprove: React.FC = () => {
             className="w-full rounded-lg p-3 text-sm focus:outline-none"
             style={{ background: "#ffffff", border: "1px solid #dcddd5", color: "#14160f" }}
           />
-          <p className="text-xs mt-2" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
+          <p className="text-xs mt-2 m-0" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
             This goes back to {req.requestorEmail || "the requestor"} automatically.
           </p>
-          <button
-            type="button"
-            onClick={() => submit("decline")}
-            disabled={submitting || !reason.trim()}
-            className="mt-3 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer"
-            style={{
-              background: "#a8340f",
-              color: "#ffffff",
-              opacity: submitting || !reason.trim() ? 0.4 : 1,
-            }}
-          >
-            {submitting ? "Sending…" : "Send decline"}
-          </button>
         </div>
       )}
 
-      <p className="mt-8 text-xs" style={{ color: "rgba(20, 22, 15, 0.5)" }}>
+      <p className="mt-6 text-xs" style={{ color: "rgba(20, 22, 15, 0.5)" }}>
         Spark by Ignite · This link is private to {data.recipientEmail || "you"}.
       </p>
     </Shell>
@@ -540,7 +740,8 @@ const BrandLogoPlate: React.FC<{
 const Shell: React.FC<{
   children: ReactNode;
   req?: RequestDetail | null;
-}> = ({ children, req = null }) => {
+  dock?: ReactNode;
+}> = ({ children, req = null, dock = null }) => {
   const brandName = req?.brand?.name || req?.tenantName || "";
   const logoInput: TenantLogoInput | null = req
     ? {
@@ -585,6 +786,7 @@ const Shell: React.FC<{
         >
           {children}
         </div>
+        {dock}
         <p className="mt-6 text-center text-xs" style={{ color: "rgba(20, 22, 15, 0.52)" }}>
           Questions?{" "}
           <a

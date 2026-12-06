@@ -1,5 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { CampaignReportPhoto } from "./CampaignReportView";
+import {
+  SharedPhotoGallerySheet,
+  type SharedPhotoGalleryItem,
+} from "@/public/SharedPhotoGallerySheet";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
 import SparkThumb from "@/shared/SparkThumb";
 import { thumbSources } from "@/utils/thumb";
@@ -42,24 +46,52 @@ const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   </p>
 );
 
+function buildCampaignGalleryItems(
+  photos: ReadonlyArray<CampaignReportPhoto>,
+): SharedPhotoGalleryItem[] {
+  const prefixes = photos.map((p) => {
+    const raw = (p.caption || "").trim();
+    if (!raw) return "";
+    const parts = raw.split(/\s*(?:·|—|–|\s-\s)\s*/);
+    return parts.length >= 2 ? parts[0].trim() : "";
+  });
+  const nonEmpty = prefixes.filter(Boolean);
+  const uniquePrefixes = new Set(nonEmpty);
+  const usePrefixes =
+    nonEmpty.length >= 2 &&
+    uniquePrefixes.size >= 2 &&
+    uniquePrefixes.size <= 8 &&
+    nonEmpty.length > uniquePrefixes.size;
+
+  return photos.map((p, idx) => ({
+    url: p.url,
+    title: p.caption || `Activation photo ${idx + 1}`,
+    caption: p.caption || undefined,
+    group: usePrefixes ? prefixes[idx] || "Other photos" : "Photo highlights",
+  }));
+}
+
 const CampaignPhotoHighlights: React.FC<{
   photos: ReadonlyArray<CampaignReportPhoto>;
 }> = ({ photos }) => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const [expandedAll, setExpandedAll] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
 
   const close = useCallback(() => setOpenIndex(null), []);
   const step = useCallback((next: number) => setOpenIndex(next), []);
+  const galleryItems = useMemo(
+    () => buildCampaignGalleryItems(photos),
+    [photos],
+  );
 
   if (!photos || photos.length === 0) return null;
 
   const hero = photos[0];
   const secondary = photos.slice(1, 5);
   const overflowCount = Math.max(0, photos.length - 5);
-  const remaining = expandedAll ? photos.slice(5) : [];
 
   return (
-    <section style={{ marginBottom: 28 }}>
+    <section id="campaign-report-photos" style={{ marginBottom: 28 }}>
       <div className="flex items-center justify-between gap-3 mb-2.5">
         <SectionLabel>
           Photo highlights · {photos.length.toLocaleString("en-US")}
@@ -67,7 +99,7 @@ const CampaignPhotoHighlights: React.FC<{
         {photos.length > 5 ? (
           <button
             type="button"
-            onClick={() => setExpandedAll((v) => !v)}
+            onClick={() => setGalleryOpen(true)}
             className="spark-press text-xs font-semibold cursor-pointer px-2.5 py-1 rounded-lg"
             style={{
               background: "transparent",
@@ -75,9 +107,7 @@ const CampaignPhotoHighlights: React.FC<{
               color: C.text,
             }}
           >
-            {expandedAll
-              ? "Collapse grid"
-              : `Show all ${photos.length.toLocaleString("en-US")} photos`}
+            Show all {photos.length.toLocaleString("en-US")} photos
           </button>
         ) : null}
       </div>
@@ -161,7 +191,7 @@ const CampaignPhotoHighlights: React.FC<{
             {secondary.map((p, idx) => {
               const photoIdx = idx + 1;
               const isLastBentoSlot =
-                idx === secondary.length - 1 && overflowCount > 0 && !expandedAll;
+                idx === secondary.length - 1 && overflowCount > 0;
               return (
                 <figure
                   key={`${p.url}-${photoIdx}`}
@@ -175,10 +205,14 @@ const CampaignPhotoHighlights: React.FC<{
                 >
                   <button
                     type="button"
-                    onClick={() => setOpenIndex(photoIdx)}
+                    onClick={() =>
+                      isLastBentoSlot
+                        ? setGalleryOpen(true)
+                        : setOpenIndex(photoIdx)
+                    }
                     aria-label={
                       isLastBentoSlot
-                        ? `Open lightbox (${overflowCount + 1} more photos)`
+                        ? `Show all ${photos.length} photos (${overflowCount} more)`
                         : p.caption
                           ? `Enlarge photo: ${p.caption}`
                           : `Enlarge photo ${photoIdx + 1}`
@@ -224,55 +258,13 @@ const CampaignPhotoHighlights: React.FC<{
         </div>
       )}
 
-      {remaining.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
-          {remaining.map((p, idx) => {
-            const photoIdx = idx + 5;
-            return (
-              <figure
-                key={`${p.url}-${photoIdx}`}
-                style={{
-                  ...frameStyle,
-                  margin: 0,
-                  padding: 0,
-                  overflow: "hidden",
-                }}
-                className="group flex flex-col"
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenIndex(photoIdx)}
-                  aria-label={
-                    p.caption
-                      ? `Enlarge photo: ${p.caption}`
-                      : `Enlarge photo ${photoIdx + 1}`
-                  }
-                  className="block w-full aspect-[4/3] p-0 border-0 bg-transparent cursor-pointer overflow-hidden"
-                >
-                  <SparkThumb
-                    sources={thumbSources(p.url, 400)}
-                    alt={p.caption || `Activation photo ${photoIdx + 1}`}
-                    className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.025]"
-                  />
-                </button>
-                {p.caption ? (
-                  <figcaption
-                    className="truncate"
-                    style={{
-                      padding: "0.45rem 0.65rem",
-                      fontSize: 11.5,
-                      color: C.muted,
-                      borderTop: `1px solid ${C.border}`,
-                    }}
-                  >
-                    {p.caption}
-                  </figcaption>
-                ) : null}
-              </figure>
-            );
-          })}
-        </div>
-      ) : null}
+      <SharedPhotoGallerySheet
+        open={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+        title="Photo highlights"
+        photos={galleryItems}
+        onSelectPhoto={(idx) => setOpenIndex(idx)}
+      />
 
       {openIndex !== null ? (
         <PhotoLightbox
