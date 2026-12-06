@@ -3287,6 +3287,15 @@ const RecapCustomViewInner = ({
           </RecapDetailPanel>
 
           <RecapDetailPanel active={isRecapBodyTab(detailTab)}>
+          {!isClient && recap.clientSignoffStatus ? (
+            <RecapClientSignoff
+              existingStatus={recap.clientSignoffStatus}
+              existingComment={recap.clientSignoffComment}
+              existingAt={recap.clientSignoffAt}
+              readOnly
+              onSubmit={() => {}}
+            />
+          ) : null}
           {isClient && (
             <RecapClientSignoff
               existingStatus={recap.clientSignoffStatus}
@@ -3307,7 +3316,12 @@ const RecapCustomViewInner = ({
                   },
                   onCompleted: (res) => {
                     if (res.submitRecapClientSignoff?.success) {
-                      showAlert("Sign-off saved.", "success");
+                      showAlert(
+                        status === "has_feedback"
+                          ? "Feedback sent to the Ignite team."
+                          : "Marked as looking great!",
+                        "success",
+                      );
                       onRefresh();
                     } else {
                       showAlert(
@@ -3705,7 +3719,12 @@ const RecapCustomViewInner = ({
                       },
                       onCompleted: (res) => {
                         if (res.submitRecapClientSignoff?.success) {
-                          showAlert("Sign-off saved.", "success");
+                          showAlert(
+                            status === "has_feedback"
+                              ? "Feedback sent to the Ignite team."
+                              : "Marked as looking great!",
+                            "success",
+                          );
                           onRefresh();
                         } else {
                           showAlert(

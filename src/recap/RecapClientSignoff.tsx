@@ -1,6 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-export type SignoffStatus = "looks_good" | "need_more_photos" | "";
+export type SignoffStatus =
+  | "looks_good"
+  | "has_feedback"
+  | "need_more_photos"
+  | "";
+
+function statusLabelFor(status: SignoffStatus | string | null | undefined) {
+  if (status === "looks_good") return "This is great";
+  if (status === "has_feedback") return "Client feedback";
+  if (status === "need_more_photos") return "Need more photos";
+  return null;
+}
 
 export function RecapClientSignoff({
   existingStatus,
@@ -11,12 +22,15 @@ export function RecapClientSignoff({
   approved = true,
   onApprove,
   approving,
+  initialMode = "default",
+  feedbackTrigger = 0,
+  readOnly = false,
 }: {
   existingStatus?: SignoffStatus | string | null;
   existingComment?: string | null;
   existingAt?: string | null;
   busy?: boolean;
-  onSubmit: (status: "looks_good" | "need_more_photos", comment: string) => void;
+  onSubmit: (status: "looks_good" | "has_feedback", comment: string) => void;
   /**
    * Client sign-off is feedback on an approved recap — it never approves.
    * Brand logins can't load unapproved recaps, so an unapproved one here is
@@ -25,14 +39,91 @@ export function RecapClientSignoff({
   approved?: boolean;
   onApprove?: () => void;
   approving?: boolean;
+  initialMode?: "default" | "feedback";
+  /** Increment from a parent control (e.g. floating dock or email link) to open the feedback box. */
+  feedbackTrigger?: number;
+  /** Admin readout mode: display saved client sign-off/feedback without interactive inputs. */
+  readOnly?: boolean;
 }) {
+  const serverKey = `${existingStatus ?? ""}|${existingComment ?? ""}|${existingAt ?? ""}`;
   const [comment, setComment] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [manualFeedbackKey, setManualFeedbackKey] = useState<string | null>(
+    initialMode === "feedback" ? serverKey : null,
+  );
+  const [dismissedTrigger, setDismissedTrigger] = useState(0);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const done =
+    existingStatus === "looks_good" ||
+    existingStatus === "has_feedback" ||
+    existingStatus === "need_more_photos";
+  const triggerOpen = feedbackTrigger > 0 && feedbackTrigger > dismissedTrigger;
+  const isFeedbackOpen =
+    !readOnly && approved && (manualFeedbackKey === serverKey || triggerOpen);
+
+  useEffect(() => {
+    if (isFeedbackOpen) {
+      textareaRef.current?.focus();
+    }
+  }, [isFeedbackOpen]);
+
+  if (readOnly) {
+    if (!done) return null;
+    const label = statusLabelFor(existingStatus);
+    return (
+      <div
+        className="spark-card p-5"
+        data-testid="recap-client-signoff-readonly"
+        style={{
+          borderColor:
+            existingStatus === "has_feedback"
+              ? "color-mix(in srgb, var(--spark-orange, #ef5a2a) 45%, transparent)"
+              : "color-mix(in srgb, var(--recap-brand, #324b11) 40%, transparent)",
+        }}
+      >
+        <p
+          className="mono text-[10px]"
+          style={{
+            letterSpacing: "0.18em",
+            color:
+              existingStatus === "has_feedback"
+                ? "var(--spark-orange, #ef5a2a)"
+                : "var(--recap-brand, var(--spark-lime))",
+          }}
+        >
+          CLIENT FEEDBACK
+        </p>
+        <p className="mt-2 text-sm font-semibold">{label}</p>
+        {existingComment ? (
+          <p
+            className="mt-1.5 text-sm"
+            style={{ color: "var(--recap-text, var(--spark-text))" }}
+          >
+            “{existingComment}”
+          </p>
+        ) : null}
+        {existingAt ? (
+          <p
+            className="mono text-[10px] mt-2"
+            style={{ color: "var(--recap-faint, #7a7f70)" }}
+          >
+            {new Date(existingAt).toLocaleString()}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
   if (!approved) {
     return (
       <div className="spark-card p-5" data-testid="recap-awaiting-approval">
         <p
           className="mono text-[10px]"
-          style={{ letterSpacing: "0.18em", color: "var(--spark-orange, #ef5a2a)" }}
+          style={{
+            letterSpacing: "0.18em",
+            color: "var(--spark-orange, #ef5a2a)",
+          }}
         >
           AWAITING IGNITE APPROVAL
         </p>
@@ -46,7 +137,10 @@ export function RecapClientSignoff({
             disabled={approving}
             onClick={onApprove}
             className="mt-3 px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
-            style={{ background: "var(--spark-lime, #f2f3ee)", color: "var(--spark-on-accent)" }}
+            style={{
+              background: "var(--spark-lime, #f2f3ee)",
+              color: "var(--spark-on-accent)",
+            }}
           >
             {approving ? "Approving…" : "Approve recap"}
           </button>
@@ -54,47 +148,208 @@ export function RecapClientSignoff({
       </div>
     );
   }
-  const done = existingStatus === "looks_good" || existingStatus === "need_more_photos";
-  const label =
-    existingStatus === "looks_good"
-      ? "Looks good"
-      : existingStatus === "need_more_photos"
-        ? "Need more photos"
-        : null;
+
+  const openFeedback = (prefill = "") => {
+    setComment(prefill);
+    setLocalError(null);
+    setManualFeedbackKey(serverKey);
+  };
+
+  const closeFeedback = () => {
+    setManualFeedbackKey(null);
+    if (feedbackTrigger > 0) setDismissedTrigger(feedbackTrigger);
+    setLocalError(null);
+  };
+
+  const handleSendFeedback = () => {
+    const trimmed = comment.trim();
+    if (!trimmed) {
+      setLocalError("Please add a comment before sending.");
+      return;
+    }
+    setLocalError(null);
+    if (feedbackTrigger > 0) setDismissedTrigger(feedbackTrigger);
+    onSubmit("has_feedback", trimmed);
+  };
+
+  if (isFeedbackOpen) {
+    return (
+      <div className="spark-card p-5" data-testid="recap-feedback-composer">
+        <p
+          className="mono text-[10px]"
+          style={{
+            letterSpacing: "0.18em",
+            color: "var(--recap-brand, var(--spark-lime))",
+          }}
+        >
+          YOUR FEEDBACK
+        </p>
+        <p
+          className="mt-2 text-sm font-medium"
+          style={{ color: "var(--recap-text, var(--spark-text))" }}
+        >
+          What looks off, or what feedback can we share with our team?
+        </p>
+        <p className="mt-1 text-xs" style={{ color: "var(--recap-muted, #5c6154)" }}>
+          Your comment is automatically sent straight to the Ignite ops team.
+        </p>
+        <textarea
+          ref={textareaRef}
+          value={comment}
+          onChange={(e) => {
+            setComment(e.target.value);
+            if (localError) setLocalError(null);
+          }}
+          placeholder="Leave a comment — this automatically sends straight to the Ignite team…"
+          rows={3}
+          maxLength={2000}
+          className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
+          style={{
+            background: "var(--recap-bg, var(--spark-bg))",
+            border: "1px solid var(--spark-border, #1f2418)",
+            color: "var(--recap-text, var(--spark-text))",
+          }}
+        />
+        {localError ? (
+          <p
+            className="mt-2 text-xs font-medium"
+            style={{ color: "var(--spark-orange, #ef5a2a)" }}
+          >
+            {localError}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleSendFeedback}
+            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
+            style={{
+              background: "var(--recap-brand, var(--spark-lime))",
+              color: "var(--recap-brand-ink, #0a0d09)",
+            }}
+          >
+            {busy ? "Sending…" : "Send feedback"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={closeFeedback}
+            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
+            style={{
+              background: "transparent",
+              border: "1px solid var(--spark-border, #1f2418)",
+              color: "var(--recap-text, var(--spark-text))",
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (done) {
+    const isGreat = existingStatus === "looks_good";
+    const isFeedback = existingStatus === "has_feedback";
+    const isLegacyPhotos = existingStatus === "need_more_photos";
     return (
       <div
         className="spark-card p-5"
-        style={{ borderColor: "color-mix(in srgb, var(--recap-brand, #f2f3ee) 40%, transparent)" }}
+        style={{
+          borderColor:
+            "color-mix(in srgb, var(--recap-brand, #f2f3ee) 40%, transparent)",
+        }}
       >
         <p
           className="mono text-[10px]"
-          style={{ letterSpacing: "0.18em", color: "var(--recap-brand, var(--spark-lime))" }}
+          style={{
+            letterSpacing: "0.18em",
+            color: "var(--recap-brand, var(--spark-lime))",
+          }}
         >
-          CLIENT SIGN-OFF
+          {isFeedback ? "YOUR FEEDBACK" : "YOUR SIGN-OFF"}
         </p>
-        <p className="mt-2 text-sm font-semibold">{label}</p>
-        {existingStatus === "need_more_photos" ? (
+        <p className="mt-2 text-sm font-semibold">
+          {isGreat
+            ? "This is great"
+            : isFeedback
+              ? "Feedback sent to the Ignite team"
+              : "Need more photos"}
+        </p>
+        <p className="mt-1 text-sm" style={{ color: "var(--recap-muted, #5c6154)" }}>
+          {isGreat
+            ? "Thanks — we let the Ignite team know everything looks good."
+            : isFeedback
+              ? "Your comments were automatically sent to our team."
+              : "We sent this to the ambassador."}
+        </p>
+        {existingComment ? (
           <p
-            className="mt-2 text-sm"
+            className="mt-2 text-sm rounded-xl px-3 py-2"
             style={{
-              color: "color-mix(in srgb, var(--recap-text, #f2f3ee) 75%, transparent)",
+              background: "var(--recap-bg, var(--spark-bg))",
+              border: "1px solid var(--spark-border, #e2e4d8)",
+              color: "var(--recap-text, var(--spark-text))",
             }}
           >
-            We sent this to the ambassador.
-          </p>
-        ) : null}
-        {existingComment ? (
-          <p className="mt-1 text-sm" style={{ color: "var(--recap-muted, #5c6154)" }}>
             “{existingComment}”
           </p>
         ) : null}
         {existingAt ? (
-          <p className="mono text-[10px] mt-2" style={{ color: "var(--recap-faint, #7a7f70)" }}>
+          <p
+            className="mono text-[10px] mt-2"
+            style={{ color: "var(--recap-faint, #7a7f70)" }}
+          >
             {new Date(existingAt).toLocaleString()}
           </p>
         ) : null}
+        <div className="flex flex-wrap items-center gap-3 mt-3">
+          {isGreat ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => openFeedback("")}
+              className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
+              style={{ color: "var(--recap-muted, #5c6154)" }}
+            >
+              Have feedback or spot something off? Leave a comment
+            </button>
+          ) : null}
+          {isFeedback ? (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => openFeedback(existingComment ?? "")}
+                className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
+                style={{ color: "var(--recap-muted, #5c6154)" }}
+              >
+                Add or update comment
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onSubmit("looks_good", "")}
+                className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
+                style={{ color: "var(--recap-brand, var(--spark-lime))" }}
+              >
+                Mark “This is great”
+              </button>
+            </>
+          ) : null}
+          {isLegacyPhotos ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => openFeedback("")}
+              className="text-xs font-semibold underline underline-offset-2 cursor-pointer disabled:opacity-50"
+              style={{ color: "var(--recap-muted, #5c6154)" }}
+            >
+              Leave feedback
+            </button>
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -103,50 +358,48 @@ export function RecapClientSignoff({
     <div className="spark-card p-5">
       <p
         className="mono text-[10px]"
-        style={{ letterSpacing: "0.18em", color: "var(--recap-brand, var(--spark-lime))" }}
+        style={{
+          letterSpacing: "0.18em",
+          color: "var(--recap-brand, var(--spark-lime))",
+        }}
       >
         YOUR SIGN-OFF
       </p>
-      <p className="mt-2 text-sm" style={{ color: "var(--recap-muted, #5c6154)" }}>
-        Does this look right?
+      <p
+        className="mt-2 text-sm font-medium"
+        style={{ color: "var(--recap-text, var(--spark-text))" }}
+      >
+        How does this recap look?
       </p>
-      <textarea
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        placeholder="Optional note for the team…"
-        rows={3}
-        className="w-full mt-3 rounded-xl px-3 py-2 text-sm"
-        style={{
-          background: "var(--recap-bg, var(--spark-bg))",
-          border: "1px solid var(--spark-border, #1f2418)",
-          color: "var(--recap-text, var(--spark-text))",
-        }}
-      />
-      <div className="flex flex-wrap gap-2 mt-3">
+      <p className="mt-1 text-xs" style={{ color: "var(--recap-muted, #5c6154)" }}>
+        Tap “This is great” if everything looks right, or leave a comment and it
+        automatically sends to our team.
+      </p>
+      <div className="flex flex-wrap gap-2 mt-3.5">
         <button
           type="button"
           disabled={busy}
-          onClick={() => onSubmit("looks_good", comment)}
-          className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
+          onClick={() => onSubmit("looks_good", "")}
+          className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
           style={{
             background: "var(--recap-brand, var(--spark-lime))",
             color: "var(--recap-brand-ink, #0a0d09)",
           }}
         >
-          Looks good
+          {busy ? "Saving…" : "This is great"}
         </button>
         <button
           type="button"
           disabled={busy}
-          onClick={() => onSubmit("need_more_photos", comment)}
-          className="px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50"
+          onClick={() => openFeedback("")}
+          className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50"
           style={{
             background: "transparent",
             border: "1px solid var(--spark-border, #1f2418)",
             color: "var(--recap-text, var(--spark-text))",
           }}
         >
-          Need more photos
+          Leave feedback
         </button>
       </div>
     </div>
