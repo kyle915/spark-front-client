@@ -59,9 +59,11 @@ import {
   errText,
   h2,
   helperText,
+  inkOnAccent,
   input,
   label,
   primaryBtn,
+  safeButtonAccent,
   secondaryBtn,
 } from "./checkinStyles";
 import { SignaturePad } from "@/recap/SignaturePad";
@@ -1746,21 +1748,119 @@ export default function RecapForm({
     1 +
     Math.max(1, buckets.filter((b) => b.min > 0).length);
 
+  const submitAccentBg = safeButtonAccent(accent);
+  const submitAccentInk = inkOnAccent(submitAccentBg);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <RecapCompletionBar
-        totalCheckpoints={totalCheckpoints}
-        items={completenessItems}
-      />
-      {/* ── Sticky Sync & Signal Status Bar ── */}
+      {/* ── Compact Sticky Top Header Bar + Pinned Progress Bar ── */}
+      <div
+        data-testid="recap-sticky-top"
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 20,
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+          padding: "6px 0 8px",
+          background: "rgba(250, 247, 241, 0.96)",
+          backdropFilter: "blur(8px)",
+          WebkitBackdropFilter: "blur(8px)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 4,
+              minHeight: 44,
+              padding: "0 12px 0 10px",
+              borderRadius: 10,
+              border: "1px solid rgba(28, 25, 23, 0.16)",
+              background: "#ffffff",
+              color: "#1c1917",
+              fontSize: 14,
+              fontWeight: 600,
+              cursor: busy ? "not-allowed" : "pointer",
+              flexShrink: 0,
+            }}
+          >
+            <span aria-hidden="true">←</span>
+            <span>Back</span>
+          </button>
+          <div style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                color: "#1c1917",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {template.name || "Event recap"}
+            </div>
+            {eventDate ? (
+              <div
+                style={{
+                  color: "#57534e",
+                  fontSize: 11.5,
+                  lineHeight: 1.3,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Recap for {fmtDay(eventDate)}
+                {forceNew && shiftLabel
+                  ? ` · ${shiftLabel}`
+                  : forceNew
+                    ? " · additional filing"
+                    : ""}
+              </div>
+            ) : null}
+          </div>
+          <div style={{ minWidth: 68, textAlign: "right", flexShrink: 0 }}>
+            {savedAt ? (
+              <span
+                aria-live="polite"
+                style={{
+                  color: "#57534e",
+                  fontSize: 11.5,
+                  fontWeight: 500,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {draftSavedLabel(savedAt)}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <RecapCompletionBar
+          totalCheckpoints={totalCheckpoints}
+          items={completenessItems}
+        />
+      </div>
+      {/* ── Sync & Signal Status Bar ── */}
       {(isOffline || uploadingCount > 0 || failedCount > 0) && (
         <div
           role="status"
           aria-live="polite"
           style={{
-            position: "sticky",
-            top: 8,
-            zIndex: 20,
             display: "flex",
             alignItems: "center",
             gap: 10,
@@ -1768,7 +1868,7 @@ export default function RecapForm({
             borderRadius: 12,
             background: failedCount > 0 || isOffline ? "#fff7ed" : "#ffffff",
             border: `1px solid ${failedCount > 0 || isOffline ? "#EF5A2A" : "rgba(0,0,0,0.14)"}`,
-            boxShadow: "0 4px 14px rgba(0,0,0,0.08)",
+            boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
           }}
         >
           {isOffline && failedCount === 0 && (
@@ -1797,8 +1897,8 @@ export default function RecapForm({
                   style={{
                     fontSize: 13,
                     fontWeight: 700,
-                    padding: "7px 12px",
-                    minHeight: 36,
+                    padding: "8px 12px",
+                    minHeight: 44,
                     borderRadius: 8,
                     border: "1px solid #9a3412",
                     color: "#9a3412",
@@ -1814,16 +1914,6 @@ export default function RecapForm({
           )}
         </div>
       )}
-      {eventDate ? (
-        <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: 0 }}>
-          Recap for {fmtDay(eventDate)}
-          {forceNew && shiftLabel
-            ? ` · ${shiftLabel}`
-            : forceNew
-              ? " · additional filing"
-              : ""}
-        </p>
-      ) : null}
       {pendingClock ? (
         <p style={{ ...errText, color: "#92400e", margin: 0 }}>
           {offlineClockBanner(pendingClock.clockedInAt)} You can still fill this
@@ -2229,9 +2319,9 @@ export default function RecapForm({
           <h2 style={h2}>Photos</h2>
           <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "6px 0 0" }}>
             Put each shot in its own group so they land in the right place on
-            the client report.
+            the client report. You can pick multiple from your library.
           </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 14 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 14 }}>
             {buckets.length > 0 &&
             !buckets.some((b) => isExpenseReceiptBucket(b.name)) ? (
               <CorpoCardYesNo
@@ -2272,6 +2362,7 @@ export default function RecapForm({
                   onRemove={removePhoto}
                   onKeep={keepPhotoCheck}
                   accent={accent}
+                  collapsible={buckets.length > 1}
                 />
                 {isReceiptBucket ? (
                   <ReceiptAdvisoryBanners
@@ -2445,63 +2536,60 @@ export default function RecapForm({
       {err ? <p style={{ ...errText, textAlign: "center" }}>{err}</p> : null}
 
       <div
+        data-testid="recap-sticky-footer"
         style={{
           position: "sticky",
           bottom: 0,
-          zIndex: 2,
+          zIndex: 15,
           display: "flex",
           flexDirection: "column",
-          gap: 8,
+          gap: 6,
           marginTop: 4,
           paddingTop: 10,
           paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))",
           background: "#faf7f1",
-          borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+          borderTop: "1px solid rgba(28, 25, 23, 0.1)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, minHeight: 18 }}>
-          {savedAt ? (
-            <p
-              aria-live="polite"
-              style={{
-                color: "#44403c",
-                fontSize: 12,
-                opacity: 1,
-                textAlign: "center",
-                margin: 0,
-              }}
-            >
-              {draftSavedLabel(savedAt)}
-            </p>
-          ) : (
-            <span style={{ color: "#78716c", fontSize: 12 }}>
-              Photos: library or camera · multiple OK
-            </span>
-          )}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 10,
+          }}
+        >
           <button
             type="button"
             onClick={() => persistDraft(false)}
             disabled={busy}
             style={{
-              border: "none",
-              background: "transparent",
+              width: "100%",
+              minHeight: 48,
+              padding: "12px 14px",
+              borderRadius: 12,
+              border: "1px solid rgba(28, 25, 23, 0.18)",
+              background: "#efeae0",
               color: "#1c1917",
-              fontSize: 13,
-              fontWeight: 600,
-              textDecoration: "underline",
-              cursor: "pointer",
-              padding: "4px 2px",
+              fontSize: 15,
+              fontWeight: 700,
+              cursor: busy ? "not-allowed" : "pointer",
             }}
           >
-            Save
-          </button>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button style={secondaryBtn} onClick={onCancel} disabled={busy}>
-            Back
+            Save draft
           </button>
           <ActionMorphButton
-            style={primaryBtn(accent)}
+            style={{
+              width: "100%",
+              minHeight: 48,
+              padding: "12px 14px",
+              borderRadius: 12,
+              border: "none",
+              background: submitAccentBg,
+              color: submitAccentInk,
+              fontSize: 15,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
             onClick={submit}
             disabled={busy || (uploadingCount > 0 && doneCount === 0)}
             phase={submitPhase}

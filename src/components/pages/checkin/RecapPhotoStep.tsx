@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent, type CSSProperties, type RefObject } from "react";
+import { useRef, useState, type ChangeEvent, type CSSProperties, type RefObject } from "react";
 import { PHOTO_CAP } from "./photoCap";
 import {
   bucketCountHint,
@@ -16,8 +16,7 @@ import {
 import type { Photo, PhotoBucket } from "./checkinTypes";
 import { DEFAULT_QUICK_PHOTO_SLOTS, slotActionLabel } from "./oneHandedCheckin";
 
-// Photo step components extracted from SparkCheckin.tsx in the step split —
-// same behaviour, no changes.
+// Photo step components extracted from SparkCheckin.tsx in the step split.
 
 /**
  * One labelled dropzone. Its own hidden input and its own slice of `photos`,
@@ -77,6 +76,7 @@ export function PhotoBucketZone({
   onRemove,
   onKeep,
   accent,
+  collapsible = false,
 }: {
   bucket: PhotoBucket;
   photos: Photo[];
@@ -84,74 +84,285 @@ export function PhotoBucketZone({
   onRemove: (id: string) => void;
   onKeep?: (id: string) => void;
   accent: string;
+  /** When true (multi-bucket recaps), satisfied buckets collapse behind a compact toggle. */
+  collapsible?: boolean;
 }) {
   const libraryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
+  const [expanded, setExpanded] = useState<boolean | null>(null);
+
   // Count what actually landed, not what was picked — a photo still uploading
   // or failed isn't in the client's report yet, so counting it would tell a BA
   // they're done when they aren't.
   const done = photos.filter((p) => p.state === "done").length;
   const hint = bucketCountHint(done, bucket.min);
   const slotMet = bucket.min > 0 ? done >= bucket.min : done >= 1;
+  const hasAttention = photos.some(
+    (p) =>
+      p.state !== "done" ||
+      Boolean(p.check && !p.check.dismissed && p.check.kind === "warn"),
+  );
+  const canCollapse = collapsible && slotMet && photos.length > 0 && !hasAttention;
+  const isCollapsed = canCollapse && (expanded === null ? true : !expanded);
+
   const actionLabel = slotActionLabel(bucket.name);
+  const strokeOnLight = inkAccentOnLight(accent);
+  const atCap = photos.length >= PHOTO_CAP;
+  const allowVideo = Boolean(bucket.accept?.includes("video"));
+  const mediaWord = allowVideo ? "photos/videos" : "photos";
+
+  const triggerLibrary = () => {
+    setExpanded(true);
+    libraryRef.current?.click();
+  };
+  const triggerCamera = () => {
+    setExpanded(true);
+    cameraRef.current?.click();
+  };
 
   return (
     <div
       data-completeness-target={`bucket:${bucket.id}`}
+      data-testid={`photo-bucket-${bucket.id}`}
       style={{
         padding: "12px 14px",
         borderRadius: 14,
         background: slotMet ? "#f0fdf4" : "#faf7f1",
-        border: slotMet ? "1.5px solid #86efac" : "1px solid rgba(0,0,0,0.1)",
+        border: slotMet ? "1.5px solid #86efac" : "1px solid rgba(28, 25, 23, 0.1)",
         transition: "background 160ms ease, border-color 160ms ease",
       }}
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-        <label style={{ ...label, marginBottom: 0, flex: 1, color: slotMet ? "#14532d" : "#1c1917" }}>
-          {slotMet ? `✓ ${bucket.name}` : bucket.name}
-        </label>
-        {hint ? (
-          <span
+      {isCollapsed ? (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+            <label
+              style={{
+                ...label,
+                marginBottom: 0,
+                flex: 1,
+                color: "#14532d",
+              }}
+            >
+              ✓ {bucket.name}
+            </label>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                fontVariantNumeric: "tabular-nums",
+                color: "#166534",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {hint ? hint.text : `${done} added`}
+            </span>
+          </div>
+          {bucket.helper ? (
+            <p style={{ ...helperText, fontSize: 12, margin: "-4px 0 0" }}>{bucket.helper}</p>
+          ) : null}
+          <div>
+            <button
+              type="button"
+              aria-expanded={false}
+              onClick={() => setExpanded(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minHeight: 44,
+                padding: "10px 14px",
+                borderRadius: 10,
+                border: "1px solid rgba(22, 101, 52, 0.3)",
+                background: "#ffffff",
+                color: "#14532d",
+                fontSize: 13.5,
+                fontWeight: 700,
+                cursor: "pointer",
+                touchAction: "manipulation",
+              }}
+            >
+              View or edit photos ({photos.length})
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Compact 2-column bucket header: title + single count hint on left, uniform Library/Camera triggers on right */}
+          <div
             style={{
-              fontSize: 12,
-              fontWeight: 700,
-              whiteSpace: "nowrap",
-              ...(hint.met ? { color: "#166534" } : { color: "#44403c" }),
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
             }}
           >
-            {hint.text}
-          </span>
-        ) : slotMet ? (
-          <span style={{ fontSize: 12, fontWeight: 700, color: "#166534", whiteSpace: "nowrap" }}>
-            {done} added
-          </span>
-        ) : null}
-      </div>
-      {bucket.helper ? (
-        <p style={{ ...helperText, fontSize: 12, margin: "2px 0 0" }}>{bucket.helper}</p>
-      ) : null}
-      {isExpenseReceiptBucket(bucket.name) ? (
-        <p style={{ ...helperText, fontSize: 12, margin: "2px 0 0" }}>{RECEIPT_PHOTO_TIP}</p>
-      ) : null}
-      <PhotoGrid
-        photos={photos}
-        onAdd={() => libraryRef.current?.click()}
-        onTake={() => cameraRef.current?.click()}
-        onRemove={onRemove}
-        onKeep={onKeep}
-        onRetake={(id) => {
-          onRemove(id);
-          cameraRef.current?.click();
-        }}
-        onReplace={(id) => {
-          onRemove(id);
-          libraryRef.current?.click();
-        }}
-        accent={accent}
-        allowVideo={Boolean(bucket.accept?.includes("video"))}
-        slotLabel={actionLabel}
-        showQuickSlots={false}
-      />
+            <div style={{ flex: "1 1 0", minWidth: 0 }}>
+              <label
+                style={{
+                  ...label,
+                  marginBottom: 0,
+                  color: slotMet ? "#14532d" : "#1c1917",
+                  lineHeight: 1.3,
+                }}
+              >
+                {slotMet ? `✓ ${bucket.name}` : bucket.name}
+              </label>
+              {hint ? (
+                <p
+                  style={{
+                    margin: "3px 0 0",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    fontVariantNumeric: "tabular-nums",
+                    color: hint.met ? "#166534" : "#57534e",
+                  }}
+                >
+                  {hint.text}
+                </p>
+              ) : slotMet ? (
+                <p
+                  style={{
+                    margin: "3px 0 0",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    fontVariantNumeric: "tabular-nums",
+                    color: "#166534",
+                  }}
+                >
+                  {done} added
+                </p>
+              ) : null}
+              {bucket.helper ? (
+                <p style={{ ...helperText, fontSize: 12, margin: "4px 0 0" }}>{bucket.helper}</p>
+              ) : null}
+              {isExpenseReceiptBucket(bucket.name) ? (
+                <p style={{ ...helperText, fontSize: 12, margin: "4px 0 0" }}>{RECEIPT_PHOTO_TIP}</p>
+              ) : null}
+              {canCollapse ? (
+                <button
+                  type="button"
+                  aria-expanded={true}
+                  onClick={() => setExpanded(false)}
+                  style={{
+                    marginTop: 6,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    minHeight: 44,
+                    padding: "0 2px",
+                    border: "none",
+                    background: "transparent",
+                    color: "#14532d",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    textDecoration: "underline",
+                    cursor: "pointer",
+                  }}
+                >
+                  Hide photos ({photos.length})
+                </button>
+              ) : null}
+            </div>
+
+            {!atCap ? (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  flex: "0 0 auto",
+                  width: "clamp(146px, 44%, 192px)",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={triggerLibrary}
+                  style={{
+                    width: "100%",
+                    minHeight: 44,
+                    padding: "10px 10px",
+                    borderRadius: 12,
+                    background: "#ffffff",
+                    border: `1.5px dashed ${strokeOnLight}`,
+                    color: "#1c1917",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    lineHeight: 1.25,
+                    textAlign: "center",
+                    cursor: "pointer",
+                    touchAction: "manipulation",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    boxShadow: "0 1px 2px rgba(28, 25, 23, 0.04)",
+                  }}
+                >
+                  {`${actionLabel} (Library)`}
+                </button>
+                <button
+                  type="button"
+                  onClick={triggerCamera}
+                  style={{
+                    width: "100%",
+                    minHeight: 44,
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    background: "rgba(28, 25, 23, 0.04)",
+                    border: "1px solid rgba(28, 25, 23, 0.18)",
+                    color: "#1c1917",
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    lineHeight: 1.25,
+                    textAlign: "center",
+                    cursor: "pointer",
+                    touchAction: "manipulation",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {`${actionLabel} (Camera)`}
+                </button>
+              </div>
+            ) : (
+              <p
+                style={{
+                  color: "#44403c",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  margin: 0,
+                  maxWidth: 150,
+                  textAlign: "right",
+                }}
+              >
+                Limit {PHOTO_CAP} {mediaWord}.
+              </p>
+            )}
+          </div>
+
+          {photos.length > 0 ? (
+            renderPhotoThumbnails({
+              photos,
+              onRemove,
+              onKeep,
+              onRetake: (id) => {
+                onRemove(id);
+                cameraRef.current?.click();
+              },
+              onReplace: (id) => {
+                onRemove(id);
+                libraryRef.current?.click();
+              },
+            })
+          ) : null}
+        </>
+      )}
+
       <PhotoFileInputs
         libraryRef={libraryRef}
         cameraRef={cameraRef}
@@ -225,11 +436,11 @@ function photoSlotFrame(state: Photo["state"]): CSSProperties {
   switch (state) {
     case "done":
       return {
-        border: "3px solid #166534",
-        boxShadow: "0 0 0 3px rgba(22, 101, 52, 0.28)",
+        border: "2.5px solid #166534",
+        boxShadow: "0 0 0 2px rgba(22, 101, 52, 0.2)",
       };
     case "failed":
-      return { border: "3px solid #9b2c14" };
+      return { border: "2.5px solid #9b2c14" };
     case "uploading":
       return { border: "1px solid rgba(0,0,0,0.12)" };
     default: {
@@ -249,9 +460,9 @@ function photoStatusChip(state: Photo["state"]): CSSProperties {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 26,
+    minHeight: 24,
     borderRadius: 999,
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: 800,
     letterSpacing: "0.01em",
     color: "#fff",
@@ -271,6 +482,217 @@ function photoStatusChip(state: Photo["state"]): CSSProperties {
   }
 }
 
+function renderPhotoThumbnails({
+  photos,
+  onRemove,
+  onKeep,
+  onRetake,
+  onReplace,
+}: {
+  photos: Photo[];
+  onRemove: (id: string) => void;
+  onKeep?: (id: string) => void;
+  onRetake?: (id: string) => void;
+  onReplace?: (id: string) => void;
+}) {
+  if (photos.length === 0) return null;
+  return (
+    <div
+      data-testid="photo-thumbnail-grid"
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+        gap: 8,
+        marginTop: 12,
+      }}
+    >
+      {photos.map((p) => {
+        const isVideo = p.file.type.startsWith("video/");
+        return (
+          <div key={p.id} style={{ minWidth: 0 }}>
+            <div
+              style={{
+                position: "relative",
+                width: "100%",
+                aspectRatio: "1 / 1",
+              }}
+            >
+              {isVideo ? (
+                <video
+                  src={p.previewUrl}
+                  muted
+                  playsInline
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    borderRadius: 10,
+                    opacity: p.state === "done" ? 1 : 0.55,
+                    ...photoSlotFrame(p.state),
+                    background: "#111",
+                    display: "block",
+                  }}
+                />
+              ) : p.previewUrl ? (
+                <img
+                  src={p.previewUrl}
+                  alt=""
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    borderRadius: 10,
+                    opacity: p.state === "done" ? 1 : 0.55,
+                    ...photoSlotFrame(p.state),
+                    display: "block",
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    borderRadius: 10,
+                    background: p.state === "done" ? "#e7f6df" : "#e7e5e4",
+                    ...photoSlotFrame(p.state),
+                  }}
+                />
+              )}
+              <span style={photoStatusChip(p.state)}>
+                {p.state === "done"
+                  ? isVideo
+                    ? "✓ Video"
+                    : "✓ Uploaded"
+                  : p.state === "failed"
+                    ? "Failed"
+                    : "Uploading"}
+              </span>
+              <button
+                type="button"
+                onClick={() => onRemove(p.id)}
+                style={photoRemove}
+                aria-label="Remove photo"
+              >
+                ×
+              </button>
+            </div>
+            {p.check && !p.check.dismissed && p.check.message ? (
+              <div
+                style={{
+                  marginTop: 6,
+                  borderRadius: 8,
+                  padding: p.check.kind === "warn" ? "6px 8px" : "4px 0",
+                  background: p.check.kind === "warn" ? "#fffbeb" : "transparent",
+                  border: p.check.kind === "warn" ? "1px solid #f59e0b" : "none",
+                  color:
+                    p.check.kind === "warn"
+                      ? "#78350f"
+                      : p.check.kind === "ok"
+                        ? "#166534"
+                        : "#44403c",
+                }}
+              >
+                <p style={{ fontSize: 12, margin: 0, lineHeight: 1.35 }}>{p.check.message}</p>
+                {p.check.kind === "warn" || p.check.kind === "unavailable" ? (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                    {p.check.kind === "warn" && onRetake ? (
+                      <button
+                        type="button"
+                        onClick={() => onRetake(p.id)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          minHeight: 44,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          padding: "8px 10px",
+                          borderRadius: 999,
+                          border: "1px solid #d97706",
+                          background: "#fff",
+                          color: "#92400e",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Retake
+                      </button>
+                    ) : null}
+                    {p.check.kind === "warn" && onReplace ? (
+                      <button
+                        type="button"
+                        onClick={() => onReplace(p.id)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          minHeight: 44,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          padding: "8px 10px",
+                          borderRadius: 999,
+                          border: "1px solid #d6d3c8",
+                          background: "#fff",
+                          color: "#44403c",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Replace
+                      </button>
+                    ) : null}
+                    {onKeep ? (
+                      <button
+                        type="button"
+                        onClick={() => onKeep(p.id)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          minHeight: 44,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          padding: "8px 10px",
+                          border: "none",
+                          background: "transparent",
+                          color: "#57534e",
+                          textDecoration: "underline",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Keep
+                      </button>
+                    ) : null}
+                  </div>
+                ) : onKeep ? (
+                  <button
+                    type="button"
+                    onClick={() => onKeep(p.id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      minHeight: 44,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      marginTop: 2,
+                      padding: "0 4px",
+                      border: "none",
+                      background: "transparent",
+                      color: "#57534e",
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Dismiss
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function PhotoGrid({
   photos,
   onAdd,
@@ -283,6 +705,7 @@ export function PhotoGrid({
   allowVideo = false,
   slotLabel,
   showQuickSlots = true,
+  hideCounter = false,
 }: {
   photos: Photo[];
   onAdd: () => void;
@@ -295,16 +718,20 @@ export function PhotoGrid({
   allowVideo?: boolean;
   slotLabel?: string;
   showQuickSlots?: boolean;
+  hideCounter?: boolean;
 }) {
   const tile: CSSProperties = {
-    flex: photos.length === 0 ? "1 1 132px" : "0 0 auto",
+    flex: "1 1 132px",
     minWidth: 120,
-    minHeight: photos.length === 0 ? 92 : 120,
-    borderRadius: 14,
+    minHeight: 52,
+    borderRadius: 12,
     fontWeight: 700,
     cursor: "pointer",
-    padding: "14px 12px",
+    padding: "12px 12px",
     touchAction: "manipulation",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
   };
   const strokeOnLight = inkAccentOnLight(accent);
   const donePhotos = photos.filter((p) => p.state === "done");
@@ -371,207 +798,60 @@ export function PhotoGrid({
           })}
         </div>
       ) : null}
-      <p
-        style={{
-          color: "#44403c",
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: "0.08em",
-          opacity: 1,
-          margin: "0 0 6px",
-        }}
-      >
-        {done}/{PHOTO_CAP}
-      </p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
-        {photos.map((p) => {
-          const isVideo = p.file.type.startsWith("video/");
-          return (
-          <div key={p.id} style={{ width: 120 }}>
-          <div style={{ position: "relative", width: 120, height: 120 }}>
-            {isVideo ? (
-              <video
-                src={p.previewUrl}
-                muted
-                playsInline
-                style={{
-                  width: 120,
-                  height: 120,
-                  objectFit: "cover",
-                  borderRadius: 10,
-                  opacity: p.state === "done" ? 1 : 0.55,
-                  ...photoSlotFrame(p.state),
-                  background: "#111",
-                }}
-              />
-            ) : p.previewUrl ? (
-              <img
-                src={p.previewUrl}
-                alt=""
-                style={{
-                  width: 120,
-                  height: 120,
-                  objectFit: "cover",
-                  borderRadius: 10,
-                  opacity: p.state === "done" ? 1 : 0.55,
-                  ...photoSlotFrame(p.state),
-                }}
-              />
-            ) : (
-              <div
-                style={{
-                  width: 120,
-                  height: 120,
-                  borderRadius: 10,
-                  background: p.state === "done" ? "#e7f6df" : "#e7e5e4",
-                  ...photoSlotFrame(p.state),
-                }}
-              />
-            )}
-            <span style={photoStatusChip(p.state)}>
-              {p.state === "done"
-                ? isVideo
-                  ? "✓ Video"
-                  : "✓ Uploaded"
-                : p.state === "failed"
-                  ? "Failed"
-                  : "Uploading"}
-            </span>
-            <button onClick={() => onRemove(p.id)} style={photoRemove} aria-label="Remove photo">
-              ×
-            </button>
-          </div>
-          {p.check && !p.check.dismissed && p.check.message ? (
-            <div
-              style={{
-                marginTop: 6,
-                borderRadius: 8,
-                padding: p.check.kind === "warn" ? "6px 8px" : "4px 0",
-                background: p.check.kind === "warn" ? "#fffbeb" : "transparent",
-                border: p.check.kind === "warn" ? "1px solid #f59e0b" : "none",
-                color:
-                  p.check.kind === "warn"
-                    ? "#78350f"
-                    : p.check.kind === "ok"
-                      ? "#166534"
-                      : "#44403c",
-              }}
-            >
-              <p style={{ fontSize: 12, margin: 0, lineHeight: 1.35 }}>{p.check.message}</p>
-              {p.check.kind === "warn" || p.check.kind === "unavailable" ? (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-                  {p.check.kind === "warn" && onRetake ? (
-                    <button
-                      type="button"
-                      onClick={() => onRetake(p.id)}
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 700,
-                        padding: "3px 8px",
-                        borderRadius: 999,
-                        border: "1px solid #d97706",
-                        background: "#fff",
-                        color: "#92400e",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Retake
-                    </button>
-                  ) : null}
-                  {p.check.kind === "warn" && onReplace ? (
-                    <button
-                      type="button"
-                      onClick={() => onReplace(p.id)}
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 700,
-                        padding: "3px 8px",
-                        borderRadius: 999,
-                        border: "1px solid #d6d3c8",
-                        background: "#fff",
-                        color: "#44403c",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Replace
-                    </button>
-                  ) : null}
-                  {onKeep ? (
-                    <button
-                      type="button"
-                      onClick={() => onKeep(p.id)}
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 700,
-                        padding: "3px 6px",
-                        border: "none",
-                        background: "transparent",
-                        color: "#57534e",
-                        textDecoration: "underline",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Keep
-                    </button>
-                  ) : null}
-                </div>
-              ) : onKeep ? (
-                <button
-                  type="button"
-                  onClick={() => onKeep(p.id)}
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    marginTop: 4,
-                    padding: 0,
-                    border: "none",
-                    background: "transparent",
-                    color: "#57534e",
-                    textDecoration: "underline",
-                    cursor: "pointer",
-                  }}
-                >
-                  Dismiss
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          </div>
-          );
-        })}
-        {!atCap ? (
-          <>
-            <button
-              type="button"
-              onClick={onAdd}
-              style={{
-                ...tile,
-                background: "#ffffff",
-                border: `2px solid ${strokeOnLight}`,
-                fontSize: 15,
-                color: "#1c1917",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
-              }}
-            >
-              {slotLabel ? `${slotLabel} (Library)` : allowVideo ? "Upload media" : "Upload photos"}
-            </button>
-            <button
-              type="button"
-              onClick={onTake}
-              style={{
-                ...tile,
-                background: "rgba(28, 25, 23, 0.03)",
-                border: "1.5px dashed rgba(28, 25, 23, 0.34)",
-                fontSize: 14,
-                color: "#1c1917",
-                opacity: 1,
-              }}
-            >
-              {slotLabel ? `${slotLabel} (Camera)` : allowVideo ? "Take photo/video" : "Take photo"}
-            </button>
-          </>
-        ) : null}
-      </div>
+      {!hideCounter ? (
+        <p
+          style={{
+            color: "#44403c",
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            fontVariantNumeric: "tabular-nums",
+            opacity: 1,
+            margin: "0 0 6px",
+          }}
+        >
+          {done}/{PHOTO_CAP}
+        </p>
+      ) : null}
+      {renderPhotoThumbnails({
+        photos,
+        onRemove,
+        onKeep,
+        onRetake,
+        onReplace,
+      })}
+      {!atCap ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: photos.length > 0 ? 10 : 4 }}>
+          <button
+            type="button"
+            onClick={onAdd}
+            style={{
+              ...tile,
+              background: "#ffffff",
+              border: `1.5px dashed ${strokeOnLight}`,
+              fontSize: 14,
+              color: "#1c1917",
+              boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
+            }}
+          >
+            {slotLabel ? `${slotLabel} (Library)` : allowVideo ? "Upload media" : "Upload photos"}
+          </button>
+          <button
+            type="button"
+            onClick={onTake}
+            style={{
+              ...tile,
+              background: "rgba(28, 25, 23, 0.04)",
+              border: "1px solid rgba(28, 25, 23, 0.2)",
+              fontSize: 14,
+              color: "#1c1917",
+              opacity: 1,
+            }}
+          >
+            {slotLabel ? `${slotLabel} (Camera)` : allowVideo ? "Take photo/video" : "Take photo"}
+          </button>
+        </div>
+      ) : null}
       <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "6px 0 0" }}>
         {atCap
           ? `Limit ${PHOTO_CAP} ${mediaWord}. Remove one to add another.`
