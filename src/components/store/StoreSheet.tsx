@@ -6,6 +6,10 @@ import SparkSheet from "@/shared/SparkSheet";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore, type StoreSheetTarget } from "@/store/storeSheetStore";
+import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
 import { ResolveStoreKeyQuery } from "@/api/queries/ResolveStoreKeyQuery";
 import type { ResolveStoreKeyQuery as ResolveStoreKeyQueryType } from "@api/queries/__generated__/ResolveStoreKeyQuery.graphql";
 import { StoreProfileContent } from "@/components/pages/store/SparkStoreProfile";
@@ -195,15 +199,36 @@ export const StoreSheet: React.FC = () => {
       eyebrow="Store profile"
       title={displayTitle}
       headerActions={
-        fullPageHref ? (
-          <Link
-            to={fullPageHref}
-            onClick={closeStoreSheet}
-            className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg no-underline whitespace-nowrap"
-          >
-            Open full page ↗
-          </Link>
-        ) : null
+        <div className="flex items-center gap-1.5">
+          {tenant && extractRetailerBannerName(displayTitle) ? (
+            <button
+              type="button"
+              onClick={() => {
+                const chain = extractRetailerBannerName(displayTitle);
+                closeStoreSheet();
+                useBuyerPackStore.getState().openBuyerPack({
+                  retailer: chain,
+                  market: target?.state ?? "",
+                  tenantId: tenant,
+                  autoGenerate: true,
+                });
+              }}
+              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg whitespace-nowrap cursor-pointer"
+              title={`Build a chain-scoped Buyer Pitch Pack for ${extractRetailerBannerName(displayTitle)}`}
+            >
+              Build Buyer Pack
+            </button>
+          ) : null}
+          {fullPageHref ? (
+            <Link
+              to={fullPageHref}
+              onClick={closeStoreSheet}
+              className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg no-underline whitespace-nowrap"
+            >
+              Open full page ↗
+            </Link>
+          ) : null}
+        </div>
       }
     >
       {!target ? null : !tenant ? (

@@ -42,6 +42,10 @@ import type { CoverageClass } from "@/shared/map/accountCoverage";
 import type { Store } from "./accountStores";
 import { storeHref } from "@/lib/storeProfile";
 import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
+import {
   computeMapPopoverPlacement,
   shouldDismissSwipeDown,
 } from "./storeMapPolish";
@@ -644,6 +648,24 @@ function StoreCardBody({
                 <Navigation size={11} strokeWidth={1.9} />
                 Directions
               </a>
+            ) : null}
+            {!store.unnamed && extractRetailerBannerName(store.name) ? (
+              <button
+                type="button"
+                onClick={() =>
+                  useBuyerPackStore.getState().openBuyerPack({
+                    retailer: extractRetailerBannerName(store.name),
+                    market: store.state || "",
+                    tenantId,
+                    autoGenerate: true,
+                  })
+                }
+                className="inline-flex items-center gap-1 hover:underline bg-transparent border-0 p-0 cursor-pointer font-medium"
+                style={{ color: "var(--spark-text-secondary)" }}
+                title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(store.name)}`}
+              >
+                Build Buyer Pack
+              </button>
             ) : null}
             {intel?.googleMapsUri ? (
               <a

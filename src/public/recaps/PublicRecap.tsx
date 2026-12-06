@@ -138,6 +138,9 @@ type PublicSignoff = {
   status: SignoffStatus | string;
   comment: string;
   at: string | null;
+  resolutionNote?: string | null;
+  resolvedAt?: string | null;
+  resolvedBy?: string | null;
 };
 type PublicRecapPayload = {
   kind: "legacy" | "custom";
@@ -850,6 +853,9 @@ const PublicRecap: React.FC = () => {
                     existingStatus={recap.clientSignoff?.status}
                     existingComment={recap.clientSignoff?.comment}
                     existingAt={recap.clientSignoff?.at}
+                    resolutionNote={recap.clientSignoff?.resolutionNote}
+                    resolvedAt={recap.clientSignoff?.resolvedAt}
+                    resolvedBy={recap.clientSignoff?.resolvedBy}
                     busy={signoffBusy}
                     feedbackTrigger={feedbackTrigger}
                     onSubmit={submitSignoff}

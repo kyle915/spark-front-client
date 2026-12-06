@@ -11,6 +11,9 @@ export const RecapClientSignoffMutation = graphql`
         clientSignoffStatus
         clientSignoffComment
         clientSignoffAt
+        clientSignoffResolutionNote
+        clientSignoffResolvedAt
+        clientSignoffResolvedBy
       }
       customRecap {
         id
@@ -18,6 +21,9 @@ export const RecapClientSignoffMutation = graphql`
         clientSignoffStatus
         clientSignoffComment
         clientSignoffAt
+        clientSignoffResolutionNote
+        clientSignoffResolvedAt
+        clientSignoffResolvedBy
       }
     }
   }

@@ -13,12 +13,24 @@ function statusLabelFor(status: SignoffStatus | string | null | undefined) {
   return null;
 }
 
+const OPS_RESOLUTION_PRESETS = [
+  "Coached BA & updated store kit",
+  "Updated recap numbers",
+  "Added store photos",
+] as const;
+
 export function RecapClientSignoff({
   existingStatus,
   existingComment,
   existingAt,
+  resolutionNote,
+  resolvedAt,
+  resolvedBy,
   busy,
   onSubmit,
+  canResolve = false,
+  resolving = false,
+  onResolve,
   approved = true,
   onApprove,
   approving,
@@ -29,8 +41,15 @@ export function RecapClientSignoff({
   existingStatus?: SignoffStatus | string | null;
   existingComment?: string | null;
   existingAt?: string | null;
+  resolutionNote?: string | null;
+  resolvedAt?: string | null;
+  resolvedBy?: string | null;
   busy?: boolean;
   onSubmit: (status: "looks_good" | "has_feedback", comment: string) => void;
+  /** Admin/Ops mode: allow resolving or reopening client feedback right on the recap. */
+  canResolve?: boolean;
+  resolving?: boolean;
+  onResolve?: (note: string, reopen?: boolean) => void;
   /**
    * Client sign-off is feedback on an approved recap — it never approves.
    * Brand logins can't load unapproved recaps, so an unapproved one here is
@@ -52,7 +71,42 @@ export function RecapClientSignoff({
     initialMode === "feedback" ? serverKey : null,
   );
   const [dismissedTrigger, setDismissedTrigger] = useState(0);
+  const [resolutionDraft, setResolutionDraft] = useState(
+    (resolutionNote ?? "").trim(),
+  );
+  const [editingResolution, setEditingResolution] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const cleanResolutionNote = (resolutionNote ?? "").trim();
+  const isResolved = Boolean(cleanResolutionNote || resolvedAt);
+
+  const renderResolutionReply = () => {
+    if (!isResolved) return null;
+    const summary = cleanResolutionNote || "Reviewed by Ignite Ops";
+    return (
+      <div
+        data-testid="recap-feedback-resolution-reply"
+        className="mt-3 rounded-xl px-3.5 py-2.5 text-xs"
+        style={{
+          background: "var(--spark-ok-bg, #ebf3e1)",
+          border: "1px solid var(--spark-ok-border, rgba(43, 76, 8, 0.24))",
+          color: "var(--spark-ok-ink, #2b4c08)",
+        }}
+      >
+        <p className="font-semibold m-0">Resolved · {summary}</p>
+        {resolvedBy || resolvedAt ? (
+          <p className="mono text-[10px] mt-1 m-0 opacity-80">
+            {[
+              resolvedBy ? `by ${resolvedBy}` : null,
+              resolvedAt ? new Date(resolvedAt).toLocaleString() : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        ) : null}
+      </div>
+    );
+  };
 
   const done =
     existingStatus === "looks_good" ||
@@ -71,13 +125,18 @@ export function RecapClientSignoff({
   if (readOnly) {
     if (!done) return null;
     const label = statusLabelFor(existingStatus);
+    const showOpsResolver =
+      canResolve &&
+      Boolean(onResolve) &&
+      (existingStatus === "has_feedback" || existingStatus === "need_more_photos");
+
     return (
       <div
         className="spark-card p-5"
         data-testid="recap-client-signoff-readonly"
         style={{
           borderColor:
-            existingStatus === "has_feedback"
+            existingStatus === "has_feedback" && !isResolved
               ? "color-mix(in srgb, var(--spark-orange, #ef5a2a) 45%, transparent)"
               : "color-mix(in srgb, var(--recap-brand, #324b11) 40%, transparent)",
         }}
@@ -87,7 +146,7 @@ export function RecapClientSignoff({
           style={{
             letterSpacing: "0.18em",
             color:
-              existingStatus === "has_feedback"
+              existingStatus === "has_feedback" && !isResolved
                 ? "var(--spark-orange, #ef5a2a)"
                 : "var(--recap-brand, var(--spark-lime))",
           }}
@@ -110,6 +169,113 @@ export function RecapClientSignoff({
           >
             {new Date(existingAt).toLocaleString()}
           </p>
+        ) : null}
+
+        {renderResolutionReply()}
+
+        {showOpsResolver && (!isResolved || editingResolution) ? (
+          <div
+            className="mt-3 pt-3 space-y-2.5"
+            style={{ borderTop: "1px solid var(--spark-border)" }}
+            data-testid="recap-ops-resolve-box"
+          >
+            <p
+              className="text-xs font-medium m-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Close the loop — clients see your resolution note right on this
+              recap:
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {OPS_RESOLUTION_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={resolving}
+                  onClick={() => setResolutionDraft(preset)}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition hover:opacity-85"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={resolutionDraft}
+                onChange={(e) => setResolutionDraft(e.target.value)}
+                maxLength={500}
+                placeholder="e.g. Coached BA & updated store kit"
+                className="flex-1 min-w-[200px] rounded-lg px-3 py-1.5 text-xs"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+              <button
+                type="button"
+                disabled={resolving}
+                onClick={() => {
+                  onResolve?.(
+                    resolutionDraft.trim() || OPS_RESOLUTION_PRESETS[0],
+                    false,
+                  );
+                  setEditingResolution(false);
+                }}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                }}
+              >
+                {resolving ? "Saving…" : "Resolve feedback"}
+              </button>
+              {editingResolution ? (
+                <button
+                  type="button"
+                  disabled={resolving}
+                  onClick={() => setEditingResolution(false)}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  Cancel
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : showOpsResolver && isResolved ? (
+          <div className="flex items-center gap-3 mt-2.5">
+            <button
+              type="button"
+              disabled={resolving}
+              onClick={() => {
+                setResolutionDraft(cleanResolutionNote);
+                setEditingResolution(true);
+              }}
+              className="text-xs font-medium underline underline-offset-2 cursor-pointer"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Update resolution note
+            </button>
+            <button
+              type="button"
+              disabled={resolving}
+              onClick={() => onResolve?.("", true)}
+              className="text-xs font-medium underline underline-offset-2 cursor-pointer"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Reopen
+            </button>
+          </div>
         ) : null}
       </div>
     );
@@ -304,6 +470,7 @@ export function RecapClientSignoff({
             {new Date(existingAt).toLocaleString()}
           </p>
         ) : null}
+        {renderResolutionReply()}
         <div className="flex flex-wrap items-center gap-3 mt-3">
           {isGreat ? (
             <button

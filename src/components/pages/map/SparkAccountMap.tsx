@@ -104,6 +104,10 @@ import AccountUploader from "./AccountUploader";
 import SampleNextList from "@/components/explain/SampleNextList";
 import { useAccountList } from "./useAccountList";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
 import WaveScheduleSheet from "./WaveScheduleSheet";
 import type { WaveTargetStore } from "./waveSchedule";
 import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
@@ -288,6 +292,30 @@ function StoreRow({
             >
               Schedule a visit
             </button>
+            {!store.unnamed && extractRetailerBannerName(store.name) ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  useBuyerPackStore.getState().openBuyerPack({
+                    retailer: extractRetailerBannerName(store.name),
+                    market: store.state || "",
+                    autoGenerate: true,
+                  });
+                }}
+                className="underline"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  background: "none",
+                  border: 0,
+                  padding: 0,
+                  cursor: "pointer",
+                }}
+                title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(store.name)}`}
+              >
+                Build Buyer Pack
+              </button>
+            ) : null}
           </div>
         </div>
       </div>

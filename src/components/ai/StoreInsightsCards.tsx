@@ -9,6 +9,10 @@ import type { PilotMutationsCreateStoreActionMutation as CreateActionMutationTyp
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { groupRecommendations, visibleInsights } from "@/lib/storeInsights";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
 import { storeActionLabel, type StoreActionTypeKind } from "@/pilot/pilotHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -377,6 +381,24 @@ const RecommendationRow: React.FC<{
               >
                 Schedule demo →
               </Link>
+              {extractRetailerBannerName(item.subject) ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    useBuyerPackStore.getState().openBuyerPack({
+                      retailer: extractRetailerBannerName(item.subject),
+                      startDate: item.periodStart ?? undefined,
+                      endDate: item.periodEnd ?? undefined,
+                      autoGenerate: true,
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80 cursor-pointer"
+                  style={SECONDARY_BTN_STYLE}
+                  title={`Build a 1-click Buyer Pitch Pack for ${extractRetailerBannerName(item.subject)}`}
+                >
+                  Build Buyer Pack
+                </button>
+              ) : null}
             </>
           )}
         </div>

@@ -134,6 +134,11 @@ export function pitchPublicUrl(token: string): string {
   return withPath(recapShareOrigin(), `/pitch/${encodeURIComponent(token)}`);
 }
 
+/** Public no-login 1-tap QR "Box Received + Photo" card for Case Drops — /drop/:token. */
+export function caseDropPublicUrl(token: string): string {
+  return withPath(clientOrigin(), `/drop/${encodeURIComponent(token)}`);
+}
+
 /** Public 1-page Retail Buyer Proof Readout — /pitch/:token?view=readout on client. */
 export function buyerProofReadoutUrl(
   token: string,
@@ -151,7 +156,7 @@ export function adminRequestUrl(requestUuid: string): string {
 /** True when this first paint should boot the public field entry (no GSI / shell). */
 export function isPublicFieldPath(pathname: string): boolean {
   return (
-    /^\/(checkin|provider-submit|workspace-share|spark-form|r|report|training|c|invoice|live|clock|pitch)(\/|$)/.test(pathname) ||
+    /^\/(checkin|provider-submit|workspace-share|spark-form|r|report|training|c|invoice|live|clock|pitch|drop)(\/|$)/.test(pathname) ||
     /^\/jobs\/[^/]+/.test(pathname)
   );
 }

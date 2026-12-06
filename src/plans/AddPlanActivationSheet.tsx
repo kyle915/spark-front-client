@@ -186,6 +186,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
     () => new Set(),
   );
   const [notes, setNotes] = useState("");
+  const [trackingNote, setTrackingNote] = useState("");
 
   // Bulk Account Map picker fields
   const [bulkSearch, setBulkSearch] = useState("");
@@ -386,6 +387,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
     setCity("");
     setOnsitePoc("");
     setNotes("");
+    setTrackingNote("");
     setPickedCoords(null);
     setStoreSearch("");
   };
@@ -425,6 +427,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
           onsitePoc: onsitePoc.trim() || null,
           productIds: Array.from(selectedProductIds),
           notes: notes.trim() || null,
+          trackingNote: isSeeding ? trackingNote.trim() || null : null,
           lat: pickedCoords?.lat ?? null,
           lng: pickedCoords?.lng ?? null,
         },
@@ -978,6 +981,20 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                   })}
                 </div>
               </div>
+            ) : null}
+
+            {isSeeding ? (
+              <label className="block text-sm">
+                <span className={LABEL} style={META}>
+                  Carrier &amp; tracking # (optional)
+                </span>
+                <input
+                  className="plans-input"
+                  placeholder="e.g. UPS 1Z999AA10123456784 or FedEx / USPS tracking #"
+                  value={trackingNote}
+                  onChange={(e) => setTrackingNote(e.target.value)}
+                />
+              </label>
             ) : null}
 
             <label className="block text-sm">

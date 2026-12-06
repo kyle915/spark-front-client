@@ -11,6 +11,8 @@ import { useInLayoutShell } from "./LayoutShellContext";
 import { MobileNavProvider, useMobileNav } from "./MobileNavContext";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import { useBuyerPackStore } from "@/store/buyerPackStore";
+import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
 import { jumpOriginFromEvent, type JumpOrigin } from "@/motion/opsMotion";
 import { applyAppearance, holdAppearance, readAppearance } from "@/theme/appearance";
 
@@ -19,6 +21,9 @@ import { applyAppearance, holdAppearance, readAppearance } from "@/theme/appeara
 // until the user actually invokes ⌘K / Jump or clicks a store.
 const LazyCommandPalette = lazy(() => import("./CommandPalette"));
 const LazyStoreSheet = lazy(() => import("@/components/store/StoreSheet"));
+const LazyBuyerProofPackSheet = lazy(
+  () => import("@/components/pages/reports/BuyerProofPackSheet"),
+);
 
 function CommandPaletteHost() {
   const [activated, setActivated] = useState<{ origin: JumpOrigin | null } | null>(
@@ -68,6 +73,46 @@ function StoreSheetHost() {
   );
 }
 
+function BuyerPackHost() {
+  const target = useBuyerPackStore((s) => s.target);
+  const closeBuyerPack = useBuyerPackStore((s) => s.closeBuyerPack);
+  const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
+  const [mounted, setMounted] = useState(Boolean(target));
+
+  useEffect(() => {
+    if (target) setMounted(true);
+  }, [target]);
+
+  if (!mounted) return null;
+  const resolvedTenantId =
+    target?.tenantId !== undefined ? target.tenantId : (tenantId ? String(tenantId) : null);
+  const resolvedBrandName =
+    target?.brandName ||
+    askAiSubjectFromTenant({
+      name: null,
+      requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
+    }) ||
+    "Brand";
+
+  return (
+    <Suspense fallback={null}>
+      <LazyBuyerProofPackSheet
+        open={Boolean(target)}
+        onOpenChange={(next) => {
+          if (!next) closeBuyerPack();
+        }}
+        tenantId={resolvedTenantId}
+        brandName={resolvedBrandName}
+        initialRetailer={target?.retailer ?? ""}
+        initialMarket={target?.market ?? ""}
+        initialStartDate={target?.startDate}
+        initialEndDate={target?.endDate}
+        autoGenerate={Boolean(target?.autoGenerate)}
+      />
+    </Suspense>
+  );
+}
+
 /**
  * Spark v2 layout shell. SparkSidebar + SparkTopbar render the wireframe
  * chrome. The legacy sidebar/topbar code is preserved in git history.
@@ -105,6 +150,7 @@ function LayoutChromeInner({ children }: LayoutProps) {
       <UpdateBanner />
       <CommandPaletteHost />
       <StoreSheetHost />
+      <BuyerPackHost />
       <AskSparkHost />
       {open ? (
         <button

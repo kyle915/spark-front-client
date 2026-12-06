@@ -4,7 +4,7 @@
  */
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { ChevronDown, LayoutGrid, List, Plus, Sparkles } from "lucide-react";
@@ -19,6 +19,8 @@ import ActivationPlanPipelineStrip from "@/plans/ActivationPlanPipelineStrip";
 import PlanFormSheet from "@/plans/PlanFormSheet";
 import {
   PLAN_TEMPLATE_PRESETS,
+  parseNewPlanPrefillParams,
+  stripNewPlanPrefillParams,
   type PlanFormInitialValues,
 } from "@/plans/planFormTypes";
 import {
@@ -744,6 +746,20 @@ export default function PlansList() {
   const { isAdmin, isClient } = useSparkRole();
   const canCreatePlan = isAdmin || isClient;
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (!canCreatePlan) return;
+    const prefill = parseNewPlanPrefillParams(searchParams);
+    if (!prefill) return;
+    setInitialValues({
+      ...prefill,
+      stage: isClient && !isAdmin ? "proposed" : "active",
+    });
+    setTemplateMenuOpen(false);
+    setCreateOpen(true);
+    setSearchParams(stripNewPlanPrefillParams(searchParams), { replace: true });
+  }, [canCreatePlan, isAdmin, isClient, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!templateMenuOpen) return;

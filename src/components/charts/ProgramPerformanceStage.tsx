@@ -29,6 +29,12 @@ import {
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
 import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
+import { RebookTopStoresBar } from "./RebookTopStoresBar";
+import { pickTopStoresForWave } from "./rebookTopStores";
+import {
   aggregateSkuSalesBreakdown,
   formatFriendlyDateRange,
   normalizeDeltaSublabel,
@@ -211,8 +217,49 @@ const SalesAndConversionStageBody: React.FC<{
               ? (n) => `${n.toFixed(1)}%`
               : (n) => n.toLocaleString("en-US")
           }
+          renderRowAction={
+            view === "retailers"
+              ? (row) => {
+                  const banner =
+                    extractRetailerBannerName(row.label) || row.label.trim();
+                  if (!banner) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        useBuyerPackStore.getState().openBuyerPack({
+                          retailer: banner,
+                          tenantId,
+                          startDate,
+                          endDate,
+                          autoGenerate: true,
+                        })
+                      }
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+                      title={`Build a 1-click Buyer Pitch Pack for ${banner}`}
+                    >
+                      Build Buyer Pack
+                    </button>
+                  );
+                }
+              : undefined
+          }
         />
       </ChartBlock>
+
+      {view === "retailers" ? (
+        <RebookTopStoresBar
+          storeNames={pickTopStoresForWave(
+            rows.map((r) => ({
+              label: r.label,
+              sold: isConversion ? null : r.value,
+              unitsPerHour: isConversion ? r.value : null,
+            })),
+          )}
+          noun="top-converting retailers"
+          compact
+        />
+      ) : null}
 
       <div className="flex items-center justify-end">
         <Link
@@ -542,6 +589,16 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
               />
             ) : effectiveActivityView === "stores" ? (
               <div className="space-y-5">
+                <RebookTopStoresBar
+                  storeNames={pickTopStoresForWave(
+                    (breakdown?.byStore ?? []).map((s) => ({
+                      label: s.label,
+                      sampled: s.consumers,
+                      kind: s.kind,
+                    })),
+                  )}
+                  noun="top-performing stores"
+                />
                 <ConsumersByStore
                   tenantId={tenantId}
                   startDate={startDate}

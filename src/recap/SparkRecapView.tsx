@@ -110,6 +110,8 @@ import {
 } from "@/recap/recapPhotosZip";
 import { RecapClientSignoffMutation } from "@/api/mutations/RecapClientSignoffMutation";
 import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } from "@/api/mutations/__generated__/RecapClientSignoffMutation.graphql";
+import { ResolveRecapClientFeedbackMutation } from "@/api/mutations/ResolveRecapClientFeedbackMutation";
+import type { ResolveRecapClientFeedbackMutation as ResolveRecapClientFeedbackMutationType } from "@/api/mutations/__generated__/ResolveRecapClientFeedbackMutation.graphql";
 import PushToPlanButton from "@/field/PushToPlanButton";
 import { recapTypeForRow } from "@/lib/activationBucket";
 
@@ -458,6 +460,10 @@ const SparkRecapInner: React.FC<{
     useMutation<UnarchiveRecapMutationType>(UnarchiveRecapMutation);
   const [commitSignoff, isSigningOff] =
     useMutation<RecapClientSignoffMutationType>(RecapClientSignoffMutation);
+  const [commitResolveFeedback, isResolvingFeedback] =
+    useMutation<ResolveRecapClientFeedbackMutationType>(
+      ResolveRecapClientFeedbackMutation,
+    );
   const [commitRemoveFile] =
     useMutation<RemoveRecapFileMutationType>(RemoveRecapFileMutation);
   const [commitDelete, isDeleting] =
@@ -1371,7 +1377,41 @@ const SparkRecapInner: React.FC<{
           existingStatus={recap.clientSignoffStatus}
           existingComment={recap.clientSignoffComment}
           existingAt={recap.clientSignoffAt}
+          resolutionNote={recap.clientSignoffResolutionNote}
+          resolvedAt={recap.clientSignoffResolvedAt}
+          resolvedBy={recap.clientSignoffResolvedBy}
           readOnly
+          canResolve={isAdmin}
+          resolving={isResolvingFeedback}
+          onResolve={(note, reopen) => {
+            commitResolveFeedback({
+              variables: {
+                input: {
+                  recapId: recap.id,
+                  resolutionNote: note,
+                  reopen: Boolean(reopen),
+                },
+              },
+              onCompleted: (res) => {
+                if (res.resolveRecapClientFeedback?.success) {
+                  showAlert(
+                    reopen
+                      ? "Client feedback reopened."
+                      : "Marked client feedback resolved.",
+                    "success",
+                  );
+                  onRefresh();
+                } else {
+                  showAlert(
+                    res.resolveRecapClientFeedback?.message ??
+                      "Couldn't update feedback resolution.",
+                    "error",
+                  );
+                }
+              },
+              onError: (err) => showAlert(err.message, "error"),
+            });
+          }}
           onSubmit={() => {}}
         />
       ) : null}
@@ -1380,6 +1420,9 @@ const SparkRecapInner: React.FC<{
           existingStatus={recap.clientSignoffStatus}
           existingComment={recap.clientSignoffComment}
           existingAt={recap.clientSignoffAt}
+          resolutionNote={recap.clientSignoffResolutionNote}
+          resolvedAt={recap.clientSignoffResolvedAt}
+          resolvedBy={recap.clientSignoffResolvedBy}
           busy={isSigningOff}
           approved={recap.approved}
           onApprove={() => setApproved(true)}

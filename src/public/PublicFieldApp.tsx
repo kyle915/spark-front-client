@@ -23,6 +23,7 @@ const TrainingHub = lazy(() => import("@/public/training/TrainingHub"));
 const PublicJobBoard = lazy(() => import("@/public/jobs/PublicJobBoard"));
 const PublicClock = lazy(() => import("@/public/clock/PublicClock"));
 const PublicPitch = lazy(() => import("@/public/pitch/PublicPitch"));
+const PublicCaseDrop = lazy(() => import("@/public/drops/PublicCaseDrop"));
 const ProviderMobileSubmitPage = lazy(
   () => import("@/pilot/ProviderMobileSubmitPage"),
 );
@@ -70,6 +71,7 @@ export default function PublicFieldApp() {
           <Route path="/jobs/:token" element={<PublicJobBoard />} />
           <Route path="/clock/:token" element={<PublicClock />} />
           <Route path="/pitch/:token" element={<PublicPitch />} />
+          <Route path="/drop/:token" element={<PublicCaseDrop />} />
         </Routes>
       </Suspense>
       </CheckinErrorBoundary>

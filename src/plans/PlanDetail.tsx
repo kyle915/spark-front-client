@@ -27,8 +27,11 @@ import {
   Check,
   CheckCheck,
   ChevronDown,
+  Copy,
+  Download,
   ExternalLink,
   FileBarChart2,
+  Image as ImageIcon,
   Link2,
   List,
   Map as MapIcon,
@@ -36,12 +39,16 @@ import {
   PackageCheck,
   Pencil,
   Plus,
+  QrCode,
   Sparkles,
   Trash2,
   Truck,
 } from "lucide-react";
+import { QRCodeCanvas } from "qrcode.react";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkSheet from "@/shared/SparkSheet";
+import { caseDropPublicUrl } from "@/utils/publicHosts";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -357,8 +364,18 @@ const PlanScheduleSection: React.FC<{
   const [peekIndex, setPeekIndex] = useState<number>(-1);
   const [shippingRowId, setShippingRowId] = useState<string | null>(null);
   const [trackingDraft, setTrackingDraft] = useState("");
+  const [trackingOnlyEdit, setTrackingOnlyEdit] = useState(false);
   const [updatingRowId, setUpdatingRowId] = useState<string | null>(null);
   const [bulkDelivering, setBulkDelivering] = useState(false);
+  const [qrTarget, setQrTarget] = useState<{
+    venue: string;
+    address: string;
+    cases: number;
+    token: string;
+    tracking: string | null;
+    trackingUrl: string | null;
+  } | null>(null);
+  const qrWrapRef = useRef<HTMLDivElement | null>(null);
 
   const [detachCommit, detaching] =
     useMutation<DetachRequestsFromPlanMutationType>(
@@ -505,7 +522,7 @@ const PlanScheduleSection: React.FC<{
 
   const runStopStatusUpdate = (
     requestId: string,
-    fulfillmentStatus: "approved" | "shipped" | "delivered",
+    fulfillmentStatus: "approved" | "shipped" | "delivered" | undefined,
     label: string,
     trackingNote?: string,
   ) => {
@@ -514,7 +531,7 @@ const PlanScheduleSection: React.FC<{
       variables: {
         input: {
           requestId,
-          fulfillmentStatus,
+          ...(fulfillmentStatus ? { fulfillmentStatus } : {}),
           ...(trackingNote !== undefined ? { trackingNote } : {}),
         },
       },
@@ -527,6 +544,7 @@ const PlanScheduleSection: React.FC<{
         }
         setShippingRowId(null);
         setTrackingDraft("");
+        setTrackingOnlyEdit(false);
         showAlert(label, "success");
         onChanged();
       },
@@ -904,16 +922,63 @@ const PlanScheduleSection: React.FC<{
                           </span>
                         ) : null}
                         {tracking ? (
-                          <span
-                            className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium mono px-2 py-0.5 rounded-md"
-                            style={{
-                              background: "rgba(31, 95, 168, 0.1)",
-                              color: "#1f5fa8",
-                            }}
-                          >
-                            <Truck size={11} aria-hidden="true" />
-                            {tracking}
-                          </span>
+                          r.carrierTrackingUrl ? (
+                            <a
+                              href={r.carrierTrackingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium mono px-2 py-0.5 rounded-md no-underline hover:underline"
+                              style={{
+                                background: "rgba(31, 95, 168, 0.1)",
+                                color: "#1f5fa8",
+                              }}
+                              title="Open carrier tracking"
+                            >
+                              <Truck size={11} aria-hidden="true" />
+                              {tracking}
+                              <ExternalLink size={10} aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <span
+                              className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium mono px-2 py-0.5 rounded-md"
+                              style={{
+                                background: "rgba(31, 95, 168, 0.1)",
+                                color: "#1f5fa8",
+                              }}
+                            >
+                              <Truck size={11} aria-hidden="true" />
+                              {tracking}
+                            </span>
+                          )
+                        ) : null}
+                        {r.caseDropDeliveryProof ? (
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <span
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md"
+                              style={{
+                                background: "var(--spark-ok-bg)",
+                                color: "var(--spark-ok-ink)",
+                              }}
+                            >
+                              <PackageCheck size={11} aria-hidden="true" />
+                              Confirmed
+                              {r.caseDropDeliveryProof.recipientName
+                                ? ` · ${r.caseDropDeliveryProof.recipientName}`
+                                : ""}
+                            </span>
+                            {r.caseDropDeliveryProof.photoUrl ? (
+                              <a
+                                href={r.caseDropDeliveryProof.photoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-medium underline underline-offset-2"
+                                style={{ color: "var(--spark-text-secondary)" }}
+                              >
+                                <ImageIcon size={11} aria-hidden="true" />
+                                Proof photo
+                              </a>
+                            ) : null}
+                          </div>
                         ) : null}
                       </td>
                       <td className="px-2 py-3 align-top">
@@ -965,8 +1030,10 @@ const PlanScheduleSection: React.FC<{
                               onClick={() =>
                                 runStopStatusUpdate(
                                   r.id,
-                                  "shipped",
-                                  `Marked ${venue} shipped.`,
+                                  trackingOnlyEdit ? undefined : "shipped",
+                                  trackingOnlyEdit
+                                    ? `Saved tracking for ${venue}.`
+                                    : `Marked ${venue} shipped.`,
                                   trackingDraft,
                                 )
                               }
@@ -981,6 +1048,7 @@ const PlanScheduleSection: React.FC<{
                               onClick={() => {
                                 setShippingRowId(null);
                                 setTrackingDraft("");
+                                setTrackingOnlyEdit(false);
                               }}
                               className="plans-chip text-[11px]"
                               style={{ padding: "0.25rem 0.55rem" }}
@@ -1021,6 +1089,7 @@ const PlanScheduleSection: React.FC<{
                                   onClick={() => {
                                     setShippingRowId(r.id);
                                     setTrackingDraft(tracking ?? "");
+                                    setTrackingOnlyEdit(false);
                                   }}
                                   className="plans-chip text-[11px]"
                                   style={{ padding: "0.22rem 0.6rem" }}
@@ -1052,25 +1121,64 @@ const PlanScheduleSection: React.FC<{
                             ) : null}
 
                             {canEdit && isDrop && slug === "scheduled" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setShippingRowId(r.id);
+                                    setTrackingDraft(tracking ?? "");
+                                    setTrackingOnlyEdit(true);
+                                  }}
+                                  className="plans-chip text-[11px]"
+                                  style={{ padding: "0.22rem 0.6rem" }}
+                                  title="Add or update carrier tracking number"
+                                >
+                                  <Truck size={11} />
+                                  {tracking ? "Edit tracking" : "Add tracking"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    runStopStatusUpdate(
+                                      r.id,
+                                      "delivered",
+                                      `Marked ${venue} delivered.`,
+                                    )
+                                  }
+                                  className="plans-chip text-[11px]"
+                                  style={{
+                                    padding: "0.22rem 0.6rem",
+                                    color: "var(--spark-ok-ink, #00795c)",
+                                    borderColor: "rgba(0, 121, 92, 0.35)",
+                                  }}
+                                >
+                                  <PackageCheck size={11} />
+                                  {busy ? "…" : "Mark delivered"}
+                                </button>
+                              </>
+                            ) : null}
+
+                            {isDrop && r.caseDropProofToken ? (
                               <button
                                 type="button"
-                                disabled={busy}
                                 onClick={() =>
-                                  runStopStatusUpdate(
-                                    r.id,
-                                    "delivered",
-                                    `Marked ${venue} delivered.`,
-                                  )
+                                  setQrTarget({
+                                    venue,
+                                    address: r.address || "",
+                                    cases,
+                                    token: r.caseDropProofToken!,
+                                    tracking,
+                                    trackingUrl: r.carrierTrackingUrl ?? null,
+                                  })
                                 }
                                 className="plans-chip text-[11px]"
-                                style={{
-                                  padding: "0.22rem 0.6rem",
-                                  color: "var(--spark-ok-ink, #00795c)",
-                                  borderColor: "rgba(0, 121, 92, 0.35)",
-                                }}
+                                style={{ padding: "0.22rem 0.6rem" }}
+                                title="Open no-login 1-tap QR Box Received + Photo link"
                               >
-                                <PackageCheck size={11} />
-                                {busy ? "…" : "Mark delivered"}
+                                <QrCode size={11} />
+                                QR proof
                               </button>
                             ) : null}
 
@@ -1104,6 +1212,125 @@ const PlanScheduleSection: React.FC<{
           </div>
         </div>
       )}
+
+      <SparkSheet
+        open={qrTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setQrTarget(null);
+        }}
+        side="right"
+        size="md"
+        eyebrow="Case Drop Delivery Proof"
+        title={qrTarget?.venue || "QR Delivery Card"}
+      >
+        {qrTarget ? (
+          <div className="space-y-4">
+            <p className="text-xs leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
+              Print on the box slip or text this link to the store buyer or
+              receiver. One tap confirms <strong>Box Received + Photo</strong>{" "}
+              with no login or BA shift required.
+            </p>
+            <div
+              ref={qrWrapRef}
+              className="rounded-2xl p-5 flex flex-col items-center gap-3 text-center"
+              style={{
+                background: "#ffffff",
+                border: "1px solid var(--spark-border)",
+                color: "#14160f",
+              }}
+            >
+              <QRCodeCanvas
+                value={caseDropPublicUrl(qrTarget.token)}
+                size={210}
+                level="M"
+                includeMargin
+              />
+              <div>
+                <p className="text-sm font-bold m-0">{qrTarget.venue}</p>
+                {qrTarget.cases > 0 ? (
+                  <p className="text-xs m-0 mt-0.5" style={{ color: "#5c6154" }}>
+                    {qrTarget.cases}{" "}
+                    {qrTarget.cases === 1 ? "case" : "cases"} · Scan to confirm
+                    delivery
+                  </p>
+                ) : (
+                  <p className="text-xs m-0 mt-0.5" style={{ color: "#5c6154" }}>
+                    Scan on arrival to confirm box received
+                  </p>
+                )}
+              </div>
+            </div>
+            {qrTarget.tracking ? (
+              <div
+                className="rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <span className="mono truncate">{qrTarget.tracking}</span>
+                {qrTarget.trackingUrl ? (
+                  <a
+                    href={qrTarget.trackingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold shrink-0 underline"
+                  >
+                    Track
+                    <ExternalLink size={11} />
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const url = caseDropPublicUrl(qrTarget.token);
+                  try {
+                    await navigator.clipboard.writeText(url);
+                    showAlert("Delivery proof link copied.", "success");
+                  } catch {
+                    showAlert("Copy failed — use Open card.", "warning");
+                  }
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                }}
+              >
+                <Copy size={13} />
+                Copy link
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const canvas = qrWrapRef.current?.querySelector("canvas");
+                  if (!canvas) return;
+                  const a = document.createElement("a");
+                  a.href = canvas.toDataURL("image/png");
+                  a.download = `case-drop-qr-${qrTarget.venue.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
+                  a.click();
+                }}
+                className="spark-btn-ghost !py-2 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download size={13} />
+                Download PNG
+              </button>
+              <a
+                href={caseDropPublicUrl(qrTarget.token)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="spark-btn-ghost !py-2 !px-3 !text-xs inline-flex items-center gap-1.5 no-underline"
+              >
+                Open card
+                <ExternalLink size={12} />
+              </a>
+            </div>
+          </div>
+        ) : null}
+      </SparkSheet>
 
       <RequestQuickPeekSheet
         open={activePeekItem !== null}

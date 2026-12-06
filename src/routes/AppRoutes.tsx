@@ -534,6 +534,7 @@ const PublicJobBoard = lazyDefault(() => import("@/public/jobs/PublicJobBoard"))
 // Public, no-login clock in/out. The :token is the link (see timeclock/ in spark-api).
 const PublicClock = lazyDefault(() => import("@/public/clock/PublicClock"));
 const PublicPitch = lazyDefault(() => import("@/public/pitch/PublicPitch"));
+const PublicCaseDrop = lazyDefault(() => import("@/public/drops/PublicCaseDrop"));
 const SandboxBrandPage = lazyDefault(
   () => import("@/public/sandbox/SandboxBrandPage"),
 );
@@ -646,6 +647,11 @@ const PublicRoutes = {
     {
       path: "/pitch/:token",
       component: <PublicPitch />,
+      isPublic: true,
+    },
+    {
+      path: "/drop/:token",
+      component: <PublicCaseDrop />,
       isPublic: true,
     },
     {

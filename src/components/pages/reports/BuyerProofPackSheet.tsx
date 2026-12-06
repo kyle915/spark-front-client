@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Copy,
+  Download,
   ExternalLink,
   FileDown,
   Link2,
+  Presentation,
   Trash2,
 } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
@@ -12,7 +14,9 @@ import SparkSheet from "@/shared/SparkSheet";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import { useAlertStore } from "@/store/alertStore";
-import { buyerProofReadoutUrl } from "@/utils/publicHosts";
+import { buyerProofReadoutUrl, pitchPublicUrl } from "@/utils/publicHosts";
+import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
+import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 
 const BUYER_PACK_BOOTSTRAP_QUERY = `
@@ -40,7 +44,7 @@ const BUYER_PACK_BOOTSTRAP_QUERY = `
         label
       }
     }
-    buyerPitchDecks {
+    buyerPitchDecks(tenantId: $tenantId) {
       uuid
       token
       title
@@ -60,6 +64,7 @@ const BUYER_PACK_BOOTSTRAP_QUERY = `
 
 const CREATE_BUYER_PACK_MUTATION = `
   mutation CreateBuyerProofPack(
+    $tenantId: ID
     $title: String!
     $subtitle: String
     $buyerName: String
@@ -73,6 +78,7 @@ const CREATE_BUYER_PACK_MUTATION = `
     $expiresInDays: Int
   ) {
     createBuyerPitchDeck(
+      tenantId: $tenantId
       title: $title
       subtitle: $subtitle
       buyerName: $buyerName
@@ -107,8 +113,8 @@ const CREATE_BUYER_PACK_MUTATION = `
 `;
 
 const REVOKE_BUYER_PACK_MUTATION = `
-  mutation RevokeBuyerProofPack($deckUuid: String!) {
-    revokeBuyerPitchDeck(deckUuid: $deckUuid) {
+  mutation RevokeBuyerProofPack($deckUuid: String!, $tenantId: ID) {
+    revokeBuyerPitchDeck(deckUuid: $deckUuid, tenantId: $tenantId) {
       ok
       error
     }
@@ -196,6 +202,8 @@ export interface BuyerProofPackSheetProps {
   initialMarket?: string;
   knownRetailers?: readonly string[];
   knownMarkets?: readonly string[];
+  /** Auto-package immediately on open for 1-click "Build Buyer Pack" triggers. */
+  autoGenerate?: boolean;
 }
 
 export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
@@ -209,6 +217,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   initialMarket = "",
   knownRetailers = [],
   knownMarkets = [],
+  autoGenerate = false,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
 
@@ -239,6 +248,10 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     null,
   );
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [exportingPptxToken, setExportingPptxToken] = useState<string | null>(
+    null,
+  );
+  const autoGenFiredKeyRef = useRef<string | null>(null);
 
   // Sync context defaults whenever the drawer opens from Reports or Account Map.
   useEffect(() => {
@@ -383,59 +396,162 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     }
   };
 
-  const handleGenerate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (creating) return;
-    setCreating(true);
-    try {
-      const res = await executeAuthenticatedGraphQL<CreateResponse>(
-        CREATE_BUYER_PACK_MUTATION,
-        {
-          title:
-            title.trim() || defaultTitleFor(effectiveRetailer, brandName),
-          subtitle: DEFAULT_SUBTITLE,
-          buyerName: buyerName.trim() || null,
-          introNote: introNote.trim() || null,
-          periodStart: startDate || null,
-          periodEnd: endDate || null,
-          retailerFilter: effectiveRetailer || null,
-          marketFilter: market.trim() || null,
-          includeCosts: false,
-          passcode: passcode.trim() || null,
-          expiresInDays: 60,
-        },
+  const handleExportPptx = async (token: string, hasPasscode?: boolean) => {
+    if (hasPasscode) {
+      showAlert(
+        "This pack is passcode-protected — open the live deck link, unlock it, and click Download .pptx there.",
+        "warning",
       );
-      const out = res.data?.createBuyerPitchDeck;
-      if (res.errors?.length || !out?.ok || !out.deck) {
-        const msg =
-          out?.error ||
-          res.errors?.[0]?.message ||
-          "Could not generate buyer readout.";
-        showAlert(msg, "error");
+      return;
+    }
+    if (exportingPptxToken) return;
+    setExportingPptxToken(token);
+    try {
+      const { status, payload } = await fetchPublicPitchPayload(token);
+      if (status < 200 || status >= 300 || !payload || payload.locked) {
+        showAlert(
+          "Could not export .pptx directly — open the live deck link to export.",
+          "warning",
+        );
         return;
       }
-      setCreatedDeck(out.deck);
-      setDecks((prev) => [
-        out.deck!,
-        ...prev.filter((d) => d.uuid !== out.deck!.uuid),
-      ]);
-      const url = buyerProofReadoutUrl(out.deck.token);
-      try {
-        await navigator.clipboard.writeText(url);
-        setCopiedToken(out.deck.token);
-        window.setTimeout(() => setCopiedToken(null), 2200);
-        showAlert("Buyer Proof Pack ready — link copied to clipboard.", "success");
-      } catch {
-        showAlert("Buyer Proof Pack ready.", "success");
-      }
-    } catch (err) {
+      const slideCount = await downloadBuyerDeckPptx(payload);
+      showAlert(`Downloaded ${slideCount}-slide PowerPoint (.pptx).`, "success");
+    } catch {
       showAlert(
-        err instanceof Error ? err.message : "Could not generate buyer readout.",
+        "Could not build PowerPoint right now. Open the live deck to export.",
         "error",
       );
     } finally {
-      setCreating(false);
+      setExportingPptxToken(null);
     }
+  };
+
+  const runCreateDeck = useCallback(
+    async (opts: {
+      deckTitle: string;
+      retailerName: string;
+      marketName: string;
+      periodStart: string;
+      periodEnd: string;
+      buyer: string;
+      note: string;
+      code: string;
+    }) => {
+      if (!tenantId) return;
+      setCreating(true);
+      try {
+        const res = await executeAuthenticatedGraphQL<CreateResponse>(
+          CREATE_BUYER_PACK_MUTATION,
+          {
+            tenantId,
+            title:
+              opts.deckTitle.trim() ||
+              defaultTitleFor(opts.retailerName, brandName),
+            subtitle: DEFAULT_SUBTITLE,
+            buyerName: opts.buyer.trim() || null,
+            introNote: opts.note.trim() || null,
+            periodStart: opts.periodStart || null,
+            periodEnd: opts.periodEnd || null,
+            retailerFilter: opts.retailerName.trim() || null,
+            marketFilter: opts.marketName.trim() || null,
+            includeCosts: false,
+            passcode: opts.code.trim() || null,
+            expiresInDays: 60,
+          },
+        );
+        const out = res.data?.createBuyerPitchDeck;
+        if (res.errors?.length || !out?.ok || !out.deck) {
+          const msg =
+            out?.error ||
+            res.errors?.[0]?.message ||
+            "Could not generate buyer readout.";
+          showAlert(msg, "error");
+          return;
+        }
+        setCreatedDeck(out.deck);
+        setDecks((prev) => [
+          out.deck!,
+          ...prev.filter((d) => d.uuid !== out.deck!.uuid),
+        ]);
+        const url = pitchPublicUrl(out.deck.token);
+        try {
+          await navigator.clipboard.writeText(url);
+          setCopiedToken(out.deck.token);
+          window.setTimeout(() => setCopiedToken(null), 2200);
+          showAlert(
+            "Buyer Pitch Pack ready — co-branded link copied to clipboard.",
+            "success",
+          );
+        } catch {
+          showAlert("Buyer Pitch Pack ready.", "success");
+        }
+      } catch (err) {
+        showAlert(
+          err instanceof Error
+            ? err.message
+            : "Could not generate buyer readout.",
+          "error",
+        );
+      } finally {
+        setCreating(false);
+      }
+    },
+    [tenantId, brandName, showAlert],
+  );
+
+  // 1-click "Build Buyer Pack": when opened from any retailer row, immediately
+  // package that chain's link + PDF + PPTX without an extra form submit click.
+  useEffect(() => {
+    if (!open) {
+      autoGenFiredKeyRef.current = null;
+      return;
+    }
+    const cleanRet =
+      initialRetailer && initialRetailer !== "all" ? initialRetailer.trim() : "";
+    if (!autoGenerate || !cleanRet || !tenantId) return;
+    const cleanMkt =
+      initialMarket && initialMarket !== "all" ? initialMarket.trim() : "";
+    const effStart = initialStartDate || isoDateDaysAgo(90);
+    const effEnd = initialEndDate || isoDateDaysAgo(0);
+    const key = `${tenantId}|${cleanRet}|${cleanMkt}|${effStart}|${effEnd}`;
+    if (autoGenFiredKeyRef.current === key) return;
+    autoGenFiredKeyRef.current = key;
+    void runCreateDeck({
+      deckTitle: defaultTitleFor(cleanRet, brandName),
+      retailerName: cleanRet,
+      marketName: cleanMkt,
+      periodStart: effStart,
+      periodEnd: effEnd,
+      buyer: "",
+      note: "",
+      code: "",
+    });
+  }, [
+    open,
+    autoGenerate,
+    initialRetailer,
+    initialMarket,
+    initialStartDate,
+    initialEndDate,
+    tenantId,
+    brandName,
+    runCreateDeck,
+  ]);
+
+  const handleGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (creating) return;
+    await runCreateDeck({
+      deckTitle: title,
+      retailerName: effectiveRetailer,
+      marketName: market,
+      periodStart: startDate,
+      periodEnd: endDate,
+      buyer: buyerName,
+      note: introNote,
+      code: passcode,
+    });
   };
 
   const handleRevoke = async (deckUuid: string) => {
@@ -444,7 +560,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     try {
       const res = await executeAuthenticatedGraphQL<RevokeResponse>(
         REVOKE_BUYER_PACK_MUTATION,
-        { deckUuid },
+        { deckUuid, tenantId },
       );
       if (!res.data?.revokeBuyerPitchDeck?.ok) {
         showAlert(
@@ -539,13 +655,14 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
               </SparkPrimaryButton>
 
               <a
-                href={buyerProofReadoutUrl(createdDeck.token)}
+                href={pitchPublicUrl(createdDeck.token)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="spark-btn-ghost !py-1.5 !px-3 !text-xs"
               >
-                Open readout
-                <ExternalLink size={13} strokeWidth={1.75} />
+                <Presentation size={13} strokeWidth={1.75} />
+                Open deck
+                <ExternalLink size={12} strokeWidth={1.75} />
               </a>
 
               <a
@@ -558,6 +675,24 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                 <FileDown size={13} strokeWidth={1.75} />
                 Save PDF
               </a>
+
+              <button
+                type="button"
+                disabled={exportingPptxToken === createdDeck.token}
+                onClick={() =>
+                  void handleExportPptx(
+                    createdDeck.token,
+                    createdDeck.hasPasscode,
+                  )
+                }
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer"
+                title="Download native PowerPoint presentation (.pptx)"
+              >
+                <Download size={13} strokeWidth={1.75} />
+                {exportingPptxToken === createdDeck.token
+                  ? "Building .pptx…"
+                  : "Download .pptx"}
+              </button>
             </div>
           </div>
         ) : null}
@@ -797,11 +932,11 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       {copiedToken === d.token ? "Copied" : "Copy"}
                     </button>
                     <a
-                      href={buyerProofReadoutUrl(d.token)}
+                      href={pitchPublicUrl(d.token)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="spark-btn-ghost !py-1 !px-2 !text-[11px]"
-                      title="Open live buyer readout"
+                      title="Open live buyer pitch deck"
                     >
                       Open ↗
                     </a>
@@ -814,6 +949,15 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     >
                       PDF
                     </a>
+                    <button
+                      type="button"
+                      disabled={exportingPptxToken === d.token}
+                      onClick={() => void handleExportPptx(d.token, d.hasPasscode)}
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] cursor-pointer"
+                      title="Download PowerPoint (.pptx)"
+                    >
+                      {exportingPptxToken === d.token ? "…" : "PPTX"}
+                    </button>
                     <button
                       type="button"
                       disabled={revokingUuid === d.uuid}

@@ -18,6 +18,51 @@ export interface PlanFormInitialValues {
   ownerId?: string | null;
 }
 
+const ISO_DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Parse `/plans?newPlan=1&planName=...&startDate=...&endDate=...&targetCount=...&retailers=...&brief=...`
+ * used by "Turn Top Stores into Next Month's Wave" CTAs to open PlanFormSheet pre-filled.
+ */
+export function parseNewPlanPrefillParams(
+  searchParams: URLSearchParams,
+): PlanFormInitialValues | null {
+  if (searchParams.get("newPlan") !== "1") return null;
+  const planName = (searchParams.get("planName") ?? "").trim();
+  const startDate = (searchParams.get("startDate") ?? "").trim();
+  const endDate = (searchParams.get("endDate") ?? "").trim();
+  const brief = (searchParams.get("brief") ?? "").trim();
+  const rawCount = Number(searchParams.get("targetCount") ?? "");
+  const retailers = (searchParams.get("retailers") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return {
+    name: planName || undefined,
+    conceptBrief: brief || undefined,
+    startDate: ISO_DATE_PARAM_RE.test(startDate) ? startDate : undefined,
+    endDate: ISO_DATE_PARAM_RE.test(endDate) ? endDate : undefined,
+    targetCount:
+      Number.isFinite(rawCount) && rawCount >= 1 ? Math.round(rawCount) : undefined,
+    focusRetailers: retailers.length > 0 ? retailers : undefined,
+    activationTypes: ["retail"],
+  };
+}
+
+export function stripNewPlanPrefillParams(
+  searchParams: URLSearchParams,
+): URLSearchParams {
+  const next = new URLSearchParams(searchParams);
+  next.delete("newPlan");
+  next.delete("planName");
+  next.delete("startDate");
+  next.delete("endDate");
+  next.delete("targetCount");
+  next.delete("retailers");
+  next.delete("brief");
+  return next;
+}
+
 export interface PlanTemplatePreset {
   key: string;
   label: string;

@@ -319,6 +319,7 @@ export function extractLatLng(
 
 const TRACKING_TAG_RE = /\[Tracking:\s*([^\]]+)\]/i;
 const TRACKING_LINE_STRIP_RE = /^\s*\[Tracking:[^\]]*\]\s*$/gim;
+const DELIVERY_PROOF_LINE_STRIP_RE = /^\s*\[DeliveryProof:[^\n]*\]\s*$/gim;
 
 export function extractTrackingNote(notes?: string | null): string | null {
   if (!notes) return null;
@@ -332,6 +333,7 @@ export function stripTrackingNote(notes?: string | null): string {
   if (!notes) return "";
   return notes
     .replace(TRACKING_LINE_STRIP_RE, "")
+    .replace(DELIVERY_PROOF_LINE_STRIP_RE, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

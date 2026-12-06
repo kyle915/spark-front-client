@@ -166,6 +166,8 @@ import {
 import { isRecapBodyTab } from "@/recap/recapDetailTabs";
 import { RecapClientSignoffMutation } from "@/api/mutations/RecapClientSignoffMutation";
 import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } from "@/api/mutations/__generated__/RecapClientSignoffMutation.graphql";
+import { ResolveRecapClientFeedbackMutation } from "@/api/mutations/ResolveRecapClientFeedbackMutation";
+import type { ResolveRecapClientFeedbackMutation as ResolveRecapClientFeedbackMutationType } from "@/api/mutations/__generated__/ResolveRecapClientFeedbackMutation.graphql";
 import PushToPlanButton from "@/field/PushToPlanButton";
 import { recapTypeForRow } from "@/lib/activationBucket";
 import { SignaturePad } from "./SignaturePad";
@@ -514,7 +516,7 @@ const RecapCustomViewInner = ({
 }) => {
   const { uuid } = useParams();
   const navigate = useNavigate();
-  const { isClient } = useSparkRole();
+  const { isAdmin, isClient } = useSparkRole();
   // Brand clients see "First L." — never an ambassador's full name.
   const baLabel = useBaLabel();
   const environment = useRelayEnvironment();
@@ -706,6 +708,10 @@ const RecapCustomViewInner = ({
     useMutation<UnarchiveCustomRecapMutationType>(UnarchiveCustomRecapMutation);
   const [commitSignoff, isSigningOff] =
     useMutation<RecapClientSignoffMutationType>(RecapClientSignoffMutation);
+  const [commitResolveFeedback, isResolvingFeedback] =
+    useMutation<ResolveRecapClientFeedbackMutationType>(
+      ResolveRecapClientFeedbackMutation,
+    );
   const [commitAddFile] = useMutation<AddCustomRecapFileMutationType>(
     AddCustomRecapFileMutation,
   );
@@ -3292,7 +3298,41 @@ const RecapCustomViewInner = ({
               existingStatus={recap.clientSignoffStatus}
               existingComment={recap.clientSignoffComment}
               existingAt={recap.clientSignoffAt}
+              resolutionNote={recap.clientSignoffResolutionNote}
+              resolvedAt={recap.clientSignoffResolvedAt}
+              resolvedBy={recap.clientSignoffResolvedBy}
               readOnly
+              canResolve={isAdmin}
+              resolving={isResolvingFeedback}
+              onResolve={(note, reopen) => {
+                commitResolveFeedback({
+                  variables: {
+                    input: {
+                      customRecapId: recap.id,
+                      resolutionNote: note,
+                      reopen: Boolean(reopen),
+                    },
+                  },
+                  onCompleted: (res) => {
+                    if (res.resolveRecapClientFeedback?.success) {
+                      showAlert(
+                        reopen
+                          ? "Client feedback reopened."
+                          : "Marked client feedback resolved.",
+                        "success",
+                      );
+                      onRefresh();
+                    } else {
+                      showAlert(
+                        res.resolveRecapClientFeedback?.message ??
+                          "Couldn't update feedback resolution.",
+                        "error",
+                      );
+                    }
+                  },
+                  onError: (err) => showAlert(err.message, "error"),
+                });
+              }}
               onSubmit={() => {}}
             />
           ) : null}
@@ -3301,6 +3341,9 @@ const RecapCustomViewInner = ({
               existingStatus={recap.clientSignoffStatus}
               existingComment={recap.clientSignoffComment}
               existingAt={recap.clientSignoffAt}
+              resolutionNote={recap.clientSignoffResolutionNote}
+              resolvedAt={recap.clientSignoffResolvedAt}
+              resolvedBy={recap.clientSignoffResolvedBy}
               busy={isSigningOff}
               approved={recap.approved}
               onApprove={() => handleApprove(false)}
@@ -3704,6 +3747,9 @@ const RecapCustomViewInner = ({
                   existingStatus={recap.clientSignoffStatus}
                   existingComment={recap.clientSignoffComment}
                   existingAt={recap.clientSignoffAt}
+                  resolutionNote={recap.clientSignoffResolutionNote}
+                  resolvedAt={recap.clientSignoffResolvedAt}
+                  resolvedBy={recap.clientSignoffResolvedBy}
                   busy={isSigningOff}
                   approved={recap.approved}
                   onApprove={() => handleApprove(false)}

@@ -63,6 +63,33 @@ import type { Chart as ChartJS } from "chart.js";
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
+import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
+import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
+
+const ReportsRebookTopStores: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+}> = ({ tenantId, startDate, endDate }) => {
+  const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
+  const storeNames = useMemo(
+    () =>
+      pickTopStoresForWave(
+        (breakdown?.byStore ?? []).map((s) => ({
+          label: s.label,
+          sampled: s.consumers,
+          kind: s.kind,
+        })),
+      ),
+    [breakdown?.byStore],
+  );
+  if (storeNames.length === 0) return null;
+  return (
+    <div className="print:hidden">
+      <RebookTopStoresBar storeNames={storeNames} noun="top stores" />
+    </div>
+  );
+};
 import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
@@ -1949,6 +1976,13 @@ export default function SparkReports() {
                     startDate={startYmd}
                     endDate={endYmd}
                     metric={chartMetric}
+                  />
+                </Suspense>
+                <Suspense fallback={null}>
+                  <ReportsRebookTopStores
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
                   />
                 </Suspense>
                 <Suspense fallback={null}>

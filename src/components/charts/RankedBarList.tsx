@@ -54,6 +54,8 @@ export interface RankedBarListProps {
   ariaLabel?: string;
   onRowSelect?: (row: RankedBarListInputRow, index: number) => void;
   formatValue?: (n: number) => string;
+  /** Optional inline trailing action rendered beside each row (e.g. Build Buyer Pack). */
+  renderRowAction?: (row: RankedBarListInputRow, index: number) => React.ReactNode;
 }
 
 /**
@@ -68,6 +70,7 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
   ariaLabel,
   onRowSelect,
   formatValue,
+  renderRowAction,
 }) => {
   const items = computeRankedBarItems(rows, {
     total,
@@ -177,10 +180,12 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
         const rowStyle: React.CSSProperties = {
           background: "rgba(var(--spark-ink-rgb), 0.02)",
         };
+        const actionEl =
+          !item.quiet && renderRowAction ? renderRowAction(rows[idx], idx) : null;
 
         if (clickable && item.href) {
           return (
-            <li key={item.key}>
+            <li key={item.key} className="flex items-center gap-1.5">
               <Link
                 to={item.href}
                 onClick={(e) => {
@@ -188,40 +193,40 @@ export const RankedBarList: React.FC<RankedBarListProps> = ({
                   e.preventDefault();
                   onRowSelect(rows[idx], idx);
                 }}
-                className={`${rowClass} no-underline hover:bg-[var(--spark-surface-2)]`}
+                className={`${rowClass} flex-1 min-w-0 no-underline hover:bg-[var(--spark-surface-2)]`}
                 style={rowStyle}
                 title={item.label}
               >
                 {content}
               </Link>
+              {actionEl ? <div className="shrink-0">{actionEl}</div> : null}
             </li>
           );
         }
 
         if (clickable && onRowSelect) {
           return (
-            <li key={item.key}>
+            <li key={item.key} className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => onRowSelect(rows[idx], idx)}
-                className={`${rowClass} border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]`}
+                className={`${rowClass} flex-1 min-w-0 border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]`}
                 style={rowStyle}
                 title={item.label}
               >
                 {content}
               </button>
+              {actionEl ? <div className="shrink-0">{actionEl}</div> : null}
             </li>
           );
         }
 
         return (
-          <li
-            key={item.key}
-            className={rowClass}
-            style={rowStyle}
-            title={item.label}
-          >
-            {content}
+          <li key={item.key} className="flex items-center gap-1.5">
+            <div className={`${rowClass} flex-1 min-w-0`} style={rowStyle} title={item.label}>
+              {content}
+            </div>
+            {actionEl ? <div className="shrink-0">{actionEl}</div> : null}
           </li>
         );
       })}

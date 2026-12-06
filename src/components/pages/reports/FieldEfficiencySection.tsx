@@ -3,6 +3,12 @@ import { graphql } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { ArrowDown, ArrowUp, ArrowUpDown, Palette } from "lucide-react";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
+import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
+import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
 import type { FieldEfficiencySectionQuery as QueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import {
   cleanRates,
@@ -102,6 +108,9 @@ export const EfficiencyTable: React.FC<{
   cleanStoreLabels?: boolean;
   initialSort?: EfficiencySortState | null;
   initialShowRateColors?: boolean;
+  tenantId?: string;
+  startDate?: string;
+  endDate?: string;
 }> = ({
   title,
   first,
@@ -110,6 +119,9 @@ export const EfficiencyTable: React.FC<{
   cleanStoreLabels = false,
   initialSort = null,
   initialShowRateColors = true,
+  tenantId,
+  startDate,
+  endDate,
 }) => {
   const [sort, setSort] = useState<EfficiencySortState | null>(initialSort);
   const [showRateColors, setShowRateColors] = useState(initialShowRateColors);
@@ -295,20 +307,40 @@ export const EfficiencyTable: React.FC<{
                     title={displayLabel}
                   >
                     {cleanStoreLabels ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          useStoreSheetStore.getState().openStoreSheet({
-                            storeName: displayLabel,
-                            fallbackTitle: displayLabel,
-                          })
-                        }
-                        className="text-left font-medium underline decoration-[var(--spark-border)] hover:decoration-[var(--spark-text)] underline-offset-2 truncate block max-w-full transition bg-transparent border-0 p-0 cursor-pointer"
-                        style={{ color: "var(--spark-text)" }}
-                        title={`Open store profile for ${displayLabel}`}
-                      >
-                        {displayLabel}
-                      </button>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            useStoreSheetStore.getState().openStoreSheet({
+                              storeName: displayLabel,
+                              fallbackTitle: displayLabel,
+                            })
+                          }
+                          className="text-left font-medium underline decoration-[var(--spark-border)] hover:decoration-[var(--spark-text)] underline-offset-2 truncate min-w-0 flex-1 transition bg-transparent border-0 p-0 cursor-pointer"
+                          style={{ color: "var(--spark-text)" }}
+                          title={`Open store profile for ${displayLabel}`}
+                        >
+                          {displayLabel}
+                        </button>
+                        {extractRetailerBannerName(displayLabel) ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              useBuyerPackStore.getState().openBuyerPack({
+                                retailer: extractRetailerBannerName(displayLabel),
+                                tenantId: tenantId ?? null,
+                                startDate,
+                                endDate,
+                                autoGenerate: true,
+                              })
+                            }
+                            className="spark-btn-ghost !py-0.5 !px-2 !text-[11px] whitespace-nowrap shrink-0 cursor-pointer"
+                            title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(displayLabel)}`}
+                          >
+                            Build Buyer Pack
+                          </button>
+                        ) : null}
+                      </div>
                     ) : (
                       <span className="truncate block">{displayLabel}</span>
                     )}
@@ -488,13 +520,32 @@ const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> =
         </div>
       ) : null}
       {stores.length > 0 ? (
-        <div className={weekdays.length > 0 || dayparts.length > 0 ? "mt-4" : undefined}>
+        <div
+          className={
+            weekdays.length > 0 || dayparts.length > 0
+              ? "mt-4 space-y-3"
+              : "space-y-3"
+          }
+        >
           <EfficiencyTable
             title="Top stores by units sold"
             first="Store"
             rows={stores}
             showSold
             cleanStoreLabels
+            tenantId={props.tenantId}
+            startDate={props.startDate}
+            endDate={props.endDate}
+          />
+          <RebookTopStoresBar
+            storeNames={pickTopStoresForWave(
+              stores.map((s) => ({
+                label: formatStoreEfficiencyLabel(s.label) || s.label,
+                sold: s.sold,
+                unitsPerHour: s.unitsPerHour,
+              })),
+            )}
+            noun="top-converting stores"
           />
         </div>
       ) : null}

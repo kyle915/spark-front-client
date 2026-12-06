@@ -13,6 +13,10 @@ import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import AskAboutChart from "@/components/explain/AskAboutChart";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
 import { useConsumerBreakdown, type ConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 import { ConsumersPerEventQuery } from "@/api/queries/ConsumersPerEventQuery";
 import type { ConsumersPerEventQuery as ConsumersPerEventQueryType } from "@api/queries/__generated__/ConsumersPerEventQuery.graphql";
@@ -712,6 +716,7 @@ const RankedSplitChart: React.FC<{
   showFoldedTailNote?: boolean;
   hrefByLabel?: Record<string, string>;
   onBarSelect?: (bar: RankedSplit["bars"][number]) => void;
+  renderBarAction?: (bar: RankedSplit["bars"][number]) => React.ReactNode;
 }> = ({
   title,
   measure,
@@ -723,6 +728,7 @@ const RankedSplitChart: React.FC<{
   showFoldedTailNote = true,
   hrefByLabel,
   onBarSelect,
+  renderBarAction,
 }) => {
   const { bars, aside } = split;
   const [displayMode, setDisplayMode] = useState<RankedDisplayMode>("absolute");
@@ -789,6 +795,15 @@ const RankedSplitChart: React.FC<{
               ? (_row, idx) => {
                   const hit = bars[idx];
                   if (hit && !hit.context) onBarSelect(hit);
+                }
+              : undefined
+          }
+          renderRowAction={
+            renderBarAction
+              ? (_row, idx) => {
+                  const hit = bars[idx];
+                  if (!hit || hit.context) return null;
+                  return renderBarAction(hit);
                 }
               : undefined
           }
@@ -925,6 +940,29 @@ const StoreInner: React.FC<Window> = ({
             storeName: bar.label,
             fallbackTitle: bar.label,
           });
+        }}
+        renderBarAction={(bar) => {
+          if (bar.venue || bar.context) return null;
+          const banner = extractRetailerBannerName(bar.label);
+          if (!banner) return null;
+          return (
+            <button
+              type="button"
+              onClick={() =>
+                useBuyerPackStore.getState().openBuyerPack({
+                  retailer: banner,
+                  tenantId,
+                  startDate,
+                  endDate,
+                  autoGenerate: true,
+                })
+              }
+              className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+              title={`Build a 1-click Buyer Pitch Pack for ${banner}`}
+            >
+              Build Buyer Pack
+            </button>
+          );
         }}
       />
       {liftedUnlinked > 0 ? (

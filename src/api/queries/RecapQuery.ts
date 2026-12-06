@@ -48,6 +48,9 @@ export const RecapQuery = graphql`
       clientSignoffStatus
       clientSignoffComment
       clientSignoffAt
+      clientSignoffResolutionNote
+      clientSignoffResolvedAt
+      clientSignoffResolvedBy
       totalEngagements
       productsSold
       recapType

@@ -154,6 +154,9 @@ export const GetCustomRecapQuery = graphql`
       clientSignoffStatus
       clientSignoffComment
       clientSignoffAt
+      clientSignoffResolutionNote
+      clientSignoffResolvedAt
+      clientSignoffResolvedBy
       usedCorpoCard
       # Linked-event location, walked server-side from the recap's event
       # (and its request/retailer/location/state). The recap's own

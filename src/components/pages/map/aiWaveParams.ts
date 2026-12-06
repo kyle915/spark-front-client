@@ -64,17 +64,33 @@ export function parseAiWaveParams(searchParams: URLSearchParams): AiWavePrefill 
   return prefill;
 }
 
+function normalizeWaveStoreName(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function matchWaveTargetStores(
   prefill: AiWavePrefill,
   stores: ReadonlyArray<WaveTargetStore>,
 ): WaveTargetStore[] {
   const byKey = new Map<string, WaveTargetStore>();
   const byName = new Map<string, WaveTargetStore>();
+  const byNorm = new Map<string, WaveTargetStore>();
+  const indexed: Array<{ norm: string; store: WaveTargetStore }> = [];
+
   for (const s of stores) {
     byKey.set(s.key, s);
-    const norm = s.name.trim().toLowerCase();
-    if (norm && !byName.has(norm)) {
-      byName.set(norm, s);
+    const low = s.name.trim().toLowerCase();
+    if (low && !byName.has(low)) {
+      byName.set(low, s);
+    }
+    const norm = normalizeWaveStoreName(s.name);
+    if (norm) {
+      if (!byNorm.has(norm)) byNorm.set(norm, s);
+      indexed.push({ norm, store: s });
     }
   }
 
@@ -84,7 +100,20 @@ export function matchWaveTargetStores(
     if (hit) picked.set(hit.key, hit);
   }
   for (const name of prefill.storeNames) {
-    const hit = byName.get(name.trim().toLowerCase());
+    const low = name.trim().toLowerCase();
+    let hit = byName.get(low);
+    if (!hit) {
+      const norm = normalizeWaveStoreName(name);
+      if (norm) {
+        hit =
+          byNorm.get(norm) ??
+          indexed.find(
+            (entry) =>
+              entry.norm.includes(norm) ||
+              (entry.norm.length >= 6 && norm.includes(entry.norm)),
+          )?.store;
+      }
+    }
     if (hit && !picked.has(hit.key)) {
       picked.set(hit.key, hit);
     }

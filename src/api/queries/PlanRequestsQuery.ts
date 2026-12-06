@@ -24,6 +24,14 @@ export const PlanRequestsQuery = graphql`
           onsitePoc
           baCount
           notes
+          caseDropProofToken
+          carrierTrackingUrl
+          caseDropDeliveryProof {
+            confirmedAt
+            recipientName
+            note
+            photoUrl
+          }
           retailerName
           productNames
           schedulingStatus
