@@ -3,11 +3,13 @@ import React, {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useTransition,
 } from "react";
+import { createPortal } from "react-dom";
 import DuplicateEventsButton from "./DuplicateEventsButton";
 import TrackerSavedViews, {
   type TrackerViewSnapshot,
@@ -51,11 +53,13 @@ import {
   ChevronDown,
   Copy,
   FileText,
+  MapPin,
   Megaphone,
   MessageSquare,
   MoreHorizontal,
   PanelRightOpen,
   Pencil,
+  Store,
   Trash2,
   UserPlus,
   X,
@@ -586,8 +590,9 @@ const rmmGroupKey = (r: Row): string => r.rmmId ?? "";
 const rmmGroupHeading = (r: Row): string =>
   r.rmmLabel.trim() || UNASSIGNED_RMM_LABEL;
 
-const TrackerRowOverflowMenu: React.FC<{
-  row: Row;
+export interface TrackerRowOverflowMenuProps {
+  row: Pick<Row, "uuid" | "id" | "venue" | "address" | "eventId" | "statusSlug">;
+  reqCode?: string;
   anchorRect: AnchorRectLike;
   anchorEl: HTMLElement | null;
   isClient: boolean;
@@ -596,14 +601,21 @@ const TrackerRowOverflowMenu: React.FC<{
   onQuickEdit: () => void;
   onPeek: () => void;
   onOpen: () => void;
+  onOpenStore?: () => void;
+  onApprove?: () => void;
+  onCopyCode?: () => void;
+  onCopyAddress?: () => void;
   onToggleNotes: () => void;
   onReport: () => void;
   onClone?: () => void;
   onAssignBa?: () => void;
   onPostBoard?: () => void;
   onDelete?: () => void;
-}> = ({
+}
+
+export const TrackerRowOverflowMenu: React.FC<TrackerRowOverflowMenuProps> = ({
   row,
+  reqCode,
   anchorRect,
   anchorEl,
   isClient,
@@ -612,6 +624,10 @@ const TrackerRowOverflowMenu: React.FC<{
   onQuickEdit,
   onPeek,
   onOpen,
+  onOpenStore,
+  onApprove,
+  onCopyCode,
+  onCopyAddress,
   onToggleNotes,
   onReport,
   onClone,
@@ -620,39 +636,75 @@ const TrackerRowOverflowMenu: React.FC<{
   onDelete,
 }) => {
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [liveRect, setLiveRect] = useState<AnchorRectLike>(anchorRect);
+  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    setLiveRect(anchorRect);
+  }, [anchorRect]);
+
+  useLayoutEffect(() => {
+    const h = menuRef.current?.offsetHeight;
+    if (h && h > 0) setMeasuredHeight(h);
+  }, [isClient, row.uuid, onApprove, onOpenStore, onCopyAddress]);
+
   useDismissableLayer(true, onClose, menuRef, {
     priority: LAYER_PRIORITY.MENU,
     ignoreElements: anchorEl ? [anchorEl] : undefined,
   });
 
   useEffect(() => {
-    const closeOnScroll = () => onClose();
-    window.addEventListener("scroll", closeOnScroll, true);
-    window.addEventListener("resize", closeOnScroll);
-    return () => {
-      window.removeEventListener("scroll", closeOnScroll, true);
-      window.removeEventListener("resize", closeOnScroll);
+    if (typeof window === "undefined") return;
+    const syncPositionOrClose = () => {
+      if (!anchorEl || !anchorEl.isConnected) {
+        onClose();
+        return;
+      }
+      const next = anchorEl.getBoundingClientRect();
+      if (
+        next.bottom < 48 ||
+        next.top > window.innerHeight - 16 ||
+        next.right < 16 ||
+        next.left > window.innerWidth - 16
+      ) {
+        onClose();
+        return;
+      }
+      setLiveRect(next);
     };
-  }, [onClose]);
+    window.addEventListener("scroll", syncPositionOrClose, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener("resize", syncPositionOrClose);
+    return () => {
+      window.removeEventListener("scroll", syncPositionOrClose, true);
+      window.removeEventListener("resize", syncPositionOrClose);
+    };
+  }, [anchorEl, onClose]);
 
-  const menuWidth = 200;
-  const approxHeight = isClient ? 88 : 340;
+  const menuWidth = 216;
+  const fallbackHeight = isClient ? 220 : 380;
+  const menuHeight = measuredHeight ?? fallbackHeight;
   const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-  const left = Math.max(12, Math.min(anchorRect.right - menuWidth, vw - menuWidth - 12));
-  const openUpward = anchorRect.bottom + approxHeight + 12 > vh && anchorRect.top > approxHeight;
+  const left = Math.max(12, Math.min(liveRect.right - menuWidth, vw - menuWidth - 12));
+  const openUpward =
+    liveRect.bottom + menuHeight + 12 > vh && liveRect.top > menuHeight + 12;
   const top = openUpward
-    ? Math.max(12, anchorRect.top - approxHeight - 6)
-    : Math.min(vh - approxHeight - 12, anchorRect.bottom + 6);
+    ? Math.max(12, liveRect.top - menuHeight - 6)
+    : Math.max(12, Math.min(vh - menuHeight - 12, liveRect.bottom + 6));
 
-  return (
+  const menuNode = (
     <div
       ref={menuRef}
       role="menu"
       aria-label={`Actions for ${row.venue}`}
-      className="spark-row-overflow-menu fixed z-[70]"
+      className="spark-row-overflow-menu fixed z-[90]"
       style={{ top, left, width: menuWidth }}
       onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       {!isClient ? (
         <button
@@ -693,8 +745,70 @@ const TrackerRowOverflowMenu: React.FC<{
         <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
         <span>Open</span>
       </button>
+      {onOpenStore ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="spark-row-overflow-item"
+          onClick={() => {
+            onClose();
+            onOpenStore();
+          }}
+        >
+          <Store size={13} strokeWidth={1.75} aria-hidden="true" />
+          <span>Store profile</span>
+        </button>
+      ) : null}
+      {onApprove ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="spark-row-overflow-item"
+          onClick={() => {
+            onClose();
+            onApprove();
+          }}
+        >
+          <Check size={13} strokeWidth={2} aria-hidden="true" />
+          <span>Approve request</span>
+        </button>
+      ) : null}
+      {onCopyCode || onCopyAddress ? (
+        <>
+          <div className="spark-row-overflow-divider" role="separator" />
+          {onCopyCode ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="spark-row-overflow-item"
+              onClick={() => {
+                onClose();
+                onCopyCode();
+              }}
+            >
+              <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>{reqCode ? `Copy ${reqCode}` : "Copy request code"}</span>
+            </button>
+          ) : null}
+          {onCopyAddress ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="spark-row-overflow-item"
+              onClick={() => {
+                onClose();
+                onCopyAddress();
+              }}
+            >
+              <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>Copy address</span>
+            </button>
+          ) : null}
+        </>
+      ) : null}
       {!isClient ? (
         <>
+          <div className="spark-row-overflow-divider" role="separator" />
           <button
             type="button"
             role="menuitem"
@@ -782,6 +896,11 @@ const TrackerRowOverflowMenu: React.FC<{
       ) : null}
     </div>
   );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(menuNode, document.body);
+  }
+  return menuNode;
 };
 
 const TrackerTable: React.FC<{
@@ -835,7 +954,9 @@ const TrackerTable: React.FC<{
     anchorEl: HTMLElement | null;
   } | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
+  const scrollFocusIntoViewRef = useRef(false);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
   const colCount = selectionEnabled ? 6 : 5;
   const allVisibleSelected =
     rows.length > 0 && rows.every((r) => Boolean(selectedIds?.has(r.id)));
@@ -934,12 +1055,13 @@ const TrackerTable: React.FC<{
   }, [focusedUuid, rows]);
 
   useEffect(() => {
-    if (!focusedUuid) return;
+    if (!focusedUuid || !scrollFocusIntoViewRef.current) return;
+    scrollFocusIntoViewRef.current = false;
     const rowEl = rowRefs.current.get(focusedUuid);
     if (rowEl && typeof rowEl.scrollIntoView === "function") {
       rowEl.scrollIntoView({ block: "nearest" });
     }
-  }, [focusedUuid, visibleCount]);
+  }, [focusedUuid]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -966,6 +1088,7 @@ const TrackerTable: React.FC<{
         if (nextIdx >= visibleCount) {
           setVisibleCount((c) => Math.max(c, nextIdx + 24));
         }
+        scrollFocusIntoViewRef.current = true;
         setFocusedUuid(rows[nextIdx].uuid);
         return;
       }
@@ -1617,6 +1740,8 @@ const TrackerTable: React.FC<{
                   <td
                     className="align-top whitespace-nowrap spark-table-sticky-actions"
                     onClick={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
                   >
                     <button
                       type="button"
@@ -1731,11 +1856,12 @@ const TrackerTable: React.FC<{
       {rowMenu ? (
         <TrackerRowOverflowMenu
           row={rowMenu.row}
+          reqCode={`REQ-${reqCodeOf(rowMenu.row.id)}`}
           anchorRect={rowMenu.anchorRect}
           anchorEl={rowMenu.anchorEl}
           isClient={isClient}
           isExpanded={expanded.has(rowMenu.row.uuid)}
-          onClose={() => setRowMenu(null)}
+          onClose={closeRowMenu}
           onQuickEdit={() => {
             setQuickEdit({
               row: rowMenu.row,
@@ -1749,6 +1875,48 @@ const TrackerTable: React.FC<{
             setPeekUuid(rowMenu.row.uuid);
           }}
           onOpen={() => openRow(rowMenu.row)}
+          onOpenStore={
+            rowMenu.row.venue && rowMenu.row.venue !== "—"
+              ? () =>
+                  openStoreSheet({
+                    requestId: rowMenu.row.id,
+                    storeName: rowMenu.row.venue,
+                    address: rowMenu.row.address,
+                    fallbackTitle: rowMenu.row.venue,
+                  })
+              : undefined
+          }
+          onApprove={
+            (rowMenu.row.statusSlug === "pending" ||
+              rowMenu.row.statusSlug === "queue") &&
+            !approvedIds.has(rowMenu.row.uuid)
+              ? () => {
+                  void approveRow(rowMenu.row);
+                }
+              : undefined
+          }
+          onCopyCode={() => {
+            const code = `REQ-${reqCodeOf(rowMenu.row.id)}`;
+            if (typeof navigator !== "undefined" && navigator.clipboard) {
+              void navigator.clipboard.writeText(code).then(
+                () => useAlertStore.getState().showAlert(`Copied ${code}`, "success"),
+                () => useAlertStore.getState().showAlert("Couldn't copy code", "error"),
+              );
+            }
+          }}
+          onCopyAddress={
+            rowMenu.row.address
+              ? () => {
+                  const addr = rowMenu.row.address;
+                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                    void navigator.clipboard.writeText(addr).then(
+                      () => useAlertStore.getState().showAlert("Copied venue address", "success"),
+                      () => useAlertStore.getState().showAlert("Couldn't copy address", "error"),
+                    );
+                  }
+                }
+              : undefined
+          }
           onToggleNotes={() => {
             const targetUuid = rowMenu.row.uuid;
             setExpanded((prev) => {

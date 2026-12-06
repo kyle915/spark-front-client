@@ -34,6 +34,7 @@ vi.mock("@/shared/map/SparkMapProvider", () => ({
 }));
 
 import TrackerBulkBar from "./TrackerBulkBar";
+import { TrackerRowOverflowMenu } from "./MasterTracker";
 import LiveShiftMapPanel from "@/components/pages/staffing/LiveShiftMapPanel";
 
 const ROOT = resolve(__dirname, "../..");
@@ -228,5 +229,110 @@ describe("Admin Operations Queues & Live Dispatch Mobbin Upgrade", () => {
     expect(approvals).not.toContain("EXTERNAL · NEEDS CLIENT APPROVAL");
     expect(approvals).not.toContain("mt-3 pl-7 space-y-1.5");
     expect(approvals).toContain("<RequestQuickPeekSheet");
+  });
+
+  it("portals TrackerRowOverflowMenu to document.body, avoids the scrollIntoView close race, and renders rich client vs admin actions", () => {
+    const tracker = read("src/requests/MasterTracker.tsx");
+
+    // Portaled to document.body so parent overflow/view-transition stacking cannot clip fixed menu
+    expect(tracker).toContain('import { createPortal } from "react-dom";');
+    expect(tracker).toContain("createPortal(menuNode, document.body)");
+
+    // Scroll listener repositions liveRect instead of closing on any 1px table scroll
+    expect(tracker).not.toContain("const closeOnScroll = () => onClose();");
+    expect(tracker).toContain("const syncPositionOrClose = () => {");
+    expect(tracker).toContain("anchorEl.getBoundingClientRect()");
+
+    // scrollIntoView only fires on keyboard j/k focus steps, not on clicking the [...] trigger or chunk loads
+    expect(tracker).toContain("scrollFocusIntoViewRef = useRef(false)");
+    expect(tracker).toContain("if (!focusedUuid || !scrollFocusIntoViewRef.current) return;");
+    expect(tracker).not.toContain("}, [focusedUuid, visibleCount]);");
+
+    const sampleRow = {
+      uuid: "req-uuid-1",
+      id: "UmVxdWVzdDoxMjM=",
+      venue: "Tom Thumb 1780",
+      address: "1000 Keller Pkwy, Keller, TX 76248, USA",
+      eventId: "RXZlbnQ6NDU2",
+      statusSlug: "pending",
+    };
+    const anchorRect = { top: 240, bottom: 268, left: 1180, right: 1208, width: 28, height: 28 };
+
+    const clientHtml = renderToStaticMarkup(
+      <TrackerRowOverflowMenu
+        row={sampleRow}
+        reqCode="REQ-NJA0"
+        anchorRect={anchorRect}
+        anchorEl={null}
+        isClient={true}
+        isExpanded={false}
+        onClose={vi.fn()}
+        onQuickEdit={vi.fn()}
+        onPeek={vi.fn()}
+        onOpen={vi.fn()}
+        onOpenStore={vi.fn()}
+        onApprove={vi.fn()}
+        onCopyCode={vi.fn()}
+        onCopyAddress={vi.fn()}
+        onToggleNotes={vi.fn()}
+        onReport={vi.fn()}
+        onClone={vi.fn()}
+        onAssignBa={vi.fn()}
+        onPostBoard={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(clientHtml).toContain('role="menu"');
+    expect(clientHtml).toContain('aria-label="Actions for Tom Thumb 1780"');
+    expect(clientHtml).toContain("<span>Peek</span>");
+    expect(clientHtml).toContain("<span>Open</span>");
+    expect(clientHtml).toContain("<span>Store profile</span>");
+    expect(clientHtml).toContain("<span>Approve request</span>");
+    expect(clientHtml).toContain("<span>Copy REQ-NJA0</span>");
+    expect(clientHtml).toContain("<span>Copy address</span>");
+    expect(clientHtml).not.toContain("<span>Quick edit</span>");
+    expect(clientHtml).not.toContain("<span>Assign BA</span>");
+    expect(clientHtml).not.toContain("<span>Post to board</span>");
+    expect(clientHtml).not.toContain("<span>Delete</span>");
+
+    const adminHtml = renderToStaticMarkup(
+      <TrackerRowOverflowMenu
+        row={sampleRow}
+        reqCode="REQ-NJA0"
+        anchorRect={anchorRect}
+        anchorEl={null}
+        isClient={false}
+        isExpanded={false}
+        onClose={vi.fn()}
+        onQuickEdit={vi.fn()}
+        onPeek={vi.fn()}
+        onOpen={vi.fn()}
+        onOpenStore={vi.fn()}
+        onApprove={vi.fn()}
+        onCopyCode={vi.fn()}
+        onCopyAddress={vi.fn()}
+        onToggleNotes={vi.fn()}
+        onReport={vi.fn()}
+        onClone={vi.fn()}
+        onAssignBa={vi.fn()}
+        onPostBoard={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(adminHtml).toContain("<span>Quick edit</span>");
+    expect(adminHtml).toContain("<span>Peek</span>");
+    expect(adminHtml).toContain("<span>Open</span>");
+    expect(adminHtml).toContain("<span>Store profile</span>");
+    expect(adminHtml).toContain("<span>Approve request</span>");
+    expect(adminHtml).toContain("<span>Copy REQ-NJA0</span>");
+    expect(adminHtml).toContain("<span>Copy address</span>");
+    expect(adminHtml).toContain("<span>Notes</span>");
+    expect(adminHtml).toContain("<span>Report</span>");
+    expect(adminHtml).toContain("<span>Clone</span>");
+    expect(adminHtml).toContain("<span>Assign BA</span>");
+    expect(adminHtml).toContain("<span>Post to board</span>");
+    expect(adminHtml).toContain("<span>Delete</span>");
   });
 });
