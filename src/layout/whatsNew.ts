@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06ba",
+    date: "December 6, 2026",
+    title: "Brand Ambassador Staffing & Field Logistics Fields in Campaign Plans",
+    items: [
+      "Campaign Plans now include a dedicated Brand Ambassador (BA) & Field Staffing section when creating or editing a plan — toggle whether Ignite Brand Ambassadors are needed, set default BAs per stop, typical shift hours, load-in time, dress code and requirements, gear and event assets, and on-site role scope.",
+      "Plan-level BA defaults automatically pre-fill every new Retail, Event Activation, Field Sampling, or staffed Case Drop stop (single stop, bulk store picker, or spreadsheet paste), and you can switch individual field or event stops between Ignite BAs required and client-run (0 BAs) anytime.",
+      "Plan detail schedules now display BA headcount, staffing progress, load-in time, and gear right in the roster, with an inline BA details editor to update any stop's staffing, shift window, assets, or team brief in one step.",
+    ],
+  },
+  {
     id: "2026-12-06op",
     date: "December 6, 2026",
     title: "Auto-Surfaced Store Playbook on BA Check-In, Ops Feedback Resolution & Auto-OCR Receipt Triage",

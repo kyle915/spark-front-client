@@ -7,7 +7,14 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
-import { ChevronDown, LayoutGrid, List, Plus, Sparkles } from "lucide-react";
+import {
+  ChevronDown,
+  LayoutGrid,
+  List,
+  Plus,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAuthStore } from "@/store/authStore";
@@ -20,6 +27,7 @@ import PlanFormSheet from "@/plans/PlanFormSheet";
 import {
   PLAN_TEMPLATE_PRESETS,
   parseNewPlanPrefillParams,
+  parsePlanStaffingBrief,
   stripNewPlanPrefillParams,
   type PlanFormInitialValues,
 } from "@/plans/planFormTypes";
@@ -95,6 +103,8 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
   const unitLabel = targetUnitLabelForChannels(channels);
   const outcomes = plan.outcomes;
   const pendingCount = outcomes?.pendingApprovalCount ?? 0;
+  const parsedBrief = parsePlanStaffingBrief(plan.conceptBrief);
+  const staffing = parsedBrief.staffing;
   const hasOutcomes =
     (outcomes?.consumersSampled ?? 0) > 0 ||
     (outcomes?.unitsSold ?? 0) > 0 ||
@@ -141,6 +151,31 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
                   {pendingCount} awaiting approval
                 </span>
               ) : null}
+              {staffing?.needsBas && staffing.basPerActivation ? (
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                  style={{
+                    background: "rgba(0, 121, 92, 0.1)",
+                    color: "var(--spark-ok-ink, #00795c)",
+                  }}
+                >
+                  <Users size={10} strokeWidth={2.2} aria-hidden="true" />
+                  {staffing.basPerActivation} BA
+                  {staffing.basPerActivation === 1 ? "" : "s"} / stop
+                </span>
+              ) : staffing &&
+                !staffing.needsBas &&
+                channels.some((c) => c !== "product_seeding") ? (
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                  style={{
+                    background: "rgba(var(--spark-ink-rgb), 0.06)",
+                    color: "var(--plan-muted)",
+                  }}
+                >
+                  No Ignite BAs
+                </span>
+              ) : null}
             </div>
             <h2 className="spark-title text-lg font-semibold leading-snug line-clamp-2">
               {plan.name}
@@ -161,12 +196,12 @@ const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
           </span>
         </div>
 
-        {plan.conceptBrief ? (
+        {parsedBrief.brief ? (
           <p
             className="text-sm mb-3.5 line-clamp-2 leading-relaxed"
             style={{ color: "var(--plan-muted)" }}
           >
-            {plan.conceptBrief}
+            {parsedBrief.brief}
           </p>
         ) : null}
 

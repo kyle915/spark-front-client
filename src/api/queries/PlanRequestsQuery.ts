@@ -23,6 +23,9 @@ export const PlanRequestsQuery = graphql`
           casesToBeShipped
           onsitePoc
           baCount
+          loadInTime
+          eventAssetsNeeded
+          additionalTeamDetails
           notes
           caseDropProofToken
           carrierTrackingUrl

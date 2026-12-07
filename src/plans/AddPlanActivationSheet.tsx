@@ -49,6 +49,10 @@ import {
   type PlanChannelKey,
 } from "./planChannels";
 import {
+  buildAdditionalTeamDetailsFromStaffing,
+  type PlanStaffingSpec,
+} from "./planFormTypes";
+import {
   usePlanAccountStores,
   type PlanAccountStore,
 } from "./usePlanAccountStores";
@@ -65,6 +69,7 @@ export interface AddPlanActivationSheetProps {
   planEndDate?: string | null;
   defaultDate?: string | null;
   defaultStateCode?: string | null;
+  defaultStaffing?: PlanStaffingSpec | null;
   focusSkus?: readonly string[];
   onAdded: () => void;
 }
@@ -168,6 +173,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
   planEndDate,
   defaultDate,
   defaultStateCode,
+  defaultStaffing = null,
   focusSkus = [],
   onAdded,
 }) => {
@@ -194,8 +200,8 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
 
   const [mode, setMode] = useState<AddMode>("single");
   const [channel, setChannel] = useState<PlanChannelKey>(preferredChannel);
-  const [dropOnly, setDropOnly] = useState(
-    preferredChannel === "product_seeding",
+  const [needsBas, setNeedsBas] = useState(
+    preferredChannel !== "product_seeding",
   );
 
   // Single-stop fields
@@ -214,6 +220,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
   const [endTime, setEndTime] = useState("16:00");
   const [casesToDrop, setCasesToDrop] = useState("2");
   const [baCount, setBaCount] = useState("1");
+  const [loadInTime, setLoadInTime] = useState("");
+  const [eventAssetsNeeded, setEventAssetsNeeded] = useState("");
+  const [additionalTeamDetails, setAdditionalTeamDetails] = useState("");
   const [onsitePoc, setOnsitePoc] = useState("");
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(
     () => new Set(),
@@ -237,6 +246,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
   const [pasteText, setPasteText] = useState("");
 
   const wasOpenRef = useRef(false);
+  const staffingTouchedRef = useRef(false);
   const seededFocusSkusRef = useRef(false);
   const focusSkusRef = useRef(focusSkus);
   focusSkusRef.current = focusSkus;
@@ -246,17 +256,41 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
   useEffect(() => {
     if (!open) {
       wasOpenRef.current = false;
+      staffingTouchedRef.current = false;
       seededFocusSkusRef.current = false;
       setSelectedProductIds(new Set());
       return;
     }
     if (wasOpenRef.current) return;
     wasOpenRef.current = true;
+    staffingTouchedRef.current = false;
 
     const baseDate =
       defaultDate || planStartDate?.slice(0, 10) || todayIso();
+    const isFieldOrEvent =
+      preferredChannel === "field_sampling" ||
+      preferredChannel === "event_activation";
+    const initialNeedsBas =
+      defaultStaffing != null
+        ? defaultStaffing.needsBas
+        : preferredChannel !== "product_seeding";
+    const initialBaNum =
+      defaultStaffing?.basPerActivation ?? (isFieldOrEvent ? 2 : 1);
+
     setChannel(preferredChannel);
-    setDropOnly(preferredChannel === "product_seeding");
+    setNeedsBas(initialNeedsBas);
+    setBaCount(initialNeedsBas ? String(Math.max(1, initialBaNum)) : "0");
+    setStartTime(
+      defaultStaffing?.defaultStartTime || (isFieldOrEvent ? "11:00" : "12:00"),
+    );
+    setEndTime(
+      defaultStaffing?.defaultEndTime || (isFieldOrEvent ? "15:00" : "16:00"),
+    );
+    setLoadInTime(defaultStaffing?.loadInTime || "");
+    setEventAssetsNeeded(defaultStaffing?.assetsAndGear || "");
+    setAdditionalTeamDetails(
+      buildAdditionalTeamDetailsFromStaffing(defaultStaffing),
+    );
     setDate(baseDate);
     setBulkDate(baseDate);
     setStateCode(defaultStateCode ?? "");
@@ -270,7 +304,14 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
       setCasesToDrop("2");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, preferredChannel, defaultDate, defaultStateCode, planStartDate]);
+  }, [
+    open,
+    preferredChannel,
+    defaultDate,
+    defaultStateCode,
+    defaultStaffing,
+    planStartDate,
+  ]);
 
   const handleCatalogProductsLoaded = useCallback(
     (loaded: readonly TenantProduct[]) => {
@@ -300,7 +341,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
 
   const meta = PLAN_CHANNELS[channel];
   const isSeeding = channel === "product_seeding";
-  const isDropOnlyEffective = isSeeding && dropOnly;
+  const isDropOnlyEffective = isSeeding && !needsBas;
 
   const modeOptions = useMemo<LeafTabOption<AddMode>[]>(
     () => [
@@ -386,9 +427,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
         : isSeeding
           ? 2
           : null;
-    const defaultBa = isDropOnlyEffective
+    const defaultBa = !needsBas
       ? 0
-      : Math.max(0, Math.round(Number(baCount.trim()) || 1));
+      : Math.max(1, Math.round(Number(baCount.trim()) || 1));
     return parseBulkStopsInput(pasteText, {
       fallbackDate: bulkDate || todayIso(),
       defaultChannel: channel,
@@ -402,7 +443,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
     casesToDrop,
     baCount,
     isSeeding,
-    isDropOnlyEffective,
+    needsBas,
   ]);
 
   const toggleProduct = (id: string) => {
@@ -461,11 +502,18 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
   };
 
   const safeBatchBa = () => {
-    if (isDropOnlyEffective) return 0;
-    return baCount.trim()
-      ? Math.max(0, Math.round(Number(baCount.trim()) || 0))
-      : null;
+    if (!needsBas) return 0;
+    const n = baCount.trim() ? Math.round(Number(baCount.trim()) || 0) : 1;
+    return Math.max(1, n);
   };
+
+  const staffingPayloadFields = () => ({
+    loadInTime: needsBas ? loadInTime.trim() || null : null,
+    eventAssetsNeeded: needsBas ? eventAssetsNeeded.trim() || null : null,
+    additionalTeamDetails: needsBas
+      ? additionalTeamDetails.trim() || null
+      : null,
+  });
 
   const handleSubmitSingle = (e: React.FormEvent) => {
     e.preventDefault();
@@ -473,6 +521,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
       showAlert("Venue/recipient, address, and date are required.", "warning");
       return;
     }
+    const staffingFields = staffingPayloadFields();
     commitAdd({
       variables: {
         input: {
@@ -487,6 +536,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
           endTime: isDropOnlyEffective ? "11:00" : endTime,
           casesToDrop: safeBatchCases(),
           baCount: safeBatchBa(),
+          loadInTime: staffingFields.loadInTime,
+          eventAssetsNeeded: staffingFields.eventAssetsNeeded,
+          additionalTeamDetails: staffingFields.additionalTeamDetails,
           onsitePoc: onsitePoc.trim() || null,
           productIds: Array.from(selectedProductIds),
           notes: notes.trim() || null,
@@ -520,6 +572,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
     }
     const casesVal = safeBatchCases();
     const baVal = safeBatchBa();
+    const staffingFields = staffingPayloadFields();
     const productIds = Array.from(selectedProductIds);
 
     commitBulk({
@@ -537,6 +590,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
             endTime: isDropOnlyEffective ? "11:00" : endTime,
             casesToDrop: casesVal,
             baCount: baVal,
+            loadInTime: staffingFields.loadInTime,
+            eventAssetsNeeded: staffingFields.eventAssetsNeeded,
+            additionalTeamDetails: staffingFields.additionalTeamDetails,
             onsitePoc: onsitePoc.trim() || null,
             productIds,
             notes: notes.trim() || null,
@@ -579,6 +635,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
       return;
     }
     const productIds = Array.from(selectedProductIds);
+    const staffingFields = staffingPayloadFields();
     commitBulk({
       variables: {
         input: {
@@ -594,6 +651,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
             endTime: isDropOnlyEffective ? "11:00" : endTime,
             casesToDrop: row.casesToDrop,
             baCount: row.baCount,
+            loadInTime: staffingFields.loadInTime,
+            eventAssetsNeeded: staffingFields.eventAssetsNeeded,
+            additionalTeamDetails: staffingFields.additionalTeamDetails,
             onsitePoc: row.onsitePoc || null,
             productIds,
             notes: notes.trim() || null,
@@ -669,7 +729,9 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
           <span className="text-xs" style={META}>
             {isDropOnlyEffective
               ? "Drop-only · tracks Approved → Shipped → Delivered"
-              : `${meta.label} · creates scheduling stop`}
+              : !needsBas
+                ? `${meta.label} · client / RMM-run (no Ignite BAs)`
+                : `${meta.label} · requests ${safeBatchBa()} Ignite BA${safeBatchBa() === 1 ? "" : "s"}`}
           </span>
           <div className="flex items-center gap-2">
             <SparkGhostButton
@@ -730,10 +792,26 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                     onClick={() => {
                       setChannel(ch);
                       if (ch === "product_seeding") {
-                        setDropOnly(true);
+                        setNeedsBas(false);
                         if (!casesToDrop) setCasesToDrop("2");
-                      } else {
-                        setDropOnly(false);
+                      } else if (!staffingTouchedRef.current) {
+                        const shouldStaff =
+                          defaultStaffing != null
+                            ? defaultStaffing.needsBas
+                            : true;
+                        setNeedsBas(shouldStaff);
+                        if (
+                          shouldStaff &&
+                          (!baCount.trim() || baCount.trim() === "0")
+                        ) {
+                          const defCount =
+                            defaultStaffing?.basPerActivation ??
+                            (ch === "field_sampling" ||
+                            ch === "event_activation"
+                              ? 2
+                              : 1);
+                          setBaCount(String(defCount));
+                        }
                       }
                     }}
                     className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition cursor-pointer"
@@ -755,31 +833,88 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
             </div>
           </div>
 
-          {isSeeding ? (
-            <label
-              className="flex items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-xs cursor-pointer"
-              style={{
-                background: "rgba(200, 80, 26, 0.06)",
-                border: "1px solid rgba(200, 80, 26, 0.22)",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={dropOnly}
-                onChange={(e) => setDropOnly(e.target.checked)}
-                className="plans-roster-check mt-0.5"
-              />
-              <span>
-                <strong style={{ color: "var(--spark-text)" }}>
-                  Drop-off / shipping only (no BA shift)
-                </strong>
-                <span className="block mt-0.5" style={META}>
-                  Skips ambassador staffing — track directly as Approved →
-                  Shipped → Delivered with optional tracking numbers.
-                </span>
+          {/* Universal Brand Ambassador (BA) staffing toggle */}
+          <div
+            className="rounded-xl px-3.5 py-3 space-y-2"
+            style={{
+              background: needsBas
+                ? "rgba(0, 121, 92, 0.06)"
+                : isSeeding
+                  ? "rgba(200, 80, 26, 0.06)"
+                  : "var(--spark-surface-2)",
+              border: needsBas
+                ? "1px solid rgba(0, 121, 92, 0.22)"
+                : isSeeding
+                  ? "1px solid rgba(200, 80, 26, 0.22)"
+                  : "1px solid var(--spark-border)",
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                style={{
+                  color: needsBas
+                    ? "var(--spark-ok-ink, #00795c)"
+                    : "var(--spark-text-meta)",
+                }}
+              >
+                <Users size={12} strokeWidth={2} aria-hidden="true" />
+                Brand Ambassador (BA) staffing
               </span>
-            </label>
-          ) : null}
+              <div
+                className="inline-flex items-center gap-1.5"
+                role="radiogroup"
+                aria-label="Stop requires Ignite Brand Ambassadors"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={needsBas}
+                  onClick={() => {
+                    staffingTouchedRef.current = true;
+                    setNeedsBas(true);
+                    if (!baCount.trim() || baCount.trim() === "0") {
+                      setBaCount(
+                        String(
+                          defaultStaffing?.basPerActivation ??
+                            (channel === "field_sampling" ||
+                            channel === "event_activation"
+                              ? 2
+                              : 1),
+                        ),
+                      );
+                    }
+                  }}
+                  className={`plans-chip text-[11px] ${needsBas ? "plans-chip-on" : ""}`}
+                  style={{ padding: "0.22rem 0.65rem" }}
+                >
+                  {isSeeding ? "Staffed with Ignite BAs" : "Requires Ignite BAs"}
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!needsBas}
+                  onClick={() => {
+                    staffingTouchedRef.current = true;
+                    setNeedsBas(false);
+                  }}
+                  className={`plans-chip text-[11px] ${!needsBas ? "plans-chip-on" : ""}`}
+                  style={{ padding: "0.22rem 0.65rem" }}
+                >
+                  {isSeeding
+                    ? "Drop-off / shipping only"
+                    : "No Ignite BAs (client-run)"}
+                </button>
+              </div>
+            </div>
+            <p className="text-xs leading-snug m-0" style={META}>
+              {isDropOnlyEffective
+                ? "Skips ambassador staffing — track directly as Approved → Shipped → Delivered with optional tracking numbers."
+                : !needsBas
+                  ? "Recorded as client / RMM-run (0 Ignite BAs) — won't request ambassador shifts on the schedule."
+                  : "Creates a staffed stop with BA headcount, load-in time, event assets, and team instructions."}
+            </p>
+          </div>
         </div>
 
         {/* MODE 1: SINGLE STOP */}
@@ -993,44 +1128,104 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                   type="number"
                   min={0}
                   step={1}
-                  className="plans-input"
+                  className="plans-input tab-num"
                   placeholder={isSeeding ? "e.g. 4" : "e.g. 2"}
                   value={casesToDrop}
                   onChange={(e) => setCasesToDrop(e.target.value)}
                 />
               </label>
-              {!isDropOnlyEffective ? (
+              {needsBas ? (
+                <>
+                  <label className="block text-sm">
+                    <span className={LABEL} style={META}>
+                      Brand Ambassadors
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      step={1}
+                      className="plans-input tab-num"
+                      placeholder="1"
+                      value={baCount}
+                      onChange={(e) => {
+                        staffingTouchedRef.current = true;
+                        setBaCount(e.target.value);
+                      }}
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <span className={LABEL} style={META}>
+                      Load-in / arrival
+                    </span>
+                    <input
+                      className="plans-input"
+                      placeholder="e.g. 30 min prior or 10:30 AM"
+                      value={loadInTime}
+                      onChange={(e) => setLoadInTime(e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : null}
+            </div>
+
+            <label className="block text-sm">
+              <span className={LABEL} style={META}>
+                {isSeeding ? "Recipient / POC" : "On-site POC (opt.)"}
+              </span>
+              <input
+                className="plans-input"
+                placeholder="Name, title, or phone"
+                value={onsitePoc}
+                onChange={(e) => setOnsitePoc(e.target.value)}
+              />
+            </label>
+
+            {needsBas ? (
+              <div
+                className="rounded-xl p-3.5 space-y-3"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <span
+                  className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                  style={META}
+                >
+                  <Users size={12} strokeWidth={2} aria-hidden="true" />
+                  BA logistics, gear &amp; team details
+                </span>
                 <label className="block text-sm">
-                  <span className={LABEL} style={META}>
-                    Ambassadors
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META}
+                  >
+                    Gear &amp; event assets needed
                   </span>
                   <input
-                    type="number"
-                    min={0}
-                    step={1}
                     className="plans-input"
-                    placeholder="1"
-                    value={baCount}
-                    onChange={(e) => setBaCount(e.target.value)}
+                    placeholder="e.g. 10x10 tent, 6ft folding table, cooler + ice, cups"
+                    value={eventAssetsNeeded}
+                    onChange={(e) => setEventAssetsNeeded(e.target.value)}
                   />
                 </label>
-              ) : null}
-              <label
-                className={`block text-sm ${
-                  isDropOnlyEffective ? "sm:col-span-2" : ""
-                }`}
-              >
-                <span className={LABEL} style={META}>
-                  {isSeeding ? "Recipient / POC" : "On-site POC (opt.)"}
-                </span>
-                <input
-                  className="plans-input"
-                  placeholder="Name, title, or phone"
-                  value={onsitePoc}
-                  onChange={(e) => setOnsitePoc(e.target.value)}
-                />
-              </label>
-            </div>
+                <label className="block text-sm">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META}
+                  >
+                    BA role, dress code &amp; team details
+                  </span>
+                  <textarea
+                    className="plans-input min-h-[60px] resize-y"
+                    placeholder="Dress code, certifications (TIPS / food-handler), talking points, check-in protocol…"
+                    value={additionalTeamDetails}
+                    onChange={(e) => setAdditionalTeamDetails(e.target.value)}
+                  />
+                </label>
+              </div>
+            ) : null}
 
             {products.length > 0 ? (
               <div>
@@ -1152,21 +1347,90 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                     onChange={(e) => setCasesToDrop(e.target.value)}
                   />
                 </label>
-                {!isDropOnlyEffective ? (
+                {needsBas ? (
                   <label className="block">
                     <span className={LABEL} style={META}>
                       BAs / stop
                     </span>
                     <input
                       type="number"
-                      min={0}
-                      className="plans-input"
+                      min={1}
+                      max={50}
+                      className="plans-input tab-num"
                       value={baCount}
-                      onChange={(e) => setBaCount(e.target.value)}
+                      onChange={(e) => {
+                        staffingTouchedRef.current = true;
+                        setBaCount(e.target.value);
+                      }}
                     />
                   </label>
                 ) : null}
               </div>
+              {needsBas ? (
+                <div className="space-y-2.5 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <label className="block">
+                      <span className={LABEL} style={META}>
+                        Shift start
+                      </span>
+                      <TimeSlotSelect
+                        value={startTime}
+                        onChange={setStartTime}
+                        className="plans-input"
+                        aria-label="Bulk shift start"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={LABEL} style={META}>
+                        Shift end
+                      </span>
+                      <TimeSlotSelect
+                        value={endTime}
+                        onChange={setEndTime}
+                        className="plans-input"
+                        aria-label="Bulk shift end"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={LABEL} style={META}>
+                        Load-in / arrival
+                      </span>
+                      <input
+                        className="plans-input"
+                        placeholder="e.g. 30 min prior"
+                        value={loadInTime}
+                        onChange={(e) => setLoadInTime(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className={LABEL} style={META}>
+                        Gear &amp; assets (all stops)
+                      </span>
+                      <input
+                        className="plans-input"
+                        placeholder="e.g. 10x10 tent, table, cooler + ice"
+                        value={eventAssetsNeeded}
+                        onChange={(e) => setEventAssetsNeeded(e.target.value)}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={LABEL} style={META}>
+                        BA attire &amp; role details
+                      </span>
+                      <input
+                        className="plans-input"
+                        placeholder="e.g. Brand tee + black jeans; cold sampling"
+                        value={additionalTeamDetails}
+                        onChange={(e) =>
+                          setAdditionalTeamDetails(e.target.value)
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             {/* Filter & multi-select store list */}
@@ -1358,7 +1622,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <label className="block">
                 <span className={LABEL} style={META}>
                   Default date (if blank)
@@ -1378,13 +1642,69 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                 <input
                   type="number"
                   min={0}
-                  className="plans-input"
+                  className="plans-input tab-num"
                   placeholder={isSeeding ? "2" : "opt."}
                   value={casesToDrop}
                   onChange={(e) => setCasesToDrop(e.target.value)}
                 />
               </label>
+              {needsBas ? (
+                <label className="block">
+                  <span className={LABEL} style={META}>
+                    BAs / stop
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    className="plans-input tab-num"
+                    value={baCount}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setBaCount(e.target.value);
+                    }}
+                  />
+                </label>
+              ) : null}
             </div>
+
+            {needsBas ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="block">
+                  <span className={LABEL} style={META}>
+                    Load-in / arrival
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. 30 min prior"
+                    value={loadInTime}
+                    onChange={(e) => setLoadInTime(e.target.value)}
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL} style={META}>
+                    Gear &amp; assets
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. Table, cooler + ice"
+                    value={eventAssetsNeeded}
+                    onChange={(e) => setEventAssetsNeeded(e.target.value)}
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL} style={META}>
+                    BA attire &amp; role details
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. Brand tee + black jeans"
+                    value={additionalTeamDetails}
+                    onChange={(e) => setAdditionalTeamDetails(e.target.value)}
+                  />
+                </label>
+              </div>
+            ) : null}
 
             <textarea
               className="plans-input mono text-xs min-h-[140px]"

@@ -21,6 +21,7 @@ import SparkSheet from "@/shared/SparkSheet";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { ChipInput } from "@/motion/ChipInput";
 import {
   normalizeChipToken,
@@ -41,13 +42,18 @@ import {
   type PlanStageKey,
 } from "./planChannels";
 import {
+  EMPTY_PLAN_STAFFING,
   PLAN_DATE_PRESETS,
   PLAN_TEMPLATE_PRESETS,
+  composePlanStaffingBrief,
   computePlanDatePreset,
+  defaultStaffingForChannels,
   normalizeFormChannels,
   normalizeFormStage,
   parseCsvValues,
+  parsePlanStaffingBrief,
   type PlanFormInitialValues,
+  type PlanStaffingSpec,
   type PlanTemplatePreset,
 } from "./planFormTypes";
 import { usePlanAccountStores } from "./usePlanAccountStores";
@@ -205,9 +211,22 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
   const [hasCatalogProducts, setHasCatalogProducts] = useState(false);
   const [ownerId, setOwnerId] = useState("");
 
+  // Brand Ambassador (BA) & field staffing defaults
+  const [needsBas, setNeedsBas] = useState(true);
+  const [basPerActivation, setBasPerActivation] = useState("1");
+  const [defaultStartTime, setDefaultStartTime] = useState("12:00");
+  const [defaultEndTime, setDefaultEndTime] = useState("16:00");
+  const [loadInTime, setLoadInTime] = useState("");
+  const [attireAndRequirements, setAttireAndRequirements] = useState("");
+  const [assetsAndGear, setAssetsAndGear] = useState("");
+  const [staffingScope, setStaffingScope] = useState("");
+
   const wasOpenRef = useRef(false);
+  const staffingTouchedRef = useRef(false);
   const catalogReconciledRef = useRef(false);
   const catalogNamesRef = useRef<readonly string[]>([]);
+  const channelsRef = useRef(channels);
+  channelsRef.current = channels;
   const customSkusRef = useRef(customSkusCsv);
   customSkusRef.current = customSkusCsv;
 
@@ -234,16 +253,35 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
     [],
   );
 
+  const hydrateStaffing = useCallback((spec: PlanStaffingSpec) => {
+    setNeedsBas(spec.needsBas);
+    setBasPerActivation(
+      spec.basPerActivation != null && spec.basPerActivation > 0
+        ? String(spec.basPerActivation)
+        : spec.needsBas
+          ? "1"
+          : "",
+    );
+    setDefaultStartTime(spec.defaultStartTime || "12:00");
+    setDefaultEndTime(spec.defaultEndTime || "16:00");
+    setLoadInTime(spec.loadInTime || "");
+    setAttireAndRequirements(spec.attireAndRequirements || "");
+    setAssetsAndGear(spec.assetsAndGear || "");
+    setStaffingScope(spec.staffingScope || "");
+  }, []);
+
   // Hydrate form state ONLY when opening (false -> true), never wiping active edits
   // when parent objects or catalog arrays re-render while the sheet stays open.
   useEffect(() => {
     if (!open) {
       wasOpenRef.current = false;
+      staffingTouchedRef.current = false;
       catalogReconciledRef.current = false;
       return;
     }
     if (wasOpenRef.current) return;
     wasOpenRef.current = true;
+    staffingTouchedRef.current = false;
 
     const init = initialValues ?? {};
     const isTemplateInit = Boolean(init.templateKey);
@@ -251,11 +289,25 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
       mode === "create" && isTemplateInit && !init.startDate && !init.endDate
         ? computePlanDatePreset("next_30d")
         : null;
+    const normalizedChannels = normalizeFormChannels(init.activationTypes);
+    const parsedBrief = parsePlanStaffingBrief(init.conceptBrief);
+    const initialStaffing: PlanStaffingSpec = parsedBrief.staffing
+      ? parsedBrief.staffing
+      : init.staffing
+        ? {
+            ...defaultStaffingForChannels(normalizedChannels),
+            ...init.staffing,
+            needsBas:
+              init.staffing.needsBas ??
+              defaultStaffingForChannels(normalizedChannels).needsBas,
+          }
+        : defaultStaffingForChannels(normalizedChannels);
 
     setActiveTemplateKey(init.templateKey ?? null);
     setName(init.name ?? "");
-    setBrief(init.conceptBrief ?? "");
-    setChannels(normalizeFormChannels(init.activationTypes));
+    setBrief(parsedBrief.brief);
+    setChannels(normalizedChannels);
+    hydrateStaffing(initialStaffing);
     setStage(normalizeFormStage(init.stage));
     setStartDate(
       init.startDate
@@ -300,7 +352,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
       setCustomSkusCsv(nextCsv);
       catalogReconciledRef.current = false;
     }
-  }, [open, mode, initialValues, reconcileSkusWithCatalog]);
+  }, [open, mode, initialValues, reconcileSkusWithCatalog, hydrateStaffing]);
 
   // Promote matching initial focusSkus into catalog chips at most once per open session.
   const handleCatalogLoaded = useCallback(
@@ -338,7 +390,20 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
       setName(preset.label);
     }
     setBrief(preset.values.conceptBrief ?? "");
-    setChannels(normalizeFormChannels(preset.values.activationTypes));
+    const presetChannels = normalizeFormChannels(preset.values.activationTypes);
+    setChannels(presetChannels);
+    staffingTouchedRef.current = false;
+    const presetStaffing: PlanStaffingSpec = preset.values.staffing
+      ? {
+          ...EMPTY_PLAN_STAFFING,
+          ...defaultStaffingForChannels(presetChannels),
+          ...preset.values.staffing,
+          needsBas:
+            preset.values.staffing.needsBas ??
+            defaultStaffingForChannels(presetChannels).needsBas,
+        }
+      : defaultStaffingForChannels(presetChannels);
+    hydrateStaffing(presetStaffing);
     setStage(
       isClient && !isAdmin
         ? "proposed"
@@ -378,6 +443,8 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
     }
     setBrief("");
     setChannels(["retail"]);
+    staffingTouchedRef.current = false;
+    hydrateStaffing(defaultStaffingForChannels(["retail"]));
     setStage(isClient && !isAdmin ? "proposed" : "active");
     setStartDate("");
     setEndDate("");
@@ -400,15 +467,27 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
   );
 
   const toggleChannel = (key: PlanChannelKey) => {
-    setChannels((prev) => {
-      if (prev.includes(key)) {
-        if (prev.length === 1) return prev;
-        return prev.filter((c) => c !== key);
+    const prev = channelsRef.current;
+    let next: PlanChannelKey[];
+    if (prev.includes(key)) {
+      if (prev.length === 1) return;
+      next = prev.filter((c) => c !== key);
+    } else {
+      next = PLAN_CHANNEL_ORDER.filter((c) => prev.includes(c) || c === key);
+    }
+    channelsRef.current = next;
+    setChannels(next);
+    if (!staffingTouchedRef.current) {
+      const nextDefaults = defaultStaffingForChannels(next);
+      setNeedsBas(nextDefaults.needsBas);
+      if (nextDefaults.needsBas) {
+        setBasPerActivation((cur) =>
+          cur.trim() ? cur : String(nextDefaults.basPerActivation ?? 1),
+        );
+        setDefaultStartTime((cur) => cur || nextDefaults.defaultStartTime);
+        setDefaultEndTime((cur) => cur || nextDefaults.defaultEndTime);
       }
-      return PLAN_CHANNEL_ORDER.filter(
-        (c) => prev.includes(c) || c === key,
-      );
-    });
+    }
   };
 
   const toggleProductSku = useCallback((productName: string) => {
@@ -504,6 +583,23 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
     const parsedTargetUnits = parseOptionalInt(targetUnitsSold);
     const parsedTargetCases = parseOptionalInt(targetCases);
     const parsedBudget = parseOptionalFloat(budgetDollars);
+    const parsedBasPerStop = parseOptionalInt(basPerActivation);
+    const staffingSpec: PlanStaffingSpec = needsBas
+      ? {
+          needsBas: true,
+          basPerActivation:
+            parsedBasPerStop && parsedBasPerStop > 0 ? parsedBasPerStop : 1,
+          defaultStartTime,
+          defaultEndTime,
+          loadInTime: loadInTime.trim(),
+          attireAndRequirements: attireAndRequirements.trim(),
+          assetsAndGear: assetsAndGear.trim(),
+          staffingScope: staffingScope.trim(),
+        }
+      : { ...EMPTY_PLAN_STAFFING, needsBas: false };
+    const composedBrief = composePlanStaffingBrief(brief, staffingSpec, {
+      includeUnstaffedMarker: includesStaffed,
+    });
 
     if (mode === "create") {
       commitCreate({
@@ -511,7 +607,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
           input: {
             tenantId: tenantId || undefined,
             name: cleanName,
-            conceptBrief: brief.trim(),
+            conceptBrief: composedBrief,
             startDate: startDate || null,
             endDate: endDate || null,
             markets,
@@ -549,7 +645,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
         input: {
           id: planId,
           name: cleanName,
-          conceptBrief: brief.trim(),
+          conceptBrief: composedBrief,
           startDate: startDate || "",
           endDate: endDate || "",
           markets,
@@ -773,6 +869,205 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
               );
             })}
           </div>
+        </section>
+
+        {/* 2b. Brand Ambassador (BA) & Field Staffing */}
+        <section
+          className="rounded-xl p-4 space-y-3.5"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span
+                className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                style={META_STYLE}
+              >
+                <Users size={12} strokeWidth={2} aria-hidden="true" />
+                Brand Ambassador (BA) &amp; field staffing
+              </span>
+              <p
+                className="text-xs mt-0.5 leading-snug"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {needsBas
+                  ? "Set default BA headcount, shift hours, dress code, and gear — auto-fills stops added to this plan."
+                  : "Stops on this plan default to unstaffed / client-run (you can still enable BAs on individual stops)."}
+              </p>
+            </div>
+            <div
+              className="inline-flex items-center gap-1.5"
+              role="radiogroup"
+              aria-label="Brand Ambassador staffing required"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={needsBas}
+                onClick={() => {
+                  staffingTouchedRef.current = true;
+                  setNeedsBas(true);
+                  if (!basPerActivation.trim()) {
+                    const fallback = defaultStaffingForChannels(channels);
+                    setBasPerActivation(
+                      String(fallback.basPerActivation ?? 1),
+                    );
+                  }
+                }}
+                className={`plans-chip text-xs ${needsBas ? "plans-chip-on" : ""}`}
+              >
+                Ignite BAs required
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!needsBas}
+                onClick={() => {
+                  staffingTouchedRef.current = true;
+                  setNeedsBas(false);
+                }}
+                className={`plans-chip text-xs ${!needsBas ? "plans-chip-on" : ""}`}
+              >
+                No Ignite BAs
+              </button>
+            </div>
+          </div>
+
+          {needsBas ? (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    BAs per stop
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    step={1}
+                    className="plans-input tab-num"
+                    placeholder="e.g. 2"
+                    value={basPerActivation}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setBasPerActivation(e.target.value);
+                    }}
+                  />
+                </label>
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Typical shift start
+                  </span>
+                  <TimeSlotSelect
+                    value={defaultStartTime}
+                    onChange={(v) => {
+                      staffingTouchedRef.current = true;
+                      setDefaultStartTime(v);
+                    }}
+                    className="plans-input"
+                    aria-label="Typical shift start"
+                  />
+                </label>
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Typical shift end
+                  </span>
+                  <TimeSlotSelect
+                    value={defaultEndTime}
+                    onChange={(v) => {
+                      staffingTouchedRef.current = true;
+                      setDefaultEndTime(v);
+                    }}
+                    className="plans-input"
+                    aria-label="Typical shift end"
+                  />
+                </label>
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Load-in / arrival
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. 30 min prior"
+                    value={loadInTime}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setLoadInTime(e.target.value);
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Dress code &amp; BA requirements
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. Brand tee + black bottoms, TIPS / food-handler"
+                    value={attireAndRequirements}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setAttireAndRequirements(e.target.value);
+                    }}
+                  />
+                </label>
+                <label className="block">
+                  <span
+                    className="block text-xs font-medium mb-1"
+                    style={META_STYLE}
+                  >
+                    Gear &amp; event assets needed
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. 10x10 tent, 6ft table, cooler + ice, cups"
+                    value={assetsAndGear}
+                    onChange={(e) => {
+                      staffingTouchedRef.current = true;
+                      setAssetsAndGear(e.target.value);
+                    }}
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span
+                  className="block text-xs font-medium mb-1"
+                  style={META_STYLE}
+                >
+                  BA role &amp; on-site scope
+                </span>
+                <textarea
+                  className="plans-input min-h-[60px] resize-y"
+                  placeholder="e.g. Pour chilled 4oz samples, hit talking points, track units moved, and snap display + crowd photos…"
+                  value={staffingScope}
+                  onChange={(e) => {
+                    staffingTouchedRef.current = true;
+                    setStaffingScope(e.target.value);
+                  }}
+                />
+              </label>
+            </div>
+          ) : null}
         </section>
 
         {/* 3. Stage & Dates */}

@@ -485,9 +485,11 @@ export function parseBulkStopsInput(
       onsitePoc: (pocRaw ?? "").trim(),
       channel: defaults.defaultChannel,
       baCount:
-        defaults.defaultChannel === "product_seeding"
-          ? 0
-          : (defaults.defaultBaCount ?? 1),
+        defaults.defaultBaCount !== undefined
+          ? defaults.defaultBaCount
+          : defaults.defaultChannel === "product_seeding"
+            ? 0
+            : 1,
     });
   }
 

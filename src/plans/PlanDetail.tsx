@@ -27,6 +27,7 @@ import {
   Check,
   CheckCheck,
   ChevronDown,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -43,11 +44,13 @@ import {
   Sparkles,
   Trash2,
   Truck,
+  Users,
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkSheet from "@/shared/SparkSheet";
+import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { caseDropPublicUrl } from "@/utils/publicHosts";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
@@ -94,6 +97,10 @@ import {
   type PlanChannelKey,
   type PlanStageKey,
 } from "@/plans/planChannels";
+import {
+  formatShiftWindowLabel,
+  parsePlanStaffingBrief,
+} from "@/plans/planFormTypes";
 import {
   formatPlanWindow,
   isPureCaseDropChannels,
@@ -205,6 +212,12 @@ function statusDisplayForRow(
   };
 }
 
+function extractLocalHHMM(raw?: string | null): string {
+  if (!raw) return "";
+  const m = raw.match(/T(\d{2}:\d{2})/);
+  return m ? m[1] : "";
+}
+
 function toQuickPeekItem(
   r: NonNullable<PlanRequestNode>,
   canApprove: boolean,
@@ -212,8 +225,21 @@ function toQuickPeekItem(
   const slug = (r.status?.slug ?? "pending").toLowerCase();
   const market = [r.location?.name, r.state?.code].filter(Boolean).join(", ");
   const dateLabel = requestDateKey(r.event?.date ?? r.date) ?? "Unscheduled";
+  const timeLabel =
+    formatShiftWindowLabel(
+      extractLocalHHMM(r.startTime),
+      extractLocalHHMM(r.endTime),
+    ) || null;
   const cases = parseCasesCount(r.casesToBeShipped);
   const statusNote = [
+    r.baCount != null
+      ? r.baCount > 0
+        ? `${r.baCount} BA${r.baCount === 1 ? "" : "s"}`
+        : "No Ignite BAs"
+      : null,
+    r.loadInTime ? `Load-in: ${r.loadInTime}` : null,
+    r.eventAssetsNeeded ? `Gear: ${r.eventAssetsNeeded}` : null,
+    r.additionalTeamDetails ? `BA brief: ${r.additionalTeamDetails}` : null,
     cases > 0 ? `${cases} cases` : null,
     r.onsitePoc ? `POC: ${r.onsitePoc}` : null,
     r.notes,
@@ -229,7 +255,7 @@ function toQuickPeekItem(
     market: market || null,
     address: r.address || null,
     dateLabel,
-    timeLabel: null,
+    timeLabel,
     statusLabel: r.status?.name ?? (slug || "Pending"),
     statusSlug: slug,
     type: r.requestType?.name ?? null,
@@ -377,6 +403,20 @@ const PlanScheduleSection: React.FC<{
   } | null>(null);
   const qrWrapRef = useRef<HTMLDivElement | null>(null);
 
+  const [staffingEditRow, setStaffingEditRow] = useState<NonNullable<PlanRequestNode> | null>(
+    null,
+  );
+  const [editNeedsBas, setEditNeedsBas] = useState(true);
+  const [editBaCount, setEditBaCount] = useState("1");
+  const [editDate, setEditDate] = useState("");
+  const [editStartTime, setEditStartTime] = useState("12:00");
+  const [editEndTime, setEditEndTime] = useState("16:00");
+  const [editLoadIn, setEditLoadIn] = useState("");
+  const [editAssets, setEditAssets] = useState("");
+  const [editTeamDetails, setEditTeamDetails] = useState("");
+  const [editPoc, setEditPoc] = useState("");
+  const [savingStaffingEdit, setSavingStaffingEdit] = useState(false);
+
   const [detachCommit, detaching] =
     useMutation<DetachRequestsFromPlanMutationType>(
       DetachRequestsFromPlanMutation,
@@ -446,6 +486,9 @@ const PlanScheduleSection: React.FC<{
           r.location?.name ?? "",
           r.state?.code ?? "",
           r.onsitePoc ?? "",
+          r.loadInTime ?? "",
+          r.eventAssetsNeeded ?? "",
+          r.additionalTeamDetails ?? "",
           r.notes ?? "",
         ]
           .join(" ")
@@ -485,6 +528,82 @@ const PlanScheduleSection: React.FC<{
       ),
     [filteredRows],
   );
+
+  const showStaffingCol = useMemo(
+    () =>
+      !pureDrop ||
+      filteredRows.some(
+        (r) =>
+          (r.baCount ?? 0) > 0 ||
+          Boolean(
+            r.loadInTime || r.eventAssetsNeeded || r.additionalTeamDetails,
+          ),
+      ),
+    [pureDrop, filteredRows],
+  );
+
+  const openStaffingEditor = (row: NonNullable<PlanRequestNode>) => {
+    const ch = classifyRequestChannelClient(
+      row.requestType?.name,
+      row.casesToBeShipped,
+    );
+    const hasBas =
+      row.baCount != null ? row.baCount > 0 : ch !== "product_seeding";
+    setStaffingEditRow(row);
+    setEditNeedsBas(hasBas);
+    setEditBaCount(
+      hasBas ? String(Math.max(1, row.baCount ?? 1)) : "0",
+    );
+    setEditDate(requestDateKey(row.event?.date ?? row.date) ?? "");
+    setEditStartTime(extractLocalHHMM(row.startTime) || "12:00");
+    setEditEndTime(extractLocalHHMM(row.endTime) || "16:00");
+    setEditLoadIn(row.loadInTime ?? "");
+    setEditAssets(row.eventAssetsNeeded ?? "");
+    setEditTeamDetails(row.additionalTeamDetails ?? "");
+    setEditPoc(row.onsitePoc ?? "");
+  };
+
+  const handleSaveStaffingEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!staffingEditRow) return;
+    const nextBaCount = editNeedsBas
+      ? Math.max(1, Math.round(Number(editBaCount.trim()) || 1))
+      : 0;
+    setSavingStaffingEdit(true);
+    updateStopCommit({
+      variables: {
+        input: {
+          requestId: staffingEditRow.id,
+          date: editDate || null,
+          startTime: editNeedsBas ? editStartTime : null,
+          endTime: editNeedsBas ? editEndTime : null,
+          baCount: nextBaCount,
+          loadInTime: editNeedsBas ? editLoadIn.trim() : "",
+          eventAssetsNeeded: editNeedsBas ? editAssets.trim() : "",
+          additionalTeamDetails: editNeedsBas ? editTeamDetails.trim() : "",
+          onsitePoc: editPoc.trim(),
+        },
+      },
+      onCompleted: (resp) => {
+        setSavingStaffingEdit(false);
+        const res = resp.updatePlanStop;
+        if (!res?.success) {
+          showAlert(res?.message || "Could not update BA details.", "error");
+          return;
+        }
+        showAlert(
+          `Saved BA staffing for ${venueLabel(staffingEditRow)}.`,
+          "success",
+        );
+        setStaffingEditRow(null);
+        onChanged();
+      },
+      onError: (err) => {
+        setSavingStaffingEdit(false);
+        showAlert(err.message || "Could not update BA details.", "error");
+      },
+    });
+  };
 
   const peekItems = useMemo(
     () => filteredRows.map((r) => toQuickPeekItem(r, canEdit)),
@@ -834,6 +953,9 @@ const PlanScheduleSection: React.FC<{
                   <th className="px-2 py-2.5 font-medium">Date</th>
                   <th className="px-2 py-2.5 font-medium">Venue / Account</th>
                   <th className="px-2 py-2.5 font-medium">Channel</th>
+                  {showStaffingCol ? (
+                    <th className="px-2 py-2.5 font-medium">BAs / Staffing</th>
+                  ) : null}
                   {hasAnyCases ? (
                     <th className="px-2 py-2.5 font-medium text-right">Cases</th>
                   ) : null}
@@ -921,6 +1043,26 @@ const PlanScheduleSection: React.FC<{
                               .join(" · ")}
                           </span>
                         ) : null}
+                        {r.loadInTime ||
+                        r.eventAssetsNeeded ||
+                        r.additionalTeamDetails ? (
+                          <span
+                            className="block text-[11px] mt-1 leading-snug line-clamp-2"
+                            style={{ color: "var(--plan-muted)" }}
+                          >
+                            {[
+                              r.loadInTime ? `Load-in: ${r.loadInTime}` : null,
+                              r.eventAssetsNeeded
+                                ? `Gear: ${r.eventAssetsNeeded}`
+                                : null,
+                              r.additionalTeamDetails
+                                ? r.additionalTeamDetails
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        ) : null}
                         {tracking ? (
                           r.carrierTrackingUrl ? (
                             <a
@@ -992,6 +1134,67 @@ const PlanScheduleSection: React.FC<{
                           {chMeta.shortLabel}
                         </span>
                       </td>
+                      {showStaffingCol ? (
+                        <td className="px-2 py-3 align-top whitespace-nowrap">
+                          {(() => {
+                            const reqBas = r.baCount;
+                            const assigned =
+                              r.event?.assignedAmbassadorsCount ?? 0;
+                            if (reqBas != null && reqBas > 0) {
+                              return (
+                                <div className="space-y-0.5">
+                                  <span
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                                    style={{
+                                      background: "rgba(0, 121, 92, 0.1)",
+                                      color: "var(--spark-ok-ink, #00795c)",
+                                    }}
+                                  >
+                                    <Users size={10} strokeWidth={2.2} />
+                                    {reqBas} BA{reqBas === 1 ? "" : "s"}
+                                  </span>
+                                  {r.event ? (
+                                    <span
+                                      className="block text-[11px] tab-num"
+                                      style={{ color: "var(--plan-faint)" }}
+                                    >
+                                      {assigned}/{reqBas} filled
+                                    </span>
+                                  ) : null}
+                                </div>
+                              );
+                            }
+                            if (reqBas === 0) {
+                              return (
+                                <span
+                                  className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full"
+                                  style={{
+                                    background: "rgba(var(--spark-ink-rgb), 0.06)",
+                                    color: "var(--plan-faint)",
+                                  }}
+                                >
+                                  {isDrop ? "Drop-only" : "No BAs"}
+                                </span>
+                              );
+                            }
+                            return (
+                              <span
+                                className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full"
+                                style={{
+                                  background: isDrop
+                                    ? "rgba(var(--spark-ink-rgb), 0.06)"
+                                    : "rgba(0, 121, 92, 0.08)",
+                                  color: isDrop
+                                    ? "var(--plan-faint)"
+                                    : "var(--spark-ok-ink, #00795c)",
+                                }}
+                              >
+                                {isDrop ? "Drop-only" : "1 BA (std)"}
+                              </span>
+                            );
+                          })()}
+                        </td>
+                      ) : null}
                       {hasAnyCases ? (
                         <td className="px-2 py-3 text-right tab-num text-sm align-top whitespace-nowrap">
                           {cases > 0 ? `${cases} cs` : "—"}
@@ -1182,6 +1385,20 @@ const PlanScheduleSection: React.FC<{
                               </button>
                             ) : null}
 
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => openStaffingEditor(r)}
+                                className="plans-chip text-[11px]"
+                                style={{ padding: "0.22rem 0.6rem" }}
+                                title="Edit Brand Ambassador headcount, load-in time, gear, and team brief"
+                              >
+                                <Users size={11} />
+                                BA details
+                              </button>
+                            ) : null}
+
                             <Link
                               to={`/request/view/${r.uuid}`}
                               className="text-xs inline-flex items-center hover:underline p-1"
@@ -1212,6 +1429,223 @@ const PlanScheduleSection: React.FC<{
           </div>
         </div>
       )}
+
+      <SparkSheet
+        open={staffingEditRow !== null}
+        onOpenChange={(open) => {
+          if (!open && !savingStaffingEdit) setStaffingEditRow(null);
+        }}
+        dismissDisabled={savingStaffingEdit}
+        side="right"
+        size="md"
+        eyebrow="Stop BA Staffing & Logistics"
+        title={staffingEditRow ? venueLabel(staffingEditRow) : "Edit BA details"}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <SparkGhostButton
+              disabled={savingStaffingEdit}
+              onClick={() => setStaffingEditRow(null)}
+            >
+              Cancel
+            </SparkGhostButton>
+            <SparkPrimaryButton
+              type="submit"
+              form="plan-stop-staffing-form"
+              disabled={savingStaffingEdit}
+            >
+              {savingStaffingEdit ? "Saving…" : "Save BA details"}
+            </SparkPrimaryButton>
+          </div>
+        }
+      >
+        {staffingEditRow ? (
+          <form
+            id="plan-stop-staffing-form"
+            onSubmit={handleSaveStaffingEdit}
+            className="space-y-4 pb-2"
+          >
+            <div
+              className="rounded-xl p-3.5 space-y-2"
+              style={{
+                background: editNeedsBas
+                  ? "rgba(0, 121, 92, 0.06)"
+                  : "var(--spark-surface-2)",
+                border: editNeedsBas
+                  ? "1px solid rgba(0, 121, 92, 0.22)"
+                  : "1px solid var(--spark-border)",
+              }}
+            >
+              <span
+                className="block text-[11px] font-semibold uppercase tracking-[0.06em]"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Ignite Brand Ambassadors (BAs)
+              </span>
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="radiogroup"
+                aria-label="Requires Ignite BAs for this stop"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={editNeedsBas}
+                  onClick={() => {
+                    setEditNeedsBas(true);
+                    if (!editBaCount.trim() || editBaCount.trim() === "0") {
+                      setEditBaCount("1");
+                    }
+                  }}
+                  className={`plans-chip text-xs ${editNeedsBas ? "plans-chip-on" : ""}`}
+                >
+                  Requires Ignite BAs
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!editNeedsBas}
+                  onClick={() => setEditNeedsBas(false)}
+                  className={`plans-chip text-xs ${!editNeedsBas ? "plans-chip-on" : ""}`}
+                >
+                  No Ignite BAs (client-run / drop-only)
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="block text-sm">
+                <span
+                  className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Date
+                </span>
+                <input
+                  type="date"
+                  className="plans-input cursor-pointer"
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                />
+              </label>
+              {editNeedsBas ? (
+                <>
+                  <label className="block text-sm">
+                    <span
+                      className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Shift start
+                    </span>
+                    <TimeSlotSelect
+                      value={editStartTime}
+                      onChange={setEditStartTime}
+                      className="plans-input"
+                      aria-label="Stop shift start"
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <span
+                      className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Shift end
+                    </span>
+                    <TimeSlotSelect
+                      value={editEndTime}
+                      onChange={setEditEndTime}
+                      className="plans-input"
+                      aria-label="Stop shift end"
+                    />
+                  </label>
+                </>
+              ) : null}
+            </div>
+
+            {editNeedsBas ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block text-sm">
+                    <span
+                      className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Brand Ambassadors needed
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      step={1}
+                      className="plans-input tab-num"
+                      value={editBaCount}
+                      onChange={(e) => setEditBaCount(e.target.value)}
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <span
+                      className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      Load-in / arrival
+                    </span>
+                    <input
+                      className="plans-input"
+                      placeholder="e.g. 30 min prior or 10:30 AM"
+                      value={editLoadIn}
+                      onChange={(e) => setEditLoadIn(e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <label className="block text-sm">
+                  <span
+                    className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Gear &amp; event assets needed
+                  </span>
+                  <input
+                    className="plans-input"
+                    placeholder="e.g. 10x10 tent, 6ft folding table, cooler + ice, sample cups"
+                    value={editAssets}
+                    onChange={(e) => setEditAssets(e.target.value)}
+                  />
+                </label>
+
+                <label className="block text-sm">
+                  <span
+                    className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    BA role, dress code &amp; team details
+                  </span>
+                  <textarea
+                    className="plans-input min-h-[76px] resize-y"
+                    placeholder="Dress code, TIPS / food-handler cards, talking points, check-in protocol…"
+                    value={editTeamDetails}
+                    onChange={(e) => setEditTeamDetails(e.target.value)}
+                  />
+                </label>
+              </>
+            ) : null}
+
+            <label className="block text-sm">
+              <span
+                className="block text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                On-site POC
+              </span>
+              <input
+                className="plans-input"
+                placeholder="Name, title, or phone"
+                value={editPoc}
+                onChange={(e) => setEditPoc(e.target.value)}
+              />
+            </label>
+          </form>
+        ) : null}
+      </SparkSheet>
 
       <SparkSheet
         open={qrTarget !== null}
@@ -1678,6 +2112,11 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
   );
 
   const pureDrop = isPureCaseDropChannels(planChannels);
+  const parsedBrief = useMemo(
+    () => parsePlanStaffingBrief(plan?.conceptBrief),
+    [plan?.conceptBrief],
+  );
+  const planStaffing = parsedBrief.staffing;
 
   const detailKpis = useMemo<FusedKpiTabItem[]>(() => {
     if (!plan) return [];
@@ -2001,13 +2440,171 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
           }
         />
 
-        {plan.conceptBrief ? (
+        {parsedBrief.brief ? (
           <p
             className="mt-2.5 max-w-3xl text-sm leading-relaxed"
             style={{ color: "var(--plan-muted)" }}
           >
-            {plan.conceptBrief}
+            {parsedBrief.brief}
           </p>
+        ) : null}
+
+        {planStaffing ? (
+          <div
+            className="mt-3 rounded-xl px-4 py-3 space-y-2"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
+                  style={{ color: "var(--plan-faint)" }}
+                >
+                  <Users size={12} strokeWidth={2} aria-hidden="true" />
+                  BA Staffing Brief
+                </span>
+                {planStaffing.needsBas ? (
+                  <span
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full tab-num"
+                    style={{
+                      background: "rgba(0, 121, 92, 0.12)",
+                      color: "var(--spark-ok-ink, #00795c)",
+                    }}
+                  >
+                    {planStaffing.basPerActivation
+                      ? `${planStaffing.basPerActivation} Ignite BA${planStaffing.basPerActivation === 1 ? "" : "s"} / stop`
+                      : "Ignite BAs required"}
+                  </span>
+                ) : (
+                  <span
+                    className="inline-flex items-center text-[11px] font-medium px-2.5 py-0.5 rounded-full"
+                    style={{
+                      background: "rgba(var(--spark-ink-rgb), 0.06)",
+                      color: "var(--plan-muted)",
+                    }}
+                  >
+                    No Ignite BAs (client-run / drop-only)
+                  </span>
+                )}
+                {planStaffing.needsBas &&
+                (planStaffing.defaultStartTime || planStaffing.defaultEndTime) ? (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs tab-num"
+                    style={{ color: "var(--plan-muted)" }}
+                  >
+                    <Clock size={12} strokeWidth={2} aria-hidden="true" />
+                    {formatShiftWindowLabel(
+                      planStaffing.defaultStartTime,
+                      planStaffing.defaultEndTime,
+                    )}
+                  </span>
+                ) : null}
+                {planStaffing.needsBas && planStaffing.loadInTime ? (
+                  <span
+                    className="text-xs"
+                    style={{ color: "var(--plan-muted)" }}
+                  >
+                    · Load-in:{" "}
+                    <strong style={{ color: "var(--spark-text)" }}>
+                      {planStaffing.loadInTime}
+                    </strong>
+                  </span>
+                ) : null}
+              </div>
+              {canEditPlan ? (
+                <button
+                  type="button"
+                  onClick={() => setEditSheetOpen(true)}
+                  className="text-xs font-medium hover:underline cursor-pointer"
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                    color: "var(--spark-ok-ink, #00795c)",
+                  }}
+                >
+                  Edit staffing
+                </button>
+              ) : null}
+            </div>
+            {planStaffing.needsBas &&
+            (planStaffing.attireAndRequirements ||
+              planStaffing.assetsAndGear ||
+              planStaffing.staffingScope) ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs pt-1">
+                {planStaffing.attireAndRequirements ? (
+                  <div>
+                    <span
+                      className="block text-[10px] font-semibold uppercase tracking-[0.06em]"
+                      style={{ color: "var(--plan-faint)" }}
+                    >
+                      Dress code &amp; requirements
+                    </span>
+                    <span style={{ color: "var(--spark-text)" }}>
+                      {planStaffing.attireAndRequirements}
+                    </span>
+                  </div>
+                ) : null}
+                {planStaffing.assetsAndGear ? (
+                  <div>
+                    <span
+                      className="block text-[10px] font-semibold uppercase tracking-[0.06em]"
+                      style={{ color: "var(--plan-faint)" }}
+                    >
+                      Gear &amp; event assets
+                    </span>
+                    <span style={{ color: "var(--spark-text)" }}>
+                      {planStaffing.assetsAndGear}
+                    </span>
+                  </div>
+                ) : null}
+                {planStaffing.staffingScope ? (
+                  <div>
+                    <span
+                      className="block text-[10px] font-semibold uppercase tracking-[0.06em]"
+                      style={{ color: "var(--plan-faint)" }}
+                    >
+                      BA role &amp; scope
+                    </span>
+                    <span style={{ color: "var(--spark-text)" }}>
+                      {planStaffing.staffingScope}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : canEditPlan && !pureDrop ? (
+          <div
+            className="mt-3 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px dashed var(--spark-border)",
+              color: "var(--plan-muted)",
+            }}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Users size={13} strokeWidth={2} aria-hidden="true" />
+              Need Ignite Brand Ambassadors on this plan? Add default BA
+              headcount, shift window, attire, and field gear.
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditSheetOpen(true)}
+              className="font-semibold hover:underline cursor-pointer"
+              style={{
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                color: "var(--spark-ok-ink, #00795c)",
+              }}
+            >
+              Add BA details →
+            </button>
+          </div>
         ) : null}
 
         {plan.focusRetailers.length > 0 || plan.focusSkus.length > 0 ? (
@@ -2393,6 +2990,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
         planEndDate={plan.endDate}
         defaultDate={addSheetDate}
         defaultStateCode={defaultState}
+        defaultStaffing={planStaffing}
         focusSkus={plan.focusSkus}
         onAdded={bump}
       />

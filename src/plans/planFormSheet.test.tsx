@@ -5,7 +5,13 @@ import {
   normalizeChipToken,
   validateChipToken,
 } from "@/motion/chipInputHelpers";
-import { computePlanDatePreset } from "./planFormTypes";
+import {
+  buildAdditionalTeamDetailsFromStaffing,
+  composePlanStaffingBrief,
+  computePlanDatePreset,
+  formatShiftWindowLabel,
+  parsePlanStaffingBrief,
+} from "./planFormTypes";
 
 interface CommittedMutation {
   variables: Record<string, unknown>;
@@ -799,6 +805,197 @@ describe("PlanFormSheet & AddPlanActivationSheet interactive persistence", () =>
 
     await act(async () => {
       root.unmount();
+    });
+  });
+
+  it("round-trips plan-level BA staffing brief metadata cleanly", () => {
+    const composed = composePlanStaffingBrief(
+      "Summer festival + street-team sampling push.",
+      {
+        needsBas: true,
+        basPerActivation: 2,
+        defaultStartTime: "11:00",
+        defaultEndTime: "15:00",
+        loadInTime: "45 min prior",
+        attireAndRequirements: "Brand tee + black bottoms, TIPS card",
+        assetsAndGear: "10x10 tent, 6ft table, cooler + ice",
+        staffingScope: "Pour 4oz cold samples and capture crowd photos",
+      },
+    );
+    expect(composed).toContain("[BA Staffing]");
+    expect(composed).toContain("BAs per activation: 2");
+    expect(composed).toContain("Shift window: 11:00–15:00");
+
+    const parsed = parsePlanStaffingBrief(composed);
+    expect(parsed.brief).toBe("Summer festival + street-team sampling push.");
+    expect(parsed.staffing).toEqual({
+      needsBas: true,
+      basPerActivation: 2,
+      defaultStartTime: "11:00",
+      defaultEndTime: "15:00",
+      loadInTime: "45 min prior",
+      attireAndRequirements: "Brand tee + black bottoms, TIPS card",
+      assetsAndGear: "10x10 tent, 6ft table, cooler + ice",
+      staffingScope: "Pour 4oz cold samples and capture crowd photos",
+    });
+
+    expect(formatShiftWindowLabel("11:00", "15:00")).toBe(
+      "11:00 AM – 3:00 PM",
+    );
+    expect(buildAdditionalTeamDetailsFromStaffing(parsed.staffing)).toContain(
+      "Attire / requirements: Brand tee + black bottoms, TIPS card",
+    );
+
+    // Explicit unstaffed marker on a field marketing plan
+    const unstaffed = composePlanStaffingBrief(
+      "RMM-run run clubs",
+      {
+        needsBas: false,
+        basPerActivation: null,
+        defaultStartTime: "",
+        defaultEndTime: "",
+        loadInTime: "",
+        attireAndRequirements: "",
+        assetsAndGear: "",
+        staffingScope: "",
+      },
+      { includeUnstaffedMarker: true },
+    );
+    const parsedUnstaffed = parsePlanStaffingBrief(unstaffed);
+    expect(parsedUnstaffed.brief).toBe("RMM-run run clubs");
+    expect(parsedUnstaffed.staffing?.needsBas).toBe(false);
+  });
+
+  it("populates and persists Field Marketing BA staffing defaults in PlanFormSheet and AddPlanActivationSheet", async () => {
+    const host = document.createElement("div") as unknown as ShimNode;
+    const root = createRoot(host as unknown as Element);
+
+    await act(async () => {
+      root.render(
+        <PlanFormSheet
+          open
+          onOpenChange={vi.fn()}
+          mode="create"
+          tenantId="tenant-1"
+          isAdmin
+          onSaved={vi.fn()}
+        />,
+      );
+    });
+
+    // Click "Market Launch (Events + Field)" template -> pre-fills Ignite BAs required + 2 BAs/stop
+    await act(async () => {
+      findButton(host, "Market Launch (Events + Field)").click();
+    });
+    expect(
+      findButton(host, "Ignite BAs required").getAttribute("aria-checked"),
+    ).toBe("true");
+
+    // Submit and confirm conceptBrief carries the structured [BA Staffing] spec
+    const form = collectNodes(host).find((n) => n.tagName === "FORM");
+    await act(async () => {
+      form?.dispatchEvent(makeShimEvent("submit", true));
+    });
+    expect(mocks.committed).toHaveLength(1);
+    const createdInput = mocks.committed[0]?.variables.input as Record<
+      string,
+      unknown
+    >;
+    const parsed = parsePlanStaffingBrief(String(createdInput.conceptBrief ?? ""));
+    expect(parsed.staffing?.needsBas).toBe(true);
+    expect(parsed.staffing?.basPerActivation).toBe(2);
+    expect(parsed.staffing?.loadInTime).toBe("45 min prior");
+    expect(parsed.staffing?.assetsAndGear).toContain("10x10 branded tent");
+
+    await act(async () => {
+      root.unmount();
+    });
+
+    // Now open AddPlanActivationSheet with that plan's defaultStaffing and submit a Field Sampling stop
+    mocks.committed.length = 0;
+    const stopHost = document.createElement("div") as unknown as ShimNode;
+    const stopRoot = createRoot(stopHost as unknown as Element);
+
+    await act(async () => {
+      stopRoot.render(
+        <AddPlanActivationSheet
+          open
+          onOpenChange={vi.fn()}
+          planId="plan-field-1"
+          planName="Market Launch (Events + Field)"
+          tenantId="tenant-1"
+          planChannels={["field_sampling", "event_activation"]}
+          defaultDate="2026-08-08"
+          defaultStaffing={parsed.staffing}
+          onAdded={vi.fn()}
+        />,
+      );
+    });
+
+    // Inherits "Requires Ignite BAs" = true from plan staffing defaults
+    expect(
+      findButton(stopHost, "Requires Ignite BAs").getAttribute("aria-checked"),
+    ).toBe("true");
+
+    // Quick-fill venue + address from Account Map match (React binds onFocus via focusin)
+    const searchInput = collectNodes(stopHost).find(
+      (n) =>
+        n.tagName === "INPUT" &&
+        (n.getAttribute("placeholder") ?? "").includes("Search saved stores"),
+    );
+    expect(searchInput).toBeTruthy();
+    await act(async () => {
+      searchInput?.dispatchEvent(makeShimEvent("focusin", true));
+    });
+    await act(async () => {
+      findButton(stopHost, "Walmart Supercenter #101").click();
+    });
+
+    const stopForm = collectNodes(stopHost).find((n) => n.tagName === "FORM");
+    await act(async () => {
+      stopForm?.dispatchEvent(makeShimEvent("submit", true));
+    });
+
+    expect(mocks.committed).toHaveLength(1);
+    const stopInput = mocks.committed[0]?.variables.input as Record<
+      string,
+      unknown
+    >;
+    expect(stopInput.channel).toBe("field_sampling");
+    expect(stopInput.baCount).toBe(2);
+    expect(stopInput.loadInTime).toBe("45 min prior");
+    expect(String(stopInput.eventAssetsNeeded ?? "")).toContain(
+      "10x10 branded tent",
+    );
+    expect(String(stopInput.additionalTeamDetails ?? "")).toContain(
+      "Brand tee + black bottoms",
+    );
+
+    // Switching the field stop to "No Ignite BAs (client-run)" submits baCount: 0
+    mocks.committed.length = 0;
+    await act(async () => {
+      findButton(stopHost, "No Ignite BAs (client-run)").click();
+      searchInput?.dispatchEvent(makeShimEvent("focusin", true));
+    });
+    await act(async () => {
+      findButton(stopHost, "Kroger #202").click();
+    });
+    await act(async () => {
+      stopForm?.dispatchEvent(makeShimEvent("submit", true));
+    });
+    expect(mocks.committed).toHaveLength(1);
+    const clientRunInput = mocks.committed[0]?.variables.input as Record<
+      string,
+      unknown
+    >;
+    expect(clientRunInput.channel).toBe("field_sampling");
+    expect(clientRunInput.baCount).toBe(0);
+    expect(clientRunInput.loadInTime).toBeNull();
+    expect(clientRunInput.eventAssetsNeeded).toBeNull();
+    expect(clientRunInput.additionalTeamDetails).toBeNull();
+
+    await act(async () => {
+      stopRoot.unmount();
     });
   });
 });
