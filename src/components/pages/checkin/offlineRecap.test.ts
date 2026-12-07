@@ -648,6 +648,75 @@ describe("putCheckinPhoto", () => {
     expect(photoPutTimeoutMs(500_000)).toBe(45_000);
     expect(photoPutTimeoutMs(32_000_000)).toBe(1_000_000);
   });
+
+  it("falls back to API photo relay when direct GCS PUT throws TypeError", async () => {
+    const calls: string[] = [];
+    const res = await putCheckinPhoto({
+      code: "TH-2HRV3D",
+      token: "tok",
+      file: sampleFile(),
+      apiOrigin: "https://api.example",
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        calls.push(`${(init?.method || "GET").toUpperCase()} ${url}`);
+        if (url.includes("/upload-url")) {
+          return new Response(
+            JSON.stringify({
+              uploadUrl: "https://storage.googleapis.com/signed-put",
+              blobName: "recap_files/checkin/ev/direct.jpg",
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes("storage.googleapis.com")) {
+          throw new TypeError("Failed to fetch");
+        }
+        if (url.includes("/upload-photo")) {
+          expect(init?.body).toBeInstanceOf(FormData);
+          return new Response(
+            JSON.stringify({
+              blobName: "recap_files/checkin/ev/relayed.jpg",
+              relay: true,
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(null, { status: 404 });
+      },
+    });
+    expect(res).toEqual({ blobName: "recap_files/checkin/ev/relayed.jpg" });
+    expect(calls.some((c) => c.includes("/upload-photo"))).toBe(true);
+  });
+
+  it("attaches gcs_put_typeerror|relay diagnostic when both direct PUT and relay fail", async () => {
+    const { getPhotoUploadDiagnostic } = await import("./offlineRecap");
+    const err = await putCheckinPhoto({
+      code: "TH-2HRV3D",
+      token: "tok",
+      file: sampleFile(),
+      apiOrigin: "https://api.example",
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.includes("/upload-url")) {
+          return new Response(
+            JSON.stringify({
+              uploadUrl: "https://storage.googleapis.com/signed-put",
+              blobName: "recap_files/checkin/ev/direct.jpg",
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes("storage.googleapis.com")) {
+          throw new TypeError("Failed to fetch");
+        }
+        return new Response(null, { status: 502 });
+      },
+    }).catch((e: unknown) => e);
+    expect(isOfflineClockFailure({ error: err })).toBe(true);
+    expect(getPhotoUploadDiagnostic(err, "fallback")).toContain(
+      "gcs_put_typeerror|relay_502",
+    );
+  });
 });
 
 describe("queued recap with a photo that fails to upload", () => {

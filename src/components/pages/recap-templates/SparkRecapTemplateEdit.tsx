@@ -150,6 +150,18 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
   const [salesPerformance, setSalesPerformance] = useState(
     Boolean(template?.salesPerformance),
   );
+  const existingLayout = useMemo<Record<string, unknown>>(
+    () =>
+      template?.layout &&
+      typeof template.layout === "object" &&
+      !Array.isArray(template.layout)
+        ? (template.layout as Record<string, unknown>)
+        : {},
+    [template?.layout],
+  );
+  const [productSales, setProductSales] = useState(
+    Boolean(existingLayout.productSales),
+  );
   const [fields, setFields] = useState<DraftField[]>(() =>
     [...(template?.customField ?? [])]
       // Backend returns these order-sorted; sort again defensively.
@@ -276,6 +288,10 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
           eventTypeId,
           productSamples,
           salesPerformance,
+          layout: {
+            ...existingLayout,
+            productSales,
+          },
           // order = row index → the form renders fields top-to-bottom in this
           // order. id present → update; absent → create; omitted existing →
           // deleted (backend blocks delete if the field has submitted values).
@@ -424,6 +440,18 @@ const Inner: React.FC<{ tenantId: string; uuid: string }> = ({
               className="accent-[var(--spark-lime)]"
             />
             Track sales performance (cans / packs)
+          </label>
+          <label
+            className="flex items-center gap-2 text-sm"
+            title="On Check-In, show a compact units-sold input for each sampled product so sales attribute 100% per SKU."
+          >
+            <input
+              type="checkbox"
+              checked={productSales}
+              onChange={(e) => setProductSales(e.target.checked)}
+              className="accent-[var(--spark-lime)]"
+            />
+            Log units sold per sampled product (Check-In)
           </label>
         </div>
       </div>

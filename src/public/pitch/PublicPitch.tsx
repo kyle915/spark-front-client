@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   FileDown,
+  FileSpreadsheet,
   FileText,
   LayoutGrid,
   MoreHorizontal,
@@ -23,6 +24,12 @@ import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import PitchFootprintMap from "./PitchFootprintMap";
 import { downloadBuyerDeckPptx } from "./buyerDeckPptx";
+import { BuyerNextStepCard } from "./BuyerNextStepCard";
+import {
+  buildPitchStoreCsv,
+  downloadCsvFile,
+  sanitizeCsvFilename,
+} from "./pitchCsvExport";
 import {
   buildPitchSlidePlan,
   fetchPublicPitchPayload,
@@ -1820,6 +1827,23 @@ const PublicPitch: React.FC = () => {
                   role="menuitem"
                   onClick={() => {
                     setMoreOpen(false);
+                    const csv = buildPitchStoreCsv(data);
+                    downloadCsvFile(
+                      sanitizeCsvFilename(data.title || brandDisplayName || undefined, "store-data"),
+                      csv,
+                    );
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
+                  style={{ color: ink }}
+                >
+                  <FileSpreadsheet size={13} strokeWidth={1.85} />
+                  Download CSV
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false);
                     window.print();
                   }}
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition hover:bg-[#f6f6f2] cursor-pointer"
@@ -2309,6 +2333,16 @@ const PublicPitch: React.FC = () => {
                 </section>
               ) : null}
 
+              {token ? (
+                <BuyerNextStepCard
+                  kind="pitch"
+                  token={token}
+                  brandName={brandDisplayName || "this brand"}
+                  defaultCompany={data.buyerName || data.retailerFilter}
+                  accentHex={accentHex}
+                />
+              ) : null}
+
               <footer
                 className="pt-4 flex flex-wrap items-center justify-between gap-2 text-xs"
                 style={{ borderTop: `1px solid ${border}`, color: muted }}
@@ -2332,6 +2366,16 @@ const PublicPitch: React.FC = () => {
                 slides={slides}
                 activeSlide={clampedSlide}
                 onSelect={setActiveSlide}
+                accentHex={accentHex}
+              />
+            ) : null}
+
+            {token ? (
+              <BuyerNextStepCard
+                kind="pitch"
+                token={token}
+                brandName={brandDisplayName || "this brand"}
+                defaultCompany={data.buyerName || data.retailerFilter}
                 accentHex={accentHex}
               />
             ) : null}

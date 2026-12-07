@@ -1,4 +1,5 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
+import { Link } from "react-router";
 import ReactMarkdown, { type Components } from "react-markdown";
 
 /**
@@ -144,13 +145,49 @@ const plainComponents: Components = {
   img: () => null,
 };
 
-const AiMarkdown: React.FC<{ children: string; links?: boolean }> = ({
+const AiMarkdown: React.FC<{
+  children: string;
+  links?: boolean;
+  allowInternalLinks?: boolean;
+  onInternalNavigate?: () => void;
+}> = ({
   children,
   links = true,
-}) => (
-  <div style={{ color: "var(--spark-text)" }}>
-    <ReactMarkdown components={links ? components : plainComponents}>{children}</ReactMarkdown>
-  </div>
-);
+  allowInternalLinks = false,
+  onInternalNavigate,
+}) => {
+  const activeComponents = useMemo<Components>(() => {
+    if (links) return components;
+    if (!allowInternalLinks) return plainComponents;
+    return {
+      ...plainComponents,
+      a: ({ children: linkChildren, href }) => {
+        if (
+          typeof href === "string" &&
+          href.startsWith("/") &&
+          !href.startsWith("//")
+        ) {
+          return (
+            <Link
+              to={href}
+              onClick={onInternalNavigate}
+              className="underline underline-offset-2 font-medium transition hover:opacity-80"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {linkChildren}
+            </Link>
+          );
+        }
+        return <span>{linkChildren}</span>;
+      },
+    };
+  }, [links, allowInternalLinks, onInternalNavigate]);
+
+  return (
+    <div style={{ color: "var(--spark-text)" }}>
+      <ReactMarkdown components={activeComponents}>{children}</ReactMarkdown>
+    </div>
+  );
+};
 
 export default memo(AiMarkdown);

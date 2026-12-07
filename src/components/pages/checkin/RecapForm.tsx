@@ -192,6 +192,7 @@ import {
   enqueueRecap,
   pendingRecapBanner,
   putCheckinPhoto,
+  getPhotoUploadDiagnostic,
   NO_SIGNAL_PHOTO_MESSAGE,
   readPendingRecap,
   shouldQueueRecapResponse,
@@ -322,6 +323,9 @@ export default function RecapForm({
   photosRef.current = photos;
   const [samples, setSamples] = useState<Record<string, string>>(
     () => restored.current?.samples ?? {},
+  );
+  const [productSales, setProductSales] = useState<Record<string, string>>(
+    () => restored.current?.productSales ?? {},
   );
   const [engagements, setEngagements] = useState(
     () => restored.current?.engagements ?? "",
@@ -709,6 +713,7 @@ export default function RecapForm({
       const snapshot: Omit<RecapDraft, "v" | "savedAt"> = {
         values,
         samples,
+        ...(Object.keys(productSales).length > 0 ? { productSales } : {}),
         engagements,
         usedCorpoCard,
         ...(storeIdentity ? { store } : {}),
@@ -759,6 +764,7 @@ export default function RecapForm({
       draftScope,
       values,
       samples,
+      productSales,
       engagements,
       usedCorpoCard,
       storeIdentity,
@@ -1039,6 +1045,15 @@ export default function RecapForm({
           unrecoverable: true,
           autoRetry: false,
         });
+        if (typeof navigator === "undefined" || navigator.onLine !== false) {
+          reportFieldIssue({
+            origin: apiOrigin(),
+            code,
+            kind: "photo_upload_failed",
+            detail: `file_unreadable (${original.size}B ${original.type || "unknown"})`,
+            session: token,
+          });
+        }
         void deleteDraftPhotoFiles(code, token, [id]);
         return;
       }
@@ -1078,14 +1093,18 @@ export default function RecapForm({
       const autoRetry =
         retryableUploadFailure(failedOffline, failReason) && scheduleAutoRetry(id);
       patchPhoto(id, { state: "failed", failReason, failedOffline, autoRetry });
-      // Offline failures are expected and retried; the others are the ones a
-      // lead needs to hear about.
-      if (!failedOffline) {
+      // Report whenever the browser believes it is online: GCS PUT TypeErrors
+      // (CORS / ERR_UPLOAD_FILE_CHANGED / hostile store Wi-Fi) look like
+      // offline TypeErrors to `isOfflineClockFailure`, so gating on `!failedOffline`
+      // hid real upload failures from staff.
+      const deviceOnline =
+        typeof navigator === "undefined" || navigator.onLine !== false;
+      if (!failedOffline || deviceOnline) {
         reportFieldIssue({
           origin: apiOrigin(),
           code,
           kind: "photo_upload_failed",
-          detail: failReason,
+          detail: getPhotoUploadDiagnostic(error, failReason),
           session: token,
         });
       }
@@ -1546,6 +1565,11 @@ export default function RecapForm({
           : hasProductsSampledMultiselect
             ? []
             : fromGrid;
+    const productSalesPayload = template?.productSales
+      ? Object.entries(productSales)
+          .map(([productId, q]) => ({ productId, quantity: Number(q) }))
+          .filter((s) => Number.isFinite(s.quantity) && s.quantity > 0)
+      : [];
     const fromSamples = engagementsFromSamplesGiven(templateFields, values);
     const typed = engagements.trim() === "" ? null : Number(engagements);
     const totalEngagements = fromSamples ?? (Number.isFinite(typed) ? typed : null);
@@ -1594,6 +1618,7 @@ export default function RecapForm({
         fieldValues,
         files,
         productSamples,
+        ...(productSalesPayload.length > 0 ? { productSales: productSalesPayload } : {}),
         totalEngagements,
         templateId: template?.id,
         usedCorpoCard,
@@ -1682,6 +1707,7 @@ export default function RecapForm({
           ...(shaOf(p) ? { sha256: shaOf(p) } : {}),
         })),
         productSamples,
+        ...(productSalesPayload.length > 0 ? { productSales: productSalesPayload } : {}),
         totalEngagements,
         templateId: template?.id,
         usedCorpoCard,
@@ -2308,6 +2334,91 @@ export default function RecapForm({
           </div>
         </div>
       ) : null}
+
+      {/* Dynamic per-SKU sales capture (opt-in via template.layout.productSales).
+          Automatically lists the flavors sampled in this shift (or full catalog
+          when none picked yet) so BAs log per-SKU units sold in 2 taps without
+          needing dozens of static template fields. */}
+      {template.productSales && template.products.length > 0 ? (() => {
+        const pickedIds = new Set<string>();
+        if (hasProductsSampledMultiselect) {
+          for (const f of templateFields) {
+            if (!isProductsSampledMultiselect(f)) continue;
+            const raw = values[f.id];
+            if (!Array.isArray(raw)) continue;
+            for (const opt of raw) {
+              const matched = matchProductForSampleOption(String(opt), template.products);
+              if (matched) pickedIds.add(matched.id);
+            }
+          }
+        }
+        for (const [pid, qty] of Object.entries(samples)) {
+          if (Number(qty) > 0) pickedIds.add(pid);
+        }
+        for (const [pid, qty] of Object.entries(productSales)) {
+          if (Number(qty) > 0) pickedIds.add(pid);
+        }
+        const activeProducts =
+          pickedIds.size > 0
+            ? template.products.filter((p) => pickedIds.has(p.id))
+            : template.products;
+        const totalSoldEntered = activeProducts.reduce((sum, p) => {
+          const n = Number(productSales[p.id]);
+          return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+        }, 0);
+        return (
+          <div style={card} data-dynamic-sku-sales="true">
+            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+              <h2 style={h2}>Units sold by product</h2>
+              {totalSoldEntered > 0 ? (
+                <span style={{ fontSize: 12, fontWeight: 600, color: "#15803d" }}>
+                  Total: {totalSoldEntered.toLocaleString("en-US")} sold
+                </span>
+              ) : null}
+            </div>
+            <p style={{ ...helperText, marginTop: 2, marginBottom: 10 }}>
+              {pickedIds.size > 0
+                ? "Enter units sold for each flavor sampled during this event."
+                : "Select sampled flavors above or enter units sold per product below."}
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {activeProducts.map((p) => (
+                <div
+                  key={p.id}
+                  style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
+                >
+                  {p.imageUrl ? (
+                    <img
+                      src={p.imageUrl}
+                      alt=""
+                      style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover" }}
+                    />
+                  ) : null}
+                  <span style={{ flex: "1 1 120px", fontSize: 14 }}>{p.name}</span>
+                  <QuickCountSteppers
+                    compact
+                    value={productSales[p.id]}
+                    ariaPrefix={`${p.name} units sold`}
+                    onChange={(next) =>
+                      setProductSales((prev) => ({ ...prev, [p.id]: next }))
+                    }
+                  />
+                  <input
+                    style={{ ...input, width: 76, margin: 0 }}
+                    inputMode="numeric"
+                    aria-label={`${p.name} units sold`}
+                    placeholder="0"
+                    value={productSales[p.id] ?? ""}
+                    onChange={(e) =>
+                      setProductSales((prev) => ({ ...prev, [p.id]: e.target.value }))
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })() : null}
 
       {!hideEngagementsInput || (buckets.length === 0 && !hasPhotoField) ? (
       <div style={card}>

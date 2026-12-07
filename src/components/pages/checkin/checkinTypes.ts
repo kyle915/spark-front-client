@@ -32,6 +32,8 @@ export type Template = {
   id: string;
   name: string;
   productSamples: boolean;
+  /** When true, render a dynamic per-SKU units-sold grid for sampled products. */
+  productSales?: boolean;
   sections: TemplateSection[];
   products: TemplateProduct[];
   /** Per-SKU count copy from the template (e.g. "Cans sampled"); empty = generic. */

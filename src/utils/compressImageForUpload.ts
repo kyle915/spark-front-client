@@ -73,12 +73,18 @@ async function downscaleImage(
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return file;
+    if (!ctx) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return file;
+    }
     ctx.drawImage(img, 0, 0, w, h);
 
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/jpeg", opts.quality),
     );
+    canvas.width = 0;
+    canvas.height = 0;
     if (!blob || blob.size >= file.size) return file;
 
     const base = file.name.replace(/\.[^.]+$/, "") || "photo";
@@ -98,6 +104,34 @@ async function downscaleImage(
 export async function makeThumbnail(file: File, maxEdge = 320): Promise<File> {
   try {
     return await downscaleImage(file, { maxEdge, quality: 0.7, minBytes: 0 });
+  } catch {
+    return file;
+  }
+}
+
+export const SNAPSHOT_MAX_BYTES = 12 * 1024 * 1024;
+
+/**
+ * Copy a picked File's bytes into an in-memory ArrayBuffer-backed File.
+ *
+ * On Android Chrome, `<input type="file">` returns a handle backed by a
+ * temporary `content://` grant. When compression skips (e.g. photo < 400 KB or
+ * decode fallback), passing that raw handle straight to `fetch(PUT)` can fail
+ * with `net::ERR_UPLOAD_FILE_CHANGED` (`TypeError: Failed to fetch`) if Android
+ * revokes or mutates the grant mid-upload. Materializing into RAM eliminates it.
+ */
+export async function snapshotFileToMemory(
+  file: File,
+  maxBytes: number = SNAPSHOT_MAX_BYTES,
+): Promise<File> {
+  if (!file || file.size <= 0 || file.size > maxBytes) return file;
+  try {
+    const buf = await file.arrayBuffer();
+    if (!buf.byteLength) return file;
+    return new File([buf], file.name || "photo.jpg", {
+      type: file.type || "application/octet-stream",
+      lastModified: file.lastModified || Date.now(),
+    });
   } catch {
     return file;
   }

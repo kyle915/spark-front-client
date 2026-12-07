@@ -179,5 +179,7 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
     expect(stageSrc).toContain("data-unattributed-sold-note");
     expect(stageSrc).toContain("data-sampled-skus-companion");
     expect(stageSrc).toContain("View Samples by Product");
+    expect(stageSrc).toContain('to="/reports/sku-scorecard"');
+    expect(stageSrc).not.toContain('to="/reports/skus"');
   });
 });

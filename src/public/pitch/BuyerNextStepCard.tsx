@@ -1,0 +1,337 @@
+import { useState, type FormEvent } from "react";
+import { CheckCircle2, Send } from "lucide-react";
+import { pitchApiOrigin } from "./pitchDeckTypes";
+
+type BuyerIntent = "sample_cases" | "expansion_doors" | "buyer_call";
+
+const INTENT_OPTIONS: ReadonlyArray<{
+  value: BuyerIntent;
+  label: string;
+  placeholder: string;
+}> = [
+  {
+    value: "sample_cases",
+    label: "Request sample cases",
+    placeholder: "Which flavors, pack sizes, or distribution centers should we send samples to?",
+  },
+  {
+    value: "expansion_doors",
+    label: "Expand to more doors",
+    placeholder: "Share target regions, reset timing, or store tiers you'd like to expand into…",
+  },
+  {
+    value: "buyer_call",
+    label: "Schedule buyer call",
+    placeholder: "Share a couple of times that work this week or next…",
+  },
+];
+
+const ink = "var(--recap-text, #14160f)";
+const muted = "var(--recap-muted, #5c6154)";
+const border = "var(--recap-border, #e2e4d8)";
+
+export function BuyerNextStepCard({
+  kind,
+  token,
+  brandName,
+  defaultCompany,
+  accentHex = "#14160f",
+}: {
+  kind: "pitch" | "program";
+  token: string;
+  brandName: string;
+  defaultCompany?: string;
+  accentHex?: string;
+}) {
+  const [intent, setIntent] = useState<BuyerIntent>("sample_cases");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [company, setCompany] = useState(defaultCompany ?? "");
+  const [storesCount, setStoresCount] = useState("");
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sentMessage, setSentMessage] = useState<string | null>(null);
+
+  const activeIntent =
+    INTENT_OPTIONS.find((opt) => opt.value === intent) ?? INTENT_OPTIONS[0];
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    if (!cleanName) {
+      setError("Please enter your name.");
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      setError("Please enter a valid work email.");
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      const origin = pitchApiOrigin();
+      const endpoint =
+        kind === "pitch"
+          ? `${origin}/api/public/pitch/${encodeURIComponent(token)}/inquiry`
+          : `${origin}/api/public/program/${encodeURIComponent(token)}/inquiry`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          company: company.trim(),
+          intent,
+          storesCount: storesCount.trim(),
+          note: note.trim(),
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { ok?: boolean; message?: string }
+        | null;
+      if (res.ok && json?.ok) {
+        setSentMessage(
+          json.message ||
+            `Request sent — the ${brandName} team will follow up shortly.`,
+        );
+        setNote("");
+        return;
+      }
+      setError(
+        json?.message ||
+          "We couldn't submit your request right now. Please try again in a moment.",
+      );
+    } catch {
+      setError("Network error — please check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section
+      aria-label="Buyer next steps"
+      className="no-print print:hidden rounded-[1.5rem] p-1.5"
+      style={{
+        background: "rgba(20, 22, 15, 0.035)",
+        border: "1px solid rgba(20, 22, 15, 0.07)",
+      }}
+    >
+      <div
+        className="rounded-[1.125rem] p-5 sm:p-6 space-y-4"
+        style={{
+          background: "#ffffff",
+          border: `1px solid ${border}`,
+          boxShadow:
+            "inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 24px -18px rgba(20,22,15,0.12)",
+        }}
+      >
+        <div className="space-y-1">
+          <p
+            className="text-[11px] font-semibold uppercase tracking-[0.08em] m-0"
+            style={{ color: muted }}
+          >
+            Next step for retail buyers
+          </p>
+          <h2
+            className="display text-lg sm:text-xl font-semibold m-0"
+            style={{ letterSpacing: "-0.02em", color: ink }}
+          >
+            Ready to sample {brandName} or expand doors?
+          </h2>
+          <p className="text-xs sm:text-sm m-0" style={{ color: muted }}>
+            Send a direct request to the {brandName} team — replies go straight to your inbox.
+          </p>
+        </div>
+
+        {sentMessage ? (
+          <div
+            role="status"
+            className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+            style={{
+              background: "#ebf3e1",
+              border: "1px solid rgba(43, 76, 8, 0.22)",
+              color: "#2b4c08",
+            }}
+          >
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 size={18} strokeWidth={2} className="shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold m-0">{sentMessage}</p>
+                <p className="text-xs m-0 opacity-85">
+                  They can reply directly to {email}.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSentMessage(null)}
+              className="text-xs font-semibold underline underline-offset-2 cursor-pointer"
+              style={{ color: "#2b4c08", background: "transparent", border: "none" }}
+            >
+              Send another request
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5" noValidate>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Request type">
+              {INTENT_OPTIONS.map((opt) => {
+                const selected = intent === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setIntent(opt.value)}
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer"
+                    style={{
+                      background: selected ? accentHex : "#f6f6f2",
+                      color: selected ? "#ffffff" : ink,
+                      border: `1px solid ${selected ? accentHex : border}`,
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: ink }}>
+                  Your name <span style={{ color: "#a8340f" }}>*</span>
+                </span>
+                <input
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Jordan Rivera"
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "#fafaf7",
+                    border: `1px solid ${border}`,
+                    color: ink,
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: ink }}>
+                  Work email <span style={{ color: "#a8340f" }}>*</span>
+                </span>
+                <input
+                  type="email"
+                  required
+                  maxLength={160}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="jordan@retailer.com"
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "#fafaf7",
+                    border: `1px solid ${border}`,
+                    color: ink,
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: ink }}>
+                  Retailer / Company
+                </span>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  placeholder="Whole Foods Market"
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "#fafaf7",
+                    border: `1px solid ${border}`,
+                    color: ink,
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: ink }}>
+                  Estimated door count <span className="font-normal" style={{ color: muted }}>(optional)</span>
+                </span>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={storesCount}
+                  onChange={(e) => setStoresCount(e.target.value)}
+                  placeholder="e.g. 45 stores / Northeast region"
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "#fafaf7",
+                    border: `1px solid ${border}`,
+                    color: ink,
+                  }}
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-medium" style={{ color: ink }}>
+                Notes <span className="font-normal" style={{ color: muted }}>(optional)</span>
+              </span>
+              <textarea
+                rows={2}
+                maxLength={1000}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={activeIntent.placeholder}
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-y"
+                style={{
+                  background: "#fafaf7",
+                  border: `1px solid ${border}`,
+                  color: ink,
+                }}
+              />
+            </label>
+
+            {error ? (
+              <p
+                role="alert"
+                className="text-xs font-medium m-0"
+                style={{ color: "#a8340f" }}
+              >
+                {error}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span className="text-[11px]" style={{ color: muted }}>
+                Sent directly to the {brandName} team — no account needed.
+              </span>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                style={{
+                  background: "#14160f",
+                  color: "#ffffff",
+                  border: "1px solid #14160f",
+                }}
+              >
+                <Send size={13} strokeWidth={2} />
+                <span>{submitting ? "Sending…" : activeIntent.label}</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export default BuyerNextStepCard;

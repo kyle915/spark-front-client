@@ -47,6 +47,10 @@ import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { InkSwitch } from "@/motion/InkSwitch";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import { useAuthStore } from "@/store/authStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
 import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { fetchQuery } from "relay-runtime";
@@ -256,6 +260,8 @@ const useReportsRange = () => useContext(ReportsRangeContext);
 const useReportsRequestsRollup = () => {
   const { tenantId } = useAuthStore();
   const range = useReportsRange();
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   return useLazyLoadQuery<TenantRequestsRollupQueryType>(
     TenantRequestsRollupQuery,
     {
@@ -263,6 +269,7 @@ const useReportsRequestsRollup = () => {
       startDate: ymdLocal(range.start),
       endDate: ymdLocal(range.end),
       dateField: "created_at",
+      ...territoryArgs,
     },
     { fetchPolicy: "store-or-network" },
   ).tenantRequestsRollup;
@@ -721,9 +728,11 @@ const PeriodUnitsSoldHeadline: React.FC<{
   endDate: string;
   comparePrior: boolean;
 }> = ({ tenantId, startDate, endDate, comparePrior }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantConversionKpisQueryType>(
     TenantConversionKpisQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-and-network" },
   );
   const kpis = data.tenantConversionKpis;
@@ -749,9 +758,11 @@ const PeriodConversionSupport: React.FC<{
   endDate: string;
   comparePrior: boolean;
 }> = ({ tenantId, startDate, endDate, comparePrior }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantConversionKpisQueryType>(
     TenantConversionKpisQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   const kpis = data.tenantConversionKpis;
@@ -820,10 +831,12 @@ const VelocityFusedHeader: React.FC<{
   onSelectTab,
   rangeLabel,
 }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const convData = useLazyLoadQuery<TenantConversionKpisQueryType>(
     TenantConversionKpisQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   const priorWin = useMemo(
@@ -1057,15 +1070,21 @@ export function ProgramReportBody({
     rangeKey === "custom" && range.label.startsWith("Last ");
   const startYmd = ymdLocal(range.start);
   const endYmd = ymdLocal(range.end);
-  const filters: DashboardFilters = useMemo(
+  const territoryScope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(
+    () => territoryFilterArgs(territoryScope),
+    [territoryScope],
+  );
+  const filters: DashboardFilters & { states?: string[]; chains?: string[] } = useMemo(
     () => ({
       distributorIds: [],
       rmmAsignedId: null,
       quarter: null,
       startDate: startYmd,
       endDate: endYmd,
+      ...territoryArgs,
     }),
-    [startYmd, endYmd],
+    [startYmd, endYmd, territoryArgs],
   );
   const { dashboard } = useEventDashboardData(tenantId || "", filters, 0);
   const showAlert = useAlertStore((st) => st.showAlert);
@@ -1094,7 +1113,7 @@ export function ProgramReportBody({
       fetchQuery<ConsumerBreakdownQueryType>(
         environment,
         ConsumerBreakdownQuery,
-        { tenantId, startDate: startYmd, endDate: endYmd },
+        { tenantId, startDate: startYmd, endDate: endYmd, ...territoryArgs },
         { fetchPolicy: "store-or-network" },
       )
         .toPromise()
@@ -1102,7 +1121,7 @@ export function ProgramReportBody({
       fetchQuery<TenantConversionKpisQueryType>(
         environment,
         TenantConversionKpisQuery,
-        { tenantId, startDate: startYmd, endDate: endYmd },
+        { tenantId, startDate: startYmd, endDate: endYmd, ...territoryArgs },
         { fetchPolicy: "store-or-network" },
       )
         .toPromise()
@@ -1110,7 +1129,7 @@ export function ProgramReportBody({
       fetchQuery<TenantSkuPulseQueryType>(
         environment,
         TenantSkuPulseQuery,
-        { tenantId, startDate: startYmd, endDate: endYmd },
+        { tenantId, startDate: startYmd, endDate: endYmd, ...territoryArgs },
         { fetchPolicy: "store-or-network" },
       )
         .toPromise()
@@ -1118,7 +1137,7 @@ export function ProgramReportBody({
       fetchQuery<FieldEfficiencySectionQueryType>(
         environment,
         FieldEfficiencySectionQueryNode,
-        { tenantId, startDate: startYmd, endDate: endYmd },
+        { tenantId, startDate: startYmd, endDate: endYmd, ...territoryArgs },
         { fetchPolicy: "store-or-network" },
       )
         .toPromise()
@@ -1385,7 +1404,7 @@ export function ProgramReportBody({
           </div>
 
           {/* Compact single-row sticky toolbar: Date Range & Compare popover + Section jump pills */}
-          <div className="sticky top-0 z-20 spark-insights-range print:hidden relative">
+          <div className="spark-insights-range sticky z-20 overflow-visible print:hidden">
             {isPending ? (
               <div className="spark-transition-hairline" aria-hidden="true" />
             ) : null}

@@ -6,11 +6,15 @@ export const TenantSkuPulseQuery = graphql`
     $tenantId: ID!
     $startDate: String!
     $endDate: String!
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantSkuPulse(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       mode
       totalSamples

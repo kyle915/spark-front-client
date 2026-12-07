@@ -34,6 +34,7 @@ export type RecapDraft = {
   savedAt: number;
   values: Record<string, string | string[]>;
   samples: Record<string, string>;
+  productSales?: Record<string, string>;
   engagements: string;
   usedCorpoCard?: boolean | null;
   store?: StoreIdentityDraft;
@@ -74,6 +75,9 @@ export function asRecapDraft(raw: unknown): RecapDraft | null {
     savedAt: typeof d.savedAt === "number" && Number.isFinite(d.savedAt) ? d.savedAt : 0,
     values: d.values,
     samples: d.samples && typeof d.samples === "object" ? d.samples : {},
+    ...(d.productSales && typeof d.productSales === "object"
+      ? { productSales: d.productSales }
+      : {}),
     engagements: typeof d.engagements === "string" ? d.engagements : "",
     usedCorpoCard:
       d.usedCorpoCard === true || d.usedCorpoCard === false ? d.usedCorpoCard : null,

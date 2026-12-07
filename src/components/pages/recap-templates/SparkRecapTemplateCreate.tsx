@@ -145,6 +145,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [eventTypeId, setEventTypeId] = useState("");
   const [productSamples, setProductSamples] = useState(false);
   const [salesPerformance, setSalesPerformance] = useState(false);
+  const [productSales, setProductSales] = useState(false);
   const [fields, setFields] = useState<DraftField[]>(() => [
     {
       key: nextKey(),
@@ -272,6 +273,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           eventTypeId,
           productSamples,
           salesPerformance,
+          ...(productSales ? { layout: { productSales: true } } : {}),
           customFields: fields.map((f) => ({
             name: f.name.trim(),
             customFieldTypeId: f.fieldTypeId,
@@ -420,6 +422,18 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 className="accent-[var(--spark-lime)]"
               />
               Track sales performance (cans / packs)
+            </label>
+            <label
+              className="flex items-center gap-2 text-sm"
+              title="On Check-In, show a compact units-sold input for each sampled product so sales attribute 100% per SKU."
+            >
+              <input
+                type="checkbox"
+                checked={productSales}
+                onChange={(e) => setProductSales(e.target.checked)}
+                className="accent-[var(--spark-lime)]"
+              />
+              Log units sold per sampled product (Check-In)
             </label>
           </div>
         </div>

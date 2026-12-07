@@ -26,11 +26,15 @@ export const ConsumerBreakdownQuery = graphql`
     $tenantId: ID!
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantConsumerBreakdown(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       total
       recaps

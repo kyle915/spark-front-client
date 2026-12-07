@@ -19,10 +19,12 @@ import {
   type StorageLike,
 } from "./offlineClock";
 import { browserPlayableContentType } from "@/utils/recapFileUrl";
+import { snapshotFileToMemory } from "@/utils/compressImageForUpload";
 
 export const RECAP_FETCH_TIMEOUT_MS = 20_000;
 export const PHOTO_PUT_ATTEMPTS = 3;
 export const PHOTO_URL_TIMEOUT_MS = 20_000;
+export const PHOTO_RELAY_MAX_BYTES = 12 * 1024 * 1024;
 const PHOTO_PUT_MIN_TIMEOUT_MS = 45_000;
 // Slowest link we'll wait out: one bar of LTE inside a big-box store.
 const PHOTO_PUT_MIN_BYTES_PER_SEC = 32_000;
@@ -34,10 +36,37 @@ export const NO_SIGNAL_PHOTO_MESSAGE =
 // tile sat on "UPLOADING" forever and Submit stayed blocked. Named
 // TimeoutError so isOfflineClockFailure treats it as connectivity.
 export class PhotoUploadTimeoutError extends Error {
-  constructor() {
+  uploadDiagnostic?: string;
+  constructor(diagnostic = "gcs_put_timeout") {
     super(NO_SIGNAL_PHOTO_MESSAGE);
     this.name = "TimeoutError";
+    this.uploadDiagnostic = diagnostic;
   }
+}
+
+function attachUploadDiagnostic(error: unknown, diagnostic: string): Error {
+  const err = error instanceof Error ? error : new Error(String(error || "upload failed"));
+  try {
+    (err as Error & { uploadDiagnostic?: string }).uploadDiagnostic = diagnostic;
+  } catch {
+    /* frozen error object */
+  }
+  return err;
+}
+
+/** Concise diagnostic string for `reportFieldIssue("photo_upload_failed")`. */
+export function getPhotoUploadDiagnostic(error: unknown, fallback: string): string {
+  const tagged =
+    error && typeof error === "object" && "uploadDiagnostic" in error
+      ? String((error as { uploadDiagnostic?: unknown }).uploadDiagnostic ?? "").trim()
+      : "";
+  if (tagged) return tagged;
+  if (error instanceof Error) {
+    const tag = error.name && error.name !== "Error" ? `${error.name}: ` : "";
+    const msg = error.message.trim();
+    if (msg) return `${tag}${msg}`;
+  }
+  return fallback;
 }
 
 export function photoPutTimeoutMs(bytes: number): number {
@@ -101,6 +130,7 @@ export type PendingRecap = {
   fieldValues: { customFieldId: string; value: string }[];
   files: PendingRecapFile[];
   productSamples: { productId: string; quantity: number }[];
+  productSales?: { productId: string; quantity: number }[];
   totalEngagements: number | null;
   /** The recap form these answers were typed into. A recap queued before the
    *  BA switched program is refused instead of filed against the new form. */
@@ -603,18 +633,22 @@ export async function putCheckinPhoto(args: {
     name: args.file.name || "photo.jpg",
   });
   const filename = checkinUploadFilename(args.file.name || "photo.jpg", contentType);
+  const materialized = await snapshotFileToMemory(args.file, PHOTO_RELAY_MAX_BYTES);
   // Stamp the blob type to the signed type. Chrome on Android will PUT the
   // File's own type and ignore a mismatched Content-Type header, which 403s
   // a v4 signature (the .mov → video/mp4 rewrite hit this).
   const body =
-    args.file.type === contentType && args.file.name === filename
-      ? args.file
-      : new File([args.file], filename, { type: contentType });
+    materialized.type === contentType && materialized.name === filename
+      ? materialized
+      : new File([materialized], filename, { type: contentType });
   const urlTimeoutMs = args.timeoutMs?.url ?? PHOTO_URL_TIMEOUT_MS;
   const putTimeoutMs = args.timeoutMs?.put ?? photoPutTimeoutMs(body.size);
   let lastError: unknown = new Error("upload failed");
+  let lastStage = "upload_url";
+  let mintedOk = false;
 
   for (let attempt = 0; attempt < PHOTO_PUT_ATTEMPTS; attempt++) {
+    let stageHere = "upload_url";
     try {
       const urlRes = await fetchWithDeadline(
         fetchImpl,
@@ -637,21 +671,24 @@ export async function putCheckinPhoto(args: {
         meta = {};
       }
       if (!urlRes.ok || !meta.uploadUrl || !meta.blobName) {
+        lastStage = `upload_url_${urlRes.status}`;
         const detail =
           meta.message ||
           (urlRes.status === 429
             ? "Too many photo uploads — wait a minute, then tap Retry."
             : "Couldn't prepare that photo for upload.");
         if (isOfflineClockFailure({ status: urlRes.status })) {
-          lastError = new Error(detail);
+          lastError = attachUploadDiagnostic(new Error(detail), lastStage);
           // Rate limits need breathing room; thrashing 3 remints makes it worse.
           if (urlRes.status === 429 && attempt + 1 < PHOTO_PUT_ATTEMPTS) {
             await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
           }
           continue;
         }
-        throw new Error(detail);
+        throw attachUploadDiagnostic(new Error(detail), lastStage);
       }
+      mintedOk = true;
+      stageHere = "gcs_put";
       const put = await fetchWithDeadline(
         fetchImpl,
         meta.uploadUrl,
@@ -663,19 +700,67 @@ export async function putCheckinPhoto(args: {
         putTimeoutMs,
       );
       if (put.ok) return { blobName: meta.blobName };
+      lastStage = `gcs_put_${put.status}`;
       if (put.status === 401 || put.status === 403 || isOfflineClockFailure({ status: put.status })) {
-        lastError = new Error("upload failed");
+        lastError = attachUploadDiagnostic(new Error("upload failed"), lastStage);
         continue;
       }
-      throw new Error("upload failed");
+      throw attachUploadDiagnostic(new Error("upload failed"), lastStage);
     } catch (error) {
-      lastError = error;
+      const errStage =
+        error instanceof PhotoUploadTimeoutError
+          ? `${stageHere}_timeout`
+          : error instanceof TypeError
+            ? `${stageHere}_typeerror`
+            : lastStage;
+      lastStage = errStage;
+      lastError = attachUploadDiagnostic(error, errStage);
       // Re-trying a stalled link just triples the wait before Retry shows.
-      if (error instanceof PhotoUploadTimeoutError) throw error;
-      if (!isOfflineClockFailure({ error })) throw error;
+      if (error instanceof PhotoUploadTimeoutError) throw lastError;
+      if (!isOfflineClockFailure({ error })) throw lastError;
     }
   }
-  throw lastError instanceof Error ? lastError : new Error("upload failed");
+
+  // API-relay fallback: if `/upload-url` succeeded (so api.igniteproductions.co
+  // is reachable) but every direct GCS PUT failed (Android ERR_UPLOAD_FILE_CHANGED,
+  // QUIC reset, or Wi-Fi blocking storage.googleapis.com), relay through the API.
+  if (mintedOk && body.size > 0 && body.size <= PHOTO_RELAY_MAX_BYTES) {
+    try {
+      const form = new FormData();
+      form.append("session", args.token);
+      form.append("filename", filename);
+      form.append("contentType", contentType);
+      form.append("file", body, filename);
+      const relayRes = await fetchWithDeadline(
+        fetchImpl,
+        `${args.apiOrigin}/api/public/checkin/${encodeURIComponent(args.code)}/upload-photo`,
+        {
+          method: "POST",
+          body: form,
+        },
+        putTimeoutMs,
+      );
+      if (relayRes.ok) {
+        const relayMeta = (await relayRes.json().catch(() => ({}))) as {
+          blobName?: string;
+        };
+        if (relayMeta.blobName) {
+          return { blobName: relayMeta.blobName };
+        }
+      }
+      lastStage = `${lastStage}|relay_${relayRes.status}`;
+    } catch (relayErr) {
+      const relayKind =
+        relayErr instanceof PhotoUploadTimeoutError
+          ? "timeout"
+          : relayErr instanceof TypeError
+            ? "typeerror"
+            : "err";
+      lastStage = `${lastStage}|relay_${relayKind}`;
+    }
+  }
+
+  throw attachUploadDiagnostic(lastError, `${lastStage} (${Math.round(body.size / 1024)}KB ${contentType})`);
 }
 
 export async function flushPendingRecap(
@@ -782,6 +867,9 @@ async function flushRecapOnce(
         ...(f.sha256 ? { sha256: f.sha256 } : {}),
       })),
       productSamples: pending.productSamples,
+      ...(pending.productSales && pending.productSales.length > 0
+        ? { productSales: pending.productSales }
+        : {}),
       totalEngagements: pending.totalEngagements,
       ...(pending.templateId ? { templateId: pending.templateId } : {}),
       usedCorpoCard: pending.usedCorpoCard,

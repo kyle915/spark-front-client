@@ -347,6 +347,13 @@ const Inner: React.FC = () => {
           // preserves the template's existing field rows.
           eventTypeId={String(managingTemplate.eventType?.id ?? "")}
           productSamples={Boolean(managingTemplate.productSamples)}
+          layout={
+            managingTemplate.layout &&
+            typeof managingTemplate.layout === "object" &&
+            !Array.isArray(managingTemplate.layout)
+              ? (managingTemplate.layout as Record<string, unknown>)
+              : {}
+          }
           fields={(managingTemplate.customField ?? [])
             .filter((f): f is NonNullable<typeof f> => Boolean(f))
             .map((f) => ({
@@ -385,6 +392,7 @@ const ManageFieldsModal: React.FC<{
   templateName: string;
   eventTypeId: string;
   productSamples: boolean;
+  layout: Record<string, unknown>;
   fields: {
     id: string;
     name: string;
@@ -401,6 +409,7 @@ const ManageFieldsModal: React.FC<{
   templateName,
   eventTypeId,
   productSamples,
+  layout,
   fields,
   sections,
   fieldTypes,
@@ -427,6 +436,49 @@ const ManageFieldsModal: React.FC<{
   // reflects intent immediately; reverted in onError if the mutation
   // fails. Seeded from the prop (the template's current value).
   const [sampledOn, setSampledOn] = useState(productSamples);
+  const [perSkuSalesOn, setPerSkuSalesOn] = useState(
+    Boolean(layout?.productSales),
+  );
+
+  const togglePerSkuSales = (next: boolean) => {
+    setPerSkuSalesOn(next);
+    commitUpdateTemplate({
+      variables: {
+        input: {
+          id: templateId,
+          name: templateName,
+          eventTypeId,
+          productSamples: sampledOn,
+          layout: {
+            ...layout,
+            productSales: next,
+          },
+        },
+      },
+      onCompleted: (res) => {
+        const payload = res.updateCustomRecapTemplate;
+        if (payload?.success) {
+          showAlert(
+            next
+              ? `Per-SKU units-sold capture ON for "${templateName}".`
+              : `Per-SKU units-sold capture OFF for "${templateName}".`,
+            "success",
+          );
+          onChanged();
+        } else {
+          setPerSkuSalesOn(!next);
+          showAlert(
+            payload?.message ?? "Couldn't update template.",
+            "error",
+          );
+        }
+      },
+      onError: (err) => {
+        setPerSkuSalesOn(!next);
+        showAlert(`Update failed: ${err.message}`, "error");
+      },
+    });
+  };
 
   const toggleProductSamples = (next: boolean) => {
     // Optimistic flip so the checkbox tracks the click; revert on error.
@@ -734,6 +786,41 @@ const ManageFieldsModal: React.FC<{
             }}
           >
             {isUpdatingTemplate ? "SAVING…" : sampledOn ? "● ON" : "○ OFF"}
+          </span>
+        </div>
+
+        <div
+          className="rounded-xl px-3 py-2.5 flex items-center justify-between gap-3"
+          style={{
+            background: "var(--spark-bg)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <label
+            className="flex items-center gap-2 text-sm cursor-pointer"
+            title="When on, Check-In automatically shows a compact units-sold input for each sampled product so sales attribute 100% per SKU."
+          >
+            <input
+              type="checkbox"
+              checked={perSkuSalesOn}
+              disabled={isUpdatingTemplate}
+              onChange={(e) => togglePerSkuSales(e.target.checked)}
+              className="accent-[var(--spark-lime)]"
+            />
+            Log units sold per sampled product
+          </label>
+          <span
+            className="mono text-[10px]"
+            style={{
+              letterSpacing: "0.14em",
+              color: isUpdatingTemplate
+                ? "rgba(var(--spark-ink-rgb),0.45)"
+                : perSkuSalesOn
+                  ? "var(--spark-lime)"
+                  : "rgba(var(--spark-ink-rgb),0.4)",
+            }}
+          >
+            {isUpdatingTemplate ? "SAVING…" : perSkuSalesOn ? "● ON" : "○ OFF"}
           </span>
         </div>
 

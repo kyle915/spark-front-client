@@ -2,7 +2,11 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
   ArrowUpRight,
+  Check,
+  ChevronDown,
+  Clock,
   CornerDownRight,
+  History,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -22,6 +26,7 @@ import type { BrandChatMutationsClearMutation } from "@api/mutations/__generated
 import type { BrandChatMutationsReportUnhelpfulMutation } from "@api/mutations/__generated__/BrandChatMutationsReportUnhelpfulMutation.graphql";
 import type { JumpOrigin } from "@/motion/opsMotion";
 import AiMarkdown from "./AiMarkdown";
+import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
 import {
   AskSparkEvidenceBar,
@@ -40,6 +45,35 @@ import { streamBrandChat } from "./brandChatStream";
 
 type View = NonNullable<BrandChatQueryType["response"]["brandChat"]>;
 type Turn = View["turns"][number];
+type ChatSession = View["sessions"][number];
+
+function formatEntityChipLabel(label: string, url: string): string {
+  const clean = label.trim();
+  if (url.startsWith("/stores/")) {
+    return /^store:/i.test(clean) ? clean : `Store: ${clean}`;
+  }
+  if (url.startsWith("/recaps/")) {
+    return /^recap:/i.test(clean) ? clean : `Recap: ${clean}`;
+  }
+  if (url.startsWith("/reports/sku-scorecard")) {
+    return /^sku:/i.test(clean) ? clean : `SKU: ${clean}`;
+  }
+  return clean;
+}
+
+function formatSessionTimestamp(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "";
+  const diffMin = Math.max(0, Math.round((Date.now() - ms) / 60_000));
+  if (diffMin < 1) return "just now";
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return new Date(ms).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
@@ -111,9 +145,9 @@ function SourceChips({ turn, onNavigate }: { turn: Turn; onNavigate: () => void 
                 onClick={onNavigate}
                 className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] no-underline transition hover:opacity-80"
                 style={chip}
-                title={`Open the store page for ${l.label}`}
+                title={`Open ${l.label}`}
               >
-                <span style={TEXT}>Store: {l.label}</span>
+                <span style={TEXT}>{formatEntityChipLabel(l.label, l.url)}</span>
                 <ArrowUpRight size={11} strokeWidth={1.8} style={META} />
               </Link>
             ))}
@@ -185,7 +219,13 @@ function TurnView({
       >
         {answered ? <SourceChips turn={turn} onNavigate={onNavigate} /> : null}
         {answered ? (
-          <AiMarkdown links={false}>{turn.answer}</AiMarkdown>
+          <AiMarkdown
+            links={false}
+            allowInternalLinks
+            onInternalNavigate={onNavigate}
+          >
+            {autolinkEntitiesInMarkdown(turn.answer, turn.links)}
+          </AiMarkdown>
         ) : (
           <p className="text-[13px]" style={META}>
             {turn.answer}
@@ -239,7 +279,10 @@ export default function BrandChatPanel({
   const [view, setView] = useState<View | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [threadsOpen, setThreadsOpen] = useState(false);
+  const [switchingThread, setSwitchingThread] = useState(false);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
@@ -249,6 +292,8 @@ export default function BrandChatPanel({
   const [confirmClear, setConfirmClear] = useState(false);
   const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
   const listEnd = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const threadsMenuRef = useRef<HTMLDivElement | null>(null);
   const consumedInitialRef = useRef<string | null>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
 
@@ -257,6 +302,75 @@ export default function BrandChatPanel({
       streamAbortRef.current?.abort();
     };
   }, []);
+
+  // Only auto-focus on desktop pointer devices so mobile viewports don't pop
+  // the software keyboard over the thread when opening the panel.
+  useEffect(() => {
+    if (!view || left === 0) return;
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: fine)").matches
+    ) {
+      textareaRef.current?.focus();
+    }
+  }, [view, left]);
+
+  // Auto-grow the multiline composer textarea up to 144px.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [question]);
+
+  // Dismiss past-threads menu on outside click or Escape.
+  useEffect(() => {
+    if (!threadsOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        threadsMenuRef.current &&
+        !threadsMenuRef.current.contains(e.target as Node)
+      ) {
+        setThreadsOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setThreadsOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [threadsOpen]);
+
+  const upsertSessionEntry = useCallback(
+    (convId: string | null | undefined, promptText: string, createdAt: string) => {
+      if (!convId) return;
+      setSessions((prev) => {
+        const existing = prev.find((s) => s.conversationId === convId);
+        const updated: ChatSession = existing
+          ? {
+              ...existing,
+              turnCount: existing.turnCount + 1,
+              lastAt: createdAt || new Date().toISOString(),
+            }
+          : {
+              conversationId: convId,
+              title: promptText.slice(0, 80),
+              turnCount: 1,
+              lastAt: createdAt || new Date().toISOString(),
+            };
+        return [updated, ...prev.filter((s) => s.conversationId !== convId)].slice(
+          0,
+          15,
+        );
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
     let live = true;
@@ -276,6 +390,7 @@ export default function BrandChatPanel({
         }
         setView(v);
         setTurns([...v.turns]);
+        setSessions([...(v.sessions ?? [])]);
         setConversationId(v.conversationId ?? null);
         setLeft(v.questionsLeftThisHour);
         if (v.reason) setNotice(v.reason);
@@ -285,6 +400,42 @@ export default function BrandChatPanel({
       live = false;
     };
   }, [tenantId]);
+
+  const loadConversation = useCallback(
+    (targetConversationId: string) => {
+      if (pending || targetConversationId === conversationId) {
+        setThreadsOpen(false);
+        return;
+      }
+      streamAbortRef.current?.abort();
+      setThreadsOpen(false);
+      setSwitchingThread(true);
+      setNotice(null);
+      setConfirmClear(false);
+      fetchQuery<BrandChatQueryType>(
+        environment,
+        BrandChatQuery,
+        { tenantId, conversationId: targetConversationId },
+        { fetchPolicy: "network-only" },
+      )
+        .toPromise()
+        .then((data) => {
+          const v = data?.brandChat;
+          if (!v || !v.ok) {
+            setNotice(v?.reason || "Couldn't open that conversation.");
+            return;
+          }
+          setView(v);
+          setTurns([...v.turns]);
+          setSessions([...(v.sessions ?? [])]);
+          setConversationId(v.conversationId ?? targetConversationId);
+          setLeft(v.questionsLeftThisHour);
+        })
+        .catch(() => setNotice("Couldn't open that conversation. Try again."))
+        .finally(() => setSwitchingThread(false));
+    },
+    [pending, conversationId, tenantId],
+  );
 
   useEffect(() => {
     listEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -323,6 +474,11 @@ export default function BrandChatPanel({
             if (reply.turn) {
               setTurns((prev) => [...prev, reply.turn!]);
               setConversationId(reply.conversationId ?? null);
+              upsertSessionEntry(
+                reply.conversationId ?? reply.turn.conversationId,
+                reply.turn.question,
+                reply.turn.createdAt,
+              );
             } else if (reply.reason) {
               setNotice(reply.reason);
               setQuestion(q);
@@ -364,16 +520,26 @@ export default function BrandChatPanel({
         setStreamStatus(null);
         setStreamText("");
         setLeft(reply.questionsLeftThisHour);
+        if (typeof reply.questionsPerHour === "number" && reply.questionsPerHour > 0) {
+          setView((prev) =>
+            prev ? { ...prev, questionsPerHour: reply.questionsPerHour! } : prev,
+          );
+        }
         if (reply.turn) {
           setTurns((prev) => [...prev, reply.turn!]);
           setConversationId(reply.conversationId ?? null);
+          upsertSessionEntry(
+            reply.conversationId ?? reply.turn.conversationId,
+            reply.turn.question,
+            reply.turn.createdAt,
+          );
         } else if (reply.reason) {
           setNotice(reply.reason);
           setQuestion(q);
         }
       });
     },
-    [question, pending, tenantId, conversationId, location.pathname],
+    [question, pending, tenantId, conversationId, location.pathname, upsertSessionEntry],
   );
 
   const flagUnhelpful = useCallback(
@@ -400,6 +566,7 @@ export default function BrandChatPanel({
     setConversationId(null);
     setNotice(null);
     setConfirmClear(false);
+    setThreadsOpen(false);
   };
 
   const clearAll = () => {
@@ -410,6 +577,7 @@ export default function BrandChatPanel({
         setConfirmClear(false);
         if (res.clearBrandChat.ok) {
           newChat();
+          setSessions([]);
           setNotice("Your chat history for this brand was cleared.");
         } else {
           setNotice(res.clearBrandChat.reason || "History could not be cleared.");
@@ -437,27 +605,111 @@ export default function BrandChatPanel({
   const canAsk = Boolean(question.trim()) && !pending && left !== 0 && Boolean(view);
 
   const headerActions =
-    turns.length > 0 ? (
+    turns.length > 0 || sessions.length > 0 ? (
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px]" style={META}>
-          {turns.length} {turns.length === 1 ? "message" : "messages"}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={newChat}
-            disabled={Boolean(pending)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text-meta)",
-              border: "1px solid var(--spark-border)",
-            }}
-            title="Start a fresh conversation"
-          >
-            <RotateCcw size={11} strokeWidth={1.9} />
-            <span>New chat</span>
-          </button>
+        <div className="flex items-center gap-2 min-w-0">
+          {sessions.length > 0 ? (
+            <div ref={threadsMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setThreadsOpen((open) => !open)}
+                disabled={Boolean(pending) || switchingThread}
+                aria-haspopup="menu"
+                aria-expanded={threadsOpen}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <History size={11} strokeWidth={1.9} />
+                <span>
+                  {switchingThread
+                    ? "Loading…"
+                    : `Threads (${sessions.length})`}
+                </span>
+                <ChevronDown size={11} strokeWidth={1.9} />
+              </button>
+              {threadsOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Past conversations"
+                  className="absolute left-0 mt-1.5 w-64 max-h-64 overflow-y-auto rounded-xl p-1.5 z-30 space-y-0.5"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    boxShadow: "0 12px 28px rgba(0, 0, 0, 0.18)",
+                  }}
+                >
+                  {sessions.map((s) => {
+                    const active = s.conversationId === conversationId;
+                    const ts = formatSessionTimestamp(s.lastAt);
+                    return (
+                      <button
+                        key={s.conversationId}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => loadConversation(s.conversationId)}
+                        className="w-full flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer"
+                        style={{
+                          background: active
+                            ? "var(--spark-surface-2)"
+                            : "transparent",
+                          border: "none",
+                        }}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className="text-[11.5px] font-medium truncate m-0"
+                            style={TEXT}
+                          >
+                            {s.title || "Untitled chat"}
+                          </p>
+                          <p className="text-[10.5px] m-0 mt-0.5" style={META}>
+                            {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
+                            {ts ? ` · ${ts}` : ""}
+                          </p>
+                        </div>
+                        {active ? (
+                          <Check
+                            size={12}
+                            strokeWidth={2.2}
+                            className="shrink-0 mt-0.5"
+                            style={{ color: "var(--spark-lime)" }}
+                          />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {turns.length > 0 ? (
+            <span className="text-[11px] truncate" style={META}>
+              {turns.length} {turns.length === 1 ? "message" : "messages"}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {turns.length > 0 ? (
+            <button
+              type="button"
+              onClick={newChat}
+              disabled={Boolean(pending)}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+              style={{
+                background: "transparent",
+                color: "var(--spark-text-meta)",
+                border: "1px solid var(--spark-border)",
+              }}
+              title="Start a fresh conversation"
+            >
+              <RotateCcw size={11} strokeWidth={1.9} />
+              <span>New chat</span>
+            </button>
+          ) : null}
           {confirmClear ? (
             <span className="inline-flex items-center gap-1.5 text-[11px]" style={META}>
               <button
@@ -649,6 +901,29 @@ export default function BrandChatPanel({
         <div ref={listEnd} />
       </div>
 
+      {/* Empty-quota banner */}
+      {left === 0 && view ? (
+        <div
+          role="status"
+          className="mx-3.5 mb-2 flex items-start gap-2 rounded-xl px-3 py-2 text-[11.5px] leading-snug"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <Clock
+            size={13}
+            strokeWidth={1.9}
+            className="shrink-0 mt-0.5"
+            style={META}
+          />
+          <span>
+            You&apos;ve used all {view.questionsPerHour} questions for this hour. Quota resets automatically on a rolling 60-minute window.
+          </span>
+        </div>
+      ) : null}
+
       {/* Notice banner */}
       {notice ? (
         <p className="px-4 pb-1.5 text-[11.5px]" style={META} role="status">
@@ -669,26 +944,32 @@ export default function BrandChatPanel({
         }}
       >
         <div
-          className="flex items-center gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 transition"
+          className="flex items-end gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 transition"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
           }}
         >
-          <input
-            type="text"
+          <textarea
+            ref={textareaRef}
+            rows={1}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            disabled={Boolean(pending) || !view}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                if (canAsk) ask();
+              }
+            }}
+            disabled={Boolean(pending) || !view || left === 0}
             maxLength={500}
-            autoFocus
             placeholder={
               left === 0
-                ? "No questions left this hour"
-                : "Ask about stores, conversion, POS, or next wave…"
+                ? "Hourly limit reached — resets on a rolling window"
+                : "Ask about stores, conversion, POS, or next wave… (Shift+Enter for new line)"
             }
             aria-label="Ask Spark"
-            className="flex-1 min-w-0 bg-transparent text-[13.5px] outline-none disabled:opacity-60"
+            className="flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"
             style={{ color: "var(--spark-text)" }}
           />
           <PaperPlaneSendButton

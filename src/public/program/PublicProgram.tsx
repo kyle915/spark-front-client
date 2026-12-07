@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
+import { Download } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
+import {
+  buildProgramSummaryCsv,
+  downloadCsvFile,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
@@ -174,7 +181,32 @@ const PublicProgram: React.FC = () => {
 
   return (
     <>
-      <RecapDocument page brandName={data.brand} status="APPROVED">
+      <RecapDocument
+        page
+        brandName={data.brand}
+        status="APPROVED"
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              const csv = buildProgramSummaryCsv(data);
+              downloadCsvFile(
+                sanitizeCsvFilename(data.brand, "program-summary"),
+                csv,
+              );
+            }}
+            className="no-print print:hidden inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            style={{
+              background: "#ffffff",
+              color: text,
+              border: `1px solid ${border}`,
+            }}
+          >
+            <Download size={13} strokeWidth={1.9} />
+            <span>Download CSV</span>
+          </button>
+        }
+      >
         <main className="recap-doc-body space-y-8">
           <header className="px-1 pt-1">
             <p className="text-xs font-medium m-0" style={{ color: muted }}>
@@ -334,6 +366,14 @@ const PublicProgram: React.FC = () => {
               </ul>
               </section>
             </div>
+          ) : null}
+
+          {token ? (
+            <BuyerNextStepCard
+              kind="program"
+              token={token}
+              brandName={data.brand}
+            />
           ) : null}
 
           <p className="text-xs pt-2" style={{ color: muted }}>

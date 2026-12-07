@@ -18,6 +18,10 @@ import {
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
 import { useConsumerBreakdown, type ConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { ConsumersPerEventQuery } from "@/api/queries/ConsumersPerEventQuery";
 import type { ConsumersPerEventQuery as ConsumersPerEventQueryType } from "@api/queries/__generated__/ConsumersPerEventQuery.graphql";
 import { StoreLinksQuery } from "@/api/queries/StoreLinksQuery";
@@ -1015,9 +1019,11 @@ const StateInner: React.FC<Window> = ({
 };
 
 const ProductInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantSkuPulseQueryType>(
     TenantSkuPulseQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   const pulse = data.tenantSkuPulse;

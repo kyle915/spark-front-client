@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkGhostButton from "@/shared/SparkGhostButton";
@@ -46,6 +47,24 @@ type CronRow = {
   runCount: number;
   hoursSince: number | null;
 };
+type CheckinIssueSummaryRow = {
+  kind: string;
+  label: string;
+  count24h: number;
+  count72h: number;
+};
+type CheckinIssueRow = {
+  id: string;
+  createdAt: string;
+  kind: string;
+  label: string;
+  detail: string;
+  code: string;
+  tenantName: string;
+  tenantSlug: string;
+  eventUuid: string | null;
+  eventName: string;
+};
 type Health = {
   serverTime: string;
   gitSha: string;
@@ -56,6 +75,10 @@ type Health = {
   distinctSignatures: number;
   recentErrors: ErrorRow[];
   cronRuns: CronRow[];
+  checkinIssues24h?: number;
+  checkinIssues72h?: number;
+  checkinIssueSummary?: CheckinIssueSummaryRow[];
+  recentCheckinIssues?: CheckinIssueRow[];
 };
 
 const QUERY = `query SystemHealth {
@@ -64,6 +87,9 @@ const QUERY = `query SystemHealth {
     errors24h errors7d distinctSignatures
     recentErrors { signature message location count firstSeen lastSeen }
     cronRuns { name lastRunAt lastOk lastStatus runCount hoursSince }
+    checkinIssues24h checkinIssues72h
+    checkinIssueSummary { kind label count24h count72h }
+    recentCheckinIssues { id createdAt kind label detail code tenantName tenantSlug eventUuid eventName }
   }
 }`;
 
@@ -107,6 +133,7 @@ const Inner: React.FC = () => {
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [issueKindFilter, setIssueKindFilter] = useState<string>("all");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -155,9 +182,14 @@ const Inner: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <Stat label="ERRORS · 24H" value={String(health.errors24h)} tone={errTone(health.errors24h)} />
             <Stat label="ERRORS · 7D" value={String(health.errors7d)} tone={errTone(health.errors7d)} />
+            <Stat
+              label="FIELD ISSUES · 24H"
+              value={String(health.checkinIssues24h ?? 0)}
+              tone={errTone(health.checkinIssues24h ?? 0)}
+            />
             <Stat label="DISTINCT SIGNATURES" value={String(health.distinctSignatures)} />
             <Stat
               label="DATABASE"
@@ -173,6 +205,136 @@ const Inner: React.FC = () => {
             <p className="mt-1 text-sm" style={{ color: "var(--spark-text-secondary)" }}>
               <span className="mono">{health.gitSha}</span> · {health.revision} · as of {fmt(health.serverTime)}
             </p>
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                  Field check-in issues
+                </h2>
+                <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                  Last 72 hours ({health.checkinIssues72h ?? 0} total · {health.checkinIssues24h ?? 0} in last 24h) — reported directly from BA phones on photo uploads, GPS, and crashes.
+                </span>
+              </div>
+              {(health.checkinIssueSummary ?? []).length > 0 ? (
+                <div className="pill-group" role="tablist" aria-label="Filter field issues by kind">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={issueKindFilter === "all"}
+                    onClick={() => setIssueKindFilter("all")}
+                    className={`pill-btn ${issueKindFilter === "all" ? "on" : ""}`}
+                  >
+                    All ({health.checkinIssues72h ?? 0})
+                  </button>
+                  {(health.checkinIssueSummary ?? []).map((s) => (
+                    <button
+                      key={s.kind}
+                      type="button"
+                      role="tab"
+                      aria-selected={issueKindFilter === s.kind}
+                      onClick={() => setIssueKindFilter(s.kind)}
+                      className={`pill-btn ${issueKindFilter === s.kind ? "on" : ""}`}
+                    >
+                      {s.label} ({s.count72h})
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+              {(() => {
+                const allIssues = health.recentCheckinIssues ?? [];
+                const visibleIssues =
+                  issueKindFilter === "all"
+                    ? allIssues
+                    : allIssues.filter((row) => row.kind === issueKindFilter);
+                if (visibleIssues.length === 0) {
+                  return (
+                    <div className="p-6 text-sm" style={{ color: "var(--spark-lime)" }}>
+                      No field check-in issues recorded in the last 72 hours.
+                    </div>
+                  );
+                }
+                return (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm" style={{ minWidth: 820 }}>
+                      <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
+                        <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                          <th className="px-4 py-3">WHEN</th>
+                          <th className="px-4 py-3">ISSUE</th>
+                          <th className="px-4 py-3">BRAND / CODE</th>
+                          <th className="px-4 py-3">EVENT</th>
+                          <th className="px-4 py-3">DETAIL</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleIssues.map((row) => {
+                          const urgent =
+                            row.kind === "photo_upload_failed" ||
+                            row.kind === "page_crashed" ||
+                            row.kind === "recap_submit_failed";
+                          return (
+                            <tr key={row.id} style={{ borderBottom: "1px solid var(--spark-border)" }}>
+                              <td className="px-4 py-3 whitespace-nowrap text-xs">
+                                {fmt(row.createdAt)}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span
+                                  className="chip text-xs"
+                                  style={
+                                    urgent
+                                      ? {
+                                          borderColor: "rgba(239, 90, 42, 0.45)",
+                                          color: "var(--spark-orange)",
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  {row.label}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <div className="text-xs font-medium">{row.tenantName || "—"}</div>
+                                {row.code ? (
+                                  <div className="mono text-[10px]" style={{ color: "var(--spark-text-meta)" }}>
+                                    {row.code}
+                                  </div>
+                                ) : null}
+                              </td>
+                              <td className="px-4 py-3">
+                                {row.eventUuid ? (
+                                  <Link
+                                    to={`/event/view/${row.eventUuid}`}
+                                    className="text-xs underline underline-offset-2"
+                                    style={{ color: "var(--spark-text)" }}
+                                  >
+                                    {row.eventName || "View event"}
+                                  </Link>
+                                ) : (
+                                  <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                                    {row.eventName || "—"}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3">
+                                <div
+                                  className="mono text-xs break-words"
+                                  style={{ color: "var(--spark-text-secondary)", maxWidth: 360 }}
+                                >
+                                  {row.detail || "—"}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
 
           <div>

@@ -28,6 +28,7 @@ export type StreamBrandChatReply = {
   readonly ok: boolean;
   readonly reason: string | null;
   readonly conversationId: string | null;
+  readonly questionsPerHour?: number;
   readonly questionsLeftThisHour: number;
   readonly turn: StreamBrandChatTurn | null;
 };

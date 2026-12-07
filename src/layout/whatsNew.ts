@@ -14,6 +14,28 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07r2o",
+    date: "December 7, 2026",
+    title: "Check-In Photo Upload Resilience, Field Issues Health Feed & Dynamic Per-SKU Sales",
+    staffOnly: true,
+    items: [
+      "Hardened Check-In photo uploads against Android file-handle disconnects by snapshotting photos into memory, added an automatic server-relay upload fallback whenever direct cloud uploads fail, and ensured every online upload error reports exact diagnostics instead of failing silently.",
+      "Added a live Field Check-In Issues feed to System Health with 24h and 72h counts, issue-type filter pills, and direct links to affected activations so ops can spot and help BAs immediately.",
+      "Added an opt-in 'Log units sold per sampled product' toggle on recap templates so Check-In automatically shows a per-flavor units-sold grid for sampled products and populates the SKU Scorecard cleanly without double-counting.",
+    ],
+  },
+  {
+    id: "2026-12-07r2",
+    date: "December 7, 2026",
+    title: "Synced Territory Reporting, Buyer Deck Downloads & Upgraded Ask Spark",
+    items: [
+      "Your pinned territory and selected date range now stay in sync across Program Report charts, Product Breakdown, Field Efficiency, and the Shelf Out-of-Stock Radar on Home.",
+      "Shared Buyer Pitch Packs and Live Program Summaries now offer one-click CSV data downloads and a direct buyer next-step card so retail buyers can request sample cases, expansion doors, or a buyer call straight from the presentation — plus live deck engagement stats on Home.",
+      "Upgraded Ask Spark with an auto-growing multiline composer (Shift+Enter for new lines), a past-threads switcher to revisit earlier conversations, a clear hourly-limit notice, and clickable store, product, and recap links directly inside answers.",
+      "Fixed the 'Open full SKU scorecard' link in Program Performance so it opens the SKU Scorecard cleanly.",
+    ],
+  },
+  {
     id: "2026-12-07skuo",
     date: "December 7, 2026",
     title: "Expanded Per-SKU Sold Parsing, Catalog Matching & 200-SKU Scorecard Limit",

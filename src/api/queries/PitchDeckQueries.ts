@@ -69,6 +69,7 @@ export const PitchDeckQueriesBuyerPitchDecksQuery = graphql`
       revokedAt
       photoCount
       viewCount
+      lastViewedAt
       createdAt
       createdByEmail
     }

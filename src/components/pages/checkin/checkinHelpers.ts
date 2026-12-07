@@ -1,7 +1,11 @@
 import { clearDraft } from "./recapDraft";
 import type { DraftPhoto } from "./photoDraft";
 import { coerceHeicFile, isHeicUpload } from "./heicUpload";
-import { FIELD_PHOTO_PREP, prepareImageForUpload } from "@/utils/compressImageForUpload";
+import {
+  FIELD_PHOTO_PREP,
+  prepareImageForUpload,
+  snapshotFileToMemory,
+} from "@/utils/compressImageForUpload";
 import { createLimiter } from "./uploadLimiter";
 import {
   CLOCK_FETCH_TIMEOUT_MS,
@@ -86,7 +90,8 @@ export async function compressImage(file: File): Promise<File> {
   if (file.type.startsWith("video/") && !isHeicUpload(file)) return file;
   const coerced = await coerceHeicFile(file);
   if (!isHeicUpload(coerced)) {
-    return prepareImageForUpload(coerced, FIELD_PHOTO_PREP);
+    const prepped = await prepareImageForUpload(coerced, FIELD_PHOTO_PREP);
+    return prepped === coerced ? snapshotFileToMemory(prepped) : prepped;
   }
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -103,7 +108,8 @@ export async function compressImage(file: File): Promise<File> {
         HEIC_PREP_TIMEOUT_MS,
       );
     });
-    return await Promise.race([prepared, timed]);
+    const out = await Promise.race([prepared, timed]);
+    return out === coerced ? snapshotFileToMemory(out) : out;
   } finally {
     release();
   }

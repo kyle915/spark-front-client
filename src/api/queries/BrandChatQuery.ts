@@ -15,6 +15,12 @@ export const BrandChatQuery = graphql`
       suggestions
       questionsPerHour
       questionsLeftThisHour
+      sessions {
+        conversationId
+        title
+        turnCount
+        lastAt
+      }
       turns {
         id
         conversationId

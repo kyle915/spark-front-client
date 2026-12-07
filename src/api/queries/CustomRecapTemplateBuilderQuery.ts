@@ -51,6 +51,7 @@ export const CustomRecapTemplateBuilderQuery = graphql`
           name
           productSamples
           salesPerformance
+          layout
           eventType {
             id
             name

@@ -16,6 +16,7 @@ import ClientFieldProofStrip from "./ClientFieldProofStrip";
 import ClientWelcomeBanner from "./ClientWelcomeBanner";
 import HappeningTodayBanner from "./HappeningTodayBanner";
 import ProgramPacingBar from "./ProgramPacingBar";
+import SharedDeckEngagementStrip from "./SharedDeckEngagementStrip";
 import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
 import {
   readClientDashboardTabFromHash,
@@ -862,7 +863,17 @@ const ClientInner: React.FC = () => {
               <ShelfOosRadarCard
                 tenantId={tenantId}
                 brandName={brandLabel}
+                startDate={horizonWindow.startDate}
+                endDate={horizonWindow.endDate}
               />
+            </Suspense>
+          </ErrorBoundary>
+        ) : null}
+
+        {tenantId ? (
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <SharedDeckEngagementStrip tenantId={tenantId} />
             </Suspense>
           </ErrorBoundary>
         ) : null}

@@ -450,7 +450,7 @@ const SalesAndConversionStageBody: React.FC<{
 
       <div className="flex items-center justify-end">
         <Link
-          to="/reports/skus"
+          to="/reports/sku-scorecard"
           className="inline-flex items-center gap-1 text-xs font-medium no-underline hover:underline underline-offset-4"
           style={{ color: "var(--spark-text-secondary)" }}
         >

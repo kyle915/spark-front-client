@@ -4,6 +4,10 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { ArrowDown, ArrowUp, ArrowUpDown, Palette } from "lucide-react";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
+import {
   extractRetailerBannerName,
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
@@ -28,8 +32,20 @@ import {
 } from "./tableMagnitudeMath";
 
 const Query = graphql`
-  query FieldEfficiencySectionQuery($tenantId: ID!, $startDate: String, $endDate: String) {
-    tenantFieldEfficiency(tenantId: $tenantId, startDate: $startDate, endDate: $endDate) {
+  query FieldEfficiencySectionQuery(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantFieldEfficiency(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
       total {
         label
         recaps
@@ -468,9 +484,13 @@ export const EfficiencyTable: React.FC<{
 };
 
 const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> = (props) => {
-  const data = useLazyLoadQuery<QueryType>(Query, props, {
-    fetchPolicy: "store-and-network",
-  });
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const data = useLazyLoadQuery<QueryType>(
+    Query,
+    { ...props, ...territoryArgs },
+    { fetchPolicy: "store-and-network" },
+  );
   const eff = data.tenantFieldEfficiency;
   if (!eff || eff.total.recaps === 0) {
     return (

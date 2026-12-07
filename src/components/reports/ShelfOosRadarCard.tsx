@@ -10,6 +10,10 @@ import { directThumbUrl, thumbSources } from "@/utils/thumb";
 import { formatEventDate } from "@/utils/eventLabel";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
+import {
   buildBulkBuyerRestockDigest,
   buildBuyerRestockNote,
   buildShelfOosRadarItems,
@@ -42,6 +46,8 @@ export const ShelfOosRadarCard: React.FC<{
   maxVisible = 6,
 }) => {
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const effectiveStart = useMemo(
     () => startDate ?? defaultLast30Start(),
     [startDate],
@@ -52,6 +58,7 @@ export const ShelfOosRadarCard: React.FC<{
       tenantId,
       startDate: effectiveStart,
       endDate: endDate ?? null,
+      ...territoryArgs,
     },
     { fetchPolicy: "store-or-network" },
   );
