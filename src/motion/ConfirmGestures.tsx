@@ -146,12 +146,37 @@ export interface SwipeToConfirmProps {
   style?: React.CSSProperties;
 }
 
+function hexLuminanceForSwipe(hex: string | undefined): number | null {
+  if (!hex) return null;
+  const cleaned = hex.trim().replace(/^#/, "");
+  let rgb: [number, number, number] | null = null;
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    rgb = [
+      parseInt(cleaned[0]! + cleaned[0]!, 16),
+      parseInt(cleaned[1]! + cleaned[1]!, 16),
+      parseInt(cleaned[2]! + cleaned[2]!, 16),
+    ];
+  } else if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    rgb = [
+      parseInt(cleaned.slice(0, 2), 16),
+      parseInt(cleaned.slice(2, 4), 16),
+      parseInt(cleaned.slice(4, 6), 16),
+    ];
+  }
+  if (!rgb) return null;
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * toLinear(rgb[0]) + 0.7152 * toLinear(rgb[1]) + 0.0722 * toLinear(rgb[2]);
+}
+
 export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
   label,
   busyLabel = "Working…",
   doneLabel = "Confirmed",
   accent = "var(--spark-lime)",
-  textColor = "var(--spark-on-accent, #0a0d09)",
+  textColor,
   busy = false,
   done = false,
   disabled = false,
@@ -159,13 +184,58 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
   style,
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const fillRef = useRef<HTMLSpanElement | null>(null);
+  const labelRef = useRef<HTMLSpanElement | null>(null);
+  const thumbRef = useRef<HTMLSpanElement | null>(null);
+  const draggingRef = useRef(false);
+  const progressRef = useRef(0);
   const startXRef = useRef(0);
   const maxTravelRef = useRef(1);
   const thumbWidth = 48;
 
+  // Guard white/near-white hex accents so the track never vanishes against a
+  // light card, and pick readable dark/light ink automatically when hex is given.
+  const accentLum = hexLuminanceForSwipe(accent);
+  const safeAccent = accentLum !== null && accentLum > 0.84 ? "#1c1917" : accent;
+  const safeLum = hexLuminanceForSwipe(safeAccent);
+  const isDarkBg = safeLum !== null && safeLum < 0.36;
+  const resolvedTextColor =
+    textColor ?? (safeLum !== null ? (isDarkBg ? "#ffffff" : "#0a0d09") : "var(--spark-on-accent, #0a0d09)");
+  const fillBg = isDarkBg ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.14)";
+
   const locked = disabled || busy || done;
+
+  const applyVisualProgress = (p: number, isDragging: boolean) => {
+    const travelPx = p * maxTravelRef.current;
+    if (fillRef.current) {
+      fillRef.current.style.transition = isDragging
+        ? "none"
+        : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+      fillRef.current.style.transform = `scaleX(${p})`;
+    }
+    if (labelRef.current) {
+      labelRef.current.style.transition = isDragging ? "none" : "opacity 180ms ease";
+      labelRef.current.style.opacity = String(
+        isDragging ? Math.max(0.25, 1 - p * 0.9) : 1,
+      );
+    }
+    if (thumbRef.current) {
+      thumbRef.current.style.transition = isDragging
+        ? "none"
+        : "transform 260ms cubic-bezier(0.34, 1.35, 0.64, 1)";
+      thumbRef.current.style.transform = `translateX(${travelPx}px)`;
+    }
+  };
+
+  useEffect(() => {
+    if (draggingRef.current) return;
+    const track = trackRef.current;
+    if (track) {
+      maxTravelRef.current = Math.max(1, track.clientWidth - thumbWidth - 8);
+    }
+    progressRef.current = done ? 1 : 0;
+    applyVisualProgress(done ? 1 : 0, false);
+  }, [done]);
 
   const beginDrag = (clientX: number, pointerId: number, el: HTMLElement) => {
     if (locked) return;
@@ -173,7 +243,9 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
     if (!track) return;
     maxTravelRef.current = Math.max(1, track.clientWidth - thumbWidth - 8);
     startXRef.current = clientX;
-    setDragging(true);
+    draggingRef.current = true;
+    progressRef.current = 0;
+    applyVisualProgress(0, true);
     try {
       el.setPointerCapture(pointerId);
     } catch {
@@ -182,25 +254,22 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
   };
 
   const moveDrag = (clientX: number) => {
-    if (!dragging || locked) return;
+    if (!draggingRef.current || locked) return;
     const p = swipeProgressFromDelta(clientX - startXRef.current, maxTravelRef.current);
-    setProgress(p);
+    progressRef.current = p;
+    applyVisualProgress(p, true);
   };
 
   const endDrag = () => {
-    if (!dragging) return;
-    const committed = progress >= SWIPE_COMMIT_THRESHOLD;
-    setDragging(false);
-    setProgress(0);
+    if (!draggingRef.current) return;
+    const committed = progressRef.current >= SWIPE_COMMIT_THRESHOLD;
+    draggingRef.current = false;
+    progressRef.current = 0;
+    applyVisualProgress(done ? 1 : 0, false);
     if (committed && !locked) {
       onConfirm();
     }
   };
-
-  const rightEdge = trackRef.current
-    ? Math.max(0, trackRef.current.clientWidth - thumbWidth - 8)
-    : maxTravelRef.current;
-  const travelPx = dragging ? progress * maxTravelRef.current : done ? rightEdge : 0;
 
   return (
     <div
@@ -220,8 +289,8 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
         minHeight: 54,
         width: "100%",
         borderRadius: 14,
-        background: accent,
-        color: textColor,
+        background: safeAccent,
+        color: resolvedTextColor,
         opacity: disabled && !busy && !done ? 0.5 : 1,
         fontWeight: 700,
         fontSize: 15,
@@ -230,25 +299,28 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
       }}
     >
       <span
+        ref={fillRef}
         className="spark-swipe-fill"
         aria-hidden
         style={{
-          background: "rgba(0,0,0,0.14)",
-          transform: `scaleX(${done ? 1 : progress})`,
-          transition: dragging ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+          background: fillBg,
+          transform: `scaleX(${done ? 1 : 0})`,
+          transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       />
       <span
+        ref={labelRef}
         className="relative z-10 pointer-events-none"
         style={{
           paddingLeft: thumbWidth / 2,
-          opacity: dragging ? Math.max(0.25, 1 - progress * 0.9) : 1,
-          transition: dragging ? "none" : "opacity 180ms ease",
+          opacity: 1,
+          transition: "opacity 180ms ease",
         }}
       >
         {busy ? busyLabel : done ? doneLabel : `Slide to ${label.toLowerCase()}`}
       </span>
       <span
+        ref={thumbRef}
         className="spark-swipe-thumb"
         aria-hidden
         onPointerDown={(e) => beginDrag(e.clientX, e.pointerId, e.currentTarget)}
@@ -257,10 +329,8 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
         onPointerCancel={endDrag}
         style={{
           width: thumbWidth,
-          transform: `translateX(${travelPx}px)`,
-          transition: dragging
-            ? "none"
-            : "transform 260ms cubic-bezier(0.34, 1.35, 0.64, 1)",
+          transform: "translateX(0px)",
+          transition: "transform 260ms cubic-bezier(0.34, 1.35, 0.64, 1)",
         }}
       >
         {done ? (

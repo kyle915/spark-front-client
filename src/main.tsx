@@ -34,6 +34,14 @@ async function mount() {
       void import("@/components/pages/checkin/SparkCheckin").catch(() => {});
     } else if (/^\/r\/[^/]+/.test(pathname)) {
       void import("@/public/recaps/PublicRecap").catch(() => {});
+    } else if (/^\/report\/[^/]+/.test(pathname)) {
+      void import("@/public/reports/PublicCampaignReport").catch(() => {});
+    } else if (/^\/c\/[^/]+/.test(pathname)) {
+      void import("@/public/receipts/CampaignUpload").catch(() => {});
+    } else if (/^\/invoice\/[^/]+/.test(pathname)) {
+      void import("@/public/billing/PublicInvoice").catch(() => {});
+    } else if (/^\/live\/[^/]+/.test(pathname)) {
+      void import("@/components/pages/staffing/SparkClientLive").catch(() => {});
     }
     Root = (await import("./public/PublicFieldApp")).default;
   } else {

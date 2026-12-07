@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06p1",
+    date: "December 6, 2026",
+    title: "Shareable Link Reliability, First-Comment Support & Buyer Pack Fixes",
+    items: [
+      "Shareable public links for campaign reports, invoices, live event boards, and consumer rebate pages now load reliably on every device without blank screens.",
+      "Approved shared recaps now let your team post the first comment directly on the page, keep feedback visible if a sign-off save retries, and enforce high-contrast document labels.",
+      "Buyer Proof Packs now scope photo library filters directly to the active brand workspace and preserve in-progress form edits cleanly while open.",
+    ],
+  },
+  {
+    id: "2026-12-06p1o",
+    date: "December 6, 2026",
+    title: "Phase 1 Security Hardening, BA Swipe-to-Confirm Polish & Ops Link Fixes",
+    staffOnly: true,
+    items: [
+      "Hardened tenant and role isolation across user updates, linked sheet and external RMM settings, staffing invite and bulk-assign actions, recap and mobile job queries, dashboard period comparisons, public recap approval gates, and cancelled public approval links.",
+      "Upgraded BA Check-In Swipe-to-Confirm with zero-jank ref-driven drag tracking and automatic light/dark contrast clamping across all brand colors.",
+      "Fixed Quick-Peek Edit 404 routes on Approvals and Master Tracker, ensured Admin Recap Quick-Peek copies canonical client.igniteproductions.co share links, fixed Torch Re-book bar routing, and resolved the Store Profile non-request StaffView crash.",
+    ],
+  },
+  {
     id: "2026-12-06rs",
     date: "December 6, 2026",
     title: "Stable Event-Date Sorting on Needs Review Recaps (Opt-In Needs Eyes Sort)",

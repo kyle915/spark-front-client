@@ -228,6 +228,7 @@ const PublicRecap: React.FC = () => {
   const [loadErr, setLoadErr] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
   const [signoffBusy, setSignoffBusy] = useState(false);
+  const [signoffError, setSignoffError] = useState<string | null>(null);
   const [feedbackTrigger, setFeedbackTrigger] = useState<number>(() =>
     readSignoffIntent() === "feedback" ? 1 : 0,
   );
@@ -316,6 +317,7 @@ const PublicRecap: React.FC = () => {
     async (status: "looks_good" | "has_feedback", comment: string) => {
       if (!signoffUrl) return;
       setSignoffBusy(true);
+      setSignoffError(null);
       try {
         const res = await fetch(signoffUrl, {
           method: "POST",
@@ -324,15 +326,15 @@ const PublicRecap: React.FC = () => {
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setLoadErr({
-            error: (json as ApiError).error || "invalid",
-            message:
-              (json as ApiError).message || "Couldn't save your sign-off.",
-          });
+          setSignoffError(
+            (json as ApiError).message || "Couldn't save your sign-off.",
+          );
           return;
         }
         const payload = (json as { recap?: PublicRecapPayload }).recap;
         if (payload) setRecap(payload);
+      } catch {
+        setSignoffError("Couldn't reach Spark right now — please try again.");
       } finally {
         setSignoffBusy(false);
       }
@@ -849,6 +851,19 @@ const PublicRecap: React.FC = () => {
 
               <div className="md:col-span-2 space-y-6">
                 <div id="public-recap-signoff">
+                  {signoffError ? (
+                    <div
+                      role="alert"
+                      className="mb-3 rounded-[10px] px-3.5 py-2.5 text-xs font-medium"
+                      style={{
+                        background: "rgba(239, 90, 42, 0.1)",
+                        border: "1px solid rgba(239, 90, 42, 0.32)",
+                        color: "#9a3412",
+                      }}
+                    >
+                      {signoffError}
+                    </div>
+                  ) : null}
                   <RecapClientSignoff
                     existingStatus={recap.clientSignoff?.status}
                     existingComment={recap.clientSignoff?.comment}
@@ -862,7 +877,7 @@ const PublicRecap: React.FC = () => {
                   />
                 </div>
 
-                {recap.approved && (recap.comments?.length ?? 0) > 0 ? (
+                {recap.approved ? (
                   <RecapComments
                     comments={recap.comments ?? []}
                     busy={commentBusy}

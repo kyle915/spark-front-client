@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router";
 import { CalendarPlus, Repeat } from "lucide-react";
+import { useAuthStore } from "@/store/authStore";
+import { isTorchTenant } from "@/field/torch";
 import {
   buildRebookWaveHref,
   buildTopStoresPlanHref,
@@ -23,6 +25,8 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
   noun = "top stores",
   compact = false,
 }) => {
+  const { tenantSlug, tenantMeta } = useAuthStore();
+  const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const nextMonth = useMemo(() => computeNextMonthWindow(), []);
   const cleanNames = useMemo(
     () => storeNames.map((s) => s.trim()).filter(Boolean),
@@ -32,10 +36,12 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
   if (cleanNames.length === 0) return null;
 
   const waveHref = buildRebookWaveHref(cleanNames, nextMonth);
-  const planHref = buildTopStoresPlanHref({
-    storeNames: cleanNames,
-    window: nextMonth,
-  });
+  const planHref = torch
+    ? "/field-marketing"
+    : buildTopStoresPlanHref({
+        storeNames: cleanNames,
+        window: nextMonth,
+      });
 
   return (
     <div
@@ -70,10 +76,14 @@ export const RebookTopStoresBar: React.FC<RebookTopStoresBarProps> = ({
         <Link
           to={planHref}
           className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 no-underline whitespace-nowrap"
-          title={`Pre-fill a new ${nextMonth.monthLabel} campaign plan with these doors`}
+          title={
+            torch
+              ? "Open Field Marketing plans"
+              : `Pre-fill a new ${nextMonth.monthLabel} campaign plan with these doors`
+          }
         >
           <CalendarPlus size={13} strokeWidth={1.9} aria-hidden="true" />
-          <span>Draft campaign plan</span>
+          <span>{torch ? "Field marketing plans" : "Draft campaign plan"}</span>
         </Link>
         <Link
           to={waveHref}

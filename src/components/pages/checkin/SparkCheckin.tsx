@@ -2356,6 +2356,9 @@ function CheckedInFlow({
     );
   }
 
+  const swipeAccent = safeButtonAccent(accent);
+  const swipeInk = inkOnAccent(swipeAccent);
+
   const renderShiftActions = (compact: boolean) => {
     const fit = (base: CSSProperties): CSSProperties =>
       compact
@@ -2381,8 +2384,8 @@ function CheckedInFlow({
                 label="Clock in"
                 busyLabel="Clocking in…"
                 doneLabel="Clocked in"
-                accent={accent}
-                textColor="#0a0d09"
+                accent={swipeAccent}
+                textColor={swipeInk}
                 busy={busy === "in"}
                 done={inPhase === "success"}
                 disabled={busy !== ""}
@@ -2400,8 +2403,8 @@ function CheckedInFlow({
                 label="Clock out"
                 busyLabel="Clocking out…"
                 doneLabel="Clocked out"
-                accent={accent}
-                textColor="#0a0d09"
+                accent={swipeAccent}
+                textColor={swipeInk}
                 busy={busy === "out"}
                 disabled={busy !== ""}
                 onConfirm={() => clock("out")}
@@ -2439,8 +2442,8 @@ function CheckedInFlow({
                 label="Clock in"
                 busyLabel="Clocking in…"
                 doneLabel="Clocked in"
-                accent={accent}
-                textColor="#0a0d09"
+                accent={swipeAccent}
+                textColor={swipeInk}
                 busy={busy === "in"}
                 done={inPhase === "success"}
                 disabled={busy !== ""}
@@ -2481,8 +2484,8 @@ function CheckedInFlow({
                   label="Clock out"
                   busyLabel="Clocking out…"
                   doneLabel="Clocked out"
-                  accent={accent}
-                  textColor="#0a0d09"
+                  accent={swipeAccent}
+                  textColor={swipeInk}
                   busy={busy === "out"}
                   disabled={busy !== ""}
                   onConfirm={() => clock("out")}

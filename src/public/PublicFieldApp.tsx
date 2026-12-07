@@ -24,6 +24,14 @@ const PublicJobBoard = lazy(() => import("@/public/jobs/PublicJobBoard"));
 const PublicClock = lazy(() => import("@/public/clock/PublicClock"));
 const PublicPitch = lazy(() => import("@/public/pitch/PublicPitch"));
 const PublicCaseDrop = lazy(() => import("@/public/drops/PublicCaseDrop"));
+const PublicCampaignReport = lazy(
+  () => import("@/public/reports/PublicCampaignReport"),
+);
+const CampaignUpload = lazy(() => import("@/public/receipts/CampaignUpload"));
+const PublicInvoice = lazy(() => import("@/public/billing/PublicInvoice"));
+const SparkClientLive = lazy(
+  () => import("@/components/pages/staffing/SparkClientLive"),
+);
 const ProviderMobileSubmitPage = lazy(
   () => import("@/pilot/ProviderMobileSubmitPage"),
 );
@@ -72,6 +80,10 @@ export default function PublicFieldApp() {
           <Route path="/clock/:token" element={<PublicClock />} />
           <Route path="/pitch/:token" element={<PublicPitch />} />
           <Route path="/drop/:token" element={<PublicCaseDrop />} />
+          <Route path="/report/:token" element={<PublicCampaignReport />} />
+          <Route path="/c/:slug" element={<CampaignUpload />} />
+          <Route path="/invoice/:token" element={<PublicInvoice />} />
+          <Route path="/live/:token" element={<SparkClientLive />} />
         </Routes>
       </Suspense>
       </CheckinErrorBoundary>

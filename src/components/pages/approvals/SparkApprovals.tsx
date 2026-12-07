@@ -1329,7 +1329,7 @@ const ApprovalsInner: React.FC = () => {
         requester: focusedRow.requester,
         statusNote: focusedRow.statusNote,
         fullHref: `/request/view/${focusedRow.uuid}`,
-        editHref: `/requests/edit/${focusedRow.uuid}`,
+        editHref: `/request/edit/${focusedRow.uuid}`,
         canApprove: true,
       }
     : null;

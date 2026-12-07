@@ -2122,6 +2122,8 @@ body { background: var(--spark-bg); }
   --spark-surface-2: #ffffff;
   --spark-border: #e2e4d8;
   --spark-text: #14160f;
+  --spark-lime: #3f5c12;
+  --spark-on-accent: #f6f6f2;
   --spark-ink-rgb: 20, 22, 15;
   --spark-accent-rgb: 20, 22, 15;
   --spark-field-bg: #ffffff;

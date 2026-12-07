@@ -22,6 +22,7 @@ import { inputColorScheme } from "@/theme/inputColorScheme";
 const BUYER_PACK_BOOTSTRAP_QUERY = `
   query BuyerProofPackBootstrap($tenantId: ID) {
     photoWall(
+      tenantId: $tenantId
       startDate: null
       endDate: null
       retailer: null
@@ -252,10 +253,14 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     null,
   );
   const autoGenFiredKeyRef = useRef<string | null>(null);
+  const wasOpenRef = useRef(false);
 
-  // Sync context defaults whenever the drawer opens from Reports or Account Map.
+  // Sync context defaults strictly on the open: false -> true transition
+  // so parent re-renders never wipe in-progress edits inside the drawer.
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
     const cleanInitRet =
       initialRetailer && initialRetailer !== "all" ? initialRetailer.trim() : "";
     const cleanInitMkt =

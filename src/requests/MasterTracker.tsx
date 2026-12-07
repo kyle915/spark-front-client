@@ -1272,7 +1272,7 @@ const TrackerTable: React.FC<{
         openShiftsOpen: targetRow.openShiftsOpen,
         reportHref: !isClient ? `/report-view/${targetRow.uuid}` : null,
         fullHref: trackerRowDestination(targetRow),
-        editHref: canEdit ? `/requests/edit/${targetRow.uuid}` : null,
+        editHref: canEdit ? `/request/edit/${targetRow.uuid}` : null,
         canApprove:
           (slug === "pending" || slug === "queue") &&
           !declinedIds.has(targetRow.uuid),

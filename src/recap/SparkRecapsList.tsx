@@ -141,6 +141,7 @@ import { RecapReviewFlagBadges } from "./RecapReviewFlagBadges";
 import { useRecapReviewFlags } from "./useRecapReviewFlags";
 import type { ReviewFlagSummary } from "./reviewCheckDisplay";
 import { useRecapTypeCounts } from "./useRecapTypeCounts";
+import { recapShareOrigin } from "@/utils/publicHosts";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import {
   countRecapTriage,
@@ -5263,7 +5264,7 @@ export default function SparkRecapsList() {
             }}
             onCopyShareLink={async (item) => {
               const url = buildPublicRecapShareUrl(
-                window.location.origin,
+                recapShareOrigin(),
                 item.shareToken,
               );
               if (!url) return;
