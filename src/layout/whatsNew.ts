@@ -14,6 +14,25 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06p2",
+    date: "December 6, 2026",
+    title: "Inline Recap Feedback on Approvals & Read-Only Billing & Invoices",
+    items: [
+      "Approvals (/my-approvals) now shows published recaps awaiting your brand sign-off and lets you Approve or Request Changes / leave a note directly from each row or Quick Peek.",
+      "Brand workspaces now include a read-only Billing & Invoices view in the sidebar so your team can review issued invoices, track open and paid balances, copy share links, and download PDFs anytime.",
+    ],
+  },
+  {
+    id: "2026-12-06p2o",
+    date: "December 6, 2026",
+    title: "Field Check-In PWA Hardening, Offline Training Cache & Direct Camera Capture",
+    staffOnly: true,
+    items: [
+      "Upgraded the BA Check-In PWA with crisp 192px/512px/maskable home-screen icons, offline caching for /training/ assets and API guides, 1-tap Maps store links, and top-level clock-out queue flushing.",
+      "Added a direct Take photo camera button beside Upload photo in every recap photo bucket, fixed non-duplicate 409 recap handling so queued answers and blobs stay safe, and surfaced an explicit warning banner if any queued photo fails after retries.",
+    ],
+  },
+  {
     id: "2026-12-06p1",
     date: "December 6, 2026",
     title: "Shareable Link Reliability, First-Comment Support & Buyer Pack Fixes",

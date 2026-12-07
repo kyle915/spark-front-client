@@ -78,10 +78,8 @@ const EMPTY_CUSTOM_PAGE: CustomRecapsListQueryType["response"] = {
     edges: [],
   },
 };
-import { ApproveRecapMutation } from "@/api/mutations/ApproveRecapMutation";
-import type { ApproveRecapMutation as ApproveRecapMutationType } from "@api/mutations/__generated__/ApproveRecapMutation.graphql";
-import { ApproveCustomRecapMutation } from "@/api/mutations/ApproveCustomRecapMutation";
-import type { ApproveCustomRecapMutation as ApproveCustomRecapMutationType } from "@api/mutations/__generated__/ApproveCustomRecapMutation.graphql";
+import { RecapClientSignoffMutation } from "@/api/mutations/RecapClientSignoffMutation";
+import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } from "@api/mutations/__generated__/RecapClientSignoffMutation.graphql";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import { approvalNumberParts, type ApprovalNumbers } from "./approvalNumbers";
 import {
@@ -116,27 +114,21 @@ type PendingRequestNode = NonNullable<
  * tracking, "copy queue for Slack"), this page answers one question for
  * a client: "what recaps are still waiting on me?"
  *
- * It lists the client's own recaps that haven't been signed off yet
- * (approved == false), each with the event/recap summary and a
- * "Review" link to the recap detail. No admin ops controls.
+ * It lists ops-approved recaps for the client's brand that still await
+ * client sign-off (`approved: true, hasClientFeedback: false`), each with
+ * the event/recap summary, Quick Peek, and a "Review" link to the recap
+ * detail. No admin ops controls.
  *
  * DATA SCOPE — safe. Both `recaps` and `customRecaps` are tenant-scoped
- * server-side (recaps/queries.py filters `event__tenant_id=tenant_id`),
- * and we pass `useAuthStore().tenantId` — the same id every per-tenant
- * surface resolves — so a client only ever sees their own tenant's
- * recaps. We additionally pass `approved: false` to fetch only the
- * pending pile.
+ * server-side (`recaps/queries.py` forces `approved=True` and filters
+ * `event__tenant_id=tenant_id`), and `hasClientFeedback: false` returns
+ * only recaps with no client sign-off yet (`client_signoff_status == ""`).
  *
- * ONE-CLICK SIGN-OFF (safe as of the recap-IDOR sweep). approveRecap /
- * approveCustomRecap are now tenant-scoped on the backend: they authorize
- * the caller against the recap's owning tenant (#708) and a cross-tenant
- * id is denied with a non-existence-leaking "not found" (#247). So a
- * client can sign off their OWN recap straight from this list, and a
- * guessed cross-tenant id can neither be approved nor probed. Each row
- * keeps its "Review" link to the detail view; the inline "Approve" adds a
- * two-step confirm so a sign-off (which emails the requestor + mapped RMM
- * the PDF) is never a single stray click. On success the row drops off
- * immediately (the approved=false query also prunes it on its next fetch).
+ * CLIENT SIGN-OFF & FEEDBACK — all row, bulk, and Quick Peek actions call
+ * `submitRecapClientSignoff` (`looks_good` for sign-off, `has_feedback`
+ * with a comment for requesting changes) so Ops approval (`approveRecap` /
+ * `approveCustomRecap`) stays strictly Ops-admin-only while clients close
+ * the feedback loop inline.
  */
 
 type PendingRecap = {
@@ -199,49 +191,70 @@ const ApprovalRow: React.FC<{
       ? `/recap/view-custom/${row.uuid}`
       : `/recap/view/${row.uuid}`;
 
-  // Both hooks are created unconditionally (rules of hooks); we fire the one
-  // matching this row's kind. Approval is tenant-scoped server-side (#708)
-  // and cross-tenant ids read as "not found" (#247), so this is safe.
-  const [commitLegacy, legacyInFlight] =
-    useMutation<ApproveRecapMutationType>(ApproveRecapMutation);
-  const [commitCustom, customInFlight] =
-    useMutation<ApproveCustomRecapMutationType>(ApproveCustomRecapMutation);
+  const [commitSignoff, inFlight] =
+    useMutation<RecapClientSignoffMutationType>(RecapClientSignoffMutation);
 
   const [confirming, setConfirming] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackNote, setFeedbackNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const inFlight = legacyInFlight || customInFlight;
-  useEscapeClose(confirming, () => setConfirming(false), {
+  useEscapeClose(confirming || feedbackOpen, () => {
+    setConfirming(false);
+    setFeedbackOpen(false);
+  }, {
     priority: LAYER_PRIORITY.MENU,
     saving: inFlight,
   });
   const hasPhotos = Boolean(row.heroImage) || row.fileCount > 0;
   const numberParts = approvalNumberParts(row.numbers);
 
-  const approve = useCallback(() => {
-    setError(null);
-    const key = `${row.kind}:${row.id}`;
-    const fail = (msg?: string | null) =>
-      setError(msg ?? "Couldn't sign off this recap. Please try again.");
-    if (row.kind === "custom") {
-      commitCustom({
-        variables: { input: { id: row.id, approved: true } },
-        onCompleted: (res) =>
-          res.approveCustomRecap?.success
-            ? onApproved(key)
-            : fail(res.approveCustomRecap?.message),
+  const submitSignoff = useCallback(
+    (status: "looks_good" | "has_feedback", comment?: string | null) => {
+      setError(null);
+      const key = `${row.kind}:${row.id}`;
+      const fail = (msg?: string | null) =>
+        setError(msg ?? "Couldn't save your sign-off. Please try again.");
+      commitSignoff({
+        variables: {
+          input:
+            row.kind === "custom"
+              ? {
+                  customRecapId: row.id,
+                  status,
+                  comment: comment ?? null,
+                }
+              : {
+                  recapId: row.id,
+                  status,
+                  comment: comment ?? null,
+                },
+        },
+        onCompleted: (res) => {
+          if (res.submitRecapClientSignoff?.success) {
+            setConfirming(false);
+            setFeedbackOpen(false);
+            setFeedbackNote("");
+            onApproved(key);
+          } else {
+            fail(res.submitRecapClientSignoff?.message);
+          }
+        },
         onError: () => fail(),
       });
-    } else {
-      commitLegacy({
-        variables: { input: { id: row.id, approved: true } },
-        onCompleted: (res) =>
-          res.approveRecap?.success
-            ? onApproved(key)
-            : fail(res.approveRecap?.message),
-        onError: () => fail(),
-      });
+    },
+    [row.kind, row.id, commitSignoff, onApproved],
+  );
+
+  const approve = useCallback(() => submitSignoff("looks_good", null), [submitSignoff]);
+
+  const sendFeedback = useCallback(() => {
+    const trimmed = feedbackNote.trim();
+    if (!trimmed) {
+      setError("Add a short note so Ignite Ops knows what to follow up on.");
+      return;
     }
-  }, [row.kind, row.id, commitCustom, commitLegacy, onApproved]);
+    submitSignoff("has_feedback", trimmed);
+  }, [feedbackNote, submitSignoff]);
 
   return (
     <li
@@ -425,7 +438,7 @@ const ApprovalRow: React.FC<{
                 opacity: inFlight ? 0.6 : 1,
                 cursor: inFlight ? "default" : "pointer",
               }}
-              title="Confirm — this signs off the recap and emails the requestor + RMM"
+              title="Confirm — records your brand sign-off and notifies Ignite Ops"
             >
               {inFlight ? "Signing off…" : "Confirm sign-off"}
             </button>
@@ -444,37 +457,126 @@ const ApprovalRow: React.FC<{
               Cancel
             </button>
           </>
-        ) : hasPhotos ? (
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-            style={{
-              background: "transparent",
-              color: "var(--spark-lime)",
-              border: "1px solid var(--spark-lime)",
-              cursor: "pointer",
-            }}
-            title="Review the photos on this row, then confirm"
-          >
-            Approve
-          </button>
         ) : (
-          <Link
-            to={reviewTo}
-            className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-            style={{
-              background: "transparent",
-              color: "var(--spark-lime)",
-              textDecoration: "none",
-              border: "1px solid var(--spark-lime)",
-            }}
-            title="Open the recap — there are no photos on this row"
-          >
-            Review first
-          </Link>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setConfirming(false);
+                setFeedbackOpen((v) => !v);
+              }}
+              disabled={inFlight}
+              className="px-3.5 py-2 rounded-xl text-sm font-semibold transition"
+              style={{
+                background: feedbackOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
+                color: feedbackOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
+                border: `1px solid ${feedbackOpen ? "var(--spark-orange)" : "var(--spark-border)"}`,
+                cursor: inFlight ? "default" : "pointer",
+              }}
+              title="Request changes or leave feedback for Ignite Ops"
+            >
+              Request changes
+            </button>
+            {hasPhotos ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setFeedbackOpen(false);
+                  setConfirming(true);
+                }}
+                className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                style={{
+                  background: "transparent",
+                  color: "var(--spark-lime)",
+                  border: "1px solid var(--spark-lime)",
+                  cursor: "pointer",
+                }}
+                title="Review the photos on this row, then confirm"
+              >
+                Approve
+              </button>
+            ) : (
+              <Link
+                to={reviewTo}
+                className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                style={{
+                  background: "transparent",
+                  color: "var(--spark-lime)",
+                  textDecoration: "none",
+                  border: "1px solid var(--spark-lime)",
+                }}
+                title="Open the recap — there are no photos on this row"
+              >
+                Review first
+              </Link>
+            )}
+          </>
         )}
       </div>
+      {feedbackOpen ? (
+        <div
+          className="w-full pt-3 mt-1 flex flex-col gap-2"
+          style={{ borderTop: "1px solid var(--spark-border)" }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <label
+            htmlFor={`client-feedback-${row.kind}-${row.id}`}
+            className="text-xs font-medium"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Request changes or leave feedback for Ignite Ops
+          </label>
+          <textarea
+            id={`client-feedback-${row.kind}-${row.id}`}
+            rows={2}
+            value={feedbackNote}
+            onChange={(e) => {
+              setFeedbackNote(e.target.value);
+              if (error) setError(null);
+            }}
+            placeholder="e.g. Missing close-up of endcap display, or please double-check units sold…"
+            className="w-full rounded-xl px-3 py-2 text-sm resize-y"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          />
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={inFlight}
+              onClick={() => {
+                setFeedbackOpen(false);
+                setError(null);
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={{
+                background: "transparent",
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={inFlight}
+              onClick={sendFeedback}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
+              style={{
+                background: "var(--spark-orange)",
+                color: "#ffffff",
+                border: "none",
+              }}
+            >
+              {inFlight ? "Sending…" : "Send feedback"}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </li>
   );
 };
@@ -596,7 +698,9 @@ const ClientApprovalsInner: React.FC<{
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const listFilters = useMemo(
     () =>
-      tenantId ? { tenantId, approved: false, ...territoryArgs } : null,
+      tenantId
+        ? { tenantId, approved: true, hasClientFeedback: false, ...territoryArgs }
+        : null,
     [tenantId, territoryArgs],
   );
 
@@ -780,21 +884,18 @@ const ClientApprovalsMerged: React.FC<{
   const signOffOne = useCallback(
     (row: PendingRecap) =>
       new Promise<boolean>((resolve) => {
-        if (row.kind === "custom") {
-          commitMutation<ApproveCustomRecapMutationType>(environment, {
-            mutation: ApproveCustomRecapMutation,
-            variables: { input: { id: row.id, approved: true } },
-            onCompleted: (res) => resolve(Boolean(res.approveCustomRecap?.success)),
-            onError: () => resolve(false),
-          });
-        } else {
-          commitMutation<ApproveRecapMutationType>(environment, {
-            mutation: ApproveRecapMutation,
-            variables: { input: { id: row.id, approved: true } },
-            onCompleted: (res) => resolve(Boolean(res.approveRecap?.success)),
-            onError: () => resolve(false),
-          });
-        }
+        commitMutation<RecapClientSignoffMutationType>(environment, {
+          mutation: RecapClientSignoffMutation,
+          variables: {
+            input:
+              row.kind === "custom"
+                ? { customRecapId: row.id, status: "looks_good", comment: null }
+                : { recapId: row.id, status: "looks_good", comment: null },
+          },
+          onCompleted: (res) =>
+            resolve(Boolean(res.submitRecapClientSignoff?.success)),
+          onError: () => resolve(false),
+        });
       }),
     [],
   );
@@ -1150,7 +1251,11 @@ const ClientApprovalsMerged: React.FC<{
               )
             : null;
 
-        const approveFromPeek = (item: RecapQuickPeekItem) => {
+        const submitPeekSignoff = (
+          item: RecapQuickPeekItem,
+          status: "looks_good" | "has_feedback",
+          comment: string | null,
+        ) => {
           if (peekApproving) return;
           setPeekApproving(true);
           const key = `${item.kind}:${item.id}`;
@@ -1161,22 +1266,27 @@ const ClientApprovalsMerged: React.FC<{
               if (filteredRows.length <= 1) setPeekIndex(null);
             }
           };
-          if (item.kind === "custom") {
-            commitMutation<ApproveCustomRecapMutationType>(environment, {
-              mutation: ApproveCustomRecapMutation,
-              variables: { input: { id: item.id, approved: true } },
-              onCompleted: (res) => done(Boolean(res.approveCustomRecap?.success)),
-              onError: () => done(false),
-            });
-          } else {
-            commitMutation<ApproveRecapMutationType>(environment, {
-              mutation: ApproveRecapMutation,
-              variables: { input: { id: item.id, approved: true } },
-              onCompleted: (res) => done(Boolean(res.approveRecap?.success)),
-              onError: () => done(false),
-            });
-          }
+          commitMutation<RecapClientSignoffMutationType>(environment, {
+            mutation: RecapClientSignoffMutation,
+            variables: {
+              input:
+                item.kind === "custom"
+                  ? { customRecapId: item.id, status, comment }
+                  : { recapId: item.id, status, comment },
+            },
+            onCompleted: (res) =>
+              done(Boolean(res.submitRecapClientSignoff?.success)),
+            onError: () => done(false),
+          });
         };
+
+        const approveFromPeek = (item: RecapQuickPeekItem) =>
+          submitPeekSignoff(item, "looks_good", null);
+
+        const requestChangesFromPeek = (
+          item: RecapQuickPeekItem,
+          comment: string,
+        ) => submitPeekSignoff(item, "has_feedback", comment);
 
         return (
           <RecapQuickPeekSheet
@@ -1207,6 +1317,7 @@ const ClientApprovalsMerged: React.FC<{
             approving={peekApproving}
             onApprove={approveFromPeek}
             onApproveAndNext={approveFromPeek}
+            onRequestFeedback={requestChangesFromPeek}
             onOpenFull={(item) => {
               setPeekIndex(null);
               navigate(

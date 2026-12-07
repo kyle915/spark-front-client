@@ -1283,11 +1283,7 @@ const RequestsLinks = {
     },
     {
       path: "/billing",
-      component: (
-        <AdminOnly>
-          <SparkBilling />
-        </AdminOnly>
-      ),
+      component: <SparkBilling />,
       isPublic: false,
     },
   ],

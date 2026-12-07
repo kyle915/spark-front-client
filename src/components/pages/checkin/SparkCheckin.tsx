@@ -104,12 +104,16 @@ import {
   type PendingClockOut,
 } from "./offlineClock";
 import {
+  clearPartialPhotoWarning,
   clearPendingRecap,
   clearRecapRejection,
   offlineRecapBanner,
+  partialPhotoWarningBanner,
+  readPartialPhotoWarning,
   readPendingRecap,
   queueRetryDelayMs,
   rejectedRecapBanner,
+  type PartialPhotoWarning,
   type PendingRecap,
 } from "./offlineRecap";
 import {
@@ -609,17 +613,26 @@ export default function SparkCheckin() {
       void flushPendingClock({
         code,
         postClock: (body) => postCheckinClock(code, body),
-      }).then(() =>
-        flushPendingMileage({
-          code,
-          postMileage: (body) => postCheckinPayableMileage(code, body),
-        }),
-      ).then((result) => {
-        if (result === "flushed" || result === "already") void refresh();
-        return flushQueuedRecap(code);
-      }).then((result) => {
-        if (result === "flushed" || result === "already") void refresh();
-      });
+      })
+        .then(() =>
+          flushPendingClockOut({
+            code,
+            postClock: (body) => postCheckinClock(code, body),
+          }),
+        )
+        .then(() =>
+          flushPendingMileage({
+            code,
+            postMileage: (body) => postCheckinPayableMileage(code, body),
+          }),
+        )
+        .then((result) => {
+          if (result === "flushed" || result === "already") void refresh();
+          return flushQueuedRecap(code);
+        })
+        .then((result) => {
+          if (result === "flushed" || result === "already") void refresh();
+        });
     };
     const onOnline = () => flush();
     const onVis = () => {
@@ -941,8 +954,43 @@ function Header({ ctx }: { ctx: Context }) {
         {when && window_ ? " · " : ""}
         {window_}
       </div>
-      {ev.address ? <div style={{ color: "#44403c", fontSize: 13, opacity: 1, marginTop: 2 }}>{ev.address}</div> : null}
+      {ev.address ? (
+        <div style={{ color: "#44403c", fontSize: 13, opacity: 1, marginTop: 2 }}>
+          <MapAddressLink address={ev.address} />
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function mapsHref(address: string): string {
+  return `https://maps.google.com/?q=${encodeURIComponent(address.trim())}`;
+}
+
+function MapAddressLink({
+  address,
+  style,
+}: {
+  address: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <a
+      href={mapsHref(address)}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      title={`Open ${address} in Maps`}
+      style={{
+        color: "inherit",
+        textDecoration: "underline",
+        textUnderlineOffset: 3,
+        textDecorationColor: "rgba(28, 25, 23, 0.35)",
+        ...style,
+      }}
+    >
+      {address}
+    </a>
   );
 }
 
@@ -1229,6 +1277,8 @@ function CheckedInFlow({
   const [queuedRecap, setQueuedRecap] = useState<PendingRecap | null>(() =>
     readPendingRecap(code),
   );
+  const [partialPhotoWarning, setPartialPhotoWarning] =
+    useState<PartialPhotoWarning | null>(() => readPartialPhotoWarning(code));
   const [queuedMileage, setQueuedMileage] = useState<PendingMileage | null>(() =>
     readPendingMileage(code),
   );
@@ -1522,6 +1572,7 @@ function CheckedInFlow({
     }
     if (result === "flushed" || result === "already") {
       setQueuedRecap(readPendingRecap(code));
+      setPartialPhotoWarning(readPartialPhotoWarning(code));
       await onRefresh();
     }
     return result;
@@ -2595,9 +2646,11 @@ function CheckedInFlow({
                 >
                   <dt style={{ color: "#57534e", fontWeight: 500 }}>Where</dt>
                   <dd style={{ margin: 0, color: "#1c1917", fontWeight: 500, textAlign: "right" }}>
-                    {[ctx.event?.date ? fmtDay(ctx.event.date) : null, ctx.event?.address]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {ctx.event?.date ? fmtDay(ctx.event.date) : null}
+                    {ctx.event?.date && ctx.event?.address ? " · " : null}
+                    {ctx.event?.address ? (
+                      <MapAddressLink address={ctx.event.address} />
+                    ) : null}
                   </dd>
                 </div>
               ) : null}
@@ -2671,10 +2724,13 @@ function CheckedInFlow({
                 Tap Clock in when you arrive. Your hours start then.
               </div>
             ) : null}
-            {ctx.event?.date ? (
+            {ctx.event?.date || ctx.event?.address ? (
               <div style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 2 }}>
-                {fmtDay(ctx.event.date)}
-                {ctx.event.address ? ` · ${ctx.event.address}` : ""}
+                {ctx.event?.date ? fmtDay(ctx.event.date) : null}
+                {ctx.event?.date && ctx.event?.address ? " · " : null}
+                {ctx.event?.address ? (
+                  <MapAddressLink address={ctx.event.address} />
+                ) : null}
               </div>
             ) : null}
             {clockInAt && effectiveClock !== "clocked_in" ? (
@@ -2898,6 +2954,44 @@ function CheckedInFlow({
             </div>
           </div>
         ) : null}
+        {partialPhotoWarning ? (
+          <div
+            role="alert"
+            style={{
+              marginTop: 12,
+              padding: "10px 12px",
+              borderRadius: 10,
+              border: "1px solid #b45309",
+              background: "#fffbeb",
+              color: "#78350f",
+              fontSize: 14,
+              lineHeight: 1.4,
+            }}
+          >
+            <strong>Some photos didn&apos;t upload.</strong>{" "}
+            {partialPhotoWarningBanner(partialPhotoWarning)}
+            <div style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  clearPartialPhotoWarning(code);
+                  setPartialPhotoWarning(null);
+                }}
+                style={{
+                  background: "transparent",
+                  border: "1px solid #b45309",
+                  color: "#78350f",
+                  borderRadius: 8,
+                  padding: "6px 10px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        ) : null}
         {queuedRecap?.rejected ? (
           <div
             role="alert"
@@ -3077,10 +3171,10 @@ function CheckedInFlow({
                 >
                   <span style={{ opacity: 0.45, minWidth: 18 }}>{i + 1}.</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    {st.name || st.address || "Logged stop"}
+                    {st.name || (st.address ? <MapAddressLink address={st.address} /> : "Logged stop")}
                     {st.name && st.address ? (
-                      <span style={{ display: "block", fontSize: 11, opacity: 0.55 }}>
-                        {st.address}
+                      <span style={{ display: "block", fontSize: 11, opacity: 0.7 }}>
+                        <MapAddressLink address={st.address} />
                       </span>
                     ) : null}
                   </span>

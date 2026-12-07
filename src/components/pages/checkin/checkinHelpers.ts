@@ -253,7 +253,12 @@ export const writeIdentity = (code: string, who: Identity): void => {
 export async function postCheckinClock(
   code: string,
   body: Record<string, unknown>,
-): Promise<{ ok: boolean; status: number; alreadyIn?: boolean }> {
+): Promise<{
+  ok: boolean;
+  status: number;
+  alreadyIn?: boolean;
+  alreadyOut?: boolean;
+}> {
   const res = await fetchWithTimeout(
     `${apiOrigin()}/api/public/checkin/${encodeURIComponent(code)}/clock`,
     {
@@ -263,13 +268,19 @@ export async function postCheckinClock(
     },
   );
   let alreadyIn = false;
+  let alreadyOut = false;
   try {
-    const json = (await res.clone().json()) as { alreadyIn?: boolean; clock?: Clock };
+    const json = (await res.clone().json()) as {
+      alreadyIn?: boolean;
+      alreadyOut?: boolean;
+      clock?: Clock;
+    };
     alreadyIn = Boolean(json.alreadyIn || json.clock?.state === "clocked_in");
+    alreadyOut = Boolean(json.alreadyOut || json.clock?.state === "clocked_out");
   } catch {
     /* gateway / empty */
   }
-  return { ok: res.ok, status: res.status, alreadyIn };
+  return { ok: res.ok, status: res.status, alreadyIn, alreadyOut };
 }
 
 export async function postCheckinPayableMileage(
@@ -309,10 +320,24 @@ export async function postCheckinPayableMileage(
   return { ok: res.ok, status: res.status, claim, payableMileage, message };
 }
 
+const NON_DUPLICATE_CONFLICT_CODES = new Set([
+  "timesheet_only",
+  "no_template",
+  "program_changed",
+  "store_change_blocked",
+  "stale_template",
+]);
+
 export async function postCheckinRecap(
   code: string,
   body: Record<string, unknown>,
-): Promise<{ ok: boolean; status: number; already?: boolean; message?: string }> {
+): Promise<{
+  ok: boolean;
+  status: number;
+  already?: boolean;
+  permanentConflict?: boolean;
+  message?: string;
+}> {
   const res = await fetchWithTimeout(
     `${apiOrigin()}/api/public/checkin/${encodeURIComponent(code)}/recap`,
     {
@@ -323,6 +348,7 @@ export async function postCheckinRecap(
     RECAP_FETCH_TIMEOUT_MS,
   );
   let already = false;
+  let permanentConflict = false;
   let success: boolean | undefined;
   let message: string | undefined;
   try {
@@ -333,15 +359,26 @@ export async function postCheckinRecap(
       success?: boolean;
       message?: string;
       error?: string;
+      code?: string;
     };
     already = Boolean(json.already || json.alreadySubmitted || json.hasRecap);
     success = json.success;
+    const errCode = (json.error || json.code || "").trim().toLowerCase();
+    if (res.status === 409 && !already && NON_DUPLICATE_CONFLICT_CODES.has(errCode)) {
+      permanentConflict = true;
+    }
     message = recapSubmitErrorMessage(json, res.status);
   } catch {
     message = recapSubmitErrorMessage(null, res.status);
   }
-  if (res.status === 409) already = true;
-  return { ok: res.ok && success !== false, status: res.status, already, message };
+  if (res.status === 409 && !permanentConflict) already = true;
+  return {
+    ok: res.ok && success !== false,
+    status: res.status,
+    already,
+    permanentConflict,
+    message,
+  };
 }
 
 export async function flushQueuedRecap(code: string) {

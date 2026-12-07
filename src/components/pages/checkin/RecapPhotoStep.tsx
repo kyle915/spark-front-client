@@ -116,6 +116,11 @@ export function PhotoBucketZone({
     libraryRef.current?.click();
   };
 
+  const triggerCamera = () => {
+    setExpanded(true);
+    cameraRef.current?.click();
+  };
+
   return (
     <div
       data-completeness-target={`bucket:${bucket.id}`}
@@ -269,7 +274,10 @@ export function PhotoBucketZone({
               <div
                 style={{
                   flex: "0 0 auto",
-                  width: "clamp(140px, 42%, 184px)",
+                  width: "clamp(146px, 44%, 196px)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
                 }}
               >
                 <button
@@ -278,8 +286,8 @@ export function PhotoBucketZone({
                   aria-label={actionLabel}
                   style={{
                     width: "100%",
-                    minHeight: 48,
-                    padding: "10px 12px",
+                    minHeight: 46,
+                    padding: "9px 12px",
                     borderRadius: 12,
                     background: "#ffffff",
                     border: `1.5px dashed ${strokeOnLight}`,
@@ -297,6 +305,31 @@ export function PhotoBucketZone({
                   }}
                 >
                   {allowVideo ? "+ Upload media" : "+ Upload photo"}
+                </button>
+                <button
+                  type="button"
+                  onClick={triggerCamera}
+                  aria-label={`Take photo for ${bucket.name}`}
+                  style={{
+                    width: "100%",
+                    minHeight: 40,
+                    padding: "7px 12px",
+                    borderRadius: 10,
+                    background: "rgba(28, 25, 23, 0.05)",
+                    border: "1px solid rgba(28, 25, 23, 0.16)",
+                    color: "#1c1917",
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    lineHeight: 1.2,
+                    textAlign: "center",
+                    cursor: "pointer",
+                    touchAction: "manipulation",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  Take photo
                 </button>
               </div>
             ) : (

@@ -101,6 +101,7 @@ export function RecapQuickPeekSheet({
   approving = false,
   onApprove,
   onApproveAndNext,
+  onRequestFeedback,
   onCopyShareLink,
   onOpenShareModal,
   onDownloadPdf,
@@ -123,6 +124,7 @@ export function RecapQuickPeekSheet({
   approving?: boolean;
   onApprove?: (recap: RecapQuickPeekItem) => void;
   onApproveAndNext?: (recap: RecapQuickPeekItem) => void;
+  onRequestFeedback?: (recap: RecapQuickPeekItem, comment: string) => void;
   onCopyShareLink?: (recap: RecapQuickPeekItem) => Promise<void> | void;
   onOpenShareModal?: (recap: RecapQuickPeekItem) => void;
   onDownloadPdf?: (recap: RecapQuickPeekItem) => Promise<void> | void;
@@ -138,6 +140,8 @@ export function RecapQuickPeekSheet({
   const [photoIndex, setPhotoIndex] = useState(0);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [zippingPhotos, setZippingPhotos] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackDraft, setFeedbackDraft] = useState("");
 
   const { photos, loadingPhotos } = useQuickPeekPhotos(recap, open);
   const tenantId = useAuthStore((s) => s.tenantId);
@@ -168,6 +172,8 @@ export function RecapQuickPeekSheet({
     setPhotoIndex(0);
     setDownloadingPdf(false);
     setZippingPhotos(false);
+    setFeedbackOpen(false);
+    setFeedbackDraft("");
   }, [recap?.uuid]);
 
   const emptyShell = recap ? recapIsEmptyShell(recap) : false;
@@ -728,7 +734,73 @@ export function RecapQuickPeekSheet({
                   </kbd>
                 </button>
               ) : null}
+              {isClient && allowClientApprove && onRequestFeedback ? (
+                <button
+                  type="button"
+                  disabled={approving}
+                  onClick={() => setFeedbackOpen((v) => !v)}
+                  className="px-3.5 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-50"
+                  style={{
+                    border: `1px solid ${feedbackOpen ? "var(--spark-orange)" : "var(--spark-border)"}`,
+                    color: feedbackOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
+                    background: feedbackOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
+                  }}
+                >
+                  Request changes
+                </button>
+              ) : null}
             </>
+          ) : null}
+
+          {feedbackOpen && isClient && allowClientApprove && onRequestFeedback ? (
+            <div className="w-full pt-2 flex flex-col gap-2">
+              <textarea
+                rows={2}
+                value={feedbackDraft}
+                onChange={(e) => setFeedbackDraft(e.target.value)}
+                placeholder="Leave feedback or request changes for Ignite Ops…"
+                className="w-full rounded-lg px-3 py-2 text-sm resize-y"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={approving}
+                  onClick={() => {
+                    setFeedbackOpen(false);
+                    setFeedbackDraft("");
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-secondary)",
+                    background: "transparent",
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={approving || !feedbackDraft.trim()}
+                  onClick={() => {
+                    const note = feedbackDraft.trim();
+                    if (!note) return;
+                    onRequestFeedback(recap, note);
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
+                  style={{
+                    background: "var(--spark-orange)",
+                    color: "#ffffff",
+                  }}
+                >
+                  {approving ? "Sending…" : "Send feedback"}
+                </button>
+              </div>
+            </div>
           ) : null}
 
           {recap.shareToken && onCopyShareLink ? (

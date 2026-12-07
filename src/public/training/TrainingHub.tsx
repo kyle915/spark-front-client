@@ -239,20 +239,53 @@ function ResourceCard({
   );
 }
 
+const TRAINING_CACHE_PREFIX = "spark:training-hub:v1:";
+
+function readCachedTrainingHub(code: string): Hub | null {
+  if (!code || typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(`${TRAINING_CACHE_PREFIX}${code}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Hub;
+    return parsed && typeof parsed.brandName === "string" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedTrainingHub(code: string, hub: Hub): void {
+  if (!code || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      `${TRAINING_CACHE_PREFIX}${code}`,
+      JSON.stringify(hub),
+    );
+  } catch {
+    /* private mode or quota full */
+  }
+}
+
 export default function TrainingHub() {
   const { code = "" } = useParams<{ code: string }>();
-  const [hub, setHub] = useState<Hub | null>(null);
+  const [hub, setHub] = useState<Hub | null>(() => readCachedTrainingHub(code));
+  const [fromOfflineCache, setFromOfflineCache] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !readCachedTrainingHub(code));
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const cached = readCachedTrainingHub(code);
+    if (!cached) setLoading(true);
     setError(null);
     try {
       const res = await fetch(
         `${apiOrigin()}/api/public/training/${encodeURIComponent(code)}`,
       );
       if (!res.ok) {
+        if (res.status !== 404 && cached) {
+          setHub(cached);
+          setFromOfflineCache(true);
+          return;
+        }
         setError(
           res.status === 404
             ? "This training link isn't active. Check the link, or ask your Ignite contact for a new one."
@@ -260,9 +293,17 @@ export default function TrainingHub() {
         );
         return;
       }
-      setHub((await res.json()) as Hub);
+      const fresh = (await res.json()) as Hub;
+      setHub(fresh);
+      setFromOfflineCache(false);
+      writeCachedTrainingHub(code, fresh);
     } catch {
-      setError("Couldn't load the training. Check your connection and try again.");
+      if (cached) {
+        setHub(cached);
+        setFromOfflineCache(true);
+      } else {
+        setError("Couldn't load the training. Check your connection and try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -326,6 +367,43 @@ export default function TrainingHub() {
 
   return shell(
     <>
+      {fromOfflineCache ? (
+        <div
+          role="status"
+          style={{
+            marginTop: 16,
+            padding: "10px 14px",
+            borderRadius: 12,
+            background: "rgba(180, 83, 9, 0.12)",
+            border: "1px solid rgba(180, 83, 9, 0.35)",
+            color: theme.text,
+            fontSize: 13,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <span>Offline copy — saved on this phone while you have no signal.</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            style={{
+              background: "transparent",
+              border: "1px solid rgba(180, 83, 9, 0.45)",
+              color: theme.text,
+              borderRadius: 8,
+              padding: "4px 10px",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Refresh
+          </button>
+        </div>
+      ) : null}
       <header style={{ padding: "56px 0 36px" }}>
         <div
           style={{

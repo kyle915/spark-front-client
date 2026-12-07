@@ -23,6 +23,7 @@ import { DeleteInvoiceMutation } from "@/api/mutations/DeleteInvoiceMutation";
 import type { DeleteInvoiceMutation as DeleteInvoiceMutationType } from "@api/mutations/__generated__/DeleteInvoiceMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import useSparkRole from "@/hooks/useSparkRole";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
 import { invoicePublicUrl } from "@/utils/publicHosts";
@@ -69,6 +70,13 @@ const STATUS_TABS: { key: StatusFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "draft", label: "Draft" },
   { key: "sent", label: "Sent" },
+  { key: "paid", label: "Paid" },
+  { key: "void", label: "Void" },
+];
+
+const CLIENT_STATUS_TABS: { key: StatusFilter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "sent", label: "Open" },
   { key: "paid", label: "Paid" },
   { key: "void", label: "Void" },
 ];
@@ -168,7 +176,10 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({
 );
 
 // ─── Copyable client share link ────────────────────────────────────────
-const ShareLink: React.FC<{ token: string }> = ({ token }) => {
+const ShareLink: React.FC<{ token: string; readOnly?: boolean }> = ({
+  token,
+  readOnly = false,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const url = invoiceShareUrl(token);
   const [copied, setCopied] = useState(false);
@@ -177,7 +188,7 @@ const ShareLink: React.FC<{ token: string }> = ({ token }) => {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      showAlert("Client link copied.", "success");
+      showAlert("Invoice link copied.", "success");
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       showAlert(
@@ -198,7 +209,7 @@ const ShareLink: React.FC<{ token: string }> = ({ token }) => {
       }}
       title={url}
     >
-      {copied ? "✓ LINK COPIED" : "COPY CLIENT LINK"}
+      {copied ? "LINK COPIED" : readOnly ? "COPY LINK" : "COPY CLIENT LINK"}
     </button>
   );
 };
@@ -622,11 +633,12 @@ const InvoiceFormModal: React.FC<{
 // ─── Invoice row ───────────────────────────────────────────────────────
 const InvoiceRow: React.FC<{
   invoice: Invoice;
+  readOnly?: boolean;
   onEdit: () => void;
   onSetStatus: (status: string) => void;
   onDelete: () => void;
   busy: boolean;
-}> = ({ invoice, onEdit, onSetStatus, onDelete, busy }) => {
+}> = ({ invoice, readOnly = false, onEdit, onSetStatus, onDelete, busy }) => {
   const chip = statusChip(invoice.status);
   const total = formatMoney(num(invoice.total), invoice.currency);
   const status = invoice.status;
@@ -679,55 +691,69 @@ const InvoiceRow: React.FC<{
         className="flex items-center gap-x-4 gap-y-2 mt-4 pt-4 flex-wrap"
         style={{ borderTop: "1px solid var(--spark-border)" }}
       >
-        <button
-          type="button"
-          onClick={onEdit}
-          className="mono text-[11px]"
-          style={{ letterSpacing: "0.12em", color: "var(--spark-text-secondary)" }}
-        >
-          ✎ EDIT
-        </button>
+        {!readOnly ? (
+          <>
+            <button
+              type="button"
+              onClick={onEdit}
+              className="mono text-[11px]"
+              style={{ letterSpacing: "0.12em", color: "var(--spark-text-secondary)" }}
+            >
+              EDIT
+            </button>
 
-        {/* Status transitions: draft → sent → paid; void from anywhere but
-            paid; un-void back to draft. */}
-        {status === "draft" && (
-          <StatusAction
-            label="MARK SENT"
-            icon="➤"
-            color="var(--spark-sky)"
-            busy={busy}
-            onClick={() => onSetStatus("sent")}
-          />
-        )}
-        {status === "sent" && (
-          <StatusAction
-            label="MARK PAID"
-            icon="✓"
-            color="var(--spark-lime)"
-            busy={busy}
-            onClick={() => onSetStatus("paid")}
-          />
-        )}
-        {(status === "draft" || status === "sent") && (
-          <StatusAction
-            label="VOID"
-            icon="∅"
-            color="var(--spark-orange)"
-            busy={busy}
-            onClick={() => onSetStatus("void")}
-          />
-        )}
-        {status === "void" && (
-          <StatusAction
-            label="REOPEN AS DRAFT"
-            icon="↺"
-            color="rgba(255,255,255,0.6)"
-            busy={busy}
-            onClick={() => onSetStatus("draft")}
-          />
+            {/* Status transitions: draft → sent → paid; void from anywhere but
+                paid; un-void back to draft. */}
+            {status === "draft" && (
+              <StatusAction
+                label="MARK SENT"
+                icon="➤"
+                color="var(--spark-sky)"
+                busy={busy}
+                onClick={() => onSetStatus("sent")}
+              />
+            )}
+            {status === "sent" && (
+              <StatusAction
+                label="MARK PAID"
+                icon="✓"
+                color="var(--spark-lime)"
+                busy={busy}
+                onClick={() => onSetStatus("paid")}
+              />
+            )}
+            {(status === "draft" || status === "sent") && (
+              <StatusAction
+                label="VOID"
+                icon="∅"
+                color="var(--spark-orange)"
+                busy={busy}
+                onClick={() => onSetStatus("void")}
+              />
+            )}
+            {status === "void" && (
+              <StatusAction
+                label="REOPEN AS DRAFT"
+                icon="↺"
+                color="rgba(255,255,255,0.6)"
+                busy={busy}
+                onClick={() => onSetStatus("draft")}
+              />
+            )}
+          </>
+        ) : (
+          <a
+            href={invoiceShareUrl(invoice.shareToken)}
+            target="_blank"
+            rel="noreferrer"
+            className="mono text-[11px]"
+            style={{ letterSpacing: "0.12em", color: "var(--spark-lime)" }}
+          >
+            VIEW INVOICE ↗
+          </a>
         )}
 
-        <ShareLink token={invoice.shareToken} />
+        <ShareLink token={invoice.shareToken} readOnly={readOnly} />
 
         <a
           href={invoicePdfUrl(invoice.shareToken)}
@@ -736,17 +762,19 @@ const InvoiceRow: React.FC<{
           className="mono text-[11px]"
           style={{ letterSpacing: "0.12em", color: "var(--spark-text-secondary)" }}
         >
-          ⬇ PDF
+          PDF
         </a>
 
-        <button
-          type="button"
-          onClick={onDelete}
-          className="mono text-[11px] ml-auto"
-          style={{ letterSpacing: "0.12em", color: "var(--spark-orange)" }}
-        >
-          DELETE
-        </button>
+        {!readOnly ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            className="mono text-[11px] ml-auto"
+            style={{ letterSpacing: "0.12em", color: "var(--spark-orange)" }}
+          >
+            DELETE
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -774,20 +802,31 @@ const StatusAction: React.FC<{
 const InvoiceList: React.FC<{
   tenantId: string | null;
   status: StatusFilter;
+  readOnly: boolean;
   refreshKey: number;
   onEdit: (inv: Invoice) => void;
   onChanged: () => void;
   onMeta: (m: { total: number; outstanding: string }) => void;
-}> = ({ tenantId, status, refreshKey, onEdit, onChanged, onMeta }) => {
+}> = ({ tenantId, status, readOnly, refreshKey, onEdit, onChanged, onMeta }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+
+  const effectiveStatus = readOnly && status === "draft" ? "all" : status;
 
   const data = useLazyLoadQuery<InvoicesQueryType>(
     InvoicesQuery,
-    { filters: { tenantId, status: status === "all" ? null : status } },
+    {
+      filters: {
+        tenantId,
+        status: effectiveStatus === "all" ? null : effectiveStatus,
+      },
+    },
     { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
 
-  const invoices = useMemo(() => data?.invoices ?? [], [data]);
+  const invoices = useMemo(() => {
+    const raw = data?.invoices ?? [];
+    return readOnly ? raw.filter((inv) => inv.status !== "draft") : raw;
+  }, [data, readOnly]);
 
   const [statusCommit, settingStatus] =
     useMutation<SetInvoiceStatusMutationType>(SetInvoiceStatusMutation);
@@ -857,13 +896,19 @@ const InvoiceList: React.FC<{
   };
 
   if (invoices.length === 0) {
-    return status === "all" ? (
+    return effectiveStatus === "all" ? (
       <SparkEmptyState
         title="No invoices yet."
-        body="Create one to bill a client for a campaign or activation."
+        body={
+          readOnly
+            ? "Invoices from Ignite for your campaigns and activations will appear here once issued."
+            : "Create one to bill a client for a campaign or activation."
+        }
       />
     ) : (
-      <SparkEmptyState title={`No ${status} invoices.`} />
+      <SparkEmptyState
+        title={`No ${effectiveStatus === "sent" && readOnly ? "open" : effectiveStatus} invoices.`}
+      />
     );
   }
 
@@ -876,6 +921,7 @@ const InvoiceList: React.FC<{
           <InvoiceRow
             key={inv.id}
             invoice={inv}
+            readOnly={readOnly}
             busy={busy && busyId === inv.id}
             onEdit={() => onEdit(inv)}
             onSetStatus={(next) => setStatus(inv, next)}
@@ -884,7 +930,7 @@ const InvoiceList: React.FC<{
         ))}
       </div>
 
-      {pendingDelete && (
+      {!readOnly && pendingDelete && (
         <ConfirmDialog
           title="Delete invoice?"
           kicker="Delete"
@@ -923,9 +969,12 @@ function stripPct(raw: string | null | undefined): string {
 
 export default function SparkBilling() {
   const { tenantId } = useAuthStore();
+  const { isClient } = useSparkRole();
+  const readOnly = isClient;
   // Bumped to refetch the list after a create/edit/status/delete.
   const [refreshKey, setRefreshKey] = useState(0);
   const [status, setStatus] = useState<StatusFilter>("all");
+  const visibleTabs = readOnly ? CLIENT_STATUS_TABS : STATUS_TABS;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Invoice | null>(null);
@@ -970,28 +1019,39 @@ export default function SparkBilling() {
               Invoices.
             </h1>
             <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-              Bill clients for campaigns &amp; activations. Build an invoice
-              with line items, send a share link, and track it through to
-              paid. Vendor payouts to BAs live in{" "}
-              <a href="/payments" style={{ color: "var(--spark-sky)" }}>
-                Payments
-              </a>
-              .
+              {readOnly ? (
+                <>
+                  View issued invoices for your brand&apos;s campaigns &amp;
+                  activations, download PDF copies, and track payment status.
+                </>
+              ) : (
+                <>
+                  Bill clients for campaigns &amp; activations. Build an invoice
+                  with line items, send a share link, and track it through to
+                  paid. Vendor payouts to BAs live in{" "}
+                  <a href="/payments" style={{ color: "var(--spark-sky)" }}>
+                    Payments
+                  </a>
+                  .
+                </>
+              )}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openNew}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-            style={limeButton}
-          >
-            + New invoice
-          </button>
+          {!readOnly ? (
+            <button
+              type="button"
+              onClick={openNew}
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+              style={limeButton}
+            >
+              + New invoice
+            </button>
+          ) : null}
         </div>
 
         {/* Status filter */}
         <div className="flex flex-wrap gap-2">
-          {STATUS_TABS.map((t) => {
+          {visibleTabs.map((t) => {
             const on = status === t.key;
             return (
               <button
@@ -1025,9 +1085,10 @@ export default function SparkBilling() {
           }
         >
           <InvoiceList
-            key={status}
+            key={`${status}-${readOnly ? "ro" : "rw"}`}
             tenantId={tenantId}
             status={status}
+            readOnly={readOnly}
             refreshKey={refreshKey}
             onEdit={openEdit}
             onChanged={refresh}
@@ -1036,7 +1097,7 @@ export default function SparkBilling() {
         </Suspense>
       </div>
 
-      {modalOpen && (
+      {!readOnly && modalOpen && (
         <InvoiceFormModal
           tenantId={tenantId}
           existing={editing}

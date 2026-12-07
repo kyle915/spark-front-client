@@ -128,24 +128,33 @@ export type PendingRecap = {
 
 export type RecapRejection = { status: number; message: string; at: number };
 
+export type PartialPhotoWarning = {
+  droppedCount: number;
+  filenames: string[];
+  at: number;
+};
+
 export type RecapSendOutcome = "sent" | "transient" | "permanent";
 
 /**
  * What a recap POST response means for the queue.
  *
- * - sent: filed, or the server already has it (409 / `already`).
+ * - sent: filed, or the server already has it (duplicate 409 / `already`).
  * - transient: no answer, a timeout, a rate limit or a server fault. Worth
  *   trying again on the next tick, as before.
  * - permanent: the server read the recap and said no (4xx other than 408 /
- *   429, or a 2xx carrying `success: false`). The same bytes will get the
- *   same answer, so retrying every tick only hides the problem from the BA.
+ *   429, a non-duplicate 409 such as `timesheet_only`/`no_template`, or a 2xx
+ *   carrying `success: false`). The same bytes will get the same answer, so
+ *   retrying every tick only hides the problem from the BA.
  */
 export function classifyRecapResponse(res: {
   ok: boolean;
   status: number;
   already?: boolean;
+  permanentConflict?: boolean;
 }): RecapSendOutcome {
-  if (res.ok || res.already || res.status === 409) return "sent";
+  if (res.ok || res.already) return "sent";
+  if (res.status === 409) return res.permanentConflict ? "permanent" : "sent";
   if (isOfflineClockFailure({ status: res.status })) return "transient";
   if (res.status >= 400 && res.status < 500) return "permanent";
   if (res.status >= 200 && res.status < 300) return "permanent";
@@ -326,6 +335,61 @@ export function livePhotoStore(): PhotoBlobStore {
     /* private mode */
   }
   return fallbackPhotoStore;
+}
+
+export function partialPhotoWarningKey(code: string): string {
+  return `spark:checkin:partial-photo-warn:v1:${code}`;
+}
+
+export function readPartialPhotoWarning(
+  code: string,
+  storage: StorageLike = liveStorage(),
+): PartialPhotoWarning | null {
+  if (!code) return null;
+  try {
+    const raw = storage.getItem(partialPhotoWarningKey(code));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PartialPhotoWarning;
+    if (!parsed || typeof parsed.droppedCount !== "number" || parsed.droppedCount <= 0) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function writePartialPhotoWarning(
+  code: string,
+  warning: PartialPhotoWarning,
+  storage: StorageLike = liveStorage(),
+): void {
+  if (!code) return;
+  try {
+    storage.setItem(partialPhotoWarningKey(code), JSON.stringify(warning));
+  } catch {
+    /* private mode / quota */
+  }
+}
+
+export function clearPartialPhotoWarning(
+  code: string,
+  storage: StorageLike = liveStorage(),
+): void {
+  if (!code) return;
+  try {
+    storage.removeItem(partialPhotoWarningKey(code));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function partialPhotoWarningBanner(warning: PartialPhotoWarning): string {
+  const n = warning.droppedCount;
+  const noun = n === 1 ? "1 photo" : `${n} photos`;
+  const names = warning.filenames.filter(Boolean).slice(0, 3).join(", ");
+  const suffix = names ? ` (${names})` : "";
+  return `Your recap was sent, but ${noun}${suffix} couldn't upload after repeated retries. Please re-attach them or send them to Ignite ops so your report is complete.`;
 }
 
 export function offlineRecapBanner(iso: string): string {
@@ -621,6 +685,7 @@ export async function flushPendingRecap(
       ok: boolean;
       status: number;
       already?: boolean;
+      permanentConflict?: boolean;
       message?: string;
     }>;
     putPhoto: (file: File, token: string) => Promise<{ blobName: string }>;
@@ -730,7 +795,22 @@ async function flushRecapOnce(
         ? { shiftLabel: pending.shiftLabel, secondShift: pending.secondShift ?? true }
         : {}),
     });
-    if (res.ok || res.already || res.status === 409) {
+    const outcome = classifyRecapResponse(res);
+    if (outcome === "sent") {
+      const dropped = files.filter((f) => !f.blobName);
+      if (dropped.length > 0) {
+        writePartialPhotoWarning(
+          args.code,
+          {
+            droppedCount: dropped.length,
+            filenames: dropped.map((f) => f.filename),
+            at: Date.now(),
+          },
+          storage,
+        );
+      } else {
+        clearPartialPhotoWarning(args.code, storage);
+      }
       try {
         await photos.delete(pending.files.map((f) => f.id));
       } catch {
@@ -739,7 +819,7 @@ async function flushRecapOnce(
       clearPendingRecap(args.code, storage);
       return res.already ? "already" : "flushed";
     }
-    if (classifyRecapResponse(res) === "permanent") {
+    if (outcome === "permanent") {
       // Keep everything (answers, photos, draft) and stop the loop. The page
       // shows why, with a way to try again.
       markRecapRejected({ ...pending, files }, res, storage);

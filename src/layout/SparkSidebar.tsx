@@ -98,6 +98,7 @@ type NavItem = {
   };
   stub?: boolean;
   adminOnly?: boolean;
+  clientOnly?: boolean;
   // Optional alternate label for the client view.
   clientLabel?: string;
   // Optional alternate route for the client view — used so the
@@ -266,6 +267,13 @@ const SECTIONS: NavSection[] = [
         Icon: CreditCard,
         to: "/plans-billing",
         adminOnly: true,
+      },
+      {
+        label: "Billing & Invoices",
+        Icon: DollarSign,
+        to: "/billing",
+        clientLabel: "Billing & Invoices",
+        clientOnly: true,
       },
       {
         label: "Setup Guide",
@@ -793,7 +801,9 @@ export const SparkSidebar: React.FC = () => {
   const visibleSections: NavSection[] = SECTIONS.filter(
     (s) => !s.adminOnly || !isClient,
   ).map((s) => {
-    let items = s.items.filter((it) => !it.adminOnly || !isClient);
+    let items = s.items.filter(
+      (it) => (!it.adminOnly || !isClient) && (!it.clientOnly || isClient),
+    );
     if (!showMultiAgencyLinks) {
       items = items.filter(
         (it) => !it.to || !MULTI_AGENCY_SIDEBAR_PATHS.has(it.to),

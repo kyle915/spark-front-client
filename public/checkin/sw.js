@@ -8,18 +8,30 @@
  * navigation, so it gets the same shell; its API answer is kept in
  * PREVIEW_CACHE so the preview reopens offline.
  */
-const CACHE = "spark-checkin-shell-v2";
+const CACHE = "spark-checkin-shell-v3";
 // The read-only recap preview's answer (GET /api/public/checkin/<code>/preview),
 // kept so a BA who opened the preview at home can reread it in a store with no
 // signal. Separate from the shell so neither can evict the other.
 const PREVIEW_CACHE = "spark-checkin-preview-v1";
-const KEEP = [CACHE, PREVIEW_CACHE];
+// Public training hub API answers (GET /api/public/training/<code>), kept so
+// a BA can reopen their brand guide offline inside a store.
+const TRAINING_CACHE = "spark-checkin-training-v1";
+const KEEP = [CACHE, PREVIEW_CACHE, TRAINING_CACHE];
 // A navigation that has not answered by now falls back to the cached shell.
 // Network-first with no deadline meant one bar of signal held a reload on a
 // blank white page for as long as the browser cared to wait — exactly when a
 // BA is mid-recap. The network answer still refreshes the cache when it lands.
 const NAV_TIMEOUT_MS = 4000;
-const SHELL = ["/", "/index.html", "/legal/spark-logo.png", "/legal/ignite-square-orange.png"];
+const SHELL = [
+  "/",
+  "/index.html",
+  "/fonts/fonts.css",
+  "/checkin/icon-192.png",
+  "/checkin/icon-512.png",
+  "/checkin/icon-512-maskable.png",
+  "/legal/spark-logo.png",
+  "/legal/ignite-square-orange.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -101,6 +113,13 @@ function isPreviewApi(request, url) {
   );
 }
 
+function isTrainingApi(request, url) {
+  return (
+    request.method === "GET" &&
+    /^\/api\/public\/training\/[^/]+\/?$/.test(url.pathname)
+  );
+}
+
 /** Same bar as the shell: only a real, successful JSON answer from the API is
  *  kept — never a captive portal page, a redirect, an error or an opaque
  *  response we can't read. */
@@ -111,15 +130,15 @@ function cacheablePreview(res) {
   return type.includes("application/json");
 }
 
-function previewRequest(request) {
+function cachedJsonRequest(request, cacheName) {
   const network = fetch(request).then((res) => {
     if (cacheablePreview(res)) {
       const copy = res.clone();
-      void caches.open(PREVIEW_CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+      void caches.open(cacheName).then((cache) => cache.put(request, copy)).catch(() => {});
     }
     return res;
   });
-  const cached = () => caches.open(PREVIEW_CACHE).then((cache) => cache.match(request));
+  const cached = () => caches.open(cacheName).then((cache) => cache.match(request));
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (res) => {
@@ -155,7 +174,8 @@ function isShellAsset(url) {
     url.pathname.startsWith("/assets/") ||
     url.pathname.startsWith("/legal/") ||
     url.pathname.startsWith("/fonts/") ||
-    url.pathname.startsWith("/checkin/")
+    url.pathname.startsWith("/checkin/") ||
+    url.pathname.startsWith("/training/")
   );
 }
 
@@ -176,7 +196,12 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (isPreviewApi(request, url)) {
-    event.respondWith(previewRequest(request));
+    event.respondWith(cachedJsonRequest(request, PREVIEW_CACHE));
+    return;
+  }
+
+  if (isTrainingApi(request, url)) {
+    event.respondWith(cachedJsonRequest(request, TRAINING_CACHE));
     return;
   }
 

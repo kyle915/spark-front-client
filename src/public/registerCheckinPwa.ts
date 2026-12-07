@@ -26,16 +26,22 @@ export function checkinManifest(pathname: string): Record<string, unknown> {
     theme_color: "#C4D82E",
     icons: [
       {
-        src: "/legal/ignite-square-orange.png",
+        src: "/checkin/icon-192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/legal/ignite-square-orange.png",
+        src: "/checkin/icon-512.png",
         sizes: "512x512",
         type: "image/png",
-        purpose: "any maskable",
+        purpose: "any",
+      },
+      {
+        src: "/checkin/icon-512-maskable.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
       },
       {
         src: "/legal/spark-logo.png",
@@ -85,7 +91,7 @@ export function registerCheckinPwa(): void {
   if (!isCheckinPath(window.location.pathname)) return;
 
   installCheckinManifest(window.location.pathname);
-  ensureLink("apple-touch-icon", "/legal/ignite-square-orange.png");
+  ensureLink("apple-touch-icon", "/checkin/icon-192.png");
   const theme = document.head.querySelector('meta[name="theme-color"][data-checkin-pwa="1"]');
   if (!theme) {
     const meta = document.createElement("meta");
