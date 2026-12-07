@@ -14,6 +14,26 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07aio",
+    date: "December 7, 2026",
+    title: "OpenAI API Platform Upgrade: Pooled Retries, Reasoning Tier, Flex Batching, Web Search & Hybrid BA Q&A",
+    staffOnly: true,
+    items: [
+      "Upgraded the backend OpenAI client with a connection-pooled HTTP session, exponential backoff retries on transient 429/5xx errors (preventing silent gpt-4o-mini downgrades), explicit vision detail tiers (high for receipts, tally sheets, and shelf audits; low for bulk photo tagging and scoring), service_tier='flex' with automatic auto-tier fallback on cron jobs, and cached/reasoning token telemetry with cache-discounted Ask Spark cost tracking.",
+      "Added OPENAI_MODEL_REASONING (gpt-6.2-sol) for Ask Spark, Executive Summaries, and Sales Assist drafts, routed Consumer Receipts OCR through OpenAI structured vision primary with Google Cloud Vision fallback, and applied low reasoning_effort on live Check-In vision and initial tool-dispatch turns.",
+      "Shipped Phase 2 OpenAI Responses API upgrades: built-in web_search with cited sources for Sales Assist lead research, live SSE streaming at /api/brand-chat/stream (with automatic GraphQL fallback), and Django-cached hybrid semantic embeddings for paraphrased BA Product Q&A questions.",
+    ],
+  },
+  {
+    id: "2026-12-07ai",
+    date: "December 7, 2026",
+    title: "Faster, Live-Streaming Ask Spark Answers & Deeper Reasoning",
+    items: [
+      "Ask Spark now streams answers live as they are written and displays real-time progress while reading your program metrics, store performance, and shopper feedback.",
+      "Upgraded Ask Spark and campaign report summaries to a deeper reasoning tier so multi-step store comparisons, conversion trends, and demo wave recommendations are sharper and more reliable.",
+    ],
+  },
+  {
     id: "2026-12-06mr",
     date: "December 6, 2026",
     title: "Enforced One Receipt Per Photo Across Check-In & Recap Uploads",

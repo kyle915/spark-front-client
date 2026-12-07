@@ -29,6 +29,7 @@ import {
 } from "./AskSparkGroundingBar";
 import { deriveAskSparkFollowups } from "./askSparkFollowups";
 import { routeContextLabel } from "./routeAskSparkPrompts";
+import { streamBrandChat } from "./brandChatStream";
 
 /**
  * Client Ask Spark floating bottom-right pop-up.
@@ -241,12 +242,21 @@ export default function BrandChatPanel({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const [streamStatus, setStreamStatus] = useState<string | null>(null);
+  const [streamText, setStreamText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
   const listEnd = useRef<HTMLDivElement | null>(null);
   const consumedInitialRef = useRef<string | null>(null);
+  const streamAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      streamAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -278,40 +288,89 @@ export default function BrandChatPanel({
 
   useEffect(() => {
     listEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [turns.length, pending]);
+  }, [turns.length, pending, streamText.length]);
 
   const ask = useCallback(
     (raw?: string) => {
       const q = (raw ?? question).trim();
       if (!q || pending) return;
       setPending(q);
+      setStreamStatus(null);
+      setStreamText("");
       setQuestion("");
       setNotice(null);
-      commitMutation<BrandChatMutationsAskMutation>(environment, {
-        mutation: AskBrandChatMutation,
-        variables: {
+
+      streamAbortRef.current?.abort();
+      const controller = new AbortController();
+      streamAbortRef.current = controller;
+      const activePath = location.pathname || "/";
+
+      const runGraphQlFallback = () => {
+        setStreamStatus(null);
+        setStreamText("");
+        commitMutation<BrandChatMutationsAskMutation>(environment, {
+          mutation: AskBrandChatMutation,
+          variables: {
+            tenantId,
+            question: q,
+            conversationId,
+            currentPath: activePath,
+          },
+          onCompleted: (res) => {
+            const reply = res.askBrandChat;
+            setPending(null);
+            setLeft(reply.questionsLeftThisHour);
+            if (reply.turn) {
+              setTurns((prev) => [...prev, reply.turn!]);
+              setConversationId(reply.conversationId ?? null);
+            } else if (reply.reason) {
+              setNotice(reply.reason);
+              setQuestion(q);
+            }
+          },
+          onError: () => {
+            setPending(null);
+            setQuestion(q);
+            setNotice("Couldn't reach Ask Spark. Try again.");
+          },
+        });
+      };
+
+      void streamBrandChat(
+        {
           tenantId,
           question: q,
           conversationId,
-          currentPath: location.pathname || "/",
+          currentPath: activePath,
+          signal: controller.signal,
         },
-        onCompleted: (res) => {
-          const reply = res.askBrandChat;
-          setPending(null);
-          setLeft(reply.questionsLeftThisHour);
-          if (reply.turn) {
-            setTurns((prev) => [...prev, reply.turn!]);
-            setConversationId(reply.conversationId ?? null);
-          } else if (reply.reason) {
-            setNotice(reply.reason);
-            setQuestion(q);
-          }
+        {
+          onStatus: (label) => {
+            if (!controller.signal.aborted) setStreamStatus(label);
+          },
+          onDelta: (delta) => {
+            if (!controller.signal.aborted) {
+              setStreamText((prev) => prev + delta);
+            }
+          },
         },
-        onError: () => {
-          setPending(null);
+      ).then((reply) => {
+        if (controller.signal.aborted) return;
+        if (!reply) {
+          runGraphQlFallback();
+          return;
+        }
+        setPending(null);
+        setStreamStatus(null);
+        setStreamText("");
+        setLeft(reply.questionsLeftThisHour);
+        if (reply.turn) {
+          setTurns((prev) => [...prev, reply.turn!]);
+          setConversationId(reply.conversationId ?? null);
+        } else if (reply.reason) {
+          setNotice(reply.reason);
           setQuestion(q);
-          setNotice("Couldn't reach Ask Spark. Try again.");
-        },
+        }
       });
     },
     [question, pending, tenantId, conversationId, location.pathname],
@@ -563,7 +622,24 @@ export default function BrandChatPanel({
                         {pending}
                       </p>
                     </div>
-                    <AskSparkPendingStatus isClient />
+                    {streamText ? (
+                      <div
+                        className="rounded-2xl rounded-tl-md px-3.5 py-3 text-[13.5px] space-y-2"
+                        style={{
+                          background: "rgba(var(--spark-ink-rgb),0.03)",
+                          border: "1px solid var(--spark-hairline, var(--spark-border))",
+                        }}
+                      >
+                        <AiMarkdown links={false}>{streamText}</AiMarkdown>
+                        <SparkThinkingDots
+                          label={streamStatus || "Verifying against your data…"}
+                        />
+                      </div>
+                    ) : streamStatus ? (
+                      <SparkThinkingDots label={streamStatus} />
+                    ) : (
+                      <AskSparkPendingStatus isClient />
+                    )}
                   </li>
                 ) : null}
               </ul>
