@@ -18,6 +18,7 @@ import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkConfirm from "@/shared/SparkConfirm";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { useAuthStore } from "@/store/authStore";
+import { useProgressiveSlice } from "@/hooks/useProgressiveSlice";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { UsersQuery } from "@/api/queries/UsersQuery";
@@ -146,6 +147,9 @@ const Section: React.FC<{
   onRemoved: (id: string) => void;
   currentEmail: string | null;
 }> = ({ title, subtitle, users, onRemoved, currentEmail }) => {
+  const { items, hasMore, remaining, showMore, sentinelRef } =
+    useProgressiveSlice(users, { initial: 48, step: 48 });
+
   return (
     <div>
       <div className="flex items-baseline gap-3 mb-3">
@@ -167,16 +171,34 @@ const Section: React.FC<{
           title={`No ${title.toLowerCase()} in this workspace yet.`}
         />
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {users.map((u) => (
-            <MemberCard
-              key={u.id}
-              user={u}
-              onRemoved={onRemoved}
-              currentEmail={currentEmail}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {items.map((u) => (
+              <MemberCard
+                key={u.id}
+                user={u}
+                onRemoved={onRemoved}
+                currentEmail={currentEmail}
+              />
+            ))}
+          </div>
+          {hasMore ? (
+            <div ref={sentinelRef} className="pt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={showMore}
+                className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                style={{
+                  border: "1px solid var(--spark-border)",
+                  background: "transparent",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                Show more ({remaining} remaining)
+              </button>
+            </div>
+          ) : null}
+        </>
       )}
     </div>
   );

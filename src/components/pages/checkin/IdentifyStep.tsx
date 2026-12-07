@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { MapPin } from "lucide-react";
 import { reportFieldIssue } from "./fieldIssues";
 import {
   looksLikeAddress,
@@ -1239,6 +1240,10 @@ export default function IdentifyStep({
             onClick={locateCurrentStore}
             disabled={locating}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
               background: "transparent",
               border: "1px solid rgba(0,0,0,0.15)",
               borderRadius: 10,
@@ -1250,7 +1255,8 @@ export default function IdentifyStep({
               marginBottom: 10,
             }}
           >
-            {locating ? "Finding you…" : "📍 Use my current location"}
+            <MapPin size={14} strokeWidth={1.85} aria-hidden />
+            <span>{locating ? "Finding you…" : "Use my current location"}</span>
           </button>
           <label htmlFor="checkin-place-name" style={{ ...label, marginTop: 12 }}>
             {atVenue

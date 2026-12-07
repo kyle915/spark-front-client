@@ -654,30 +654,37 @@ export const TrackerRowOverflowMenu: React.FC<TrackerRowOverflowMenuProps> = ({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let rafId: number | null = null;
     const syncPositionOrClose = () => {
-      if (!anchorEl || !anchorEl.isConnected) {
-        onClose();
-        return;
-      }
-      const next = anchorEl.getBoundingClientRect();
-      if (
-        next.bottom < 48 ||
-        next.top > window.innerHeight - 16 ||
-        next.right < 16 ||
-        next.left > window.innerWidth - 16
-      ) {
-        onClose();
-        return;
-      }
-      setLiveRect(next);
+      if (rafId != null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        if (!anchorEl || !anchorEl.isConnected) {
+          onClose();
+          return;
+        }
+        const next = anchorEl.getBoundingClientRect();
+        if (
+          next.bottom < 48 ||
+          next.top > window.innerHeight - 16 ||
+          next.right < 16 ||
+          next.left > window.innerWidth - 16
+        ) {
+          onClose();
+          return;
+        }
+        setLiveRect(next);
+      });
     };
-    window.addEventListener("scroll", syncPositionOrClose, {
-      capture: true,
-      passive: true,
-    });
-    window.addEventListener("resize", syncPositionOrClose);
+    const scroller =
+      anchorEl?.closest<HTMLElement>(".spark-main-scroll") ??
+      document.querySelector<HTMLElement>(".spark-main-scroll");
+    const onContainerScroll = () => onClose();
+    scroller?.addEventListener("scroll", onContainerScroll, { passive: true });
+    window.addEventListener("resize", syncPositionOrClose, { passive: true });
     return () => {
-      window.removeEventListener("scroll", syncPositionOrClose, true);
+      if (rafId != null) window.cancelAnimationFrame(rafId);
+      scroller?.removeEventListener("scroll", onContainerScroll);
       window.removeEventListener("resize", syncPositionOrClose);
     };
   }, [anchorEl, onClose]);

@@ -14,6 +14,25 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06p3",
+    date: "December 6, 2026",
+    title: "Buyer Showcase Polish, Sharper Exports & Mobile Navigation Clarity",
+    items: [
+      "Buyer Pitch Packs, Field Program summaries, and Campaign Reports now open with clean layout placeholders while loading, refined framed presentation cards, sharper download buttons, and consistent typography in exported PowerPoint (.pptx) decks.",
+      "Improved mobile navigation with full safe-area bottom spacing above the quick bar, active route highlighting across Plans, Inbox, Approvals, and Billing, and live unread badge indicators.",
+    ],
+  },
+  {
+    id: "2026-12-06p3o",
+    date: "December 6, 2026",
+    title: "Phase 3 UI Craft, Icon Unification & Scroll Performance Upgrades",
+    staffOnly: true,
+    items: [
+      "Replaced stray UI emojis across Chat, Broadcasts, Check-In, and Recap creation with consistent vector icons and flattened nested card borders on Event, Request, Replay, and Settings panels.",
+      "Removed expensive backdrop-blur layers from scrolling cards, replaced window scroll listeners with passive scroll-container handlers, and added progressive DOM windowing on large Client and Team directories.",
+    ],
+  },
+  {
     id: "2026-12-06p2",
     date: "December 6, 2026",
     title: "Inline Recap Feedback on Approvals & Read-Only Billing & Invoices",

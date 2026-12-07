@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from "react";
 import { useParams } from "react-router";
+import { MapPin } from "lucide-react";
 import {
   FALLBACK_ACCENT,
   apiOrigin,
@@ -3146,11 +3147,20 @@ function CheckedInFlow({
             onChange={(e) => setStopName(e.target.value)}
           />
           <button
-            style={{ ...secondaryBtn, width: "100%", margin: "8px 0 0" }}
+            style={{
+              ...secondaryBtn,
+              width: "100%",
+              margin: "8px 0 0",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+            }}
             disabled={stopBusy}
             onClick={logStop}
           >
-            {stopBusy ? "Logging…" : "📍 Log this stop"}
+            <MapPin size={15} strokeWidth={1.85} aria-hidden />
+            <span>{stopBusy ? "Logging…" : "Log this stop"}</span>
           </button>
 
           {stops.length > 0 ? (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { ArrowDownToLine, ImageDown } from "lucide-react";
 import CampaignReportView from "@/reports/CampaignReportView";
 import type { CampaignReportData } from "@/reports/CampaignReportView";
 import { buildCampaignFunnel } from "@/reports/campaignFunnel";
@@ -431,32 +432,44 @@ const PublicCampaignReport: React.FC = () => {
               type="button"
               disabled={Boolean(zipProgress)}
               onClick={() => void handleDownloadPhotosZip()}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-60"
               style={{
                 border: "1px solid var(--recap-border, #e2e4d8)",
                 background: "transparent",
                 color: "var(--recap-text, #14160f)",
+                transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
               }}
               title="Download field photos in this report as a .zip archive"
             >
-              {zipProgress
-                ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
-                : `↓ Photos .zip (${report.photos.length})`}
+              <ImageDown size={13} strokeWidth={1.6} aria-hidden />
+              <span>
+                {zipProgress
+                  ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
+                  : `Photos .zip (${report.photos.length})`}
+              </span>
             </button>
           ) : null}
           <a
             href={pdfUrl}
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90"
+            className="group inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-95 active:scale-[0.98]"
             style={{
               background: "#14160f",
               color: "#f6f6f2",
               textDecoration: "none",
+              transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
             }}
             title="Download this report as a PDF"
           >
-            ↓ Download PDF
+            <span>Download PDF</span>
+            <span
+              className="inline-flex items-center justify-center w-6 h-6 rounded-full transition-transform duration-200 group-hover:translate-y-0.5"
+              style={{ background: "rgba(255, 255, 255, 0.14)" }}
+              aria-hidden
+            >
+              <ArrowDownToLine size={12} strokeWidth={1.6} />
+            </span>
           </a>
         </div>
       }

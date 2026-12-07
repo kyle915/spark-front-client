@@ -591,8 +591,68 @@ const PublicPitch: React.FC = () => {
   if (loading && !data) {
     return (
       <RecapDocument page>
-        <main className="recap-doc-body">
-          <p style={{ color: muted }}>Loading Buyer Pitch Deck…</p>
+        <main
+          className="recap-doc-body space-y-6"
+          aria-busy="true"
+          aria-label="Loading Buyer Pitch Deck"
+        >
+          <div className="space-y-2.5 pt-1">
+            <div
+              className="skeleton-block rounded-md"
+              style={{ height: 12, width: "min(36%, 180px)" }}
+            />
+            <div
+              className="skeleton-block rounded-lg"
+              style={{ height: 34, width: "min(62%, 400px)" }}
+            />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl p-4 space-y-2"
+                style={{
+                  background: "#ffffff",
+                  border: `1px solid ${border}`,
+                }}
+              >
+                <div
+                  className="skeleton-block rounded"
+                  style={{ height: 11, width: 72 }}
+                />
+                <div
+                  className="skeleton-block rounded"
+                  style={{ height: 28, width: 64 }}
+                />
+              </div>
+            ))}
+          </div>
+          <div
+            className="rounded-[1.5rem] p-1.5"
+            style={{
+              background: "rgba(20, 22, 15, 0.035)",
+              border: `1px solid ${border}`,
+            }}
+          >
+            <div
+              className="rounded-[1.125rem] p-6 space-y-4"
+              style={{ background: "#ffffff" }}
+            >
+              <div
+                className="skeleton-block rounded-lg w-full"
+                style={{ height: 220 }}
+              />
+              <div className="grid grid-cols-3 gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="skeleton-block rounded-xl"
+                    style={{ aspectRatio: "4 / 3" }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
         </main>
       </RecapDocument>
     );
@@ -1694,15 +1754,22 @@ const PublicPitch: React.FC = () => {
             type="button"
             disabled={exportingPptx}
             onClick={() => void handleDownloadPptx()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            className="group inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-95 active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
             style={{
               background: "#14160f",
               color: "#ffffff",
               border: "1px solid #14160f",
+              transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
             }}
           >
-            <Download size={13} strokeWidth={1.85} />
-            {exportingPptx ? "Building .pptx…" : "Download .pptx"}
+            <span>{exportingPptx ? "Building .pptx…" : "Download .pptx"}</span>
+            <span
+              className="inline-flex items-center justify-center w-6 h-6 rounded-full transition-transform duration-200 group-hover:translate-y-0.5"
+              style={{ background: "rgba(255, 255, 255, 0.14)" }}
+              aria-hidden
+            >
+              <Download size={12} strokeWidth={1.6} />
+            </span>
           </button>
           <div ref={moreContainerRef} className="relative">
             <button
@@ -1842,13 +1909,21 @@ const PublicPitch: React.FC = () => {
         ) : null}
 
         {viewMode === "readout" ? (
+          <div
+            className="rounded-[1.5rem] p-1.5 print:p-0 print:bg-transparent print:border-0"
+            style={{
+              background: "rgba(20, 22, 15, 0.035)",
+              border: "1px solid rgba(20, 22, 15, 0.07)",
+            }}
+          >
           <article
             aria-label="Retail Buyer Proof Readout"
-            className="rounded-xl overflow-hidden print:shadow-none"
+            className="rounded-[1.125rem] overflow-hidden print:rounded-none print:shadow-none"
             style={{
               background: "#ffffff",
               border: `1px solid ${border}`,
-              boxShadow: "0 1px 3px rgba(20,22,15,0.04)",
+              boxShadow:
+                "inset 0 1px 0 rgba(255,255,255,0.85), 0 10px 28px -18px rgba(20,22,15,0.14)",
             }}
           >
             <div className="h-1.5 w-full" style={{ background: accentHex }} />
@@ -2245,6 +2320,7 @@ const PublicPitch: React.FC = () => {
               </footer>
             </div>
           </article>
+          </div>
         ) : (
           <div className="space-y-4">
             <div className="space-y-6">

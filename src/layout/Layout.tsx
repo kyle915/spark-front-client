@@ -167,7 +167,7 @@ function LayoutChromeInner({ children }: LayoutProps) {
 
         <main className="spark-main-scroll flex-1 bg-base-200 overflow-y-auto">
           <PageTransition>
-            <div className="min-h-full p-5 pb-24 sm:p-6 sm:pb-24 md:pb-6 lg:p-9">
+            <div className="min-h-full p-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-6 sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-6 lg:p-9">
               <ErrorBoundary key={`${location.pathname}:${tenantId ?? ""}`}>
                 {children || (
                   <h1 className="text-lg font-semibold">Dashboard</h1>

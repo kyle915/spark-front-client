@@ -443,7 +443,14 @@ export default function SparkSettings() {
           {/* Google Sheet append observability — last sync, errors, REQ link */}
           <Suspense
             fallback={
-              <div className="spark-card p-5 text-sm text-base-content/60">
+              <div
+                className="rounded-xl p-4 text-sm"
+                style={{
+                  background: "rgba(var(--spark-ink-rgb),0.025)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
                 Loading integration status…
               </div>
             }

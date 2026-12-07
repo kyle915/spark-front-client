@@ -1,4 +1,5 @@
 import { Suspense, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Camera, Paperclip } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { RecapEventOptionsQuery } from "@/api/queries/RecapEventOptionsQuery";
@@ -1262,12 +1263,18 @@ export default function SparkRecapCreate() {
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <span className="mono text-[11px] truncate" style={{ color: "var(--spark-text-secondary)" }}>
-                  {isReceiptLikeCategory(item.categoryName) ? "📎" : "📷"}{" "}
-                  {item.blob.split("/").pop()}
-                  <span style={{ color: "var(--spark-text-meta)" }}>
-                    {" "}
-                    · {item.categoryName}
+                <span className="mono text-[11px] truncate inline-flex items-center gap-1.5" style={{ color: "var(--spark-text-secondary)" }}>
+                  {isReceiptLikeCategory(item.categoryName) ? (
+                    <Paperclip size={12} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                  ) : (
+                    <Camera size={12} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                  )}
+                  <span className="truncate">
+                    {item.blob.split("/").pop()}
+                    <span style={{ color: "var(--spark-text-meta)" }}>
+                      {" "}
+                      · {item.categoryName}
+                    </span>
                   </span>
                 </span>
                 <button

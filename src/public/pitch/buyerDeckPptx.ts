@@ -122,7 +122,7 @@ function textBox(opts: {
   const color = opts.color ?? INK_HEX;
   const align = opts.align ?? "l";
   const anchor = opts.valign ?? "t";
-  const face = opts.fontFace ?? "Helvetica Neue";
+  const face = opts.fontFace ?? "Space Grotesk";
   const lines = String(opts.text ?? "").split("\n");
   const paragraphs = lines
     .map(
@@ -222,7 +222,7 @@ function tableShape(opts: {
           <a:r>
             <a:rPr lang="en-US" sz="${sz}" b="${isHeader ? 1 : 0}" dirty="0">
               <a:solidFill><a:srgbClr val="${fg}"/></a:solidFill>
-              <a:latin typeface="Helvetica Neue"/>
+              <a:latin typeface="Space Grotesk"/>
             </a:rPr>
             <a:t>${xmlEsc(text)}</a:t>
           </a:r>
@@ -483,7 +483,7 @@ async function renderBarChartPng(opts: {
     // Subtle gridlines
     ctx.strokeStyle = "#E8EAE1";
     ctx.lineWidth = 1.5;
-    ctx.font = "500 20px 'Helvetica Neue', Arial, sans-serif";
+    ctx.font = "500 20px 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif";
     ctx.fillStyle = "#5C6154";
     for (let i = 0; i <= 4; i++) {
       const y = padT + (plotH * i) / 4;
@@ -499,7 +499,7 @@ async function renderBarChartPng(opts: {
     // Y label
     ctx.save();
     ctx.textAlign = "left";
-    ctx.font = "600 20px 'Helvetica Neue', Arial, sans-serif";
+    ctx.font = "600 20px 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif";
     ctx.fillStyle = "#5C6154";
     ctx.fillText(opts.yLabel, padL, 38);
     ctx.restore();
@@ -521,18 +521,18 @@ async function renderBarChartPng(opts: {
       // Value above bar
       ctx.fillStyle = "#14160F";
       ctx.textAlign = "center";
-      ctx.font = "700 24px 'Helvetica Neue', Arial, sans-serif";
+      ctx.font = "700 24px 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif";
       ctx.fillText(b.value.toLocaleString(), cx, y - 14);
 
       if (b.badge) {
         ctx.fillStyle = b.badge.startsWith("+") ? "#2B4C08" : "#5C6154";
-        ctx.font = "600 18px 'Helvetica Neue', Arial, sans-serif";
+        ctx.font = "600 18px 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif";
         ctx.fillText(b.badge, cx, y - 40);
       }
 
       // X label
       ctx.fillStyle = "#14160F";
-      ctx.font = "600 20px 'Helvetica Neue', Arial, sans-serif";
+      ctx.font = "600 20px 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif";
       const lbl = clip(b.label, 18);
       ctx.fillText(lbl, cx, padT + plotH + 38);
     });
@@ -1665,8 +1665,8 @@ ${slideRels}
       <a:folHlink><a:srgbClr val="5C6154"/></a:folHlink>
     </a:clrScheme>
     <a:fontScheme name="Spark">
-      <a:majorFont><a:latin typeface="Helvetica Neue"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
-      <a:minorFont><a:latin typeface="Helvetica Neue"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+      <a:majorFont><a:latin typeface="Space Grotesk"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+      <a:minorFont><a:latin typeface="Space Grotesk"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
     </a:fontScheme>
     <a:fmtScheme name="Spark">
       <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>

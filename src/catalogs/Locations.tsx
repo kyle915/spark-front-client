@@ -77,7 +77,7 @@ const LocationForm = ({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-      <div className="w-full rounded-3xl bg-base-200/80 text-base-content border border-base-100/30 shadow-2xl backdrop-blur-sm">
+      <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
         <div className="p-8 md:p-10 space-y-8">
           {/* HEADER */}
           <div className="flex flex-col gap-4 border-b border-base-100/20">

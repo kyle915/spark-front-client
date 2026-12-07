@@ -1,4 +1,5 @@
 import { Suspense, useRef, useState } from "react";
+import { Paperclip, Users } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { ChatRecipientsQuery } from "@/api/queries/ChatRecipientsQuery";
 import type { ChatRecipientsQuery as ChatRecipientsQueryType } from "@api/queries/__generated__/ChatRecipientsQuery.graphql";
@@ -119,7 +120,10 @@ const RecipientPicker: React.FC<{
                     checked={checked}
                     onChange={() => onToggleGroup(String(g.uuid))}
                   />
-                  <span className="flex-1">👥 {g.name}</span>
+                  <span className="flex-1 inline-flex items-center gap-1.5">
+                    <Users size={13} strokeWidth={1.75} aria-hidden />
+                    <span>{g.name}</span>
+                  </span>
                   <span
                     className="mono text-[9px]"
                     style={{ color: "var(--spark-text-meta)" }}
@@ -336,7 +340,7 @@ const BroadcastComposer: React.FC<{
                         style={{ width: 22, height: 22, objectFit: "cover", borderRadius: 4 }}
                       />
                     ) : (
-                      <span>📎</span>
+                      <Paperclip size={13} strokeWidth={1.75} aria-hidden />
                     )}
                     <span className="truncate" style={{ maxWidth: 160 }}>
                       {a.originalFilename}
@@ -378,7 +382,7 @@ const BroadcastComposer: React.FC<{
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 disabled={uploading}
-                className="px-3 py-2 rounded-xl text-sm font-semibold transition"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition"
                 style={{
                   background: "transparent",
                   border: "1px solid var(--spark-border)",
@@ -386,7 +390,8 @@ const BroadcastComposer: React.FC<{
                   opacity: uploading ? 0.5 : 1,
                 }}
               >
-                {uploading ? "Uploading…" : "📎 Attach image / PDF"}
+                <Paperclip size={14} strokeWidth={1.75} aria-hidden />
+                <span>{uploading ? "Uploading…" : "Attach image / PDF"}</span>
               </button>
               <button
                 onClick={send}

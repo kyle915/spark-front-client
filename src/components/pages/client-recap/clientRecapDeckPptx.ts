@@ -167,7 +167,7 @@ function textBox(opts: {
       <a:r>
         <a:rPr lang="en-US" sz="${sz}" b="${opts.bold ? 1 : 0}" i="${opts.italic ? 1 : 0}" dirty="0">
           <a:solidFill><a:srgbClr val="${color}"/></a:solidFill>
-          <a:latin typeface="Helvetica Neue"/>
+          <a:latin typeface="Space Grotesk"/>
         </a:rPr>
         <a:t>${xmlEsc(line)}</a:t>
       </a:r>
@@ -256,7 +256,7 @@ function tableShape(opts: {
           <a:r>
             <a:rPr lang="en-US" sz="${sz}" b="${isHeader ? 1 : 0}" dirty="0">
               <a:solidFill><a:srgbClr val="${fg}"/></a:solidFill>
-              <a:latin typeface="Helvetica Neue"/>
+              <a:latin typeface="Space Grotesk"/>
             </a:rPr>
             <a:t>${xmlEsc(text)}</a:t>
           </a:r>
@@ -1544,8 +1544,8 @@ ${slideRels}
       <a:folHlink><a:srgbClr val="5C6154"/></a:folHlink>
     </a:clrScheme>
     <a:fontScheme name="Spark">
-      <a:majorFont><a:latin typeface="Helvetica Neue"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
-      <a:minorFont><a:latin typeface="Helvetica Neue"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+      <a:majorFont><a:latin typeface="Space Grotesk"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+      <a:minorFont><a:latin typeface="Space Grotesk"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
     </a:fontScheme>
     <a:fmtScheme name="Spark">
       <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>

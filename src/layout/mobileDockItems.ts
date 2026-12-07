@@ -49,6 +49,8 @@ const SCHEDULE_PATHS = new Set([
   "/live-board",
   "/today",
   "/event-confirmation",
+  "/plans",
+  "/field-marketing",
 ]);
 
 const REPORT_PATHS = new Set([
@@ -62,14 +64,26 @@ const REPORT_PATHS = new Set([
   "/pnl",
   "/finance-queue",
   "/provider-imports",
+  "/billing",
 ]);
 
 export function activeMobileDockKey(pathname: string): MobileDockKey | null {
   const clean = (pathname || "/").split("?")[0].replace(/\/+$/, "") || "/";
-  if (clean === "/" || clean === "/dashboard" || clean === "/client-dashboard") {
+  if (
+    clean === "/" ||
+    clean === "/dashboard" ||
+    clean === "/client-dashboard" ||
+    clean === "/inbox" ||
+    clean === "/my-approvals" ||
+    clean === "/approvals"
+  ) {
     return "home";
   }
-  if (SCHEDULE_PATHS.has(clean) || clean.startsWith("/upcoming/")) {
+  if (
+    SCHEDULE_PATHS.has(clean) ||
+    clean.startsWith("/upcoming/") ||
+    clean.startsWith("/plans/")
+  ) {
     return "schedule";
   }
   if (

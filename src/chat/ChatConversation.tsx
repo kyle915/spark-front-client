@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Sparkles, X } from "lucide-react";
+import { BookOpen, Paperclip, Sparkles, X } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
@@ -76,7 +76,7 @@ type ChatAttachment = {
 
 /**
  * Renders a message's attachments: images inline as thumbnails that open
- * full-size in a new tab; PDFs / other files as a tappable "📎 filename"
+ * full-size in a new tab; PDFs / other files as a tappable attachment link
  * chip that opens the URL. A message with only an attachment + empty
  * body still shows the attachment (the body <p> is omitted upstream).
  */
@@ -129,7 +129,7 @@ const MessageAttachments: React.FC<{
               maxWidth: 240,
             }}
           >
-            <span>📎</span>
+            <Paperclip size={13} strokeWidth={1.75} aria-hidden />
             <span className="truncate">
               {a.originalFilename ?? "Attachment"}
             </span>
@@ -456,7 +456,7 @@ const ChatConversation: React.FC<{
         ) : null}
         {messages.length === 0 ? (
           <p className="text-sm text-center" style={{ color: "var(--spark-text-meta)" }}>
-            No messages yet. Send the first one 👋
+            No messages yet. Send the first message below.
           </p>
         ) : (
           messages.map((m) => {
@@ -545,7 +545,7 @@ const ChatConversation: React.FC<{
                     style={{ width: 22, height: 22, objectFit: "cover", borderRadius: 4 }}
                   />
                 ) : (
-                  <span>📎</span>
+                  <Paperclip size={13} strokeWidth={1.75} aria-hidden />
                 )}
                 <span className="truncate" style={{ maxWidth: 160 }}>
                   {a.originalFilename}
@@ -642,7 +642,7 @@ const ChatConversation: React.FC<{
             disabled={uploading || isSending}
             title="Attach image or PDF"
             aria-label="Attach image or PDF"
-            className="rounded-xl text-sm font-semibold transition shrink-0"
+            className="inline-flex items-center justify-center rounded-xl text-sm font-semibold transition shrink-0"
             style={{
               width: 42,
               height: 42,
@@ -652,7 +652,7 @@ const ChatConversation: React.FC<{
               opacity: uploading || isSending ? 0.5 : 1,
             }}
           >
-            {uploading ? "…" : "📎"}
+            {uploading ? "…" : <Paperclip size={16} strokeWidth={1.75} aria-hidden />}
           </button>
 
           {isAdmin ? (

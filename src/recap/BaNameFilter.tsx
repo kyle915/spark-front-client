@@ -110,14 +110,20 @@ export const BaNameFilter: React.FC<{
 
   useEffect(() => {
     if (!showSuggestions) return;
-    const startY = window.scrollY;
+    const scroller =
+      document.querySelector<HTMLElement>(".spark-main-scroll") ?? window;
+    const readTop = () =>
+      scroller === window
+        ? window.scrollY
+        : (scroller as HTMLElement).scrollTop;
+    const startY = readTop();
     const onScroll = () => {
-      if (Math.abs(window.scrollY - startY) > 24) {
+      if (Math.abs(readTop() - startY) > 24) {
         setOpen(false);
       }
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
   }, [showSuggestions]);
 
   return (

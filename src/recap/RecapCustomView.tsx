@@ -2740,7 +2740,7 @@ const RecapCustomViewInner = ({
                               <RecapUploader
                                 recapUuid={recap.uuid}
                                 category="photo"
-                                label={`📷 Upload ${field.name ?? "photo"}`}
+                                label={`Upload ${field.name ?? "photo"}`}
                                 onUploaded={(blobName) =>
                                   setEditedValues((prev) => ({
                                     ...prev,

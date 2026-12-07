@@ -315,7 +315,7 @@ const AgreementSection = ({
 }) => (
   <section
     id={id}
-    className="scroll-mt-24 rounded-3xl border border-base-300 bg-base-100/90 shadow-sm backdrop-blur"
+    className="scroll-mt-24 rounded-3xl border border-base-300 bg-base-100 shadow-sm"
   >
     <div className="border-b border-base-300 px-6 py-5 sm:px-8">
       <h2 className="text-xl font-bold text-base-content sm:text-2xl">

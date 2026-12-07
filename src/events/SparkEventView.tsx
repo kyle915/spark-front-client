@@ -1230,7 +1230,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
                 <div
                   key={recap.uuid}
                   onClick={() => navigate(recap.viewPath)}
-                  className="spark-card hov overflow-hidden cursor-pointer"
+                  className="rounded-xl border border-[var(--spark-border)] bg-[rgba(var(--spark-ink-rgb),0.02)] hover:border-[rgba(var(--spark-ink-rgb),0.22)] transition overflow-hidden cursor-pointer"
                 >
                   <div
                     className="h-32 relative overflow-hidden"

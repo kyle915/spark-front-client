@@ -176,7 +176,7 @@ export default function ProductSelector({
                         whileTap={{ scale: 0.98 }}
                         onClick={() => toggle(p.id)}
                         className={`
-                          cursor-pointer rounded-2xl border backdrop-blur-lg 
+                          cursor-pointer rounded-2xl border 
                           p-5 flex flex-col items-center space-y-3
                           transition-all shadow-sm hover:shadow-xl
                           ${

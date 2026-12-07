@@ -83,10 +83,51 @@ const PublicProgram: React.FC = () => {
   if (loading) {
     return (
       <RecapDocument page>
-        <main className="recap-doc-body">
-          <p className="text-sm" style={{ color: muted }}>
-            Loading…
-          </p>
+        <main
+          className="recap-doc-body space-y-6"
+          aria-busy="true"
+          aria-label="Loading field program summary"
+        >
+          <header className="px-1 pt-1 space-y-2">
+            <div
+              className="skeleton-block rounded"
+              style={{ height: 12, width: 140 }}
+            />
+            <div
+              className="skeleton-block rounded-lg"
+              style={{ height: 34, width: "min(56%, 320px)" }}
+            />
+          </header>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl p-4 space-y-2"
+                style={{
+                  background: "#ffffff",
+                  border: `1px solid ${border}`,
+                }}
+              >
+                <div
+                  className="skeleton-block rounded"
+                  style={{ height: 11, width: 70 }}
+                />
+                <div
+                  className="skeleton-block rounded"
+                  style={{ height: 26, width: 58 }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="skeleton-block rounded-xl"
+                style={{ aspectRatio: "4 / 3" }}
+              />
+            ))}
+          </div>
         </main>
       </RecapDocument>
     );
@@ -224,10 +265,23 @@ const PublicProgram: React.FC = () => {
           ) : null}
 
           {topMarkets.length > 0 ? (
-            <section
-              aria-label="Where we activated"
-              className="spark-card p-5 sm:p-6"
+            <div
+              className="rounded-[1.5rem] p-1.5"
+              style={{
+                background: "rgba(20, 22, 15, 0.035)",
+                border: "1px solid rgba(20, 22, 15, 0.07)",
+              }}
             >
+              <section
+                aria-label="Where we activated"
+                className="rounded-[1.125rem] p-5 sm:p-6"
+                style={{
+                  background: "#ffffff",
+                  border: `1px solid ${border}`,
+                  boxShadow:
+                    "inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 24px -18px rgba(20,22,15,0.12)",
+                }}
+              >
               <div className="flex items-baseline justify-between gap-2 mb-4">
                 <h2
                   className="display text-lg font-semibold m-0"
@@ -278,7 +332,8 @@ const PublicProgram: React.FC = () => {
                   );
                 })}
               </ul>
-            </section>
+              </section>
+            </div>
           ) : null}
 
           <p className="text-xs pt-2" style={{ color: muted }}>

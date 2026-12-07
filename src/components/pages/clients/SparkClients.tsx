@@ -15,6 +15,7 @@ import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
+import { useProgressiveSlice } from "@/hooks/useProgressiveSlice";
 import { ClientsQuery } from "@/api/queries/ClientsQuery";
 import type { ClientsQuery as ClientsQueryType } from "@api/queries/__generated__/ClientsQuery.graphql";
 import { AdminClientDirectoryQuery } from "@/api/queries/AdminClientDirectoryQuery";
@@ -127,6 +128,11 @@ const Inner: React.FC = () => {
     () => directory.stakeholders.filter((s) => Boolean(s.lastLogin)).length,
     [directory.stakeholders],
   );
+  const stakeholderSlice = useProgressiveSlice(filteredStakeholders, {
+    initial: 60,
+    step: 60,
+    resetKey: `${search}:${stakeholderFilter}:${filteredStakeholders.length}`,
+  });
 
   return (
     <div className="space-y-6 w-full max-w-[1600px] spark-fade-in">
@@ -348,6 +354,25 @@ const Inner: React.FC = () => {
                   </button>
                 );
               })}
+              {stakeholderSlice.hasMore ? (
+                <div
+                  ref={stakeholderSlice.sentinelRef}
+                  className="p-4 flex justify-center"
+                >
+                  <button
+                    type="button"
+                    onClick={stakeholderSlice.showMore}
+                    className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                    style={{
+                      border: "1px solid var(--spark-border)",
+                      background: "transparent",
+                      color: "var(--spark-text-secondary)",
+                    }}
+                  >
+                    Show more ({stakeholderSlice.remaining} remaining)
+                  </button>
+                </div>
+              ) : null}
             </div>
           )}
         </>
@@ -410,7 +435,7 @@ const Inner: React.FC = () => {
               className="spark-card divide-y"
               style={{ borderColor: "var(--spark-border)" }}
             >
-              {filteredStakeholders.map((person) => {
+              {stakeholderSlice.items.map((person) => {
                 const activation = describeUserActivation({
                   lastLogin: person.lastLogin,
                   passwordSet: person.passwordSet,
@@ -513,6 +538,25 @@ const Inner: React.FC = () => {
                   </div>
                 );
               })}
+              {stakeholderSlice.hasMore ? (
+                <div
+                  ref={stakeholderSlice.sentinelRef}
+                  className="p-4 flex justify-center"
+                >
+                  <button
+                    type="button"
+                    onClick={stakeholderSlice.showMore}
+                    className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+                    style={{
+                      border: "1px solid var(--spark-border)",
+                      background: "transparent",
+                      color: "var(--spark-text-secondary)",
+                    }}
+                  >
+                    Show more ({stakeholderSlice.remaining} remaining)
+                  </button>
+                </div>
+              ) : null}
             </div>
           )}
         </div>

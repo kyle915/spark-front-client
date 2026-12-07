@@ -100,7 +100,7 @@ const EventsMapLayer = ({
   if (events.length === 0) {
     return (
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-        <div className="bg-base-200/80 backdrop-blur-sm p-4 rounded-xl text-sm">
+        <div className="bg-base-200 p-4 rounded-xl text-sm border border-base-300/60">
           No events found in this area
         </div>
       </div>
@@ -182,7 +182,7 @@ const TodayEventsMap = () => {
         </p>
       </div>
 
-      <div className="w-full rounded-3xl bg-base-200/80 text-base-content border border-base-100/30 shadow-2xl backdrop-blur-sm">
+      <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
         <div className="p-8 md:p-10 space-y-8">
           <div className="flex flex-col h-[calc(100vh-100px)] gap-4">
             {/* =========================

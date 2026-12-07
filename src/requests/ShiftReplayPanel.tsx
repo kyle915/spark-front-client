@@ -244,8 +244,8 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
       </div>
 
       <div
-        className="spark-card overflow-hidden relative"
-        style={{ borderRadius: 12, height: 360 }}
+        className="overflow-hidden relative rounded-xl border border-[var(--spark-border)]"
+        style={{ height: 360 }}
       >
         {authFailed ? (
           <SparkMapFallback

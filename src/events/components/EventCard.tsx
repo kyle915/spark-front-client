@@ -84,7 +84,7 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
     request?.retailer?.name ?? event.retailer?.name ?? "—";
 
   return (
-    <div className="w-full rounded-3xl bg-base-200/80 text-base-content border border-base-100/30 shadow-2xl backdrop-blur-sm">
+    <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
       <div className="p-8 md:p-10 space-y-8">
         {/* ================= BACK BUTTON ================= */}
         <div>
