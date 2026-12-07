@@ -77,6 +77,7 @@ export function PhotoBucketZone({
   onKeep,
   accent,
   collapsible = false,
+  blockedPhotoIds,
 }: {
   bucket: PhotoBucket;
   photos: Photo[];
@@ -86,6 +87,8 @@ export function PhotoBucketZone({
   accent: string;
   /** When true (multi-bucket recaps), satisfied buckets collapse behind a compact toggle. */
   collapsible?: boolean;
+  /** Photo IDs flagged as blocking (e.g. multiple receipts in one photo). Keeps bucket expanded. */
+  blockedPhotoIds?: ReadonlySet<string>;
 }) {
   const libraryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
@@ -97,11 +100,14 @@ export function PhotoBucketZone({
   const done = photos.filter((p) => p.state === "done").length;
   const hint = bucketCountHint(done, bucket.min);
   const slotMet = bucket.min > 0 ? done >= bucket.min : done >= 1;
-  const hasAttention = photos.some(
-    (p) =>
-      p.state !== "done" ||
-      Boolean(p.check && !p.check.dismissed && p.check.kind === "warn"),
-  );
+  const hasBlocked = photos.some((p) => Boolean(blockedPhotoIds?.has(p.id)));
+  const hasAttention =
+    hasBlocked ||
+    photos.some(
+      (p) =>
+        p.state !== "done" ||
+        Boolean(p.check && !p.check.dismissed && p.check.kind === "warn"),
+    );
   const canCollapse = collapsible && slotMet && photos.length > 0 && !hasAttention;
   const isCollapsed = canCollapse && (expanded === null ? true : !expanded);
 
@@ -128,8 +134,12 @@ export function PhotoBucketZone({
       style={{
         padding: "12px 14px",
         borderRadius: 14,
-        background: slotMet ? "#f0fdf4" : "#faf7f1",
-        border: slotMet ? "1.5px solid #86efac" : "1px solid rgba(28, 25, 23, 0.1)",
+        background: hasBlocked ? "#fef2f2" : slotMet ? "#f0fdf4" : "#faf7f1",
+        border: hasBlocked
+          ? "1.5px solid #dc2626"
+          : slotMet
+            ? "1.5px solid #86efac"
+            : "1px solid rgba(28, 25, 23, 0.1)",
         transition: "background 160ms ease, border-color 160ms ease",
       }}
     >
@@ -208,11 +218,11 @@ export function PhotoBucketZone({
                 style={{
                   ...label,
                   marginBottom: 0,
-                  color: slotMet ? "#14532d" : "#1c1917",
+                  color: hasBlocked ? "#991b1b" : slotMet ? "#14532d" : "#1c1917",
                   lineHeight: 1.3,
                 }}
               >
-                {slotMet ? `✓ ${bucket.name}` : bucket.name}
+                {slotMet && !hasBlocked ? `✓ ${bucket.name}` : bucket.name}
               </label>
               {hint ? (
                 <p
@@ -353,6 +363,7 @@ export function PhotoBucketZone({
               photos,
               onRemove,
               onKeep,
+              blockedPhotoIds,
               onRetake: (id) => {
                 onRemove(id);
                 cameraRef.current?.click();
@@ -491,14 +502,20 @@ function renderPhotoThumbnails({
   onKeep,
   onRetake,
   onReplace,
+  blockedPhotoIds,
 }: {
   photos: Photo[];
   onRemove: (id: string) => void;
   onKeep?: (id: string) => void;
   onRetake?: (id: string) => void;
   onReplace?: (id: string) => void;
+  blockedPhotoIds?: ReadonlySet<string>;
 }) {
   if (photos.length === 0) return null;
+  const blockedFrame: CSSProperties = {
+    border: "2.5px solid #dc2626",
+    boxShadow: "0 0 0 2px rgba(220, 38, 38, 0.25)",
+  };
   return (
     <div
       data-testid="photo-thumbnail-grid"
@@ -511,8 +528,14 @@ function renderPhotoThumbnails({
     >
       {photos.map((p) => {
         const isVideo = p.file.type.startsWith("video/");
+        const isBlocked = Boolean(blockedPhotoIds?.has(p.id));
+        const frame = isBlocked ? blockedFrame : photoSlotFrame(p.state);
         return (
-          <div key={p.id} style={{ minWidth: 0 }}>
+          <div
+            key={p.id}
+            data-photo-blocked={isBlocked ? "multiple_receipts" : undefined}
+            style={{ minWidth: 0 }}
+          >
             <div
               style={{
                 position: "relative",
@@ -531,7 +554,7 @@ function renderPhotoThumbnails({
                     objectFit: "cover",
                     borderRadius: 10,
                     opacity: p.state === "done" ? 1 : 0.55,
-                    ...photoSlotFrame(p.state),
+                    ...frame,
                     background: "#111",
                     display: "block",
                   }}
@@ -546,7 +569,7 @@ function renderPhotoThumbnails({
                     objectFit: "cover",
                     borderRadius: 10,
                     opacity: p.state === "done" ? 1 : 0.55,
-                    ...photoSlotFrame(p.state),
+                    ...frame,
                     display: "block",
                   }}
                 />
@@ -556,19 +579,31 @@ function renderPhotoThumbnails({
                     width: "100%",
                     height: "100%",
                     borderRadius: 10,
-                    background: p.state === "done" ? "#e7f6df" : "#e7e5e4",
-                    ...photoSlotFrame(p.state),
+                    background: isBlocked
+                      ? "#fee2e2"
+                      : p.state === "done"
+                        ? "#e7f6df"
+                        : "#e7e5e4",
+                    ...frame,
                   }}
                 />
               )}
-              <span style={photoStatusChip(p.state)}>
-                {p.state === "done"
-                  ? isVideo
-                    ? "✓ Video"
-                    : "✓ Uploaded"
-                  : p.state === "failed"
-                    ? "Failed"
-                    : "Uploading"}
+              <span
+                style={
+                  isBlocked
+                    ? { ...photoStatusChip(p.state), background: "#b91c1c" }
+                    : photoStatusChip(p.state)
+                }
+              >
+                {isBlocked
+                  ? "2+ receipts"
+                  : p.state === "done"
+                    ? isVideo
+                      ? "✓ Video"
+                      : "✓ Uploaded"
+                    : p.state === "failed"
+                      ? "Failed"
+                      : "Uploading"}
               </span>
               <button
                 type="button"
@@ -579,6 +614,89 @@ function renderPhotoThumbnails({
                 ×
               </button>
             </div>
+            {isBlocked ? (
+              <div
+                role="alert"
+                style={{
+                  marginTop: 6,
+                  borderRadius: 8,
+                  padding: "6px 8px",
+                  background: "#fef2f2",
+                  border: "1px solid #dc2626",
+                  color: "#991b1b",
+                }}
+              >
+                <p style={{ fontSize: 12, fontWeight: 700, margin: 0, lineHeight: 1.3 }}>
+                  1 receipt per photo
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                  {onRetake ? (
+                    <button
+                      type="button"
+                      onClick={() => onRetake(p.id)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: 44,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        padding: "8px 10px",
+                        borderRadius: 999,
+                        border: "1px solid #dc2626",
+                        background: "#fff",
+                        color: "#991b1b",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Retake
+                    </button>
+                  ) : null}
+                  {onReplace ? (
+                    <button
+                      type="button"
+                      onClick={() => onReplace(p.id)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: 44,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        padding: "8px 10px",
+                        borderRadius: 999,
+                        border: "1px solid #d6d3c8",
+                        background: "#fff",
+                        color: "#1c1917",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Replace
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => onRemove(p.id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      minHeight: 44,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "8px 10px",
+                      border: "none",
+                      background: "transparent",
+                      color: "#991b1b",
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {p.check && !p.check.dismissed && p.check.message ? (
               <div
                 style={{
@@ -709,6 +827,7 @@ export function PhotoGrid({
   slotLabel,
   showQuickSlots = true,
   hideCounter = false,
+  blockedPhotoIds,
 }: {
   photos: Photo[];
   onAdd: () => void;
@@ -722,6 +841,7 @@ export function PhotoGrid({
   slotLabel?: string;
   showQuickSlots?: boolean;
   hideCounter?: boolean;
+  blockedPhotoIds?: ReadonlySet<string>;
 }) {
   const tile: CSSProperties = {
     flex: "1 1 132px",
@@ -822,6 +942,7 @@ export function PhotoGrid({
         onKeep,
         onRetake,
         onReplace,
+        blockedPhotoIds,
       })}
       {!atCap ? (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: photos.length > 0 ? 10 : 4 }}>

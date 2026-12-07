@@ -1,6 +1,7 @@
 import { TallyProposal } from "./TallyPhotoCard";
 import {
   advisoryKindTitle,
+  isBlockingReceiptAdvisory,
   type CombinedReceiptProposal,
   type ShownReceiptAdvisory,
 } from "./receiptRead";
@@ -33,9 +34,9 @@ export function ReceiptSpendProposal({
 }
 
 /**
- * Polite, non-blocking pre-submit advisory banners shown beneath the receipt
- * photo bucket when OCR or SHA-256 checks spot a store mismatch, date mismatch,
- * or previously submitted receipt.
+ * Pre-submit receipt notices shown beneath the receipt photo bucket.
+ * Store/date/duplicate notices remain dismissible advisories; `multiple_receipts`
+ * renders as a non-dismissible red submit blocker until the photo is removed.
  */
 export function ReceiptAdvisoryBanners({
   readingCount = 0,
@@ -73,64 +74,71 @@ export function ReceiptAdvisoryBanners({
             : `Reading ${readingCount} receipts…`}
         </p>
       ) : null}
-      {advisories.map((advisory) => (
-        <div
-          key={advisory.key}
-          style={{
-            padding: "10px 12px",
-            borderRadius: 12,
-            border: "1px solid #d97706",
-            background: "#fffbeb",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 10,
-          }}
-        >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p
-              style={{
-                margin: 0,
-                fontSize: 13,
-                fontWeight: 700,
-                color: "#78350f",
-                lineHeight: 1.3,
-              }}
-            >
-              {advisoryKindTitle(advisory.kind)}
-            </p>
-            <p
-              style={{
-                margin: "2px 0 0",
-                fontSize: 13,
-                color: "#1c1917",
-                lineHeight: 1.38,
-              }}
-            >
-              {advisory.message}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onDismiss(advisory.key)}
-            aria-label={`Dismiss ${advisoryKindTitle(advisory.kind).toLowerCase()} note`}
+      {advisories.map((advisory) => {
+        const blocking = isBlockingReceiptAdvisory(advisory.kind);
+        return (
+          <div
+            key={advisory.key}
+            role={blocking ? "alert" : undefined}
+            data-receipt-blocker={blocking ? advisory.kind : undefined}
             style={{
-              minHeight: 44,
-              flexShrink: 0,
-              borderRadius: 10,
-              border: "1px solid rgba(120, 53, 15, 0.3)",
-              background: "#fff",
-              color: "#1c1917",
-              fontSize: 13,
-              fontWeight: 700,
-              padding: "0 12px",
-              cursor: "pointer",
+              padding: "10px 12px",
+              borderRadius: 12,
+              border: blocking ? "1.5px solid #dc2626" : "1px solid #d97706",
+              background: blocking ? "#fef2f2" : "#fffbeb",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
             }}
           >
-            Got it
-          </button>
-        </div>
-      ))}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: blocking ? "#991b1b" : "#78350f",
+                  lineHeight: 1.3,
+                }}
+              >
+                {advisoryKindTitle(advisory.kind)}
+              </p>
+              <p
+                style={{
+                  margin: "2px 0 0",
+                  fontSize: 13,
+                  color: "#1c1917",
+                  lineHeight: 1.38,
+                }}
+              >
+                {advisory.message}
+              </p>
+            </div>
+            {!blocking ? (
+              <button
+                type="button"
+                onClick={() => onDismiss(advisory.key)}
+                aria-label={`Dismiss ${advisoryKindTitle(advisory.kind).toLowerCase()} note`}
+                style={{
+                  minHeight: 44,
+                  flexShrink: 0,
+                  borderRadius: 10,
+                  border: "1px solid rgba(120, 53, 15, 0.3)",
+                  background: "#fff",
+                  color: "#1c1917",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  padding: "0 12px",
+                  cursor: "pointer",
+                }}
+              >
+                Got it
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }

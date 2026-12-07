@@ -44,7 +44,8 @@ export type CompletenessItemKind =
   | "corpo-card"
   | "photos"
   | "photo-bucket"
-  | "receipt-photo";
+  | "receipt-photo"
+  | "multiple-receipts";
 
 export type CompletenessItem = {
   id: string;
@@ -63,6 +64,7 @@ export type CompletenessInput = {
   usedCorpoCard: boolean | null;
   storeIdentity: boolean;
   store: { name: string; number: string; noNumber: boolean };
+  multipleReceiptBlock?: { message: string; firstCategory: string | null } | null;
 };
 
 const isPhotoType = (t: string) => t.includes("photo") || t.includes("image");
@@ -272,6 +274,17 @@ export function buildCompletenessItems(input: CompletenessInput): CompletenessIt
       kind: "photos",
       label: "Add at least one photo of your event",
       target: "photos",
+    });
+  }
+
+  if (input.multipleReceiptBlock) {
+    items.push({
+      id: "multiple-receipts",
+      kind: "multiple-receipts",
+      label: input.multipleReceiptBlock.message,
+      target: input.multipleReceiptBlock.firstCategory
+        ? `bucket:${input.multipleReceiptBlock.firstCategory}`
+        : "photos",
     });
   }
 

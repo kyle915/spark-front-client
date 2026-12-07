@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06mr",
+    date: "December 6, 2026",
+    title: "Enforced One Receipt Per Photo Across Check-In & Recap Uploads",
+    staffOnly: true,
+    items: [
+      "Check-In recaps now enforce a hard Submit blocker whenever OCR detects multiple receipts in one photo — no 'Got it' dismiss, the receipt bucket stays expanded with a red highlight on the offending thumbnail (Retake / Replace / Remove), and Submit waits briefly if a receipt scan is still in flight while failing open offline so BAs are never stranded.",
+      "Logged-in recap uploads (SparkRecapCreate) now run the same pre-submit receipt scan and multi-receipt blocker with red file highlights and removal prompts.",
+      "Raised the backend 'Several receipts in one photo' review flag from low to medium so any offline submission that slips through surfaces prominently in Receipt Checks.",
+    ],
+  },
+  {
     id: "2026-12-06p3",
     date: "December 6, 2026",
     title: "Buyer Showcase Polish, Sharper Exports & Mobile Navigation Clarity",

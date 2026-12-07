@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ReceiptAdvisoryBanners, ReceiptSpendProposal } from "./ReceiptReadFeedback";
+import { PhotoBucketZone } from "./RecapPhotoStep";
+import { buildCompletenessItems } from "./checkinCompleteness";
+import type { Photo } from "./checkinTypes";
 import { TallyPhotoCard, TallyProposal } from "./TallyPhotoCard";
 import {
   RECEIPT_READ_TIMEOUT_MS,
@@ -8,10 +13,14 @@ import {
   collectReceiptAdvisories,
   combineReceiptProposals,
   formatReceiptProposalDetail,
+  isBlockingReceiptAdvisory,
+  multipleReceiptPhotoIds,
+  multipleReceiptSubmitBlock,
   parseReceiptRead,
   requestReceiptRead,
   shownReceiptProposal,
   unavailableReceiptRead,
+  waitBrieflyForReceiptReads,
 } from "./receiptRead";
 
 const base = {
@@ -395,5 +404,195 @@ describe("TallyPhotoCard Camera Roll + Camera inputs", () => {
     expect(cameraInput).toBeDefined();
     expect(libraryInput).toContain('accept="image/*"');
     expect(cameraInput).toContain('accept="image/*"');
+  });
+});
+
+describe("One receipt per photo submit blocker", () => {
+  const multiReceipt = parseReceiptRead({
+    available: true,
+    proposedSpend: "17.97",
+    dedupeKey: "sunoco-double",
+    advisories: [
+      {
+        kind: "multiple_receipts",
+        message:
+          "This photo shows 2 receipts. Spark can only read one per photo — remove this shot and upload a separate photo for each receipt.",
+        receiptCount: 2,
+      },
+    ],
+  });
+
+  const cleanReceipt = parseReceiptRead({
+    available: true,
+    proposedSpend: "14.27",
+    dedupeKey: "sunoco-single",
+    advisories: [],
+  });
+
+  it("never lets multiple_receipts be dismissed, excludes it from spend proposals, and renders without Got it", () => {
+    expect(isBlockingReceiptAdvisory("multiple_receipts")).toBe(true);
+    expect(isBlockingReceiptAdvisory("store_mismatch")).toBe(false);
+
+    const storeSoft = parseReceiptRead({
+      available: true,
+      proposedSpend: "12.00",
+      advisories: [
+        {
+          kind: "store_mismatch",
+          message: "This receipt says Target — check your store.",
+        },
+      ],
+    });
+    const initial = collectReceiptAdvisories([storeSoft, multiReceipt], new Set());
+    expect(initial.map((a) => a.kind)).toEqual(["multiple_receipts", "store_mismatch"]);
+
+    // Attempting to dismiss both leaves multiple_receipts intact.
+    const afterDismiss = collectReceiptAdvisories(
+      [storeSoft, multiReceipt],
+      new Set(initial.map((a) => a.key)),
+    );
+    expect(afterDismiss.map((a) => a.kind)).toEqual(["multiple_receipts"]);
+
+    // Incomplete multi-receipt reads are excluded from combined brand spend proposals.
+    expect(combineReceiptProposals([{ photoId: "p1", result: multiReceipt }])).toBeNull();
+    expect(
+      combineReceiptProposals([
+        { photoId: "p1", result: multiReceipt },
+        { photoId: "p2", result: cleanReceipt },
+      ])?.proposedSpend,
+    ).toBe("14.27");
+
+    // Blocking banner renders as an alert without a "Got it" dismiss button.
+    const html = renderToStaticMarkup(
+      <ReceiptAdvisoryBanners
+        advisories={afterDismiss}
+        onDismiss={() => {}}
+      />,
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('data-receipt-blocker="multiple_receipts"');
+    expect(html).toContain("One receipt per photo");
+    expect(html).not.toContain("Got it");
+  });
+
+  it("blocks submit while offending photo is attached and clears once removed or offline", () => {
+    const photos = [
+      { id: "p-bad", category: "cat-receipts" },
+      { id: "p-ok", category: "cat-receipts" },
+    ];
+    const reads = {
+      "p-bad": multiReceipt,
+      "p-ok": cleanReceipt,
+    };
+
+    const blockedIds = multipleReceiptPhotoIds(photos, reads);
+    expect([...blockedIds]).toEqual(["p-bad"]);
+
+    const block = multipleReceiptSubmitBlock(photos, reads);
+    expect(block).not.toBeNull();
+    expect(block?.count).toBe(1);
+    expect(block?.firstCategory).toBe("cat-receipts");
+    expect(block?.message).toContain("separate photo for each receipt");
+
+    // Removing the offending photo unblocks submit immediately.
+    expect(multipleReceiptSubmitBlock([photos[1]], reads)).toBeNull();
+    // Offline/unavailable OCR fails open.
+    expect(
+      multipleReceiptSubmitBlock(photos, {
+        "p-bad": unavailableReceiptRead(),
+        "p-ok": unavailableReceiptRead(),
+      }),
+    ).toBeNull();
+  });
+
+  it("waits briefly for in-flight receipt OCR and fails open on timeout", async () => {
+    let resolved = false;
+    const fast = new Promise<void>((resolve) => {
+      setTimeout(() => {
+        resolved = true;
+        resolve();
+      }, 15);
+    });
+    await waitBrieflyForReceiptReads([fast], 500);
+    expect(resolved).toBe(true);
+
+    // Slow/hung OCR returns once timeout elapses without rejecting.
+    const never = new Promise<void>(() => {});
+    const start = Date.now();
+    await waitBrieflyForReceiptReads([never], 25);
+    expect(Date.now() - start).toBeLessThan(250);
+  });
+
+  it("keeps collapsible receipt bucket expanded with red thumbnail highlight and no Keep/Dismiss button", () => {
+    const file = new File(["img"], "two-receipts.jpg", { type: "image/jpeg" });
+    const photos: Photo[] = [
+      {
+        id: "p-bad",
+        file,
+        previewUrl: "blob:two-receipts",
+        state: "done",
+        blobName: "recaps/receipts/two.jpg",
+        category: "cat-receipts",
+      },
+    ];
+    const html = renderToStaticMarkup(
+      <PhotoBucketZone
+        bucket={{ id: "cat-receipts", name: "Product Receipt", helper: "", min: 1 }}
+        photos={photos}
+        onAdd={() => {}}
+        onRemove={() => {}}
+        onKeep={() => {}}
+        accent="#ef5a2a"
+        collapsible={true}
+        blockedPhotoIds={new Set(["p-bad"])}
+      />,
+    );
+    expect(html).not.toContain("View or edit photos");
+    expect(html).toContain('data-photo-blocked="multiple_receipts"');
+    expect(html).toContain("2+ receipts");
+    expect(html).toContain("1 receipt per photo");
+    expect(html).toContain("Retake");
+    expect(html).toContain("Replace");
+    expect(html).toContain("Remove");
+    expect(html).not.toContain(">Keep<");
+    expect(html).not.toContain("✓ Product Receipt");
+  });
+
+  it("surfaces multiple-receipts blocker in completeness checklist pointing to the receipt bucket", () => {
+    const items = buildCompletenessItems({
+      fields: [],
+      values: {},
+      buckets: [{ id: "cat-receipts", name: "Receipts", min: 1 }],
+      photos: [{ category: "cat-receipts", state: "done" }],
+      hasPhotoField: false,
+      usedCorpoCard: false,
+      storeIdentity: false,
+      store: { name: "", number: "", noNumber: true },
+      multipleReceiptBlock: {
+        message: "One receipt per photo — remove the photo showing multiple receipts.",
+        firstCategory: "cat-receipts",
+      },
+    });
+    expect(items).toEqual([
+      expect.objectContaining({
+        id: "multiple-receipts",
+        kind: "multiple-receipts",
+        target: "bucket:cat-receipts",
+      }),
+    ]);
+  });
+
+  it("wires the same multi-receipt blocker on logged-in SparkRecapCreate", () => {
+    const src = readFileSync(
+      resolve(process.cwd(), "src/recap/SparkRecapCreate.tsx"),
+      "utf8",
+    );
+    expect(src).toContain("readReceiptPhotoFile");
+    expect(src).toContain("ensureNoMultipleReceiptBlock");
+    expect(src).toContain("multipleReceiptSubmitBlock");
+    expect(src).toContain("waitBrieflyForReceiptReads");
+    expect(src).toContain("ReceiptAdvisoryBanners");
+    expect(src).toContain("RECEIPT_PHOTO_TIP");
+    expect(src).toContain('data-photo-blocked={isMultiReceipt ? "multiple_receipts" : undefined}');
   });
 });

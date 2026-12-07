@@ -129,6 +129,7 @@ import { buildRecapDraftRequest } from "./recapServerDraft";
 import {
   buildCompletenessItems,
   receiptSubmitBlock,
+  scrollToCompletenessTarget,
   spendNeedingReceipt,
 } from "./checkinCompleteness";
 import {
@@ -145,8 +146,11 @@ import { ReceiptAdvisoryBanners, ReceiptSpendProposal } from "./ReceiptReadFeedb
 import {
   collectReceiptAdvisories,
   combineReceiptProposals,
+  multipleReceiptPhotoIds,
+  multipleReceiptSubmitBlock,
   requestReceiptRead,
   shownReceiptProposal,
+  waitBrieflyForReceiptReads,
   type ReceiptReadResult,
 } from "./receiptRead";
 import {
@@ -541,10 +545,21 @@ export default function RecapForm({
   // Background receipt OCR + pre-submit mismatch/duplicate advisories,
   // triggered automatically when a photo lands in an expense/receipt bucket.
   const [receiptReads, setReceiptReads] = useState<Record<string, ReceiptReadResult>>({});
+  const receiptReadsRef = useRef<Record<string, ReceiptReadResult>>({});
+  receiptReadsRef.current = receiptReads;
+  const receiptReadPending = useRef<Map<string, Promise<void>>>(new Map());
   const [receiptReadingIds, setReceiptReadingIds] = useState<Set<string>>(() => new Set());
   const [dismissedReceiptSig, setDismissedReceiptSig] = useState<string | null>(null);
   const [dismissedReceiptAdvisories, setDismissedReceiptAdvisories] = useState<Set<string>>(
     () => new Set(),
+  );
+  const blockedReceiptPhotoIds = useMemo(
+    () => multipleReceiptPhotoIds(photos, receiptReads),
+    [photos, receiptReads],
+  );
+  const multiReceiptBlock = useMemo(
+    () => multipleReceiptSubmitBlock(photos, receiptReads),
+    [photos, receiptReads],
   );
   const storeRef = useRef(store);
   storeRef.current = store;
@@ -920,7 +935,7 @@ export default function RecapForm({
       next.add(id);
       return next;
     });
-    void (async () => {
+    const task = (async () => {
       try {
         await shaTask;
         if (!photosRef.current.some((ph) => ph.id === id) || submittedRef.current) return;
@@ -940,6 +955,7 @@ export default function RecapForm({
           storeNumber,
         });
         if (!photosRef.current.some((ph) => ph.id === id) || submittedRef.current) return;
+        receiptReadsRef.current = { ...receiptReadsRef.current, [id]: result };
         setReceiptReads((prev) => ({ ...prev, [id]: result }));
       } finally {
         setReceiptReadingIds((prev) => {
@@ -950,6 +966,12 @@ export default function RecapForm({
         });
       }
     })();
+    receiptReadPending.current.set(id, task);
+    void task.finally(() => {
+      if (receiptReadPending.current.get(id) === task) {
+        receiptReadPending.current.delete(id);
+      }
+    });
   };
 
   // Advisory work that must never delay the PUT: SHA-256 (full-file digest),
@@ -1266,8 +1288,10 @@ export default function RecapForm({
     setReceiptReads((prev) => {
       const copy = { ...prev };
       for (const id of failedIds) delete copy[id];
+      receiptReadsRef.current = copy;
       return copy;
     });
+    for (const id of failedIds) receiptReadPending.current.delete(id);
     setReceiptReadingIds((prev) => {
       const copy = new Set(prev);
       for (const id of failedIds) copy.delete(id);
@@ -1293,8 +1317,10 @@ export default function RecapForm({
       if (!(id in prev)) return prev;
       const copy = { ...prev };
       delete copy[id];
+      receiptReadsRef.current = copy;
       return copy;
     });
+    receiptReadPending.current.delete(id);
     setReceiptReadingIds((prev) => {
       if (!prev.has(id)) return prev;
       const copy = new Set(prev);
@@ -1438,6 +1464,32 @@ export default function RecapForm({
             : "Add at least one photo of your event.",
         );
       }
+    }
+    // One receipt per photo: if OCR is still in flight for an uploaded receipt,
+    // wait briefly before deciding so rapid Submit taps can't slip past the gate.
+    // Offline or slow/unconfigured OCR fails open and never strands the BA.
+    if (!offlineNow && receiptReadPending.current.size > 0) {
+      setBusy(true);
+      setChecking(true);
+      setSubmitPhase("pending");
+      try {
+        await waitBrieflyForReceiptReads(receiptReadPending.current.values());
+      } finally {
+        setChecking(false);
+        setBusy(false);
+        setSubmitPhase("idle");
+      }
+    }
+    const multiBlock = multipleReceiptSubmitBlock(
+      photosRef.current,
+      receiptReadsRef.current,
+    );
+    if (multiBlock) {
+      setErr(multiBlock.message);
+      scrollToCompletenessTarget(
+        multiBlock.firstCategory ? `bucket:${multiBlock.firstCategory}` : "photos",
+      );
+      return;
     }
 
     const fieldValues = Object.entries(withoutHiddenValues(templateFields, valuesForSubmit))
@@ -1741,6 +1793,7 @@ export default function RecapForm({
     usedCorpoCard,
     storeIdentity: Boolean(storeIdentity),
     store,
+    multipleReceiptBlock: multiReceiptBlock,
   });
   const totalCheckpoints =
     (storeIdentity ? 1 : 0) +
@@ -2116,6 +2169,7 @@ export default function RecapForm({
                 photos={loosePhotos}
                 onRemovePhoto={removePhoto}
                 onKeepPhoto={keepPhotoCheck}
+                blockedPhotoIds={blockedReceiptPhotoIds}
                 products={template.products}
                 sampleQtys={samples}
                 onSampleQtyChange={(productId, qty) =>
@@ -2292,6 +2346,7 @@ export default function RecapForm({
                   libraryRef.current?.click();
                 }}
                 accent={accent}
+                blockedPhotoIds={blockedReceiptPhotoIds}
               />
             </div>
             <PhotoFileInputs
@@ -2363,6 +2418,7 @@ export default function RecapForm({
                   onKeep={keepPhotoCheck}
                   accent={accent}
                   collapsible={buckets.length > 1}
+                  blockedPhotoIds={isReceiptBucket ? blockedReceiptPhotoIds : undefined}
                 />
                 {isReceiptBucket ? (
                   <ReceiptAdvisoryBanners
@@ -2443,6 +2499,7 @@ export default function RecapForm({
                     onAddPhotos={uploadFiles}
                     photos={loosePhotos}
                     onRemovePhoto={removePhoto}
+                    blockedPhotoIds={blockedReceiptPhotoIds}
                     products={template.products}
                     sampleQtys={samples}
                     onSampleQtyChange={(productId, qty) =>
@@ -2823,6 +2880,7 @@ function FieldInput({
   photos,
   onRemovePhoto,
   onKeepPhoto,
+  blockedPhotoIds,
   products = [],
   sampleQtys = {},
   onSampleQtyChange,
@@ -2838,6 +2896,7 @@ function FieldInput({
   photos: Photo[];
   onRemovePhoto: (id: string) => void;
   onKeepPhoto?: (id: string) => void;
+  blockedPhotoIds?: ReadonlySet<string>;
   products?: TemplateProduct[];
   sampleQtys?: Record<string, string>;
   onSampleQtyChange?: (productId: string, qty: string) => void;
@@ -2923,6 +2982,7 @@ function FieldInput({
             libraryRef.current?.click();
           }}
           accent={accent}
+          blockedPhotoIds={blockedPhotoIds}
         />
         <PhotoFileInputs
           libraryRef={libraryRef}

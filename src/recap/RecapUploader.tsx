@@ -28,7 +28,7 @@ import {
 type Props = {
   recapUuid: string;
   category?: "photo" | "receipt";
-  onUploaded: (blobName: string, kind: "photo" | "receipt") => void;
+  onUploaded: (blobName: string, kind: "photo" | "receipt", file?: File) => void;
   label?: string;
 };
 
@@ -91,12 +91,16 @@ export const RecapUploader: React.FC<Props> = ({
   const executeTasks = async (tasks: RecapUploadTask[]) => {
     if (tasks.length === 0) return;
     setBusy(true);
+    const preparedFiles = new Map<string, File>(
+      tasks.map((t) => [t.id, t.file]),
+    );
     try {
       const { done, failed } = await runRecapUploadBatch(tasks, {
         prepConcurrency: 2,
         putConcurrency: 4,
         prepareFile: (file) => prepareImageForUpload(file),
         onPrepared: (id, preparedFile) => {
+          preparedFiles.set(id, preparedFile);
           let previewUrl: string | null = null;
           if (preparedFile.type.startsWith("image/")) {
             previewUrl = URL.createObjectURL(preparedFile);
@@ -131,7 +135,7 @@ export const RecapUploader: React.FC<Props> = ({
           return blobName;
         },
         onSucceeded: (id, blobName) => {
-          onUploaded(blobName, category);
+          onUploaded(blobName, category, preparedFiles.get(id));
           setRow(id, { state: "done" });
         },
         onFailed: (id) => {

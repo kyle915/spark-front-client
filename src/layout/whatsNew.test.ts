@@ -410,14 +410,14 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === id)?.staffOnly).toBeFalsy();
     }
 
-    for (const staffId of ["2026-12-06p1o", "2026-12-06rs", "2026-12-06op", "2026-12-05ops", "2026-12-05gpo", "2026-12-05dso", "2026-12-05lvo", "2026-12-04cbo", "2026-12-04exo", "2026-12-04pdfo", "2026-12-04p2o", "2026-12-04po", "2026-12-04op"] as const) {
+    for (const staffId of ["2026-12-06mr", "2026-12-06p3o", "2026-12-06p2o", "2026-12-06p1o", "2026-12-06rs", "2026-12-06op", "2026-12-05ops", "2026-12-05gpo", "2026-12-05dso", "2026-12-05lvo", "2026-12-04cbo", "2026-12-04exo", "2026-12-04pdfo", "2026-12-04p2o", "2026-12-04po", "2026-12-04op"] as const) {
       expect(clientIds.has(staffId)).toBe(false);
       expect(staffIds.has(staffId)).toBe(true);
       expect(WHATS_NEW.find((e) => e.id === staffId)?.staffOnly).toBe(true);
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-06p3");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-06p3");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-06mr");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-06p1")).toBeLessThan(
@@ -555,7 +555,7 @@ describe("whatsNewFor", () => {
     expect(clientIds.has("2026-12-06p3o")).toBe(false);
     expect(staffIds.has("2026-12-06p3o")).toBe(true);
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-06p3");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-06p3");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-06mr");
   });
 
   it("only honors the legacy shared key when it matches that audience tip", () => {

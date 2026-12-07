@@ -10,6 +10,8 @@ import { spendAmountStored } from "@/recap/spendAmount";
 import { withTimeout, type FetchLike } from "./timedFetch";
 
 export const RECEIPT_READ_TIMEOUT_MS = 12_000;
+/** Brief max wait on Submit if a receipt OCR scan is still in flight; fails open on timeout. */
+export const RECEIPT_SUBMIT_WAIT_MS = 4_000;
 const MAX_UPLOAD_BYTES = 4_000_000;
 const MONEY_VALUE = /^\d{1,6}\.\d{2}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,7 +25,21 @@ export type ReceiptAdvisoryKind =
 export type ReceiptAdvisory = {
   kind: ReceiptAdvisoryKind;
   message: string;
+  receiptCount?: number;
 };
+
+/** True for advisories that block submission until the offending photo is removed. */
+export function isBlockingReceiptAdvisory(kind: ReceiptAdvisoryKind): boolean {
+  return kind === "multiple_receipts";
+}
+
+export function hasMultipleReceiptsAdvisory(
+  result: ReceiptReadResult | undefined,
+): boolean {
+  return Boolean(
+    result?.advisories.some((adv) => adv.kind === "multiple_receipts"),
+  );
+}
 
 export type ReceiptReadResult = {
   available: boolean;
@@ -118,7 +134,14 @@ function parseAdvisories(raw: unknown): ReceiptAdvisory[] {
     const key = `${row.kind}:${message}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ kind: row.kind, message });
+    const rawCount = Number(row.receiptCount);
+    const receiptCount =
+      Number.isInteger(rawCount) && rawCount >= 2 ? rawCount : undefined;
+    out.push({
+      kind: row.kind,
+      message,
+      ...(receiptCount != null ? { receiptCount } : {}),
+    });
   }
   return out;
 }
@@ -200,7 +223,12 @@ export function combineReceiptProposals(
 
   for (const { photoId, result } of entries) {
     if (!result.available || !result.proposedSpend) continue;
-    if (result.advisories.some((adv) => adv.kind === "duplicate_receipt")) {
+    if (
+      result.advisories.some(
+        (adv) =>
+          adv.kind === "duplicate_receipt" || adv.kind === "multiple_receipts",
+      )
+    ) {
       continue;
     }
     const key = result.dedupeKey || `photo:${photoId}`;
@@ -269,26 +297,99 @@ export type ShownReceiptAdvisory = ReceiptAdvisory & {
 };
 
 /**
- * Collect unique, non-dismissed pre-submit advisories across active receipt photos.
+ * Collect unique, active pre-submit advisories across receipt photos.
+ * Blocking advisories (`multiple_receipts`) can never be dismissed and sort first.
  */
 export function collectReceiptAdvisories(
   results: readonly ReceiptReadResult[],
   dismissedKeys: ReadonlySet<string>,
 ): ShownReceiptAdvisory[] {
-  const out: ShownReceiptAdvisory[] = [];
+  const blocking: ShownReceiptAdvisory[] = [];
+  const soft: ShownReceiptAdvisory[] = [];
   const seen = new Set<string>();
   for (const res of results) {
     for (const adv of res.advisories) {
       const key = `${adv.kind}:${adv.message}`;
-      if (seen.has(key) || dismissedKeys.has(key)) continue;
+      const isBlocking = isBlockingReceiptAdvisory(adv.kind);
+      if (seen.has(key) || (!isBlocking && dismissedKeys.has(key))) continue;
       seen.add(key);
-      out.push({ ...adv, key });
+      (isBlocking ? blocking : soft).push({ ...adv, key });
     }
   }
-  return out;
+  return [...blocking, ...soft];
 }
 
-async function toBase64(file: Blob): Promise<string> {
+/** IDs of attached photos currently flagged for containing multiple receipts. */
+export function multipleReceiptPhotoIds(
+  photos: readonly { id: string }[],
+  receiptReads: Readonly<Record<string, ReceiptReadResult>>,
+): Set<string> {
+  const blocked = new Set<string>();
+  for (const photo of photos) {
+    if (hasMultipleReceiptsAdvisory(receiptReads[photo.id])) {
+      blocked.add(photo.id);
+    }
+  }
+  return blocked;
+}
+
+export type MultipleReceiptSubmitBlock = {
+  count: number;
+  photoIds: string[];
+  firstCategory: string | null;
+  message: string;
+};
+
+/**
+ * Hard submit blocker when any attached receipt photo shows multiple receipts.
+ * Returns null once offending photos are removed (or if OCR was offline/unavailable).
+ */
+export function multipleReceiptSubmitBlock(
+  photos: readonly { id: string; category?: string | null }[],
+  receiptReads: Readonly<Record<string, ReceiptReadResult>>,
+): MultipleReceiptSubmitBlock | null {
+  const offending = photos.filter((p) =>
+    hasMultipleReceiptsAdvisory(receiptReads[p.id]),
+  );
+  if (offending.length === 0) return null;
+  const count = offending.length;
+  const message =
+    count === 1
+      ? "One receipt per photo — remove the photo showing multiple receipts and upload a separate photo for each receipt."
+      : `One receipt per photo — remove the ${count} photos showing multiple receipts and upload a separate photo for each receipt.`;
+  return {
+    count,
+    photoIds: offending.map((p) => p.id),
+    firstCategory: offending[0].category ?? null,
+    message,
+  };
+}
+
+/**
+ * Wait briefly for any in-flight receipt OCR scans before Submit decides whether
+ * to block, failing open once `timeoutMs` elapses so slow/offline connections
+ * never strand a BA.
+ */
+export async function waitBrieflyForReceiptReads(
+  pending: Iterable<Promise<unknown>>,
+  timeoutMs: number = RECEIPT_SUBMIT_WAIT_MS,
+): Promise<void> {
+  const tasks = Array.from(pending);
+  if (tasks.length === 0) return;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    await Promise.race([
+      Promise.allSettled(tasks),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, Math.max(0, timeoutMs));
+      }),
+    ]);
+  } finally {
+    if (timer != null) clearTimeout(timer);
+  }
+}
+
+export async function blobToBase64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = "";
   const chunk = 0x8000;
@@ -323,7 +424,7 @@ export async function requestReceiptRead(args: {
     args.timeoutMs ?? RECEIPT_READ_TIMEOUT_MS,
   );
   try {
-    const imageBase64 = await toBase64(args.file);
+    const imageBase64 = await blobToBase64(args.file);
     const payload: Record<string, string> = {
       session: args.session,
       imageBase64,

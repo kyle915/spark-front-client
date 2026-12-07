@@ -1,4 +1,4 @@
-import { Suspense, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Paperclip } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -63,8 +63,18 @@ import {
   spendAmountError,
   spendAmountStored,
 } from "./spendAmount";
+import { RECEIPT_PHOTO_TIP } from "@/components/pages/checkin/photoBuckets";
+import { ReceiptAdvisoryBanners } from "@/components/pages/checkin/ReceiptReadFeedback";
+import {
+  collectReceiptAdvisories,
+  hasMultipleReceiptsAdvisory,
+  multipleReceiptSubmitBlock,
+  waitBrieflyForReceiptReads,
+  type ReceiptReadResult,
+} from "@/components/pages/checkin/receiptRead";
+import { readReceiptPhotoFile } from "./readReceiptPhotoClient";
 
-type PendingRecapFile = { blob: string; categoryName: string };
+type PendingRecapFile = { id: string; blob: string; categoryName: string };
 
 /**
  * Spark v2 — manual recap submission flow.
@@ -312,6 +322,120 @@ export default function SparkRecapCreate() {
   // "Product Spend" (and any other bucket) is targetable, not just the
   // classic Sampling photos / Receipts pair.
   const [pendingFiles, setPendingFiles] = useState<PendingRecapFile[]>([]);
+  const pendingFilesRef = useRef<PendingRecapFile[]>([]);
+  pendingFilesRef.current = pendingFiles;
+  const fileSeqRef = useRef(0);
+  const filesCardRef = useRef<HTMLDivElement | null>(null);
+
+  // Pre-submit receipt OCR scan + one-receipt-per-photo blocker, mirroring
+  // walk-up check-in so logged-in uploads enforce the exact same rule.
+  const [receiptReads, setReceiptReads] = useState<Record<string, ReceiptReadResult>>({});
+  const receiptReadsRef = useRef<Record<string, ReceiptReadResult>>({});
+  receiptReadsRef.current = receiptReads;
+  const receiptReadPendingRef = useRef<Map<string, Promise<void>>>(new Map());
+  const [receiptReadingIds, setReceiptReadingIds] = useState<Set<string>>(() => new Set());
+  const [dismissedReceiptAdvisories, setDismissedReceiptAdvisories] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [checkingReceiptsOnSubmit, setCheckingReceiptsOnSubmit] = useState(false);
+
+  const dismissReceiptAdvisory = (key: string) =>
+    setDismissedReceiptAdvisories((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+
+  const startReceiptRead = (id: string, file: File | undefined) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    setReceiptReadingIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    const task = (async () => {
+      try {
+        const result = await readReceiptPhotoFile({
+          file,
+          eventId: selectedEvent?.id ?? null,
+        });
+        if (!pendingFilesRef.current.some((item) => item.id === id)) return;
+        receiptReadsRef.current = { ...receiptReadsRef.current, [id]: result };
+        setReceiptReads((prev) => ({ ...prev, [id]: result }));
+      } finally {
+        setReceiptReadingIds((prev) => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      }
+    })();
+    receiptReadPendingRef.current.set(id, task);
+    void task.finally(() => {
+      if (receiptReadPendingRef.current.get(id) === task) {
+        receiptReadPendingRef.current.delete(id);
+      }
+    });
+  };
+
+  const removePendingFile = (id: string) => {
+    const next = pendingFilesRef.current.filter((item) => item.id !== id);
+    pendingFilesRef.current = next;
+    setPendingFiles(next);
+    receiptReadPendingRef.current.delete(id);
+    setReceiptReads((prev) => {
+      if (!(id in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[id];
+      receiptReadsRef.current = copy;
+      return copy;
+    });
+    setReceiptReadingIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const copy = new Set(prev);
+      copy.delete(id);
+      return copy;
+    });
+  };
+
+  const ensureNoMultipleReceiptBlock = async (): Promise<boolean> => {
+    const offlineNow =
+      typeof navigator !== "undefined" && navigator.onLine === false;
+    if (!offlineNow && receiptReadPendingRef.current.size > 0) {
+      setCheckingReceiptsOnSubmit(true);
+      try {
+        await waitBrieflyForReceiptReads(receiptReadPendingRef.current.values());
+      } finally {
+        setCheckingReceiptsOnSubmit(false);
+      }
+    }
+    const block = multipleReceiptSubmitBlock(
+      pendingFilesRef.current,
+      receiptReadsRef.current,
+    );
+    if (block) {
+      showAlert(block.message, "error");
+      filesCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    }
+    return true;
+  };
+
+  const activeReceiptAdvisories = useMemo(
+    () =>
+      collectReceiptAdvisories(
+        pendingFiles
+          .map((f) => receiptReads[f.id])
+          .filter((r): r is ReceiptReadResult => r != null),
+        dismissedReceiptAdvisories,
+      ),
+    [pendingFiles, receiptReads, dismissedReceiptAdvisories],
+  );
+  const receiptReadingCount = useMemo(
+    () => pendingFiles.filter((f) => receiptReadingIds.has(f.id)).length,
+    [pendingFiles, receiptReadingIds],
+  );
   const [uploadCategory, setUploadCategory] = useState(
     FALLBACK_FILE_CATEGORY_PHOTOS,
   );
@@ -446,7 +570,7 @@ export default function SparkRecapCreate() {
   };
 
   // ─── Submit: custom-template path ─────────────────────────────────
-  const onSubmitCustom = (e: React.FormEvent) => {
+  const onSubmitCustom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEvent) {
       showAlert("Pick the event this recap is for.", "warning");
@@ -456,6 +580,7 @@ export default function SparkRecapCreate() {
       showAlert("Pick the recap template.", "warning");
       return;
     }
+    if (!(await ensureNoMultipleReceiptBlock())) return;
     const nextFieldValues = { ...fieldValues };
     for (const f of selectedTemplate.customField ?? []) {
       if (!f || fieldKind(f) === "image") continue;
@@ -655,7 +780,7 @@ export default function SparkRecapCreate() {
   };
 
   // ─── Submit: legacy fixed-form path ───────────────────────────────
-  const onSubmitLegacy = (e: React.FormEvent) => {
+  const onSubmitLegacy = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEvent) {
       showAlert("Pick the event this recap is for.", "warning");
@@ -666,6 +791,7 @@ export default function SparkRecapCreate() {
       showAlert(`Account Spend: ${spendErr}`, "warning");
       return;
     }
+    if (!(await ensureNoMultipleReceiptBlock())) return;
     const storedSpend = spendAmountStored(accountSpend);
     const files = pendingFiles.map(({ blob, categoryName }) => ({
       file: blob,
@@ -1221,6 +1347,7 @@ export default function SparkRecapCreate() {
           before submit — earlier UI only showed an "N PHOTOS READY"
           counter which made it impossible to tell whether a multi-file
           pick actually landed or only the last one stuck. */}
+      <div ref={filesCardRef}>
       <Card title="PHOTOS + FILES">
         <div className="flex flex-wrap items-center gap-3">
           <select
@@ -1241,12 +1368,31 @@ export default function SparkRecapCreate() {
               isReceiptLikeCategory(uploadCategory) ? "receipt" : "photo"
             }
             label={`Upload · ${uploadCategory}`}
-            onUploaded={(blob) =>
-              setPendingFiles((p) => [
-                ...p,
-                { blob, categoryName: uploadCategory },
-              ])
-            }
+            onUploaded={(blob, kind, file) => {
+              const id = `rf-${++fileSeqRef.current}-${blob}`;
+              const nextItem: PendingRecapFile = {
+                id,
+                blob,
+                categoryName: uploadCategory,
+              };
+              pendingFilesRef.current = [...pendingFilesRef.current, nextItem];
+              setPendingFiles((p) => [...p, nextItem]);
+              if (kind === "receipt" || isReceiptLikeCategory(uploadCategory)) {
+                startReceiptRead(id, file);
+              }
+            }}
+          />
+        </div>
+        {isReceiptLikeCategory(uploadCategory) && (
+          <p className="text-xs mt-2" style={{ color: "var(--spark-text-meta)" }}>
+            {RECEIPT_PHOTO_TIP}
+          </p>
+        )}
+        <div className="mt-3">
+          <ReceiptAdvisoryBanners
+            readingCount={receiptReadingCount}
+            advisories={activeReceiptAdvisories}
+            onDismiss={dismissReceiptAdvisory}
           />
         </div>
         <p className="mono text-[10px] mt-3" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
@@ -1254,16 +1400,23 @@ export default function SparkRecapCreate() {
         </p>
         {pendingFiles.length > 0 && (
           <div className="mt-3 space-y-1.5">
-            {pendingFiles.map((item, i) => (
+            {pendingFiles.map((item) => {
+              const isMultiReceipt = hasMultipleReceiptsAdvisory(receiptReads[item.id]);
+              return (
               <div
-                key={`${item.blob}-${i}`}
+                key={item.id}
+                data-photo-blocked={isMultiReceipt ? "multiple_receipts" : undefined}
                 className="flex items-center justify-between gap-3 rounded-lg px-3 py-2"
                 style={{
-                  background: "var(--spark-surface-2)",
-                  border: "1px solid var(--spark-border)",
+                  background: isMultiReceipt
+                    ? "rgba(220, 38, 38, 0.08)"
+                    : "var(--spark-surface-2)",
+                  border: isMultiReceipt
+                    ? "1.5px solid #dc2626"
+                    : "1px solid var(--spark-border)",
                 }}
               >
-                <span className="mono text-[11px] truncate inline-flex items-center gap-1.5" style={{ color: "var(--spark-text-secondary)" }}>
+                <span className="mono text-[11px] truncate inline-flex items-center gap-1.5" style={{ color: isMultiReceipt ? "#991b1b" : "var(--spark-text-secondary)" }}>
                   {isReceiptLikeCategory(item.categoryName) ? (
                     <Paperclip size={12} strokeWidth={1.75} className="shrink-0" aria-hidden />
                   ) : (
@@ -1271,29 +1424,44 @@ export default function SparkRecapCreate() {
                   )}
                   <span className="truncate">
                     {item.blob.split("/").pop()}
-                    <span style={{ color: "var(--spark-text-meta)" }}>
+                    <span style={{ color: isMultiReceipt ? "#b91c1c" : "var(--spark-text-meta)" }}>
                       {" "}
                       · {item.categoryName}
                     </span>
                   </span>
+                  {isMultiReceipt && (
+                    <span
+                      className="mono text-[10px] px-2 py-0.5 rounded-full shrink-0 font-bold"
+                      style={{
+                        background: "#b91c1c",
+                        color: "#ffffff",
+                        letterSpacing: "0.08em",
+                      }}
+                    >
+                      2+ RECEIPTS
+                    </span>
+                  )}
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setPendingFiles((p) => p.filter((_, idx) => idx !== i))
-                  }
+                  onClick={() => removePendingFile(item.id)}
                   className="mono text-[10px] px-2 py-1 rounded-full shrink-0"
                   style={{
                     letterSpacing: "0.14em",
-                    background: "rgba(var(--spark-ink-rgb),0.05)",
-                    border: "1px solid rgba(var(--spark-ink-rgb),0.1)",
-                    color: "var(--spark-text-secondary)",
+                    background: isMultiReceipt
+                      ? "#dc2626"
+                      : "rgba(var(--spark-ink-rgb),0.05)",
+                    border: isMultiReceipt
+                      ? "1px solid #b91c1c"
+                      : "1px solid rgba(var(--spark-ink-rgb),0.1)",
+                    color: isMultiReceipt ? "#ffffff" : "var(--spark-text-secondary)",
                   }}
                 >
                   REMOVE
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
         {pendingFiles.length > 0 && (
@@ -1302,6 +1470,7 @@ export default function SparkRecapCreate() {
           </p>
         )}
       </Card>
+      </div>
 
       {/* Sticky submit */}
       <div
@@ -1317,15 +1486,19 @@ export default function SparkRecapCreate() {
         </div>
         <button
           type="submit"
-          disabled={submitting || !canSubmit}
+          disabled={submitting || checkingReceiptsOnSubmit || !canSubmit}
           className="px-5 py-3 rounded-xl text-sm font-semibold"
           style={{
             background: "var(--spark-lime)",
             color: "var(--spark-on-accent)",
-            opacity: submitting || !canSubmit ? 0.5 : 1,
+            opacity: submitting || checkingReceiptsOnSubmit || !canSubmit ? 0.5 : 1,
           }}
         >
-          {submitting ? "Submitting…" : "Submit recap →"}
+          {checkingReceiptsOnSubmit
+            ? "Checking receipts…"
+            : submitting
+              ? "Submitting…"
+              : "Submit recap →"}
         </button>
       </div>
     </form>
