@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06pr",
+    date: "December 6, 2026",
+    title: "Program Report Tab Right on Client Home",
+    items: [
+      "Client Home now includes a Program Report tab right alongside Overview and Performance — switch straight into your full program summary, executive brief, velocity charts, geographic footprint, best field photos, CSV/PDF exports, and Buyer Readout generator without leaving Home.",
+      "Deep links to /client-dashboard#program-report open directly on the Program Report view and stay synced when jumping between report sections.",
+    ],
+  },
+  {
     id: "2026-12-06ba",
     date: "December 6, 2026",
     title: "Brand Ambassador Staffing & Field Logistics Fields in Campaign Plans",

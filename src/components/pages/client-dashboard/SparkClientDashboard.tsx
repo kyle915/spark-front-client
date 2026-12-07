@@ -83,12 +83,20 @@ import {
 
 const loadInsightsModule = () =>
   import("@/components/pages/insights/SparkInsights");
+const loadProgramReportModule = () =>
+  import("@/components/pages/reports/SparkReports");
 const loadClientApprovalsModule = () =>
   import("@/components/pages/approvals/SparkClientApprovals");
 
 const InsightsBody = lazy(() =>
   loadInsightsModule().then((m) => ({
     default: m.InsightsBody,
+  })),
+);
+
+const ProgramReportBody = lazy(() =>
+  loadProgramReportModule().then((m) => ({
+    default: m.ProgramReportBody,
   })),
 );
 
@@ -421,7 +429,7 @@ const ClientInner: React.FC = () => {
   const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const { view: brandView, choose: chooseBrandView } = useBrandView();
 
-  // Active tab — Overview / Performance. Persists in the URL hash; legacy
+  // Active tab — Overview / Performance / Program Report. Persists in the URL hash; legacy
   // #approvals / #map deep-links redirect cleanly to their dedicated routes.
   const [activeTab, setActiveTab] = useState<TabKey>(readTabFromHash);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
@@ -484,15 +492,17 @@ const ClientInner: React.FC = () => {
       if (next === activeTab) return;
       if (next === "performance") {
         void loadInsightsModule();
-        if (tenantId) {
-          void import("@/lib/prefetchHotRelayData")
-            .then((m) =>
-              m.prefetchRouteDataOnIntent(environment, tenantId, "/reports", {
-                isClient: true,
-              }),
-            )
-            .catch(() => {});
-        }
+      } else if (next === "program-report") {
+        void loadProgramReportModule();
+      }
+      if ((next === "performance" || next === "program-report") && tenantId) {
+        void import("@/lib/prefetchHotRelayData")
+          .then((m) =>
+            m.prefetchRouteDataOnIntent(environment, tenantId, "/reports", {
+              isClient: true,
+            }),
+          )
+          .catch(() => {});
       }
     },
     [activeTab, tenantId],
@@ -587,6 +597,7 @@ const ClientInner: React.FC = () => {
                 [
                   { key: "overview", label: "Overview" },
                   { key: "performance", label: "Performance" },
+                  { key: "program-report", label: "Program Report" },
                 ] as { key: TabKey; label: string }[]
               ).map((t) => {
                 const active = activeTab === t.key;
@@ -877,6 +888,23 @@ const ClientInner: React.FC = () => {
           <Suspense fallback={<DashboardSkeleton />}>
             <InsightsBody embedded omitNarration />
           </Suspense>
+        </section>
+      )}
+
+      {activeTab === "program-report" && (
+        <section id="client-program-report" className="space-y-4">
+          <ErrorBoundary
+            fallback={
+              <SparkEmptyState
+                title="Program report couldn't load"
+                body="The rest of your dashboard still works — try opening Reports from the sidebar."
+              />
+            }
+          >
+            <Suspense fallback={<DashboardSkeleton />}>
+              <ProgramReportBody embedded />
+            </Suspense>
+          </ErrorBoundary>
         </section>
       )}
       </>)}

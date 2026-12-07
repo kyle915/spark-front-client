@@ -42,6 +42,8 @@ describe("client home stays slim", () => {
     expect(dash).not.toContain(">Quick links<");
     expect(dash).toContain("<SparkSheet");
     expect(dash).toContain("<InsightsBody embedded omitNarration />");
+    expect(dash).toContain('label: "Program Report"');
+    expect(dash).toContain("<ProgramReportBody embedded />");
     expect(insights).toContain("rangePills");
     expect(insights).toContain("omitNarration");
     expect(insights).toContain("<WeeklySummaryCard");

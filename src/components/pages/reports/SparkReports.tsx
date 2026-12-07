@@ -29,6 +29,7 @@ import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import { Link } from "react-router";
 import {
+  ArrowRight,
   Calendar,
   Check,
   ChevronDown,
@@ -997,7 +998,11 @@ function parseYmdLocal(ymd: string): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
-export default function SparkReports() {
+export function ProgramReportBody({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const { isAdmin: isStaffView } = useSparkRole();
   const environment = useRelayEnvironment();
@@ -1182,8 +1187,143 @@ export default function SparkReports() {
     }
   };
 
+  const reportHeaderActions = (
+    <>
+      <div ref={exportMenuRef} className="relative">
+        <SparkGhostButton
+          onClick={() => setExportMenuOpen((v) => !v)}
+          aria-haspopup="menu"
+          aria-expanded={exportMenuOpen}
+          aria-label="Export and share report"
+        >
+          <Download size={14} strokeWidth={1.9} aria-hidden />
+          <span>Export &amp; share</span>
+          <ChevronDown
+            size={13}
+            strokeWidth={2}
+            className={`transition-transform duration-150 ${exportMenuOpen ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+        </SparkGhostButton>
+
+        {/* Kept mounted when closed so PresentModeControl keeps ⌘⇧P and active presentation state intact */}
+        <div
+          role="menu"
+          aria-label="Export and share actions"
+          aria-hidden={!exportMenuOpen}
+          className={`${exportMenuOpen ? "block" : "hidden"} absolute right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40`}
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            boxShadow: "var(--spark-elev-2)",
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setExportMenuOpen(false);
+              void handleCopyBrief();
+            }}
+            disabled={Boolean(exportBusy) || !tenantId}
+            title="Copy a formatted executive summary for the selected date range"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+            style={{ color: "var(--spark-text)" }}
+          >
+            <FileText size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <span>{exportBusy === "brief" ? "Copying…" : "Copy brief"}</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setExportMenuOpen(false);
+              void handleExportCsv();
+            }}
+            disabled={Boolean(exportBusy) || !tenantId}
+            title="Download CSV of KPIs, weekly velocity, top stores, states, and SKUs for this date range"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+            style={{ color: "var(--spark-text)" }}
+          >
+            <FileSpreadsheet size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <span>{exportBusy === "csv" ? "Exporting…" : "Export CSV"}</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setExportMenuOpen(false);
+              window.setTimeout(() => window.print(), 50);
+            }}
+            title="Save the current view as a print-ready PDF"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]"
+            style={{ color: "var(--spark-text)" }}
+          >
+            <Printer size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <span>Export PDF</span>
+          </button>
+
+          <div
+            className="my-1 border-t"
+            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+          />
+
+          {isStaffView ? (
+            <Link
+              role="menuitem"
+              to={`/reports/client-recap?start=${ymdLocal(range.start)}&end=${ymdLocal(range.end)}`}
+              onClick={() => setExportMenuOpen(false)}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium no-underline transition hover:bg-[var(--spark-surface-2)]"
+              style={{ color: "var(--spark-text)" }}
+            >
+              <Layers size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+              <span>Build deck</span>
+            </Link>
+          ) : null}
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setExportMenuOpen(false);
+              setShareSheetOpen(true);
+            }}
+            disabled={!tenantId}
+            title="Share a live public link or manage monthly report emails"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
+            style={{ color: "var(--spark-text)" }}
+          >
+            <Share2 size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+            <span>Share &amp; schedule</span>
+          </button>
+
+          <div
+            className="my-1 border-t"
+            style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+          />
+
+          <div
+            className="pt-0.5"
+            onClick={() => setExportMenuOpen(false)}
+          >
+            <PresentModeControl className="w-full justify-start !px-2.5 !py-2" />
+          </div>
+        </div>
+      </div>
+
+      <SparkPrimaryButton
+        onClick={() => setBuyerPackOpen(true)}
+        disabled={!tenantId}
+        title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
+      >
+        Generate buyer readout
+      </SparkPrimaryButton>
+    </>
+  );
+
   return (
-    <Layout>
       <ReportsRangeContext.Provider value={range}>
         <div className="space-y-6 w-full spark-fade-in spark-scale">
           {/* Print-only executive masthead */}
@@ -1205,151 +1345,43 @@ export default function SparkReports() {
             <SparkMark height={38} />
           </header>
 
-          <div data-present-hide="true" className="print:hidden">
-            <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
-          </div>
+          {!embedded ? (
+            <div data-present-hide="true" className="print:hidden">
+              <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
+            </div>
+          ) : null}
 
           <div className="print:hidden">
-            <SparkPageHeader
-              eyebrow={`Reports · ${range.label}`}
-              title="Program report"
-              infoTip="Approved recap metrics, photos, and consumer feedback for the selected window. Consumers counted are sampled — not reach or total samples handed out."
-              action={
-                <>
-                  <div ref={exportMenuRef} className="relative">
-                    <SparkGhostButton
-                      onClick={() => setExportMenuOpen((v) => !v)}
-                      aria-haspopup="menu"
-                      aria-expanded={exportMenuOpen}
-                      aria-label="Export and share report"
-                    >
-                      <Download size={14} strokeWidth={1.9} aria-hidden />
-                      <span>Export &amp; share</span>
-                      <ChevronDown
-                        size={13}
-                        strokeWidth={2}
-                        className={`transition-transform duration-150 ${exportMenuOpen ? "rotate-180" : ""}`}
-                        aria-hidden
-                      />
-                    </SparkGhostButton>
-
-                    {/* Kept mounted when closed so PresentModeControl keeps ⌘⇧P and active presentation state intact */}
-                    <div
-                      role="menu"
-                      aria-label="Export and share actions"
-                      aria-hidden={!exportMenuOpen}
-                      className={`${exportMenuOpen ? "block" : "hidden"} absolute right-0 mt-1.5 w-60 rounded-[12px] p-1.5 z-40`}
-                      style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
-                        boxShadow: "var(--spark-elev-2)",
-                      }}
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setExportMenuOpen(false);
-                          void handleCopyBrief();
-                        }}
-                        disabled={Boolean(exportBusy) || !tenantId}
-                        title="Copy a formatted executive summary for the selected date range"
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
-                        style={{ color: "var(--spark-text)" }}
-                      >
-                        <FileText size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
-                        <span>{exportBusy === "brief" ? "Copying…" : "Copy brief"}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setExportMenuOpen(false);
-                          void handleExportCsv();
-                        }}
-                        disabled={Boolean(exportBusy) || !tenantId}
-                        title="Download CSV of KPIs, weekly velocity, top stores, states, and SKUs for this date range"
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
-                        style={{ color: "var(--spark-text)" }}
-                      >
-                        <FileSpreadsheet size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
-                        <span>{exportBusy === "csv" ? "Exporting…" : "Export CSV"}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setExportMenuOpen(false);
-                          window.setTimeout(() => window.print(), 50);
-                        }}
-                        title="Save the current view as a print-ready PDF"
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]"
-                        style={{ color: "var(--spark-text)" }}
-                      >
-                        <Printer size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
-                        <span>Export PDF</span>
-                      </button>
-
-                      <div
-                        className="my-1 border-t"
-                        style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
-                      />
-
-                      {isStaffView ? (
-                        <Link
-                          role="menuitem"
-                          to={`/reports/client-recap?start=${ymdLocal(range.start)}&end=${ymdLocal(range.end)}`}
-                          onClick={() => setExportMenuOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium no-underline transition hover:bg-[var(--spark-surface-2)]"
-                          style={{ color: "var(--spark-text)" }}
-                        >
-                          <Layers size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
-                          <span>Build deck</span>
-                        </Link>
-                      ) : null}
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setExportMenuOpen(false);
-                          setShareSheetOpen(true);
-                        }}
-                        disabled={!tenantId}
-                        title="Share a live public link or manage monthly report emails"
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)] disabled:opacity-45 disabled:cursor-not-allowed"
-                        style={{ color: "var(--spark-text)" }}
-                      >
-                        <Share2 size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
-                        <span>Share &amp; schedule</span>
-                      </button>
-
-                      <div
-                        className="my-1 border-t"
-                        style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
-                      />
-
-                      <div
-                        className="pt-0.5"
-                        onClick={() => setExportMenuOpen(false)}
-                      >
-                        <PresentModeControl className="w-full justify-start !px-2.5 !py-2" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <SparkPrimaryButton
-                    onClick={() => setBuyerPackOpen(true)}
-                    disabled={!tenantId}
-                    title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
+            {embedded ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+                  <h2
+                    className="display font-semibold text-lg m-0"
+                    style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
                   >
-                    Generate buyer readout
-                  </SparkPrimaryButton>
-                </>
-              }
-            />
+                    Program report
+                  </h2>
+                  <Link
+                    to="/reports"
+                    className="inline-flex items-center gap-1 text-xs font-medium no-underline hover:underline underline-offset-4"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    <span>Open full Reports hub</span>
+                    <ArrowRight size={12} strokeWidth={2} aria-hidden="true" />
+                  </Link>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {reportHeaderActions}
+                </div>
+              </div>
+            ) : (
+              <SparkPageHeader
+                eyebrow={`Reports · ${range.label}`}
+                title="Program report"
+                infoTip="Approved recap metrics, photos, and consumer feedback for the selected window. Consumers counted are sampled — not reach or total samples handed out."
+                action={reportHeaderActions}
+              />
+            )}
           </div>
 
           {/* Compact single-row sticky toolbar: Date Range & Compare popover + Section jump pills */}
@@ -1642,6 +1674,16 @@ export default function SparkReports() {
                   <a
                     key={sec.id}
                     href={`#${sec.id}`}
+                    onClick={
+                      embedded
+                        ? (e) => {
+                            e.preventDefault();
+                            document
+                              .getElementById(sec.id)
+                              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                          }
+                        : undefined
+                    }
                     className="whitespace-nowrap font-medium px-2.5 py-1 rounded-[7px] no-underline transition hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"
                     style={{ color: "var(--spark-text-secondary)" }}
                   >
@@ -2100,6 +2142,13 @@ export default function SparkReports() {
           </Suspense>
         ) : null}
       </ReportsRangeContext.Provider>
+  );
+}
+
+export default function SparkReports() {
+  return (
+    <Layout>
+      <ProgramReportBody />
     </Layout>
   );
 }

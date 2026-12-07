@@ -1,4 +1,4 @@
-export type ClientDashboardTabKey = "overview" | "performance";
+export type ClientDashboardTabKey = "overview" | "performance" | "program-report";
 
 /**
  * Legacy `#approvals` and `#map` hash deep-links on `/client-dashboard`
@@ -18,5 +18,14 @@ export function readClientDashboardTabFromHash(
   const raw =
     hash ?? (typeof window !== "undefined" ? window.location.hash : "");
   const normalized = (raw || "").replace(/^#/, "").trim().toLowerCase();
-  return normalized === "performance" ? "performance" : "overview";
+  if (normalized === "performance") return "performance";
+  if (
+    normalized === "program-report" ||
+    normalized === "program_report" ||
+    normalized === "report" ||
+    normalized.startsWith("report-")
+  ) {
+    return "program-report";
+  }
+  return "overview";
 }
