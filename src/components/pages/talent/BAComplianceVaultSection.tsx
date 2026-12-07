@@ -142,7 +142,7 @@ export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
                         className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer"
                         style={{
                           background: "var(--spark-lime)",
-                          color: "#0A0B0D",
+                          color: "var(--spark-on-accent)",
                         }}
                       >
                         <Check size={11} /> Verify

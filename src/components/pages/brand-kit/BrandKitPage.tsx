@@ -151,14 +151,12 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer transition ${
-                active ? "chip-lime" : ""
-              }`}
+              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer transition"
               style={
                 active
                   ? {
                       background: "var(--spark-lime)",
-                      color: "#0A0B0D",
+                      color: "var(--spark-on-accent)",
                       border: "1px solid var(--spark-lime)",
                     }
                   : {

@@ -14,6 +14,23 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07tr2o",
+    date: "December 7, 2026",
+    title: "Light-Mode Contrast Polish on Brand Kit Tabs & Compliance Verify Controls",
+    staffOnly: true,
+    items: [
+      "Switched active Brand Kit & Training tab pills and BA Compliance Vault Verify buttons to `--spark-on-accent` so selected buttons stay crisp white-on-charcoal in light mode and dark-on-light in dark mode.",
+    ],
+  },
+  {
+    id: "2026-12-07tr2",
+    date: "December 7, 2026",
+    title: "Brand Kit Tab Readability Fix",
+    items: [
+      "Fixed light-mode contrast on selected Brand Kit & Training tabs so the active tab label and icon stay clearly legible across light and dark themes.",
+    ],
+  },
+  {
     id: "2026-12-07tro",
     date: "December 7, 2026",
     title: "Brand Training & Readiness Hub, BA Readiness Quizzes, Certification Badges & Compliance Credential Vault",
