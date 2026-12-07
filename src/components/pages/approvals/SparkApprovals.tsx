@@ -29,6 +29,10 @@ import RequestQuickPeekSheet from "@/requests/RequestQuickPeekSheet";
 import { type QuickPeekItem } from "@/requests/quickPeekNav";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
+import ApprovalStoreTriagePane, {
+  type TriagePaneItem,
+} from "./ApprovalStoreTriagePane";
+import { runBoundedConcurrentApprovals } from "./clientApprovalTriage";
 import { decodeReqLabel } from "./decodeReqLabel";
 
 /**
@@ -56,12 +60,18 @@ const localTodayYmd = (): string => {
 type Row = {
   id: string;
   uuid: string;
+  tenantId: string | null;
   reqId: string;
   venue: string;
+  address: string | null;
+  coordinates: readonly (number | string | null | undefined)[] | null;
   locationDate: string;
+  dateLabel: string;
+  timeLabel: string | null;
   eventDateYmd: string | null;
   requester: string;
   type: string;
+  products: readonly string[];
   source: "external" | "internal";
   statusNote: string;
   /** Hours the request has been sitting in pending. */
@@ -436,6 +446,25 @@ const ApprovalsInner: React.FC = () => {
     const slaPct =
       decidedCount > 0 ? Math.round((withinSlaCount / decidedCount) * 100) : null;
 
+    const formatTimeRange = (
+      start: string | null | undefined,
+      end: string | null | undefined,
+    ): string | null => {
+      const fmtOne = (raw: string | null | undefined) => {
+        if (!raw) return "";
+        const d = new Date(raw);
+        if (Number.isNaN(d.getTime())) return "";
+        return d.toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+      };
+      const a = fmtOne(start);
+      const b = fmtOne(end);
+      if (a && b) return `${a} – ${b}`;
+      return a || b || null;
+    };
+
     const toRow = (n: (typeof allNodes)[number]): Row => {
       const market = n.market ?? "—";
       const date = formatDate(n.date);
@@ -449,12 +478,18 @@ const ApprovalsInner: React.FC = () => {
       return {
         id: String(n.id),
         uuid: String(n.uuid),
+        tenantId: n.tenantId ? String(n.tenantId) : null,
         reqId: decodeReqLabel(String(n.id)),
         venue: n.retailer?.name ?? n.name ?? "—",
+        address: n.address ?? null,
+        coordinates: n.coordinates ?? null,
         locationDate: `${market} · ${date}`,
+        dateLabel: date || "—",
+        timeLabel: formatTimeRange(n.startTime, n.endTime),
         eventDateYmd: eventDateMatch ? eventDateMatch[1] : null,
         requester: n.client?.name ?? n.distributor?.name ?? "—",
         type: n.requestType?.name ?? "Activation",
+        products: (n.productNames ?? []).filter((p): p is string => Boolean(p)),
         source: "external" as const,
         statusNote: `Awaiting review · ${n.status?.name ?? "Pending"}`,
         pendingHours,
@@ -610,34 +645,37 @@ const ApprovalsInner: React.FC = () => {
       return;
     }
     setBulkBusy(true);
-    // Run sequentially to avoid hammering the backend and to give the
-    // user a clean success/fail count. 20-30 requests typical max.
-    let okCount = 0;
     const okIds: string[] = [];
     const okUuids: string[] = [];
     const failures: string[] = [];
     const silentMode = isAdmin && bulkSilent;
-    for (const r of targets) {
-      try {
-        const result = await callApprovalMutation("approveRequest", {
-          input: { id: r.id, ...(silentMode ? { silent: true } : {}) },
-        });
-        if (result.success) {
-          okCount += 1;
-          okIds.push(r.id);
-          if (r.uuid) okUuids.push(r.uuid);
-          setRemovedIds((prev) => {
-            const next = new Set(prev);
-            next.add(r.id);
-            return next;
+    await runBoundedConcurrentApprovals(
+      targets,
+      async (r) => {
+        try {
+          const result = await callApprovalMutation("approveRequest", {
+            input: { id: r.id, ...(silentMode ? { silent: true } : {}) },
           });
-        } else {
+          if (result.success) {
+            okIds.push(r.id);
+            if (r.uuid) okUuids.push(r.uuid);
+            setRemovedIds((prev) => {
+              const next = new Set(prev);
+              next.add(r.id);
+              return next;
+            });
+            return true;
+          }
           failures.push(`${r.reqId}: ${result.message || "rejected"}`);
+          return false;
+        } catch (e) {
+          failures.push(`${r.reqId}: ${(e as Error).message}`);
+          return false;
         }
-      } catch (e) {
-        failures.push(`${r.reqId}: ${(e as Error).message}`);
-      }
-    }
+      },
+      4,
+    );
+    const okCount = okIds.length;
     if (okCount > 0) {
       commitLocalUpdate(environment, (store) =>
         applyRequestDecisionToStore(store, okIds, "approved"),
@@ -694,35 +732,40 @@ const ApprovalsInner: React.FC = () => {
     }
     const reason = trimmedReason || "Cleared in quiet backlog cleanup";
     setBulkBusy(true);
-    let okCount = 0;
     const okIds: string[] = [];
     const okUuids: string[] = [];
     const failures: string[] = [];
-    for (const r of targets) {
-      try {
-        const result = await callApprovalMutation("declineRequest", {
-          input: {
-            id: r.id,
-            declineReason: reason,
-            ...(silentMode ? { silent: true } : {}),
-          },
-        });
-        if (result.success) {
-          okCount += 1;
-          okIds.push(r.id);
-          if (r.uuid) okUuids.push(r.uuid);
-          setRemovedIds((prev) => {
-            const next = new Set(prev);
-            next.add(r.id);
-            return next;
+    await runBoundedConcurrentApprovals(
+      targets,
+      async (r) => {
+        try {
+          const result = await callApprovalMutation("declineRequest", {
+            input: {
+              id: r.id,
+              declineReason: reason,
+              ...(silentMode ? { silent: true } : {}),
+            },
           });
-        } else {
+          if (result.success) {
+            okIds.push(r.id);
+            if (r.uuid) okUuids.push(r.uuid);
+            setRemovedIds((prev) => {
+              const next = new Set(prev);
+              next.add(r.id);
+              return next;
+            });
+            return true;
+          }
           failures.push(`${r.reqId}: ${result.message || "rejected"}`);
+          return false;
+        } catch (e) {
+          failures.push(`${r.reqId}: ${(e as Error).message}`);
+          return false;
         }
-      } catch (e) {
-        failures.push(`${r.reqId}: ${(e as Error).message}`);
-      }
-    }
+      },
+      4,
+    );
+    const okCount = okIds.length;
     if (okCount > 0) {
       commitLocalUpdate(environment, (store) =>
         applyRequestDecisionToStore(store, okIds, "declined", {
@@ -1315,7 +1358,32 @@ const ApprovalsInner: React.FC = () => {
     </div>
   );
 
-  const focusedRow = focusedIdx >= 0 && focusedIdx < rows.length ? rows[focusedIdx] : null;
+  const activeTriageIdx =
+    focusedIdx >= 0 && focusedIdx < rows.length
+      ? focusedIdx
+      : rows.length > 0
+        ? 0
+        : -1;
+  const focusedRow = activeTriageIdx >= 0 ? rows[activeTriageIdx] : null;
+  const triageItem: TriagePaneItem | null = focusedRow
+    ? {
+        kind: "request",
+        tenantId: focusedRow.tenantId,
+        id: focusedRow.id,
+        uuid: focusedRow.uuid,
+        codeLabel: focusedRow.reqId,
+        title: focusedRow.venue,
+        venue: focusedRow.venue,
+        where: focusedRow.locationDate,
+        address: focusedRow.address,
+        coordinates: focusedRow.coordinates,
+        dateLabel: focusedRow.dateLabel,
+        timeLabel: focusedRow.timeLabel,
+        typeLabel: focusedRow.type,
+        requester: focusedRow.requester,
+        products: focusedRow.products,
+      }
+    : null;
   const peekItem: QuickPeekItem | null = focusedRow
     ? {
         uuid: focusedRow.uuid,
@@ -1340,63 +1408,84 @@ const ApprovalsInner: React.FC = () => {
       {/* Show SearchBar when there's enough to search, OR when there
           are any SLA breaches (so the toggle is always reachable). */}
       {(pendingRows.length > 4 || slaBreachCount > 0) && SearchBar}
-      <div className="spark-card overflow-hidden">
-        <div className="spark-queue-header">
-          <input
-            ref={selectAllRef}
-            type="checkbox"
-            checked={allVisibleSelected}
-            onChange={toggleSelectAllVisible}
-            className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
-            aria-label={
-              allVisibleSelected
-                ? "Deselect all visible pending requests"
-                : "Select all visible pending requests"
-            }
-          />
-          <button
-            type="button"
-            onClick={toggleSelectAllVisible}
-            className="font-medium text-left"
-            style={{
-              background: "transparent",
-              border: 0,
-              padding: 0,
-              color: "var(--spark-text-secondary)",
-              cursor: "pointer",
-            }}
-          >
-            {allVisibleSelected ? "Deselect all visible" : "Select all visible"}
-          </button>
-          <span className="tab-num ml-auto">
-            {selectedCount > 0
-              ? `${selectedCount} of ${rows.length} selected`
-              : `${rows.length} pending`}
-          </span>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
+        <div className="spark-card overflow-hidden">
+          <div className="spark-queue-header">
+            <input
+              ref={selectAllRef}
+              type="checkbox"
+              checked={allVisibleSelected}
+              onChange={toggleSelectAllVisible}
+              className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+              aria-label={
+                allVisibleSelected
+                  ? "Deselect all visible pending requests"
+                  : "Select all visible pending requests"
+              }
+            />
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              className="font-medium text-left"
+              style={{
+                background: "transparent",
+                border: 0,
+                padding: 0,
+                color: "var(--spark-text-secondary)",
+                cursor: "pointer",
+              }}
+            >
+              {allVisibleSelected ? "Deselect all visible" : "Select all visible"}
+            </button>
+            <span className="tab-num ml-auto">
+              {selectedCount > 0
+                ? `${selectedCount} of ${rows.length} selected`
+                : `${rows.length} pending`}
+            </span>
+          </div>
+          {rows.map((r, idx) => (
+            <ApprovalRow
+              key={r.uuid}
+              row={r}
+              zebra={idx % 2 === 1}
+              busy={busyId === r.id}
+              selected={selectedIds.has(r.id)}
+              focused={activeTriageIdx === idx}
+              onFocus={() => {
+                setFocusedIdx(idx);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                  setPeekOpen(true);
+                }
+              }}
+              onToggleSelect={() => toggleSelected(r.id)}
+              onApprove={() => setApproving(r)}
+              onDecline={() => setDeclining(r)}
+              onView={() =>
+                navigate(`/request/view/${r.uuid}`, {
+                  state: { from: "/approvals" },
+                })
+              }
+            />
+          ))}
         </div>
-      {rows.map((r, idx) => (
-        <ApprovalRow
-          key={r.uuid}
-          row={r}
-          zebra={idx % 2 === 1}
-          busy={busyId === r.id}
-          selected={selectedIds.has(r.id)}
-          focused={focusedIdx === idx}
-          onFocus={() => {
-            setFocusedIdx(idx);
-            setPeekOpen(true);
-          }}
-          onToggleSelect={() => toggleSelected(r.id)}
-          onApprove={() => setApproving(r)}
-          onDecline={() => setDeclining(r)}
-          onView={() =>
-            navigate(`/request/view/${r.uuid}`, {
-              state: { from: "/approvals" },
-            })
-          }
-        />
-      ))}
 
+        <ApprovalStoreTriagePane
+          item={triageItem}
+          index={activeTriageIdx}
+          total={rows.length}
+          isClient={false}
+          onStep={(delta) =>
+            setFocusedIdx((i) =>
+              Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + delta)),
+            )
+          }
+          onQuickPeek={() => {
+            if (activeTriageIdx >= 0) {
+              setFocusedIdx(activeTriageIdx);
+              setPeekOpen(true);
+            }
+          }}
+        />
       </div>
       {BulkBar}
 
@@ -1407,7 +1496,7 @@ const ApprovalsInner: React.FC = () => {
           setPeekOpen(next);
         }}
         item={peekItem}
-        index={focusedIdx}
+        index={activeTriageIdx}
         total={rows.length}
         enableHotkeys={false}
         approving={Boolean(focusedRow && busyId === focusedRow.id)}

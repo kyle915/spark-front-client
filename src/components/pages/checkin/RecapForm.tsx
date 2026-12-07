@@ -1354,6 +1354,32 @@ export default function RecapForm({
     void deleteDraftPhotoFiles(code, token, [id]);
   };
 
+  // Registry mapping photo bucket / field category keys to their live camera
+  // input trigger so summary-level Retake buttons (PhotoQualityWarnings) remove
+  // the bad photo AND immediately reopen the matching camera picker in one tap.
+  const cameraTriggersRef = useRef<Map<string, () => void>>(new Map());
+  const registerCameraTrigger = useCallback(
+    (key: string, trigger: (() => void) | null) => {
+      if (trigger) cameraTriggersRef.current.set(key, trigger);
+      else cameraTriggersRef.current.delete(key);
+    },
+    [],
+  );
+
+  const retakePhoto = (id: string) => {
+    const target = photosRef.current.find((ph) => ph.id === id);
+    const key = target?.category ?? "__loose__";
+    removePhoto(id);
+    const trigger =
+      cameraTriggersRef.current.get(key) ??
+      cameraTriggersRef.current.get("__loose__");
+    if (trigger) {
+      trigger();
+    } else {
+      cameraRef.current?.click();
+    }
+  };
+
   const submit = async () => {
     setErr(null);
     const storeName = store.name.trim();
@@ -2204,6 +2230,10 @@ export default function RecapForm({
                 qtyContextName={template.name}
                 qtyLabel={template.sampleQtyLabel}
                 qtyTotalLabel={template.sampleQtyTotalLabel}
+                registerCameraTrigger={
+                  isPhotoType(f.type) ? registerCameraTrigger : undefined
+                }
+                cameraTriggerKey="__loose__"
               />
               {voiceMark(f.id)}
               {voiceConflictFor("field", f.id)}
@@ -2281,6 +2311,10 @@ export default function RecapForm({
               qtyContextName={brand.name}
               qtyLabel={template.sampleQtyLabel}
               qtyTotalLabel={template.sampleQtyTotalLabel}
+              registerCameraTrigger={
+                isPhotoType(field.type) ? registerCameraTrigger : undefined
+              }
+              cameraTriggerKey={photoCategory}
             />
           );
         }}
@@ -2530,6 +2564,7 @@ export default function RecapForm({
                   accent={accent}
                   collapsible={buckets.length > 1}
                   blockedPhotoIds={isReceiptBucket ? blockedReceiptPhotoIds : undefined}
+                  registerCameraTrigger={registerCameraTrigger}
                 />
                 {isReceiptBucket ? (
                   <ReceiptAdvisoryBanners
@@ -2688,7 +2723,7 @@ export default function RecapForm({
             return copy;
           })
         }
-        onRetake={removePhoto}
+        onRetake={retakePhoto}
       />
 
       <RecapCompletenessChecklist items={completenessItems} />
@@ -2998,6 +3033,8 @@ function FieldInput({
   qtyContextName,
   qtyLabel,
   qtyTotalLabel,
+  registerCameraTrigger,
+  cameraTriggerKey,
 }: {
   field: TemplateField;
   value: string | string[] | undefined;
@@ -3014,9 +3051,20 @@ function FieldInput({
   qtyContextName?: string | null;
   qtyLabel?: string | null;
   qtyTotalLabel?: string | null;
+  registerCameraTrigger?: (key: string, trigger: (() => void) | null) => void;
+  cameraTriggerKey?: string;
 }) {
   const libraryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (!registerCameraTrigger || !cameraTriggerKey || !isPhotoType(field.type)) {
+      return;
+    }
+    registerCameraTrigger(cameraTriggerKey, () => {
+      cameraRef.current?.click();
+    });
+    return () => registerCameraTrigger(cameraTriggerKey, null);
+  }, [registerCameraTrigger, cameraTriggerKey, field.type]);
   const req = field.required ? <span style={{ color: "#EF5A2A" }}> *</span> : null;
 
   if (isDropOffLocationsField(field)) {

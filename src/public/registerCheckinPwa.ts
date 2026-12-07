@@ -86,6 +86,33 @@ export function installCheckinManifest(pathname: string): string {
   return href;
 }
 
+export const CHECKIN_SYNC_TAG = "spark-checkin-sync";
+export const CHECKIN_SYNC_MESSAGE = "SPARK_CHECKIN_SYNC";
+
+/**
+ * Ask the browser's Background Sync API (Chromium / Android Chrome) to wake
+ * the check-in service worker as soon as connectivity returns. Safe no-op on
+ * iOS Safari / Firefox where Background Sync isn't supported.
+ */
+export function requestCheckinBackgroundSync(): void {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.ready
+    .then((reg) => {
+      const syncMgr = (
+        reg as ServiceWorkerRegistration & {
+          sync?: { register: (tag: string) => Promise<void> };
+        }
+      ).sync;
+      if (syncMgr && typeof syncMgr.register === "function") {
+        return syncMgr.register(CHECKIN_SYNC_TAG);
+      }
+      return undefined;
+    })
+    .catch(() => {
+      /* progressive enhancement — online/visibility/backoff flush still runs */
+    });
+}
+
 export function registerCheckinPwa(): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (!isCheckinPath(window.location.pathname)) return;

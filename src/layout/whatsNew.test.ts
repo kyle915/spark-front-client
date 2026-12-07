@@ -417,7 +417,7 @@ describe("whatsNewFor", () => {
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-07r2");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-07r2o");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-07r3o");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-06p1")).toBeLessThan(
@@ -566,8 +566,10 @@ describe("whatsNewFor", () => {
     expect(staffIds.has("2026-12-07r2")).toBe(true);
     expect(clientIds.has("2026-12-07r2o")).toBe(false);
     expect(staffIds.has("2026-12-07r2o")).toBe(true);
+    expect(clientIds.has("2026-12-07r3o")).toBe(false);
+    expect(staffIds.has("2026-12-07r3o")).toBe(true);
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-07r2");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-07r2o");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-07r3o");
   });
 
   it("only honors the legacy shared key when it matches that audience tip", () => {

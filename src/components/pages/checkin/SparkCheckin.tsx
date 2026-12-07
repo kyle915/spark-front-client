@@ -35,6 +35,7 @@ import {
   fmtTime,
   postCheckinClock,
   postCheckinPayableMileage,
+  postCheckinRoaming,
   readIdentity,
   telHref,
   todayISO,
@@ -131,6 +132,19 @@ import {
   readPendingMileage,
   type PendingMileage,
 } from "./offlineMileage";
+import {
+  clearPendingRoaming,
+  deriveEffectiveRoamingState,
+  enqueueRoamingAction,
+  flushPendingRoaming,
+  offlineRoamingBanner,
+  readPendingRoaming,
+  type PendingRoamingAction,
+} from "./offlineRoaming";
+import {
+  CHECKIN_SYNC_MESSAGE,
+  requestCheckinBackgroundSync,
+} from "@/public/registerCheckinPwa";
 import {
   CHECK_IN_ANOTHER_GIG_HINT,
   CHECK_IN_SOMEWHERE_ELSE,
@@ -627,10 +641,22 @@ export default function SparkCheckin() {
             postMileage: (body) => postCheckinPayableMileage(code, body),
           }),
         )
-        .then((result) => {
-          if (result === "flushed" || result === "already") void refresh();
-          return flushQueuedRecap(code);
-        })
+        .then((mileageRes) =>
+          flushPendingRoaming({
+            code,
+            postAction: (path, body) => postCheckinRoaming(code, path, body),
+          }).then((roamingRes) => {
+            if (
+              mileageRes === "flushed" ||
+              mileageRes === "already" ||
+              roamingRes === "flushed" ||
+              roamingRes === "partial"
+            ) {
+              void refresh();
+            }
+            return flushQueuedRecap(code);
+          }),
+        )
         .then((result) => {
           if (result === "flushed" || result === "already") void refresh();
         });
@@ -639,12 +665,19 @@ export default function SparkCheckin() {
     const onVis = () => {
       if (document.visibilityState === "visible") flush();
     };
+    const onSwMessage = (ev: MessageEvent) => {
+      if (ev.data && typeof ev.data === "object" && ev.data.type === CHECKIN_SYNC_MESSAGE) {
+        flush();
+      }
+    };
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVis);
+    navigator.serviceWorker?.addEventListener?.("message", onSwMessage);
     flush();
     return () => {
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVis);
+      navigator.serviceWorker?.removeEventListener?.("message", onSwMessage);
     };
   }, [code, refresh]);
 
@@ -667,6 +700,7 @@ export default function SparkCheckin() {
       clearChosenShiftDate(code);
       clearPendingClock(code);
       clearPendingMileage(code);
+      clearPendingRoaming(code);
       clearCachedContext(code);
       // A recap the server refused is not retrying, so it does not hold the
       // BA here, but it is the only copy of those answers: leave it (and its
@@ -1283,6 +1317,9 @@ function CheckedInFlow({
   const [queuedMileage, setQueuedMileage] = useState<PendingMileage | null>(() =>
     readPendingMileage(code),
   );
+  const [queuedRoaming, setQueuedRoaming] = useState<PendingRoamingAction[]>(() =>
+    readPendingRoaming(code),
+  );
   const [sendingQueuedRecap, setSendingQueuedRecap] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator === "undefined" ? true : navigator.onLine !== false,
@@ -1441,6 +1478,7 @@ function CheckedInFlow({
       ...coords,
     });
     setQueuedClock(row);
+    requestCheckinBackgroundSync();
     setMsg(offlineClockBanner(row.clockedInAt));
   };
 
@@ -1455,6 +1493,7 @@ function CheckedInFlow({
       ...coords,
     });
     setQueuedClockOut(row);
+    requestCheckinBackgroundSync();
     setMsg(offlineClockOutBanner(row.clockedOutAt));
   };
 
@@ -1558,6 +1597,22 @@ function CheckedInFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, token, onRefresh]);
 
+  const tryFlushRoaming = useCallback(async () => {
+    const result = await flushPendingRoaming({
+      code,
+      postAction: async (path, body) => {
+        const res = await post(path, body);
+        return { ok: res.ok, status: res.status };
+      },
+    });
+    setQueuedRoaming(readPendingRoaming(code));
+    if (result === "flushed" || result === "partial") {
+      await onRefresh();
+    }
+    return result;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, token, onRefresh]);
+
   const tryFlushRecap = useCallback(async () => {
     const result = await flushQueuedRecap(code);
     if (result === "rejected") {
@@ -1580,12 +1635,22 @@ function CheckedInFlow({
   }, [code, token, onRefresh]);
 
   useEffect(() => {
-    if (!queuedClock && !queuedClockOut && !queuedRecap && !queuedMileage) return;
+    if (
+      !queuedClock &&
+      !queuedClockOut &&
+      !queuedRecap &&
+      !queuedMileage &&
+      queuedRoaming.length === 0
+    ) {
+      return;
+    }
+    requestCheckinBackgroundSync();
     const run = () => {
       void (async () => {
         if (queuedClock) await tryFlushPending();
         if (queuedClockOut) await tryFlushClockOut();
         if (queuedMileage) await tryFlushMileage();
+        if (queuedRoaming.length > 0) await tryFlushRoaming();
         // A refused recap waits for the BA's Try again; flushing it here
         // would only re-read the same refusal on every tick.
         if (queuedRecap && !queuedRecap.rejected) await tryFlushRecap();
@@ -1596,7 +1661,13 @@ function CheckedInFlow({
     const onVis = () => {
       if (document.visibilityState === "visible") run();
     };
+    const onSwMessage = (ev: MessageEvent) => {
+      if (ev.data && typeof ev.data === "object" && ev.data.type === CHECKIN_SYNC_MESSAGE) {
+        run();
+      }
+    };
     document.addEventListener("visibilitychange", onVis);
+    navigator.serviceWorker?.addEventListener?.("message", onSwMessage);
     run();
     // Keep trying on a backoff while the page is up; a refused recap waits
     // for the BA instead (see above).
@@ -1609,12 +1680,19 @@ function CheckedInFlow({
         schedule();
       }, queueRetryDelayMs(attempt));
     };
-    if (queuedClock || queuedClockOut || queuedMileage || (queuedRecap && !queuedRecap.rejected)) {
+    if (
+      queuedClock ||
+      queuedClockOut ||
+      queuedMileage ||
+      queuedRoaming.length > 0 ||
+      (queuedRecap && !queuedRecap.rejected)
+    ) {
       schedule();
     }
     return () => {
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVis);
+      navigator.serviceWorker?.removeEventListener?.("message", onSwMessage);
       if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [
@@ -1622,9 +1700,11 @@ function CheckedInFlow({
     queuedClockOut,
     queuedRecap,
     queuedMileage,
+    queuedRoaming.length,
     tryFlushPending,
     tryFlushClockOut,
     tryFlushMileage,
+    tryFlushRoaming,
     tryFlushRecap,
   ]);
 
@@ -1836,18 +1916,48 @@ function CheckedInFlow({
   const drive = (action: "start" | "stop") => {
     setMsg(null);
     setDriveBusy(true);
-    const send = (coords: { latitude?: number; longitude?: number }) =>
-      post(`mileage/${action}`, coords)
+    const kind = action === "start" ? "mileage_start" : "mileage_stop";
+    const queueOfflineDrive = (coords: { latitude?: number; longitude?: number }) => {
+      const next = enqueueRoamingAction({
+        code,
+        token,
+        kind,
+        ...coords,
+      });
+      setQueuedRoaming(next);
+      requestCheckinBackgroundSync();
+      setMsg(offlineRoamingBanner(kind));
+    };
+    const send = (coords: { latitude?: number; longitude?: number }) => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        queueOfflineDrive(coords);
+        setDriveBusy(false);
+        return;
+      }
+      void post(`mileage/${action}`, coords)
         .then(async (res) => {
+          if (isOfflineClockFailure({ status: res.status })) {
+            queueOfflineDrive(coords);
+            return;
+          }
           const json = await res.json();
           if (!res.ok) setMsg(json.message || "Couldn't update the drive.");
           else if (json.warning) setMsg(json.warning);
         })
-        .catch(() => setMsg("Network error. Try again."))
+        .catch((err) => {
+          if (isOfflineClockFailure({ error: err })) {
+            queueOfflineDrive(coords);
+          } else {
+            setMsg("Network error. Try again.");
+          }
+        })
         .finally(async () => {
           setDriveBusy(false);
-          await onRefresh();
+          if (typeof navigator === "undefined" || navigator.onLine !== false) {
+            await onRefresh();
+          }
         });
+    };
     if (!navigator.geolocation) {
       setDriveBusy(false);
       setMsg("This phone can't share location, so we can't log the drive.");
@@ -1855,7 +1965,7 @@ function CheckedInFlow({
     }
     navigator.geolocation.getCurrentPosition(
       (pos) =>
-        void send({
+        send({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
         }),
@@ -1871,7 +1981,7 @@ function CheckedInFlow({
           setDriveBusy(false);
           setMsg("Turn on location to log your drive.");
         } else {
-          void send({});
+          send({});
         }
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
@@ -1881,33 +1991,70 @@ function CheckedInFlow({
   const logStop = () => {
     setMsg(null);
     setStopBusy(true);
-    const send = (coords: { latitude?: number; longitude?: number }) =>
-      post("sampling-stop", { ...coords, name: stopName })
+    const trimmedName = stopName.trim();
+    const queueOfflineStop = (coords: { latitude?: number; longitude?: number }) => {
+      const next = enqueueRoamingAction({
+        code,
+        token,
+        kind: "sampling_stop",
+        name: trimmedName,
+        ...coords,
+      });
+      setQueuedRoaming(next);
+      setStopName("");
+      requestCheckinBackgroundSync();
+      setMsg(offlineRoamingBanner("sampling_stop"));
+    };
+    const send = (coords: { latitude?: number; longitude?: number }) => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        queueOfflineStop(coords);
+        setStopBusy(false);
+        return;
+      }
+      void post("sampling-stop", { ...coords, name: stopName })
         .then(async (res) => {
+          if (isOfflineClockFailure({ status: res.status })) {
+            queueOfflineStop(coords);
+            return;
+          }
           const json = await res.json();
           if (!res.ok) setMsg(json.message || "Couldn't log that stop.");
           else setStopName("");
         })
-        .catch(() => setMsg("Network error. Try again."))
+        .catch((err) => {
+          if (isOfflineClockFailure({ error: err })) {
+            queueOfflineStop(coords);
+          } else {
+            setMsg("Network error. Try again.");
+          }
+        })
         .finally(async () => {
           setStopBusy(false);
-          await onRefresh();
+          if (typeof navigator === "undefined" || navigator.onLine !== false) {
+            await onRefresh();
+          }
         });
+    };
     if (!navigator.geolocation) {
       // No GPS is survivable — a typed name still records where they were.
-      void send({});
+      send({});
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) =>
-        void send({
+        send({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
         }),
-      () => void send({}),
+      () => send({}),
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
     );
   };
+
+  const effectiveRoaming = deriveEffectiveRoamingState(
+    Boolean(mileage?.active),
+    queuedRoaming,
+  );
 
   const pending = ctx.session?.pendingReview;
   // Never hardcode "Second shift" for forceNew — API resolves Second / Third /
@@ -1920,6 +2067,7 @@ function CheckedInFlow({
     queuedClock ||
       queuedClockOut ||
       queuedMileage ||
+      queuedRoaming.length > 0 ||
       (queuedRecap && !queuedRecap.rejected),
   );
   const hasRejectedWork = Boolean(lostPunch || queuedRecap?.rejected);
@@ -3163,10 +3311,10 @@ function CheckedInFlow({
             <span>{stopBusy ? "Logging…" : "Log this stop"}</span>
           </button>
 
-          {stops.length > 0 ? (
+          {stops.length > 0 || effectiveRoaming.pendingStops.length > 0 ? (
             <div style={{ marginTop: 12 }}>
               <p className="mono" style={{ fontSize: 11, opacity: 0.5, margin: "0 0 6px", letterSpacing: "0.1em" }}>
-                {stops.length} STOP{stops.length === 1 ? "" : "S"} TODAY
+                {stops.length + effectiveRoaming.pendingStops.length} STOP{stops.length + effectiveRoaming.pendingStops.length === 1 ? "" : "S"} TODAY
               </p>
               {stops.map((st, i) => (
                 <div
@@ -3193,6 +3341,38 @@ function CheckedInFlow({
                   </span>
                 </div>
               ))}
+              {effectiveRoaming.pendingStops.map((st, idx) => (
+                <div
+                  key={st.id}
+                  style={{
+                    display: "flex",
+                    gap: 8,
+                    fontSize: 13,
+                    padding: "6px 0",
+                    borderTop:
+                      stops.length === 0 && idx === 0
+                        ? "none"
+                        : "1px solid rgba(0,0,0,0.06)",
+                  }}
+                >
+                  <span style={{ opacity: 0.45, minWidth: 18 }}>
+                    {stops.length + idx + 1}.
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    {st.name || "Saved offline stop"}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: "#9a3412",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Pending sync
+                  </span>
+                </div>
+              ))}
             </div>
           ) : null}
         </div>
@@ -3200,24 +3380,30 @@ function CheckedInFlow({
 
       {/* Mileage — only for gigs with track_mileage on, and only once the BA
           is actually on the clock (no logging drives before a shift). */}
-      {mileage?.enabled && clockState === "clocked_in" ? (
+      {mileage?.enabled && effectiveClock === "clocked_in" ? (
         <div style={card}>
           <div className="row" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>
-              {mileage.active ? "Drive in progress" : "Driving for this event?"}
+              {effectiveRoaming.driveActive ? "Drive in progress" : "Driving for this event?"}
             </span>
             <button
-              style={mileage.active ? secondaryBtn : primaryBtn(accent)}
+              style={effectiveRoaming.driveActive ? secondaryBtn : primaryBtn(accent)}
               disabled={driveBusy}
-              onClick={() => drive(mileage.active ? "stop" : "start")}
+              onClick={() => drive(effectiveRoaming.driveActive ? "stop" : "start")}
             >
               {driveBusy
                 ? "One sec…"
-                : mileage.active
+                : effectiveRoaming.driveActive
                   ? "Stop drive"
                   : "Start drive"}
             </button>
           </div>
+          {effectiveRoaming.pendingDriveCount > 0 ? (
+            <p style={{ fontSize: 12, fontWeight: 600, color: "#9a3412", margin: "8px 0 0" }}>
+              {effectiveRoaming.pendingDriveCount} drive update
+              {effectiveRoaming.pendingDriveCount === 1 ? "" : "s"} saved offline — will sync automatically.
+            </p>
+          ) : null}
 
           {mileage.legs.length > 0 ? (
             <p style={{ fontSize: 13, marginTop: 10 }}>
@@ -3230,7 +3416,7 @@ function CheckedInFlow({
           ) : null}
 
           <p style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 8 }}>
-            {mileage.active
+            {effectiveRoaming.driveActive
               ? "Tap Stop when you park. We measure the driving distance between where you started and where you stopped."
               : "Tap Start before you pull away, Stop when you park. Log each leg separately."}
           </p>

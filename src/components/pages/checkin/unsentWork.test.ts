@@ -29,6 +29,7 @@ const NONE: UnsentWork = {
   clockIn: false,
   clockOut: false,
   mileage: false,
+  roaming: false,
   recap: false,
   rejectedRecap: false,
 };
@@ -100,6 +101,7 @@ describe("readUnsentWork", () => {
       clockIn: true,
       clockOut: true,
       mileage: false,
+      roaming: false,
       recap: true,
       rejectedRecap: false,
     });

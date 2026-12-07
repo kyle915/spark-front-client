@@ -8,7 +8,9 @@
  * navigation, so it gets the same shell; its API answer is kept in
  * PREVIEW_CACHE so the preview reopens offline.
  */
-const CACHE = "spark-checkin-shell-v3";
+const CACHE = "spark-checkin-shell-v4";
+// Background Sync tag registered whenever check-in queues work offline.
+const SYNC_TAG = "spark-checkin-sync";
 // The read-only recap preview's answer (GET /api/public/checkin/<code>/preview),
 // kept so a BA who opened the preview at home can reread it in a store with no
 // signal. Separate from the shell so neither can evict the other.
@@ -25,7 +27,11 @@ const NAV_TIMEOUT_MS = 4000;
 const SHELL = [
   "/",
   "/index.html",
+  "/checkin/manifest.webmanifest",
   "/fonts/fonts.css",
+  "/fonts/V8mDoQDjQSkFtoMM3T6r8E7mPbF4C_k3HqU.woff2",
+  "/fonts/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwgknk-4.woff2",
+  "/fonts/N0bU2SZBIuF2PU_0DXR1C9zfmQ.woff2",
   "/checkin/icon-192.png",
   "/checkin/icon-512.png",
   "/checkin/icon-512-maskable.png",
@@ -221,4 +227,46 @@ self.addEventListener("fetch", (event) => {
       }
     }),
   );
+});
+
+function notifyCheckinClientsToSync(tag) {
+  if (!self.clients || typeof self.clients.matchAll !== "function") {
+    return Promise.resolve();
+  }
+  return self.clients
+    .matchAll({ type: "window", includeUncontrolled: true })
+    .then((clients) => {
+      for (const client of clients) {
+        try {
+          const url = new URL(client.url);
+          if (url.pathname.startsWith("/checkin")) {
+            client.postMessage({
+              type: "SPARK_CHECKIN_SYNC",
+              tag: tag || SYNC_TAG,
+            });
+          }
+        } catch {
+          /* ignore malformed client URL */
+        }
+      }
+    })
+    .catch(() => {});
+}
+
+self.addEventListener("sync", (event) => {
+  if (event.tag && event.tag !== SYNC_TAG) return;
+  if (typeof event.waitUntil === "function") {
+    event.waitUntil(notifyCheckinClientsToSync(event.tag || SYNC_TAG));
+  }
+});
+
+self.addEventListener("message", (event) => {
+  const data = event && event.data;
+  if (!data || typeof data !== "object") return;
+  if (data.type === "SKIP_WAITING" && typeof self.skipWaiting === "function") {
+    void self.skipWaiting();
+  } else if (data.type === "SPARK_CHECKIN_PING_SYNC") {
+    const p = notifyCheckinClientsToSync(SYNC_TAG);
+    if (typeof event.waitUntil === "function") event.waitUntil(p);
+  }
 });

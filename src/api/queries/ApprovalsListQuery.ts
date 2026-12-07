@@ -14,8 +14,14 @@ export const ApprovalsListQuery = graphql`
         node {
           id
           uuid
+          tenantId
           name
+          address
+          coordinates
           date
+          startTime
+          endTime
+          productNames
           createdAt
           updatedAt
           status {

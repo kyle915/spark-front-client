@@ -14,6 +14,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07r3o",
+    date: "December 7, 2026",
+    title: "Admin Approvals 2-Pane Triage, Walk-Ups & Pending BA Upgrades, BA PWA Offline Sync & Backend Hardening",
+    staffOnly: true,
+    items: [
+      "Upgraded Admin Approvals with the sticky 2-pane Store Triage sidebar (supporting All-Brands view) and switched bulk approve/decline loops in Approvals and Master Tracker to 4-way bounded concurrency.",
+      "Added search, brand, and date filters plus clickable event and direct recap links to Walk-Ups, and added search, date filters, load-more pagination, and bounded-concurrency bulk approve/disable to Pending Ambassadors.",
+      "Improved BA Check-In ergonomics: one-tap Retake now removes the photo and immediately reopens the matching bucket or field camera without collapsing the slot, the Check-In service worker precaches the manifest and Latin fonts with Background Sync wakeups, and roaming drive start/stop and sampling stops now queue offline in FIFO order.",
+      "Offloaded Google Sheets request mirroring and Pillow thumbnail generation onto Cloud Tasks (`/api/tasks/sheets-mirror-request` and `/api/tasks/generate-thumbs`), moved Check-In/Job Board/Timeclock rate limiters onto Postgres-backed multi-instance limits, tightened Tracker co-brand prefetching, fixed public buyer inquiry limiter kwargs, and added a CI GraphQL schema drift gate.",
+    ],
+  },
+  {
     id: "2026-12-07r2o",
     date: "December 7, 2026",
     title: "Check-In Photo Upload Resilience, Field Issues Health Feed & Dynamic Per-SKU Sales",

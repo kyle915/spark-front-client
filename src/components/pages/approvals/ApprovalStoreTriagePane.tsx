@@ -42,6 +42,7 @@ const LazyLocationMap = lazy(() => import("@/shared/LocationMap"));
 export interface TriagePaneItem {
   kind: "request" | "recap";
   recapKind?: "legacy" | "custom";
+  tenantId?: string | null;
   id: string;
   uuid: string;
   codeLabel?: string;
@@ -243,11 +244,12 @@ const ResolvedStoreProfilePanel: React.FC<{
   tenantId: string;
   storeKey: string;
   item: TriagePaneItem;
-}> = ({ tenantId, storeKey, item }) => {
+  isClient?: boolean;
+}> = ({ tenantId, storeKey, item, isClient = true }) => {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const data = useLazyLoadQuery<StoreProfileQueryType>(
     StoreProfileQuery,
-    { tenantId, storeKey, isClient: true },
+    { tenantId, storeKey, isClient },
     { fetchPolicy: "store-or-network" },
   );
   const store = data.storeProfile;
@@ -557,7 +559,8 @@ const ResolvedStoreProfilePanel: React.FC<{
 const StoreKeyResolver: React.FC<{
   tenantId: string;
   item: TriagePaneItem;
-}> = ({ tenantId, item }) => {
+  isClient?: boolean;
+}> = ({ tenantId, item, isClient = true }) => {
   const data = useLazyLoadQuery<ResolveStoreKeyQueryType>(
     ResolveStoreKeyQuery,
     {
@@ -581,6 +584,7 @@ const StoreKeyResolver: React.FC<{
       tenantId={tenantId}
       storeKey={key}
       item={item}
+      isClient={isClient}
     />
   );
 };
@@ -591,8 +595,10 @@ export const ApprovalStoreTriagePane: React.FC<{
   total: number;
   onStep: (delta: -1 | 1) => void;
   onQuickPeek?: () => void;
-}> = ({ item, index, total, onStep, onQuickPeek }) => {
+  isClient?: boolean;
+}> = ({ item, index, total, onStep, onQuickPeek, isClient = true }) => {
   const { tenantId } = useAuthStore();
+  const effectiveTenantId = item?.tenantId || tenantId;
 
   if (!item) {
     return (
@@ -764,15 +770,19 @@ export const ApprovalStoreTriagePane: React.FC<{
       </div>
 
       {/* Live Store Performance + Map + Past Recap History */}
-      {tenantId ? (
+      {effectiveTenantId ? (
         <ErrorBoundary
-          key={`${tenantId}:${item.kind}:${item.id}`}
+          key={`${effectiveTenantId}:${item.kind}:${item.id}`}
           fallback={
-            <FirstTimeDoorFallback item={item} tenantId={String(tenantId)} />
+            <FirstTimeDoorFallback item={item} tenantId={String(effectiveTenantId)} />
           }
         >
           <Suspense fallback={<StoreTriageSkeleton />}>
-            <StoreKeyResolver tenantId={String(tenantId)} item={item} />
+            <StoreKeyResolver
+              tenantId={String(effectiveTenantId)}
+              item={item}
+              isClient={isClient}
+            />
           </Suspense>
         </ErrorBoundary>
       ) : null}

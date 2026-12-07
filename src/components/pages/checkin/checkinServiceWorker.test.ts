@@ -111,4 +111,56 @@ describe("check-in service worker: recap preview", () => {
     expect(await w.dispatch("https://api.example.test/api/public/checkin/LD-1")).toBeUndefined();
     expect(await w.dispatch("https://api.example.test/api/public/checkin/LD-1/identify")).toBeUndefined();
   });
+
+  it("handles Background Sync by waking open /checkin clients and precaches manifest + Latin fonts", async () => {
+    const src = readFileSync(resolve(__dirname, "../../../../public/checkin/sw.js"), "utf8");
+    expect(src).toContain("/checkin/manifest.webmanifest");
+    expect(src).toContain("/fonts/V8mDoQDjQSkFtoMM3T6r8E7mPbF4C_k3HqU.woff2");
+
+    const posted: Array<{ url: string; msg: unknown }> = [];
+    const handlers: Record<string, (ev: unknown) => void> = {};
+    const selfObj = {
+      location: { origin: "https://client.example.test" },
+      addEventListener: (type: string, fn: (ev: unknown) => void) => {
+        handlers[type] = fn;
+      },
+      skipWaiting: () => Promise.resolve(),
+      clients: {
+        claim: () => Promise.resolve(),
+        matchAll: async () => [
+          {
+            url: "https://client.example.test/checkin/LD-1",
+            postMessage: (msg: unknown) => posted.push({ url: "/checkin/LD-1", msg }),
+          },
+          {
+            url: "https://client.example.test/approvals",
+            postMessage: (msg: unknown) => posted.push({ url: "/approvals", msg }),
+          },
+        ],
+      },
+    };
+    const cachesStub = {
+      open: async () => ({ put: async () => {}, match: async () => undefined, addAll: async () => {} }),
+      match: async () => undefined,
+      keys: async () => [],
+      delete: async () => true,
+    };
+    new Function("self", "caches", "fetch", src)(selfObj, cachesStub, async () => new Response(""));
+
+    let pending: Promise<unknown> | undefined;
+    handlers.sync({
+      tag: "spark-checkin-sync",
+      waitUntil: (p: Promise<unknown>) => {
+        pending = p;
+      },
+    });
+    await pending;
+
+    expect(posted).toEqual([
+      {
+        url: "/checkin/LD-1",
+        msg: { type: "SPARK_CHECKIN_SYNC", tag: "spark-checkin-sync" },
+      },
+    ]);
+  });
 });

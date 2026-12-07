@@ -180,7 +180,9 @@ describe("Phase 2 Frontend — Client Loop, Billing, and Field PWA Hardening", (
 
   it("hardens check-in SW offline caches, TrainingHub offline fallback, 1-tap Maps, and clock-out flush", () => {
     const sw = read("public/checkin/sw.js");
-    expect(sw).toContain("spark-checkin-shell-v3");
+    expect(sw).toContain("spark-checkin-shell-v4");
+    expect(sw).toContain("/checkin/manifest.webmanifest");
+    expect(sw).toContain("spark-checkin-sync");
     expect(sw).toContain("TRAINING_CACHE");
     expect(sw).toContain("/checkin/icon-192.png");
     expect(sw).toContain("/checkin/icon-512-maskable.png");

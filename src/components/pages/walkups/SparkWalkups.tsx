@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Check, X } from "lucide-react";
+import { ArrowUpRight, Check, Search, X } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { WalkupShiftsQuery } from "@/api/queries/WalkupShiftsQuery";
 import type { WalkupShiftsQuery as WalkupShiftsQueryType } from "@api/queries/__generated__/WalkupShiftsQuery.graphql";
@@ -24,6 +24,11 @@ import BaProductNotesCard from "./BaProductNotesCard";
 import ClockLinks from "./ClockLinks";
 import { programChangeNote } from "./walkupProgramChange";
 import { createdStoreLink, storeChangeNote, storeChangeOverrideNote } from "./walkupStoreChange";
+import {
+  filterWalkupRows,
+  walkupRecapHref,
+  type DateWindowFilter,
+} from "./walkupQueueFilters";
 
 /**
  * Walk-ups queue — tenant-wide review of self-serve clock-ins created from an
@@ -59,7 +64,37 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
     { status: filter === "pending" ? "pending" : null },
     { fetchKey: refreshKey, fetchPolicy: "store-and-network" },
   );
-  const rows: Row[] = (data?.walkupShifts ?? []).filter(Boolean) as Row[];
+  const allRows: Row[] = useMemo(
+    () => ((data?.walkupShifts ?? []).filter(Boolean) as Row[]),
+    [data?.walkupShifts],
+  );
+  const [search, setSearch] = useState("");
+  const [brandFilter, setBrandFilter] = useState("");
+  const [dateWindow, setDateWindow] = useState<DateWindowFilter>("all");
+
+  const brandOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          allRows
+            .map((r) => (r.brandName ?? "").trim())
+            .filter(Boolean),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
+    [allRows],
+  );
+
+  const rows: Row[] = useMemo(
+    () =>
+      filterWalkupRows(allRows, {
+        search,
+        brand: brandFilter,
+        dateWindow,
+      }),
+    [allRows, search, brandFilter, dateWindow],
+  );
+  const hasActiveFilters =
+    Boolean(search.trim()) || Boolean(brandFilter) || dateWindow !== "all";
 
   const [commitConfirm, confirming] = useMutation<ConfirmType>(
     ConfirmWalkupShiftMutation,
@@ -173,7 +208,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
     });
   };
 
-  if (rows.length === 0) {
+  if (allRows.length === 0) {
     return (
       <p
         className="p-8 text-center text-sm"
@@ -188,6 +223,136 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1 min-w-[200px]"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <Search size={14} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search BA, email, phone, store, or brand…"
+            aria-label="Search walk-ups"
+            className="w-full bg-transparent text-xs outline-none"
+            style={{ color: "var(--spark-text)" }}
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="cursor-pointer"
+              style={{
+                background: "transparent",
+                border: 0,
+                padding: 0,
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              <X size={13} />
+            </button>
+          ) : null}
+        </div>
+
+        {brandOptions.length > 1 ? (
+          <select
+            value={brandFilter}
+            onChange={(e) => setBrandFilter(e.target.value)}
+            aria-label="Filter walk-ups by brand"
+            className="rounded-xl px-3 py-2 text-xs font-medium outline-none cursor-pointer"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <option value="">All brands ({brandOptions.length})</option>
+            {brandOptions.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        <div className="inline-flex items-center gap-1" role="group" aria-label="Filter walk-ups by date">
+          {(
+            [
+              ["all", "All dates"],
+              ["today", "Today"],
+              ["7d", "7d"],
+              ["30d", "30d"],
+            ] as const
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setDateWindow(val)}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition"
+              style={{
+                background:
+                  dateWindow === val ? "var(--spark-selected-bg)" : "var(--spark-surface)",
+                color:
+                  dateWindow === val ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
+                border:
+                  dateWindow === val ? "1px solid transparent" : "1px solid var(--spark-border)",
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {hasActiveFilters ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setBrandFilter("");
+              setDateWindow("all");
+            }}
+            className="text-xs font-medium underline cursor-pointer"
+            style={{
+              background: "transparent",
+              border: 0,
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            Reset ({rows.length}/{allRows.length})
+          </button>
+        ) : null}
+      </div>
+
+      {rows.length === 0 ? (
+        <div
+          className="spark-card p-8 text-center text-sm space-y-2"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          <p>No walk-ups match those filters.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setBrandFilter("");
+              setDateWindow("all");
+            }}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            style={{
+              background: "transparent",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : null}
+
       {pendingUuids.length > 0 && (
         <div className="spark-card overflow-hidden" style={{ borderRadius: 12 }}>
           <div className="spark-queue-header px-4 py-2.5" style={{ borderBottom: "none" }}>
@@ -291,7 +456,18 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                 className="mono text-[11px] mt-1"
                 style={{ letterSpacing: "0.06em", color: "var(--spark-text-meta)" }}
               >
-                {r.brandName} · {r.eventName}
+                {r.brandName} ·{" "}
+                {r.eventUuid ? (
+                  <Link
+                    to={`/event/view/${r.eventUuid}`}
+                    className="underline underline-offset-2 hover:opacity-80"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    {r.eventName}
+                  </Link>
+                ) : (
+                  r.eventName
+                )}
               </p>
               {r.ambassadorEmail ? (
                 <p
@@ -320,7 +496,22 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                     {r.distanceFromVenueMi.toFixed(2)} mi from venue
                   </span>
                 )}
-                <span>{r.hasRecap ? "✓ recap filed" : "no recap"}</span>
+                {(() => {
+                  const recapHref = walkupRecapHref(r);
+                  if (recapHref) {
+                    return (
+                      <Link
+                        to={recapHref}
+                        className="inline-flex items-center gap-0.5 underline underline-offset-2 font-semibold hover:opacity-80"
+                        style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}
+                      >
+                        <span>✓ recap filed</span>
+                        <ArrowUpRight size={11} strokeWidth={2} aria-hidden />
+                      </Link>
+                    );
+                  }
+                  return <span>{r.hasRecap ? "✓ recap filed" : "no recap"}</span>;
+                })()}
               </div>
               {storeChangeNote(r) ? (
                 <div className="text-[12px] mt-1.5" style={{ color: "var(--spark-text-meta)" }}>

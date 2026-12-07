@@ -15,11 +15,13 @@ import {
 } from "./offlineClock";
 import { readPendingMileage } from "./offlineMileage";
 import { readPendingRecap } from "./offlineRecap";
+import { readPendingRoaming } from "./offlineRoaming";
 
 export type UnsentWork = {
   clockIn: boolean;
   clockOut: boolean;
   mileage: boolean;
+  roaming?: boolean;
   /** A recap still trying to send. */
   recap: boolean;
   /** A recap the server refused. Held on the device, not retrying. */
@@ -32,6 +34,7 @@ export function readUnsentWork(code: string, storage?: StorageLike): UnsentWork 
     clockIn: Boolean(readPendingClock(code, storage)),
     clockOut: Boolean(readPendingClockOut(code, storage)),
     mileage: Boolean(readPendingMileage(code, storage)),
+    roaming: readPendingRoaming(code, storage).length > 0,
     recap: Boolean(recap && !recap.rejected),
     rejectedRecap: Boolean(recap?.rejected),
   };
@@ -45,6 +48,7 @@ export function unsentItems(work: UnsentWork): string[] {
   if (work.clockIn) items.push("a clock-in");
   if (work.clockOut) items.push("a clock-out");
   if (work.mileage) items.push("a mileage claim");
+  if (work.roaming) items.push("drive or stop logs");
   if (work.recap) items.push("a recap");
   return items;
 }

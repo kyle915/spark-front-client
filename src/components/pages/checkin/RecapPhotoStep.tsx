@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type RefObject } from "react";
 import { PHOTO_CAP } from "./photoCap";
 import {
   bucketCountHint,
@@ -78,6 +78,7 @@ export function PhotoBucketZone({
   accent,
   collapsible = false,
   blockedPhotoIds,
+  registerCameraTrigger,
 }: {
   bucket: PhotoBucket;
   photos: Photo[];
@@ -89,10 +90,21 @@ export function PhotoBucketZone({
   collapsible?: boolean;
   /** Photo IDs flagged as blocking (e.g. multiple receipts in one photo). Keeps bucket expanded. */
   blockedPhotoIds?: ReadonlySet<string>;
+  /** Optional registry hook so summary-level Retake buttons reopen this bucket's camera input. */
+  registerCameraTrigger?: (bucketId: string, trigger: (() => void) | null) => void;
 }) {
   const libraryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const [expanded, setExpanded] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!registerCameraTrigger) return;
+    registerCameraTrigger(bucket.id, () => {
+      setExpanded(true);
+      cameraRef.current?.click();
+    });
+    return () => registerCameraTrigger(bucket.id, null);
+  }, [bucket.id, registerCameraTrigger]);
 
   // Count what actually landed, not what was picked — a photo still uploading
   // or failed isn't in the client's report yet, so counting it would tell a BA
@@ -365,10 +377,12 @@ export function PhotoBucketZone({
               onKeep,
               blockedPhotoIds,
               onRetake: (id) => {
+                setExpanded(true);
                 onRemove(id);
                 cameraRef.current?.click();
               },
               onReplace: (id) => {
+                setExpanded(true);
                 onRemove(id);
                 libraryRef.current?.click();
               },

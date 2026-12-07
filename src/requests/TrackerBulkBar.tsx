@@ -12,6 +12,7 @@ import {
   applyRequestDecisionToStore,
   notifyRequestApprovalChanged,
 } from "./requestApprovalSync";
+import { runBoundedConcurrentApprovals } from "@/components/pages/approvals/clientApprovalTriage";
 import { bulkTargets, type BulkRow } from "./trackerBulkTargets";
 
 const APPROVE_MUTATION =
@@ -60,10 +61,12 @@ export const TrackerBulkBar: React.FC<{
   );
 
   const runApprove = async (targets: typeof approvable) => {
-    const approvedIds: string[] = [];
-    for (const r of targets) {
-      if (await approveOne(r.id)) approvedIds.push(r.id);
-    }
+    const { succeeded } = await runBoundedConcurrentApprovals(
+      targets,
+      (r) => approveOne(r.id),
+      4,
+    );
+    const approvedIds = succeeded.map((r) => r.id);
     const ok = approvedIds.length;
     setApproving(false);
     const failed = targets.length - ok;

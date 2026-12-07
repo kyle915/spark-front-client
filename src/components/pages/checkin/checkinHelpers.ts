@@ -326,6 +326,23 @@ export async function postCheckinPayableMileage(
   return { ok: res.ok, status: res.status, claim, payableMileage, message };
 }
 
+export async function postCheckinRoaming(
+  code: string,
+  path: string,
+  body: Record<string, unknown>,
+): Promise<{ ok: boolean; status: number }> {
+  const res = await fetchWithTimeout(
+    `${apiOrigin()}/api/public/checkin/${encodeURIComponent(code)}/${path}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    CLOCK_FETCH_TIMEOUT_MS,
+  );
+  return { ok: res.ok, status: res.status };
+}
+
 const NON_DUPLICATE_CONFLICT_CODES = new Set([
   "timesheet_only",
   "no_template",
