@@ -7,6 +7,7 @@ import {
   parseRecapTriageLabel,
   recapMatchesTriageFilter,
   resolvedRecapTriageLabel,
+  sortRecapItems,
   type RecapTriageSummary,
 } from "./recapTriage";
 
@@ -70,5 +71,44 @@ describe("recapTriage", () => {
       needsEyesWhyText({ label: "clean", reasons: [], why: "Should stay hidden." }),
     ).toBeNull();
     expect(needsEyesWhyText(null)).toBeNull();
+  });
+
+  it("keeps strict event-date order for date-desc and date-asc even after async triage loads", () => {
+    const items = [
+      { id: "101", date: "2026-12-04", eventDate: "2026-12-04", engagements: 4, productsSold: 0 },
+      { id: "102", date: "2026-12-06", eventDate: "2026-12-06", engagements: 7, productsSold: 0 },
+      { id: "103", date: "2026-12-05", eventDate: "2026-12-05", engagements: 2, productsSold: 0 },
+    ];
+    const triage = new Map<string, RecapTriageSummary>([
+      ["102", { label: "needs_eyes", reasons: [] }],
+      ["101", { label: "needs_eyes", reasons: [] }],
+      ["103", { label: "clean", reasons: [] }],
+    ]);
+
+    // Default Newest first stays 12/6 -> 12/5 -> 12/4 both before and after triage resolves
+    expect(
+      sortRecapItems(items, { sortKey: "date-desc", triageById: undefined, allowTriageSort: true }).map(
+        (r) => r.id,
+      ),
+    ).toEqual(["102", "103", "101"]);
+    expect(
+      sortRecapItems(items, { sortKey: "date-desc", triageById: triage, allowTriageSort: true }).map(
+        (r) => r.id,
+      ),
+    ).toEqual(["102", "103", "101"]);
+
+    // Oldest first stays 12/4 -> 12/5 -> 12/6
+    expect(
+      sortRecapItems(items, { sortKey: "date-asc", triageById: triage, allowTriageSort: true }).map(
+        (r) => r.id,
+      ),
+    ).toEqual(["101", "103", "102"]);
+
+    // Opt-in Needs Eyes first floats flagged recaps ahead of clean (newest first within each bucket)
+    expect(
+      sortRecapItems(items, { sortKey: "needs-eyes", triageById: triage, allowTriageSort: true }).map(
+        (r) => r.id,
+      ),
+    ).toEqual(["102", "101", "103"]);
   });
 });

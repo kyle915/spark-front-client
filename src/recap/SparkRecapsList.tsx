@@ -143,12 +143,13 @@ import type { ReviewFlagSummary } from "./reviewCheckDisplay";
 import { useRecapTypeCounts } from "./useRecapTypeCounts";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import {
-  compareRecapTriage,
   countRecapTriage,
   needsEyesWhyText,
   isRecapExplicitlyClean,
   recapMatchesTriageFilter,
   resolvedRecapTriageLabel,
+  sortRecapItems,
+  type RecapSortKey,
   type RecapTriageFilter,
   type RecapTriageSummary,
 } from "./recapTriage";
@@ -1154,7 +1155,7 @@ type Meta = {
   notInTotals: number;
 };
 
-type SortKey = "date-desc" | "date-asc" | "eng-desc" | "sold-desc";
+type SortKey = RecapSortKey;
 type StatusKey =
   | "submitted"
   | "needs_review"
@@ -1997,29 +1998,15 @@ const RecapsListFetched: React.FC<{
             ),
           );
 
-    // Sort in-place on the copy. On Needs review, Needs Eyes rows float
-    // first so humans spend time on exceptions; other sorts still apply
-    // within each bucket.
-    return [...matched].sort((a, b) => {
-      if (
+    // Sort strictly by the user's selected sortKey so async triage loads never
+    // reshuffle cards out of event-date order. Needs Eyes sorting is opt-in.
+    return sortRecapItems(matched, {
+      sortKey,
+      triageById,
+      allowTriageSort:
         !isClient &&
         (pipeline === "needs_review" || pipeline === "draft") &&
-        triageFilter === "all"
-      ) {
-        const triageCmp = compareRecapTriage(a.id, b.id, triageById);
-        if (triageCmp !== 0) return triageCmp;
-      }
-      switch (sortKey) {
-        case "date-asc":
-          return (a.date || "").localeCompare(b.date || "");
-        case "eng-desc":
-          return (b.engagements ?? 0) - (a.engagements ?? 0);
-        case "sold-desc":
-          return (b.productsSold ?? 0) - (a.productsSold ?? 0);
-        case "date-desc":
-        default:
-          return (b.date || "").localeCompare(a.date || "");
-      }
+        triageFilter === "all",
     });
   }, [triageBase, sortKey, isClient, pipeline, triageFilter, triageById]);
 
@@ -2763,7 +2750,8 @@ export default function SparkRecapsList() {
     flagsEnabled && flagTargets.length > 0 && triageCounts.complete;
   useEffect(() => {
     if (!flagsEnabled && triageFilter !== "all") setTriageFilter("all");
-  }, [flagsEnabled, triageFilter]);
+    if (!flagsEnabled && sortKey === "needs-eyes") setSortKey("date-desc");
+  }, [flagsEnabled, triageFilter, sortKey]);
 
   useEffect(() => {
     if (isClient || queueItems.length === 0) return;
@@ -4575,9 +4563,11 @@ export default function SparkRecapsList() {
                     ? "Newest"
                     : sortKey === "date-asc"
                       ? "Oldest"
-                      : sortKey === "eng-desc"
-                        ? "Engagements"
-                        : "Units sold"}
+                      : sortKey === "needs-eyes"
+                        ? "Needs Eyes"
+                        : sortKey === "eng-desc"
+                          ? "Engagements"
+                          : "Units sold"}
                 </span>
               </button>
               {sortMenuOpen && (
@@ -4595,9 +4585,12 @@ export default function SparkRecapsList() {
                     [
                       ["date-desc", "Newest first"],
                       ["date-asc", "Oldest first"],
+                      ...(flagsEnabled
+                        ? ([["needs-eyes", "Needs Eyes first"]] as const)
+                        : []),
                       ["eng-desc", "Most engagements"],
                       ["sold-desc", "Most products sold"],
-                    ] as const
+                    ] as readonly (readonly [SortKey, string])[]
                   ).map(([key, label]) => (
                     <button
                       key={key}

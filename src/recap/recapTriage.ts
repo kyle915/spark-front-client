@@ -111,3 +111,81 @@ export function compareRecapTriage(
   };
   return rank(aId) - rank(bId);
 }
+
+export type RecapSortKey =
+  | "date-desc"
+  | "date-asc"
+  | "needs-eyes"
+  | "eng-desc"
+  | "sold-desc";
+
+export interface SortableRecapItem {
+  id: string;
+  date: string;
+  eventDate?: string | null;
+  engagements?: number | null;
+  productsSold?: number | null;
+}
+
+const ISO_DAY_PREFIX_RE = /^(\d{4}-\d{2}-\d{2})/;
+
+function recapCalendarDayKey(item: SortableRecapItem): string {
+  const raw = (item.eventDate || item.date || "").trim();
+  const match = ISO_DAY_PREFIX_RE.exec(raw);
+  return match ? match[1] : raw;
+}
+
+/** Descending event-date comparison (newest first), with deterministic tie-breakers. */
+export function compareRecapDateDesc(
+  a: SortableRecapItem,
+  b: SortableRecapItem,
+): number {
+  const dayCmp = recapCalendarDayKey(b).localeCompare(recapCalendarDayKey(a));
+  if (dayCmp !== 0) return dayCmp;
+  const fullCmp = (b.date || "").localeCompare(a.date || "");
+  if (fullCmp !== 0) return fullCmp;
+  return b.id.localeCompare(a.id);
+}
+
+/**
+ * Sort recaps strictly by the user's chosen `sortKey`.
+ *
+ * Importantly, async triage results (`triageById`) NEVER override date/metric
+ * sorts — cards stay in stable event-date order as triage loads, and triage
+ * ordering only runs when staff explicitly selects `"needs-eyes"`.
+ */
+export function sortRecapItems<T extends SortableRecapItem>(
+  items: readonly T[],
+  opts: {
+    sortKey: RecapSortKey;
+    triageById?: Map<string, RecapTriageSummary> | null;
+    allowTriageSort?: boolean;
+  },
+): T[] {
+  const { sortKey, triageById, allowTriageSort = false } = opts;
+  return [...items].sort((a, b) => {
+    switch (sortKey) {
+      case "needs-eyes":
+        if (allowTriageSort) {
+          const triageCmp = compareRecapTriage(a.id, b.id, triageById);
+          if (triageCmp !== 0) return triageCmp;
+        }
+        return compareRecapDateDesc(a, b);
+      case "date-asc":
+        return compareRecapDateDesc(b, a);
+      case "eng-desc":
+        return (
+          (b.engagements ?? 0) - (a.engagements ?? 0) ||
+          compareRecapDateDesc(a, b)
+        );
+      case "sold-desc":
+        return (
+          (b.productsSold ?? 0) - (a.productsSold ?? 0) ||
+          compareRecapDateDesc(a, b)
+        );
+      case "date-desc":
+      default:
+        return compareRecapDateDesc(a, b);
+    }
+  });
+}

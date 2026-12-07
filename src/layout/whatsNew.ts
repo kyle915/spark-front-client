@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06rs",
+    date: "December 6, 2026",
+    title: "Stable Event-Date Sorting on Needs Review Recaps (Opt-In Needs Eyes Sort)",
+    staffOnly: true,
+    items: [
+      "Recaps on Needs review and Drafts now strictly preserve event-date order (Newest first / Oldest first) even after background quality triage finishes loading — eliminating cards jumping out of date order a few seconds after page load.",
+      "Staff who want flagged recaps floated to the top can now choose Needs Eyes first explicitly from the Sort menu (or filter directly with the Needs Eyes pill).",
+    ],
+  },
+  {
     id: "2026-12-06pr",
     date: "December 6, 2026",
     title: "Program Report Tab Right on Client Home",
