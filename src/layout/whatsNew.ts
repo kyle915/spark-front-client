@@ -14,6 +14,67 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-06op",
+    date: "December 6, 2026",
+    title: "Auto-Surfaced Store Playbook on BA Check-In, Ops Feedback Resolution & Auto-OCR Receipt Triage",
+    staffOnly: true,
+    items: [
+      "Mobile BA Check-In now surfaces an automatic Store Playbook Cheat Sheet above the fold — showing prior visits at that exact physical door, fastest-moving SKUs, average consumers and conversion benchmarks, and PII-scrubbed check-in and setup tips mined from prior approved recaps.",
+      "Added inline Client Feedback Resolution in Ops Recap review and unified Inbox & Activity (Needs You, Recent Activity, and Client Feedback streams) so ops can resolve client revision notes cleanly without switching tabs.",
+      "Receipts now runs automatic OCR pre-check, qualifying SKU matching, and duplicate detection (exact image hash, re-photographed OCR fingerprint, and same-consumer repeats) on upload so reviewers can clear valid payouts faster.",
+    ],
+  },
+  {
+    id: "2026-12-06in",
+    date: "December 6, 2026",
+    title: "Unified Inbox & Activity Hub, 2-Pane Approvals Desk & Full-Width Workspace Polish",
+    items: [
+      "Notifications, activity updates, client feedback, and items needing your review now live together in one streamlined Inbox & Activity hub (Needs You, Recent Activity, and Client Feedback) with live unread badge syncing when alerts are cleared.",
+      "Approvals (/my-approvals) now opens as a full-width two-pane triage desk — step through pending requests and recaps on the left while inspecting full store history, field photos, conversion stats, and map location on the right without losing your place.",
+      "Today, Calendar, Upcoming Events, and campaign hubs now span widescreen monitors cleanly for effortless day-of scanning.",
+    ],
+  },
+  {
+    id: "2026-12-06pl",
+    date: "December 6, 2026",
+    title: "Multi-Channel Campaign Plans Studio, Interactive Templates, 1-Click Buyer Pitch Packs & Case Drop QR Proof",
+    items: [
+      "Plans is rebuilt into a full-width multi-channel campaign hub for Retail Sampling, Event Activations, Field Sampling, and unstaffed Product Seeding / Case Drops — with clickable starter templates (Retail Demo Wave, Buyer & Office Case Drops, Market Launch, and Full Multi-Channel), one-click date window presets, Account Map state and retailer quick-add pills (accepting full US state names or 2-letter codes), dark-week calendar flags, and three-mode stop entry (store search, bulk Account Map multi-select, or CSV/Excel paste).",
+      "Launch a 1-Click Buyer Pitch Pack straight from any Campaign Plan, and use Re-book top stores into next month's wave on top-converting accounts to open a pre-filled campaign plan in one tap.",
+      "Track unstaffed Product Seeding / Case Drops end-to-end (Approved → Shipped → Delivered) with inline fulfillment actions and shareable Case Drop QR delivery proof links.",
+    ],
+  },
+  {
+    id: "2026-12-06ch",
+    date: "December 6, 2026",
+    title: "Full-Width Velocity Charts on Home, Cleaner KPI Bands, Saved Views & One-Tap Recap Sign-Off",
+    items: [
+      "Home now features the full-width interactive Sampling Velocity & Account Mix stage paired with clean fused KPI header bands (retiring tiny sparklines inside KPI tiles) — compare weekly trends against the prior window, switch metrics in one tap, inspect the Engaged → Sampled → Sold shopper funnel, toggle sortable tables, and export CSVs.",
+      "Save and share Saved Views & Permalinks on Photos and Account Map so regional managers can jump straight back to curated state, retailer, or tag filters in one click.",
+      "Shared recaps and emails now offer a one-tap This is great sign-off alongside a streamlined feedback flow, and copied share cards frame the Spark wordmark cleanly on a light pill.",
+    ],
+  },
+  {
+    id: "2026-12-05ux",
+    date: "December 5, 2026",
+    title: "Interactive Public Link Filmstrips, Unified Report Toolbars & Multi-Token Form Chips",
+    items: [
+      "Shared links now include bottom slide filmstrips, swipeable photo sheets, and docked approve bars, while Home and Reports & ROI share unified time-horizon toolbars and cleaner editorial typography.",
+      "Multi-value fields across campaign plans and requests now use interactive chip inputs with instant paste support, live validation, and smooth slide-over Quick-Peek drawers.",
+    ],
+  },
+  {
+    id: "2026-12-05ops",
+    date: "December 5, 2026",
+    title: "Ops Queue Floating Bulk Pill, Master Tracker Row Menus, Focal BA Shift Timer & Chart QoL",
+    staffOnly: true,
+    items: [
+      "Upgraded Master Tracker, Recaps, and ops queues with a floating multi-select bulk pill, inline filter bar, portaled row overflow menus (preventing scroll-close races), and quiet bulk mode.",
+      "Upgraded mobile BA Check-In with a focal shift timer, compact photo buckets, pinned recap progress bar, and GPS attach polish; defaulted Admin Walk-ups to All while keeping Reject available on auto-approved rows.",
+      "Added sortable chart tables with CSV export, hover crosshairs, and Campaign P&L QoL upgrades alongside full-width Program Performance charts on Admin Insights.",
+    ],
+  },
+  {
     id: "2026-12-05gpo",
     date: "December 5, 2026",
     title: "Interactive BA Location Permission Walkthrough & Live GPS Verification on Clock & Check-In",
