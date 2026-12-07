@@ -58,20 +58,39 @@ type Gig = {
   full: boolean;
 };
 
+type BoardTrainingHub = {
+  code: string;
+  url: string;
+  title: string;
+  hasQuiz: boolean;
+  enforcementMode: string;
+  requiredCredentials: Array<{ docType: string; label: string }>;
+};
+
 type BoardPayload = {
   brand: Brand;
   gigs: Gig[];
   markets: string[];
   contactEmail: string;
+  trainingHub?: BoardTrainingHub | null;
 };
 
-type ResultStatus = "booked" | "already" | "full" | "conflict" | "unavailable";
+type ResultStatus =
+  | "booked"
+  | "already"
+  | "full"
+  | "conflict"
+  | "unavailable"
+  | "training_required"
+  | "credential_required";
 
 export type ApplyResult = {
   id: string;
   status: ResultStatus;
   message: string;
   label?: string;
+  trainingUrl?: string;
+  missingCredentials?: string[];
   shift?: BookedShiftCalendarData;
 };
 
@@ -142,6 +161,10 @@ function resultStatusLabel(status: ResultStatus): string {
       return "Time conflict";
     case "unavailable":
       return "No longer open";
+    case "training_required":
+      return "Brand check needed";
+    case "credential_required":
+      return "Credential needed";
     default: {
       const never: never = status;
       return never;
@@ -249,6 +272,47 @@ export function BookedShiftActionsCard({
           </a>
         ) : null}
       </div>
+
+      {shift.brandReadiness?.hasQuiz && !shift.brandReadiness?.certified && training ? (
+        <div
+          style={{
+            marginTop: 12,
+            padding: "10px 12px",
+            borderRadius: 10,
+            background: "#fffbeb",
+            border: "1px solid #d97706",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ fontSize: 13, fontWeight: 600, color: "#78350f" }}>
+            {shift.brandReadiness.needsRecert
+              ? "Brand guide updated — complete the quick re-check before your shift."
+              : "Complete your 3-min brand readiness check before your shift."}
+          </span>
+          <a
+            href={training}
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              padding: "7px 12px",
+              borderRadius: 8,
+              background: "#1c1917",
+              color: "#c5f546",
+              fontSize: 12.5,
+              fontWeight: 700,
+              textDecoration: "none",
+            }}
+          >
+            Complete 3-min Brand Check →
+          </a>
+        </div>
+      ) : null}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
         <button
@@ -1044,7 +1108,27 @@ export default function PublicJobBoard() {
                         {resultStatusLabel(r.status)}
                       </span>
                       {r.status !== "booked" ? (
-                        <span style={{ flexBasis: "100%", fontSize: 13, color: "#78716c" }}>{r.message}</span>
+                        <span style={{ flexBasis: "100%", fontSize: 13, color: "#78716c" }}>
+                          {r.message}
+                          {(r.status === "training_required" || r.status === "credential_required") &&
+                          r.trainingUrl ? (
+                            <>
+                              {" "}
+                              <a
+                                href={r.trainingUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{
+                                  color: "#1c1917",
+                                  fontWeight: 700,
+                                  textDecoration: "underline",
+                                }}
+                              >
+                                Open Brand Hub to complete →
+                              </a>
+                            </>
+                          ) : null}
+                        </span>
                       ) : null}
                       {r.shift ? (
                         <div style={{ flexBasis: "100%", marginTop: 8 }}>
@@ -1071,6 +1155,50 @@ export default function PublicJobBoard() {
                 Tap every gig you can cover, add your info at the bottom, and you&apos;re booked. Spots are
                 first come, first served.
               </p>
+              {board.trainingHub &&
+              (board.trainingHub.hasQuiz || board.trainingHub.requiredCredentials.length > 0) ? (
+                <div
+                  style={{
+                    marginTop: 12,
+                    padding: "10px 12px",
+                    borderRadius: 12,
+                    background: "#fafaf8",
+                    border: "1px solid rgba(28, 25, 23, 0.12)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    flexWrap: "wrap",
+                    fontSize: 13,
+                  }}
+                >
+                  <span style={{ color: "#292524" }}>
+                    <strong>
+                      {board.trainingHub.enforcementMode === "required_claim"
+                        ? "Required before claiming:"
+                        : "Brand prep:"}
+                    </strong>{" "}
+                    {board.trainingHub.hasQuiz ? "3-min brand check" : ""}
+                    {board.trainingHub.hasQuiz && board.trainingHub.requiredCredentials.length > 0
+                      ? " + "
+                      : ""}
+                    {board.trainingHub.requiredCredentials.map((c) => c.label).join(", ")}
+                  </span>
+                  <a
+                    href={board.trainingHub.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      color: "#1c1917",
+                      fontWeight: 700,
+                      textDecoration: "underline",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Open Brand Hub →
+                  </a>
+                </div>
+              ) : null}
               {board.markets.length > 1 ? (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }} role="group" aria-label="Filter by market">
                   {["", ...board.markets].map((m) => {

@@ -219,6 +219,7 @@ export function StorePrepKitCard({
 }) {
   const riskWantsOpen = storePrepKitShouldStartOpen(kit);
   const [open, setOpen] = useState(riskWantsOpen);
+  const [faqQuery, setFaqQuery] = useState("");
   // Kit often arrives after identify (store chosen) while this card stays
   // mounted — open once when watch/high risk first shows up.
   const autoOpenedForRisk = useRef(riskWantsOpen);
@@ -235,10 +236,21 @@ export function StorePrepKitCard({
   const showPinnedPlaybook = storePrepKitShowsPinnedPlaybook(kit);
   const talkingPoints = (kit.talkingPoints ?? "").trim();
   const targetMsrp = (kit.targetMsrp ?? "").trim();
+  const shopperFaqs = kit.shopperFaqs ?? [];
+  const filteredFaqs = faqQuery.trim()
+    ? shopperFaqs.filter((f) => {
+        const q = faqQuery.trim().toLowerCase();
+        return (
+          f.question.toLowerCase().includes(q) ||
+          f.answer.toLowerCase().includes(q)
+        );
+      })
+    : shopperFaqs;
   const secondaryCount =
     (kit.lastShelfVisit ? 1 : 0) +
     (kit.skus?.length ? 1 : 0) +
     (kit.resources?.length ? 1 : 0) +
+    (shopperFaqs.length ? 1 : 0) +
     (talkingPoints || targetMsrp ? 1 : 0);
 
   return (
@@ -271,8 +283,12 @@ export function StorePrepKitCard({
             {!open ? (
               <p style={{ ...helperText, margin: "2px 0 0", color: "#57534e" }}>
                 {showPinnedPlaybook
-                  ? "Shelf checks, SKUs & BA materials inside"
-                  : "Logistics, shelf notes, SKUs & BA materials"}
+                  ? shopperFaqs.length
+                    ? `Shelf checks, SKUs, ${shopperFaqs.length} FAQs & materials inside`
+                    : "Shelf checks, SKUs & BA materials inside"
+                  : shopperFaqs.length
+                    ? `Pitch, SKUs, ${shopperFaqs.length} shopper FAQs & materials`
+                    : "Logistics, shelf notes, SKUs & BA materials"}
               </p>
             ) : null}
           </div>
@@ -394,6 +410,86 @@ export function StorePrepKitCard({
               <p style={{ ...helperText, margin: "4px 0 0" }}>
                 {kit.skus.join(" · ")}
               </p>
+            </div>
+          ) : null}
+
+          {shopperFaqs.length > 0 ? (
+            <div data-testid="store-prep-shopper-faqs" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <p
+                  style={{
+                    ...helperText,
+                    fontWeight: 700,
+                    margin: 0,
+                    color: "#1c1917",
+                  }}
+                >
+                  Shopper FAQs ({shopperFaqs.length})
+                </p>
+                <span style={{ fontSize: 11, color: "#57534e", fontWeight: 600 }}>
+                  Saved offline
+                </span>
+              </div>
+              {shopperFaqs.length >= 4 ? (
+                <input
+                  type="search"
+                  value={faqQuery}
+                  onChange={(e) => setFaqQuery(e.target.value)}
+                  placeholder="Filter FAQs (e.g. sugar, caffeine, price)…"
+                  aria-label="Filter shopper FAQs"
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "9px 11px",
+                    borderRadius: 10,
+                    border: "1px solid rgba(28, 25, 23, 0.16)",
+                    background: "#fafaf8",
+                    fontSize: 13.5,
+                    color: "#1c1917",
+                  }}
+                />
+              ) : null}
+              {filteredFaqs.length === 0 ? (
+                <p style={{ ...helperText, margin: 0, color: "#57534e" }}>
+                  No FAQs match &ldquo;{faqQuery.trim()}&rdquo;.
+                </p>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+                  {filteredFaqs.map((faq, idx) => (
+                    <div
+                      key={`${idx}-${faq.question.slice(0, 24)}`}
+                      style={{
+                        borderRadius: 10,
+                        padding: "9px 11px",
+                        border: "1px solid rgba(28, 25, 23, 0.10)",
+                        background: "#fafaf8",
+                      }}
+                    >
+                      <p
+                        style={{
+                          margin: 0,
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: "#1c1917",
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {faq.question}
+                      </p>
+                      <p
+                        style={{
+                          margin: "4px 0 0",
+                          fontSize: 13,
+                          color: "#44403c",
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        {faq.answer}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : null}
 

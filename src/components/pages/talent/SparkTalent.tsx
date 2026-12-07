@@ -134,6 +134,8 @@ const TalentInner: React.FC = () => {
   const [minRating, setMinRating] = useState("any");
   const [activeOnly, setActiveOnly] = useState(true);
   const [inCollegeOnly, setInCollegeOnly] = useState(false);
+  const [brandCertifiedOnly, setBrandCertifiedOnly] = useState(false);
+  const [credentialFilter, setCredentialFilter] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
   // Selected BA whose profile pop-up is open.
   const [openBA, setOpenBA] = useState<{ uuid: string; name: string } | null>(
@@ -159,10 +161,22 @@ const TalentInner: React.FC = () => {
     if (college.trim()) f.college = college.trim();
     if (inCollegeOnly) f.inCollege = true;
     if (activeOnly) f.isActive = true;
+    if (brandCertifiedOnly && tenantId) f.certifiedForTenantId = tenantId;
+    if (credentialFilter) f.hasCredentialType = credentialFilter;
     const minR = minRating === "any" ? null : parseInt(minRating, 10);
     if (minR != null && !Number.isNaN(minR)) f.ratingMin = minR;
     return f;
-  }, [tenantId, debouncedQuery, city, college, inCollegeOnly, activeOnly, minRating]);
+  }, [
+    tenantId,
+    debouncedQuery,
+    city,
+    college,
+    inCollegeOnly,
+    activeOnly,
+    brandCertifiedOnly,
+    credentialFilter,
+    minRating,
+  ]);
   const filters = useDeferredValue(liveFilters);
   const searching = filters !== liveFilters;
 
@@ -362,6 +376,36 @@ const TalentInner: React.FC = () => {
           />
           Active only
         </label>
+        <label
+          className="flex items-center gap-2 px-3 py-2 rounded-[8px] text-sm cursor-pointer"
+          style={{
+            background: "var(--spark-field-bg, var(--spark-bg))",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={brandCertifiedOnly}
+            disabled={!tenantId}
+            onChange={(e) => setBrandCertifiedOnly(e.target.checked)}
+            className="accent-[var(--spark-lime)]"
+          />
+          Brand certified only
+        </label>
+        <select
+          value={credentialFilter}
+          onChange={(e) => setCredentialFilter(e.target.value)}
+          aria-label="Filter by compliance credential"
+          style={inputStyle}
+        >
+          <option value="">Any credential</option>
+          <option value="alcohol_cert">Alcohol Server Cert (TABC / TIPS)</option>
+          <option value="food_handler">Food Handler Card</option>
+          <option value="government_id">Government ID</option>
+          <option value="drivers_license">Driver&apos;s License</option>
+          <option value="certification">Other Certification</option>
+        </select>
       </div>
 
       {/* Grid */}

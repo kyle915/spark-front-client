@@ -14,6 +14,28 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07tro",
+    date: "December 7, 2026",
+    title: "Brand Training & Readiness Hub, BA Readiness Quizzes, Certification Badges & Compliance Credential Vault",
+    staffOnly: true,
+    items: [
+      "Upgraded `/training/:code` into a full offline-cached BA Brand Hub combining Brand Kit talking points, target MSRP, active SKUs, searchable Shopper FAQs, training videos/PDFs, pre-shift AI Brand Coach Q&A, an interactive 3–5 question Readiness Check with instant learning explanations and compliance attestation, and direct compliance credential uploads.",
+      "Surfaced searchable Shopper FAQs right inside Check-In's Store Prep Kit alongside a non-blocking Brand Readiness & Credential Upload card (offline-safe so weak store signal never blocks clock-in).",
+      "Consolidated Brand Kit into a 4-tab studio (`Pitch, SKUs & FAQs`, `Training & Quiz`, `BA Q&A & Gaps`, and `Readiness Roster`) with direct PDF/video/image uploads, AI-generated FAQ/pitch and quiz drafters, a 1-click Unanswered BA Question → Shopper FAQ flywheel, 1-click email/SMS training nudges, and retired legacy mobile Academy copy.",
+      "Wired real versioned Brand Certifications and the web Compliance Credential Vault (TABC/TIPS, food handler, IDs with Verify/Reject + expiry badges) across Smart BA Matching, Talent filters, BA Profile modal, Staffing Board, Live Board, Job Board claim gating, and pre-shift email/SMS reminders.",
+    ],
+  },
+  {
+    id: "2026-12-07tr",
+    date: "December 7, 2026",
+    title: "Brand Training Hub, Shopper FAQ Studio & Readiness Tracking",
+    items: [
+      "Expanded Brand Kit into a unified Brand Training & Readiness Hub where you can upload sell sheets, guides, and videos directly, draft talking points and shopper FAQs with AI, and review real shopper questions asked in the field.",
+      "Added a built-in Brand Readiness Quiz builder with one-click AI question drafting and compliance acknowledgments so every brand ambassador working your activations is verified on your flavors, pricing, and key messaging.",
+      "Added a Readiness Roster view showing certification readiness across upcoming booked activations, along with a refreshed shareable Brand Hub experience featuring searchable shopper FAQs and an AI product guide.",
+    ],
+  },
+  {
     id: "2026-12-07r3o",
     date: "December 7, 2026",
     title: "Admin Approvals 2-Pane Triage, Walk-Ups & Pending BA Upgrades, BA PWA Offline Sync & Backend Hardening",

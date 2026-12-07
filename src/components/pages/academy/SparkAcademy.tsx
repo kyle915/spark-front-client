@@ -119,15 +119,29 @@ const AcademyInner: React.FC<{ tenantId: string; isAdmin: boolean }> = ({
   return (
     <div className="space-y-6 max-w-5xl">
       <SparkPageHeader
-        eyebrow={`Spark Academy · ${filtered.length.toLocaleString("en-US")} module${filtered.length === 1 ? "" : "s"}`}
-        title="Training modules"
-        support="Brand 101, product deep-dives, activation playbooks, and compliance — synced directly to Spark Mobile."
+        eyebrow={`Legacy Reference Notes · ${filtered.length.toLocaleString("en-US")} module${filtered.length === 1 ? "" : "s"}`}
+        title="Brand Training Modules"
+        support="Public BA Brand Hubs, Shopper FAQs, AI Brand Coach, and Readiness Quizzes now live in Brand Kit → Training & Quiz."
         action={
-          isAdmin ? (
-            <SparkPrimaryButton onClick={() => navigate("/academy/manage")}>
-              Manage modules
+          <div className="flex items-center gap-2">
+            <SparkPrimaryButton onClick={() => navigate("/brand-kit?tab=training")}>
+              Open Brand Training Hub
             </SparkPrimaryButton>
-          ) : undefined
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => navigate("/academy/manage")}
+                className="rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                Legacy modules
+              </button>
+            ) : null}
+          </div>
         }
       />
 

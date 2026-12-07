@@ -184,6 +184,9 @@ const TimesheetIdentify = lazy(() => import("./TimesheetIdentify"));
 const StorePrepKitCard = lazy(() =>
   import("./StorePrepKitCard").then((m) => ({ default: m.StorePrepKitCard })),
 );
+const BrandReadinessCard = lazy(() =>
+  import("./BrandReadinessCard").then((m) => ({ default: m.BrandReadinessCard })),
+);
 const ProductQuestionsBox = lazy(() => import("./ProductQuestionsBox"));
 const MyShiftsCard = lazy(() => import("./MyShiftsCard"));
 const PayableMileageStep = lazy(() => import("./PayableMileageStep"));
@@ -800,6 +803,16 @@ export default function SparkCheckin() {
         {hidePriorEvent || !ctx.storePrepKit ? null : (
           <Suspense fallback={null}>
             <StorePrepKitCard kit={ctx.storePrepKit} accent={accent} />
+          </Suspense>
+        )}
+        {hidePriorEvent || !ctx.brandReadiness ? null : (
+          <Suspense fallback={null}>
+            <BrandReadinessCard
+              code={code}
+              sessionToken={token}
+              readiness={ctx.brandReadiness}
+              onUploaded={() => void refresh()}
+            />
           </Suspense>
         )}
         {hidePriorEvent ? null : (

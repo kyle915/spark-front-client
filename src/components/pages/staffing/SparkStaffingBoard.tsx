@@ -721,26 +721,45 @@ const Inner: React.FC<{
                               </p>
                             ) : null}
                             <div className="flex flex-wrap gap-1 mb-1">
-                              {s.assigned.map((a) => (
-                                <span
-                                  key={a.ambassadorUuid}
-                                  title={`${a.name}${a.isApproved ? "" : " (pending)"}`}
-                                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold max-w-full truncate"
-                                  style={{
-                                    background: a.isApproved
-                                      ? "var(--spark-lime)"
-                                      : "rgba(255,196,0,0.2)",
-                                    color: a.isApproved
-                                      ? "var(--spark-on-accent)"
-                                      : "var(--spark-gold)",
-                                    border: a.isApproved
-                                      ? "none"
-                                      : "1px solid var(--spark-gold)",
-                                  }}
-                                >
-                                  {shortBaLabel(a.name)}
-                                </span>
-                              ))}
+                              {s.assigned.map((a) => {
+                                const certTag =
+                                  a.certStatus === "certified"
+                                    ? " ✓"
+                                    : a.certStatus === "needs_recert"
+                                      ? " ↻"
+                                      : a.certStatus === "uncertified"
+                                        ? " !"
+                                        : "";
+                                const certTitle =
+                                  a.certStatus === "certified"
+                                    ? " · Brand certified"
+                                    : a.certStatus === "needs_recert"
+                                      ? " · Brand re-cert needed"
+                                      : a.certStatus === "uncertified"
+                                        ? " · Not brand certified yet"
+                                        : "";
+                                return (
+                                  <span
+                                    key={a.ambassadorUuid}
+                                    title={`${a.name}${a.isApproved ? "" : " (pending)"}${certTitle}`}
+                                    className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold max-w-full truncate"
+                                    style={{
+                                      background: a.isApproved
+                                        ? "var(--spark-lime)"
+                                        : "rgba(255,196,0,0.2)",
+                                      color: a.isApproved
+                                        ? "var(--spark-on-accent)"
+                                        : "var(--spark-gold)",
+                                      border: a.isApproved
+                                        ? "none"
+                                        : "1px solid var(--spark-gold)",
+                                    }}
+                                  >
+                                    {shortBaLabel(a.name)}
+                                    {certTag}
+                                  </span>
+                                );
+                              })}
                             </div>
                             <button
                               onClick={() =>

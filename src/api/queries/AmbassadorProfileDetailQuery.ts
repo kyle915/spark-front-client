@@ -12,6 +12,9 @@ export const AmbassadorProfileDetailQuery = graphql`
       ambassadorUuid: $ambassadorUuid
       tenantId: $tenantId
     ) {
+      ambassador {
+        id
+      }
       fullName
       email
       phone
@@ -29,6 +32,18 @@ export const AmbassadorProfileDetailQuery = graphql`
       completedShifts
       droppedShifts
       claimedShifts
+      brandCertifications {
+        id
+        tenantId
+        tenantName
+        quizVersion
+        currentVersion
+        status
+        certifiedAt
+        expiresAt
+        scoreCorrect
+        scoreTotal
+      }
       photos {
         uuid
         imageUrl

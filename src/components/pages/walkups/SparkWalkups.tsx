@@ -20,7 +20,6 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SidebarTabCount from "@/shared/SidebarTabCount";
 import StandingCheckinStudio from "./StandingCheckinStudio";
 import CheckinIssuesCard from "./CheckinIssuesCard";
-import BaProductNotesCard from "./BaProductNotesCard";
 import ClockLinks from "./ClockLinks";
 import { programChangeNote } from "./walkupProgramChange";
 import { createdStoreLink, storeChangeNote, storeChangeOverrideNote } from "./walkupStoreChange";
@@ -698,7 +697,30 @@ export default function SparkWalkups() {
         <Suspense fallback={null}>
           <StandingCheckinStudio />
           <CheckinIssuesCard />
-          <BaProductNotesCard />
+          <div
+            className="spark-card p-4 mt-4 flex flex-wrap items-center justify-between gap-3"
+            style={{ border: "1px solid var(--spark-border)" }}
+          >
+            <div>
+              <p className="text-sm font-semibold">
+                BA Product Notes, Shopper FAQs &amp; Training Hub
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+                Brand knowledge sources, BA Q&amp;A gaps, training media, and readiness quizzes now live together in Brand Kit.
+              </p>
+            </div>
+            <Link
+              to="/brand-kit?tab=qa"
+              className="rounded-xl px-3.5 py-2 text-xs font-semibold no-underline"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            >
+              Open Brand Kit Q&amp;A →
+            </Link>
+          </div>
         </Suspense>
       ) : tab === "clock" ? (
         <ClockLinks />

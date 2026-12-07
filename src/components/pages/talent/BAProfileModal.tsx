@@ -7,10 +7,12 @@ import type { OpenChatThreadMutation as OpenChatThreadMutationType } from "@api/
 import ChatConversation from "@/chat/ChatConversation";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import useSparkRole from "@/hooks/useSparkRole";
 import { displayEmail, formatPhone } from "./talentDisplay";
 import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
 import SparkOverlay from "@/shared/SparkOverlay";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
+import BAComplianceVaultSection from "./BAComplianceVaultSection";
 
 /**
  * Openable BA TALENT profile pop-up (Search talent page).
@@ -61,6 +63,7 @@ const ProfileInner: React.FC<{
   onClose: () => void;
 }> = ({ ambassadorUuid, autoOpenDm = false, onClose }) => {
   const { tenantId } = useAuthStore();
+  const { isAdmin } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
   const autoOpenedRef = useRef(false);
 
@@ -400,6 +403,36 @@ const ProfileInner: React.FC<{
           </div>
         </div>
       )}
+
+      {/* Brand Certifications */}
+      {p.brandCertifications && p.brandCertifications.length > 0 ? (
+        <div className="mt-5">
+          <p style={labelMini} className="mb-2">
+            BRAND CERTIFICATIONS · {p.brandCertifications.length}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {p.brandCertifications.map((cert) => (
+              <span
+                key={cert.id}
+                className={`chip chip-sm ${cert.status === "certified" ? "chip-lime" : "chip-gold"}`}
+                title={`Quiz v${cert.quizVersion} of v${cert.currentVersion} · ${cert.scoreCorrect}/${cert.scoreTotal}`}
+              >
+                {cert.tenantName || "Brand"} ·{" "}
+                {cert.status === "certified"
+                  ? `Certified v${cert.quizVersion}`
+                  : `Re-cert needed (v${cert.quizVersion}/${cert.currentVersion})`}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Admin Compliance Credential Vault */}
+      {isAdmin && p.ambassador?.id ? (
+        <Suspense fallback={null}>
+          <BAComplianceVaultSection ambassadorId={p.ambassador.id} />
+        </Suspense>
+      ) : null}
 
       {/* Gig history */}
       <div className="mt-5">

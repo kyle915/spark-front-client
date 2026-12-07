@@ -242,14 +242,22 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             className="display text-4xl font-bold mt-2"
             style={{ letterSpacing: "-0.04em" }}
           >
-            Mobile library
+            Reference notes library
           </h1>
           <p
             className="mt-2 text-sm"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            Published modules appear in the Academy tab of the Spark Mobile
-            app for your Brand Ambassadors.
+            Published notes also feed the Brand AI Coach. For public BA training
+            hubs, videos/PDFs, shopper FAQs, and readiness quizzes, use{" "}
+            <a
+              href="/brand-kit?tab=training"
+              className="underline font-semibold"
+              style={{ color: "var(--spark-text)" }}
+            >
+              Brand Kit → Training &amp; Quiz
+            </a>
+            .
           </p>
         </div>
         <button

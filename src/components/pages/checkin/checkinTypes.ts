@@ -135,6 +135,23 @@ export type ProductQaState = {
   hasNotes: boolean;
   aiAvailable: boolean;
 };
+export type BrandReadinessState = {
+  hasHub: boolean;
+  hasQuiz: boolean;
+  trainingCode: string;
+  trainingUrl: string;
+  enforcementMode: "off" | "soft_nudge" | "required_claim" | "required_checkin" | string;
+  requiredCredentials: string[];
+  missingCredentials: string[];
+  certified: boolean;
+  needsRecert: boolean;
+  status: string;
+  certifiedAt: string | null;
+  expiresAt: string | null;
+  quizVersion: number | null;
+  currentVersion: number;
+};
+
 export type Context = {
   // OPTIONAL on a standing tenant link: until the BA picks a store + date there
   // is no event yet, so nothing here may be dereferenced unguarded.
@@ -227,6 +244,8 @@ export type Context = {
   // Product questions box (answers from this brand's notes only). Present
   // only once the BA has identified; absent on older API builds.
   productQa?: ProductQaState;
+  // Brand training certification & required compliance credentials status.
+  brandReadiness?: BrandReadinessState;
   // Pre-shift Store Prep Kit (logistics + last shelf + SKUs + risk). Absent
   // when empty or on older API builds / timesheet-only tenants.
   storePrepKit?: StorePrepKit;

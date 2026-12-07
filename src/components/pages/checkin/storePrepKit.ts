@@ -33,6 +33,11 @@ export type StorePlaybook = {
   tips: string[];
 };
 
+export type StorePrepKitFaq = {
+  question: string;
+  answer: string;
+};
+
 export type StorePrepKit = {
   logisticsNotes: string;
   lastShelfVisit: StorePrepKitLastShelf | null;
@@ -41,6 +46,7 @@ export type StorePrepKit = {
   stockRisk: StorePrepKitStockRisk | null;
   talkingPoints?: string;
   targetMsrp?: string | null;
+  shopperFaqs?: StorePrepKitFaq[];
   storePlaybook?: StorePlaybook | null;
 };
 
@@ -148,6 +154,19 @@ export function normalizeStorePlaybook(raw: unknown): StorePlaybook | null {
   };
 }
 
+function parseFaqs(raw: unknown): StorePrepKitFaq[] {
+  if (!Array.isArray(raw)) return [];
+  const out: StorePrepKitFaq[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const question = asString(row.question).trim();
+    const answer = asString(row.answer).trim();
+    if (question && answer) out.push({ question, answer });
+  }
+  return out;
+}
+
 export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
@@ -159,6 +178,7 @@ export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
     row.targetMsrp !== null && row.targetMsrp !== undefined && String(row.targetMsrp).trim()
       ? String(row.targetMsrp).trim()
       : null;
+  const shopperFaqs = parseFaqs(row.shopperFaqs);
   return {
     logisticsNotes: asString(row.logisticsNotes).trim(),
     lastShelfVisit: parseLastShelf(row.lastShelfVisit),
@@ -167,6 +187,7 @@ export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
     stockRisk: parseStockRisk(row.stockRisk),
     ...(talkingPoints ? { talkingPoints } : {}),
     ...(targetMsrp ? { targetMsrp } : {}),
+    ...(shopperFaqs.length ? { shopperFaqs } : {}),
     storePlaybook: normalizeStorePlaybook(row.storePlaybook),
   };
 }
@@ -179,6 +200,7 @@ export function storePrepKitHasContent(kit: StorePrepKit | null | undefined): bo
   if (kit.resources?.length) return true;
   if ((kit.talkingPoints ?? "").trim()) return true;
   if ((kit.targetMsrp ?? "").trim()) return true;
+  if (kit.shopperFaqs?.length) return true;
   if (normalizeStorePlaybook(kit.storePlaybook)) return true;
   if (kit.stockRisk && (kit.stockRisk.level === "high" || kit.stockRisk.level === "watch")) {
     return true;

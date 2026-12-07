@@ -42,6 +42,8 @@ export const LiveShiftBoardQuery = graphql`
         registeredAt
         bookingSource
         phone
+        brandCertified
+        certStatus
       }
     }
   }

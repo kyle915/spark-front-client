@@ -43,6 +43,13 @@ export type BookedShiftCalendarData = {
   releaseToken?: string;
   releaseUrl?: string;
   skus?: string[];
+  brandReadiness?: {
+    hasQuiz?: boolean;
+    certified?: boolean;
+    needsRecert?: boolean;
+    trainingUrl?: string;
+    missingCredentials?: string[];
+  } | null;
   storePrepKit?: BookedShiftPrepKit | null;
 };
 

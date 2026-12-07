@@ -184,6 +184,49 @@ const BARow: React.FC<{
           }}
         />
         <span className="truncate font-medium">{ba.name}</span>
+        {ba.certStatus === "certified" ? (
+          <span
+            className="mono text-[9px] whitespace-nowrap"
+            style={{
+              letterSpacing: "0.08em",
+              color: "var(--spark-lime)",
+              border: "1px solid rgba(197,245,70,0.4)",
+              borderRadius: 999,
+              padding: "1px 6px",
+            }}
+            title="Verified Brand Certified"
+          >
+            CERTIFIED
+          </span>
+        ) : ba.certStatus === "needs_recert" ? (
+          <span
+            className="mono text-[9px] whitespace-nowrap"
+            style={{
+              letterSpacing: "0.08em",
+              color: "var(--spark-gold)",
+              border: "1px solid rgba(255,196,0,0.4)",
+              borderRadius: 999,
+              padding: "1px 6px",
+            }}
+            title="Brand updated quiz — re-certification needed"
+          >
+            RE-CERT
+          </span>
+        ) : ba.certStatus === "uncertified" ? (
+          <span
+            className="mono text-[9px] whitespace-nowrap"
+            style={{
+              letterSpacing: "0.08em",
+              color: "var(--spark-orange)",
+              border: "1px solid rgba(239,90,42,0.45)",
+              borderRadius: 999,
+              padding: "1px 6px",
+            }}
+            title="Has not passed this brand's readiness check yet"
+          >
+            UNCERTIFIED
+          </span>
+        ) : null}
         {ba.pendingApproval ? (
           <span
             className="mono text-[9px] whitespace-nowrap"

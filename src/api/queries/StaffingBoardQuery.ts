@@ -26,6 +26,8 @@ export const StaffingBoardQuery = graphql`
         ambassadorId
         name
         isApproved
+        brandCertified
+        certStatus
       }
     }
   }

@@ -1,4 +1,5 @@
 import React, { Suspense, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   BookOpen,
@@ -11,6 +12,7 @@ import {
   Link2,
   Package,
   PencilLine,
+  Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -24,6 +26,9 @@ import { BrandKitQuery } from "@/api/queries/BrandKitQuery";
 import type { BrandKitQuery as BrandKitQueryType } from "@api/queries/__generated__/BrandKitQuery.graphql";
 import ProposeBrandKitSheet from "./ProposeBrandKitSheet";
 import BrandKitReviewQueue from "./BrandKitReviewQueue";
+import TrainingStudioTab from "./TrainingStudioTab";
+import BrandQaFlywheelTab from "./BrandQaFlywheelTab";
+import ReadinessRosterTab from "./ReadinessRosterTab";
 import {
   formatMsrpDisplay,
   formatPrepKindLabel,
@@ -84,8 +89,19 @@ function PrepKindIcon({ kind }: { kind: string }) {
   return <Link2 size={15} strokeWidth={1.85} />;
 }
 
+type BrandKitTab = "kit" | "training" | "qa" | "roster";
+
 const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const { isAdmin } = useSparkRole();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = (searchParams.get("tab") || "kit").toLowerCase();
+  const activeTab: BrandKitTab =
+    rawTab === "training" || rawTab === "qa" || rawTab === "roster"
+      ? rawTab
+      : "kit";
+  const setTab = (next: BrandKitTab) => {
+    setSearchParams(next === "kit" ? {} : { tab: next }, { replace: true });
+  };
   const [fetchKey, setFetchKey] = useState(0);
   const [proposeOpen, setProposeOpen] = useState(false);
 
@@ -100,19 +116,82 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const kit = data.brandKit;
   const combinedHistory = [...kit.pendingProposals, ...kit.recentProposals];
 
+  const tabs: Array<{ id: BrandKitTab; label: string; icon: React.ReactNode }> = [
+    { id: "kit", label: "Pitch, SKUs & FAQs", icon: <BookOpen size={14} /> },
+    { id: "training", label: "Training & Quiz", icon: <GraduationCap size={14} /> },
+    { id: "qa", label: "BA Q&A & Gaps", icon: <HelpCircle size={14} /> },
+    { id: "roster", label: "Readiness Roster", icon: <Users size={14} /> },
+  ];
+
   return (
     <>
       <SparkPageHeader
-        eyebrow="Brand Kit & Field Guide"
-        title="Brand Kit"
-        support="Live SKUs, target MSRP, talking points, and BA prep materials shown at check-in."
+        eyebrow="Brand Training & Readiness Hub"
+        title="Brand Kit & Training"
+        support="One source of truth for talking points, shopper FAQs, training media, readiness checks, and BA certification status."
         action={
           <SparkPrimaryButton onClick={() => setProposeOpen(true)}>
             <PencilLine size={14} strokeWidth={1.9} />
-            Propose update
+            Propose kit update
           </SparkPrimaryButton>
         }
       />
+
+      <div
+        className="flex flex-wrap items-center gap-2 pb-1"
+        role="tablist"
+        aria-label="Brand Kit sections"
+      >
+        {tabs.map((t) => {
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer transition ${
+                active ? "chip-lime" : ""
+              }`}
+              style={
+                active
+                  ? {
+                      background: "var(--spark-lime)",
+                      color: "#0A0B0D",
+                      border: "1px solid var(--spark-lime)",
+                    }
+                  : {
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-secondary)",
+                      border: "1px solid var(--spark-border)",
+                    }
+              }
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === "training" ? (
+        <Suspense fallback={<BrandKitSkeleton />}>
+          <TrainingStudioTab tenantId={tenantId} />
+        </Suspense>
+      ) : activeTab === "qa" ? (
+        <Suspense fallback={<BrandKitSkeleton />}>
+          <BrandQaFlywheelTab
+            tenantId={tenantId}
+            onPromoted={() => setFetchKey((k) => k + 1)}
+          />
+        </Suspense>
+      ) : activeTab === "roster" ? (
+        <Suspense fallback={<BrandKitSkeleton />}>
+          <ReadinessRosterTab tenantId={tenantId} />
+        </Suspense>
+      ) : (
+        <>
 
       {isAdmin && kit.canReview ? (
         <BrandKitReviewQueue
@@ -496,6 +575,8 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           </section>
         </div>
       </div>
+        </>
+      )}
 
       <ProposeBrandKitSheet
         open={proposeOpen}

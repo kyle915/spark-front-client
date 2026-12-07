@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useMutation } from "react-relay/hooks";
-import { Info, Plus, Trash2 } from "lucide-react";
+import { Info, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import SparkSheet from "@/shared/SparkSheet";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import { useAlertStore } from "@/store/alertStore";
 import { ProposeBrandKitUpdateMutation } from "@/api/mutations/BrandKitMutations";
 import type { BrandKitMutationsProposeMutation as ProposeMutationType } from "@api/mutations/__generated__/BrandKitMutationsProposeMutation.graphql";
+import { DraftBrandKitWithAiMutation } from "@/api/mutations/BrandTrainingStudioMutations";
+import type { BrandTrainingStudioMutationsDraftKitAiMutation as DraftKitAiType } from "@api/mutations/__generated__/BrandTrainingStudioMutationsDraftKitAiMutation.graphql";
 import type { BrandKitQuery as BrandKitQueryType } from "@api/queries/__generated__/BrandKitQuery.graphql";
+import { uploadBrandAsset } from "./uploadBrandAsset";
 import {
   MAX_PREP_LINKS,
   MAX_SHOPPER_FAQS,
@@ -37,6 +40,9 @@ export const ProposeBrandKitSheet: React.FC<{
   const [commitPropose, inFlight] = useMutation<ProposeMutationType>(
     ProposeBrandKitUpdateMutation,
   );
+  const [commitDraftAi, draftingAi] = useMutation<DraftKitAiType>(
+    DraftBrandKitWithAiMutation,
+  );
 
   const [talkingPoints, setTalkingPoints] = useState("");
   const [targetMsrp, setTargetMsrp] = useState("");
@@ -45,9 +51,13 @@ export const ProposeBrandKitSheet: React.FC<{
   const [prepLinks, setPrepLinks] = useState<BrandKitPrepLinkDraft[]>([]);
   const [summaryNote, setSummaryNote] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (!open) return;
+    const opening = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!opening) return;
     setTalkingPoints(brandKit.talkingPoints ?? "");
     setTargetMsrp(brandKit.targetMsrp ?? "");
     setClearTargetMsrp(false);
@@ -68,6 +78,75 @@ export const ProposeBrandKitSheet: React.FC<{
     setSummaryNote("");
     setErrorMsg(null);
   }, [open, brandKit]);
+
+  const handleDraftWithAi = () => {
+    setErrorMsg(null);
+    commitDraftAi({
+      variables: { tenantId: brandKit.tenantId },
+      onCompleted: (res) => {
+        const out = res.draftBrandKitWithAi;
+        if (!out.success) {
+          setErrorMsg(out.message || "Could not draft from brand materials.");
+          return;
+        }
+        if (out.talkingPoints.trim()) {
+          setTalkingPoints(out.talkingPoints);
+        }
+        if (out.shopperFaqs.length > 0) {
+          setShopperFaqs((prev) => {
+            const seen = new Set(prev.map((f) => f.question.trim().toLowerCase()));
+            const merged = [...prev];
+            for (const row of out.shopperFaqs) {
+              if (merged.length >= MAX_SHOPPER_FAQS) break;
+              if (!seen.has(row.question.trim().toLowerCase())) {
+                seen.add(row.question.trim().toLowerCase());
+                merged.push({ question: row.question, answer: row.answer });
+              }
+            }
+            return merged;
+          });
+        }
+        showAlert("Drafted talking points & FAQs from your brand docs — review before submitting.", "success");
+      },
+      onError: (err) => setErrorMsg(err.message || "AI draft failed."),
+    });
+  };
+
+  const handleUploadPrepFile = async (
+    idx: number,
+    e: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingIdx(idx);
+    setErrorMsg(null);
+    try {
+      const uploaded = await uploadBrandAsset(file, brandKit.tenantId);
+      setPrepLinks((prev) =>
+        prev.map((item, i) =>
+          i === idx
+            ? {
+                ...item,
+                url: uploaded.url,
+                kind:
+                  uploaded.inferredKind === "pdf" || uploaded.inferredKind === "image"
+                    ? uploaded.inferredKind
+                    : "link",
+                label:
+                  item.label.trim() ||
+                  uploaded.filename.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
+              }
+            : item,
+        ),
+      );
+      showAlert("File uploaded to Brand Kit.", "success");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setUploadingIdx(null);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,18 +223,30 @@ export const ProposeBrandKitSheet: React.FC<{
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         <div
-          className="rounded-xl p-3 flex items-start gap-2.5 text-xs"
+          className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
             color: "var(--spark-text-secondary)",
           }}
         >
-          <Info size={15} strokeWidth={1.85} className="shrink-0 mt-0.5" />
-          <span>
-            Submitted updates stay in review and do not change what ambassadors
-            see until approved by Ignite.
+          <span className="flex items-start gap-2 min-w-0 flex-1">
+            <Info size={15} strokeWidth={1.85} className="shrink-0 mt-0.5" />
+            <span>
+              Submitted updates stay in review and do not change what ambassadors
+              see until approved by Ignite.
+            </span>
           </span>
+          <button
+            type="button"
+            disabled={draftingAi}
+            onClick={handleDraftWithAi}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer shrink-0 disabled:opacity-50"
+            style={FIELD_STYLE}
+          >
+            <Sparkles size={13} />
+            {draftingAi ? "Drafting…" : "Draft FAQs & Pitch with AI"}
+          </button>
         </div>
 
         {/* Target MSRP */}
@@ -455,13 +546,29 @@ export const ProposeBrandKitSheet: React.FC<{
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <label
-                      htmlFor={`prep-url-${idx}`}
-                      className="block text-xs"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      URL
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={`prep-url-${idx}`}
+                        className="block text-xs"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        URL or uploaded file
+                      </label>
+                      <label
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md cursor-pointer"
+                        style={FIELD_STYLE}
+                      >
+                        <Upload size={11} />
+                        {uploadingIdx === idx ? "Uploading…" : "Upload PDF / image"}
+                        <input
+                          type="file"
+                          accept="application/pdf,image/*"
+                          disabled={uploadingIdx !== null}
+                          onChange={(e) => void handleUploadPrepFile(idx, e)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                     <input
                       id={`prep-url-${idx}`}
                       type="text"
@@ -473,7 +580,7 @@ export const ProposeBrandKitSheet: React.FC<{
                           ),
                         )
                       }
-                      placeholder="https://..."
+                      placeholder="https://... or upload above"
                       className="w-full rounded-lg px-2.5 py-1.5 text-sm"
                       style={FIELD_STYLE}
                     />
