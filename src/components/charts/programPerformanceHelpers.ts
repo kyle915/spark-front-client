@@ -23,11 +23,39 @@ export interface SkuSalesSourceItem {
   }>;
 }
 
+export const DEFAULT_VISIBLE_BREAKDOWN_ROWS = 12;
+export const UNATTRIBUTED_SOLD_ROW_KEY = "sku-sold-unattributed";
+export const UNATTRIBUTED_SOLD_ROW_LABEL =
+  "Multi-SKU demos (no per-SKU split)";
+
 export interface SalesBreakdownRow {
   key: string;
   label: string;
   value: number;
   secondary?: number;
+  quiet?: boolean;
+  sublabel?: string;
+}
+
+export interface AggregateSkuSalesOptions {
+  /** Units sold on approved recaps in this window that could not be tied to one SKU. */
+  unattributedUnitsSold?: number | null;
+  /** Optional KPI header band sold total to reconcile any remaining combined-total gap. */
+  totalReportedSold?: number | null;
+}
+
+export interface AggregatedSkuSalesBreakdown {
+  byProductSold: SalesBreakdownRow[];
+  byRetailerSold: SalesBreakdownRow[];
+  byProductConversion: SalesBreakdownRow[];
+  byRetailerConversion: SalesBreakdownRow[];
+  byProductSampled: SalesBreakdownRow[];
+  attributedSold: number;
+  unattributedSold: number;
+  productSoldTotal: number;
+  productSampledTotal: number;
+  retailerSoldTotal: number;
+  mostlyUnattributed: boolean;
 }
 
 const SHORT_MONTHS = [
@@ -220,18 +248,18 @@ export function stageHeaderCopy(
 }
 
 /**
- * Aggregates SKU scorecard items into ranked Units Sold and Conversion % rows
- * by product and by retailer for the interactive `Units sold` & `Conversion %` tabs.
+ * Aggregates SKU scorecard items into ranked Units Sold, Conversion %, and
+ * Sampled rows by product and by retailer for `ProgramPerformanceStage`.
+ *
+ * Returns the full sorted breakdown (no silent 12-SKU truncation) and appends a
+ * quiet reconciliation row when multi-SKU demos reported combined totals without
+ * a per-SKU split so individual SKUs never claim an inflated 100% share.
  */
 export function aggregateSkuSalesBreakdown(
   items: ReadonlyArray<SkuSalesSourceItem>,
-): {
-  byProductSold: SalesBreakdownRow[];
-  byRetailerSold: SalesBreakdownRow[];
-  byProductConversion: SalesBreakdownRow[];
-  byRetailerConversion: SalesBreakdownRow[];
-} {
-  const byProductSold: SalesBreakdownRow[] = items
+  options?: AggregateSkuSalesOptions,
+): AggregatedSkuSalesBreakdown {
+  const attributedProductSold: SalesBreakdownRow[] = items
     .filter((item) => item.unitsSold > 0 && item.productName.trim().length > 0)
     .map((item) => ({
       key: `sku-sold-${item.productId}`,
@@ -239,8 +267,67 @@ export function aggregateSkuSalesBreakdown(
       value: item.unitsSold,
       secondary: item.samplesCount,
     }))
-    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
-    .slice(0, 12);
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+
+  const attributedSold = attributedProductSold.reduce(
+    (sum, r) => sum + r.value,
+    0,
+  );
+  const explicitUnattributed =
+    typeof options?.unattributedUnitsSold === "number" &&
+    Number.isFinite(options.unattributedUnitsSold)
+      ? Math.max(0, Math.round(options.unattributedUnitsSold))
+      : 0;
+  const reportedGap =
+    typeof options?.totalReportedSold === "number" &&
+    Number.isFinite(options.totalReportedSold)
+      ? Math.max(0, Math.round(options.totalReportedSold) - attributedSold)
+      : 0;
+  const unattributedSold = Math.max(explicitUnattributed, reportedGap);
+  const productSoldTotal = attributedSold + unattributedSold;
+  const mostlyUnattributed =
+    unattributedSold > 0 && unattributedSold > attributedSold;
+
+  const byProductSold: SalesBreakdownRow[] =
+    unattributedSold > 0
+      ? [
+          ...attributedProductSold,
+          {
+            key: UNATTRIBUTED_SOLD_ROW_KEY,
+            label: UNATTRIBUTED_SOLD_ROW_LABEL,
+            value: unattributedSold,
+            quiet: true,
+            sublabel: "combined-total recaps",
+          },
+        ]
+      : attributedProductSold;
+
+  const byProductSampled: SalesBreakdownRow[] = items
+    .filter(
+      (item) => item.samplesCount > 0 && item.productName.trim().length > 0,
+    )
+    .map((item) => ({
+      key: `sku-sampled-${item.productId}`,
+      label: item.productName.trim(),
+      value: item.samplesCount,
+      secondary: item.demosCount,
+      sublabel:
+        item.demosCount > 0
+          ? item.demosCount === 1
+            ? "1 demo"
+            : `${item.demosCount.toLocaleString("en-US")} demos`
+          : undefined,
+    }))
+    .sort(
+      (a, b) =>
+        b.value - a.value ||
+        (b.secondary ?? 0) - (a.secondary ?? 0) ||
+        a.label.localeCompare(b.label),
+    );
+  const productSampledTotal = byProductSampled.reduce(
+    (sum, r) => sum + r.value,
+    0,
+  );
 
   const byProductConversion: SalesBreakdownRow[] = items
     .filter(
@@ -262,8 +349,7 @@ export function aggregateSkuSalesBreakdown(
         secondary: item.unitsSold,
       };
     })
-    .sort((a, b) => b.value - a.value || (b.secondary ?? 0) - (a.secondary ?? 0))
-    .slice(0, 12);
+    .sort((a, b) => b.value - a.value || (b.secondary ?? 0) - (a.secondary ?? 0));
 
   const retailerMap = new Map<
     string,
@@ -298,8 +384,11 @@ export function aggregateSkuSalesBreakdown(
       value: r.unitsSold,
       secondary: r.samplesCount,
     }))
-    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
-    .slice(0, 12);
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+  const retailerSoldTotal = byRetailerSold.reduce(
+    (sum, r) => sum + r.value,
+    0,
+  );
 
   const byRetailerConversion: SalesBreakdownRow[] = retailers
     .filter(([, r]) => r.samplesCount > 0 && r.unitsSold > 0)
@@ -309,13 +398,63 @@ export function aggregateSkuSalesBreakdown(
       value: Math.round((r.unitsSold / r.samplesCount) * 1000) / 10,
       secondary: r.unitsSold,
     }))
-    .sort((a, b) => b.value - a.value || (b.secondary ?? 0) - (a.secondary ?? 0))
-    .slice(0, 12);
+    .sort((a, b) => b.value - a.value || (b.secondary ?? 0) - (a.secondary ?? 0));
 
   return {
     byProductSold,
     byRetailerSold,
     byProductConversion,
     byRetailerConversion,
+    byProductSampled,
+    attributedSold,
+    unattributedSold,
+    productSoldTotal,
+    productSampledTotal,
+    retailerSoldTotal,
+    mostlyUnattributed,
   };
+}
+
+/**
+ * Slices named breakdown rows to `defaultLimit` when collapsed while always
+ * keeping trailing quiet reconciliation rows visible.
+ */
+export function sliceBreakdownRowsWithToggle(
+  rows: ReadonlyArray<SalesBreakdownRow>,
+  showAll: boolean,
+  defaultLimit: number = DEFAULT_VISIBLE_BREAKDOWN_ROWS,
+): {
+  visibleRows: SalesBreakdownRow[];
+  totalNamedCount: number;
+  hiddenCount: number;
+} {
+  const named = rows.filter((r) => !r.quiet);
+  const context = rows.filter((r) => r.quiet);
+  if (showAll || named.length <= defaultLimit) {
+    return {
+      visibleRows: [...named, ...context],
+      totalNamedCount: named.length,
+      hiddenCount: 0,
+    };
+  }
+  return {
+    visibleRows: [...named.slice(0, defaultLimit), ...context],
+    totalNamedCount: named.length,
+    hiddenCount: named.length - defaultLimit,
+  };
+}
+
+/** Plain-English note reconciling combined-total recaps with per-SKU sold rows. */
+export function unattributedSoldNoteCopy(args: {
+  attributedSold: number;
+  unattributedSold: number;
+  productSoldTotal: number;
+}): string | null {
+  const { attributedSold, unattributedSold, productSoldTotal } = args;
+  if (unattributedSold <= 0 || productSoldTotal <= 0) return null;
+  const pct = ((unattributedSold / productSoldTotal) * 100).toFixed(1);
+  if (attributedSold <= 0) {
+    return `All ${unattributedSold.toLocaleString("en-US")} units sold came from multi-SKU demos logged as a combined total without a per-SKU split.`;
+  }
+  return `${unattributedSold.toLocaleString("en-US")} of ${productSoldTotal.toLocaleString("en-US")} units sold (${pct}%) came from combined-total recaps without a per-SKU split; ${attributedSold.toLocaleString("en-US")} were logged per SKU.`;
 }

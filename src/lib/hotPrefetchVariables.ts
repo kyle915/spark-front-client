@@ -124,7 +124,7 @@ export function skuScorecardDefaultVariables(
     startDate: range.startDate,
     endDate: range.endDate,
     ...(territoryArgs ?? {}),
-    limit: 50,
+    limit: 200,
   };
 }
 

@@ -36,9 +36,12 @@ import { RebookTopStoresBar } from "./RebookTopStoresBar";
 import { pickTopStoresForWave } from "./rebookTopStores";
 import {
   aggregateSkuSalesBreakdown,
+  DEFAULT_VISIBLE_BREAKDOWN_ROWS,
   formatFriendlyDateRange,
   normalizeDeltaSublabel,
+  sliceBreakdownRowsWithToggle,
   stageHeaderCopy,
+  unattributedSoldNoteCopy,
   type ActivityStageView,
   type PerformanceKpiTabKey,
   type SalesStageView,
@@ -117,10 +120,25 @@ const SalesAndConversionStageBody: React.FC<{
   endDate: string;
   mode: "sold" | "conversion";
   view: SalesStageView;
-}> = ({ tenantId, startDate, endDate, mode, view }) => {
+  reportedSold?: number;
+  onSwitchToSampledProducts?: () => void;
+}> = ({
+  tenantId,
+  startDate,
+  endDate,
+  mode,
+  view,
+  reportedSold,
+  onSwitchToSampledProducts,
+}) => {
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [barMode, setBarMode] = useState<RankedDisplayMode>("absolute");
+  const [expandedListKey, setExpandedListKey] = useState<string | null>(null);
+  const [sampledPanelOverride, setSampledPanelOverride] = useState<
+    boolean | null
+  >(null);
+  const [showAllSampledSkus, setShowAllSampledSkus] = useState(false);
 
   const data = useLazyLoadQuery<TenantSkuScorecardQueryType>(
     TenantSkuScorecardQuery,
@@ -128,15 +146,20 @@ const SalesAndConversionStageBody: React.FC<{
       tenantId,
       startDate,
       endDate,
-      limit: 50,
+      limit: 200,
       ...territoryArgs,
     },
     { fetchPolicy: "store-or-network" },
   );
 
+  const scorecard = data.tenantSkuScorecard;
   const aggregated = useMemo(
-    () => aggregateSkuSalesBreakdown(data.tenantSkuScorecard?.items ?? []),
-    [data.tenantSkuScorecard?.items],
+    () =>
+      aggregateSkuSalesBreakdown(scorecard?.items ?? [], {
+        unattributedUnitsSold: scorecard?.unattributedUnitsSold ?? 0,
+        totalReportedSold: mode === "sold" ? reportedSold : undefined,
+      }),
+    [scorecard?.items, scorecard?.unattributedUnitsSold, mode, reportedSold],
   );
 
   const rows =
@@ -170,6 +193,16 @@ const SalesAndConversionStageBody: React.FC<{
   }
 
   const isConversion = mode === "conversion";
+  const listKey = `${mode}:${view}`;
+  const showAllRows = expandedListKey === listKey;
+  const sliced = sliceBreakdownRowsWithToggle(rows, showAllRows);
+  const nounPlural = view === "retailers" ? "retailers" : "SKUs";
+  const fullTotal = isConversion
+    ? undefined
+    : view === "products"
+      ? aggregated.productSoldTotal
+      : aggregated.retailerSoldTotal;
+
   const categoryHeader = view === "retailers" ? "Retailer" : "Product";
   const valueHeader = isConversion ? "Conversion %" : "Units sold";
   const secondaryHeader = isConversion ? "Units sold" : "Samples";
@@ -186,6 +219,24 @@ const SalesAndConversionStageBody: React.FC<{
     value: isConversion ? `${r.value.toFixed(1)}%` : r.value,
     secondary: r.secondary,
   }));
+
+  const unattributedNote =
+    mode === "sold" && view === "products"
+      ? unattributedSoldNoteCopy({
+          attributedSold: aggregated.attributedSold,
+          unattributedSold: aggregated.unattributedSold,
+          productSoldTotal: aggregated.productSoldTotal,
+        })
+      : null;
+
+  const showSampledCompanion =
+    Boolean(unattributedNote) &&
+    aggregated.byProductSampled.length > 0 &&
+    (sampledPanelOverride ?? aggregated.mostlyUnattributed);
+  const sampledSlice = sliceBreakdownRowsWithToggle(
+    aggregated.byProductSampled,
+    showAllSampledSkus,
+  );
 
   return (
     <div className="space-y-3">
@@ -207,54 +258,190 @@ const SalesAndConversionStageBody: React.FC<{
           ) : null
         }
       >
-        <RankedBarList
-          rows={rows}
-          mode={isConversion ? "absolute" : barMode}
-          nonAdditive={isConversion}
-          ariaLabel={blockTitle}
-          formatValue={
-            isConversion
-              ? (n) => `${n.toFixed(1)}%`
-              : (n) => n.toLocaleString("en-US")
-          }
-          renderRowAction={
-            view === "retailers"
-              ? (row) => {
-                  const banner =
-                    extractRetailerBannerName(row.label) || row.label.trim();
-                  if (!banner) return null;
-                  return (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        useBuyerPackStore.getState().openBuyerPack({
-                          retailer: banner,
-                          tenantId,
-                          startDate,
-                          endDate,
-                          autoGenerate: true,
-                        })
-                      }
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
-                      title={`Build a 1-click Buyer Pitch Pack for ${banner}`}
-                    >
-                      Build Buyer Pack
-                    </button>
-                  );
+        <div className="space-y-2.5">
+          <RankedBarList
+            rows={sliced.visibleRows}
+            total={fullTotal}
+            mode={isConversion ? "absolute" : barMode}
+            nonAdditive={isConversion}
+            ariaLabel={blockTitle}
+            formatValue={
+              isConversion
+                ? (n) => `${n.toFixed(1)}%`
+                : (n) => n.toLocaleString("en-US")
+            }
+            renderRowAction={
+              view === "retailers"
+                ? (row) => {
+                    if (row.quiet) return null;
+                    const banner =
+                      extractRetailerBannerName(row.label) || row.label.trim();
+                    if (!banner) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          useBuyerPackStore.getState().openBuyerPack({
+                            retailer: banner,
+                            tenantId,
+                            startDate,
+                            endDate,
+                            autoGenerate: true,
+                          })
+                        }
+                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+                        title={`Build a 1-click Buyer Pitch Pack for ${banner}`}
+                      >
+                        Build Buyer Pack
+                      </button>
+                    );
+                  }
+                : undefined
+            }
+          />
+
+          {sliced.totalNamedCount > DEFAULT_VISIBLE_BREAKDOWN_ROWS ? (
+            <div className="flex items-center justify-between pt-1">
+              <span
+                className="text-[11px] tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {showAllRows
+                  ? `Showing all ${sliced.totalNamedCount.toLocaleString("en-US")} ${nounPlural}`
+                  : `Showing top ${DEFAULT_VISIBLE_BREAKDOWN_ROWS} of ${sliced.totalNamedCount.toLocaleString("en-US")} ${nounPlural}`}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedListKey(showAllRows ? null : listKey)
                 }
-              : undefined
-          }
-        />
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium cursor-pointer"
+              >
+                {showAllRows
+                  ? `Show top ${DEFAULT_VISIBLE_BREAKDOWN_ROWS}`
+                  : `Show all ${sliced.totalNamedCount.toLocaleString("en-US")} ${nounPlural}`}
+              </button>
+            </div>
+          ) : null}
+        </div>
       </ChartBlock>
+
+      {unattributedNote ? (
+        <div
+          data-unattributed-sold-note="true"
+          className="rounded-lg px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2.5"
+          style={{
+            background: "rgba(var(--spark-ink-rgb), 0.025)",
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <p className="m-0 leading-relaxed min-w-0 flex-1">
+            {unattributedNote}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {aggregated.byProductSampled.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setSampledPanelOverride(!showSampledCompanion)
+                }
+                className="spark-btn-ghost !py-1 !px-2.5 !text-[11px] font-medium cursor-pointer whitespace-nowrap"
+              >
+                {showSampledCompanion
+                  ? "Hide sampled SKUs"
+                  : `Show all ${aggregated.byProductSampled.length.toLocaleString("en-US")} sampled SKUs`}
+              </button>
+            ) : null}
+            {onSwitchToSampledProducts ? (
+              <button
+                type="button"
+                onClick={onSwitchToSampledProducts}
+                className="inline-flex items-center gap-1 text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-4 whitespace-nowrap"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <span>View Samples by Product</span>
+                <ArrowRight size={12} strokeWidth={2} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {showSampledCompanion ? (
+        <div
+          data-sampled-skus-companion="true"
+          className="rounded-xl p-4 space-y-2.5"
+          style={{
+            background: "var(--spark-surface, transparent)",
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h4
+                className="text-sm font-semibold m-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                All sampled SKUs ({aggregated.byProductSampled.length.toLocaleString("en-US")})
+              </h4>
+              <p
+                className="text-[11px] m-0 mt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Samples distributed per SKU in this window, including demos logged as a combined sales total
+              </p>
+            </div>
+            <span
+              className="text-[11px] font-medium tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {aggregated.productSampledTotal.toLocaleString("en-US")} total samples
+            </span>
+          </div>
+
+          <RankedBarList
+            rows={sampledSlice.visibleRows}
+            total={aggregated.productSampledTotal}
+            mode="absolute"
+            ariaLabel="All sampled SKUs in this window"
+            formatValue={(n) => n.toLocaleString("en-US")}
+          />
+
+          {sampledSlice.totalNamedCount > DEFAULT_VISIBLE_BREAKDOWN_ROWS ? (
+            <div className="flex items-center justify-between pt-1">
+              <span
+                className="text-[11px] tab-num"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {showAllSampledSkus
+                  ? `Showing all ${sampledSlice.totalNamedCount.toLocaleString("en-US")} SKUs`
+                  : `Showing top ${DEFAULT_VISIBLE_BREAKDOWN_ROWS} of ${sampledSlice.totalNamedCount.toLocaleString("en-US")} SKUs`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllSampledSkus((v) => !v)}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs font-medium cursor-pointer"
+              >
+                {showAllSampledSkus
+                  ? `Show top ${DEFAULT_VISIBLE_BREAKDOWN_ROWS}`
+                  : `Show all ${sampledSlice.totalNamedCount.toLocaleString("en-US")} SKUs`}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {view === "retailers" ? (
         <RebookTopStoresBar
           storeNames={pickTopStoresForWave(
-            rows.map((r) => ({
-              label: r.label,
-              sold: isConversion ? null : r.value,
-              unitsPerHour: isConversion ? r.value : null,
-            })),
+            rows
+              .filter((r) => !r.quiet)
+              .map((r) => ({
+                label: r.label,
+                sold: isConversion ? null : r.value,
+                unitsPerHour: isConversion ? r.value : null,
+              })),
           )}
           noun="top-converting retailers"
           compact
@@ -638,6 +825,11 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
                 endDate={endDate}
                 mode={activeKpi === "conversion" ? "conversion" : "sold"}
                 view={salesView}
+                reportedSold={sold}
+                onSwitchToSampledProducts={() => {
+                  setActiveKpi("sampled");
+                  setActivityView("products");
+                }}
               />
             </Suspense>
           </ErrorBoundary>

@@ -14,6 +14,26 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07skuo",
+    date: "December 7, 2026",
+    title: "Expanded Per-SKU Sold Parsing, Catalog Matching & 200-SKU Scorecard Limit",
+    staffOnly: true,
+    items: [
+      "Upgraded SKU scorecard per-SKU sales extraction to recognize real recap template shapes (Units/Cans/Packs/Bottles/Cases sold with colon or dash separators, suffix wording like '<SKU> cans sold', and staff-confirmed metric_mapping sold fields that name a SKU) while matching full names, brand-stripped short names, size-stripped unique names, and unambiguous flavor/potency/pack cues without guessing on catalog collisions.",
+      "Raised the SKU scorecard query limit from 50 to 200 across the backend, Program Performance stage, SKU Scorecard page, and hot prefetch variables so large brand catalogs never silently truncate.",
+    ],
+  },
+  {
+    id: "2026-12-07sku",
+    date: "December 7, 2026",
+    title: "Honest Multi-SKU Sales Reconciliation & Full Catalog Product Breakdowns",
+    items: [
+      "Units sold by product now reconciles directly with your headline Units Sold total by showing a clearly labeled row for multi-SKU demos logged as a combined total, along with a plain note, a quick jump to Samples by Product, and an inline list of all sampled SKUs in the window.",
+      "Removed the silent 12-product and 50-product cutoffs across Program Performance and SKU Scorecard views — large catalogs now show an explicit 'Show all' toggle while keeping every percentage share calculated against the full total.",
+      "Improved automatic matching of per-product sales across recap formats so more flavors and pack sizes roll up accurately to their catalog items.",
+    ],
+  },
+  {
     id: "2026-12-07aio",
     date: "December 7, 2026",
     title: "OpenAI API Platform Upgrade: Pooled Retries, Reasoning Tier, Flex Batching, Web Search & Hybrid BA Q&A",

@@ -1068,7 +1068,7 @@ const SkuScorecardBody: React.FC<{
       startDate: range.startDate,
       endDate: range.endDate,
       ...territoryArgs,
-      limit: 50,
+      limit: 200,
     },
     { fetchPolicy: "store-and-network" },
   );

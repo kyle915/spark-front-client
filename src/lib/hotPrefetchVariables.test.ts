@@ -64,7 +64,7 @@ describe("hotPrefetchVariables (exact Relay cache-key alignment)", () => {
       tenantId: "t-1",
       startDate: "2026-08-29",
       endDate: "2026-11-27",
-      limit: 50,
+      limit: 200,
     });
     expect(
       skuScorecardDefaultVariables(
@@ -78,7 +78,7 @@ describe("hotPrefetchVariables (exact Relay cache-key alignment)", () => {
       endDate: "2026-11-27",
       states: ["TX"],
       chains: ["HEB"],
-      limit: 50,
+      limit: 200,
     });
     expect(shelfVoiceDefaultVariables("t-1", ref)).toEqual({
       tenantId: "t-1",
