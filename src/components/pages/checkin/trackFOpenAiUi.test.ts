@@ -50,4 +50,13 @@ describe("Track F OpenAI voice, TTS, onboarding & semantic search helpers", () =
     );
     expect(fb).toContain("https://api.openai.com");
   });
+
+  it("keeps WeeklySummaryCard free of the removed 60-second audio brief player", () => {
+    const src = readFileSync(
+      resolve(__dirname, "../../ai/WeeklySummaryCard.tsx"),
+      "utf-8",
+    );
+    expect(src).not.toContain("weeklyBriefAudio");
+    expect(src).not.toContain("Listen (60s)");
+  });
 });

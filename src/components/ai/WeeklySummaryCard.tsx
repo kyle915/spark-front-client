@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { TenantWeeklySummaryQuery } from "@/api/queries/TenantWeeklySummaryQuery";
 import type { TenantWeeklySummaryQuery as TenantWeeklySummaryQueryType } from "@api/queries/__generated__/TenantWeeklySummaryQuery.graphql";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
@@ -50,19 +50,6 @@ const WEEKLY_NARRATION_FALLBACK_QUERY = `
   }
 `;
 
-const WEEKLY_BRIEF_AUDIO_MUTATION = `
-  mutation WeeklyBriefAudio($tenantId: ID!, $weekStart: String) {
-    weeklyBriefAudio(tenantId: $tenantId, weekStart: $weekStart) {
-      ok
-      reason
-      audioUrl
-      audioBase64
-      cached
-      voice
-    }
-  }
-`;
-
 type WeeklyNarrationFallback = {
   weekStart: string;
   weekEnd: string;
@@ -99,14 +86,6 @@ const Body: React.FC<{
   const [fallbackNarration, setFallbackNarration] =
     useState<WeeklyNarrationFallback | null>(null);
   const [weekIndex, setWeekIndex] = useState(0);
-  const [audioSrc, setAudioSrc] = useState<string | null>(null);
-  const [audioLoading, setAudioLoading] = useState(false);
-  const [audioErr, setAudioErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    setAudioSrc(null);
-    setAudioErr(null);
-  }, [tenantId, weekIndex]);
 
   useEffect(() => {
     setWeekIndex(0);
@@ -198,37 +177,6 @@ const Body: React.FC<{
     weekStart: summary.weekStart,
     weekEnd: summary.weekEnd,
   });
-
-  const handlePlayAudioBrief = async () => {
-    if (audioLoading) return;
-    setAudioLoading(true);
-    setAudioErr(null);
-    try {
-      const res = await executeAuthenticatedGraphQL<{
-        weeklyBriefAudio?: {
-          ok: boolean;
-          reason?: string | null;
-          audioUrl?: string | null;
-          audioBase64?: string | null;
-        } | null;
-      }>(
-        WEEKLY_BRIEF_AUDIO_MUTATION,
-        { tenantId, weekStart: summary.weekStart || null },
-        { operationKind: "mutation" },
-      );
-      const out = res.data?.weeklyBriefAudio;
-      const src = out?.audioUrl || out?.audioBase64 || null;
-      if (!out?.ok || !src) {
-        setAudioErr(out?.reason || "Audio brief is unavailable right now.");
-      } else {
-        setAudioSrc(src);
-      }
-    } catch {
-      setAudioErr("Could not generate weekly audio brief right now.");
-    } finally {
-      setAudioLoading(false);
-    }
-  };
 
   return (
     <section className={cn("spark-card p-6 lg:p-8", className)}>
@@ -337,21 +285,6 @@ const Body: React.FC<{
           />
           <button
             type="button"
-            disabled={audioLoading}
-            onClick={() => void handlePlayAudioBrief()}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 disabled:opacity-50"
-            style={{
-              border: "1px solid var(--spark-border)",
-              background: "var(--spark-surface-2)",
-              color: "var(--spark-text)",
-            }}
-            title="Play a 60-second spoken executive summary"
-          >
-            <Volume2 size={13} />
-            <span>{audioLoading ? "Generating audio…" : "Listen (60s)"}</span>
-          </button>
-          <button
-            type="button"
             onClick={() =>
               dispatchOpenAskSpark({
                 tenantId,
@@ -388,17 +321,6 @@ const Body: React.FC<{
           )}
         </p>
       </div>
-
-      {audioSrc ? (
-        <div className="mt-3">
-          <audio controls autoPlay src={audioSrc} className="w-full h-9" />
-        </div>
-      ) : null}
-      {audioErr ? (
-        <p className="mt-2 text-xs m-0" style={{ color: "var(--spark-orange)" }}>
-          {audioErr}
-        </p>
-      ) : null}
     </section>
   );
 };

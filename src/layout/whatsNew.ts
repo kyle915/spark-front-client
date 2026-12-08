@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07wao",
+    date: "December 7, 2026",
+    title: "Removed Weekly Summary 60-Second Audio Player",
+    staffOnly: true,
+    items: [
+      "Removed the `Listen (60s)` executive TTS player from `WeeklySummaryCard` and deleted the `weeklyBriefAudio` GraphQL mutation from `recaps/weekly_summary.py`.",
+    ],
+  },
+  {
     id: "2026-12-07ph",
     date: "December 7, 2026",
     title: "Photo Gallery & Highlights Layout Fix",
@@ -24,11 +33,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "2026-12-07tfo",
     date: "December 7, 2026",
-    title: "Track F: Realtime WebRTC Voice Debrief & Pitch Coach, EN/ES TTS Audio Briefs, Ask Spark Code Interpreter, Website Brand Builder, 512d Semantic Search & Golden Evals",
+    title: "Track F: Realtime WebRTC Voice Debrief & Pitch Coach, EN/ES Store Prep Audio, Ask Spark Code Interpreter, Website Brand Builder, 512d Semantic Search & Golden Evals",
     staffOnly: true,
     items: [
       "Shipped OpenAI Realtime API WebRTC voice sessions (`POST /api/public/checkin/:code/realtime-token` and `/api/public/training/:code/realtime-token`, `useRealtimeVoice.ts`, CSP `connect-src` updated for `https://api.openai.com`) powering Hands-Free Live Recap Debrief in `VoiceRecapCard` and Live Voice Pitch Coach in `TrainingHub`.",
-      "Added OpenAI TTS (`gpt-4o-mini-tts` with `tts-1` fallback, GCS `tts-cache/` caching) for EN/ES 45-second spoken Store Prep Briefs (`POST /api/public/checkin/:code/prep-audio` inside `StorePrepKitCard`, strictly scrubbed of manager/demo-kit references) and 60-second Executive Weekly Audio Briefs (`weeklyBriefAudio` mutation inside `WeeklySummaryCard`).",
+      "Added OpenAI TTS (`gpt-4o-mini-tts` with `tts-1` fallback, GCS `tts-cache/` caching) for EN/ES 45-second spoken Store Prep Briefs (`POST /api/public/checkin/:code/prep-audio` inside `StorePrepKitCard`, strictly scrubbed of manager/demo-kit references).",
       "Enabled OpenAI Responses `code_interpreter` container execution inside streaming Ask Spark (`iter_responses_chat_with_tools` + `brand_chat/service.py`) with live `Running Python analysis…` SSE status updates and grounded stdout math verification.",
       "Added 1-Click Brand Onboarding Auto-Builder (`draftBrandKitFromWebsite` via Responses `web_search` + SSRF URL validation) in both `ProposeBrandKitSheet` and `SparkNewClient`, rolled out compact 512-dim cached embeddings (`dimensions=512`) across Semantic Photo Library search (`PhotoLibrarySearch`), Semantic BA Talent Match (`SparkTalent`), and Verbatim Quote Clusters (`VoiceIntelligencePanel`), and added the offline/live Golden Eval Suite (`scripts/eval_openai_extractors.py`).",
     ],
@@ -36,9 +45,8 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "2026-12-07tf",
     date: "December 7, 2026",
-    title: "60-Second Weekly Audio Briefs, 1-Click Website Brand Kit Builder, Smarter Ask Spark Analysis & Semantic Photo/Quote Intelligence",
+    title: "1-Click Website Brand Kit Builder, Smarter Ask Spark Analysis & Semantic Photo/Quote Intelligence",
     items: [
-      "Added a 1-click Listen (60s) executive audio player directly on your Weekly Summary card so leadership teams can hear weekly program highlights on the go.",
       "Upgraded Ask Spark with live Python calculation support behind the scenes for multi-step lift, pacing, and ROI math grounded directly in your program numbers.",
       "Added 1-click Auto-build from brand website URL in Brand Kit proposals to pre-fill talking points, target MSRP, shopper FAQs, SKUs, and shelf competitors automatically.",
       "Added Semantic AI ranking in the Photo Library and Repeating Shopper Quote Clusters in Voice of the Shopper to surface matching visual moments and recurring feedback themes across stores.",
