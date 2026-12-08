@@ -154,7 +154,7 @@ export const ShelfOosRadarCard: React.FC<{
             />
           ) : null}
           <Link
-            to="/reports/shelf-voice"
+            to="/shelf-voice"
             className="px-3 py-1.5 rounded-lg text-xs font-medium no-underline hover:underline"
             style={{
               border: "1px solid var(--spark-border)",

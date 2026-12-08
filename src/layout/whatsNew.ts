@@ -14,6 +14,28 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07hfo",
+    date: "December 7, 2026",
+    title: "Hotfix: Bulk Rebate Mutations, Saved-View Cron Schedule, BI Token Revocation, Agency Isolation & Public Share Hosts",
+    staffOnly: true,
+    items: [
+      "Fixed a 2-arg `_enforce_client_tenant` crash across `bulkApproveCleanReceipts`, `bulkMarkReceiptsPaid`, and `exportReceiptsPayPalMassPayCsv` in `receipts/mutations.py` and required explicit brand or campaign scope so admin bulk actions never span multiple tenants.",
+      "Scheduled daily `/internal/cron/send-saved-view-digests` delivery in `.github/workflows/saved-view-digests.yml` and `scripts/sync_cloud_scheduler.py`, expanded `check_cron_health.py` to monitor all active recurring jobs, and fixed tuple/dict unpacking in `pilot/portfolio.py`.",
+      "Hardened Data Portability (`recaps/data_portability.py` & `bi_export_views.py`): blocked outside field-agency users (`PROVIDER_ROLES`) from exporting brand-consolidated POS/rebate feeds and full packs, added zero-migration BI feed token revocation (`revokeBiFeedTokens` + `revokePrevious` on rotation via `WorkspaceAuditLog`), and fixed POS state filtering.",
+      "Fixed broken frontend links and UI bugs: corrected `ShelfOosRadarCard` `/shelf-voice` route, routed `/store-dossier/:token`, `/photo-album/:token`, and `/program/:token` through lightweight `PublicFieldApp` with `client.igniteproductions.co` share URLs, removed the stray stakeholder pagination button in the Brands grid, made Workspace name/slug read-only on Settings, fixed dead `/select-company` & `/stores/list` links, and updated `/imports` mobile dock highlight.",
+    ],
+  },
+  {
+    id: "2026-12-07hf",
+    date: "December 7, 2026",
+    title: "Revocable BI Feed Links, Faster Shareable Buyer Pages & Navigation Fixes",
+    items: [
+      "Added instant revocation and atomic rotation for read-only BI CSV feed links on Integrations so you can invalidate previous spreadsheet or dashboard URLs anytime in one click, along with accurate state filtering on POS CSV exports.",
+      "Scheduled automatic daily checks for your Saved Report View email digests so weekly and monthly subscriptions deliver reliably on schedule.",
+      "Moved shareable Store Dossiers, Curated Photo Albums, and Live Program Summaries onto lightweight public buyer links for faster loading and clean sharing, and fixed the Full Shelf Audit link on Home and Buyer Report plus workspace navigation polish.",
+    ],
+  },
+  {
     id: "2026-12-07cdo",
     date: "December 7, 2026",
     title: "Client Data Portability, Cohort & Repeat Analytics, Store Dossiers, Rebates Dashboard, Sample Stock Runway & PII Hardening",

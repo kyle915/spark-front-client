@@ -134,6 +134,21 @@ export function pitchPublicUrl(token: string): string {
   return withPath(recapShareOrigin(), `/pitch/${encodeURIComponent(token)}`);
 }
 
+/** Public Store Dossier leave-behind — /store-dossier/:token on client. */
+export function storeDossierPublicUrl(token: string): string {
+  return withPath(recapShareOrigin(), `/store-dossier/${encodeURIComponent(token)}`);
+}
+
+/** Public Curated Photo Album leave-behind — /photo-album/:token on client. */
+export function photoAlbumPublicUrl(token: string): string {
+  return withPath(recapShareOrigin(), `/photo-album/${encodeURIComponent(token)}`);
+}
+
+/** Public Live Program Summary microsite — /program/:token on client. */
+export function programPublicUrl(token: string): string {
+  return withPath(recapShareOrigin(), `/program/${encodeURIComponent(token)}`);
+}
+
 /** Public no-login 1-tap QR "Box Received + Photo" card for Case Drops — /drop/:token. */
 export function caseDropPublicUrl(token: string): string {
   return withPath(clientOrigin(), `/drop/${encodeURIComponent(token)}`);
@@ -156,7 +171,7 @@ export function adminRequestUrl(requestUuid: string): string {
 /** True when this first paint should boot the public field entry (no GSI / shell). */
 export function isPublicFieldPath(pathname: string): boolean {
   return (
-    /^\/(checkin|provider-submit|workspace-share|spark-form|r|report|training|c|invoice|live|clock|pitch|drop)(\/|$)/.test(pathname) ||
+    /^\/(checkin|provider-submit|workspace-share|spark-form|r|report|training|c|invoice|live|clock|pitch|drop|program|store-dossier|photo-album)(\/|$)/.test(pathname) ||
     /^\/jobs\/[^/]+/.test(pathname)
   );
 }

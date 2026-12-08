@@ -248,13 +248,13 @@ export default function SparkHelp() {
           </p>
           <p className="text-sm">
             Live on production · Cloud Run (us-central1) ·{" "}
-            <a
-              href="/select-company"
+            <Link
+              to="/"
               className="underline"
               style={{ color: "var(--spark-sky)" }}
             >
-              switch workspace ↗
-            </a>
+              open workspace home ↗
+            </Link>
           </p>
           <p
             className="mono text-[10px] mt-2"

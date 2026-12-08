@@ -30,6 +30,7 @@ import type { SaveStoreLogisticsNotesMutation as SaveStoreLogisticsNotesMutation
 import { barSeries, chartOptions, peakIndex, percentLabel, valueLabels } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
 import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import { storeDossierPublicUrl } from "@/utils/publicHosts";
 import {
   activationLabel,
   buildStoreScheduleHref,
@@ -394,7 +395,7 @@ export const StoreProfileContent: React.FC<{
         <button
           type="button"
           onClick={async () => {
-            const url = `${window.location.origin}/store-dossier/${encodeURIComponent(store.shareToken ?? "")}`;
+            const url = storeDossierPublicUrl(store.shareToken ?? "");
             try {
               await navigator.clipboard.writeText(url);
               setDossierCopied(true);

@@ -354,25 +354,6 @@ const Inner: React.FC = () => {
                   </button>
                 );
               })}
-              {stakeholderSlice.hasMore ? (
-                <div
-                  ref={stakeholderSlice.sentinelRef}
-                  className="p-4 flex justify-center"
-                >
-                  <button
-                    type="button"
-                    onClick={stakeholderSlice.showMore}
-                    className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
-                    style={{
-                      border: "1px solid var(--spark-border)",
-                      background: "transparent",
-                      color: "var(--spark-text-secondary)",
-                    }}
-                  >
-                    Show more ({stakeholderSlice.remaining} remaining)
-                  </button>
-                </div>
-              ) : null}
             </div>
           )}
         </>

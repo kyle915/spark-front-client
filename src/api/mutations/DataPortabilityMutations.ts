@@ -55,8 +55,11 @@ export const ExportFullBrandDataPackMutation = graphql`
 `;
 
 export const MintBiFeedTokenMutation = graphql`
-  mutation DataPortabilityMutationsMintBiFeedTokenMutation($tenantId: ID!) {
-    mintBiFeedToken(tenantId: $tenantId) {
+  mutation DataPortabilityMutationsMintBiFeedTokenMutation(
+    $tenantId: ID!
+    $revokePrevious: Boolean = false
+  ) {
+    mintBiFeedToken(tenantId: $tenantId, revokePrevious: $revokePrevious) {
       ok
       message
       token
@@ -67,6 +70,15 @@ export const MintBiFeedTokenMutation = graphql`
         description
         urlPath
       }
+    }
+  }
+`;
+
+export const RevokeBiFeedTokensMutation = graphql`
+  mutation DataPortabilityMutationsRevokeBiFeedTokensMutation($tenantId: ID!) {
+    revokeBiFeedTokens(tenantId: $tenantId) {
+      ok
+      message
     }
   }
 `;

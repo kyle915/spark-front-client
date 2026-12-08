@@ -18,10 +18,17 @@ describe("Phase 1 public routes, SwipeToConfirm, BuyerProofPackSheet, RebookTopS
       ["/c/my-promo", 'path="/c/:slug"'],
       ["/invoice/inv-tok", 'path="/invoice/:token"'],
       ["/live/live-tok", 'path="/live/:token"'],
+      ["/program/prog-tok", 'path="/program/:token"'],
+      ["/store-dossier/sd-tok", 'path="/store-dossier/:token"'],
+      ["/photo-album/pa-tok", 'path="/photo-album/:token"'],
     ] as const) {
       expect(isPublicFieldPath(samplePath)).toBe(true);
       expect(publicFieldApp).toContain(routePattern);
     }
+    expect(read("src/components/reports/ShelfOosRadarCard.tsx")).toContain('to="/shelf-voice"');
+    expect(read("src/components/reports/ShelfOosRadarCard.tsx")).not.toContain('to="/reports/shelf-voice"');
+    expect(read("src/layout/mobileDockItems.ts")).toContain('"/imports"');
+    expect(read("src/layout/mobileDockItems.ts")).not.toContain('"/provider-imports"');
   });
 
   it("uses ref-driven drag updates and WCAG contrast clamping in SwipeToConfirm + SparkCheckin", () => {

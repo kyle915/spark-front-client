@@ -269,11 +269,33 @@ export default function SparkSettings() {
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="label-mini block mb-1.5">Workspace name</label>
-              <input style={inputStyle} defaultValue={displayName} />
+              <input
+                style={{
+                  ...inputStyle,
+                  background: "var(--spark-surface-2, var(--spark-bg))",
+                  color: "var(--spark-text-meta)",
+                  cursor: "default",
+                }}
+                value={displayName}
+                readOnly
+                aria-readonly="true"
+                title="Managed in your brand client record"
+              />
             </div>
             <div>
               <label className="label-mini block mb-1.5">Slug</label>
-              <input style={inputStyle} defaultValue={slug} />
+              <input
+                style={{
+                  ...inputStyle,
+                  background: "var(--spark-surface-2, var(--spark-bg))",
+                  color: "var(--spark-text-meta)",
+                  cursor: "default",
+                }}
+                value={slug}
+                readOnly
+                aria-readonly="true"
+                title="Managed in your brand client record"
+              />
             </div>
             <div>
               <label className="label-mini block mb-1.5">Time zone</label>

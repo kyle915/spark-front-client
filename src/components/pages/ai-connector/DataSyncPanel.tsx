@@ -6,6 +6,7 @@ import type { DataPortabilityQueriesClientSheetSyncConfigQuery as SheetConfigTyp
 import {
   ExportFullBrandDataPackMutation,
   MintBiFeedTokenMutation,
+  RevokeBiFeedTokensMutation,
   SaveClientSheetSyncUrlMutation,
   TriggerClientSheetSyncMutation,
 } from "@/api/mutations/DataPortabilityMutations";
@@ -13,6 +14,7 @@ import type { DataPortabilityMutationsSaveClientSheetSyncUrlMutation as SaveUrlT
 import type { DataPortabilityMutationsTriggerClientSheetSyncMutation as TriggerSyncType } from "@api/mutations/__generated__/DataPortabilityMutationsTriggerClientSheetSyncMutation.graphql";
 import type { DataPortabilityMutationsExportFullBrandDataPackMutation as ExportPackType } from "@api/mutations/__generated__/DataPortabilityMutationsExportFullBrandDataPackMutation.graphql";
 import type { DataPortabilityMutationsMintBiFeedTokenMutation as MintBiType } from "@api/mutations/__generated__/DataPortabilityMutationsMintBiFeedTokenMutation.graphql";
+import type { DataPortabilityMutationsRevokeBiFeedTokensMutation as RevokeBiType } from "@api/mutations/__generated__/DataPortabilityMutationsRevokeBiFeedTokensMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { territoryFilterArgs, useActiveTerritoryScope } from "@/store/territoryStore";
@@ -93,6 +95,7 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     ExportFullBrandDataPackMutation,
   );
   const [commitMintBi, mintingBi] = useMutation<MintBiType>(MintBiFeedTokenMutation);
+  const [commitRevokeBi, revokingBi] = useMutation<RevokeBiType>(RevokeBiFeedTokensMutation);
 
   const copyText = async (key: string, text: string, label: string) => {
     try {
@@ -179,8 +182,9 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   };
 
   const handleMintBi = () => {
+    const rotating = Boolean(biToken);
     commitMintBi({
-      variables: { tenantId },
+      variables: { tenantId, revokePrevious: rotating },
       onCompleted: (res) => {
         const out = res.mintBiFeedToken;
         if (!out?.ok || !out.token) {
@@ -189,9 +193,35 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         }
         setBiToken(out.token);
         setBiExpires(out.expiresAt || null);
-        showAlert("Signed read-only BI CSV feed links generated.", "success");
+        showAlert(
+          out.message ||
+            (rotating
+              ? "Previous BI feed links revoked and new links generated."
+              : "Signed read-only BI CSV feed links generated."),
+          "success",
+        );
       },
       onError: () => showAlert("Could not mint BI CSV feed token.", "error"),
+    });
+  };
+
+  const handleRevokeBi = () => {
+    commitRevokeBi({
+      variables: { tenantId },
+      onCompleted: (res) => {
+        const out = res.revokeBiFeedTokens;
+        if (!out?.ok) {
+          showAlert(out?.message || "Could not revoke BI CSV feed links.", "error");
+          return;
+        }
+        setBiToken(null);
+        setBiExpires(null);
+        showAlert(
+          out.message || "All previously generated BI CSV feed links have been revoked.",
+          "success",
+        );
+      },
+      onError: () => showAlert("Could not revoke BI CSV feed links.", "error"),
     });
   };
 
@@ -330,19 +360,31 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 Read-Only BI CSV Feeds (Sheets, Looker Studio, Power BI, Tableau)
               </h2>
               <p className="text-sm mt-0.5 m-0" style={META}>
-                Mint signed, read-only CSV feed URLs (30-day token) for live spreadsheet formulas like{" "}
+                Mint signed, read-only CSV feed URLs (rotate or revoke anytime) for live spreadsheet formulas like{" "}
                 <code className="text-xs">=IMPORTDATA(&quot;...&quot;)</code> or BI dashboards. Zero worker or shopper PII.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            disabled={mintingBi}
-            onClick={handleMintBi}
-            className="spark-btn-ghost !py-2 !px-3.5 !text-xs font-semibold cursor-pointer shrink-0"
-          >
-            {mintingBi ? "Generating…" : biToken ? "Rotate signed links" : "Generate BI feed links"}
-          </button>
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <button
+              type="button"
+              disabled={mintingBi || revokingBi}
+              onClick={handleMintBi}
+              className="spark-btn-ghost !py-2 !px-3.5 !text-xs font-semibold cursor-pointer"
+            >
+              {mintingBi ? "Generating…" : biToken ? "Rotate signed links" : "Generate BI feed links"}
+            </button>
+            <button
+              type="button"
+              disabled={mintingBi || revokingBi}
+              onClick={handleRevokeBi}
+              className="spark-btn-ghost !py-2 !px-3 !text-xs cursor-pointer"
+              style={{ color: "var(--spark-text-meta)" }}
+              title="Immediately invalidate every previously generated BI CSV feed link for this brand"
+            >
+              {revokingBi ? "Revoking…" : "Revoke active links"}
+            </button>
+          </div>
         </div>
 
         {biExpires ? (

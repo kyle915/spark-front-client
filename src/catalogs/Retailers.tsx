@@ -304,7 +304,7 @@ const RetailerForm = ({
             <Link
               type="button"
               className="btn btn-sm btn-outline"
-              to="/stores/list"
+              to="/catalogs/retailers/list"
             >
               <XCircleIcon className="w-4 h-4" />
               Cancel

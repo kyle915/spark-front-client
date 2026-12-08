@@ -10,11 +10,14 @@ import {
   clientOrigin,
   invoicePublicUrl,
   isPublicFieldPath,
+  photoAlbumPublicUrl,
   pitchPublicUrl,
+  programPublicUrl,
   receiptCampaignPublicUrl,
   recapPublicUrl,
   recapShareOrigin,
   sparkFormUrl,
+  storeDossierPublicUrl,
   resolvePublicFormLink,
   checkinRedirectTarget,
 } from "./publicHosts";
@@ -45,6 +48,9 @@ describe("isPublicFieldPath", () => {
     expect(isPublicFieldPath("/invoice/tok")).toBe(true);
     expect(isPublicFieldPath("/live/tok")).toBe(true);
     expect(isPublicFieldPath("/pitch/pd_tok")).toBe(true);
+    expect(isPublicFieldPath("/program/prog_tok")).toBe(true);
+    expect(isPublicFieldPath("/store-dossier/sd_tok")).toBe(true);
+    expect(isPublicFieldPath("/photo-album/pa_tok")).toBe(true);
     expect(isPublicFieldPath("/jobs/AbC_123-x")).toBe(true);
     expect(isPublicFieldPath("/clock/AbC_123-x")).toBe(true);
   });
@@ -161,6 +167,9 @@ describe("receipt / invoice / live / admin request URLs", () => {
       `${CLIENT_ORIGIN}/live/live.tok`,
     );
     expect(pitchPublicUrl("pd_tok")).toBe(`${CLIENT_ORIGIN}/pitch/pd_tok`);
+    expect(programPublicUrl("prog_tok")).toBe(`${CLIENT_ORIGIN}/program/prog_tok`);
+    expect(storeDossierPublicUrl("sd_tok")).toBe(`${CLIENT_ORIGIN}/store-dossier/sd_tok`);
+    expect(photoAlbumPublicUrl("pa_tok")).toBe(`${CLIENT_ORIGIN}/photo-album/pa_tok`);
   });
 
   it("mints admin. for staff request mention links", () => {

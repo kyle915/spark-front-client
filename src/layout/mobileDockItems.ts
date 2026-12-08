@@ -64,7 +64,7 @@ const REPORT_PATHS = new Set([
   "/pnl",
   "/campaign-cost",
   "/finance-queue",
-  "/provider-imports",
+  "/imports",
   "/billing",
 ]);
 

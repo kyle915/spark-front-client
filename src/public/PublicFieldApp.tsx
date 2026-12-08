@@ -38,6 +38,13 @@ const ProviderMobileSubmitPage = lazy(
 const WorkspaceSharePublicPage = lazy(
   () => import("@/pilot/WorkspaceSharePublicPage"),
 );
+const PublicProgram = lazy(() => import("@/public/program/PublicProgram"));
+const PublicStoreDossier = lazy(
+  () => import("@/public/store/PublicStoreDossier"),
+);
+const PublicPhotoAlbum = lazy(
+  () => import("@/public/photos/PublicPhotoAlbum"),
+);
 
 const Fallback = () => (
   <div
@@ -84,6 +91,9 @@ export default function PublicFieldApp() {
           <Route path="/c/:slug" element={<CampaignUpload />} />
           <Route path="/invoice/:token" element={<PublicInvoice />} />
           <Route path="/live/:token" element={<SparkClientLive />} />
+          <Route path="/program/:token" element={<PublicProgram />} />
+          <Route path="/store-dossier/:token" element={<PublicStoreDossier />} />
+          <Route path="/photo-album/:token" element={<PublicPhotoAlbum />} />
         </Routes>
       </Suspense>
       </CheckinErrorBoundary>

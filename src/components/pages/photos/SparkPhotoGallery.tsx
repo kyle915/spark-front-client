@@ -37,6 +37,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import { photoAlbumPublicUrl } from "@/utils/publicHosts";
 import {
   DATE_RANGES,
   DECK_LAYOUTS,
@@ -897,7 +898,7 @@ const SparkPhotoGallery: React.FC = () => {
           showAlert(out?.message || "Could not create photo album share link.", "error");
           return;
         }
-        const url = `${window.location.origin}/photo-album/${encodeURIComponent(out.token)}`;
+        const url = photoAlbumPublicUrl(out.token);
         void navigator.clipboard
           ?.writeText(url)
           .then(() => {
