@@ -129,12 +129,6 @@ const SECTIONS: NavSection[] = [
         clientTo: "/client-dashboard",
       },
       {
-        label: "Portfolio",
-        Icon: LayoutGrid,
-        to: "/portfolio",
-        clientLabel: "Portfolio",
-      },
-      {
         label: "Inbox & Activity",
         Icon: Inbox,
         to: "/inbox",
@@ -387,6 +381,7 @@ const SECTIONS: NavSection[] = [
 
 void Radio;
 void Route;
+void LayoutGrid;
 void MailCheck;
 
 // Icons referenced for future expansion / future Billing page — kept
@@ -801,13 +796,6 @@ export const SparkSidebar: React.FC = () => {
     workspaceOverview: capabilities?.workspaceOverview,
   });
 
-  const uniqueClientTenants = new Set(
-    (capabilities?.contexts ?? [])
-      .map((c) => c.tenantUuid)
-      .filter((u): u is string => Boolean(u)),
-  );
-  const showPortfolioLink = !isClient || uniqueClientTenants.size >= 2;
-
   // Filter sections + items by role and tenant workspace capabilities.
   const torch = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const missingRecapsOn = showsMissingRecaps(
@@ -820,9 +808,6 @@ export const SparkSidebar: React.FC = () => {
     let items = s.items.filter(
       (it) => (!it.adminOnly || !isClient) && (!it.clientOnly || isClient),
     );
-    if (!showPortfolioLink) {
-      items = items.filter((it) => it.to !== "/portfolio");
-    }
     if (!showMultiAgencyLinks) {
       items = items.filter(
         (it) => !it.to || !MULTI_AGENCY_SIDEBAR_PATHS.has(it.to),

@@ -157,12 +157,6 @@ export const COMMAND_PALETTE_ROUTES: readonly CommandPaletteRouteTarget[] = [
     adminOnly: true,
     aliases: ["inventory", "kits", "demo kits", "stock", "storage", "samples", "custody"],
   },
-  {
-    id: "portfolio",
-    label: "Portfolio Overview",
-    to: "/portfolio",
-    aliases: ["portfolio", "multi-brand", "executive", "all brands"],
-  },
 ];
 
 export interface BrandRouteSwitchCommand {

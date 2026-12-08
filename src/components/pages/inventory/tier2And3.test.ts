@@ -15,26 +15,25 @@ function read(rel: string): string {
 }
 
 describe("Tier 2 (#4, #5, #6) & Tier 3 (#7) frontend integration guardrails", () => {
-  it("mounts /inventory and /portfolio across routes, sidebar, titles, command palette, and prefetch", () => {
+  it("mounts /inventory across routes, sidebar, titles, command palette, and prefetch while keeping Portfolio hidden", () => {
     const routes = read("src/routes/AppRoutes.tsx");
     const sidebar = read("src/layout/SparkSidebar.tsx");
     const picker = read("src/layout/TenantPicker.tsx");
 
     expect(routes).toContain('path: "/inventory"');
     expect(routes).toContain('path: "/portfolio"');
+    expect(routes).not.toContain("<SparkPortfolio");
     expect(sidebar).toContain('to: "/inventory"');
-    expect(sidebar).toContain('to: "/portfolio"');
+    expect(sidebar).not.toContain('to: "/portfolio"');
     expect(sidebar).not.toContain('to: "/academy"');
-    expect(picker).toContain("Open Portfolio Overview →");
+    expect(picker).not.toContain("Open Portfolio Overview");
 
     expect(routeTitleFor("/inventory")?.title).toBe("Inventory & Kits");
-    expect(routeTitleFor("/portfolio")?.title).toBe("Portfolio Overview");
     expect(COMMAND_PALETTE_ROUTES.some((r) => r.to === "/inventory")).toBe(true);
-    expect(COMMAND_PALETTE_ROUTES.some((r) => r.to === "/portfolio")).toBe(true);
+    expect(COMMAND_PALETTE_ROUTES.some((r) => r.to === "/portfolio")).toBe(false);
     expect(hasRouteChunkPrefetch("/inventory")).toBe(true);
-    expect(hasRouteChunkPrefetch("/portfolio")).toBe(true);
+    expect(hasRouteChunkPrefetch("/portfolio")).toBe(false);
     expect(hasRouteChunkPrefetch("/campaign-cost")).toBe(true);
-    expect(activeMobileDockKey("/portfolio")).toBe("home");
     expect(activeMobileDockKey("/campaign-cost")).toBe("reports");
   });
 

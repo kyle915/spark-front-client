@@ -2042,9 +2042,6 @@ const SparkHelpKnowledgePage = lazyDefault(
 const SparkInventory = lazyDefault(
   () => import("@/components/pages/inventory/SparkInventory"),
 );
-const SparkPortfolio = lazyDefault(
-  () => import("@/components/pages/portfolio/SparkPortfolio"),
-);
 
 const PilotLinks = {
   routes: [
@@ -2151,7 +2148,7 @@ const PilotLinks = {
     },
     {
       path: "/portfolio",
-      component: <SparkPortfolio />,
+      component: <Navigate to="/" replace />,
       isPublic: false,
     },
   ],

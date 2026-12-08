@@ -64,7 +64,6 @@ export interface WorkspaceSwitcherViewProps {
   defaultQuery?: string;
   onSelectOption: (option: UnifiedWorkspaceOption) => void;
   onOpenChange?: (open: boolean) => void;
-  onOpenPortfolio?: () => void;
 }
 
 export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
@@ -80,7 +79,6 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
   defaultQuery = "",
   onSelectOption,
   onOpenChange,
-  onOpenPortfolio,
 }) => {
   const [open, setOpenState] = useState(defaultOpen);
   const [query, setQuery] = useState(defaultQuery);
@@ -429,25 +427,6 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
                   {remainingRows.map((opt) => renderRow(opt))}
                 </div>
               )}
-
-          {onOpenPortfolio && options.length > 1 ? (
-            <div
-              className="sticky bottom-0 z-[2] mt-1 pt-1 bg-[color-mix(in_srgb,var(--spark-surface,#141416)_96%,transparent)] backdrop-blur-sm"
-              style={{ borderTop: "1px solid var(--spark-border)" }}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onOpenPortfolio();
-                }}
-                className="w-full px-2.5 py-2 rounded-md text-xs font-semibold text-left transition hover:bg-base-300/40 cursor-pointer"
-                style={{ color: "var(--spark-lime)" }}
-              >
-                Open Portfolio Overview →
-              </button>
-            </div>
-          ) : null}
         </div>
       )}
     </div>
@@ -662,10 +641,6 @@ export const TenantPicker: React.FC = () => {
       fallbackTenantSlug={tenantSlug}
       onSelectOption={handleSelectOption}
       onOpenChange={handleOpenChange}
-      onOpenPortfolio={() => {
-        setMobileNavOpen(false);
-        navigate("/portfolio");
-      }}
     />
   );
 };

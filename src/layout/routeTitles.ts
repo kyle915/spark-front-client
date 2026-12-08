@@ -81,7 +81,6 @@ const ROUTE_TITLES: Record<string, RouteTitle> = {
   "/customize-theme": { parent: "System", title: "Brand Theme" },
   "/legal-acceptances": { parent: "System", title: "Legal Acceptances" },
   "/inventory": { parent: "Operations", title: "Inventory & Kits" },
-  "/portfolio": { parent: "Today", title: "Portfolio Overview" },
   "/billing": { parent: "System", title: "Billing" },
   "/help": { parent: "System", title: "Help" },
   "/help-knowledge": { parent: "Chat", title: "Help Knowledge & Gaps" },

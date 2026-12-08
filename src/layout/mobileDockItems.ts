@@ -74,7 +74,6 @@ export function activeMobileDockKey(pathname: string): MobileDockKey | null {
     clean === "/" ||
     clean === "/dashboard" ||
     clean === "/client-dashboard" ||
-    clean === "/portfolio" ||
     clean === "/inbox" ||
     clean === "/my-approvals" ||
     clean === "/approvals"
