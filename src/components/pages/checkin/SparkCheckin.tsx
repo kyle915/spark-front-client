@@ -806,26 +806,9 @@ export default function SparkCheckin() {
         {hidePriorEvent ? null : (
           <ResourceButtons resources={checkinResources(ctx)} accent={accent} />
         )}
-        {hidePriorEvent ||
-        (!ctx.storePrepKit &&
-          !ctx.event?.storeManagerName &&
-          !ctx.event?.storeManagerPhone) ? null : (
+        {hidePriorEvent || !ctx.storePrepKit ? null : (
           <Suspense fallback={null}>
-            <StorePrepKitCard
-              kit={ctx.storePrepKit}
-              accent={accent}
-              apiBase={apiOrigin()}
-              code={code}
-              sessionToken={token ?? undefined}
-              storeManagerFallback={
-                ctx.event?.storeManagerName || ctx.event?.storeManagerPhone
-                  ? {
-                      name: ctx.event?.storeManagerName ?? null,
-                      phone: ctx.event?.storeManagerPhone ?? null,
-                    }
-                  : null
-              }
-            />
+            <StorePrepKitCard kit={ctx.storePrepKit} accent={accent} />
           </Suspense>
         )}
         {hidePriorEvent || !ctx.brandReadiness ? null : (

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { card, helperText, hexRelativeLuminance, inkOnAccent, safeButtonAccent } from "./checkinStyles";
-import { tf, useFieldLocale } from "./fieldLocale";
+import { card, helperText, hexRelativeLuminance } from "./checkinStyles";
 import {
   formatStorePlaybookBenchmark,
   normalizeStorePlaybook,
@@ -10,9 +9,7 @@ import {
   storePrepKitShowsPinnedPlaybook,
   storePrepKitShowsPinnedRisk,
   type StorePlaybook,
-  type StorePrepDemoKit,
   type StorePrepKit,
-  type StorePrepManager,
 } from "./storePrepKit";
 
 const title: CSSProperties = {
@@ -216,25 +213,13 @@ function StorePlaybookCheatSheet({
 export function StorePrepKitCard({
   kit,
   accent,
-  storeManagerFallback,
-  apiBase,
-  code,
-  sessionToken,
 }: {
   kit: StorePrepKit | null | undefined;
   accent: string;
-  storeManagerFallback?: StorePrepManager | null;
-  apiBase?: string;
-  code?: string;
-  sessionToken?: string;
 }) {
-  const [lang] = useFieldLocale();
   const riskWantsOpen = storePrepKitShouldStartOpen(kit);
   const [open, setOpen] = useState(riskWantsOpen);
   const [faqQuery, setFaqQuery] = useState("");
-  const [confirmedKits, setConfirmedKits] = useState<Record<string, string>>({});
-  const [confirmingKitUuid, setConfirmingKitUuid] = useState<string | null>(null);
-  const [kitError, setKitError] = useState<string | null>(null);
   // Kit often arrives after identify (store chosen) while this card stays
   // mounted — open once when watch/high risk first shows up.
   const autoOpenedForRisk = useRef(riskWantsOpen);
@@ -243,62 +228,15 @@ export function StorePrepKitCard({
     autoOpenedForRisk.current = true;
     setOpen(true);
   }, [riskWantsOpen]);
-  const manager = kit?.storeManager ?? storeManagerFallback ?? null;
-  const demoKits: StorePrepDemoKit[] = kit?.demoKits ?? [];
-  if (!storePrepKitHasContent(kit) && !manager && demoKits.length === 0) {
-    return null;
-  }
-  const safeKit: StorePrepKit = kit ?? {
-    logisticsNotes: "",
-    lastShelfVisit: null,
-    skus: [],
-    resources: [],
-    stockRisk: null,
-  };
+  if (!storePrepKitHasContent(kit) || !kit) return null;
 
-  const confirmDemoKit = async (kitUuid: string) => {
-    if (!apiBase || !code || !sessionToken || confirmingKitUuid) return;
-    setConfirmingKitUuid(kitUuid);
-    setKitError(null);
-    try {
-      const resp = await fetch(
-        `${apiBase}/api/public/checkin/${encodeURIComponent(code)}/demo-kit/confirm`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ session: sessionToken, kitUuid }),
-        },
-      );
-      const json = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        message?: string;
-        demoKit?: { confirmedAt?: string | null };
-      };
-      if (!resp.ok || !json.ok) {
-        setKitError(json.message || json.error || "Could not confirm demo kit receipt.");
-      } else {
-        setConfirmedKits((prev) => ({
-          ...prev,
-          [kitUuid]: json.demoKit?.confirmedAt || new Date().toISOString(),
-        }));
-      }
-    } catch {
-      setKitError("No connection — try confirming kit receipt again when back online.");
-    } finally {
-      setConfirmingKitUuid(null);
-    }
-  };
-
-  const accentBg = safeButtonAccent(accent);
-  const accentInk = inkOnAccent(accentBg);
-  const risk = safeKit.stockRisk;
-  const playbook = normalizeStorePlaybook(safeKit.storePlaybook);
-  const showPinnedRisk = storePrepKitShowsPinnedRisk(safeKit);
-  const showPinnedPlaybook = storePrepKitShowsPinnedPlaybook(safeKit);
-  const talkingPoints = (safeKit.talkingPoints ?? "").trim();
-  const targetMsrp = (safeKit.targetMsrp ?? "").trim();
-  const shopperFaqs = safeKit.shopperFaqs ?? [];
+  const risk = kit.stockRisk;
+  const playbook = normalizeStorePlaybook(kit.storePlaybook);
+  const showPinnedRisk = storePrepKitShowsPinnedRisk(kit);
+  const showPinnedPlaybook = storePrepKitShowsPinnedPlaybook(kit);
+  const talkingPoints = (kit.talkingPoints ?? "").trim();
+  const targetMsrp = (kit.targetMsrp ?? "").trim();
+  const shopperFaqs = kit.shopperFaqs ?? [];
   const filteredFaqs = faqQuery.trim()
     ? shopperFaqs.filter((f) => {
         const q = faqQuery.trim().toLowerCase();
@@ -309,9 +247,9 @@ export function StorePrepKitCard({
       })
     : shopperFaqs;
   const secondaryCount =
-    (safeKit.lastShelfVisit ? 1 : 0) +
-    (safeKit.skus?.length ? 1 : 0) +
-    (safeKit.resources?.length ? 1 : 0) +
+    (kit.lastShelfVisit ? 1 : 0) +
+    (kit.skus?.length ? 1 : 0) +
+    (kit.resources?.length ? 1 : 0) +
     (shopperFaqs.length ? 1 : 0) +
     (talkingPoints || targetMsrp ? 1 : 0);
 
@@ -385,168 +323,10 @@ export function StorePrepKitCard({
       {/* Store Playbook Cheat Sheet auto-surfaces above the fold on check-in. */}
       {showPinnedPlaybook ? (
         <StorePlaybookCheatSheet
-          logisticsNotes={safeKit.logisticsNotes ?? ""}
+          logisticsNotes={kit.logisticsNotes ?? ""}
           playbook={playbook}
           accent={accent}
         />
-      ) : null}
-
-      {/* Onsite Store Manager Contact — 1-tap call right inside Store Prep Kit */}
-      {manager && (manager.name || manager.phone) ? (
-        <div
-          data-testid="store-manager-contact"
-          style={{
-            marginTop: 10,
-            borderRadius: 12,
-            padding: "9px 12px",
-            border: "1px solid rgba(28, 25, 23, 0.12)",
-            background: "#fafaf8",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 10,
-            flexWrap: "wrap",
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <p
-              style={{
-                margin: 0,
-                fontSize: 10.5,
-                fontWeight: 800,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                color: "#57534e",
-              }}
-            >
-              {tf(lang, "Onsite Store Manager")}
-            </p>
-            <p style={{ margin: "2px 0 0", fontSize: 13.5, fontWeight: 700, color: "#1c1917" }}>
-              {manager.name || manager.phone}
-              {manager.name && manager.phone ? (
-                <span style={{ fontWeight: 500, color: "#57534e" }}> · {manager.phone}</span>
-              ) : null}
-            </p>
-          </div>
-          {manager.phone ? (
-            <a
-              href={`tel:${manager.phone.replace(/[^\d+]/g, "")}`}
-              style={{
-                padding: "7px 12px",
-                borderRadius: 10,
-                border: "1px solid rgba(28, 25, 23, 0.18)",
-                background: "#ffffff",
-                color: "#1c1917",
-                fontSize: 12.5,
-                fontWeight: 700,
-                textDecoration: "none",
-              }}
-            >
-              {tf(lang, "Call")}
-            </a>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* Assigned Demo Kit Custody — 1-tap receipt confirmation */}
-      {demoKits.length > 0 ? (
-        <div
-          data-testid="store-prep-demo-kits"
-          style={{
-            marginTop: 10,
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-          }}
-        >
-          {demoKits.map((dk) => {
-            const confirmedIso = confirmedKits[dk.uuid] || dk.confirmedAt;
-            const isConfirmed = Boolean(confirmedIso);
-            const busyHere = confirmingKitUuid === dk.uuid;
-            return (
-              <div
-                key={dk.uuid}
-                style={{
-                  borderRadius: 12,
-                  padding: "10px 12px",
-                  border: isConfirmed
-                    ? "1px solid #166534"
-                    : "1px solid rgba(28, 25, 23, 0.16)",
-                  background: isConfirmed ? "#f0fdf4" : "#fafaf8",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                  flexWrap: "wrap",
-                }}
-              >
-                <div style={{ minWidth: 0, flex: "1 1 180px" }}>
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: 10.5,
-                      fontWeight: 800,
-                      letterSpacing: "0.08em",
-                      textTransform: "uppercase",
-                      color: isConfirmed ? "#14532d" : "#57534e",
-                    }}
-                  >
-                    {tf(lang, "Assigned Demo Kit")} · {dk.kitCode}
-                  </p>
-                  <p style={{ margin: "2px 0 0", fontSize: 13.5, fontWeight: 700, color: "#1c1917" }}>
-                    {dk.kitName}
-                  </p>
-                  {dk.contents ? (
-                    <p style={{ margin: "2px 0 0", fontSize: 12, color: "#57534e" }}>
-                      {dk.contents}
-                    </p>
-                  ) : null}
-                  {dk.returnDueAt ? (
-                    <p style={{ margin: "2px 0 0", fontSize: 11.5, color: "#9a3412", fontWeight: 600 }}>
-                      {tf(lang, "Return due")}: {dk.returnDueAt}
-                    </p>
-                  ) : null}
-                </div>
-                {isConfirmed ? (
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: "#14532d",
-                      padding: "5px 10px",
-                      borderRadius: 999,
-                      background: "#dcfce7",
-                    }}
-                  >
-                    ✓ {tf(lang, "Kit receipt confirmed")}
-                  </span>
-                ) : apiBase && code && sessionToken ? (
-                  <button
-                    type="button"
-                    disabled={busyHere}
-                    onClick={() => void confirmDemoKit(dk.uuid)}
-                    style={{
-                      padding: "8px 12px",
-                      borderRadius: 10,
-                      border: "none",
-                      background: accentBg,
-                      color: accentInk,
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      cursor: busyHere ? "not-allowed" : "pointer",
-                      opacity: busyHere ? 0.6 : 1,
-                    }}
-                  >
-                    {busyHere ? tf(lang, "Confirming…") : tf(lang, "Confirm kit received")}
-                  </button>
-                ) : null}
-              </div>
-            );
-          })}
-          {kitError ? (
-            <p style={{ margin: 0, fontSize: 12, color: "#b91c1c" }}>{kitError}</p>
-          ) : null}
-        </div>
       ) : null}
 
       {open && secondaryCount > 0 ? (
@@ -562,7 +342,7 @@ export function StorePrepKitCard({
               : "none",
           }}
         >
-          {safeKit.lastShelfVisit ? (
+          {kit.lastShelfVisit ? (
             <div>
               <p
                 style={{
@@ -575,13 +355,13 @@ export function StorePrepKitCard({
                 Last shelf check
               </p>
               <p style={{ ...helperText, margin: "4px 0 0" }}>
-                {shelfStatusLabel(safeKit.lastShelfVisit.productOnShelf)}
-                {safeKit.lastShelfVisit.eventDate
-                  ? ` · ${safeKit.lastShelfVisit.eventDate}`
+                {shelfStatusLabel(kit.lastShelfVisit.productOnShelf)}
+                {kit.lastShelfVisit.eventDate
+                  ? ` · ${kit.lastShelfVisit.eventDate}`
                   : ""}
-                {safeKit.lastShelfVisit.priceTagVisible === "yes"
+                {kit.lastShelfVisit.priceTagVisible === "yes"
                   ? " · Price tag seen"
-                  : safeKit.lastShelfVisit.priceTagVisible === "no"
+                  : kit.lastShelfVisit.priceTagVisible === "no"
                     ? " · No price tag"
                     : ""}
               </p>
@@ -615,7 +395,7 @@ export function StorePrepKitCard({
             </div>
           ) : null}
 
-          {safeKit.skus?.length ? (
+          {kit.skus?.length ? (
             <div>
               <p
                 style={{
@@ -628,7 +408,7 @@ export function StorePrepKitCard({
                 SKUs for this shift
               </p>
               <p style={{ ...helperText, margin: "4px 0 0" }}>
-                {safeKit.skus.join(" · ")}
+                {kit.skus.join(" · ")}
               </p>
             </div>
           ) : null}
@@ -713,7 +493,7 @@ export function StorePrepKitCard({
             </div>
           ) : null}
 
-          {safeKit.resources?.length ? (
+          {kit.resources?.length ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <p
                 style={{
@@ -725,7 +505,7 @@ export function StorePrepKitCard({
               >
                 BA materials
               </p>
-              {safeKit.resources.map((r, i) => (
+              {kit.resources.map((r, i) => (
                 <a
                   key={`${r.url}-${i}`}
                   href={r.url}

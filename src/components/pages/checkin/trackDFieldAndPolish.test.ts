@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { tf } from "./fieldLocale";
-import { parseStorePrepKit, storePrepKitHasContent } from "./storePrepKit";
 
 const SRC_ROOT = resolve(__dirname, "../../..");
 
@@ -13,41 +12,10 @@ describe("Track D — Check-In PWA, Bilingual EN/ES, Provider Parity & Admin Stu
     expect(tf("en", "Running late / Need backup")).toBe("Running late / Need backup");
     expect(tf("es", "Running late / Need backup")).toContain("reemplazo");
     expect(tf("es", "Keep screen awake")).toContain("pantalla");
-    expect(tf("es", "Confirm kit received")).toContain("kit");
-    expect(tf("es", "Onsite Store Manager")).toContain("Gerente");
     expect(tf("es", "Submit recap")).toContain("Enviar");
   });
 
-  it("parses storeManager and demoKits in storePrepKit and reports content", () => {
-    const kit = parseStorePrepKit({
-      logisticsNotes: "",
-      storeManager: { name: "Alex Rivera", phone: "555-0102" },
-      demoKits: [
-        {
-          uuid: "kit-1",
-          kitCode: "KIT-04",
-          kitName: "Folding Table #4",
-          contents: "Table + ice bin",
-          status: "assigned",
-          confirmedAt: null,
-          returnDueAt: null,
-        },
-      ],
-    });
-    expect(kit).not.toBeNull();
-    expect(kit?.storeManager?.name).toBe("Alex Rivera");
-    expect(kit?.storeManager?.phone).toBe("555-0102");
-    expect(kit?.demoKits).toHaveLength(1);
-    expect(kit?.demoKits?.[0]?.kitCode).toBe("KIT-04");
-    expect(storePrepKitHasContent(kit)).toBe(true);
-
-    const managerOnly = parseStorePrepKit({
-      storeManager: { name: "Sam Lee", phone: null },
-    });
-    expect(storePrepKitHasContent(managerOnly)).toBe(true);
-  });
-
-  it("mounts Wake Lock, Install Banner, Offline Queue Drawer, Running Late Rescue, Store Manager/Demo Kit Confirm & EN/ES toggle in Check-In", () => {
+  it("mounts Wake Lock, Install Banner, Offline Queue Drawer, Running Late Rescue & EN/ES toggle in Check-In without Store Manager/Demo Kit UI", () => {
     const checkin = readSrc("components/pages/checkin/SparkCheckin.tsx");
     const counter = readSrc("components/pages/checkin/LiveShiftCounterCard.tsx");
     const prepKit = readSrc("components/pages/checkin/StorePrepKitCard.tsx");
@@ -60,15 +28,15 @@ describe("Track D — Check-In PWA, Bilingual EN/ES, Provider Parity & Admin Stu
     expect(checkin).toContain("CheckinInstallBanner");
     expect(checkin).toContain("OfflineQueueDrawer");
     expect(checkin).toContain("ShiftStatusActionCard");
-    expect(checkin).toContain("storeManagerFallback");
     expect(checkin).toContain("onInspectQueue");
+    expect(checkin).not.toContain("storeManagerFallback");
 
     expect(counter).toContain("useWakeLock");
     expect(counter).toContain("Keep screen awake");
 
-    expect(prepKit).toContain("/demo-kit/confirm");
-    expect(prepKit).toContain("Confirm kit received");
-    expect(prepKit).toContain("Onsite Store Manager");
+    expect(prepKit).not.toContain("/demo-kit/confirm");
+    expect(prepKit).not.toContain("Confirm kit received");
+    expect(prepKit).not.toContain("Onsite Store Manager");
 
     expect(voiceCard).toContain("useFieldLocale");
     expect(voiceDraft).toContain('form.append("lang"');

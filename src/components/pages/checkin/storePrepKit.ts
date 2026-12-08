@@ -38,23 +38,6 @@ export type StorePrepKitFaq = {
   answer: string;
 };
 
-export type StorePrepManager = {
-  name: string | null;
-  phone: string | null;
-};
-
-export type StorePrepDemoKit = {
-  uuid: string;
-  kitCode: string;
-  kitName: string;
-  contents?: string;
-  status: string;
-  confirmedAt: string | null;
-  returnDueAt: string | null;
-  trackingNumber?: string;
-  carrier?: string;
-};
-
 export type StorePrepKit = {
   logisticsNotes: string;
   lastShelfVisit: StorePrepKitLastShelf | null;
@@ -65,8 +48,6 @@ export type StorePrepKit = {
   targetMsrp?: string | null;
   shopperFaqs?: StorePrepKitFaq[];
   storePlaybook?: StorePlaybook | null;
-  storeManager?: StorePrepManager | null;
-  demoKits?: StorePrepDemoKit[];
 };
 
 function asString(value: unknown): string {
@@ -186,40 +167,6 @@ function parseFaqs(raw: unknown): StorePrepKitFaq[] {
   return out;
 }
 
-function parseStoreManager(raw: unknown): StorePrepManager | null {
-  if (!raw || typeof raw !== "object") return null;
-  const row = raw as Record<string, unknown>;
-  const name = asString(row.name).trim() || null;
-  const phone = asString(row.phone).trim() || null;
-  if (!name && !phone) return null;
-  return { name, phone };
-}
-
-function parseDemoKits(raw: unknown): StorePrepDemoKit[] {
-  if (!Array.isArray(raw)) return [];
-  const out: StorePrepDemoKit[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const row = item as Record<string, unknown>;
-    const uuid = asString(row.uuid).trim();
-    const kitCode = asString(row.kitCode).trim();
-    const kitName = asString(row.kitName).trim();
-    if (!uuid || (!kitCode && !kitName)) continue;
-    out.push({
-      uuid,
-      kitCode,
-      kitName: kitName || kitCode,
-      contents: asString(row.contents).trim(),
-      status: asString(row.status).trim() || "shipped",
-      confirmedAt: asString(row.confirmedAt).trim() || null,
-      returnDueAt: asString(row.returnDueAt).trim() || null,
-      trackingNumber: asString(row.trackingNumber).trim(),
-      carrier: asString(row.carrier).trim(),
-    });
-  }
-  return out;
-}
-
 export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
@@ -232,8 +179,6 @@ export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
       ? String(row.targetMsrp).trim()
       : null;
   const shopperFaqs = parseFaqs(row.shopperFaqs);
-  const storeManager = parseStoreManager(row.storeManager);
-  const demoKits = parseDemoKits(row.demoKits);
   return {
     logisticsNotes: asString(row.logisticsNotes).trim(),
     lastShelfVisit: parseLastShelf(row.lastShelfVisit),
@@ -244,8 +189,6 @@ export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
     ...(targetMsrp ? { targetMsrp } : {}),
     ...(shopperFaqs.length ? { shopperFaqs } : {}),
     storePlaybook: normalizeStorePlaybook(row.storePlaybook),
-    ...(storeManager ? { storeManager } : {}),
-    ...(demoKits.length ? { demoKits } : {}),
   };
 }
 
@@ -258,8 +201,6 @@ export function storePrepKitHasContent(kit: StorePrepKit | null | undefined): bo
   if ((kit.talkingPoints ?? "").trim()) return true;
   if ((kit.targetMsrp ?? "").trim()) return true;
   if (kit.shopperFaqs?.length) return true;
-  if (kit.storeManager && (kit.storeManager.name || kit.storeManager.phone)) return true;
-  if (kit.demoKits?.length) return true;
   if (normalizeStorePlaybook(kit.storePlaybook)) return true;
   if (kit.stockRisk && (kit.stockRisk.level === "high" || kit.stockRisk.level === "watch")) {
     return true;

@@ -14,12 +14,21 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07tdr",
+    date: "December 7, 2026",
+    title: "Check-In Store Prep Kit Cleanup",
+    staffOnly: true,
+    items: [
+      "Removed the onsite Store Manager 1-tap call block and Assigned Demo Kit 1-tap receipt confirmation (`/api/public/checkin/:code/demo-kit/confirm`) from `StorePrepKitCard` and `store_prep_kit.py`.",
+    ],
+  },
+  {
     id: "2026-12-07tdo",
     date: "December 7, 2026",
     title: "Track D: Field Check-In PWA Upgrades, Bilingual EN/ES Field Flows, External Agency Mobile Parity & Studio Catalog Polish",
     staffOnly: true,
     items: [
-      "Upgraded the web Check-In PWA (`SparkCheckin.tsx`) with Screen Wake Lock while live-tallying samples (`useWakeLock.ts` + `LiveShiftCounterCard.tsx`), an Add to Home Screen install banner (`CheckinInstallBanner.tsx`), an interactive Offline Upload Queue inspector/retry drawer (`OfflineQueueDrawer.tsx` wired to `CheckinSyncPill`), a 1-tap Running Late / Need Backup rescue action (`ShiftStatusActionCard.tsx` → `/api/public/checkin/:code/shift-status` triggering `trigger_noshow_cascade_for_event`), and onsite Store Manager call + Demo Kit receipt confirmation (`/demo-kit/confirm`) directly inside `StorePrepKitCard`.",
+      "Upgraded the web Check-In PWA (`SparkCheckin.tsx`) with Screen Wake Lock while live-tallying samples (`useWakeLock.ts` + `LiveShiftCounterCard.tsx`), an Add to Home Screen install banner (`CheckinInstallBanner.tsx`), an interactive Offline Upload Queue inspector/retry drawer (`OfflineQueueDrawer.tsx` wired to `CheckinSyncPill`), and a 1-tap Running Late / Need Backup rescue action (`ShiftStatusActionCard.tsx` → `/api/public/checkin/:code/shift-status` triggering `trigger_noshow_cascade_for_event`).",
       "Added bilingual English / Spanish (`EN | ES`) switching across Check-In, Training Hub, voice recap transcription (`lang`), product Q&A (`lang`), and external agency mobile capture (`fieldLocale.ts` + `FieldLangToggle.tsx`), plus SMS/email fallback in `send_open_shift_alerts` so open-shift alerts reach web/walk-up BAs without mobile push devices.",
       "Brought `/provider-submit/:code` up to mobile field parity with automatic localStorage offline draft recovery, pure-WASM HEIC decode + JPEG compression (`coerceHeicFile` + `prepareImageForUpload`), multi-photo previews, and durable GCS upload persistence in `pilot/views.py`.",
       "Modernized all 6 remaining Catalog pages and tables (`Locations`, `Retailers`, `Distributors`, `EventTypes`, `ProductTypes`, `RequestTypes`) onto Spark Studio v2 (zero `@heroicons/react` or DaisyUI v1 chrome), retired unused `SparkFormBuilder` from sidebar/jobs with a clean redirect, and pruned 14 dead legacy `.tsx` files.",
@@ -28,11 +37,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: "2026-12-07td",
     date: "December 7, 2026",
-    title: "Bilingual Field Support, Offline Field Partner Drafts & Faster Store Execution",
+    title: "Bilingual Field Support, Offline Field Partner Drafts & Refreshed Catalog Pages",
     items: [
       "Added English and Spanish language switching across public field training and mobile recap pages so bilingual teams can prep and report smoothly in the store.",
       "Upgraded external field partner mobile recap links with automatic offline draft saving and automatic photo optimization (including iPhone HEIC photos) so recaps and receipts upload cleanly even on weak store signal.",
-      "Improved onsite store readiness details and unified Locations, Retailers, Distributors, Event Types, Product Types, and Request Types onto the refreshed Spark design.",
+      "Unified Locations, Retailers, Distributors, Event Types, Product Types, and Request Types onto the refreshed Spark design.",
     ],
   },
   {

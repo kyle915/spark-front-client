@@ -77,16 +77,9 @@ export const FIELD_ES: Record<string, string> = {
   "Notify Ignite Ops": "Avisar a Ignite Ops",
   "Sending alert…": "Enviando aviso…",
   "Cancel": "Cancelar",
-  // Store Prep Kit & Onsite Contact & Demo Kit
+  // Store Prep Kit
   "Store Prep Kit": "Kit de preparación de tienda",
   "Store Cheat Sheet": "Guía rápida de la tienda",
-  "Onsite Store Manager": "Gerente de tienda en sitio",
-  "Call": "Llamar",
-  "Assigned Demo Kit": "Kit de demo asignado",
-  "Confirm kit received": "Confirmar kit recibido",
-  "Confirming…": "Confirmando…",
-  "Kit receipt confirmed": "Recepción de kit confirmada",
-  "Return due": "Devolución pendiente",
   // Check-In core nav/buttons
   "Clock in": "Marcar entrada",
   "Clock out": "Marcar salida",
