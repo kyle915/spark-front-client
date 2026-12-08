@@ -34,6 +34,8 @@ export interface ShelfStoreLike {
   readonly stockoutSignal: string;
   readonly competitorPromo: string;
   readonly hasBeforeAfter: boolean;
+  readonly shelfLevel?: string;
+  readonly adjacentCompetitors?: readonly string[];
 }
 
 export interface ShelfPhotoLike {
@@ -51,6 +53,27 @@ export interface ShelfPhotoLike {
   readonly priceTagVisible: string;
   readonly price?: string | null;
   readonly outOfStockGap: string;
+  readonly shelfLevel?: string;
+  readonly adjacentCompetitors?: readonly string[];
+}
+
+export function shelfLevelLabel(level: string | null | undefined): string {
+  switch ((level ?? "").toLowerCase()) {
+    case "eye_level":
+      return "Eye level";
+    case "endcap":
+      return "Endcap";
+    case "cooler":
+      return "Cooler";
+    case "top":
+      return "Top shelf";
+    case "mid":
+      return "Mid shelf";
+    case "bottom":
+      return "Bottom shelf";
+    default:
+      return "";
+  }
 }
 
 export const MSRP_DRIFT_THRESHOLD_PCT = 5;

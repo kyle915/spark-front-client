@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  ScanSearch,
   ShieldCheck,
   Trash2,
   XCircle,
@@ -16,9 +17,11 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { ComplianceDocumentsQueueQuery } from "@/api/queries/ComplianceDocumentsQueries";
 import type { ComplianceDocumentsQueriesQueueQuery as QueueQueryType } from "@api/queries/__generated__/ComplianceDocumentsQueriesQueueQuery.graphql";
 import {
+  AnalyzeAmbassadorDocumentMutation,
   DeleteAmbassadorDocumentAdminMutation,
   VerifyAmbassadorDocumentMutation,
 } from "@/api/mutations/ComplianceDocumentsMutations";
+import type { ComplianceDocumentsMutationsAnalyzeMutation as AnalyzeType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsAnalyzeMutation.graphql";
 import type { ComplianceDocumentsMutationsVerifyMutation as VerifyType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsVerifyMutation.graphql";
 import type { ComplianceDocumentsMutationsDeleteAdminMutation as DeleteType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsDeleteAdminMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
@@ -42,6 +45,8 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   const [search, setSearch] = useState("");
   const [fetchKey, setFetchKey] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [scanningId, setScanningId] = useState<string | null>(null);
+  const [expiryOverrides, setExpiryOverrides] = useState<Record<string, string>>({});
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; label: string } | null>(null);
@@ -62,6 +67,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   });
 
   const [commitVerify] = useMutation<VerifyType>(VerifyAmbassadorDocumentMutation);
+  const [commitAnalyze] = useMutation<AnalyzeType>(AnalyzeAmbassadorDocumentMutation);
   const [commitDelete] = useMutation<DeleteType>(DeleteAmbassadorDocumentAdminMutation);
 
   const summary = data.complianceDocumentsSummary;
@@ -84,6 +90,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     documentId: string,
     decision: "VERIFY" | "REJECT",
     rejectionReason?: string,
+    expiresOn?: string,
   ) => {
     setBusyId(documentId);
     commitVerify({
@@ -92,6 +99,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
           documentId,
           decision,
           rejectionReason: rejectionReason?.trim() || null,
+          expiresOn: decision === "VERIFY" && expiresOn?.trim() ? expiresOn.trim() : null,
         },
       },
       onCompleted: (res) => {
@@ -108,6 +116,30 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
       onError: (err) => {
         setBusyId(null);
         showAlert(err.message || "Could not update credential.", "error");
+      },
+    });
+  };
+
+  const handleAiScan = (documentId: string) => {
+    setScanningId(documentId);
+    commitAnalyze({
+      variables: { documentId },
+      onCompleted: (res) => {
+        setScanningId(null);
+        const out = res.analyzeAmbassadorDocument;
+        showAlert(
+          out?.message || (out?.success ? "AI credential check finished." : "Could not analyze document."),
+          out?.success ? "success" : "warning",
+        );
+        const extractedExp = out?.document?.aiVerification?.expiresOn;
+        if (extractedExp) {
+          setExpiryOverrides((prev) => (prev[documentId] ? prev : { ...prev, [documentId]: extractedExp }));
+        }
+        if (out?.success) setFetchKey((k) => k + 1);
+      },
+      onError: (err) => {
+        setScanningId(null);
+        showAlert(err.message || "Could not run AI credential check.", "error");
       },
     });
   };
@@ -271,6 +303,12 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         <div className="spark-card divide-y" style={{ borderColor: "var(--spark-border)" }}>
           {rows.map((doc) => {
             const busy = busyId === doc.id;
+            const scanning = scanningId === doc.id;
+            const ai = doc.aiVerification;
+            const effectiveExpiry =
+              expiryOverrides[doc.id] !== undefined
+                ? expiryOverrides[doc.id]
+                : (doc.expiresOn || ai?.expiresOn || "");
             const isRejectOpen = rejectingId === doc.id;
             const statusChip =
               doc.verificationStatus === "verified"
@@ -320,6 +358,54 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                         Rejection note: {doc.rejectionReason}
                       </p>
                     ) : null}
+                    {ai && ai.checked ? (
+                      <div
+                        className="mt-1.5 rounded-lg px-2.5 py-2 space-y-1 text-xs"
+                        style={{
+                          background: "var(--spark-surface-2, rgba(128,128,128,0.06))",
+                          border: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="mono text-[10px] font-semibold" style={{ color: "var(--spark-text-meta)" }}>
+                            AI CHECK ({ai.confidence})
+                          </span>
+                          {ai.holderNameMatches === true ? (
+                            <span className="chip chip-sm chip-lime">Name matches</span>
+                          ) : ai.holderNameMatches === false ? (
+                            <span className="chip chip-sm chip-orange">
+                              Name mismatch{ai.holderName ? ` (${ai.holderName})` : ""}
+                            </span>
+                          ) : null}
+                          {ai.issuingState ? (
+                            <span className="chip chip-sm chip-muted">{ai.issuingState}</span>
+                          ) : null}
+                          {ai.certificateNumber ? (
+                            <span className="chip chip-sm chip-muted mono">#{ai.certificateNumber}</span>
+                          ) : null}
+                          {ai.expiresOn ? (
+                            <span className={ai.isExpired ? "chip chip-sm chip-orange" : "chip chip-sm chip-muted"}>
+                              AI Exp: {ai.expiresOn}
+                            </span>
+                          ) : null}
+                          {ai.isBlurryOrUnreadable ? (
+                            <span className="chip chip-sm chip-orange">Blurry / unreadable</span>
+                          ) : null}
+                        </div>
+                        {ai.summary ? (
+                          <p className="m-0 text-[11px]" style={{ color: "var(--spark-text-secondary)" }}>
+                            {ai.summary}
+                          </p>
+                        ) : null}
+                        {ai.warnings.length > 0 ? (
+                          <ul className="m-0 pl-4 space-y-0.5 text-[11px]" style={{ color: "var(--spark-orange)" }}>
+                            {ai.warnings.map((w, idx) => (
+                              <li key={idx}>{w}</li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -334,20 +420,47 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                         View file
                       </a>
                     ) : null}
+                    <button
+                      type="button"
+                      disabled={busy || scanning}
+                      onClick={() => handleAiScan(doc.id)}
+                      className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="Run AI vision/PDF credential inspection"
+                    >
+                      <ScanSearch size={12} />
+                      {scanning ? "Scanning…" : ai?.checked ? "Re-scan" : "AI Scan"}
+                    </button>
                     {doc.verificationStatus !== "verified" ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleDecision(doc.id, "VERIFY")}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        style={{
-                          background: "var(--spark-lime)",
-                          color: "var(--spark-on-accent)",
-                        }}
-                      >
-                        <CheckCircle2 size={12} />
-                        {busy ? "Saving…" : "Verify"}
-                      </button>
+                      <>
+                        <input
+                          type="date"
+                          aria-label={`Expiration date for ${doc.ambassadorName}`}
+                          value={effectiveExpiry}
+                          onChange={(e) =>
+                            setExpiryOverrides((prev) => ({ ...prev, [doc.id]: e.target.value }))
+                          }
+                          title="Confirm or override expiration date before verifying"
+                          className="rounded-lg px-2 py-1 text-xs"
+                          style={{
+                            background: "var(--spark-field-bg, var(--spark-surface))",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text)",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleDecision(doc.id, "VERIFY", undefined, effectiveExpiry)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          style={{
+                            background: "var(--spark-lime)",
+                            color: "var(--spark-on-accent)",
+                          }}
+                        >
+                          <CheckCircle2 size={12} />
+                          {busy ? "Saving…" : "Verify"}
+                        </button>
+                      </>
                     ) : null}
                     {doc.verificationStatus !== "rejected" ? (
                       <button

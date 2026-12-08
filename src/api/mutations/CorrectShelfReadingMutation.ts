@@ -20,6 +20,8 @@ export const CorrectShelfReadingMutation = graphql`
           priceTagVisible
           price
           outOfStockGap
+          shelfLevel
+          adjacentCompetitors
         }
         correction {
           answers {
@@ -28,6 +30,8 @@ export const CorrectShelfReadingMutation = graphql`
             priceTagVisible
             price
             outOfStockGap
+            shelfLevel
+            adjacentCompetitors
           }
           note
           correctedByName

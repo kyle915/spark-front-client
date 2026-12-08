@@ -18,6 +18,21 @@ export const AmbassadorDocumentsQuery = graphql`
       verifiedAt
       rejectionReason
       createdAt
+      aiVerification {
+        checked
+        detectedDocType
+        holderName
+        holderNameMatches
+        issuingState
+        certificateNumber
+        expiresOn
+        isExpired
+        isBlurryOrUnreadable
+        confidence
+        warnings
+        summary
+        checkedAt
+      }
     }
   }
 `;
@@ -60,6 +75,21 @@ export const ComplianceDocumentsQueueQuery = graphql`
       verifiedAt
       rejectionReason
       createdAt
+      aiVerification {
+        checked
+        detectedDocType
+        holderName
+        holderNameMatches
+        issuingState
+        certificateNumber
+        expiresOn
+        isExpired
+        isBlurryOrUnreadable
+        confidence
+        warnings
+        summary
+        checkedAt
+      }
     }
   }
 `;

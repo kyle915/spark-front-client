@@ -18,6 +18,9 @@ export const RunRecapAiQaMutation = graphql`
         objections
         purchaseIntent
       }
+      visualQaNotes
+      moderationFlags
+      safetyWarning
     }
   }
 `;

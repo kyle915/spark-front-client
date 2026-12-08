@@ -9,10 +9,41 @@ export const VerifyAmbassadorDocumentMutation = graphql`
       message
       document {
         id
+        expiresOn
+        expiryState
         verificationStatus
         verifiedByName
         verifiedAt
         rejectionReason
+      }
+    }
+  }
+`;
+
+export const AnalyzeAmbassadorDocumentMutation = graphql`
+  mutation ComplianceDocumentsMutationsAnalyzeMutation($documentId: ID!) {
+    analyzeAmbassadorDocument(documentId: $documentId) {
+      success
+      message
+      document {
+        id
+        expiresOn
+        expiryState
+        aiVerification {
+          checked
+          detectedDocType
+          holderName
+          holderNameMatches
+          issuingState
+          certificateNumber
+          expiresOn
+          isExpired
+          isBlurryOrUnreadable
+          confidence
+          warnings
+          summary
+          checkedAt
+        }
       }
     }
   }

@@ -24,6 +24,8 @@ export const RecapShelfReadingsQuery = graphql`
           priceTagVisible
           price
           outOfStockGap
+          shelfLevel
+          adjacentCompetitors
         }
         correction {
           answers {
@@ -32,6 +34,8 @@ export const RecapShelfReadingsQuery = graphql`
             priceTagVisible
             price
             outOfStockGap
+            shelfLevel
+            adjacentCompetitors
           }
           note
           correctedByName

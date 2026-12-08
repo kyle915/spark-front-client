@@ -11,6 +11,8 @@ export type ShelfAnswers = {
   readonly priceTagVisible: string;
   readonly price: string | null | undefined;
   readonly outOfStockGap: string;
+  readonly shelfLevel?: string | null;
+  readonly adjacentCompetitors?: readonly string[] | null;
 };
 
 export type ShelfPhoto = {
@@ -67,11 +69,28 @@ export function readingLines(a: ShelfAnswers): { label: string; value: string }[
       ? `, about ${a.facings} ${a.facings === 1 ? "facing" : "facings"}`
       : "";
   const price = tag === "yes" && a.price ? `, $${a.price}` : "";
-  return [
+  const lines = [
     { label: "Product on shelf", value: `${answerWord(product)}${facings}` },
     { label: "Price tag visible", value: `${answerWord(tag)}${price}` },
     { label: "Out-of-stock gap", value: answerWord(a.outOfStockGap) },
   ];
+  const levelMap: Record<string, string> = {
+    eye_level: "Eye level",
+    endcap: "Endcap",
+    cooler: "Cooler",
+    top: "Top shelf",
+    mid: "Mid shelf",
+    bottom: "Bottom shelf",
+  };
+  const levelLabel = levelMap[(a.shelfLevel ?? "").toLowerCase()];
+  if (levelLabel) {
+    lines.push({ label: "Shelf placement", value: levelLabel });
+  }
+  const comps = (a.adjacentCompetitors ?? []).filter(Boolean);
+  if (comps.length > 0) {
+    lines.push({ label: "Adjacent brands", value: comps.join(", ") });
+  }
+  return lines;
 }
 
 /** What to say for a photo with no answer in force. */

@@ -424,6 +424,7 @@ export default function TrainingHub() {
   const [credExpiresOn, setCredExpiresOn] = useState("");
   const [credUploading, setCredUploading] = useState(false);
   const [credMsg, setCredMsg] = useState<string | null>(null);
+  const [credWarnings, setCredWarnings] = useState<string[]>([]);
   const [credErr, setCredErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -612,6 +613,7 @@ export default function TrainingHub() {
     setCredUploading(true);
     setCredErr(null);
     setCredMsg(null);
+    setCredWarnings([]);
     try {
       const fd = new FormData();
       fd.append("docType", credType);
@@ -629,11 +631,19 @@ export default function TrainingHub() {
         ok?: boolean;
         message?: string;
         error?: string;
+        aiVerification?: {
+          checked?: boolean;
+          expiresOn?: string | null;
+          warnings?: string[];
+        } | null;
       };
       if (!res.ok || !data.ok) {
         setCredErr(data.message || data.error || "Upload failed. Try again.");
       } else {
-        setCredMsg("Credential uploaded for Ignite review.");
+        const ai = data.aiVerification;
+        const expNote = ai?.checked && ai.expiresOn ? ` (detected exp ${ai.expiresOn})` : "";
+        setCredMsg(`Credential uploaded for Ignite review${expNote}.`);
+        setCredWarnings(Array.isArray(ai?.warnings) ? ai.warnings.filter(Boolean) : []);
         setCredTitle("");
         setCredExpiresOn("");
         void checkBaStatus(baEmail.trim(), baPhone.trim());
@@ -1649,6 +1659,27 @@ export default function TrainingHub() {
               <p style={{ margin: "10px 0 0", fontSize: 13.5, color: "#16a34a", fontWeight: 600 }}>
                 {credMsg}
               </p>
+            ) : null}
+            {credWarnings.length > 0 ? (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  background: "rgba(217, 119, 6, 0.12)",
+                  border: "1px solid rgba(217, 119, 6, 0.4)",
+                  fontSize: 12.5,
+                  color: "#b45309",
+                  lineHeight: 1.5,
+                }}
+              >
+                <strong>Quick check on your upload:</strong>
+                <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                  {credWarnings.map((w, idx) => (
+                    <li key={idx}>{w}</li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
             {credErr ? (
               <p style={{ margin: "10px 0 0", fontSize: 13.5, color: "#ef4444", fontWeight: 600 }}>

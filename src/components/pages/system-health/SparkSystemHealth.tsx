@@ -65,6 +65,40 @@ type CheckinIssueRow = {
   eventUuid: string | null;
   eventName: string;
 };
+type AiTelemetryRow = {
+  key: string;
+  calls: number;
+  errors: number;
+  fallbacks: number;
+  inputTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  cacheHitRatePct: number;
+  spendUsd: number;
+};
+type AiTelemetry = {
+  windowHours: number;
+  calls: number;
+  errors: number;
+  fallbacks: number;
+  flexCalls: number;
+  flexFallbacks: number;
+  flexSharePct: number;
+  inputTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  cacheHitRatePct: number;
+  avgLatencyMs: number;
+  dailySpendUsd: number;
+  dailyCapUsd: number;
+  capExceeded: boolean;
+  promptCacheRetention: string;
+  storeDisabled: boolean;
+  byFeature: AiTelemetryRow[];
+  byModel: AiTelemetryRow[];
+  byTenant: AiTelemetryRow[];
+};
 type Health = {
   serverTime: string;
   gitSha: string;
@@ -79,6 +113,7 @@ type Health = {
   checkinIssues72h?: number;
   checkinIssueSummary?: CheckinIssueSummaryRow[];
   recentCheckinIssues?: CheckinIssueRow[];
+  aiTelemetry?: AiTelemetry | null;
 };
 
 const QUERY = `query SystemHealth {
@@ -90,6 +125,15 @@ const QUERY = `query SystemHealth {
     checkinIssues24h checkinIssues72h
     checkinIssueSummary { kind label count24h count72h }
     recentCheckinIssues { id createdAt kind label detail code tenantName tenantSlug eventUuid eventName }
+    aiTelemetry {
+      windowHours calls errors fallbacks flexCalls flexFallbacks flexSharePct
+      inputTokens cachedTokens outputTokens reasoningTokens cacheHitRatePct
+      avgLatencyMs dailySpendUsd dailyCapUsd capExceeded
+      promptCacheRetention storeDisabled
+      byFeature { key calls errors fallbacks inputTokens cachedTokens outputTokens cacheHitRatePct spendUsd }
+      byModel { key calls errors fallbacks inputTokens cachedTokens outputTokens cacheHitRatePct spendUsd }
+      byTenant { key calls errors fallbacks inputTokens cachedTokens outputTokens cacheHitRatePct spendUsd }
+    }
   }
 }`;
 
@@ -134,6 +178,7 @@ const Inner: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [issueKindFilter, setIssueKindFilter] = useState<string>("all");
+  const [aiTab, setAiTab] = useState<"feature" | "model" | "tenant">("feature");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -206,6 +251,175 @@ const Inner: React.FC = () => {
               <span className="mono">{health.gitSha}</span> · {health.revision} · as of {fmt(health.serverTime)}
             </p>
           </div>
+
+          {health.aiTelemetry ? (() => {
+            const ai = health.aiTelemetry;
+            const capPct = ai.dailyCapUsd > 0 ? Math.min(100, Math.round((ai.dailySpendUsd / ai.dailyCapUsd) * 100)) : 0;
+            const tabRows =
+              aiTab === "model"
+                ? ai.byModel
+                : aiTab === "tenant"
+                  ? ai.byTenant
+                  : ai.byFeature;
+            const fmtUsd = (n: number) => `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;
+            const fmtTok = (n: number) =>
+              n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : String(n);
+            return (
+              <section aria-label="OpenAI spend, cache, and reliability" className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                      AI Spend, Cache &amp; Reliability
+                    </h2>
+                    <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                      Rolling {ai.windowHours}h across all Spark OpenAI endpoints
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {ai.promptCacheRetention ? (
+                      <span className="chip chip-sm chip-muted">
+                        Prompt cache: {ai.promptCacheRetention}
+                      </span>
+                    ) : null}
+                    <span className="chip chip-sm chip-lime">
+                      {ai.storeDisabled ? "Privacy: store=false" : "store=default"}
+                    </span>
+                    {ai.capExceeded ? (
+                      <span className="chip chip-sm chip-orange">Daily cap exceeded</span>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <Stat
+                    label="24H EST. SPEND"
+                    value={fmtUsd(ai.dailySpendUsd)}
+                    tone={ai.capExceeded ? "var(--spark-orange)" : "var(--spark-lime)"}
+                  />
+                  <Stat
+                    label="CACHE HIT RATE"
+                    value={`${ai.cacheHitRatePct.toFixed(1)}%`}
+                    tone={ai.cacheHitRatePct >= 25 ? "var(--spark-lime)" : undefined}
+                  />
+                  <Stat
+                    label="FLEX TIER SHARE"
+                    value={`${ai.flexSharePct.toFixed(1)}%`}
+                  />
+                  <Stat
+                    label="FALLBACKS / ERRORS"
+                    value={`${ai.fallbacks} / ${ai.errors}`}
+                    tone={ai.errors > 0 ? "var(--spark-orange)" : undefined}
+                  />
+                  <Stat
+                    label="AVG LATENCY"
+                    value={ai.avgLatencyMs > 0 ? `${ai.avgLatencyMs}ms` : "—"}
+                  />
+                </div>
+
+                <div className="spark-card p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span style={{ color: "var(--spark-text-secondary)" }}>
+                      Daily spend cap: <strong className="tab-num">{fmtUsd(ai.dailySpendUsd)}</strong> /{" "}
+                      <span className="tab-num">{fmtUsd(ai.dailyCapUsd)}</span> ({capPct}%)
+                    </span>
+                    <span className="tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                      {ai.calls.toLocaleString()} calls · {fmtTok(ai.inputTokens)} in ({fmtTok(ai.cachedTokens)} cached) · {fmtTok(ai.outputTokens)} out
+                      {ai.flexCalls > 0 ? ` · ${ai.flexCalls} flex (${ai.flexFallbacks} auto-retried)` : ""}
+                    </span>
+                  </div>
+                  <div
+                    className="h-2 rounded-full overflow-hidden"
+                    style={{ background: "var(--spark-surface-2)" }}
+                  >
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${capPct}%`,
+                        background: ai.capExceeded
+                          ? "var(--spark-orange)"
+                          : capPct >= 80
+                            ? "var(--spark-gold)"
+                            : "var(--spark-lime)",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+                  <div
+                    className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+                    style={{ borderBottom: "1px solid var(--spark-border)" }}
+                  >
+                    <span className="mono text-[10px]" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                      BREAKDOWN BY
+                    </span>
+                    <div className="pill-group" role="tablist" aria-label="AI telemetry breakdown dimension">
+                      {(
+                        [
+                          { id: "feature" as const, label: `Feature (${ai.byFeature.length})` },
+                          { id: "model" as const, label: `Model (${ai.byModel.length})` },
+                          { id: "tenant" as const, label: `Brand (${ai.byTenant.length})` },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={aiTab === tab.id}
+                          onClick={() => setAiTab(tab.id)}
+                          className={`pill-btn ${aiTab === tab.id ? "on" : ""}`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {tabRows.length === 0 ? (
+                    <div className="p-5 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                      No OpenAI calls recorded in this rolling {ai.windowHours}h window yet.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs" style={{ minWidth: 680 }}>
+                        <thead style={{ background: "var(--spark-surface-2)", borderBottom: "1px solid var(--spark-border)" }}>
+                          <tr className="text-left mono" style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                            <th className="px-4 py-2.5">{aiTab.toUpperCase()}</th>
+                            <th className="px-4 py-2.5 text-right">CALLS</th>
+                            <th className="px-4 py-2.5 text-right">TOKENS (IN / OUT)</th>
+                            <th className="px-4 py-2.5 text-right">CACHE HIT</th>
+                            <th className="px-4 py-2.5 text-right">FALLBACKS / ERR</th>
+                            <th className="px-4 py-2.5 text-right">EST. SPEND</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {tabRows.map((r) => (
+                            <tr key={r.key} style={{ borderBottom: "1px solid var(--spark-border)" }}>
+                              <td className="px-4 py-2.5 font-medium mono">{r.key}</td>
+                              <td className="px-4 py-2.5 text-right tab-num">{r.calls.toLocaleString()}</td>
+                              <td className="px-4 py-2.5 text-right tab-num" style={{ color: "var(--spark-text-secondary)" }}>
+                                {fmtTok(r.inputTokens)} / {fmtTok(r.outputTokens)}
+                              </td>
+                              <td className="px-4 py-2.5 text-right tab-num">
+                                {r.cacheHitRatePct.toFixed(1)}%
+                              </td>
+                              <td className="px-4 py-2.5 text-right tab-num">
+                                <span style={{ color: r.errors > 0 ? "var(--spark-orange)" : "var(--spark-text-meta)" }}>
+                                  {r.fallbacks} / {r.errors}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5 text-right tab-num font-semibold">
+                                {fmtUsd(r.spendUsd)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })() : null}
 
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">

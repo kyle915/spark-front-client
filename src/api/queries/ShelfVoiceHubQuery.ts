@@ -66,6 +66,8 @@ export const ShelfVoiceHubQuery = graphql`
         stockoutSignal
         competitorPromo
         hasBeforeAfter
+        shelfLevel
+        adjacentCompetitors
       }
       shelfPhotos {
         fileId
@@ -82,6 +84,8 @@ export const ShelfVoiceHubQuery = graphql`
         priceTagVisible
         price
         outOfStockGap
+        shelfLevel
+        adjacentCompetitors
       }
       beforeAfterPairs {
         storeKey
@@ -104,6 +108,8 @@ export const ShelfVoiceHubQuery = graphql`
           priceTagVisible
           price
           outOfStockGap
+          shelfLevel
+          adjacentCompetitors
         }
         afterPhoto {
           fileId
@@ -120,6 +126,8 @@ export const ShelfVoiceHubQuery = graphql`
           priceTagVisible
           price
           outOfStockGap
+          shelfLevel
+          adjacentCompetitors
         }
       }
       competitorMarkets {

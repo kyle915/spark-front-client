@@ -67,6 +67,7 @@ import {
   filterShelfPhotos,
   filterShelfStores,
   parseMsrpTarget,
+  shelfLevelLabel,
   storeHasShelfAttention,
   trendBadgeMeta,
   type ShelfPhotoFilter,
@@ -826,10 +827,30 @@ const ShelfVoiceBody: React.FC<{
                               Before/After
                             </span>
                           ) : null}
+                          {shelfLevelLabel(row.shelfLevel) ? (
+                            <span
+                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                              style={MUTED_PILL}
+                            >
+                              {shelfLevelLabel(row.shelfLevel)}
+                            </span>
+                          ) : null}
+                          {(row.adjacentCompetitors ?? []).slice(0, 2).map((comp) => (
+                            <span
+                              key={comp}
+                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                              style={MUTED_PILL}
+                              title={`Spotted adjacent on shelf: ${comp}`}
+                            >
+                              Next to {comp}
+                            </span>
+                          ))}
                           {!row.oosGapVisits &&
                           !row.stockoutSignal &&
                           !row.competitorPromo &&
-                          !row.hasBeforeAfter ? (
+                          !row.hasBeforeAfter &&
+                          !shelfLevelLabel(row.shelfLevel) &&
+                          !(row.adjacentCompetitors?.length) ? (
                             <span style={META}>—</span>
                           ) : null}
                         </div>
@@ -1071,6 +1092,23 @@ const ShelfVoiceBody: React.FC<{
                           OOS gap
                         </span>
                       ) : null}
+                      {shelfLevelLabel(p.shelfLevel) ? (
+                        <span
+                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          style={MUTED_PILL}
+                        >
+                          {shelfLevelLabel(p.shelfLevel)}
+                        </span>
+                      ) : null}
+                      {(p.adjacentCompetitors ?? []).slice(0, 2).map((comp) => (
+                        <span
+                          key={comp}
+                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          style={MUTED_PILL}
+                        >
+                          {comp}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </article>

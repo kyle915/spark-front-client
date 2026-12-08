@@ -65,6 +65,7 @@ export function BrandReadinessCard({
   const [expiresOn, setExpiresOn] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
+  const [uploadWarnings, setUploadWarnings] = useState<string[]>([]);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
 
   if (!readiness || !readiness.hasHub) return null;
@@ -117,6 +118,7 @@ export function BrandReadinessCard({
     setUploading(true);
     setUploadErr(null);
     setUploadMsg(null);
+    setUploadWarnings([]);
     try {
       const fd = new FormData();
       fd.append("session", sessionToken);
@@ -132,11 +134,19 @@ export function BrandReadinessCard({
         ok?: boolean;
         message?: string;
         error?: string;
+        aiVerification?: {
+          checked?: boolean;
+          expiresOn?: string | null;
+          warnings?: string[];
+        } | null;
       };
       if (!res.ok || !data.ok) {
         setUploadErr(data.message || data.error || "Upload failed. Try again.");
       } else {
-        setUploadMsg("Credential uploaded for Ignite review.");
+        const ai = data.aiVerification;
+        const expNote = ai?.checked && ai.expiresOn ? ` (detected exp ${ai.expiresOn})` : "";
+        setUploadMsg(`Credential uploaded for Ignite review${expNote}.`);
+        setUploadWarnings(Array.isArray(ai?.warnings) ? ai.warnings.filter(Boolean) : []);
         setTitle("");
         setExpiresOn("");
         setUploadOpen(false);
@@ -255,6 +265,23 @@ export function BrandReadinessCard({
         <p style={{ ...helperText, margin: "8px 0 0", color: "#166534", fontWeight: 600 }}>
           {uploadMsg}
         </p>
+      ) : null}
+      {uploadWarnings.length > 0 ? (
+        <div
+          style={{
+            marginTop: 8,
+            padding: "8px 10px",
+            borderRadius: 10,
+            background: "#fffbeb",
+            border: "1px solid #f59e0b",
+            color: "#92400e",
+            fontSize: 12,
+            lineHeight: 1.45,
+          }}
+        >
+          <strong>Double-check your upload:</strong>{" "}
+          {uploadWarnings.join(" · ")}
+        </div>
       ) : null}
       {uploadErr ? (
         <p style={{ ...helperText, margin: "8px 0 0", color: "#b91c1c", fontWeight: 600 }}>

@@ -14,6 +14,28 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07teo",
+    date: "December 7, 2026",
+    title: "Track E: OpenAI Engine Upgrades — Flex/Batch Tier, 24h Cache, System Health AI Telemetry, Compliance Doc Vision/PDF, Multi-Image QA & Moderation",
+    staffOnly: true,
+    items: [
+      "Added platform-wide rolling 24h AI spend, prompt cache-hit rate, flex-tier share, latency, fallback/error counters, daily spend cap progress, and per-feature/model/brand rollups (`utils/ai_telemetry.py`) surfaced on `/system-health` (`SparkSystemHealth.tsx`).",
+      "Enabled 24-hour prompt cache retention (`prompt_cache_retention: '24h'`) with auto-strip retry, explicit `store: false` privacy default across stateless helpers, expanded `service_tier='flex'` across 8 background/cron callers, and added OpenAI Batch API (`/v1/batches`) helpers in `utils/ai_text.py`.",
+      "Launched Compliance Document Vision + Native PDF (`input_file`) auto-verification (`documents/ai_verify.py`) across public Training Hub / Check-In credential uploads (instant blur/expired/name-mismatch warnings) and `/people/compliance` (AI verification badges, on-demand `AI Scan`, and pre-filled expiration date override on Verify).",
+      "Upgraded Recap QA (`recap_ai.py` + `RecapAiQaCard.tsx`) and multi-page receipts (`read_receipt_images_multi`) with multi-image Responses vision (`generate_multi_vision_json`), added visual shelf placement (`shelfLevel`) and adjacent competitor brands (`adjacentCompetitors`) to Shelf & Voice and Recap Shelf readings, added native PDF vision fallback for scanned Product Knowledge PDFs, and enabled fail-open `omni-moderation-latest` safety screening across photo galleries, check-in uploads, and recap reviews.",
+    ],
+  },
+  {
+    id: "2026-12-07te",
+    date: "December 7, 2026",
+    title: "Richer Shelf Placement & Competitor Insights, Smarter Training PDFs & Automatic Photo Safety",
+    items: [
+      "Expanded Shelf & Voice store scorecards and shelf photo cards with detected shelf placement (Eye level, Endcap, Cooler, Top/Mid/Bottom shelf) and adjacent competitor brands spotted next to your products.",
+      "Upgraded Brand Knowledge document ingestion so image-heavy or scanned PDF sell sheets and flavor guides are read visually and indexed for Ask Spark answers.",
+      "Added automatic photo and quote safety screening across photo walls and galleries to keep client-facing recaps clean and presentation-ready.",
+    ],
+  },
+  {
     id: "2026-12-07tdr",
     date: "December 7, 2026",
     title: "Check-In Store Prep Kit Cleanup",

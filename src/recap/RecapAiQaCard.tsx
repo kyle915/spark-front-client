@@ -14,6 +14,9 @@ type QaData = {
   cached: boolean;
   source: string;
   looksOff: ReadonlyArray<{ code: string; label: string; severity: string }>;
+  visualQaNotes?: ReadonlyArray<string>;
+  moderationFlags?: ReadonlyArray<string>;
+  safetyWarning?: string;
 };
 
 const RecapAiQaInner: React.FC<{
@@ -93,6 +96,34 @@ const RecapAiQaInner: React.FC<{
 
       {qa ? (
         <div className="space-y-2 text-xs">
+          {(qa.safetyWarning || (qa.moderationFlags && qa.moderationFlags.length > 0)) ? (
+            <div
+              role="alert"
+              className="rounded-lg p-2.5 flex items-start gap-2"
+              style={{
+                background: "rgba(239, 90, 42, 0.12)",
+                border: "1px solid rgba(239, 90, 42, 0.45)",
+                color: "var(--spark-orange)",
+              }}
+            >
+              <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="m-0 font-semibold">
+                  {qa.safetyWarning || "Content safety check flagged this recap for staff review before client approval."}
+                </p>
+                {qa.moderationFlags && qa.moderationFlags.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {qa.moderationFlags.map((cat) => (
+                      <span key={cat} className="chip chip-sm chip-orange">
+                        {cat}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
           {qa.whatHappened ? (
             <p className="m-0 leading-relaxed" style={{ color: "var(--spark-text)" }}>
               {qa.whatHappened}
@@ -120,6 +151,25 @@ const RecapAiQaInner: React.FC<{
               No AI anomalies flagged.
             </p>
           )}
+
+          {qa.visualQaNotes && qa.visualQaNotes.length > 0 ? (
+            <div
+              className="rounded-lg p-2.5 space-y-1"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <p className="m-0 mono text-[10px] font-semibold" style={{ color: "var(--spark-text-meta)" }}>
+                VISUAL QA ACROSS PHOTOS
+              </p>
+              <ul className="m-0 pl-4 space-y-0.5" style={{ color: "var(--spark-text-secondary)" }}>
+                {qa.visualQaNotes.map((note, idx) => (
+                  <li key={idx}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {qa.followUpQuestion ? (
             <div

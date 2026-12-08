@@ -22,6 +22,9 @@ export const RecapAiQaQuery = graphql`
         objections
         purchaseIntent
       }
+      visualQaNotes
+      moderationFlags
+      safetyWarning
     }
   }
 `;
