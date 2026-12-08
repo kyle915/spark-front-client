@@ -55,6 +55,8 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/jobs": () => import("@/components/pages/jobs/SparkJobs"),
   "/chat": () => import("@/chat/SparkChatPage"),
   "/people": () => import("@/components/pages/people/SparkPeople"),
+  "/people/compliance": () =>
+    import("@/components/pages/people/SparkComplianceQueue"),
   "/talent": () => import("@/components/pages/talent/SparkTalent"),
   "/favorites": () => import("@/components/pages/favorites/SparkFavorites"),
   "/academy": () => import("@/components/pages/academy/SparkAcademy"),

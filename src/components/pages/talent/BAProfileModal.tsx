@@ -11,8 +11,13 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { displayEmail, formatPhone } from "./talentDisplay";
 import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
 import SparkOverlay from "@/shared/SparkOverlay";
+import SparkConfirm from "@/shared/SparkConfirm";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 import BAComplianceVaultSection from "./BAComplianceVaultSection";
+import BAAvailabilitySection from "./BAAvailabilitySection";
+import BANotesReviewsSection from "./BANotesReviewsSection";
+import { RevokeBrandCertificationMutation } from "@/api/mutations/ComplianceDocumentsMutations";
+import type { ComplianceDocumentsMutationsRevokeCertMutation as RevokeCertType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsRevokeCertMutation.graphql";
 
 /**
  * Openable BA TALENT profile pop-up (Search talent page).
@@ -67,11 +72,47 @@ const ProfileInner: React.FC<{
   const showAlert = useAlertStore((s) => s.showAlert);
   const autoOpenedRef = useRef(false);
 
+  const [fetchKey, setFetchKey] = useState(0);
+  const [revokingCert, setRevokingCert] = useState<{
+    id: string;
+    tenantName: string;
+  } | null>(null);
+
   const data = useLazyLoadQuery<AmbassadorProfileDetailQueryType>(
     AmbassadorProfileDetailQuery,
     { ambassadorUuid, tenantId: tenantId ?? null },
-    { fetchPolicy: "store-and-network" },
+    {
+      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
+      fetchKey,
+    },
   );
+  const [commitRevokeCert, revoking] = useMutation<RevokeCertType>(
+    RevokeBrandCertificationMutation,
+  );
+
+  const confirmRevokeCert = () => {
+    if (!revokingCert) return;
+    commitRevokeCert({
+      variables: { certificationId: revokingCert.id },
+      onCompleted: (res) => {
+        const out = res.revokeBrandCertification;
+        setRevokingCert(null);
+        if (!out.success) {
+          showAlert(out.message || "Could not revoke certification.", "error");
+          return;
+        }
+        setFetchKey((k) => k + 1);
+        showAlert(
+          out.message || `${revokingCert.tenantName} certification revoked.`,
+          "success",
+        );
+      },
+      onError: (err) => {
+        setRevokingCert(null);
+        showAlert(err.message, "error");
+      },
+    });
+  };
 
   // DM: open/get-or-create the 1:1 thread, then render it inline. The
   // thread uuid is what <ChatConversation> needs; once we have it the
@@ -414,16 +455,51 @@ const ProfileInner: React.FC<{
             {p.brandCertifications.map((cert) => (
               <span
                 key={cert.id}
-                className={`chip chip-sm ${cert.status === "certified" ? "chip-lime" : "chip-gold"}`}
+                className={`chip chip-sm inline-flex items-center gap-1.5 ${cert.status === "certified" ? "chip-lime" : "chip-gold"}`}
                 title={`Quiz v${cert.quizVersion} of v${cert.currentVersion} · ${cert.scoreCorrect}/${cert.scoreTotal}`}
               >
-                {cert.tenantName || "Brand"} ·{" "}
-                {cert.status === "certified"
-                  ? `Certified v${cert.quizVersion}`
-                  : `Re-cert needed (v${cert.quizVersion}/${cert.currentVersion})`}
+                <span>
+                  {cert.tenantName || "Brand"} ·{" "}
+                  {cert.status === "certified"
+                    ? `Certified v${cert.quizVersion}`
+                    : `Re-cert needed (v${cert.quizVersion}/${cert.currentVersion})`}
+                </span>
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    disabled={revoking}
+                    onClick={() =>
+                      setRevokingCert({
+                        id: cert.id,
+                        tenantName: cert.tenantName || "Brand",
+                      })
+                    }
+                    title="Revoke this certification"
+                    className="underline text-[10px] font-bold cursor-pointer opacity-80 hover:opacity-100"
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      color: "inherit",
+                    }}
+                  >
+                    Revoke
+                  </button>
+                ) : null}
               </span>
             ))}
           </div>
+          {revokingCert ? (
+            <SparkConfirm
+              title={`Revoke ${revokingCert.tenantName} certification?`}
+              body="This ambassador will need to re-pass the brand quiz before their next shift."
+              confirmLabel="Revoke certification"
+              tone="danger"
+              busy={revoking}
+              onConfirm={confirmRevokeCert}
+              onCancel={() => setRevokingCert(null)}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -431,6 +507,20 @@ const ProfileInner: React.FC<{
       {isAdmin && p.ambassador?.id ? (
         <Suspense fallback={null}>
           <BAComplianceVaultSection ambassadorId={p.ambassador.id} />
+        </Suspense>
+      ) : null}
+
+      {/* Admin Availability & Blackouts */}
+      {isAdmin && p.ambassador?.id ? (
+        <Suspense fallback={null}>
+          <BAAvailabilitySection ambassadorId={p.ambassador.id} />
+        </Suspense>
+      ) : null}
+
+      {/* Admin Internal Notes & Post-Shift Reviews */}
+      {isAdmin && p.ambassador?.id ? (
+        <Suspense fallback={null}>
+          <BANotesReviewsSection ambassadorId={p.ambassador.id} />
         </Suspense>
       ) : null}
 

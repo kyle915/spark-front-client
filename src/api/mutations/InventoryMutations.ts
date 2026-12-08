@@ -158,3 +158,15 @@ export const LogClientReplenishmentShipmentMutation = graphql`
     }
   }
 `;
+
+export const NudgeOverdueDemoKitMutation = graphql`
+  mutation InventoryMutationsNudgeOverdueDemoKitMutation(
+    $tenantId: ID!
+    $kitUuid: String!
+  ) {
+    nudgeOverdueDemoKit(tenantId: $tenantId, kitUuid: $kitUuid) {
+      ok
+      message
+    }
+  }
+`;

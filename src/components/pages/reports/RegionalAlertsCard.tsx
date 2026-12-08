@@ -30,6 +30,10 @@ import type { RetentionAutomationMutationsUpsertRegionalAlertSubscriptionMutatio
 import type { RetentionAutomationMutationsDeleteRegionalAlertSubscriptionMutation as DeleteType } from "@/api/mutations/__generated__/RetentionAutomationMutationsDeleteRegionalAlertSubscriptionMutation.graphql";
 import type { RetentionAutomationMutationsSendTestRegionalAlertMutation as TestType } from "@/api/mutations/__generated__/RetentionAutomationMutationsSendTestRegionalAlertMutation.graphql";
 import { parseCsvTokens } from "./regionalAlertsHelpers";
+import {
+  detectWebhookWireFormat,
+  webhookFormatBadgeLabel,
+} from "@/pilot/webhookFormatBadge";
 import { BellToggle, InkSwitch } from "@/motion/InkSwitch";
 import { ChipInput } from "@/motion/ChipInput";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -549,20 +553,36 @@ export const RegionalAlertsCard: React.FC<{
                 label={
                   <span className="inline-flex items-center gap-1.5" style={TEXT}>
                     <Webhook size={13} />
-                    <span>Signed HTTPS webhook (Slack / Zapier / CRM)</span>
+                    <span>Signed HTTPS webhook (Slack / Teams / Zapier / CRM)</span>
                   </span>
                 }
                 ariaLabel="Signed HTTPS webhook"
               />
               {notifyWebhook ? (
-                <input
-                  type="url"
-                  value={webhookUrl}
-                  onChange={(e) => setWebhookUrl(e.target.value)}
-                  placeholder="https://hooks.zapier.com/hooks/catch/..."
-                  className="w-full rounded-lg px-2.5 py-1.5 text-xs outline-none"
-                  style={FIELD}
-                />
+                <div className="space-y-1">
+                  <input
+                    type="url"
+                    value={webhookUrl}
+                    onChange={(e) => setWebhookUrl(e.target.value)}
+                    placeholder="https://hooks.slack.com/services/... or MS Teams / Zapier URL"
+                    className="w-full rounded-lg px-2.5 py-1.5 text-xs outline-none"
+                    style={FIELD}
+                  />
+                  {(() => {
+                    const fmt = webhookFormatBadgeLabel(
+                      detectWebhookWireFormat(webhookUrl),
+                    );
+                    if (!fmt) return null;
+                    return (
+                      <p
+                        className="text-[11px] font-semibold m-0"
+                        style={{ color: "var(--spark-ok-ink)" }}
+                      >
+                        Native {fmt} formatting enabled automatically.
+                      </p>
+                    );
+                  })()}
+                </div>
               ) : null}
             </div>
           </div>
@@ -702,7 +722,8 @@ export const RegionalAlertsCard: React.FC<{
                     style={{ background: "var(--spark-surface)", ...BORDER, ...SECONDARY }}
                   >
                     <Webhook size={10.5} />
-                    Signed webhook
+                    {webhookFormatBadgeLabel(detectWebhookWireFormat(sub.webhookUrl)) ??
+                      "Signed webhook"}
                   </span>
                 ) : null}
               </div>

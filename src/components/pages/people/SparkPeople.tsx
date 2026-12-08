@@ -24,6 +24,7 @@ import type { SendTestClientReportMutation as SendTestClientReportMutationType }
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import BaActivationPanel from "./BaActivationPanel";
+import { ComplianceQueuePanel } from "./SparkComplianceQueue";
 import {
   DefaultRmmSelector,
   PeopleTabsSwitcher,
@@ -982,6 +983,19 @@ const Inner: React.FC<{
               answers them with an empty list). */}
           <BaActivationPanel />
         </>
+      ) : activeTab === "compliance" ? (
+        <Suspense
+          fallback={
+            <div
+              className="spark-card p-8 text-center text-sm"
+              style={{ color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))" }}
+            >
+              Loading compliance queue…
+            </div>
+          }
+        >
+          <ComplianceQueuePanel embedded />
+        </Suspense>
       ) : (
         <div className="space-y-6">
           {/* Default recipient for external (public-form) requests. Picking
@@ -1356,8 +1370,8 @@ export default function SparkPeople() {
   const handleChangeTab = (next: PeopleTab) => {
     setActiveTab(next);
     const updated = new URLSearchParams(searchParams);
-    if (next === "routing") {
-      updated.set("tab", "routing");
+    if (next === "routing" || next === "compliance") {
+      updated.set("tab", next);
     } else {
       updated.delete("tab");
     }

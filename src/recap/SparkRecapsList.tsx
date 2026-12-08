@@ -42,8 +42,14 @@ import {
   openOrDownloadRecapPdf,
 } from "@/recap/recapBulkPdf";
 import { BulkApproveRecapsMutation } from "@/api/mutations/BulkApproveRecapsMutation";
+import {
+  BulkApproveCleanRecapsMutation,
+  DeclineCustomRecapMutation,
+} from "@/api/mutations/RecapOpsQaMutations";
 import { bulkApproveMessage, idsByKind, selectedRows } from "@/recap/recapSelection";
 import type { BulkApproveRecapsMutation as BulkApproveRecapsMutationType } from "@api/mutations/__generated__/BulkApproveRecapsMutation.graphql";
+import type { RecapOpsQaMutationsBulkApproveCleanMutation as BulkApproveCleanMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsBulkApproveCleanMutation.graphql";
+import type { RecapOpsQaMutationsDeclineCustomMutation as DeclineCustomMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsDeclineCustomMutation.graphql";
 import { ArchiveRecapMutation } from "@/api/mutations/ArchiveRecapMutation";
 import type { ArchiveRecapMutation as ArchiveRecapMutationType } from "@/api/mutations/__generated__/ArchiveRecapMutation.graphql";
 import { ArchiveCustomRecapMutation } from "@/api/mutations/ArchiveCustomRecapMutation";
@@ -3104,6 +3110,13 @@ export default function SparkRecapsList() {
     );
   const [commitBulkApprove, isBulkApproving] =
     useMutation<BulkApproveRecapsMutationType>(BulkApproveRecapsMutation);
+  const [commitBulkApproveClean, isBulkApprovingClean] =
+    useMutation<BulkApproveCleanMutationType>(BulkApproveCleanRecapsMutation);
+  const [commitDeclineQuickPeek, isDecliningQuickPeek] =
+    useMutation<DeclineCustomMutationType>(DeclineCustomRecapMutation);
+  const [confirmApproveCleanTargets, setConfirmApproveCleanTargets] = useState<
+    Recap[] | null
+  >(null);
   const [commitArchiveRecap] =
     useMutation<ArchiveRecapMutationType>(ArchiveRecapMutation);
   const [commitArchiveCustomRecap] =
@@ -3429,9 +3442,75 @@ export default function SparkRecapsList() {
     commitApproveTargets(selectedRecaps);
   };
 
+  const executeApproveAllClean = (cleanTargets: Recap[]) => {
+    if (cleanTargets.length === 0 || isBulkApprovingClean || approvePhase !== "idle") {
+      return;
+    }
+    if (!tenantId) {
+      setConfirmApproveCleanTargets(null);
+      commitApproveTargets(cleanTargets);
+      return;
+    }
+    setApprovePhase("pending");
+    const byKind = idsByKind(cleanTargets);
+    const allTargetIds = [...byKind.recapIds, ...byKind.customRecapIds];
+    const allTargetUuids = cleanTargets.map((r) => r.uuid).filter(Boolean);
+    commitBulkApproveClean({
+      variables: {
+        input: {
+          tenantId,
+          limit: Math.max(cleanTargets.length, 50),
+        },
+      },
+      onCompleted: (res) => {
+        const payload = res.bulkApproveCleanRecaps;
+        const approvedCount = payload?.updatedCount ?? 0;
+        const skippedCount = payload?.skippedCount ?? 0;
+        setConfirmApproveCleanTargets(null);
+        if (approvedCount > 0) {
+          for (const uuid of allTargetUuids) {
+            markRecapReviewedInQueue(uuid, { approved: true });
+          }
+          notifyRecapApprovalChanged({
+            ids: allTargetIds,
+            uuids: allTargetUuids,
+            approved: true,
+            source: "recaps-list",
+          });
+          void refreshSidebarCounts(environment, tenantId);
+          setJustApprovedIds(new Set(allTargetIds));
+          setApprovePhase("success");
+          showAlert(
+            skippedCount > 0
+              ? `Approved ${approvedCount} clean recap${approvedCount === 1 ? "" : "s"} (${skippedCount} held for review).`
+              : `Approved ${approvedCount} clean recap${approvedCount === 1 ? "" : "s"}.`,
+            "success",
+          );
+          void holdActionSuccess().then(() => {
+            clearSelection();
+            setApprovePhase("idle");
+            setJustApprovedIds(new Set());
+            setRefreshKey((k) => k + 1);
+          });
+        } else {
+          setApprovePhase("idle");
+          showAlert(
+            payload?.message || "No clean recaps qualified for server-gated auto-approval.",
+            "info",
+          );
+        }
+      },
+      onError: (err) => {
+        setConfirmApproveCleanTargets(null);
+        setApprovePhase("idle");
+        showAlert(err.message, "error");
+      },
+    });
+  };
+
   /**
    * Admin-only: approve every explicitly Clean row on the loaded Needs-review
-   * set. Missing / pending / failed triage never counts as Clean (Codex P1).
+   * set via the server-side confidence-gated bulkApproveCleanRecaps mutation.
    */
   const approveAllClean = () => {
     if (isClient || !flagsEnabled || !triageReady) return;
@@ -3446,7 +3525,7 @@ export default function SparkRecapsList() {
       showAlert("No clean recaps to approve on this page.", "info");
       return;
     }
-    commitApproveTargets(cleanTargets);
+    setConfirmApproveCleanTargets(cleanTargets);
   };
 
   // Bulk archive — manual ops only (AI never archives). Reuses the detail
@@ -4047,6 +4126,29 @@ export default function SparkRecapsList() {
               ]}
             />
           )}
+
+          {!isClient &&
+            pipelineKey === "needs_review" &&
+            flagsEnabled &&
+            triageReady &&
+            triageCounts.clean > 0 && (
+              <button
+                type="button"
+                disabled={
+                  isBulkApproving ||
+                  isBulkApprovingClean ||
+                  approvePhase !== "idle"
+                }
+                onClick={() => approveAllClean()}
+                title="Approve only Clean recaps with zero flags — Needs Eyes rows remain for manual review"
+                className="rounded-xl px-3 py-1.5 text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                style={limeBtn}
+              >
+                {isBulkApprovingClean
+                  ? "Approving Clean…"
+                  : `Approve Clean (${triageCounts.clean})`}
+              </button>
+            )}
 
           {/* Type filter popover (replaces separate stacked type-chip row) */}
           <div className="relative shrink-0" ref={typeMenuRef}>
@@ -5288,6 +5390,34 @@ export default function SparkRecapsList() {
                 if (nxt) setPeekUuid(nxt.uuid);
               }
             }}
+            declining={isDecliningQuickPeek}
+            onDecline={(item, opts) => {
+              if (item.kind !== "custom") return;
+              commitDeclineQuickPeek({
+                variables: {
+                  input: {
+                    id: item.id,
+                    reason: opts.reason,
+                    notifyBa: opts.notifyBa,
+                    requestRetake: opts.requestRetake,
+                  },
+                },
+                onCompleted: (res) => {
+                  const out = res.declineCustomRecap;
+                  if (out?.success) {
+                    showAlert(out.message || "Sent back to ambassador.", "success");
+                    setRefreshKey((k) => k + 1);
+                    if (peekIdx >= 0 && peekIdx < visibleRecaps.length - 1) {
+                      const nxt = visibleRecaps[peekIdx + 1];
+                      if (nxt) setPeekUuid(nxt.uuid);
+                    }
+                  } else {
+                    showAlert(out?.message || "Could not send recap back.", "error");
+                  }
+                },
+                onError: (err) => showAlert(err.message, "error"),
+              });
+            }}
             onCopyShareLink={async (item) => {
               const url = buildPublicRecapShareUrl(
                 recapShareOrigin(),
@@ -5363,6 +5493,17 @@ export default function SparkRecapsList() {
           busy={isBulkArchiving}
           onConfirm={() => void executeArchiveSelected()}
           onCancel={() => setConfirmArchiveTargets(null)}
+        />
+      ) : null}
+      {confirmApproveCleanTargets ? (
+        <SparkConfirm
+          kicker="Confidence-gated approval"
+          title={`Approve ${confirmApproveCleanTargets.length} clean recap${confirmApproveCleanTargets.length === 1 ? "" : "s"}?`}
+          body="The server re-verifies that every recap passes Clean QA with zero open flags before approving and emailing the brand. Any flagged recaps are automatically held back for review."
+          confirmLabel={`Approve ${confirmApproveCleanTargets.length} clean`}
+          busy={isBulkApprovingClean}
+          onConfirm={() => executeApproveAllClean(confirmApproveCleanTargets)}
+          onCancel={() => setConfirmApproveCleanTargets(null)}
         />
       ) : null}
     </Layout>

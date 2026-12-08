@@ -1,5 +1,9 @@
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkOverlay from "@/shared/SparkOverlay";
+import { RecapAiQaCard } from "@/recap/RecapAiQaCard";
+import { DeclineCustomRecapMutation } from "@/api/mutations/RecapOpsQaMutations";
+import type { RecapOpsQaMutationsDeclineCustomMutation as DeclineCustomRecapMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsDeclineCustomMutation.graphql";
 import CalmImg from "@/shared/CalmImg";
 import AskAiButton from "@/components/ai/AskAiButton";
 import { DownloadRingButton } from "@/motion/FeedbackActionButton";
@@ -1094,6 +1098,49 @@ const RecapCustomViewInner = ({
     ? (acceptStoreChoice ?? tickedByDefault(retailerProposal))
     : false;
 
+  const [commitDeclineCustom, isDecliningCustom] =
+    useMutation<DeclineCustomRecapMutationType>(DeclineCustomRecapMutation);
+  const [declineModalOpen, setDeclineModalOpen] = useState(false);
+  const [declineReasonDraft, setDeclineReasonDraft] = useState("");
+  const [declineNotifyBa, setDeclineNotifyBa] = useState(true);
+  const [declineRequestRetake, setDeclineRequestRetake] = useState(true);
+
+  const handleDeclineRecap = useCallback(() => {
+    if (!recap?.id || isDecliningCustom || !declineReasonDraft.trim()) return;
+    commitDeclineCustom({
+      variables: {
+        input: {
+          id: recap.id as string,
+          reason: declineReasonDraft.trim(),
+          notifyBa: declineNotifyBa,
+          requestRetake: declineRequestRetake,
+        },
+      },
+      onCompleted: (res) => {
+        const out = res.declineCustomRecap;
+        if (out?.success) {
+          setDeclineModalOpen(false);
+          setDeclineReasonDraft("");
+          markRecapsListNeedsRefresh();
+          showAlert(out.message || "Recap sent back to ambassador.", "success");
+          onRefresh();
+        } else {
+          showAlert(out?.message || "Could not send recap back.", "error");
+        }
+      },
+      onError: (err) => showAlert(err.message, "error"),
+    });
+  }, [
+    recap?.id,
+    isDecliningCustom,
+    declineReasonDraft,
+    declineNotifyBa,
+    declineRequestRetake,
+    commitDeclineCustom,
+    showAlert,
+    onRefresh,
+  ]);
+
   const handleApprove = useCallback(
     (advanceToNext = false) => {
       if (!recap?.id || approvePhase !== "idle") return;
@@ -2050,6 +2097,7 @@ const RecapCustomViewInner = ({
           </Suspense>
           )}
           {!isClient && <RecapPhotoReusePanel recapId={recap.id} isCustom />}
+          {!isClient && <RecapAiQaCard recapId={recap.id} isCustom={true} />}
           {/* Which photos lead client-facing views. Staff only (the server
               refuses anyone else); approved recaps are the ones scored. */}
           {!isClient && <RecapBestPhotosPanel recapId={recap.id} />}
@@ -3400,6 +3448,10 @@ const RecapCustomViewInner = ({
                     queueInfo.nextUnapproved
                       ? () => handleApprove(true)
                       : null,
+                  onDecline:
+                    !recap.approved && !recap.archivedAt
+                      ? () => setDeclineModalOpen(true)
+                      : null,
                 }
               : null
           }
@@ -3418,6 +3470,18 @@ const RecapCustomViewInner = ({
                 ]
               : []),
             { key: "share", label: "↗ Share", onClick: openShare },
+            ...(!recap.approved && !recap.archivedAt
+              ? [
+                  {
+                    key: "send-back",
+                    label: "Send back / Retake",
+                    onClick: () => setDeclineModalOpen(true),
+                    disabled: isDecliningCustom,
+                    title:
+                      "Send this recap back to the BA with a 1-tap photo/check-in retake link (d)",
+                  },
+                ]
+              : []),
             {
               key: "edit",
               label: "✎ Edit recap",
@@ -3503,6 +3567,88 @@ const RecapCustomViewInner = ({
           )}
         </RecapStickyOpsBar>
       )}
+
+      {declineModalOpen && !isClient ? (
+        <SparkOverlay
+          onClose={() => {
+            if (!isDecliningCustom) setDeclineModalOpen(false);
+          }}
+          size="md"
+          label="Send recap back to ambassador"
+        >
+          <div className="space-y-4">
+            <div>
+              <p
+                className="mono text-[10px] mb-1"
+                style={{ letterSpacing: "0.16em", color: "var(--spark-orange)" }}
+              >
+                SEND BACK FOR RETAKE
+              </p>
+              <h2 className="text-lg font-bold">Request fixes from ambassador</h2>
+              <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
+                Marks this recap unapproved and alerts the ambassador with your note and a direct check-in/retake link.
+              </p>
+            </div>
+            <textarea
+              rows={3}
+              value={declineReasonDraft}
+              onChange={(e) => setDeclineReasonDraft(e.target.value)}
+              placeholder="Describe what needs updating (e.g., blurry endcap photo, confirm units sold)…"
+              className="w-full rounded-xl px-3 py-2 text-sm resize-y"
+              style={{
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            />
+            <div className="flex flex-col gap-2 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={declineNotifyBa}
+                  onChange={(e) => setDeclineNotifyBa(e.target.checked)}
+                />
+                <span>Notify ambassador via email &amp; SMS</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={declineRequestRetake}
+                  onChange={(e) => setDeclineRequestRetake(e.target.checked)}
+                />
+                <span>Include 1-tap photo / check-in retake link</span>
+              </label>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={isDecliningCustom}
+                onClick={() => setDeclineModalOpen(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold"
+                style={{
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                  background: "transparent",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDecliningCustom || !declineReasonDraft.trim()}
+                onClick={handleDeclineRecap}
+                className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
+                style={{
+                  background: "var(--spark-orange)",
+                  color: "#ffffff",
+                }}
+              >
+                {isDecliningCustom ? "Sending…" : "Send back to BA"}
+              </button>
+            </div>
+          </div>
+        </SparkOverlay>
+      ) : null}
 
       {currentPreview && (
         <ImagePreviewModal

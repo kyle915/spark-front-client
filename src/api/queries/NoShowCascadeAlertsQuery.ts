@@ -18,6 +18,8 @@ export const NoShowCascadeAlertsQuery = graphql`
       triggerReason
       status
       minutesPastStart
+      notifiedBackupBas
+      deliveryAudit
       notes
       dispatchedAt
       createdAt

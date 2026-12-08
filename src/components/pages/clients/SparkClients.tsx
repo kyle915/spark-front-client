@@ -25,6 +25,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import InviteUserModal from "@/components/pages/people/InviteUserModal";
+import { SalesAssistOverviewPanel } from "./CloseSalesAssistCard";
 import {
   describeUserActivation,
   resendUserInviteLink,
@@ -42,7 +43,7 @@ type ClientNode = NonNullable<
   >["node"]
 >;
 
-type ClientsViewTab = "brands" | "stakeholders";
+type ClientsViewTab = "brands" | "stakeholders" | "sales_assist";
 
 const Inner: React.FC = () => {
   const navigate = useNavigate();
@@ -209,6 +210,25 @@ const Inner: React.FC = () => {
               </span>
             ) : null}
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewTab === "sales_assist"}
+            onClick={() => setViewTab("sales_assist")}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+            style={{
+              background:
+                viewTab === "sales_assist"
+                  ? "var(--spark-card)"
+                  : "transparent",
+              color:
+                viewTab === "sales_assist"
+                  ? "var(--spark-text)"
+                  : "var(--spark-text-meta)",
+            }}
+          >
+            Sales Assist
+          </button>
         </div>
 
         <input
@@ -357,6 +377,23 @@ const Inner: React.FC = () => {
             </div>
           )}
         </>
+      ) : viewTab === "sales_assist" ? (
+        <Suspense
+          fallback={
+            <div
+              className="spark-card p-8 text-center text-sm"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Loading Close CRM Sales Assist…
+            </div>
+          }
+        >
+          <SalesAssistOverviewPanel
+            onOpenBrand={(tid, bName) =>
+              navigate(`/clients/${tid}`, { state: { clientName: bName } })
+            }
+          />
+        </Suspense>
       ) : (
         <div className="space-y-4">
           {/* Stakeholder filter pills */}

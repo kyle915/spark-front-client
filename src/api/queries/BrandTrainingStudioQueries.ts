@@ -81,6 +81,7 @@ export const BrandReadinessRosterQuery = graphql`
         status
         certified
         needsRecert
+        certificationId
         certifiedAt
         quizVersion
         currentVersion

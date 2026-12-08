@@ -33,6 +33,7 @@ const ROUTE_TITLES: Record<string, RouteTitle> = {
   "/walkups": { parent: "Review", title: "Walk-ups" },
   "/people": { parent: "People", title: "People" },
   "/people/pending": { parent: "People", title: "Pending Ambassadors" },
+  "/people/compliance": { parent: "People", title: "Compliance Queue" },
   "/talent": { parent: "People", title: "Search Talent" },
   "/favorites": { parent: "People", title: "Favorites" },
   "/team": { parent: "People", title: "Team" },

@@ -395,14 +395,38 @@ const Inner: React.FC<{
     { fetchKey: refreshKey, fetchPolicy: "store-and-network" },
   );
 
-  const cascadeEventKeys = useMemo(() => {
+  const { cascadeEventKeys, cascadeSummaryByEvent } = useMemo(() => {
     const keys = new Set<string>();
+    const summary = new Map<
+      string,
+      { status: string; rescueCount: number; claimedByName: string | null }
+    >();
     for (const a of cascadeData?.noShowCascadeAlerts ?? []) {
-      if (!a || !ACTIVE_CASCADE.has(a.status)) continue;
-      if (a.eventUuid) keys.add(String(a.eventUuid));
-      else if (a.eventName) keys.add(a.eventName.trim().toLowerCase());
+      if (!a) continue;
+      const key = a.eventUuid
+        ? String(a.eventUuid)
+        : (a.eventName ?? "").trim().toLowerCase();
+      if (!key) continue;
+      if (ACTIVE_CASCADE.has(a.status)) {
+        keys.add(key);
+      }
+      const notified = Array.isArray(a.notifiedBackupBas)
+        ? (a.notifiedBackupBas as Array<Record<string, unknown>>)
+        : [];
+      const rescueCount = notified.filter((row) => Boolean(row?.rescueUrl)).length;
+      const audit =
+        a.deliveryAudit && typeof a.deliveryAudit === "object"
+          ? (a.deliveryAudit as Record<string, unknown>)
+          : null;
+      const claimedByName =
+        typeof audit?.claimedByName === "string" && audit.claimedByName.trim()
+          ? audit.claimedByName.trim()
+          : null;
+      if (ACTIVE_CASCADE.has(a.status) || claimedByName) {
+        summary.set(key, { status: a.status, rescueCount, claimedByName });
+      }
     }
-    return keys;
+    return { cascadeEventKeys: keys, cascadeSummaryByEvent: summary };
   }, [cascadeData]);
 
   const appearance = useAppearance();
@@ -571,6 +595,35 @@ const Inner: React.FC<{
                       }}
                     />
                   ) : null}
+                  {(() => {
+                    const cInfo =
+                      cascadeSummaryByEvent.get(s.eventUuid) ??
+                      cascadeSummaryByEvent.get(
+                        (s.eventName ?? "").trim().toLowerCase(),
+                      );
+                    if (!cInfo) return null;
+                    if (cInfo.claimedByName) {
+                      return (
+                        <span
+                          className="chip chip-sm chip-lime"
+                          title="Claimed via 1-tap backup rescue link"
+                        >
+                          Covered by {cInfo.claimedByName}
+                        </span>
+                      );
+                    }
+                    if (cInfo.rescueCount > 0) {
+                      return (
+                        <span
+                          className="chip chip-sm chip-gold"
+                          title="Backup ambassadors received 1-tap SMS/email claim links"
+                        >
+                          1-tap rescue link sent ({cInfo.rescueCount})
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
                   {staffTools && s.noShows > 0 ? (
                     <TriggerBackupAlertButton
                       eventUuid={s.eventUuid}

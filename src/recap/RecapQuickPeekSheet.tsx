@@ -26,6 +26,7 @@ import { recapIsEmptyShell } from "./recapListFilters";
 import { recapRowStatus } from "./recapRowStatus";
 import { NeedsEyesWhy } from "./NeedsEyesWhy";
 import { RecapReviewFlagBadges } from "./RecapReviewFlagBadges";
+import { RecapAiQaCard } from "./RecapAiQaCard";
 import type { ReviewFlagSummary } from "./reviewCheckDisplay";
 import { resolveRecapQuickPeekKey } from "./recapQuickPeek";
 import { prefetchQuickPeekPhotos, useQuickPeekPhotos } from "./useQuickPeekPhotos";
@@ -101,6 +102,8 @@ export function RecapQuickPeekSheet({
   approving = false,
   onApprove,
   onApproveAndNext,
+  onDecline,
+  declining = false,
   onRequestFeedback,
   onCopyShareLink,
   onOpenShareModal,
@@ -124,6 +127,11 @@ export function RecapQuickPeekSheet({
   approving?: boolean;
   onApprove?: (recap: RecapQuickPeekItem) => void;
   onApproveAndNext?: (recap: RecapQuickPeekItem) => void;
+  onDecline?: (
+    recap: RecapQuickPeekItem,
+    opts: { reason: string; notifyBa: boolean; requestRetake: boolean },
+  ) => void;
+  declining?: boolean;
   onRequestFeedback?: (recap: RecapQuickPeekItem, comment: string) => void;
   onCopyShareLink?: (recap: RecapQuickPeekItem) => Promise<void> | void;
   onOpenShareModal?: (recap: RecapQuickPeekItem) => void;
@@ -142,6 +150,10 @@ export function RecapQuickPeekSheet({
   const [zippingPhotos, setZippingPhotos] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackDraft, setFeedbackDraft] = useState("");
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [declineNotifyBa, setDeclineNotifyBa] = useState(true);
+  const [declineRetake, setDeclineRetake] = useState(true);
 
   const { photos, loadingPhotos } = useQuickPeekPhotos(recap, open);
   const tenantId = useAuthStore((s) => s.tenantId);
@@ -174,6 +186,10 @@ export function RecapQuickPeekSheet({
     setZippingPhotos(false);
     setFeedbackOpen(false);
     setFeedbackDraft("");
+    setDeclineOpen(false);
+    setDeclineReason("");
+    setDeclineNotifyBa(true);
+    setDeclineRetake(true);
   }, [recap?.uuid]);
 
   const emptyShell = recap ? recapIsEmptyShell(recap) : false;
@@ -185,6 +201,16 @@ export function RecapQuickPeekSheet({
       !emptyShell &&
       onApprove &&
       !approving,
+  );
+  const canDecline = Boolean(
+    recap &&
+      !isClient &&
+      !approved &&
+      !emptyShell &&
+      recap.kind === "custom" &&
+      onDecline &&
+      !approving &&
+      !declining,
   );
   const canShare = Boolean(recap?.shareToken && onCopyShareLink);
   const canDownloadPdf = Boolean(
@@ -303,6 +329,7 @@ export function RecapQuickPeekSheet({
         altKey: e.altKey,
         isTypingTarget: isTypingTarget(e.target),
         canApprove,
+        canDecline,
         canShare,
         canDownloadPdf,
         hasMultiplePhotos,
@@ -317,6 +344,7 @@ export function RecapQuickPeekSheet({
         setPhotoIndex((cur) => (cur >= photos.length - 1 ? 0 : cur + 1));
       } else if (action === "approve_and_next") handleApproveAndNext(recap);
       else if (action === "approve" && onApprove) onApprove(recap);
+      else if (action === "decline") setDeclineOpen((v) => !v);
       else if (action === "share") void handleCopyShare();
       else if (action === "download_pdf") void handleDownloadPdf();
       else if (action === "open_full") onOpenFull(recap);
@@ -327,6 +355,7 @@ export function RecapQuickPeekSheet({
     open,
     recap,
     canApprove,
+    canDecline,
     canShare,
     canDownloadPdf,
     hasMultiplePhotos,
@@ -420,6 +449,14 @@ export function RecapQuickPeekSheet({
               <RecapReviewFlagBadges flags={reviewFlags} />
               <NeedsEyesWhy text={needsEyesWhy ?? null} />
             </div>
+          ) : null}
+
+          {!isClient && !emptyShell && recap.id ? (
+            <RecapAiQaCard
+              recapId={recap.id}
+              isCustom={recap.kind === "custom"}
+              compact
+            />
           ) : null}
 
           {displayHeroUrl && !heroFailed ? (
@@ -749,7 +786,103 @@ export function RecapQuickPeekSheet({
                   Request changes
                 </button>
               ) : null}
+              {canDecline ? (
+                <button
+                  type="button"
+                  disabled={approving || declining}
+                  onClick={() => setDeclineOpen((v) => !v)}
+                  title="Send back to ambassador for edits or photo retake (D)"
+                  className="px-3.5 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                  style={{
+                    border: `1px solid ${declineOpen ? "var(--spark-orange)" : "var(--spark-border)"}`,
+                    color: declineOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
+                    background: declineOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
+                  }}
+                >
+                  <span>Send back / Retake</span>
+                  <kbd className="mono text-[10px] opacity-75 px-1.5 py-0.5 rounded border border-[var(--spark-border)]">
+                    D
+                  </kbd>
+                </button>
+              ) : null}
             </>
+          ) : null}
+
+          {declineOpen && canDecline && onDecline ? (
+            <div className="w-full pt-2 flex flex-col gap-2">
+              <textarea
+                rows={2}
+                value={declineReason}
+                onChange={(e) => setDeclineReason(e.target.value)}
+                placeholder="Tell the ambassador what needs fixing (e.g. blurry display photo, missing case count)…"
+                className="w-full rounded-lg px-3 py-2 text-sm resize-y"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={declineNotifyBa}
+                      onChange={(e) => setDeclineNotifyBa(e.target.checked)}
+                    />
+                    <span>Notify BA (Email &amp; SMS)</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={declineRetake}
+                      onChange={(e) => setDeclineRetake(e.target.checked)}
+                    />
+                    <span>Include 1-tap photo retake link</span>
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={declining}
+                    onClick={() => {
+                      setDeclineOpen(false);
+                      setDeclineReason("");
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                    style={{
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-secondary)",
+                      background: "transparent",
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={declining || !declineReason.trim()}
+                    onClick={() => {
+                      const reason = declineReason.trim();
+                      if (!reason) return;
+                      onDecline(recap, {
+                        reason,
+                        notifyBa: declineNotifyBa,
+                        requestRetake: declineRetake,
+                      });
+                      setDeclineOpen(false);
+                      setDeclineReason("");
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
+                    style={{
+                      background: "var(--spark-orange)",
+                      color: "#ffffff",
+                    }}
+                  >
+                    {declining ? "Sending back…" : "Send back to BA"}
+                  </button>
+                </div>
+              </div>
+            </div>
           ) : null}
 
           {feedbackOpen && isClient && allowClientApprove && onRequestFeedback ? (

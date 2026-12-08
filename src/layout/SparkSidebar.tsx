@@ -16,6 +16,8 @@ import {
 } from "./clientSidebarNav";
 import { SidebarWorkspaceCapabilitiesQuery } from "@/api/queries/SidebarWorkspaceCapabilitiesQuery";
 import type { SidebarWorkspaceCapabilitiesQuery as SidebarWorkspaceCapabilitiesQueryType } from "@api/queries/__generated__/SidebarWorkspaceCapabilitiesQuery.graphql";
+import { ComplianceDocumentsSummaryQuery } from "@/api/queries/ComplianceDocumentsQueries";
+import type { ComplianceDocumentsQueriesSummaryQuery as ComplianceSummaryQueryType } from "@api/queries/__generated__/ComplianceDocumentsQueriesSummaryQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
@@ -303,6 +305,12 @@ const SECTIONS: NavSection[] = [
         label: "People",
         Icon: UsersRound,
         to: "/people",
+        adminOnly: true,
+      },
+      {
+        label: "Compliance",
+        Icon: ShieldCheck,
+        to: "/people/compliance",
         adminOnly: true,
       },
       { label: "Search Talent", Icon: Users, to: "/talent" },
@@ -651,8 +659,9 @@ const SidebarNav: React.FC<{
   sections: NavSection[];
   pathname: string;
   isClient: boolean;
+  complianceAttentionCount?: number;
   onStub: (label: string) => void;
-}> = ({ sections, pathname, isClient, onStub }) => {
+}> = ({ sections, pathname, isClient, complianceAttentionCount = 0, onStub }) => {
   const { collapsed } = useMobileNav();
   const counts = useSidebarCounts();
   // Chat unread is on its own polled hook (60s) so it can refresh
@@ -711,6 +720,15 @@ const SidebarNav: React.FC<{
           tone: "orange",
           label: `${counts.alertsUnread} unread in Inbox & Activity`,
         };
+      if (it.to === "/people/compliance" && !isClient && complianceAttentionCount > 0)
+        chip = {
+          text:
+            complianceAttentionCount > 99
+              ? "99+"
+              : String(complianceAttentionCount),
+          tone: "orange",
+          label: `${complianceAttentionCount} compliance items need review`,
+        };
       return chip ? { ...it, chip } : it;
     }),
   }));
@@ -767,6 +785,34 @@ export const SparkSidebar: React.FC = () => {
     WorkspaceCapabilitySnapshot,
     "contexts" | "workspaceOverview"
   > | null>(null);
+  const [complianceAttentionCount, setComplianceAttentionCount] = useState(0);
+
+  useEffect(() => {
+    if (isClient || !token) {
+      setComplianceAttentionCount(0);
+      return;
+    }
+    let cancelled = false;
+    fetchQuery<ComplianceSummaryQueryType>(
+      environment,
+      ComplianceDocumentsSummaryQuery,
+      {},
+      { fetchPolicy: "store-or-network" },
+    )
+      .toPromise()
+      .then((res) => {
+        if (cancelled || !res) return;
+        setComplianceAttentionCount(
+          res.complianceDocumentsSummary?.totalAttentionCount ?? 0,
+        );
+      })
+      .catch(() => {
+        /* ignore when offline/unmocked */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isClient, token, tenantId, workspaceEpoch]);
 
   useEffect(() => {
     if (!isClient || !token) {
@@ -1023,6 +1069,7 @@ export const SparkSidebar: React.FC = () => {
             sections={visibleSections}
             pathname={pathname}
             isClient={isClient}
+            complianceAttentionCount={complianceAttentionCount}
             onStub={onStub}
           />
         </Suspense>

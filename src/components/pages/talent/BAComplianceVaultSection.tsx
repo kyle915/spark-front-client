@@ -1,11 +1,16 @@
 import React, { useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Check, ExternalLink, ShieldCheck, X } from "lucide-react";
+import { Check, ExternalLink, ShieldCheck, Trash2, X } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
+import SparkConfirm from "@/shared/SparkConfirm";
 import { AmbassadorDocumentsQuery } from "@/api/queries/ComplianceDocumentsQueries";
 import type { ComplianceDocumentsQueriesAmbassadorDocsQuery as DocsQueryType } from "@api/queries/__generated__/ComplianceDocumentsQueriesAmbassadorDocsQuery.graphql";
-import { VerifyAmbassadorDocumentMutation } from "@/api/mutations/ComplianceDocumentsMutations";
+import {
+  DeleteAmbassadorDocumentAdminMutation,
+  VerifyAmbassadorDocumentMutation,
+} from "@/api/mutations/ComplianceDocumentsMutations";
 import type { ComplianceDocumentsMutationsVerifyMutation as VerifyType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsVerifyMutation.graphql";
+import type { ComplianceDocumentsMutationsDeleteAdminMutation as DeleteAdminType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsDeleteAdminMutation.graphql";
 
 const labelMini: React.CSSProperties = {
   fontFamily: "var(--font-mono, monospace)",
@@ -34,6 +39,9 @@ export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
   const [fetchKey, setFetchKey] = useState(0);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [reasonDraft, setReasonDraft] = useState("");
+  const [archivingDoc, setArchivingDoc] = useState<{ id: string; title: string } | null>(
+    null,
+  );
 
   const data = useLazyLoadQuery<DocsQueryType>(
     AmbassadorDocumentsQuery,
@@ -43,9 +51,34 @@ export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
       fetchKey,
     },
   );
-  const [commitVerify, busy] = useMutation<VerifyType>(
+  const [commitVerify, verifyBusy] = useMutation<VerifyType>(
     VerifyAmbassadorDocumentMutation,
   );
+  const [commitDeleteAdmin, deleteBusy] = useMutation<DeleteAdminType>(
+    DeleteAmbassadorDocumentAdminMutation,
+  );
+  const busy = verifyBusy || deleteBusy;
+
+  const confirmArchive = () => {
+    if (!archivingDoc) return;
+    commitDeleteAdmin({
+      variables: { documentId: archivingDoc.id },
+      onCompleted: (res) => {
+        const out = res.deleteAmbassadorDocumentAdmin;
+        setArchivingDoc(null);
+        if (!out.success) {
+          showAlert(out.message || "Could not archive credential.", "error");
+          return;
+        }
+        setFetchKey((k) => k + 1);
+        showAlert(out.message || "Credential archived.", "success");
+      },
+      onError: (err) => {
+        setArchivingDoc(null);
+        showAlert(err.message, "error");
+      },
+    });
+  };
 
   const docs = data.ambassadorDocuments;
 
@@ -166,6 +199,22 @@ export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
                         <X size={11} /> Reject
                       </button>
                     ) : null}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setArchivingDoc({ id: doc.id, title: doc.title })
+                      }
+                      title="Archive this compliance credential"
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-orange)",
+                      }}
+                    >
+                      <Trash2 size={11} /> Archive
+                    </button>
                   </div>
                 </div>
 
@@ -202,6 +251,17 @@ export const BAComplianceVaultSection: React.FC<{ ambassadorId: string }> = ({
           })}
         </div>
       )}
+      {archivingDoc ? (
+        <SparkConfirm
+          title={`Archive "${archivingDoc.title}"?`}
+          body="This removes the credential from the BA's active compliance vault."
+          confirmLabel="Archive credential"
+          tone="danger"
+          busy={deleteBusy}
+          onConfirm={confirmArchive}
+          onCancel={() => setArchivingDoc(null)}
+        />
+      ) : null}
     </div>
   );
 };

@@ -385,6 +385,9 @@ const SparkLegalAcceptances = lazyDefault(
 const SparkPendingAmbassadors = lazyDefault(
   () => import("@/components/pages/people/SparkPendingAmbassadors"),
 );
+const SparkComplianceQueue = lazyDefault(
+  () => import("@/components/pages/people/SparkComplianceQueue"),
+);
 const SparkFormBuilder = lazyDefault(
   () => import("@/components/pages/builder/SparkFormBuilder"),
 );
@@ -533,6 +536,7 @@ const PublicPhotoAlbum = lazyDefault(
   () => import("@/public/photos/PublicPhotoAlbum"),
 );
 const PublicCaseDrop = lazyDefault(() => import("@/public/drops/PublicCaseDrop"));
+const PublicRescueClaim = lazyDefault(() => import("@/public/rescue/PublicRescueClaim"));
 const SandboxBrandPage = lazyDefault(
   () => import("@/public/sandbox/SandboxBrandPage"),
 );
@@ -645,6 +649,11 @@ const PublicRoutes = {
     {
       path: "/pitch/:token",
       component: <PublicPitch />,
+      isPublic: true,
+    },
+    {
+      path: "/rescue/:token",
+      component: <PublicRescueClaim />,
       isPublic: true,
     },
     {
@@ -1147,6 +1156,15 @@ const RequestsLinks = {
       component: (
         <AdminOnly>
           <SparkPendingAmbassadors />
+        </AdminOnly>
+      ),
+      isPublic: false,
+    },
+    {
+      path: "/people/compliance",
+      component: (
+        <AdminOnly>
+          <SparkComplianceQueue />
         </AdminOnly>
       ),
       isPublic: false,

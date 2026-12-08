@@ -32,6 +32,10 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import SparkConfirm from "@/shared/SparkConfirm";
+import {
+  detectWebhookWireFormat,
+  webhookFormatBadgeLabel,
+} from "./webhookFormatBadge";
 import { WorkspaceWebhooksQuery } from "@/api/queries/SavedViewsWebhooksQueries";
 import {
   CreateWebhookEndpointMutation,
@@ -343,8 +347,9 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
             types including <code>recap.approved</code>, <code>request.created</code>,{" "}
             <code>shelf.oos_detected</code>, <code>invoice.sent</code>, and{" "}
             <code>pos.import_completed</code>) with automatic exponential retries and
-            auto-pause protection into HubSpot, Klaviyo, Airtable, or Zapier. Never
-            includes BA pay or internal staff notes.
+            auto-pause protection into HubSpot, Klaviyo, Airtable, Zapier, Slack, or MS Teams.
+            Slack &amp; Teams webhook URLs automatically receive rich native Block Kit / Adaptive Cards.
+            Never includes BA pay or internal staff notes.
           </p>
         </div>
         {ws.canManage ? (
@@ -470,10 +475,19 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                 type="url"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://hooks.zapier.com/hooks/catch/…"
+                placeholder="https://hooks.slack.com/services/… or https://hooks.zapier.com/…"
                 className="w-full px-3 py-2 rounded-lg text-xs"
                 style={FIELD}
               />
+              {(() => {
+                const badge = webhookFormatBadgeLabel(detectWebhookWireFormat(url));
+                if (!badge) return null;
+                return (
+                  <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold" style={{ color: "var(--spark-ok-ink)" }}>
+                    Auto-detected: {badge} — Spark formats rich native cards automatically.
+                  </span>
+                );
+              })()}
             </label>
           </div>
 
@@ -569,6 +583,7 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
           {ws.endpoints.map((ep) => {
             const isExpanded = expandedUuid === ep.uuid;
             const autoPaused = !ep.isActive && ep.consecutiveFailures >= 10;
+            const wireBadge = webhookFormatBadgeLabel(detectWebhookWireFormat(ep.url));
             return (
               <article
                 key={ep.uuid}
@@ -579,6 +594,9 @@ const WebhooksInner: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold">{ep.name}</span>
+                      {wireBadge ? (
+                        <span className="chip chip-sm chip-sky">{wireBadge}</span>
+                      ) : null}
                       <span
                         className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
                         style={

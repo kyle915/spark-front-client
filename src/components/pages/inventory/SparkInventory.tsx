@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
+  BellRing,
   Box,
   CheckCircle2,
   ExternalLink,
@@ -24,6 +25,7 @@ import type { InventoryQueriesWorkspaceQuery as InventoryWorkspaceQueryType } fr
 import {
   DeleteDemoKitMutation,
   DeleteStorageStockItemMutation,
+  NudgeOverdueDemoKitMutation,
   RecordInventoryMovementMutation,
   UpdateDemoKitCustodyMutation,
   UpsertDemoKitMutation,
@@ -35,6 +37,7 @@ import type { InventoryMutationsDeleteStorageStockItemMutation } from "@/api/mut
 import type { InventoryMutationsUpsertDemoKitMutation } from "@/api/mutations/__generated__/InventoryMutationsUpsertDemoKitMutation.graphql";
 import type { InventoryMutationsUpdateDemoKitCustodyMutation } from "@/api/mutations/__generated__/InventoryMutationsUpdateDemoKitCustodyMutation.graphql";
 import type { InventoryMutationsDeleteDemoKitMutation } from "@/api/mutations/__generated__/InventoryMutationsDeleteDemoKitMutation.graphql";
+import type { InventoryMutationsNudgeOverdueDemoKitMutation } from "@/api/mutations/__generated__/InventoryMutationsNudgeOverdueDemoKitMutation.graphql";
 import { AmbassadorsListQuery } from "@/api/queries/AmbassadorsListQuery";
 import type { AmbassadorsListQuery as AmbassadorsListQueryType } from "@/api/queries/__generated__/AmbassadorsListQuery.graphql";
 
@@ -124,6 +127,9 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [tab, setTab] = useState<InventoryTab>("stock");
   const [marketFilter, setMarketFilter] = useState("all");
   const [lowOnly, setLowOnly] = useState(false);
+  const [lowRunwayOnly, setLowRunwayOnly] = useState(false);
+  const [overdueKitsOnly, setOverdueKitsOnly] = useState(false);
+  const [nudgingKitUuid, setNudgingKitUuid] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Stock create form
@@ -182,6 +188,10 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     );
   const [commitDeleteKit] =
     useMutation<InventoryMutationsDeleteDemoKitMutation>(DeleteDemoKitMutation);
+  const [commitNudgeKit, nudgingKit] =
+    useMutation<InventoryMutationsNudgeOverdueDemoKitMutation>(
+      NudgeOverdueDemoKitMutation,
+    );
 
   const ws = data?.inventoryWorkspace;
 
@@ -200,9 +210,50 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     return (ws?.stockItems ?? []).filter((item) => {
       if (marketFilter !== "all" && item.market !== marketFilter) return false;
       if (lowOnly && !item.isLowStock) return false;
+      if (
+        lowRunwayOnly &&
+        !(
+          item.estimatedWeeksOfSupply != null &&
+          item.estimatedWeeksOfSupply <= 2
+        )
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [ws, marketFilter, lowOnly]);
+  }, [ws, marketFilter, lowOnly, lowRunwayOnly]);
+
+  const kitsWithOverdue = useMemo(() => {
+    const todayMs = new Date().setHours(0, 0, 0, 0);
+    return (ws?.kits ?? [])
+      .map((kit) => {
+        let overdueDays = 0;
+        if (
+          kit.returnDueAt &&
+          kit.status !== "in_storage" &&
+          kit.status !== "retired"
+        ) {
+          const dueMs = new Date(`${kit.returnDueAt}T00:00:00`).getTime();
+          if (!Number.isNaN(dueMs) && dueMs < todayMs) {
+            overdueDays = Math.max(1, Math.round((todayMs - dueMs) / 86_400_000));
+          }
+        }
+        return { kit, overdueDays };
+      })
+      .sort((a, b) => b.overdueDays - a.overdueDays);
+  }, [ws?.kits]);
+
+  const overdueKitCount = useMemo(
+    () => kitsWithOverdue.filter((x) => x.overdueDays > 0).length,
+    [kitsWithOverdue],
+  );
+  const visibleKits = useMemo(
+    () =>
+      overdueKitsOnly
+        ? kitsWithOverdue.filter((x) => x.overdueDays > 0)
+        : kitsWithOverdue,
+    [kitsWithOverdue, overdueKitsOnly],
+  );
 
   if (!ws) {
     return (
@@ -338,6 +389,25 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       },
       onError: () =>
         setBanner({ ok: false, text: "Could not update kit custody." }),
+    });
+  };
+
+  const handleNudgeOverdueKit = (kitUuid: string) => {
+    setBanner(null);
+    setNudgingKitUuid(kitUuid);
+    commitNudgeKit({
+      variables: { tenantId, kitUuid },
+      onCompleted: (res) => {
+        setNudgingKitUuid(null);
+        setBanner({
+          ok: res.nudgeOverdueDemoKit.ok,
+          text: res.nudgeOverdueDemoKit.message,
+        });
+      },
+      onError: () => {
+        setNudgingKitUuid(null);
+        setBanner({ ok: false, text: "Could not send overdue kit reminder." });
+      },
     });
   };
 
@@ -674,6 +744,14 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               />
               <span>Low stock only</span>
             </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer px-2 py-1">
+              <input
+                type="checkbox"
+                checked={lowRunwayOnly}
+                onChange={(e) => setLowRunwayOnly(e.target.checked)}
+              />
+              <span>Low runway (≤2w)</span>
+            </label>
           </div>
 
           {filteredStock.length === 0 ? (
@@ -694,7 +772,9 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                     <th className="text-left p-3 font-semibold">Market & Storage</th>
                     <th className="text-left p-3 font-semibold">SKU / Item</th>
                     <th className="text-right p-3 font-semibold">On Hand</th>
-                    <th className="text-right p-3 font-semibold">Low Threshold</th>
+                    <th className="text-right p-3 font-semibold">Upcoming 60d</th>
+                    <th className="text-right p-3 font-semibold">Est. Needed</th>
+                    <th className="text-left p-3 font-semibold">Runway</th>
                     <th className="text-left p-3 font-semibold">Status</th>
                     {ws.canManage ? (
                       <th className="text-right p-3 font-semibold">Actions</th>
@@ -732,9 +812,47 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                           </td>
                           <td className="p-3 text-right font-bold tab-num text-sm">
                             {item.quantityOnHand.toLocaleString()} {item.unitType}
+                            <span
+                              className="block text-[10.5px] font-normal"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              Min {item.lowStockThreshold}
+                            </span>
                           </td>
                           <td className="p-3 text-right tab-num">
-                            {item.lowStockThreshold}
+                            {item.upcomingDemosInMarket ?? 0} demos
+                          </td>
+                          <td className="p-3 text-right tab-num">
+                            {item.estimatedCasesNeeded != null
+                              ? `${item.estimatedCasesNeeded.toFixed(1)} cases`
+                              : "—"}
+                          </td>
+                          <td className="p-3">
+                            {item.estimatedWeeksOfSupply != null ? (
+                              <div>
+                                <span
+                                  className={`chip chip-sm tab-num ${
+                                    item.estimatedWeeksOfSupply <= 2
+                                      ? "chip-orange"
+                                      : item.estimatedWeeksOfSupply <= 4
+                                        ? "chip-gold"
+                                        : "chip-lime"
+                                  }`}
+                                >
+                                  {item.estimatedWeeksOfSupply.toFixed(1)}w
+                                </span>
+                                {item.projectedRunoutDate ? (
+                                  <span
+                                    className="block text-[10.5px] mt-0.5 tab-num"
+                                    style={{ color: "var(--spark-text-meta)" }}
+                                  >
+                                    Out ~{item.projectedRunoutDate}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <span style={{ color: "var(--spark-text-meta)" }}>—</span>
+                            )}
                           </td>
                           <td className="p-3">
                             {item.isLowStock ? (
@@ -793,7 +911,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                               borderBottom: "1px solid var(--spark-border)",
                             }}
                           >
-                            <td colSpan={6} className="p-3">
+                            <td colSpan={8} className="p-3">
                               <div className="flex flex-wrap items-end gap-2.5">
                                 <label className="space-y-1">
                                   <span style={{ color: "var(--spark-text-meta)" }}>
@@ -1011,22 +1129,56 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               body="Track tables, coolers, canopies, shirts, and POSM signage held by Brand Ambassadors — Smart BA Match automatically prioritizes BAs who already hold this brand's kit."
             />
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {ws.kits.map((kit) => {
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setOverdueKitsOnly(false)}
+                  className={`chip chip-sm cursor-pointer ${!overdueKitsOnly ? "chip-lime" : "chip-muted"}`}
+                >
+                  All kits ({ws.kits.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOverdueKitsOnly(true)}
+                  className={`chip chip-sm cursor-pointer ${
+                    overdueKitsOnly
+                      ? "chip-orange"
+                      : overdueKitCount > 0
+                        ? "chip-orange"
+                        : "chip-muted"
+                  }`}
+                >
+                  Overdue returns ({overdueKitCount})
+                </button>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {visibleKits.map(({ kit, overdueDays }) => {
                 const badge = kitStatusMeta(kit.status);
+                const isNudgingThis = nudgingKit && nudgingKitUuid === kit.uuid;
                 return (
                   <div
                     key={kit.uuid}
                     className="spark-card p-5 space-y-3 flex flex-col justify-between"
+                    style={
+                      overdueDays > 0
+                        ? { border: "1px solid rgba(239, 90, 42, 0.45)" }
+                        : undefined
+                    }
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="mono text-xs font-bold px-2 py-0.5 rounded bg-[var(--spark-surface-2)]">
                               {kit.kitCode}
                             </span>
                             <span className={badge.className}>{badge.label}</span>
+                            {overdueDays > 0 ? (
+                              <span className="chip chip-sm chip-orange tab-num">
+                                <AlertTriangle size={11} /> Overdue {overdueDays}d
+                              </span>
+                            ) : null}
                           </div>
                           <h3 className="text-sm font-bold mt-1.5">
                             {kit.kitName}
@@ -1130,6 +1282,21 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                             <RotateCcw size={12} /> Request return (emails/texts BA)
                           </button>
                         ) : null}
+                        {overdueDays > 0 && kit.ambassadorName ? (
+                          <button
+                            type="button"
+                            disabled={isNudgingThis}
+                            onClick={() => handleNudgeOverdueKit(kit.uuid)}
+                            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            style={{
+                              background: "var(--spark-orange)",
+                              color: "#ffffff",
+                            }}
+                          >
+                            <BellRing size={12} />
+                            {isNudgingThis ? "Nudging…" : "Nudge BA"}
+                          </button>
+                        ) : null}
                         {kit.status !== "in_storage" ? (
                           <button
                             type="button"
@@ -1146,6 +1313,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   </div>
                 );
               })}
+              </div>
             </div>
           )}
         </div>

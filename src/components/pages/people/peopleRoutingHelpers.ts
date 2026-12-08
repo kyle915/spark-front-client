@@ -1,4 +1,4 @@
-export type PeopleTab = "people" | "routing";
+export type PeopleTab = "people" | "routing" | "compliance";
 
 export type PersonRow = {
   id: string;
@@ -25,6 +25,9 @@ export const resolvePeopleTab = (
   const normalized = value.trim().toLowerCase();
   if (normalized === "routing" || normalized === "notifications") {
     return "routing";
+  }
+  if (normalized === "compliance" || normalized === "credentials") {
+    return "compliance";
   }
   return "people";
 };

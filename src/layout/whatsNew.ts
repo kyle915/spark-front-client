@@ -14,6 +14,28 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07tbo",
+    date: "December 7, 2026",
+    title: "Ops Throughput & Zero-Touch Dispatch: Compliance Queue, AI Recap QA, 1-Tap Rescue, Talent Pools, Slack/Teams Cards, Inventory Runway & Close Sales Assist",
+    staffOnly: true,
+    items: [
+      "Launched the centralized Compliance Review Queue (`/people/compliance` and People → Compliance Queue) with Pending, Expiring ≤30d, and Expired filters, sidebar attention badge, admin credential archive (`deleteAmbassadorDocumentAdmin`), Brand Certification revoke (`revokeBrandCertification`) in Readiness Roster & BA Profile, and multi-channel Email/SMS/Push expiry reminders covering web BAs and Brand Certifications.",
+      "Upgraded Recap QA triage with the on-demand AI QA Check card (`recapReviewerSummary` / `summarizeRecap`) in Quick Peek & Recap Review, `D` keyboard send-back with 1-tap BA photo/check-in retake links (`declineCustomRecap`), and a top-level server confidence-gated `Approve Clean (N)` button (`bulkApproveCleanRecaps`).",
+      "Shipped 1-tap No-Show Backup Shift Rescue (`/rescue/:token` + atomic `select_for_update` claim endpoint wired directly into cascade SMS/emails and Live Board badges), Named BA Talent Pools (`AmbassadorGroup` CRUD on Search Talent + 1-click invite pool on Job Detail), Internal BA Notes & Post-Shift Reviews, Briefing attachments, and Admin BA Weekly Availability & Blackout Date overrides in `BAProfileModal` (honored by Smart BA Match).",
+      "Added native Slack Block Kit and MS Teams Adaptive Card auto-formatting for Outbound Webhooks & Regional Alerts, fixed Case Drop QR delivery auto-decrementing market sample stock, added proactive ≤2-week low-runway & overdue Demo Kit return reminders (daily `inventory-ops-alerts` cron + 1-click Nudge BA + runway/overdue columns on `/inventory`), and surfaced Close CRM Sales Assist links/drafts on Clients & Client Detail plus a cross-tenant Admin Support Queue with email replies on `/help`.",
+    ],
+  },
+  {
+    id: "2026-12-07tb",
+    date: "December 7, 2026",
+    title: "Native Slack & Microsoft Teams Alert Cards, Live Support Ticket History & Automated Stock Tracking",
+    items: [
+      "Added automatic rich card formatting for Slack and Microsoft Teams webhooks across Outbound Webhooks and Regional Manager Alerts — paste any Slack or Teams webhook URL to receive structured alert cards out of the box.",
+      "Added a Your Recent Tickets history section on Help & Support so you can see the live status of requests you have submitted to the Ignite team.",
+      "Improved Sample Stock tracking so confirmed case drops automatically deduct from market storage balances and trigger earlier low-runway replenishment alerts.",
+    ],
+  },
+  {
     id: "2026-12-07hfo",
     date: "December 7, 2026",
     title: "Hotfix: Bulk Rebate Mutations, Saved-View Cron Schedule, BI Token Revocation, Agency Isolation & Public Share Hosts",

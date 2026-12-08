@@ -19,6 +19,13 @@ export const BriefingTemplatesQuery = graphql`
       isArchived
       createdAt
       updatedAt
+      attachments {
+        uuid
+        name
+        url
+        contentType
+        size
+      }
     }
   }
 `;

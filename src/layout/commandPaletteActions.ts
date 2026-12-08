@@ -148,6 +148,13 @@ export const COMMAND_PALETTE_ROUTES: readonly CommandPaletteRouteTarget[] = [
     aliases: ["talent", "ambassadors", "roster"],
   },
   {
+    id: "compliance",
+    label: "Compliance Queue",
+    to: "/people/compliance",
+    adminOnly: true,
+    aliases: ["compliance", "credentials", "tabc", "tips", "certs", "expiring"],
+  },
+  {
     id: "staffing",
     label: "Staffing Board",
     to: "/schedule",

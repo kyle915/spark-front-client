@@ -1,14 +1,17 @@
 import React, { useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { CheckCircle2, Mail, ShieldAlert, AlertTriangle } from "lucide-react";
+import { CheckCircle2, Mail, ShieldAlert, AlertTriangle, RotateCcw } from "lucide-react";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkConfirm from "@/shared/SparkConfirm";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
 import { BrandReadinessRosterQuery } from "@/api/queries/BrandTrainingStudioQueries";
 import type { BrandTrainingStudioQueriesRosterQuery as RosterQueryType } from "@api/queries/__generated__/BrandTrainingStudioQueriesRosterQuery.graphql";
 import { NudgeUncertifiedBaMutation } from "@/api/mutations/BrandTrainingStudioMutations";
 import type { BrandTrainingStudioMutationsNudgeBaMutation as NudgeType } from "@api/mutations/__generated__/BrandTrainingStudioMutationsNudgeBaMutation.graphql";
+import { RevokeBrandCertificationMutation } from "@/api/mutations/ComplianceDocumentsMutations";
+import type { ComplianceDocumentsMutationsRevokeCertMutation as RevokeCertType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsRevokeCertMutation.graphql";
 
 function statusPill(status: string) {
   switch (status) {
@@ -29,14 +32,43 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
   const [daysAhead, setDaysAhead] = useState(30);
   const [filter, setFilter] = useState<"all" | "action">("all");
   const [nudgingId, setNudgingId] = useState<string | null>(null);
+  const [fetchKey, setFetchKey] = useState(0);
+  const [revokingRow, setRevokingRow] = useState<{
+    certificationId: string;
+    name: string;
+  } | null>(null);
 
   const data = useLazyLoadQuery<RosterQueryType>(
     BrandReadinessRosterQuery,
     { tenantId, daysAhead },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only", fetchKey },
   );
   const roster = data.brandReadinessRoster;
   const [commitNudge] = useMutation<NudgeType>(NudgeUncertifiedBaMutation);
+  const [commitRevoke, revoking] = useMutation<RevokeCertType>(
+    RevokeBrandCertificationMutation,
+  );
+
+  const confirmRevoke = () => {
+    if (!revokingRow) return;
+    commitRevoke({
+      variables: { certificationId: revokingRow.certificationId },
+      onCompleted: (res) => {
+        const out = res.revokeBrandCertification;
+        setRevokingRow(null);
+        if (!out.success) {
+          showAlert(out.message || "Could not revoke certification.", "error");
+          return;
+        }
+        setFetchKey((k) => k + 1);
+        showAlert(out.message || `${revokingRow.name}'s certification revoked.`, "success");
+      },
+      onError: (err) => {
+        setRevokingRow(null);
+        showAlert(err.message, "error");
+      },
+    });
+  };
 
   const visibleRows =
     filter === "action"
@@ -171,25 +203,52 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
                   </p>
                 </div>
 
-                {isAdmin && (!row.certified || row.missingCredentials.length > 0) ? (
-                  <SparkGhostButton
-                    disabled={
-                      nudgingId === row.ambassadorId ||
-                      (!row.canNudgeEmail && !row.canNudgeSms)
-                    }
-                    onClick={() => handleNudge(row.ambassadorId, row.name)}
-                  >
-                    <Mail size={13} />
-                    {nudgingId === row.ambassadorId
-                      ? "Sending…"
-                      : "Send training link"}
-                  </SparkGhostButton>
-                ) : null}
+                <div className="flex items-center gap-2 shrink-0">
+                  {isAdmin && (!row.certified || row.missingCredentials.length > 0) ? (
+                    <SparkGhostButton
+                      disabled={
+                        nudgingId === row.ambassadorId ||
+                        (!row.canNudgeEmail && !row.canNudgeSms)
+                      }
+                      onClick={() => handleNudge(row.ambassadorId, row.name)}
+                    >
+                      <Mail size={13} />
+                      {nudgingId === row.ambassadorId
+                        ? "Sending…"
+                        : "Send training link"}
+                    </SparkGhostButton>
+                  ) : null}
+                  {isAdmin && row.certificationId ? (
+                    <SparkGhostButton
+                      disabled={revoking}
+                      onClick={() =>
+                        setRevokingRow({
+                          certificationId: row.certificationId as string,
+                          name: row.name,
+                        })
+                      }
+                    >
+                      <RotateCcw size={12} />
+                      Revoke cert
+                    </SparkGhostButton>
+                  ) : null}
+                </div>
               </div>
             );
           })}
         </div>
       )}
+      {revokingRow ? (
+        <SparkConfirm
+          title={`Revoke ${revokingRow.name}'s certification?`}
+          body="They will need to retake this brand's training quiz before working upcoming shifts."
+          confirmLabel="Revoke certification"
+          tone="danger"
+          busy={revoking}
+          onConfirm={confirmRevoke}
+          onCancel={() => setRevokingRow(null)}
+        />
+      ) : null}
     </div>
   );
 };

@@ -38,6 +38,11 @@ export const PeopleTabsSwitcher: React.FC<{
             label: "Notifications & Routing",
             badge: null,
           },
+          {
+            id: "compliance" as const,
+            label: "Compliance Queue",
+            badge: null,
+          },
         ]
       ).map((t) => {
         const isActive = activeTab === t.id;

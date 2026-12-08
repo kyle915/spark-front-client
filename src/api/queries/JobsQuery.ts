@@ -68,6 +68,13 @@ export const JobsQuery = graphql`
             title
             body
             templateUuid
+            attachments {
+              uuid
+              name
+              url
+              contentType
+              size
+            }
           }
         }
       }

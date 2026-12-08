@@ -29,6 +29,7 @@ import TenantBaLeaderboard from "@/components/ai/TenantBaLeaderboard";
 import { UsersQuery } from "@/api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
 import InviteUserModal from "@/components/pages/people/InviteUserModal";
+import CloseSalesAssistCard from "./CloseSalesAssistCard";
 import {
   describeUserActivation,
   resendUserInviteLink,
@@ -348,6 +349,13 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           tenantId={tenantId}
           fetchKey={rosterKey}
           onOpenInvite={() => setInviteOpen(true)}
+        />
+      </Suspense>
+
+      <Suspense fallback={<CardFallback label="Loading Close CRM Sales Assist…" />}>
+        <CloseSalesAssistCard
+          tenantId={tenantId}
+          brandName={brandName || fallbackName || undefined}
         />
       </Suspense>
 

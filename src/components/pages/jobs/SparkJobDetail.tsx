@@ -29,6 +29,10 @@ import { BriefingTemplatesQuery } from "@/api/queries/BriefingTemplatesQuery";
 import type { BriefingTemplatesQuery as BriefingTemplatesQueryType } from "@api/queries/__generated__/BriefingTemplatesQuery.graphql";
 import { SaveJobBriefingAsTemplateMutation } from "@/api/mutations/SaveJobBriefingAsTemplateMutation";
 import type { SaveJobBriefingAsTemplateMutation as SaveJobBriefingAsTemplateMutationType } from "@api/mutations/__generated__/SaveJobBriefingAsTemplateMutation.graphql";
+import { InvitedGroupsByJobQuery } from "@/api/queries/TalentPoolsAndNotesQueries";
+import type { TalentPoolsAndNotesQueriesInvitedGroupsQuery as InvitedGroupsQueryType } from "@api/queries/__generated__/TalentPoolsAndNotesQueriesInvitedGroupsQuery.graphql";
+import { AssignGroupToJobMutation } from "@/api/mutations/TalentPoolsAndNotesMutations";
+import type { TalentPoolsAndNotesMutationsAssignGroupToJobMutation as AssignGroupToJobType } from "@api/mutations/__generated__/TalentPoolsAndNotesMutationsAssignGroupToJobMutation.graphql";
 import { GigTemplatesQuery } from "@/api/queries/GigTemplatesQuery";
 import type { GigTemplatesQuery as GigTemplatesQueryType } from "@api/queries/__generated__/GigTemplatesQuery.graphql";
 import { CreateGigTemplateMutation } from "@/api/mutations/CreateGigTemplateMutation";
@@ -407,6 +411,150 @@ const ApplicantsCard: React.FC<{
   );
 };
 
+const InviteTalentPoolCard: React.FC<{
+  jobId: string;
+  jobUuid: string;
+  tenantId: string | null;
+}> = ({ jobId, jobUuid, tenantId }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [fetchKey, setFetchKey] = useState(0);
+  const [selectedGroupId, setSelectedGroupId] = useState("");
+
+  const data = useLazyLoadQuery<InvitedGroupsQueryType>(
+    InvitedGroupsByJobQuery,
+    { tenantId, jobId, jobUuid },
+    {
+      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
+      fetchKey,
+    },
+  );
+  const [commitAssign, assigning] = useMutation<AssignGroupToJobType>(
+    AssignGroupToJobMutation,
+  );
+
+  const invited = useMemo(
+    () =>
+      (data.invitedGroupsByJob?.edges ?? [])
+        .map((e) => e?.node)
+        .filter((n): n is NonNullable<typeof n> => Boolean(n)),
+    [data.invitedGroupsByJob],
+  );
+  const invitedIds = useMemo(
+    () => new Set(invited.map((g) => g.id)),
+    [invited],
+  );
+  const availablePools = useMemo(
+    () =>
+      (data.ambassadorGroups?.edges ?? [])
+        .map((e) => e?.node)
+        .filter(
+          (n): n is NonNullable<typeof n> =>
+            Boolean(n) && !invitedIds.has(n.id),
+        ),
+    [data.ambassadorGroups, invitedIds],
+  );
+
+  const handleInvitePool = () => {
+    if (!selectedGroupId || assigning) return;
+    commitAssign({
+      variables: {
+        input: {
+          tenantId,
+          jobId,
+          groupId: selectedGroupId,
+        },
+      },
+      onCompleted: (res) => {
+        const out = res.assignGroupToJob;
+        if (!out?.success) {
+          showAlert(out?.message || "Could not invite talent pool.", "error");
+          return;
+        }
+        setSelectedGroupId("");
+        setFetchKey((k) => k + 1);
+        showAlert(
+          out.message ||
+            `Invited "${out.ambassadorGroup?.name || "talent pool"}" to this shift.`,
+          "success",
+        );
+      },
+      onError: (err) => showAlert(err.message, "error"),
+    });
+  };
+
+  return (
+    <div className="spark-card p-4 space-y-3 mb-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p
+            className="mono text-[10px]"
+            style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}
+          >
+            TALENT POOLS
+          </p>
+          <h4 className="font-bold text-sm mt-0.5">Invite a BA pool</h4>
+        </div>
+        {invited.length > 0 ? (
+          <span className="chip chip-sm chip-lime tab-num">
+            {invited.length} invited
+          </span>
+        ) : null}
+      </div>
+
+      {invited.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {invited.map((g) => (
+            <span key={g.id} className="chip chip-sm chip-muted">
+              {g.name} ({g.members.length})
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {availablePools.length > 0 ? (
+        <div className="flex items-center gap-2">
+          <select
+            value={selectedGroupId}
+            onChange={(e) => setSelectedGroupId(e.target.value)}
+            aria-label="Select talent pool to invite"
+            className="flex-1 rounded-xl px-2.5 py-1.5 text-xs"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <option value="">Choose talent pool…</option>
+            {availablePools.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name} ({g.members.length} BA{g.members.length === 1 ? "" : "s"})
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={assigning || !selectedGroupId}
+            onClick={handleInvitePool}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+            }}
+          >
+            {assigning ? "Inviting…" : "Invite pool"}
+          </button>
+        </div>
+      ) : (
+        <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+          {invited.length > 0
+            ? "All workspace talent pools have been invited."
+            : "Create named BA pools under Search Talent → Talent Pools for 1-click invites."}
+        </p>
+      )}
+    </div>
+  );
+};
+
 /**
  * "Use a template…" picker for the pre-shift briefing editor (#253).
  * Loads the tenant's saved briefing templates (lazy, own Suspense
@@ -483,9 +631,22 @@ const BABriefingCard: React.FC<{
   jobId: string;
   initialTitle: string;
   initialBody: string;
+  initialAttachments?: ReadonlyArray<{
+    uuid: string;
+    name: string;
+    url: string;
+    contentType: string;
+  }>;
   isAdmin: boolean;
   tenantId: string | null;
-}> = ({ jobId, initialTitle, initialBody, isAdmin, tenantId }) => {
+}> = ({
+  jobId,
+  initialTitle,
+  initialBody,
+  initialAttachments = [],
+  isAdmin,
+  tenantId,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(initialTitle);
@@ -755,6 +916,21 @@ const BABriefingCard: React.FC<{
                 : "No briefing posted yet."}
             </p>
           )}
+          {initialAttachments.length > 0 ? (
+            <div className="pt-2 flex flex-wrap gap-2">
+              {initialAttachments.map((att) => (
+                <a
+                  key={att.uuid}
+                  href={att.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="chip chip-sm chip-sky no-underline"
+                >
+                  {att.name} ↗
+                </a>
+              ))}
+            </div>
+          ) : null}
         </div>
       )}
       <SparkPromptOverlay
@@ -2134,6 +2310,7 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
         jobId={node.id}
         initialTitle={node.briefing?.title ?? ""}
         initialBody={node.briefing?.body ?? ""}
+        initialAttachments={node.briefing?.attachments ?? []}
         isAdmin={isAdmin}
         tenantId={tenantId ?? null}
       />
@@ -2418,6 +2595,15 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
           }
         >
           <div id="job-applicants" style={{ scrollMarginTop: 24 }}>
+            {isAdmin ? (
+              <Suspense fallback={null}>
+                <InviteTalentPoolCard
+                  jobId={node.id}
+                  jobUuid={String(node.uuid)}
+                  tenantId={tenantId ?? null}
+                />
+              </Suspense>
+            ) : null}
             <ApplicantsCard
               jobId={node.id}
               jobUuid={String(node.uuid)}

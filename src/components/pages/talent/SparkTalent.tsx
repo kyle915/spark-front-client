@@ -18,6 +18,7 @@ import {
 } from "./talentDisplay";
 import InviteNewBAModal from "./InviteNewBAModal";
 import BAProfileModal from "./BAProfileModal";
+import TalentPoolsSection from "./TalentPoolsSection";
 import { useAuthStore } from "@/store/authStore";
 
 /**
@@ -47,6 +48,7 @@ type RosterEdge = NonNullable<
 >["edges"][number];
 
 type BA = {
+  id: string;
   uuid: string;
   name: string;
   /** Contactable email only — "" for a walk-up placeholder. */
@@ -137,6 +139,7 @@ const TalentInner: React.FC = () => {
   const [brandCertifiedOnly, setBrandCertifiedOnly] = useState(false);
   const [credentialFilter, setCredentialFilter] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"roster" | "pools">("roster");
   // Selected BA whose profile pop-up is open.
   const [openBA, setOpenBA] = useState<{ uuid: string; name: string } | null>(
     null,
@@ -249,6 +252,7 @@ const TalentInner: React.FC = () => {
         const rating = typeof n.rating === "number" ? n.rating : null;
         const isActive = Boolean(n.isActive);
         return {
+          id: String(n.id),
           uuid: String(n.uuid),
           name,
           email: displayEmail(n.user?.email),
@@ -314,7 +318,68 @@ const TalentInner: React.FC = () => {
         />
       )}
 
-      {/* Filter row */}
+      {/* View switcher: All Talent vs Named Talent Pools */}
+      <div
+        role="tablist"
+        aria-label="Talent sections"
+        className="inline-flex items-center gap-1 p-1 rounded-2xl"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-border)",
+        }}
+      >
+        {(
+          [
+            { id: "roster" as const, label: "All Talent" },
+            { id: "pools" as const, label: "Talent Pools" },
+          ]
+        ).map((t) => {
+          const isActive = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(t.id)}
+              className="px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
+              style={{
+                background: isActive ? "var(--spark-selected-bg)" : "transparent",
+                color: isActive
+                  ? "var(--spark-selected-ink)"
+                  : "rgba(var(--spark-ink-rgb),0.68)",
+              }}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === "pools" ? (
+        <Suspense
+          fallback={
+            <div
+              className="spark-card p-8 text-center text-sm"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Loading talent pools…
+            </div>
+          }
+        >
+          <TalentPoolsSection
+            rosterOptions={all.map((b) => ({
+              id: b.id,
+              uuid: b.uuid,
+              name: b.name,
+              location: b.location,
+            }))}
+            onOpenBa={setOpenBA}
+          />
+        </Suspense>
+      ) : (
+        <>
+          {/* Filter row */}
       <div className="spark-card p-4 grid lg:grid-cols-3 gap-3">
         <input
           value={query}
@@ -547,6 +612,8 @@ const TalentInner: React.FC = () => {
           </SparkGhostButton>
         </div>
       ) : null}
+        </>
+      )}
     </div>
   );
 };

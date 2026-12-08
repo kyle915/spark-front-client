@@ -28,6 +28,8 @@ export type RecapStickyQueueNav = {
   pending?: boolean;
   /** Manual Approve & next — `a` keyboard shortcut when set. */
   onApproveNext?: (() => void) | null;
+  /** Manual Send back / Decline — `d` keyboard shortcut when set. */
+  onDecline?: (() => void) | null;
 };
 
 const menuItems = (menu: HTMLElement | null): HTMLButtonElement[] =>
@@ -137,6 +139,9 @@ export function RecapStickyOpsBar({
       } else if ((e.key === "a" || e.key === "A") && queueNav.onApproveNext) {
         e.preventDefault();
         queueNav.onApproveNext();
+      } else if ((e.key === "d" || e.key === "D") && queueNav.onDecline) {
+        e.preventDefault();
+        queueNav.onDecline();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -291,6 +296,12 @@ export function RecapStickyOpsBar({
               <>
                 {" · "}
                 <kbd>A</kbd> approve
+              </>
+            ) : null}
+            {queueNav.onDecline ? (
+              <>
+                {" · "}
+                <kbd>D</kbd> send back
               </>
             ) : null}
           </span>

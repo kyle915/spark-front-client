@@ -24,6 +24,7 @@ const PublicJobBoard = lazy(() => import("@/public/jobs/PublicJobBoard"));
 const PublicClock = lazy(() => import("@/public/clock/PublicClock"));
 const PublicPitch = lazy(() => import("@/public/pitch/PublicPitch"));
 const PublicCaseDrop = lazy(() => import("@/public/drops/PublicCaseDrop"));
+const PublicRescueClaim = lazy(() => import("@/public/rescue/PublicRescueClaim"));
 const PublicCampaignReport = lazy(
   () => import("@/public/reports/PublicCampaignReport"),
 );
@@ -87,6 +88,7 @@ export default function PublicFieldApp() {
           <Route path="/clock/:token" element={<PublicClock />} />
           <Route path="/pitch/:token" element={<PublicPitch />} />
           <Route path="/drop/:token" element={<PublicCaseDrop />} />
+          <Route path="/rescue/:token" element={<PublicRescueClaim />} />
           <Route path="/report/:token" element={<PublicCampaignReport />} />
           <Route path="/c/:slug" element={<CampaignUpload />} />
           <Route path="/invoice/:token" element={<PublicInvoice />} />

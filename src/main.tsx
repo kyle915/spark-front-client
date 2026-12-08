@@ -42,6 +42,8 @@ async function mount() {
       void import("@/public/billing/PublicInvoice").catch(() => {});
     } else if (/^\/live\/[^/]+/.test(pathname)) {
       void import("@/components/pages/staffing/SparkClientLive").catch(() => {});
+    } else if (/^\/rescue\/[^/]+/.test(pathname)) {
+      void import("@/public/rescue/PublicRescueClaim").catch(() => {});
     }
     Root = (await import("./public/PublicFieldApp")).default;
   } else {

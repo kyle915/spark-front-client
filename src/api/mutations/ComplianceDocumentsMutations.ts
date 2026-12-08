@@ -17,3 +17,21 @@ export const VerifyAmbassadorDocumentMutation = graphql`
     }
   }
 `;
+
+export const DeleteAmbassadorDocumentAdminMutation = graphql`
+  mutation ComplianceDocumentsMutationsDeleteAdminMutation($documentId: ID!) {
+    deleteAmbassadorDocumentAdmin(documentId: $documentId) {
+      success
+      message
+    }
+  }
+`;
+
+export const RevokeBrandCertificationMutation = graphql`
+  mutation ComplianceDocumentsMutationsRevokeCertMutation($certificationId: ID!) {
+    revokeBrandCertification(certificationId: $certificationId) {
+      success
+      message
+    }
+  }
+`;

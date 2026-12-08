@@ -154,6 +154,11 @@ export function caseDropPublicUrl(token: string): string {
   return withPath(clientOrigin(), `/drop/${encodeURIComponent(token)}`);
 }
 
+/** Public no-login 1-tap No-Show Backup Shift Rescue page — /rescue/:token. */
+export function rescueClaimPublicUrl(token: string): string {
+  return withPath(clientOrigin(), `/rescue/${encodeURIComponent(token)}`);
+}
+
 /** Public 1-page Retail Buyer Proof Readout — /pitch/:token?view=readout on client. */
 export function buyerProofReadoutUrl(
   token: string,
@@ -171,7 +176,7 @@ export function adminRequestUrl(requestUuid: string): string {
 /** True when this first paint should boot the public field entry (no GSI / shell). */
 export function isPublicFieldPath(pathname: string): boolean {
   return (
-    /^\/(checkin|provider-submit|workspace-share|spark-form|r|report|training|c|invoice|live|clock|pitch|drop|program|store-dossier|photo-album)(\/|$)/.test(pathname) ||
+    /^\/(checkin|provider-submit|workspace-share|spark-form|r|report|training|c|invoice|live|clock|pitch|drop|rescue|program|store-dossier|photo-album)(\/|$)/.test(pathname) ||
     /^\/jobs\/[^/]+/.test(pathname)
   );
 }

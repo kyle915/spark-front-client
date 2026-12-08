@@ -6,16 +6,22 @@
  * alongside the interactive Setup Guide and direct staffing contact.
  */
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Link } from "react-router";
 import { useMutation } from "react-relay/hooks";
 
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useAuthStore } from "@/store/authStore";
 import { CreateSupportTicketMutation } from "@/api/mutations/CreateSupportTicketMutation";
 import type { CreateSupportTicketMutation as CreateSupportTicketMutationType } from "@api/mutations/__generated__/CreateSupportTicketMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import {
+  AdminSupportQueuePanel,
+  RecentTenantTicketsPanel,
+} from "./SupportTicketQueuePanel";
 
 const CATEGORIES: { value: string; label: string }[] = [
   { value: "question", label: "General question" },
@@ -57,7 +63,7 @@ const captionStyle: React.CSSProperties = {
   color: "var(--spark-text-meta)",
 };
 
-const SupportTicketForm: React.FC = () => {
+const SupportTicketForm: React.FC<{ onCreated?: () => void }> = ({ onCreated }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [subject, setSubject] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0].value);
@@ -90,6 +96,7 @@ const SupportTicketForm: React.FC = () => {
           setSubject("");
           setCategory(CATEGORIES[0].value);
           setBody("");
+          onCreated?.();
         } else {
           showAlert(
             payload?.message ?? "Couldn't send your request.",
@@ -175,6 +182,10 @@ const SupportTicketForm: React.FC = () => {
 
 export default function SparkHelp() {
   const { isAdmin } = useSparkRole();
+  const { tenantId } = useAuthStore();
+  const [helpTab, setHelpTab] = useState<"submit" | "queue">("submit");
+  const [ticketRefreshKey, setTicketRefreshKey] = useState(0);
+
   return (
     <Layout>
       <div className="space-y-6 max-w-4xl">
@@ -184,29 +195,101 @@ export default function SparkHelp() {
           support="Send the Ignite team a support request, open the Setup Guide, or reach us directly."
         />
 
-        {/* Built-in Interactive Setup Guide callout */}
-        <div className="spark-card p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1 max-w-2xl">
-            <p className="label-mini">Interactive playbook</p>
-            <h2 className="display text-lg font-semibold">
-              Spark Setup &amp; Feature Guide
-            </h2>
-            <p className="text-xs sm:text-sm" style={{ color: "var(--spark-text-meta)" }}>
-              Step-by-step instructions and copyable snippets for Shelf &amp; Voice,
-              Buyer QBR Decks (.pptx), Saved Views &amp; Friday Digests, Outbound
-              Webhooks, and Spark MCP{isAdmin ? ", plus the admin Sandbox preview" : ""}.
-            </p>
-          </div>
-          <Link
-            to="/setup-guide"
-            className="spark-btn-primary !text-xs shrink-0"
+        {isAdmin ? (
+          <div
+            role="tablist"
+            aria-label="Help views"
+            className="inline-flex items-center gap-1 p-1 rounded-2xl"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
           >
-            Open Setup Guide →
-          </Link>
-        </div>
+            {(
+              [
+                { id: "submit" as const, label: "Submit ticket" },
+                { id: "queue" as const, label: "Support Queue" },
+              ]
+            ).map((t) => {
+              const active = helpTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setHelpTab(t.id)}
+                  className="px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
+                  style={{
+                    background: active ? "var(--spark-selected-bg)" : "transparent",
+                    color: active
+                      ? "var(--spark-selected-ink)"
+                      : "rgba(var(--spark-ink-rgb),0.68)",
+                  }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
 
-        {/* Primary support path: open a ticket */}
-        <SupportTicketForm />
+        {isAdmin && helpTab === "queue" ? (
+          <ErrorBoundary fallback={null}>
+            <Suspense
+              fallback={
+                <div
+                  className="spark-card p-6 text-sm"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Loading support queue…
+                </div>
+              }
+            >
+              <AdminSupportQueuePanel />
+            </Suspense>
+          </ErrorBoundary>
+        ) : (
+          <>
+            {/* Built-in Interactive Setup Guide callout */}
+            <div className="spark-card p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1 max-w-2xl">
+                <p className="label-mini">Interactive playbook</p>
+                <h2 className="display text-lg font-semibold">
+                  Spark Setup &amp; Feature Guide
+                </h2>
+                <p className="text-xs sm:text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                  Step-by-step instructions and copyable snippets for Shelf &amp; Voice,
+                  Buyer QBR Decks (.pptx), Saved Views &amp; Friday Digests, Outbound
+                  Webhooks, and Spark MCP{isAdmin ? ", plus the admin Sandbox preview" : ""}.
+                </p>
+              </div>
+              <Link
+                to="/setup-guide"
+                className="spark-btn-primary !text-xs shrink-0"
+              >
+                Open Setup Guide →
+              </Link>
+            </div>
+
+            {/* Primary support path: open a ticket */}
+            <SupportTicketForm
+              onCreated={() => setTicketRefreshKey((k) => k + 1)}
+            />
+
+            {/* Signed-in tenant's recent ticket history */}
+            {tenantId ? (
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <RecentTenantTicketsPanel
+                    tenantId={String(tenantId)}
+                    refreshKey={ticketRefreshKey}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            ) : null}
+          </>
+        )}
 
         {/* Secondary fallback: direct contact */}
         <div>
