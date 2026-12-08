@@ -40,6 +40,8 @@ import {
   CalendarPlus,
   Download,
   BookOpen,
+  Briefcase,
+  Eye,
 } from "lucide-react";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { fetchSwitchableTenants } from "@/hooks/useAdoptRecordTenant";
@@ -50,6 +52,8 @@ import type { SwitchableTenant } from "@/lib/tenantDeepLink";
 import { storeHref } from "@/lib/storeProfile";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
+import { useBuyerPackStore } from "@/store/buyerPackStore";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { checkinUrl, sparkFormUrl } from "@/utils/publicHosts";
 import {
   JUMP_GROUP_LABEL,
@@ -206,7 +210,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isClient } = useSparkRole();
+  const sparkRole = useSparkRole();
+  const { isClient } = sparkRole;
+  const canToggleRole = Boolean(sparkRole.canToggleRole);
+  const setRole =
+    typeof sparkRole.setRole === "function" ? sparkRole.setRole : null;
   const { user, tenantId, tenantUuid, tenantSlug, tenantMeta } = useAuthStore();
   const missingRecapsOn = showsMissingRecaps(
     tenantSlug,
@@ -512,6 +520,100 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       out.push(exportCsvEntry);
     }
 
+    const buyerPackEntry: CommandEntry = {
+      id: "action-build-buyer-pack",
+      label: "Build Buyer Proof Pack",
+      hint: "Action · Package a retailer-ready PDF & proof deck",
+      to: "",
+      Icon: Briefcase,
+      keywords: "buyer proof pack deck pdf retailer pitch readout",
+      actionBadge: "↵ BUILD",
+      run: () => {
+        if (!tenantId) {
+          useAlertStore
+            .getState()
+            .showAlert("Select a brand workspace first to build a Buyer Proof Pack.", "info");
+          return;
+        }
+        useBuyerPackStore.getState().openBuyerPack({
+          tenantId,
+          brandName:
+            tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || undefined,
+        });
+      },
+    };
+    if (!q || score(buyerPackEntry, q) > 0) {
+      out.push(buyerPackEntry);
+    }
+
+    const isOnReports = location.pathname.replace(/\/+$/, "") === "/reports";
+    const exportReportCsvEntry: CommandEntry = {
+      id: "action-export-program-report-csv",
+      label: "Export 30-day Program Report CSV",
+      hint: isOnReports
+        ? "Action · Download current Program Report CSV"
+        : "Action · Open 30-day Program Report and export CSV",
+      to: "",
+      Icon: Download,
+      keywords: "export program report csv 30 day download analytics spreadsheet",
+      actionBadge: "↵ EXPORT",
+      run: () => {
+        if (isOnReports) {
+          window.dispatchEvent(new CustomEvent("spark:reports-export-csv"));
+        } else {
+          navigate("/reports?range=30&export=csv");
+        }
+      },
+    };
+    if (q.length >= 2 && score(exportReportCsvEntry, q) > 0) {
+      out.push(exportReportCsvEntry);
+    }
+
+    if (canToggleRole && setRole) {
+      const nextRole = isClient ? "admin" : "client";
+      const toggleRoleEntry: CommandEntry = {
+        id: "action-toggle-role-view",
+        label: isClient ? "Switch to Admin View" : "Switch to Client View",
+        hint: isClient
+          ? "Action · Return to Ignite operations view"
+          : "Action · Preview this workspace as a brand client",
+        to: "",
+        Icon: Eye,
+        keywords: "switch client admin view preview role toggle perspective",
+        actionBadge: "↵ VIEW",
+        run: () => {
+          setRole(nextRole);
+          useAlertStore
+            .getState()
+            .showAlert(
+              nextRole === "client"
+                ? "Switched to Client View."
+                : "Switched to Admin View.",
+              "info",
+            );
+        },
+      };
+      if (q.length >= 2 && score(toggleRoleEntry, q) > 0) {
+        out.push(toggleRoleEntry);
+      }
+    }
+
+    const recapCodeMatch = query.trim().match(/^r-?(\d{2,})$/i);
+    if (recapCodeMatch) {
+      const normalizedCode = `R-${recapCodeMatch[1]}`;
+      out.push({
+        id: `action-jump-recap-code-${recapCodeMatch[1]}`,
+        label: `Open recap ${normalizedCode}`,
+        hint: "Action · Filter Recaps list directly to this recap code",
+        to: "",
+        Icon: FileText,
+        keywords: `recap ${normalizedCode}`,
+        actionBadge: "↵ JUMP",
+        run: () =>
+          navigate(`/recaps/list?search=${encodeURIComponent(normalizedCode)}`),
+      });
+    }
+
     if (activeCheckinCode) {
       const url = checkinUrl(activeCheckinCode);
       const entry: CommandEntry = {
@@ -786,10 +888,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     tenants,
     tenantId,
     tenantUuid,
+    tenantSlug,
+    tenantMeta?.requestUrlName,
     location.pathname,
     location.search,
     location.hash,
     isClient,
+    canToggleRole,
+    setRole,
     navigate,
     searchBuckets.clientTenants,
     searchBuckets.storeRequestActions,

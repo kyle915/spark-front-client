@@ -1,6 +1,7 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Bar } from "react-chartjs-2";
+import type { Plugin } from "chart.js";
 import { Download, Layers, Repeat } from "lucide-react";
 import "@/lib/sparkChartRegister";
 import {
@@ -17,6 +18,7 @@ import ChartBlock from "@/components/charts/ChartBlock";
 import {
   barSeries,
   chartOptions,
+  chartQuiet,
   peakIndex,
   percentLabel,
   valueLabels,
@@ -50,9 +52,34 @@ const CohortMatrixBody: React.FC<{
   startDate: string;
   endDate: string;
   groupBy: "retailer" | "market";
-}> = ({ tenantId, startDate, endDate, groupBy }) => {
+  extraChains?: string[];
+  extraStates?: string[];
+  onCrossFilterChain?: (chain: string) => void;
+}> = ({
+  tenantId,
+  startDate,
+  endDate,
+  groupBy,
+  extraChains,
+  extraStates,
+  onCrossFilterChain,
+}) => {
   const scope = useActiveTerritoryScope();
-  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const territoryArgs = useMemo(() => {
+    const base = territoryFilterArgs(scope);
+    return {
+      ...(extraStates && extraStates.length > 0
+        ? { states: extraStates }
+        : base.states
+          ? { states: base.states }
+          : {}),
+      ...(extraChains && extraChains.length > 0
+        ? { chains: extraChains }
+        : base.chains
+          ? { chains: base.chains }
+          : {}),
+    };
+  }, [scope, extraChains, extraStates]);
   const [sortBy, setSortBy] = useState<"unitsSold" | "conversionPct" | "visits" | "osaRatePct">("unitsSold");
 
   const data = useLazyLoadQuery<CohortQueryType>(
@@ -193,7 +220,19 @@ const CohortMatrixBody: React.FC<{
                 style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
               >
                 <td className="py-2.5 pr-3 font-medium max-w-[200px] truncate" style={TEXT} title={r.label}>
-                  {r.label}
+                  {groupBy === "retailer" && onCrossFilterChain ? (
+                    <button
+                      type="button"
+                      onClick={() => onCrossFilterChain(r.label)}
+                      className="text-left font-medium truncate hover:underline bg-transparent border-0 p-0 cursor-pointer max-w-full"
+                      style={TEXT}
+                      title={`Filter Program Report to ${r.label}`}
+                    >
+                      {r.label}
+                    </button>
+                  ) : (
+                    r.label
+                  )}
                 </td>
                 <td className="py-2.5 px-2.5 text-right tab-num">{r.visits}</td>
                 <td className="py-2.5 px-2.5 text-right tab-num" style={META}>{r.uniqueStores}</td>
@@ -418,7 +457,17 @@ export const CohortAndRepeatSection: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
-}> = ({ tenantId, startDate, endDate }) => {
+  extraChains?: string[];
+  extraStates?: string[];
+  onCrossFilterChain?: (chain: string) => void;
+}> = ({
+  tenantId,
+  startDate,
+  endDate,
+  extraChains,
+  extraStates,
+  onCrossFilterChain,
+}) => {
   const [tab, setTab] = useState<"cohort" | "repeat">("cohort");
   const [groupBy, setGroupBy] = useState<"retailer" | "market">("retailer");
 
@@ -516,6 +565,9 @@ export const CohortAndRepeatSection: React.FC<{
               startDate={startDate}
               endDate={endDate}
               groupBy={groupBy}
+              extraChains={extraChains}
+              extraStates={extraStates}
+              onCrossFilterChain={onCrossFilterChain}
             />
           ) : (
             <RepeatVisitBody
@@ -566,6 +618,48 @@ export const SalesConversionVelocityPanel: React.FC<{
       .slice(0, 12);
   }, [data.tenantCohortMatrix?.rows, mode]);
 
+  const values = useMemo(
+    () =>
+      rows.map((r) =>
+        mode === "conversion" ? (r.conversionPct ?? 0) : r.unitsSold,
+      ),
+    [rows, mode],
+  );
+  const avgBenchmarkPlugin = useMemo<Plugin<"bar"> | null>(() => {
+    if (values.length < 3) return null;
+    const avg = values.reduce((s, n) => s + n, 0) / values.length;
+    if (avg <= 0) return null;
+    return {
+      id: "sparkVelocityAvgLine",
+      afterDatasetsDraw(chart) {
+        const yScale = chart.scales.y;
+        const { ctx, chartArea } = chart;
+        if (!yScale || !chartArea) return;
+        const y = yScale.getPixelForValue(avg);
+        if (y < chartArea.top + 8 || y > chartArea.bottom - 8) return;
+        ctx.save();
+        ctx.strokeStyle = chartQuiet();
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(chartArea.left, y);
+        ctx.lineTo(chartArea.right, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
+        ctx.fillStyle = chartQuiet();
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(
+          mode === "conversion" ? `Avg ${avg.toFixed(1)}%` : `Avg ${Math.round(avg)}`,
+          chartArea.right - 4,
+          y - 3,
+        );
+        ctx.restore();
+      },
+    };
+  }, [values, mode]);
+
   if (rows.length === 0) {
     return (
       <p className="text-sm py-4" style={META}>
@@ -576,9 +670,6 @@ export const SalesConversionVelocityPanel: React.FC<{
     );
   }
 
-  const values = rows.map((r) =>
-    mode === "conversion" ? (r.conversionPct ?? 0) : r.unitsSold,
-  );
   const chartData = {
     labels: rows.map((r) => r.label),
     datasets: [
@@ -620,7 +711,7 @@ export const SalesConversionVelocityPanel: React.FC<{
           options={chartOptions<"bar">({
             format: mode === "conversion" ? percentLabel : undefined,
           })}
-          plugins={[allLabels]}
+          plugins={avgBenchmarkPlugin ? [allLabels, avgBenchmarkPlugin] : [allLabels]}
         />
       </ChartBlock>
       <div className="flex justify-end">

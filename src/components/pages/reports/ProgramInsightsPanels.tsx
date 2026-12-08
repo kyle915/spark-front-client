@@ -1,0 +1,1202 @@
+import { Suspense, useMemo, useState } from "react";
+import { Link } from "react-router";
+import { useLazyLoadQuery } from "react-relay/hooks";
+import {
+  ArrowRight,
+  Briefcase,
+  MoveHorizontal,
+  Sparkles,
+  Tag,
+  TrendingUp,
+} from "lucide-react";
+import { ProgramDashboardInsightsQuery } from "@/api/queries/ProgramDashboardInsightsQuery";
+import type { ProgramDashboardInsightsQuery as InsightsQueryType } from "@/api/queries/__generated__/ProgramDashboardInsightsQuery.graphql";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
+import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
+import { useStoreSheetStore } from "@/store/storeSheetStore";
+
+export type InsightsData = NonNullable<
+  InsightsQueryType["response"]["tenantProgramDashboardInsights"]
+>;
+
+const metaStyle = { color: "var(--spark-text-meta)" } as const;
+const hairlineBorder = {
+  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+} as const;
+
+const fmtMoney = (v: number | null | undefined) =>
+  v != null && Number.isFinite(v) ? `$${v.toFixed(2)}` : "—";
+
+const fmtInt = (v: number | null | undefined) =>
+  v != null && Number.isFinite(v) ? Math.round(v).toLocaleString("en-US") : "0";
+
+const fmtShortDate = (iso: string | null | undefined): string => {
+  if (!iso) return "";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+
+// ── 1. Retailer Price Dispersion & MSRP Strip ───────────────────────────────
+
+export const MsrpDispersionPanel: React.FC<{
+  data: InsightsData["msrpDispersion"];
+  periodLabel: string;
+  onCrossFilterChain?: (chain: string) => void;
+}> = ({ data, periodLabel, onCrossFilterChain }) => {
+  const chains = useMemo(() => data.chains ?? [], [data.chains]);
+  const priceValues = useMemo(() => {
+    const vals: number[] = [];
+    if (data.targetMsrp != null) vals.push(data.targetMsrp);
+    for (const c of chains) {
+      if (c.minPrice != null) vals.push(c.minPrice);
+      if (c.maxPrice != null) vals.push(c.maxPrice);
+    }
+    return vals;
+  }, [chains, data.targetMsrp]);
+
+  if (chains.length === 0) return null;
+
+  const minDomain =
+    priceValues.length > 0 ? Math.max(0, Math.min(...priceValues) * 0.92) : 0;
+  const maxDomain =
+    priceValues.length > 0 ? Math.max(...priceValues) * 1.08 : 10;
+  const span = Math.max(0.5, maxDomain - minDomain);
+  const pct = (price: number) =>
+    Math.max(0, Math.min(100, ((price - minDomain) / span) * 100));
+
+  const refPrice = data.targetMsrp ?? data.overallMedianPrice ?? null;
+  const refPct = refPrice != null ? pct(refPrice) : null;
+
+  return (
+    <section
+      aria-label="Retailer price dispersion and MSRP strip"
+      className="pt-5"
+      style={hairlineBorder}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div>
+          <p className="label-mini m-0">Retailer price dispersion &amp; MSRP</p>
+          <p className="text-xs mt-1 m-0" style={metaStyle}>
+            Observed shelf and receipt unit prices across {data.totalObservations}{" "}
+            reading{data.totalObservations === 1 ? "" : "s"}
+            {data.targetMsrp != null
+              ? ` vs. ${fmtMoney(data.targetMsrp)} target MSRP`
+              : data.overallMedianPrice != null
+                ? ` · ${fmtMoney(data.overallMedianPrice)} program median`
+                : ""}
+            .
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {data.totalMissingPriceTags > 0 ? (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+              style={{
+                background: "rgba(239, 90, 42, 0.12)",
+                color: "var(--spark-orange, #c2410c)",
+                border: "1px solid rgba(239, 90, 42, 0.28)",
+              }}
+            >
+              <Tag size={11} aria-hidden />
+              {data.totalMissingPriceTags} missing price{" "}
+              {data.totalMissingPriceTags === 1 ? "tag" : "tags"}
+            </span>
+          ) : null}
+          <CopyBrandedCardButton
+            variant="compact"
+            label="Slide card"
+            card={{
+              kind: "msrp-strip",
+              periodLabel,
+              targetMsrp: data.targetMsrp ?? null,
+              overallMedian: data.overallMedianPrice ?? null,
+              rows: chains.map((c) => ({
+                chain: c.chain,
+                minPrice: c.minPrice ?? null,
+                medianPrice: c.medianPrice ?? null,
+                maxPrice: c.maxPrice ?? null,
+                observations: c.observations,
+                missingPriceTagCount: c.missingPriceTagCount,
+              })),
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {chains.map((row) => {
+          const variance = row.variancePct;
+          const varColor =
+            variance == null
+              ? "var(--spark-text-meta)"
+              : Math.abs(variance) <= 5
+                ? "var(--spark-ok-ink)"
+                : variance > 5
+                  ? "var(--spark-orange, #c2410c)"
+                  : "#0369a1";
+          const hasRange = row.minPrice != null && row.maxPrice != null;
+          const leftPct = hasRange ? pct(row.minPrice!) : 0;
+          const widthPct = hasRange
+            ? Math.max(2, pct(row.maxPrice!) - leftPct)
+            : 0;
+          const medPct = row.medianPrice != null ? pct(row.medianPrice) : null;
+
+          return (
+            <div
+              key={row.chain}
+              className="grid grid-cols-1 sm:grid-cols-[170px_minmax(0,1fr)_140px] items-center gap-2 sm:gap-4 py-1.5"
+            >
+              <div className="min-w-0 flex items-center gap-1.5">
+                {onCrossFilterChain ? (
+                  <button
+                    type="button"
+                    onClick={() => onCrossFilterChain(row.chain)}
+                    className="text-left text-sm font-medium truncate hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                    style={{ color: "var(--spark-text)" }}
+                    title={`Filter report to ${row.chain}`}
+                  >
+                    {row.chain}
+                  </button>
+                ) : (
+                  <span className="text-sm font-medium truncate">{row.chain}</span>
+                )}
+                {row.missingPriceTagCount > 0 ? (
+                  <span
+                    className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full tab-num"
+                    style={{
+                      background: "rgba(239, 90, 42, 0.12)",
+                      color: "var(--spark-orange, #c2410c)",
+                    }}
+                    title={`${row.missingPriceTagCount} shelf photo${row.missingPriceTagCount === 1 ? "" : "s"} missing a visible price tag`}
+                  >
+                    {row.missingPriceTagCount} no tag
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="relative h-7 flex items-center">
+                <div
+                  className="w-full h-[2px] rounded-full"
+                  style={{ background: "var(--spark-border)" }}
+                />
+                {refPct != null ? (
+                  <div
+                    aria-hidden
+                    className="absolute top-0 bottom-0"
+                    style={{
+                      left: `${refPct}%`,
+                      borderLeft: "1.5px dashed #b91c1c",
+                      opacity: 0.72,
+                    }}
+                    title={`${data.targetMsrp != null ? "Target MSRP" : "Median"} ${fmtMoney(refPrice)}`}
+                  />
+                ) : null}
+                {hasRange ? (
+                  <div
+                    className="absolute h-2.5 rounded-full"
+                    style={{
+                      left: `${leftPct}%`,
+                      width: `${widthPct}%`,
+                      background:
+                        "color-mix(in srgb, var(--spark-lime) 55%, var(--spark-surface))",
+                      border: "1px solid var(--spark-ok-border, #84a832)",
+                    }}
+                    title={`${row.chain}: ${fmtMoney(row.minPrice)}–${fmtMoney(row.maxPrice)} (${row.observations} obs)`}
+                  />
+                ) : null}
+                {medPct != null ? (
+                  <div
+                    className="absolute w-3 h-3 rounded-full -ml-1.5"
+                    style={{
+                      left: `${medPct}%`,
+                      background: "var(--spark-text)",
+                      border: "2px solid var(--spark-surface)",
+                    }}
+                    title={`Median ${fmtMoney(row.medianPrice)}`}
+                  />
+                ) : null}
+              </div>
+
+              <div className="flex items-baseline justify-between sm:justify-end gap-2 tab-num text-xs">
+                <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                  {fmtMoney(row.medianPrice)}
+                </span>
+                {variance != null ? (
+                  <span className="font-medium" style={{ color: varColor }}>
+                    {variance > 0 ? `+${variance.toFixed(0)}%` : `${variance.toFixed(0)}%`}
+                  </span>
+                ) : null}
+                <span className="text-[11px]" style={metaStyle}>
+                  n={row.observations}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {refPrice != null ? (
+        <div
+          className="flex flex-wrap items-center gap-4 mt-3 pt-2.5 text-[11px]"
+          style={{ ...hairlineBorder, ...metaStyle }}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block w-3 h-0"
+              style={{ borderTop: "1.5px dashed #b91c1c" }}
+            />
+            {data.targetMsrp != null
+              ? `Target MSRP ${fmtMoney(data.targetMsrp)}`
+              : `Program median ${fmtMoney(refPrice)}`}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block w-2.5 h-2.5 rounded-full"
+              style={{ background: "var(--spark-text)" }}
+            />
+            Chain median
+          </span>
+          <span>Bar spans min–max observed shelf &amp; receipt prices</span>
+        </div>
+      ) : null}
+    </section>
+  );
+};
+
+// ── 2. Trial-to-Sale Funnel & SKU Performance Quadrant ──────────────────────
+
+const QUADRANT_META: Record<
+  string,
+  { label: string; color: string; bg: string; hint: string }
+> = {
+  workhorse_winner: {
+    label: "Workhorse Winners",
+    color: "#3f6212",
+    bg: "rgba(132, 204, 22, 0.16)",
+    hint: "High reach + high conversion",
+  },
+  hidden_gem: {
+    label: "Hidden Gems",
+    color: "#0369a1",
+    bg: "rgba(2, 132, 199, 0.13)",
+    hint: "High conversion, ready for more demos",
+  },
+  traffic_driver: {
+    label: "Traffic Drivers",
+    color: "#b45309",
+    bg: "rgba(217, 119, 6, 0.13)",
+    hint: "High sampling volume, lower close rate",
+  },
+  slow_mover: {
+    label: "Slow Movers",
+    color: "#57534e",
+    bg: "rgba(120, 113, 108, 0.12)",
+    hint: "Lower reach & conversion",
+  },
+};
+
+export const FunnelAndSkuQuadrantPanel: React.FC<{
+  funnel: InsightsData["funnel"];
+  skuQuadrant: InsightsData["skuQuadrant"];
+  periodLabel: string;
+}> = ({ funnel, skuQuadrant, periodLabel }) => {
+  const [activeQuad, setActiveQuad] = useState<string>("all");
+  const skuItems = skuQuadrant.items ?? [];
+  const hasFunnel =
+    funnel.visitsCount > 0 &&
+    (funnel.consumersSampled > 0 || funnel.unitsSold > 0);
+
+  if (!hasFunnel && skuItems.length === 0) return null;
+
+  const funnelTop = Math.max(
+    1,
+    funnel.consumersSampled,
+    funnel.samplesPoured,
+    funnel.unitsSold,
+  );
+  const funnelSteps = [
+    {
+      label: "Consumers sampled",
+      value: funnel.consumersSampled,
+      note: `${fmtInt(funnel.visitsCount)} approved demos`,
+      pct: Math.max(8, Math.round((funnel.consumersSampled / funnelTop) * 100)),
+      accent: false,
+    },
+    ...(funnel.samplesPoured > 0
+      ? [
+          {
+            label: "Samples poured",
+            value: funnel.samplesPoured,
+            note:
+              funnel.samplesPerConsumer != null
+                ? `${funnel.samplesPerConsumer.toFixed(1)} per consumer`
+                : "Across attributed SKUs",
+            pct: Math.max(
+              8,
+              Math.round((funnel.samplesPoured / funnelTop) * 100),
+            ),
+            accent: false,
+          },
+        ]
+      : []),
+    {
+      label: "Units sold",
+      value: funnel.unitsSold,
+      note:
+        funnel.conversionPct != null
+          ? `${funnel.conversionPct.toFixed(1)}% trial-to-sale`
+          : "Recorded demo sales",
+      pct: Math.max(8, Math.round((funnel.unitsSold / funnelTop) * 100)),
+      accent: true,
+    },
+  ];
+
+  const visibleSkus =
+    activeQuad === "all"
+      ? skuItems
+      : skuItems.filter((i) => i.quadrant === activeQuad);
+
+  return (
+    <section
+      aria-label="Trial to sale funnel and SKU quadrant"
+      className="pt-5"
+      style={hairlineBorder}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div>
+          <p className="label-mini m-0">
+            Trial-to-sale funnel &amp; SKU performance quadrant
+          </p>
+          <p className="text-xs mt-1 m-0" style={metaStyle}>
+            How sampling traffic converts into retail units and which SKUs lead
+            on both reach and close rate.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            to="/reports/sku-scorecard"
+            className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Full SKU Scorecard
+            <ArrowRight size={12} aria-hidden />
+          </Link>
+          {skuItems.length > 0 ? (
+            <CopyBrandedCardButton
+              variant="compact"
+              label="Slide card"
+              card={{
+                kind: "sku-quadrant",
+                periodLabel,
+                medianSamples: skuQuadrant.medianSamples ?? null,
+                medianConversionPct: skuQuadrant.medianConversionPct ?? null,
+                items: skuItems.map((i) => ({
+                  productName: i.productName,
+                  samplesCount: i.samplesCount,
+                  unitsSold: i.unitsSold,
+                  conversionPct: i.conversionPct ?? null,
+                  quadrant: i.quadrant,
+                })),
+              }}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        {hasFunnel ? (
+          <div className="lg:col-span-5 space-y-3">
+            {funnelSteps.map((step) => (
+              <div key={step.label} className="space-y-1">
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                    {step.label}
+                  </span>
+                  <span className="tab-num font-bold text-sm">
+                    {fmtInt(step.value)}
+                  </span>
+                </div>
+                <div
+                  className="h-3 rounded-full overflow-hidden"
+                  style={{ background: "var(--spark-surface-2)" }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${step.pct}%`,
+                      background: step.accent
+                        ? "var(--spark-lime)"
+                        : "var(--spark-text)",
+                      opacity: step.accent ? 1 : 0.82,
+                    }}
+                  />
+                </div>
+                <p className="text-[11px] m-0 tab-num" style={metaStyle}>
+                  {step.note}
+                </p>
+              </div>
+            ))}
+
+            {funnel.brandSpend != null ? (
+              <div
+                className="grid grid-cols-3 gap-2 pt-3 mt-3 tab-num"
+                style={hairlineBorder}
+              >
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                    Program spend
+                  </p>
+                  <p className="text-sm font-bold m-0 mt-0.5">
+                    {fmtMoney(funnel.brandSpend)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                    Cost / trial
+                  </p>
+                  <p className="text-sm font-bold m-0 mt-0.5">
+                    {fmtMoney(funnel.costPerTrial)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                    Cost / unit
+                  </p>
+                  <p className="text-sm font-bold m-0 mt-0.5">
+                    {fmtMoney(funnel.costPerUnit)}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {skuItems.length > 0 ? (
+          <div className={hasFunnel ? "lg:col-span-7" : "lg:col-span-12"}>
+            <div className="flex flex-wrap items-center gap-1.5 mb-3">
+              <button
+                type="button"
+                onClick={() => setActiveQuad("all")}
+                className="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition"
+                style={
+                  activeQuad === "all"
+                    ? {
+                        background: "var(--spark-text)",
+                        color: "var(--spark-surface)",
+                        border: "1px solid var(--spark-text)",
+                      }
+                    : {
+                        background: "transparent",
+                        color: "var(--spark-text-secondary)",
+                        border: "1px solid var(--spark-border)",
+                      }
+                }
+              >
+                All SKUs ({skuItems.length})
+              </button>
+              {Object.entries(QUADRANT_META).map(([key, info]) => {
+                const count = skuItems.filter((i) => i.quadrant === key).length;
+                if (count === 0) return null;
+                const active = activeQuad === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActiveQuad(active ? "all" : key)}
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition"
+                    style={{
+                      background: active ? info.bg : "transparent",
+                      color: info.color,
+                      border: `1px solid ${active ? info.color : "var(--spark-border)"}`,
+                    }}
+                    title={info.hint}
+                  >
+                    {info.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              {visibleSkus.slice(0, 8).map((sku) => {
+                const qInfo =
+                  QUADRANT_META[sku.quadrant] ?? QUADRANT_META.slow_mover;
+                return (
+                  <div
+                    key={sku.productId}
+                    className="rounded-xl px-3 py-2.5 flex items-start justify-between gap-2"
+                    style={{
+                      border: "1px solid var(--spark-hairline, var(--spark-border))",
+                      background: "var(--spark-surface)",
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold truncate m-0">
+                        {sku.productName}
+                      </p>
+                      <p className="text-[11px] mt-0.5 m-0 tab-num" style={metaStyle}>
+                        {fmtInt(sku.samplesCount)} samples · {fmtInt(sku.unitsSold)}{" "}
+                        sold
+                        {sku.conversionPct != null
+                          ? ` · ${sku.conversionPct.toFixed(1)}% conv`
+                          : ""}
+                      </p>
+                    </div>
+                    <span
+                      className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                      style={{ background: qInfo.bg, color: qInfo.color }}
+                    >
+                      {qInfo.label.split(" ")[0]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+};
+
+// ── 3. Store Action Matrix (Shelf Readiness × Demo Conversion) ──────────────
+
+const ACTION_BUCKETS = [
+  {
+    key: "scale_rebook",
+    label: "Scale / Rebook",
+    tone: "#3f6212",
+    bg: "rgba(132, 204, 22, 0.16)",
+  },
+  {
+    key: "restock_first",
+    label: "Restock first",
+    tone: "#c2410c",
+    bg: "rgba(239, 90, 42, 0.14)",
+  },
+  {
+    key: "fix_placement_price",
+    label: "Fix placement / price",
+    tone: "#0369a1",
+    bg: "rgba(2, 132, 199, 0.13)",
+  },
+  {
+    key: "deprioritize",
+    label: "Deprioritize",
+    tone: "#57534e",
+    bg: "rgba(120, 113, 108, 0.13)",
+  },
+] as const;
+
+export const StoreActionMatrixPanel: React.FC<{
+  data: InsightsData["storeActionMatrix"];
+  tenantId: string;
+  startDate?: string;
+  endDate?: string;
+  onCrossFilterChain?: (chain: string) => void;
+}> = ({ data, tenantId, startDate, endDate, onCrossFilterChain }) => {
+  const [selectedBucket, setSelectedBucket] = useState<string>("all");
+  const rows = data.rows ?? [];
+  if (rows.length === 0) return null;
+
+  const counts: Record<string, number> = {
+    scale_rebook: data.scaleCount,
+    restock_first: data.restockCount,
+    fix_placement_price: data.fixPlacementCount,
+    deprioritize: data.deprioritizeCount,
+  };
+
+  const visible =
+    selectedBucket === "all"
+      ? rows.slice(0, 12)
+      : rows.filter((r) => r.bucket === selectedBucket).slice(0, 16);
+
+  return (
+    <section
+      aria-label="Store action matrix"
+      className="pt-5"
+      style={hairlineBorder}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div>
+          <p className="label-mini m-0">
+            Store action matrix · shelf readiness × conversion
+          </p>
+          <p className="text-xs mt-1 m-0" style={metaStyle}>
+            {data.totalStores} store{data.totalStores === 1 ? "" : "s"} grouped
+            by on-shelf readiness and demo conversion
+            {data.medianConversionPct != null
+              ? ` (${data.medianConversionPct.toFixed(1)}% median conversion)`
+              : ""}
+            .
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 mb-3">
+        <button
+          type="button"
+          onClick={() => setSelectedBucket("all")}
+          className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition tab-num"
+          style={
+            selectedBucket === "all"
+              ? {
+                  background: "var(--spark-text)",
+                  color: "var(--spark-surface)",
+                  border: "1px solid var(--spark-text)",
+                }
+              : {
+                  background: "transparent",
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                }
+          }
+        >
+          All ({data.totalStores})
+        </button>
+        {ACTION_BUCKETS.map((b) => {
+          const n = counts[b.key] ?? 0;
+          const active = selectedBucket === b.key;
+          return (
+            <button
+              key={b.key}
+              type="button"
+              onClick={() => setSelectedBucket(active ? "all" : b.key)}
+              className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition tab-num"
+              style={{
+                background: active ? b.bg : "transparent",
+                color: b.tone,
+                border: `1px solid ${active ? b.tone : "var(--spark-border)"}`,
+              }}
+            >
+              {b.label} ({n})
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="overflow-x-auto -mx-1 px-1">
+        <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
+          <thead>
+            <tr
+              style={{
+                borderBottom: "1px solid var(--spark-border)",
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              <th className="text-left font-medium py-2 pr-3">Store</th>
+              <th className="text-left font-medium py-2 px-2">Action</th>
+              <th className="text-right font-medium py-2 px-2">Conv %</th>
+              <th className="text-right font-medium py-2 px-2">In-stock</th>
+              <th className="text-right font-medium py-2 px-2">Facings</th>
+              <th className="text-right font-medium py-2 pl-2">Buyer proof</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((row, idx) => {
+              const bucketInfo =
+                ACTION_BUCKETS.find((b) => b.key === row.bucket) ??
+                ACTION_BUCKETS[2];
+              const banner =
+                row.chain || extractRetailerBannerName(row.storeName);
+              return (
+                <tr
+                  key={row.storeKey || `${row.storeName}-${idx}`}
+                  style={idx > 0 ? hairlineBorder : undefined}
+                >
+                  <td className="py-2.5 pr-3 max-w-[260px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          useStoreSheetStore.getState().openStoreSheet({
+                            storeName: row.storeName,
+                            fallbackTitle: row.storeName,
+                          })
+                        }
+                        className="text-left font-semibold truncate hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {row.storeName}
+                      </button>
+                      {row.state ? (
+                        <span className="text-[10px]" style={metaStyle}>
+                          {row.state}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p
+                      className="text-[11px] mt-0.5 m-0 truncate"
+                      style={metaStyle}
+                      title={row.reason}
+                    >
+                      {onCrossFilterChain && banner ? (
+                        <button
+                          type="button"
+                          onClick={() => onCrossFilterChain(banner)}
+                          className="underline decoration-dotted bg-transparent border-0 p-0 mr-1.5 cursor-pointer"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          {banner}
+                        </button>
+                      ) : null}
+                      {row.reason}
+                    </p>
+                  </td>
+                  <td className="py-2.5 px-2 whitespace-nowrap">
+                    <span
+                      className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                      style={{
+                        background: bucketInfo.bg,
+                        color: bucketInfo.tone,
+                      }}
+                    >
+                      {bucketInfo.label}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-2 text-right tab-num font-semibold whitespace-nowrap">
+                    {row.conversionPct != null
+                      ? `${row.conversionPct.toFixed(1)}%`
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
+                    {row.inStockPct != null ? (
+                      <span
+                        style={{
+                          color:
+                            row.oosCount > 0 || row.inStockPct < 80
+                              ? "var(--spark-orange, #c2410c)"
+                              : "var(--spark-ok-ink)",
+                        }}
+                      >
+                        {row.inStockPct.toFixed(0)}%
+                        {row.oosCount > 0 ? ` (${row.oosCount} OOS)` : ""}
+                      </span>
+                    ) : (
+                      <span style={metaStyle}>—</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-2 text-right tab-num whitespace-nowrap">
+                    {row.avgFacings != null ? row.avgFacings.toFixed(1) : "—"}
+                  </td>
+                  <td className="py-2.5 pl-2 text-right whitespace-nowrap">
+                    {banner ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          useBuyerPackStore.getState().openBuyerPack({
+                            retailer: banner,
+                            tenantId,
+                            startDate,
+                            endDate,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+                        style={{
+                          border: "1px solid var(--spark-border)",
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text)",
+                        }}
+                        title={`Build Buyer Proof Pack for ${banner}`}
+                      >
+                        <Briefcase size={11} aria-hidden />
+                        Buyer pack
+                      </button>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
+
+// ── 4. Before/After Shelf Facings Trend & Draggable Photo Divider ───────────
+
+export const ShelfBeforeAfterPanel: React.FC<{
+  stores: InsightsData["shelfBeforeAfter"];
+}> = ({ stores }) => {
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [splitPct, setSplitPct] = useState(50);
+
+  const active =
+    stores && stores.length > 0
+      ? stores[Math.min(selectedIdx, stores.length - 1)]
+      : null;
+  const sparkPoints = useMemo(() => {
+    const pts = (active?.timeline ?? []).filter((t) => t.facings != null);
+    if (pts.length < 2) return "";
+    const maxF = Math.max(1, ...pts.map((p) => p.facings ?? 0));
+    const minF = Math.min(0, ...pts.map((p) => p.facings ?? 0));
+    const range = Math.max(1, maxF - minF);
+    return pts
+      .map((p, idx) => {
+        const x = 12 + (idx / (pts.length - 1)) * 256;
+        const y = 56 - (((p.facings ?? 0) - minF) / range) * 42;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+  }, [active]);
+
+  if (!active) return null;
+  const timeline = active.timeline ?? [];
+  const hasBeforeAfterPhotos = Boolean(
+    active.beforePhotoUrl && active.afterPhotoUrl,
+  );
+
+  return (
+    <section
+      aria-label="Before and after shelf facings progress"
+      className="pt-5"
+      style={hairlineBorder}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div>
+          <p className="label-mini m-0">
+            Shelf progress across repeat visits
+          </p>
+          <p className="text-xs mt-1 m-0" style={metaStyle}>
+            Track facings expansion and drag the divider to compare earliest vs.
+            latest shelf execution.
+          </p>
+        </div>
+        {active.facingsDelta != null ? (
+          <span
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold tab-num"
+            style={
+              active.facingsDelta > 0
+                ? {
+                    background: "var(--spark-ok-bg)",
+                    color: "var(--spark-ok-ink)",
+                    border: "1px solid var(--spark-ok-border)",
+                  }
+                : active.facingsDelta < 0
+                  ? {
+                      background: "rgba(239, 90, 42, 0.12)",
+                      color: "var(--spark-orange, #c2410c)",
+                      border: "1px solid rgba(239, 90, 42, 0.28)",
+                    }
+                  : {
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-secondary)",
+                      border: "1px solid var(--spark-border)",
+                    }
+            }
+          >
+            <TrendingUp size={12} aria-hidden />
+            {active.facingsDelta > 0
+              ? `+${active.facingsDelta}`
+              : active.facingsDelta}{" "}
+            facings ({active.firstFacings ?? "—"} → {active.latestFacings ?? "—"})
+          </span>
+        ) : null}
+      </div>
+
+      {stores.length > 1 ? (
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3"
+          role="tablist"
+          aria-label="Repeat-visit stores"
+        >
+          {stores.slice(0, 10).map((s, idx) => {
+            const isSel = idx === Math.min(selectedIdx, stores.length - 1);
+            return (
+              <button
+                key={s.storeKey || `${s.storeName}-${idx}`}
+                type="button"
+                role="tab"
+                aria-selected={isSel}
+                onClick={() => {
+                  setSelectedIdx(idx);
+                  setSplitPct(50);
+                }}
+                className="shrink-0 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition tab-num"
+                style={
+                  isSel
+                    ? {
+                        background: "var(--spark-text)",
+                        color: "var(--spark-surface)",
+                        border: "1px solid var(--spark-text)",
+                      }
+                    : {
+                        background: "var(--spark-surface)",
+                        color: "var(--spark-text-secondary)",
+                        border: "1px solid var(--spark-border)",
+                      }
+                }
+              >
+                {s.storeName}
+                {s.facingsDelta != null && s.facingsDelta !== 0
+                  ? ` (${s.facingsDelta > 0 ? `+${s.facingsDelta}` : s.facingsDelta})`
+                  : ` · ${s.visitCount} visits`}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className="grid gap-5 lg:grid-cols-12 items-start">
+        {hasBeforeAfterPhotos ? (
+          <div className="lg:col-span-7">
+            <div
+              className="relative w-full aspect-[4/3] rounded-xl overflow-hidden select-none"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "#14160F",
+              }}
+            >
+              <img
+                src={active.afterPhotoUrl!}
+                alt={`Latest shelf at ${active.storeName} (${active.afterPhotoDate ?? ""})`}
+                className="absolute inset-0 w-full h-full object-contain"
+                loading="lazy"
+              />
+              <div
+                className="absolute inset-0 overflow-hidden"
+                style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
+              >
+                <img
+                  src={active.beforePhotoUrl!}
+                  alt={`Earlier shelf at ${active.storeName} (${active.beforePhotoDate ?? ""})`}
+                  className="w-full h-full object-contain"
+                  loading="lazy"
+                />
+              </div>
+              <div
+                aria-hidden
+                className="absolute top-0 bottom-0 w-[2px] pointer-events-none"
+                style={{
+                  left: `${splitPct}%`,
+                  background: "#ffffff",
+                  boxShadow: "0 0 8px rgba(0,0,0,0.45)",
+                }}
+              >
+                <div
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full flex items-center justify-center"
+                  style={{
+                    background: "#ffffff",
+                    color: "#14160F",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
+                  }}
+                >
+                  <MoveHorizontal size={15} />
+                </div>
+              </div>
+              <span
+                className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                style={{
+                  background: "rgba(20, 22, 15, 0.78)",
+                  color: "#ffffff",
+                }}
+              >
+                Before · {fmtShortDate(active.beforePhotoDate)}
+              </span>
+              <span
+                className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                style={{
+                  background: "rgba(20, 22, 15, 0.78)",
+                  color: "#ffffff",
+                }}
+              >
+                Latest · {fmtShortDate(active.afterPhotoDate)}
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={splitPct}
+                aria-label={`Before and after shelf photo comparison slider for ${active.storeName}`}
+                onChange={(e) => setSplitPct(Number(e.target.value))}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize m-0"
+              />
+            </div>
+          </div>
+        ) : null}
+
+        <div
+          className={
+            hasBeforeAfterPhotos
+              ? "lg:col-span-5 space-y-3"
+              : "lg:col-span-12 space-y-3"
+          }
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold m-0">{active.storeName}</p>
+              <p className="text-xs m-0 mt-0.5" style={metaStyle}>
+                {active.visitCount} visits · {fmtShortDate(active.firstDate)} –{" "}
+                {fmtShortDate(active.latestDate)}
+              </p>
+            </div>
+            {active.state ? (
+              <span className="text-xs font-medium" style={metaStyle}>
+                {active.state}
+              </span>
+            ) : null}
+          </div>
+
+          {sparkPoints ? (
+            <div
+              className="rounded-xl p-3"
+              style={{
+                border: "1px solid var(--spark-hairline, var(--spark-border))",
+                background: "var(--spark-surface)",
+              }}
+            >
+              <p className="text-[11px] font-semibold m-0 mb-1" style={metaStyle}>
+                Shelf facings trend
+              </p>
+              <svg
+                viewBox="0 0 280 68"
+                className="w-full h-16"
+                role="img"
+                aria-label={`Shelf facings trend for ${active.storeName}`}
+              >
+                <polyline
+                  fill="none"
+                  stroke="var(--spark-text)"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={sparkPoints}
+                />
+              </svg>
+            </div>
+          ) : null}
+
+          <div className="space-y-1.5">
+            {timeline.slice(-5).map((snap) => (
+              <div
+                key={snap.recapId}
+                className="flex items-center justify-between gap-2 text-xs py-1 tab-num"
+                style={hairlineBorder}
+              >
+                <span style={metaStyle}>{fmtShortDate(snap.visitDate)}</span>
+                <span className="font-medium">
+                  {snap.facings != null ? `${snap.facings} facings` : "Photo logged"}
+                </span>
+                <span
+                  style={{
+                    color:
+                      snap.inStock === false
+                        ? "var(--spark-orange, #c2410c)"
+                        : snap.inStock === true
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text-meta)",
+                  }}
+                >
+                  {snap.inStock === false
+                    ? "OOS"
+                    : snap.inStock === true
+                      ? "In stock"
+                      : "—"}
+                  {snap.price != null ? ` · ${fmtMoney(snap.price)}` : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ── Relay-connected Band wrapper (single cached query across report lenses) ─
+
+const ProgramInsightsBandInner: React.FC<{
+  tenantId: string;
+  startDate?: string;
+  endDate?: string;
+  states?: string[];
+  chains?: string[];
+  periodLabel: string;
+  band: "stores" | "shelf";
+  onCrossFilterChain?: (chain: string) => void;
+}> = ({
+  tenantId,
+  startDate,
+  endDate,
+  states,
+  chains,
+  periodLabel,
+  band,
+  onCrossFilterChain,
+}) => {
+  const data = useLazyLoadQuery<InsightsQueryType>(
+    ProgramDashboardInsightsQuery,
+    {
+      tenantId,
+      startDate: startDate ?? null,
+      endDate: endDate ?? null,
+      states: states && states.length > 0 ? states : null,
+      chains: chains && chains.length > 0 ? chains : null,
+    },
+    { fetchPolicy: "store-and-network" },
+  );
+  const insights = data.tenantProgramDashboardInsights;
+  if (!insights) return null;
+
+  if (band === "stores") {
+    return (
+      <div className="space-y-6 mt-5">
+        <FunnelAndSkuQuadrantPanel
+          funnel={insights.funnel}
+          skuQuadrant={insights.skuQuadrant}
+          periodLabel={periodLabel}
+        />
+        <StoreActionMatrixPanel
+          data={insights.storeActionMatrix}
+          tenantId={tenantId}
+          startDate={startDate}
+          endDate={endDate}
+          onCrossFilterChain={onCrossFilterChain}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 mt-5">
+      <MsrpDispersionPanel
+        data={insights.msrpDispersion}
+        periodLabel={periodLabel}
+        onCrossFilterChain={onCrossFilterChain}
+      />
+      <ShelfBeforeAfterPanel stores={insights.shelfBeforeAfter} />
+    </div>
+  );
+};
+
+export const ProgramInsightsBand: React.FC<{
+  tenantId: string;
+  startDate?: string;
+  endDate?: string;
+  states?: string[];
+  chains?: string[];
+  periodLabel: string;
+  band: "stores" | "shelf";
+  onCrossFilterChain?: (chain: string) => void;
+}> = (props) => (
+  <Suspense
+    fallback={
+      <div
+        className="mt-5 pt-4 flex items-center gap-2 text-xs"
+        style={{ ...hairlineBorder, ...metaStyle }}
+      >
+        <Sparkles size={13} aria-hidden />
+        Loading program intelligence…
+      </div>
+    }
+  >
+    <ProgramInsightsBandInner {...props} />
+  </Suspense>
+);

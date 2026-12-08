@@ -68,11 +68,65 @@ export interface FieldPhotoCardSpec extends BrandedCardHeader {
   badge?: string | null;
 }
 
+export interface DaypartHeatmapCardCell {
+  weekday: number;
+  daypart: string;
+  recaps: number;
+  conversionPct: number | null;
+  unitsPerHour: number | null;
+}
+
+export interface DaypartHeatmapCardSpec extends BrandedCardHeader {
+  kind: "daypart-heatmap";
+  periodLabel: string;
+  headline?: string | null;
+  cells: ReadonlyArray<DaypartHeatmapCardCell>;
+  footerNote?: string;
+}
+
+export interface MsrpStripCardRow {
+  chain: string;
+  minPrice: number | null;
+  medianPrice: number | null;
+  maxPrice: number | null;
+  observations: number;
+  missingPriceTagCount?: number;
+}
+
+export interface MsrpStripCardSpec extends BrandedCardHeader {
+  kind: "msrp-strip";
+  periodLabel: string;
+  targetMsrp: number | null;
+  overallMedian: number | null;
+  rows: ReadonlyArray<MsrpStripCardRow>;
+  footerNote?: string;
+}
+
+export interface SkuQuadrantCardItem {
+  productName: string;
+  samplesCount: number;
+  unitsSold: number;
+  conversionPct: number | null;
+  quadrant: string;
+}
+
+export interface SkuQuadrantCardSpec extends BrandedCardHeader {
+  kind: "sku-quadrant";
+  periodLabel: string;
+  medianSamples: number | null;
+  medianConversionPct: number | null;
+  items: ReadonlyArray<SkuQuadrantCardItem>;
+  footerNote?: string;
+}
+
 export type BrandedCardSpec =
   | KpiSnapshotCardSpec
   | WeeklySummaryCardSpec
   | StoreProfileCardSpec
-  | FieldPhotoCardSpec;
+  | FieldPhotoCardSpec
+  | DaypartHeatmapCardSpec
+  | MsrpStripCardSpec
+  | SkuQuadrantCardSpec;
 
 export type BrandedCardCopyOutcome = "copied" | "downloaded";
 
@@ -132,6 +186,9 @@ export function cardDimensionsFor(spec: BrandedCardSpec): { width: number; heigh
     case "store-profile":
       return { width: 1200, height: 675 };
     case "weekly-summary":
+    case "daypart-heatmap":
+    case "msrp-strip":
+    case "sku-quadrant":
       return { width: 1200, height: 720 };
     case "field-photo":
       return { width: 1200, height: 860 };
@@ -158,7 +215,13 @@ export function buildCardFilename(spec: BrandedCardSpec): string {
         ? slugifySegment(spec.weekLabel) || "weekly-summary"
         : spec.kind === "store-profile"
           ? slugifySegment(spec.storeName) || "store-profile"
-          : slugifySegment(spec.title) || "field-photo";
+          : spec.kind === "daypart-heatmap"
+            ? slugifySegment(spec.periodLabel) || "daypart-heatmap"
+            : spec.kind === "msrp-strip"
+              ? slugifySegment(spec.periodLabel) || "msrp-strip"
+              : spec.kind === "sku-quadrant"
+                ? slugifySegment(spec.periodLabel) || "sku-quadrant"
+                : slugifySegment(spec.title) || "field-photo";
 
   const combined = [brand, subject].filter(Boolean).join("-");
   return `${combined || "spark-program"}-spark-card.png`;
@@ -872,7 +935,312 @@ function eyebrowFor(spec: BrandedCardSpec): string {
       return "Store Profile";
     case "field-photo":
       return "Field Proof";
+    case "daypart-heatmap":
+      return "Day × Time Matrix";
+    case "msrp-strip":
+      return "Retailer Price Dispersion";
+    case "sku-quadrant":
+      return "SKU Performance Quadrant";
   }
+}
+
+function drawDashedLine(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  dash = 6,
+  gap = 5,
+): void {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= 0) return;
+  const step = dash + gap;
+  const ux = dx / dist;
+  const uy = dy / dist;
+  ctx.beginPath();
+  for (let d = 0; d < dist; d += step) {
+    const end = Math.min(d + dash, dist);
+    ctx.moveTo(x1 + ux * d, y1 + uy * d);
+    ctx.lineTo(x1 + ux * end, y1 + uy * end);
+  }
+  ctx.stroke();
+}
+
+function renderDaypartHeatmap(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: DaypartHeatmapCardSpec,
+): void {
+  ctx.font = `700 34px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  ctx.fillText("Day × Time-of-Day Conversion", 52, 88);
+
+  ctx.font = `500 15px ${MONO_FONT}`;
+  ctx.fillStyle = PALETTE.secondary;
+  ctx.fillText(spec.headline || spec.periodLabel, 52, 134);
+
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const parts = ["Morning", "Midday", "Afternoon", "Evening"];
+  const byKey = new Map<string, DaypartHeatmapCardCell>();
+  let maxConv = 1;
+  for (const c of spec.cells) {
+    byKey.set(`${c.weekday}:${c.daypart}`, c);
+    if (c.conversionPct != null && c.conversionPct > maxConv) {
+      maxConv = c.conversionPct;
+    }
+  }
+
+  const labelW = 136;
+  const gridX = 52 + labelW;
+  const gridY = 188;
+  const gridW = width - 104 - labelW;
+  const colGap = 10;
+  const rowGap = 10;
+  const colW = (gridW - colGap * (days.length - 1)) / days.length;
+  const rowH = 92;
+
+  ctx.font = `600 14px ${MONO_FONT}`;
+  ctx.fillStyle = PALETTE.meta;
+  ctx.textBaseline = "bottom";
+  days.forEach((d, idx) => {
+    const cx = gridX + idx * (colW + colGap);
+    ctx.fillText(d.toUpperCase(), cx + 10, gridY - 10);
+  });
+
+  parts.forEach((part, rIdx) => {
+    const ry = gridY + rIdx * (rowH + rowGap);
+    ctx.font = `600 15px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.secondary;
+    ctx.textBaseline = "middle";
+    ctx.fillText(part, 52, ry + rowH / 2);
+
+    days.forEach((_, dIdx) => {
+      const cx = gridX + dIdx * (colW + colGap);
+      const cell = byKey.get(`${dIdx}:${part}`);
+      const conv = cell?.conversionPct ?? null;
+      const ratio = conv != null ? Math.max(0.08, Math.min(1, conv / maxConv)) : 0;
+      const fill =
+        !cell || cell.recaps === 0
+          ? PALETTE.surfaceMuted
+          : ratio >= 0.75
+            ? "#CBE581"
+            : ratio >= 0.45
+              ? "#E2F0BA"
+              : "#F2F7E2";
+      fillRoundedRect(ctx, cx, ry, colW, rowH, 12, fill, PALETTE.border, 1);
+
+      if (cell && cell.recaps > 0) {
+        ctx.font = `700 22px ${DISPLAY_FONT}`;
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textBaseline = "top";
+        ctx.fillText(
+          conv != null ? `${conv.toFixed(0)}%` : "—",
+          cx + 12,
+          ry + 14,
+          colW - 20,
+        );
+        ctx.font = `500 12px ${MONO_FONT}`;
+        ctx.fillStyle = PALETTE.secondary;
+        const sub =
+          cell.unitsPerHour != null
+            ? `${cell.unitsPerHour.toFixed(1)} u/hr · ${cell.recaps}`
+            : `${cell.recaps} shifts`;
+        ctx.fillText(sub, cx + 12, ry + 56, colW - 20);
+      } else {
+        ctx.font = `500 14px ${MONO_FONT}`;
+        ctx.fillStyle = PALETTE.meta;
+        ctx.textBaseline = "middle";
+        ctx.fillText("—", cx + colW / 2 - 4, ry + rowH / 2);
+      }
+    });
+  });
+
+  drawFooter(
+    ctx,
+    width,
+    height,
+    spec.footerNote || `${spec.periodLabel.toUpperCase()} · CONVERSION & VELOCITY`,
+    spec.brandName,
+  );
+}
+
+function renderMsrpStrip(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: MsrpStripCardSpec,
+): void {
+  ctx.font = `700 34px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  ctx.fillText("Retailer Price Dispersion vs. MSRP", 52, 88);
+
+  const refLabel =
+    spec.targetMsrp != null
+      ? `Target MSRP $${spec.targetMsrp.toFixed(2)} · ${spec.periodLabel}`
+      : spec.overallMedian != null
+        ? `Program Median $${spec.overallMedian.toFixed(2)} · ${spec.periodLabel}`
+        : spec.periodLabel;
+  ctx.font = `500 15px ${MONO_FONT}`;
+  ctx.fillStyle = PALETTE.secondary;
+  ctx.fillText(refLabel, 52, 134);
+
+  const rows = spec.rows.slice(0, 8);
+  const allPrices: number[] = [];
+  if (spec.targetMsrp != null) allPrices.push(spec.targetMsrp);
+  for (const r of rows) {
+    if (r.minPrice != null) allPrices.push(r.minPrice);
+    if (r.maxPrice != null) allPrices.push(r.maxPrice);
+  }
+  const minDomain = allPrices.length > 0 ? Math.max(0, Math.min(...allPrices) * 0.9) : 0;
+  const maxDomain = allPrices.length > 0 ? Math.max(...allPrices) * 1.1 : 10;
+  const span = Math.max(0.5, maxDomain - minDomain);
+
+  const trackX = 330;
+  const trackW = width - 52 - trackX - 130;
+  const topY = 196;
+  const rowH = 54;
+  const toX = (p: number) => trackX + ((p - minDomain) / span) * trackW;
+
+  const refVal = spec.targetMsrp ?? spec.overallMedian;
+  if (refVal != null) {
+    const rx = toX(refVal);
+    ctx.strokeStyle = "#A8340F";
+    ctx.lineWidth = 2;
+    drawDashedLine(ctx, rx, topY - 14, rx, topY + rows.length * rowH, 6, 5);
+    ctx.font = `600 12px ${MONO_FONT}`;
+    ctx.fillStyle = "#A8340F";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(
+      `${spec.targetMsrp != null ? "MSRP" : "MEDIAN"} $${refVal.toFixed(2)}`,
+      rx - 44,
+      topY - 18,
+    );
+  }
+
+  rows.forEach((r, idx) => {
+    const cy = topY + idx * rowH + rowH / 2;
+    ctx.font = `600 16px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textBaseline = "middle";
+    ctx.fillText(r.chain, 52, cy, 260);
+
+    ctx.strokeStyle = PALETTE.border;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(trackX, cy);
+    ctx.lineTo(trackX + trackW, cy);
+    ctx.stroke();
+
+    if (r.minPrice != null && r.maxPrice != null) {
+      const x1 = toX(r.minPrice);
+      const x2 = Math.max(x1 + 6, toX(r.maxPrice));
+      fillRoundedRect(ctx, x1, cy - 6, x2 - x1, 12, 6, "#CBE581", "#789828", 1);
+    }
+    if (r.medianPrice != null) {
+      const mx = toX(r.medianPrice);
+      fillRoundedRect(ctx, mx - 7, cy - 7, 14, 14, 7, PALETTE.ink, PALETTE.surface, 2);
+      ctx.font = `700 14px ${MONO_FONT}`;
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(`$${r.medianPrice.toFixed(2)}`, trackX + trackW + 18, cy);
+    }
+  });
+
+  drawFooter(
+    ctx,
+    width,
+    height,
+    spec.footerNote || "OBSERVED SHELF & RECEIPT UNIT PRICES",
+    spec.brandName,
+  );
+}
+
+function renderSkuQuadrant(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  spec: SkuQuadrantCardSpec,
+): void {
+  ctx.font = `700 34px ${DISPLAY_FONT}`;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textBaseline = "top";
+  ctx.fillText("SKU Performance Quadrant", 52, 88);
+
+  ctx.font = `500 15px ${MONO_FONT}`;
+  ctx.fillStyle = PALETTE.secondary;
+  ctx.fillText(
+    `${spec.periodLabel} · Samples Reach vs. Conversion %`,
+    52,
+    134,
+  );
+
+  const plotX = 88;
+  const plotY = 186;
+  const plotW = width - 140;
+  const plotH = 420;
+  fillRoundedRect(ctx, plotX, plotY, plotW, plotH, 16, PALETTE.surface, PALETTE.border, 1.2);
+
+  const items = spec.items.slice(0, 14);
+  const maxSamples = Math.max(10, ...items.map((i) => i.samplesCount), (spec.medianSamples ?? 0) * 2);
+  const maxConv = Math.max(25, ...items.map((i) => i.conversionPct ?? 0), (spec.medianConversionPct ?? 0) * 1.6);
+
+  const midX =
+    spec.medianSamples != null
+      ? plotX + 40 + (spec.medianSamples / maxSamples) * (plotW - 80)
+      : plotX + plotW / 2;
+  const midY =
+    spec.medianConversionPct != null
+      ? plotY + plotH - 36 - (spec.medianConversionPct / maxConv) * (plotH - 72)
+      : plotY + plotH / 2;
+
+  ctx.strokeStyle = PALETTE.borderStrong;
+  ctx.lineWidth = 1.5;
+  drawDashedLine(ctx, midX, plotY + 14, midX, plotY + plotH - 14);
+  drawDashedLine(ctx, plotX + 14, midY, plotX + plotW - 14, midY);
+
+  ctx.font = `600 12px ${MONO_FONT}`;
+  ctx.fillStyle = PALETTE.meta;
+  ctx.textBaseline = "top";
+  ctx.fillText("HIDDEN GEMS", plotX + 18, plotY + 16);
+  ctx.fillText("WORKHORSE WINNERS", midX + 14, plotY + 16);
+  ctx.fillText("SLOW MOVERS", plotX + 18, plotY + plotH - 28);
+  ctx.fillText("TRAFFIC DRIVERS", midX + 14, plotY + plotH - 28);
+
+  items.forEach((item) => {
+    const px = plotX + 40 + (item.samplesCount / maxSamples) * (plotW - 80);
+    const py =
+      plotY +
+      plotH -
+      36 -
+      ((item.conversionPct ?? 0) / maxConv) * (plotH - 72);
+    const dotFill =
+      item.quadrant === "workhorse_winner"
+        ? "#65A30D"
+        : item.quadrant === "hidden_gem"
+          ? "#0284C7"
+          : item.quadrant === "traffic_driver"
+            ? "#D97706"
+            : "#78716C";
+    fillRoundedRect(ctx, px - 8, py - 8, 16, 16, 8, dotFill, PALETTE.surface, 2);
+    ctx.font = `600 13px ${DISPLAY_FONT}`;
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textBaseline = "middle";
+    const shortName = item.productName.length > 22 ? `${item.productName.slice(0, 21)}…` : item.productName;
+    ctx.fillText(shortName, Math.min(px + 12, plotX + plotW - 150), py);
+  });
+
+  drawFooter(
+    ctx,
+    width,
+    height,
+    spec.footerNote || "SAMPLES POURED VS. TRIAL-TO-SALE CONVERSION",
+    spec.brandName,
+  );
 }
 
 export async function renderBrandedCardCanvas(
@@ -926,6 +1294,12 @@ export async function renderBrandedCardCanvas(
       renderWeeklySummary(ctx, width, height, spec);
     } else if (spec.kind === "store-profile") {
       renderStoreProfile(ctx, width, height, spec);
+    } else if (spec.kind === "daypart-heatmap") {
+      renderDaypartHeatmap(ctx, width, height, spec);
+    } else if (spec.kind === "msrp-strip") {
+      renderMsrpStrip(ctx, width, height, spec);
+    } else if (spec.kind === "sku-quadrant") {
+      renderSkuQuadrant(ctx, width, height, spec);
     } else {
       renderFieldPhoto(ctx, width, height, spec, photoAsset);
     }

@@ -335,7 +335,7 @@ export const ProgramPacingBar: React.FC<{ tenantId: string }> = ({
 
   return (
     <section
-      className="spark-card p-5 sm:p-6 space-y-3.5"
+      className="spark-card p-4 sm:p-5 space-y-2.5"
       aria-label="Program commitment pacing"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">

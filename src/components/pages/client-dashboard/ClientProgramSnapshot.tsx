@@ -330,7 +330,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
 
   return (
     <section
-      className="spark-card p-5 sm:p-6"
+      className="spark-card p-4 sm:p-5"
       aria-label={`Your program · ${heading}`}
     >
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -392,7 +392,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       </div>
 
       <dl
-        className="mt-5 pt-4 grid grid-cols-2 lg:grid-cols-5 border-t"
+        className="mt-3.5 pt-3.5 grid grid-cols-2 lg:grid-cols-5 border-t"
         style={{
           borderColor: "var(--spark-hairline, var(--spark-border))",
         }}
@@ -461,7 +461,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
         tenantId={tenantId}
         startDate={startDate}
         endDate={endDate}
-        className="mt-4"
+        className="mt-3"
       />
     </section>
   );

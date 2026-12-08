@@ -356,6 +356,88 @@ const WeeklyPlot: React.FC<{
     };
   }, [focusTypical, spikeMeta, trend.values, appearance]);
 
+  const benchmarkAndPeakPlugin = useMemo<Plugin<"line"> | null>(() => {
+    void appearance;
+    const nums = trend.values.filter(
+      (v): v is number => typeof v === "number" && Number.isFinite(v),
+    );
+    if (nums.length < 3) return null;
+    const avg = nums.reduce((s, n) => s + n, 0) / nums.length;
+    if (avg <= 0) return null;
+
+    let bestIdx = -1;
+    let bestVal = -Infinity;
+    trend.values.forEach((v, idx) => {
+      if (typeof v === "number" && Number.isFinite(v) && v > bestVal) {
+        bestVal = v;
+        bestIdx = idx;
+      }
+    });
+    const lastIdx = trend.values.length - 1;
+    const showPeakCallout =
+      !focusTypical &&
+      bestIdx >= 0 &&
+      bestIdx !== lastIdx &&
+      bestVal > avg * 1.15;
+
+    return {
+      id: "sparkWeeklyBenchmarkAndPeak",
+      afterDatasetsDraw(chart) {
+        const yScale = chart.scales.y;
+        const { ctx, chartArea } = chart;
+        if (!yScale || !chartArea) return;
+        const avgY = yScale.getPixelForValue(avg);
+        ctx.save();
+        if (avgY >= chartArea.top + 8 && avgY <= chartArea.bottom - 8) {
+          ctx.strokeStyle = chartQuiet();
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(chartArea.left, avgY);
+          ctx.lineTo(chartArea.right, avgY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          const avgText = `Avg ${count(Math.round(avg))}`;
+          ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
+          ctx.fillStyle = chartQuiet();
+          ctx.textAlign = "right";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(avgText, chartArea.right - 4, avgY - 3);
+        }
+
+        if (showPeakCallout) {
+          const pt = chart.getDatasetMeta(0)?.data?.[bestIdx];
+          if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+            const label = `Peak ${count(bestVal)}`;
+            ctx.font = "600 10.5px 'Space Grotesk', system-ui, sans-serif";
+            const tw = Math.ceil(ctx.measureText(label).width);
+            const pillW = tw + 12;
+            const pillH = 18;
+            const px = Math.min(
+              Math.max(pt.x - pillW / 2, chartArea.left + 2),
+              chartArea.right - pillW - 2,
+            );
+            const py = Math.max(chartArea.top + 2, pt.y - pillH - 8);
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+            ctx.fillStyle = chartInk();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.roundRect(px, py, pillW, pillH, 999);
+            ctx.fillStyle = chartInk();
+            ctx.fill();
+            ctx.fillStyle = chartSurface();
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, px + pillW / 2, py + pillH / 2 + 0.5);
+          }
+        }
+        ctx.restore();
+      },
+    };
+  }, [trend.values, focusTypical, appearance]);
+
   const lineOptions = useMemo(() => {
     void appearance;
     // WeeklyPlot renders our React <ChartHoverCard> directly above the plot;
@@ -577,11 +659,12 @@ const WeeklyPlot: React.FC<{
               datasets,
             }}
             options={lineOptions}
-            plugins={
-              cappedPeakPlugin
-                ? [lastValue, hoverCrosshairPlugin, cappedPeakPlugin]
-                : [lastValue, hoverCrosshairPlugin]
-            }
+            plugins={[
+              lastValue,
+              hoverCrosshairPlugin,
+              ...(benchmarkAndPeakPlugin ? [benchmarkAndPeakPlugin] : []),
+              ...(cappedPeakPlugin ? [cappedPeakPlugin] : []),
+            ]}
           />
         </div>
       </ChartBlock>

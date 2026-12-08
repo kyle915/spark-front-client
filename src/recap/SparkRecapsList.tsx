@@ -3682,6 +3682,41 @@ export default function SparkRecapsList() {
       return [];
     }
   });
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(viewsKey);
+      setSavedViews(raw ? (JSON.parse(raw) as SavedView[]) : []);
+    } catch {
+      setSavedViews([]);
+    }
+  }, [viewsKey]);
+  const isSavedViewActive = (v: SavedView) =>
+    v.search === search &&
+    v.retailerFilter === retailerFilter &&
+    v.stateFilter === stateFilter &&
+    (v.baName ?? "") === baName &&
+    v.statusFilter === statusFilter &&
+    (v.activationFilter ?? "all") === activationFilter &&
+    v.dateFrom === dateFrom &&
+    v.dateTo === dateTo;
+  const quickStaffNeedsReview14d = (): SavedView => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - 13);
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return {
+      name: "Needs review · 14d",
+      search: "",
+      retailerFilter: "",
+      stateFilter: "",
+      baName: "",
+      statusFilter: "needs_review",
+      activationFilter: "all",
+      dateFrom: fmt(start),
+      dateTo: fmt(end),
+    };
+  };
   const [pinViewPromptOpen, setPinViewPromptOpen] = useState(false);
   modalOpenRef.current = Boolean(
     emailReportOpen || bulkShareOpen || pinViewPromptOpen || confirmArchiveTargets,
@@ -5004,55 +5039,78 @@ export default function SparkRecapsList() {
                 </span>
               ))}
           </div>
-          {(savedViews.length > 0 || removableChips.length > 0) ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {savedViews.map((v) => (
-                <span
-                  key={v.name}
-                  className="inline-flex items-center rounded-lg overflow-hidden text-xs"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    background: "var(--spark-bg)",
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => applyView(v)}
-                    className="px-2 py-0.5 font-medium hover:opacity-85 cursor-pointer"
-                    style={{ color: "var(--spark-text)", background: "transparent", border: 0 }}
-                    title={`Apply saved view "${v.name}"`}
-                  >
-                    {v.name}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove saved view ${v.name}`}
-                    onClick={() =>
-                      persistViews(savedViews.filter((sv) => sv.name !== v.name))
-                    }
-                    className="px-1.5 py-0.5 hover:opacity-85 cursor-pointer"
+          {(savedViews.length > 0 || removableChips.length > 0 || !isClient) ? (
+            <div className="flex flex-wrap items-center gap-1.5" aria-label="Pinned filter views">
+              {savedViews.map((v) => {
+                const active = isSavedViewActive(v);
+                return (
+                  <span
+                    key={v.name}
+                    className="inline-flex items-center rounded-lg overflow-hidden text-xs transition"
                     style={{
-                      color: "var(--spark-text-meta)",
-                      background: "transparent",
-                      borderLeft: "1px solid var(--spark-hairline, var(--spark-border))",
+                      border: active
+                        ? "1px solid var(--spark-lime-ink, #4d7c0f)"
+                        : "1px solid var(--spark-border)",
+                      background: active
+                        ? "color-mix(in srgb, var(--spark-lime) 18%, var(--spark-surface))"
+                        : "var(--spark-bg)",
                     }}
                   >
-                    ×
-                  </button>
-                </span>
-              ))}
+                    <button
+                      type="button"
+                      onClick={() => applyView(v)}
+                      aria-pressed={active}
+                      className="px-2 py-0.5 font-medium hover:opacity-85 cursor-pointer"
+                      style={{ color: "var(--spark-text)", background: "transparent", border: 0 }}
+                      title={`Apply pinned view "${v.name}"`}
+                    >
+                      {v.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove saved view ${v.name}`}
+                      onClick={() =>
+                        persistViews(savedViews.filter((sv) => sv.name !== v.name))
+                      }
+                      className="px-1.5 py-0.5 hover:opacity-85 cursor-pointer"
+                      style={{
+                        color: "var(--spark-text-meta)",
+                        background: "transparent",
+                        borderLeft: "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })}
+              {!isClient && savedViews.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => applyView(quickStaffNeedsReview14d())}
+                  className="px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-secondary)",
+                    background: "var(--spark-bg)",
+                  }}
+                  title="Quick preset: recaps awaiting approval from the last 14 days"
+                >
+                  Needs review · 14d
+                </button>
+              ) : null}
               {removableChips.length > 0 ? (
                 <button
                   type="button"
                   onClick={pinCurrentView}
-                  className="px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer transition hover:opacity-90"
+                  className="px-2 py-0.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-90"
                   style={{
                     border: "1px dashed var(--spark-border)",
-                    color: "var(--spark-text-secondary)",
+                    color: "var(--spark-text)",
                     background: "transparent",
                   }}
                 >
-                  + Save view
+                  + Pin view
                 </button>
               ) : null}
             </div>

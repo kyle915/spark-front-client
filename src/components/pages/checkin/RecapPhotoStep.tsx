@@ -101,7 +101,10 @@ export function PhotoBucketZone({
     if (!registerCameraTrigger) return;
     registerCameraTrigger(bucket.id, () => {
       setExpanded(true);
-      cameraRef.current?.click();
+      if (cameraRef.current) {
+        cameraRef.current.value = "";
+        cameraRef.current.click();
+      }
     });
     return () => registerCameraTrigger(bucket.id, null);
   }, [bucket.id, registerCameraTrigger]);
@@ -131,12 +134,18 @@ export function PhotoBucketZone({
 
   const triggerLibrary = () => {
     setExpanded(true);
-    libraryRef.current?.click();
+    if (libraryRef.current) {
+      libraryRef.current.value = "";
+      libraryRef.current.click();
+    }
   };
 
   const triggerCamera = () => {
     setExpanded(true);
-    cameraRef.current?.click();
+    if (cameraRef.current) {
+      cameraRef.current.value = "";
+      cameraRef.current.click();
+    }
   };
 
   return (
@@ -648,22 +657,24 @@ function renderPhotoThumbnails({
                     <button
                       type="button"
                       onClick={() => onRetake(p.id)}
+                      aria-label="Remove this photo and take a photo of 1 receipt"
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
                         minHeight: 44,
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: 700,
-                        padding: "8px 10px",
+                        padding: "8px 13px",
                         borderRadius: 999,
-                        border: "1px solid #dc2626",
-                        background: "#fff",
-                        color: "#991b1b",
+                        border: "1px solid #b91c1c",
+                        background: "#dc2626",
+                        color: "#ffffff",
                         cursor: "pointer",
+                        boxShadow: "0 1px 3px rgba(220, 38, 38, 0.25)",
                       }}
                     >
-                      Retake
+                      Retake 1 receipt
                     </button>
                   ) : null}
                   {onReplace ? (

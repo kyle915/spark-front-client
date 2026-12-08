@@ -346,7 +346,11 @@ export default function SparkRecapCreate() {
       return next;
     });
 
-  const startReceiptRead = (id: string, file: File | undefined) => {
+  const startReceiptRead = (
+    id: string,
+    file: File | undefined,
+    blobName?: string | null,
+  ) => {
     if (!file || !file.type.startsWith("image/")) return;
     setReceiptReadingIds((prev) => {
       const next = new Set(prev);
@@ -358,6 +362,7 @@ export default function SparkRecapCreate() {
         const result = await readReceiptPhotoFile({
           file,
           eventId: selectedEvent?.id ?? null,
+          blobName: blobName ?? null,
         });
         if (!pendingFilesRef.current.some((item) => item.id === id)) return;
         receiptReadsRef.current = { ...receiptReadsRef.current, [id]: result };
@@ -1378,7 +1383,7 @@ export default function SparkRecapCreate() {
               pendingFilesRef.current = [...pendingFilesRef.current, nextItem];
               setPendingFiles((p) => [...p, nextItem]);
               if (kind === "receipt" || isReceiptLikeCategory(uploadCategory)) {
-                startReceiptRead(id, file);
+                startReceiptRead(id, file, blob);
               }
             }}
           />

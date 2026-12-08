@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08pdo",
+    date: "December 8, 2026",
+    title: "Logged-In Multi-Receipt Gate Parity, Check-In Sticky Section Bar & Pinned Recap Presets",
+    staffOnly: true,
+    items: [
+      "Extended server-side multi-receipt enforcement parity (`_assert_ba_recap_no_multiple_receipts`) to logged-in `createCustomRecap` / `updateCustomRecap` and forwarded `blobName` on `readReceiptPhoto`.",
+      "Upgraded mobile check-in (`RecapForm` & `RecapPhotoStep`) with a compact sticky section jump bar (`Details · Samples · Photos` + live `N left ↓` / `Ready ✓` pill) and a prominent 1-tap `Retake 1 receipt` button on blocked receipt tiles.",
+      "Surfaced pinned filter view chips and `+ Pin view` directly beside the Recaps filter bar (fixing tenant-switch refresh and adding a 1-click `Needs review · 14d` starter preset for staff).",
+    ],
+  },
+  {
+    id: "2026-12-08pd",
+    date: "December 8, 2026",
+    title: "Richer Program Report Visualizations, Focus Lenses, Cross-Filtering & 1-Click Slide Cards",
+    items: [
+      "Added four new Program Report visualizations: Retailer Price Dispersion & MSRP strip, Trial-to-Sale Funnel & SKU Performance Quadrant, Store Action Matrix (Scale / Rebook vs. Restock First vs. Fix Placement) with 1-click Buyer Proof Pack launch, and Repeat-Visit Before/After Shelf Facings trend with an interactive photo comparison slider.",
+      "Added shareable URL filters, Focus Lenses (All, Overview, Stores & Velocity, Shopper & Shelf, Photos & Proof), live scroll-spy section highlighting, and in-place chain cross-filtering across Program Reports.",
+      "Added 1-click Slide Card PNG downloads across Program KPIs, Day × Time Heatmaps, MSRP Price Strips, and SKU Quadrants, dashed average benchmark & peak callouts on velocity charts, faster Command Palette (⌘K) shortcuts, and a tighter above-the-fold Client Home summary.",
+    ],
+  },
+  {
     id: "2026-12-08mr",
     date: "December 8, 2026",
     title: "Tightened One-Receipt-Per-Photo Enforcement (Server Gate, Draft Persistence & OCR Fallback)",

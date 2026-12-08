@@ -20,9 +20,10 @@ const MAX_UPLOAD_BYTES = 4_000_000;
 export async function readReceiptPhotoFile(args: {
   file: File;
   eventId?: string | null;
+  blobName?: string | null;
   timeoutMs?: number;
 }): Promise<ReceiptReadResult> {
-  const { file, eventId, timeoutMs = RECEIPT_READ_TIMEOUT_MS } = args;
+  const { file, eventId, blobName, timeoutMs = RECEIPT_READ_TIMEOUT_MS } = args;
   const contentType = (file.type || "").toLowerCase();
   if (
     !contentType.startsWith("image/") ||
@@ -61,6 +62,7 @@ export async function readReceiptPhotoFile(args: {
               imageBase64,
               contentType: file.type || "image/jpeg",
               eventId: eventId || null,
+              blobName: blobName || null,
             },
           },
           onCompleted: (res) => {

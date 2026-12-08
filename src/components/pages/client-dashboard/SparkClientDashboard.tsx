@@ -778,10 +778,10 @@ const ClientInner: React.FC = () => {
             viewports stack. Empty right slot keeps the program card full
             width. */}
         <div
-          className={`space-y-5 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
+          className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
         >
-        <div className="grid grid-cols-1 gap-5 xl:gap-6 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
-          <div className="min-w-0 space-y-5">
+        <div className="grid grid-cols-1 gap-4 xl:gap-5 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
+          <div className="min-w-0 space-y-4">
             {tenantId ? (
               <Suspense fallback={<PanelSkeleton label="Loading your program" />}>
                 <ClientProgramSnapshot
@@ -804,7 +804,7 @@ const ClientInner: React.FC = () => {
               <WeeklySummaryCard
                 tenantId={tenantId}
                 forClient
-                className="p-5 sm:p-6 xl:p-6"
+                className="p-4 sm:p-5 xl:p-5"
               />
             </div>
           ) : null}

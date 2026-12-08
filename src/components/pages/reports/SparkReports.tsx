@@ -32,7 +32,7 @@ import ReportEvidenceStrip from "./ReportEvidenceStrip";
 import { monthOfDate } from "@/lib/storeProfile";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   ArrowRight,
   Calendar,
@@ -46,7 +46,18 @@ import {
   Layers,
   Printer,
   Share2,
+  X,
 } from "lucide-react";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
+import { ProgramInsightsBand } from "./ProgramInsightsPanels";
+import {
+  buildReportsUrlParams,
+  isBandVisibleInLens,
+  parseReportsUrlParams,
+  REPORT_LENSES,
+  type ReportLens,
+  type ReportPhotosMode,
+} from "./reportsUrlState";
 import { DayPicker, type DateRange } from "react-day-picker";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { InkSwitch } from "@/motion/InkSwitch";
@@ -433,10 +444,18 @@ const ActivationMixChart: React.FC = () => {
 const fmtNum = (v: number | null | undefined) =>
   typeof v === "number" ? v.toLocaleString() : "—";
 
-const FieldPhotos: React.FC = () => {
+const FieldPhotos: React.FC<{
+  view?: FieldPhotoView;
+  onViewChange?: (next: FieldPhotoView) => void;
+}> = ({ view: controlledView, onViewChange }) => {
   const { tenantId } = useAuthStore();
   const range = useReportsRange();
-  const [view, setView] = useState<FieldPhotoView>("best");
+  const [localView, setLocalView] = useState<FieldPhotoView>("best");
+  const view = controlledView ?? localView;
+  const setView = (next: FieldPhotoView) => {
+    setLocalView(next);
+    onViewChange?.(next);
+  };
   const best = useLazyLoadQuery<ReportsBestPhotosQueryType>(
     ReportsBestPhotosQuery,
     {
@@ -1087,10 +1106,16 @@ export function ProgramReportBody({
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const { isAdmin: isStaffView } = useSparkRole();
   const environment = useRelayEnvironment();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialUrlPatch = useMemo(
+    () => (embedded ? {} : parseReportsUrlParams(searchParams.toString())),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read initial URL params once on mount
+    [],
+  );
   const stickyKey = `@spark.view.reports/${tenantId || "all"}`;
   const [rangeKey, setRangeKey] = useStickyState<RangeKey>(
     `${stickyKey}/range`,
-    "90",
+    initialUrlPatch.range ?? "90",
     (raw) =>
       raw === "30" || raw === "90" || raw === "180" || raw === "ytd" || raw === "custom"
         ? raw
@@ -1098,13 +1123,28 @@ export function ProgramReportBody({
   );
   const isYmd = (raw: unknown) =>
     typeof raw === "string" && (raw === "" || /^\d{4}-\d{2}-\d{2}$/.test(raw)) ? raw : null;
-  const [customFrom, setCustomFrom] = useStickyState<string>(`${stickyKey}/from`, "", isYmd);
-  const [customTo, setCustomTo] = useStickyState<string>(`${stickyKey}/to`, "", isYmd);
+  const [customFrom, setCustomFrom] = useStickyState<string>(
+    `${stickyKey}/from`,
+    initialUrlPatch.from ?? "",
+    isYmd,
+  );
+  const [customTo, setCustomTo] = useStickyState<string>(
+    `${stickyKey}/to`,
+    initialUrlPatch.to ?? "",
+    isYmd,
+  );
   const [comparePrior, setComparePrior] = useStickyState<boolean>(
     `${stickyKey}/comparePrior`,
-    false,
+    initialUrlPatch.comparePrior ?? false,
     (raw) => (typeof raw === "boolean" ? raw : null),
   );
+  const [photosView, setPhotosView] = useState<ReportPhotosMode>(
+    initialUrlPatch.photos ?? "best",
+  );
+  const [lens, setLens] = useState<ReportLens>(initialUrlPatch.lens ?? "all");
+  const [crossChain, setCrossChain] = useState<string>(initialUrlPatch.chain ?? "");
+  const [crossState, setCrossState] = useState<string>(initialUrlPatch.state ?? "");
+  const [activeSectionId, setActiveSectionId] = useState<string>(REPORT_SECTIONS[0].id);
   const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
   const [velocityKpiTab, setVelocityKpiTab] = useState<VelocityKpiTab>("sampled");
   const [isPending, startTransition] = useTransition();
@@ -1113,6 +1153,81 @@ export function ProgramReportBody({
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState<"csv" | "brief" | null>(null);
+  const urlHydratedRef = useRef(false);
+  const autoExportFiredRef = useRef(false);
+
+  useEffect(() => {
+    if (embedded || urlHydratedRef.current) return;
+    urlHydratedRef.current = true;
+    if (initialUrlPatch.range) setRangeKey(initialUrlPatch.range);
+    if (initialUrlPatch.from) setCustomFrom(initialUrlPatch.from);
+    if (initialUrlPatch.to) setCustomTo(initialUrlPatch.to);
+    if (initialUrlPatch.comparePrior !== undefined) {
+      setComparePrior(initialUrlPatch.comparePrior);
+    }
+  }, [
+    embedded,
+    initialUrlPatch,
+    setRangeKey,
+    setCustomFrom,
+    setCustomTo,
+    setComparePrior,
+  ]);
+
+  useEffect(() => {
+    if (embedded) return;
+    const next = buildReportsUrlParams({
+      range: rangeKey,
+      from: customFrom,
+      to: customTo,
+      comparePrior,
+      photos: photosView,
+      lens,
+      chain: crossChain,
+      stateCode: crossState,
+    });
+    const nextStr = next.toString();
+    const cur = new URLSearchParams(searchParams);
+    cur.delete("export");
+    if (nextStr !== cur.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [
+    embedded,
+    rangeKey,
+    customFrom,
+    customTo,
+    comparePrior,
+    photosView,
+    lens,
+    crossChain,
+    crossState,
+    searchParams,
+    setSearchParams,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const targets = REPORT_SECTIONS.map((s) => document.getElementById(s.id)).filter(
+      (el): el is HTMLElement => Boolean(el),
+    );
+    if (targets.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0 && visible[0].target.id) {
+          setActiveSectionId(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-18% 0px -65% 0px", threshold: 0 },
+    );
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [lens, tenantId]);
 
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const rangePopoverRef = useRef<HTMLDivElement | null>(null);
@@ -1139,9 +1254,30 @@ export function ProgramReportBody({
   const startYmd = ymdLocal(range.start);
   const endYmd = ymdLocal(range.end);
   const territoryScope = useActiveTerritoryScope();
-  const territoryArgs = useMemo(
-    () => territoryFilterArgs(territoryScope),
-    [territoryScope],
+  const territoryArgs = useMemo(() => {
+    const base = territoryFilterArgs(territoryScope);
+    const mergedChains = crossChain.trim()
+      ? [crossChain.trim()]
+      : base.chains;
+    const mergedStates = crossState.trim()
+      ? [crossState.trim().toUpperCase()]
+      : base.states;
+    return {
+      ...(mergedStates && mergedStates.length > 0 ? { states: mergedStates } : {}),
+      ...(mergedChains && mergedChains.length > 0 ? { chains: mergedChains } : {}),
+    };
+  }, [territoryScope, crossChain, crossState]);
+  const toggleCrossChain = useCallback(
+    (chain: string) => {
+      const cleaned = chain.trim();
+      if (!cleaned) return;
+      startTransition(() => {
+        setCrossChain((prev) =>
+          prev.toLowerCase() === cleaned.toLowerCase() ? "" : cleaned,
+        );
+      });
+    },
+    [startTransition],
   );
   const filters: DashboardFilters & { states?: string[]; chains?: string[] } = useMemo(
     () => ({
@@ -1269,6 +1405,31 @@ export function ProgramReportBody({
       setExportBusy(null);
     }
   };
+
+  const handleExportCsvRef = useRef<() => void>(() => {});
+  handleExportCsvRef.current = () => {
+    void handleExportCsv();
+  };
+
+  useEffect(() => {
+    if (embedded) return;
+    const onExportEvent = () => handleExportCsvRef.current();
+    window.addEventListener("spark:reports-export-csv", onExportEvent);
+    return () => {
+      window.removeEventListener("spark:reports-export-csv", onExportEvent);
+    };
+  }, [embedded]);
+
+  useEffect(() => {
+    if (embedded || !tenantId || !initialUrlPatch.exportCsv || autoExportFiredRef.current) {
+      return;
+    }
+    autoExportFiredRef.current = true;
+    const timer = window.setTimeout(() => {
+      handleExportCsvRef.current();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [embedded, tenantId, initialUrlPatch.exportCsv]);
 
   const handleCopyBrief = async () => {
     if (!tenantId || exportBusy) return;
@@ -1769,27 +1930,127 @@ export function ProgramReportBody({
                 aria-label="Report sections"
                 className="flex items-center gap-1 overflow-x-auto spark-scroll-fade text-xs min-w-0"
               >
-                {REPORT_SECTIONS.map((sec) => (
-                  <a
-                    key={sec.id}
-                    href={`#${sec.id}`}
-                    onClick={
-                      embedded
-                        ? (e) => {
-                            e.preventDefault();
-                            document
-                              .getElementById(sec.id)
-                              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                          }
-                        : undefined
-                    }
-                    className="whitespace-nowrap font-medium px-2.5 py-1 rounded-[7px] no-underline transition hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"
-                    style={{ color: "var(--spark-text-secondary)" }}
-                  >
-                    {sec.label}
-                  </a>
-                ))}
+                {REPORT_SECTIONS.map((sec) => {
+                  const isActiveSection = activeSectionId === sec.id;
+                  return (
+                    <a
+                      key={sec.id}
+                      href={`#${sec.id}`}
+                      aria-current={isActiveSection ? "location" : undefined}
+                      onClick={(e) => {
+                        if (lens !== "all") {
+                          setLens("all");
+                        }
+                        setActiveSectionId(sec.id);
+                        if (embedded) {
+                          e.preventDefault();
+                          document
+                            .getElementById(sec.id)
+                            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }
+                      }}
+                      className="whitespace-nowrap font-medium px-2.5 py-1 rounded-[7px] no-underline transition hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"
+                      style={{
+                        color: isActiveSection
+                          ? "var(--spark-text)"
+                          : "var(--spark-text-secondary)",
+                        background: isActiveSection
+                          ? "var(--spark-surface-2)"
+                          : "transparent",
+                      }}
+                    >
+                      {sec.label}
+                    </a>
+                  );
+                })}
               </nav>
+            </div>
+
+            <div
+              className="flex items-center justify-between gap-2 flex-wrap pt-2 mt-2 border-t"
+              style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+            >
+              <div
+                className="flex items-center gap-1 overflow-x-auto spark-scroll-fade"
+                role="tablist"
+                aria-label="Report focus lens"
+              >
+                {REPORT_LENSES.map((item) => {
+                  const active = lens === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => startTransition(() => setLens(item.value))}
+                      className="whitespace-nowrap px-2.5 py-1 rounded-full text-[11.5px] font-semibold cursor-pointer transition border"
+                      style={
+                        active
+                          ? {
+                              background: "var(--spark-text)",
+                              color: "var(--spark-surface)",
+                              borderColor: "var(--spark-text)",
+                            }
+                          : {
+                              background: "transparent",
+                              color: "var(--spark-text-secondary)",
+                              borderColor: "transparent",
+                            }
+                      }
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {crossChain || crossState ? (
+                <div className="flex items-center gap-1.5 flex-wrap" aria-label="Active report cross-filters">
+                  {crossChain ? (
+                    <span
+                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
+                      style={{
+                        background: "var(--spark-ok-bg)",
+                        color: "var(--spark-ok-ink)",
+                        border: "1px solid var(--spark-ok-border)",
+                      }}
+                    >
+                      <span>Filtered: {crossChain}</span>
+                      <button
+                        type="button"
+                        aria-label={`Clear ${crossChain} filter`}
+                        onClick={() => startTransition(() => setCrossChain(""))}
+                        className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
+                        style={{ color: "inherit" }}
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ) : null}
+                  {crossState ? (
+                    <span
+                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
+                      style={{
+                        background: "var(--spark-ok-bg)",
+                        color: "var(--spark-ok-ink)",
+                        border: "1px solid var(--spark-ok-border)",
+                      }}
+                    >
+                      <span>Filtered: {crossState}</span>
+                      <button
+                        type="button"
+                        aria-label={`Clear ${crossState} filter`}
+                        onClick={() => startTransition(() => setCrossState(""))}
+                        className="inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
+                        style={{ color: "inherit" }}
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -1815,6 +2076,40 @@ export function ProgramReportBody({
                   {range.label} ({startYmd} → {endYmd})
                   {comparePrior ? " · compared to prior window" : ""}
                 </p>
+              </div>
+              <div className="print:hidden">
+                <CopyBrandedCardButton
+                  variant="compact"
+                  label="Slide card"
+                  card={{
+                    kind: "kpi-snapshot",
+                    brandName: brandTitle,
+                    periodLabel: `${range.label} (${startYmd} → ${endYmd})`,
+                    comparisonLabel: comparePrior ? "Compared to prior window" : null,
+                    tiles: [
+                      {
+                        label: "Consumers sampled",
+                        value: fmtNum(m.consumersSampled),
+                        sublabel: "approved recaps",
+                      },
+                      {
+                        label: "Events run",
+                        value: fmtNum(m.totalEvents),
+                        sublabel: "events with recap",
+                      },
+                      {
+                        label: "Purchase intent",
+                        value: intent ? intent.rate : "—",
+                        sublabel: intent?.asked ?? "shopper intent",
+                      },
+                      {
+                        label: "Brand awareness",
+                        value: awareness ? awareness.rate : "—",
+                        sublabel: awareness?.asked ?? "brand recall",
+                      },
+                    ],
+                  }}
+                />
               </div>
             </div>
 
@@ -2076,7 +2371,7 @@ export function ProgramReportBody({
             />
           </div>
 
-          {tenantId ? (
+          {isBandVisibleInLens("overview", lens) && tenantId ? (
             <ErrorBoundary
               key={`brief|${tenantId}|${startYmd}|${endYmd}`}
               fallback={
@@ -2098,7 +2393,7 @@ export function ProgramReportBody({
             </ErrorBoundary>
           ) : null}
 
-          {tenantId ? (
+          {isBandVisibleInLens("overview", lens) && tenantId ? (
             <ReportEvidenceStrip tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
           ) : null}
 
@@ -2110,27 +2405,47 @@ export function ProgramReportBody({
                   range: rangeKey === "custom" ? "custom" : `${rangeKey}d`,
                   customStart: rangeKey === "custom" ? customFrom : "",
                   customEnd: rangeKey === "custom" ? customTo : "",
+                  comparePrior: comparePrior ? "1" : "",
+                  photos: photosView,
+                  lens,
                   states: (territoryArgs.states ?? []).join(","),
                   chains: (territoryArgs.chains ?? []).join(","),
                 }}
                 onApply={(f) => {
                   const r = (f.range || "90d").replace(/d$/, "");
-                  if (r === "30" || r === "90" || r === "180" || r === "ytd" || r === "custom") {
-                    startTransition(() => {
+                  startTransition(() => {
+                    if (r === "30" || r === "90" || r === "180" || r === "ytd" || r === "custom") {
                       setRangeKey(r);
                       if (r === "custom") {
                         setCustomFrom(f.customStart || "");
                         setCustomTo(f.customEnd || "");
                       }
-                    });
-                  }
+                    }
+                    if (f.comparePrior !== undefined) {
+                      setComparePrior(f.comparePrior === "1" || f.comparePrior === "true");
+                    }
+                    if (f.photos === "best" || f.photos === "all") {
+                      setPhotosView(f.photos);
+                    }
+                    if (
+                      f.lens === "all" ||
+                      f.lens === "overview" ||
+                      f.lens === "stores" ||
+                      f.lens === "shelf" ||
+                      f.lens === "photos"
+                    ) {
+                      setLens(f.lens);
+                    }
+                    setCrossChain((f.chains || "").split(",")[0]?.trim() || "");
+                    setCrossState((f.states || "").split(",")[0]?.trim().toUpperCase() || "");
+                  });
                 }}
                 defaultPlaceholder="e.g. Executive Weekly Program Summary"
               />
             </div>
           ) : null}
 
-          {tenantId ? (
+          {isBandVisibleInLens("overview", lens) && tenantId ? (
             <MonthHighlight
               tenantId={tenantId}
               month={monthOfDate(endYmd)}
@@ -2138,12 +2453,14 @@ export function ProgramReportBody({
             />
           ) : null}
 
-          <Suspense fallback={null}>
-            <RequestChartsRow />
-          </Suspense>
+          {isBandVisibleInLens("overview", lens) ? (
+            <Suspense fallback={null}>
+              <RequestChartsRow />
+            </Suspense>
+          ) : null}
 
           {/* Velocity, Stores, States & SKUs with fused clickable KPI metric tabs */}
-          {tenantId ? (
+          {isBandVisibleInLens("stores", lens) && tenantId ? (
             <section
               id="report-velocity"
               className="spark-card overflow-hidden spark-print-keep"
@@ -2240,7 +2557,7 @@ export function ProgramReportBody({
             </section>
           ) : null}
 
-          {tenantId ? (
+          {isBandVisibleInLens("stores", lens) && tenantId ? (
             <RecapFieldTotalsSection
               tenantId={tenantId}
               startDate={startYmd}
@@ -2248,25 +2565,46 @@ export function ProgramReportBody({
             />
           ) : null}
 
-          {tenantId ? (
+          {isBandVisibleInLens("stores", lens) && tenantId ? (
             <div id="report-efficiency" className="spark-print-keep">
               <FieldEfficiencySection
                 tenantId={tenantId}
                 startDate={startYmd}
                 endDate={endYmd}
+                extraChains={territoryArgs.chains}
+                extraStates={territoryArgs.states}
+                periodLabel={range.label}
               />
+              <ErrorBoundary
+                key={`insights-stores|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
+                fallback={null}
+              >
+                <ProgramInsightsBand
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  states={territoryArgs.states}
+                  chains={territoryArgs.chains}
+                  periodLabel={range.label}
+                  band="stores"
+                  onCrossFilterChain={toggleCrossChain}
+                />
+              </ErrorBoundary>
             </div>
           ) : null}
 
-          {tenantId ? (
+          {isBandVisibleInLens("stores", lens) && tenantId ? (
             <CohortAndRepeatSection
               tenantId={tenantId}
               startDate={startYmd}
               endDate={endYmd}
+              extraChains={territoryArgs.chains}
+              extraStates={territoryArgs.states}
+              onCrossFilterChain={toggleCrossChain}
             />
           ) : null}
 
-          {tenantId ? (
+          {isBandVisibleInLens("stores", lens) && tenantId ? (
             <div id="report-markets" className="spark-print-keep">
               <h3 className="display font-bold mb-3" style={{ letterSpacing: "-0.02em" }}>
                 Where we activated
@@ -2282,7 +2620,7 @@ export function ProgramReportBody({
             </div>
           ) : null}
 
-          {tenantId ? (
+          {isBandVisibleInLens("shelf", lens) && tenantId ? (
             <section className="spark-card p-5 sm:p-6 spark-print-keep space-y-6" id="report-themes">
               <Suspense fallback={<div className="min-h-[180px]" aria-hidden="true" />}>
                 <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
@@ -2303,26 +2641,54 @@ export function ProgramReportBody({
               </div>
             </section>
           ) : null}
-          <Suspense fallback={<PanelSkeleton label="Loading photos" />}>
-            <FieldPhotos />
-          </Suspense>
-          {tenantId ? (
-            <section className="spark-card p-5 sm:p-6 spark-print-keep" id="report-competitors">
+          {isBandVisibleInLens("photos", lens) ? (
+            <Suspense fallback={<PanelSkeleton label="Loading photos" />}>
+              <FieldPhotos view={photosView} onViewChange={setPhotosView} />
+            </Suspense>
+          ) : null}
+          {isBandVisibleInLens("shelf", lens) && tenantId ? (
+            <section
+              className="pt-5 spark-print-keep"
+              style={{
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+              id="report-competitors"
+            >
               <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
                 <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
               </Suspense>
             </section>
           ) : null}
-          {tenantId ? (
-            <section className="spark-card p-5 sm:p-6 spark-print-keep">
+          {isBandVisibleInLens("shelf", lens) && tenantId ? (
+            <section
+              className="pt-5 spark-print-keep"
+              style={{
+                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
               <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
                 <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
               </Suspense>
             </section>
           ) : null}
-          {tenantId ? (
+          {isBandVisibleInLens("shelf", lens) && tenantId ? (
             <div id="report-shelf" className="spark-print-keep">
               <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              <ErrorBoundary
+                key={`insights-shelf|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
+                fallback={null}
+              >
+                <ProgramInsightsBand
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  states={territoryArgs.states}
+                  chains={territoryArgs.chains}
+                  periodLabel={range.label}
+                  band="shelf"
+                  onCrossFilterChain={toggleCrossChain}
+                />
+              </ErrorBoundary>
             </div>
           ) : null}
           </div>

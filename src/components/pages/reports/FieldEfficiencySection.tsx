@@ -13,6 +13,7 @@ import {
 } from "@/store/buyerPackStore";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import type { FieldEfficiencySectionQuery as QueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import {
   cleanRates,
@@ -518,7 +519,8 @@ const DayTimeHeatmap: React.FC<{
   retailers: readonly string[];
   selectedRetailer: string;
   onSelectRetailer: (v: string) => void;
-}> = ({ cells, retailers, selectedRetailer, onSelectRetailer }) => {
+  periodLabel?: string;
+}> = ({ cells, retailers, selectedRetailer, onSelectRetailer, periodLabel }) => {
   const [metric, setMetric] = useState<HeatmapMetric>("conversionPct");
 
   const cellMap = useMemo(() => {
@@ -538,19 +540,74 @@ const DayTimeHeatmap: React.FC<{
     return best;
   }, [cells, metric]);
 
+  const bestSlot = useMemo(() => {
+    let winner: (typeof cells)[number] | null = null;
+    for (const c of cells) {
+      if (c.recaps <= 0) continue;
+      const v = c[metric];
+      if (typeof v !== "number" || !Number.isFinite(v)) continue;
+      if (!winner || (winner[metric] ?? -1) < v) winner = c;
+    }
+    return winner;
+  }, [cells, metric]);
+
   const activeCells = cells.filter((c) => c.recaps > 0);
   if (activeCells.length === 0) return null;
+
+  const bestSlotLabel =
+    bestSlot && bestSlot[metric] != null
+      ? `Peak: ${bestSlot.weekday} ${bestSlot.daypart} (${
+          metric === "conversionPct"
+            ? `${bestSlot[metric]!.toFixed(1)}%`
+            : `${bestSlot[metric]!.toFixed(1)}`
+        })`
+      : null;
 
   return (
     <section className="spark-card p-5 overflow-hidden mb-4" aria-label="Day and time conversion heatmap">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h4 className="label-mini m-0">Day × time-of-day heatmap</h4>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="label-mini m-0">Day × time-of-day heatmap</h4>
+            {bestSlotLabel ? (
+              <span
+                className="px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+                style={{
+                  background: "var(--spark-ok-bg)",
+                  color: "var(--spark-ok-ink)",
+                  border: "1px solid var(--spark-ok-border)",
+                }}
+              >
+                {bestSlotLabel}
+              </span>
+            ) : null}
+          </div>
           <p className="text-xs mt-0.5 m-0" style={meta}>
             Find the highest-converting weekday and shift-start windows across your approved demos.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <CopyBrandedCardButton
+            variant="compact"
+            label="Slide card"
+            card={{
+              kind: "daypart-heatmap",
+              periodLabel: periodLabel || "Program Window",
+              headline: bestSlotLabel,
+              cells: cells.map((c) => ({
+                weekday: Math.max(
+                  0,
+                  HEATMAP_DAYS.indexOf(
+                    c.weekday as (typeof HEATMAP_DAYS)[number],
+                  ),
+                ),
+                daypart: c.daypart,
+                recaps: c.recaps,
+                conversionPct: c.conversionPct ?? null,
+                unitsPerHour: c.unitsPerHour ?? null,
+              })),
+            }}
+          />
           {retailers.length > 1 ? (
             <select
               aria-label="Filter heatmap by retailer banner"
@@ -670,20 +727,40 @@ const DayTimeHeatmap: React.FC<{
   );
 };
 
-const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> = (props) => {
+const Body: React.FC<{
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  extraStates?: string[];
+  extraChains?: string[];
+  periodLabel?: string;
+}> = (props) => {
   const scope = useActiveTerritoryScope();
   const [bannerFilter, setBannerFilter] = useState("");
   const territoryArgs = useMemo(() => {
     const base = territoryFilterArgs(scope);
-    if (!bannerFilter) return base;
+    const mergedStates =
+      props.extraStates && props.extraStates.length > 0
+        ? props.extraStates
+        : base.states;
+    const mergedChains = bannerFilter
+      ? [bannerFilter]
+      : props.extraChains && props.extraChains.length > 0
+        ? props.extraChains
+        : base.chains;
     return {
-      ...base,
-      chains: [bannerFilter],
+      ...(mergedStates ? { states: mergedStates } : {}),
+      ...(mergedChains ? { chains: mergedChains } : {}),
     };
-  }, [scope, bannerFilter]);
+  }, [scope, bannerFilter, props.extraStates, props.extraChains]);
   const data = useLazyLoadQuery<QueryType>(
     Query,
-    { ...props, ...territoryArgs },
+    {
+      tenantId: props.tenantId,
+      startDate: props.startDate,
+      endDate: props.endDate,
+      ...territoryArgs,
+    },
     { fetchPolicy: "store-and-network" },
   );
   const eff = data.tenantFieldEfficiency;
@@ -707,6 +784,7 @@ const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> =
         retailers={eff.retailers ?? []}
         selectedRetailer={bannerFilter}
         onSelectRetailer={setBannerFilter}
+        periodLabel={props.periodLabel}
       />
       {!hasHours ? (
         <p className="text-sm" style={meta}>
@@ -793,6 +871,9 @@ const FieldEfficiencySection: React.FC<{
   tenantId: string;
   startDate: string;
   endDate: string;
+  extraStates?: string[];
+  extraChains?: string[];
+  periodLabel?: string;
 }> = (props) => (
   <div>
     <h3 className="display font-bold mb-1" style={{ letterSpacing: "-0.02em" }}>

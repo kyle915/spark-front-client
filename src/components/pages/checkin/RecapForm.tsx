@@ -2045,6 +2045,99 @@ export default function RecapForm({
           totalCheckpoints={totalCheckpoints}
           items={completenessItems}
         />
+        {(() => {
+          const hasDetails = template.sections.some(
+            (s) =>
+              s.fields.filter(
+                (f) => !isMileageCustomFieldName(f.name) && isFieldShown(f, values),
+              ).length > 0,
+          );
+          const hasSamples =
+            (template.productSamples &&
+              template.products.length > 0 &&
+              !hasProductsSampledMultiselect &&
+              !hasDropOffLocations) ||
+            (template.productSales && template.products.length > 0);
+          const hasPhotosSection =
+            buckets.length > 0 || (buckets.length === 0 && !hasPhotoField);
+          const navItems: Array<{ label: string; target: string }> = [
+            ...(hasDetails ? [{ label: "Details", target: "section-details" }] : []),
+            ...(hasSamples ? [{ label: "Samples", target: "section-samples" }] : []),
+            ...(hasPhotosSection
+              ? [
+                  {
+                    label: "Photos",
+                    target: buckets.length > 0 ? "section-photos" : "photos",
+                  },
+                ]
+              : []),
+          ];
+          const remainingCount = completenessItems.length;
+          return (
+            <nav
+              aria-label="Recap sections"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 6,
+                marginTop: 6,
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                {navItems.map((item) => (
+                  <button
+                    key={item.target}
+                    type="button"
+                    onClick={() => scrollToCompletenessTarget(item.target)}
+                    style={{
+                      padding: "4px 10px",
+                      minHeight: 30,
+                      borderRadius: 999,
+                      border: "1px solid rgba(28, 25, 23, 0.14)",
+                      background: "#ffffff",
+                      color: "#44403c",
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      touchAction: "manipulation",
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  scrollToCompletenessTarget(
+                    remainingCount > 0 ? completenessItems[0].target : "section-submit",
+                  )
+                }
+                style={{
+                  padding: "4px 10px",
+                  minHeight: 30,
+                  borderRadius: 999,
+                  border:
+                    remainingCount > 0
+                      ? "1px solid rgba(239, 90, 42, 0.35)"
+                      : "1px solid rgba(22, 101, 52, 0.3)",
+                  background: remainingCount > 0 ? "#fff7ed" : "#f0fdf4",
+                  color: remainingCount > 0 ? "#9a3412" : "#166534",
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  fontVariantNumeric: "tabular-nums",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  touchAction: "manipulation",
+                }}
+              >
+                {remainingCount > 0 ? `${remainingCount} left ↓` : "Ready ✓"}
+              </button>
+            </nav>
+          );
+        })()}
       </div>
       {/* ── Sync & Signal Status Bar ── */}
       {(isOffline || uploadingCount > 0 || failedCount > 0) && (
@@ -2277,7 +2370,7 @@ export default function RecapForm({
           />
         </div>
       ) : null}
-      {template.sections.map((section) => {
+      {template.sections.map((section, sectionIdx) => {
         // Mileage moves to the end of the recap (after photos). Skip empty
         // sections that only held mileage fields.
         const fields = section.fields.filter(
@@ -2288,7 +2381,11 @@ export default function RecapForm({
           coBrand.active.length > 0 &&
           perBrandSections.has(section.name.trim().toLowerCase());
         return (
-        <div key={section.id} style={card}>
+        <div
+          key={section.id}
+          style={card}
+          data-completeness-target={sectionIdx === 0 ? "section-details" : undefined}
+        >
           <h2 style={h2}>{labelBrand ? `${brandName} · ${section.name}` : section.name}</h2>
           {fields.some((f) => isSignatureType(f.type)) ? (
             <p style={{ ...helperText, margin: "6px 0 0" }}>
@@ -2413,7 +2510,7 @@ export default function RecapForm({
       template.products.length > 0 &&
       !hasProductsSampledMultiselect &&
       !hasDropOffLocations ? (
-        <div style={card}>
+        <div style={card} data-completeness-target="section-samples">
           <h2 style={h2}>Products sampled</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
             {template.products.map((p) => (
@@ -2487,7 +2584,20 @@ export default function RecapForm({
           return sum + (Number.isFinite(n) && n > 0 ? n : 0);
         }, 0);
         return (
-          <div style={card} data-dynamic-sku-sales="true">
+          <div
+            style={card}
+            data-dynamic-sku-sales="true"
+            data-completeness-target={
+              !(
+                template.productSamples &&
+                template.products.length > 0 &&
+                !hasProductsSampledMultiselect &&
+                !hasDropOffLocations
+              )
+                ? "section-samples"
+                : undefined
+            }
+          >
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
               <h2 style={h2}>Units sold by product</h2>
               {totalSoldEntered > 0 ? (
@@ -2570,11 +2680,17 @@ export default function RecapForm({
                 onKeep={keepPhotoCheck}
                 onRetake={(id) => {
                   removePhoto(id);
-                  cameraRef.current?.click();
+                  if (cameraRef.current) {
+                    cameraRef.current.value = "";
+                    cameraRef.current.click();
+                  }
                 }}
                 onReplace={(id) => {
                   removePhoto(id);
-                  libraryRef.current?.click();
+                  if (libraryRef.current) {
+                    libraryRef.current.value = "";
+                    libraryRef.current.click();
+                  }
                 }}
                 accent={accent}
                 blockedPhotoIds={blockedReceiptPhotoIds}
@@ -2601,7 +2717,7 @@ export default function RecapForm({
       ) : null}
 
       {buckets.length > 0 ? (
-        <div style={card}>
+        <div style={card} data-completeness-target="section-photos">
           <h2 style={h2}>Photos</h2>
           <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "6px 0 0" }}>
             Put each shot in its own group so they land in the right place on
@@ -2826,6 +2942,7 @@ export default function RecapForm({
 
       <div
         data-testid="recap-sticky-footer"
+        data-completeness-target="section-submit"
         style={{
           position: "sticky",
           bottom: 0,
