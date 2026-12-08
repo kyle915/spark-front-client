@@ -21,10 +21,19 @@ import type { CreateAnnouncementMutation as CreateAnnouncementMutationType } fro
 import { DeleteAnnouncementMutation } from "@/api/mutations/DeleteAnnouncementMutation";
 import type { DeleteAnnouncementMutation as DeleteAnnouncementMutationType } from "@api/mutations/__generated__/DeleteAnnouncementMutation.graphql";
 
+type AudienceOption = "all_bas" | "all_clients" | "all";
+
+const AUDIENCE_LABELS: Record<AudienceOption, string> = {
+  all_bas: "All Brand Ambassadors",
+  all_clients: "All Brand Clients",
+  all: "Everyone (BAs + Brand Clients)",
+};
+
 type Row = {
   uuid: string;
   title: string;
   body: string;
+  audience: string;
   publishedAt: string | null;
   createdByName: string;
 };
@@ -56,6 +65,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           uuid: String(a.uuid),
           title: a.title,
           body: a.body,
+          audience: a.audience || "all_bas",
           publishedAt: a.publishedAt ?? null,
           createdByName: a.createdByName,
         })),
@@ -70,12 +80,14 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [audience, setAudience] = useState<AudienceOption>("all_bas");
   const [confirmSend, setConfirmSend] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
 
   const reset = useCallback(() => {
     setTitle("");
     setBody("");
+    setAudience("all_bas");
     setComposing(false);
   }, []);
 
@@ -83,11 +95,14 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     setConfirmSend(false);
     createCommit({
       variables: {
-        input: { title, body, audience: "all_bas", tenantId },
+        input: { title, body, audience, tenantId },
       },
       onCompleted: (resp) => {
         if (resp.createAnnouncement.success) {
-          showAlert("Announcement sent to all BAs.", "success");
+          showAlert(
+            `Announcement sent to ${AUDIENCE_LABELS[audience]}.`,
+            "success",
+          );
           reset();
           setRefreshKey((k) => k + 1);
         } else {
@@ -99,7 +114,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       },
       onError: () => showAlert("Send failed.", "error"),
     });
-  }, [title, body, tenantId, createCommit, showAlert, reset]);
+  }, [title, body, audience, tenantId, createCommit, showAlert, reset]);
 
   const send = useCallback(() => {
     if (!title.trim()) {
@@ -141,7 +156,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <SparkPageHeader
         eyebrow="Communication"
         title="Announcements"
-        support="Posts to the Announcements feed in Spark Mobile and sends a push notification to Brand Ambassadors in this workspace."
+        support="Broadcast updates to Brand Ambassadors (mobile push), Brand Clients (in-app notifications), or everyone in this workspace."
         action={
           <SparkPrimaryButton onClick={() => setComposing(true)} disabled={busy}>
             New announcement
@@ -159,7 +174,12 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           rows.map((r) => (
             <div key={r.uuid} className="spark-card p-4 flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm">{r.title}</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-bold text-sm">{r.title}</p>
+                  <span className="chip chip-sm chip-muted">
+                    {AUDIENCE_LABELS[(r.audience as AudienceOption)] ?? r.audience}
+                  </span>
+                </div>
                 {r.body ? (
                   <p
                     className="text-sm mt-1"
@@ -236,12 +256,14 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   AUDIENCE
                 </span>
                 <select
-                  value="all_bas"
-                  disabled
+                  value={audience}
+                  onChange={(e) => setAudience(e.target.value as AudienceOption)}
                   className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
                   style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)", color: "var(--spark-text)" }}
                 >
-                  <option value="all_bas">All Brand Ambassadors</option>
+                  <option value="all_bas">All Brand Ambassadors (mobile push)</option>
+                  <option value="all_clients">All Brand Clients (in-app bell)</option>
+                  <option value="all">Everyone (BAs + Brand Clients)</option>
                 </select>
               </label>
             </div>
@@ -260,7 +282,13 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 className="px-4 py-2 rounded-xl text-sm font-semibold"
                 style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)", border: "none" }}
               >
-                {busy ? "SENDING…" : "SEND TO ALL BAs"}
+                {busy
+                  ? "SENDING…"
+                  : audience === "all_clients"
+                    ? "SEND TO CLIENTS"
+                    : audience === "all"
+                      ? "SEND TO EVERYONE"
+                      : "SEND TO ALL BAs"}
               </button>
             </div>
           </div>
@@ -269,9 +297,15 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       {confirmSend ? (
         <SparkConfirm
           kicker="Broadcast"
-          title="Send announcement to all Brand Ambassadors?"
-          body="Every active Brand Ambassador in this workspace will receive a push notification."
-          confirmLabel="Send to all BAs"
+          title={`Send announcement to ${AUDIENCE_LABELS[audience]}?`}
+          body={
+            audience === "all_clients"
+              ? "Every Brand Client in this workspace will see this update in their in-app notification bell."
+              : audience === "all"
+                ? "Brand Ambassadors will receive a mobile push and Brand Clients will see this update in their portal bell."
+                : "Every active Brand Ambassador in this workspace will receive a push notification."
+          }
+          confirmLabel={`Send to ${AUDIENCE_LABELS[audience]}`}
           busy={creating}
           onConfirm={executeSend}
           onCancel={() => setConfirmSend(false)}

@@ -32,6 +32,7 @@ import {
   TerritoryMobileMenuSection,
   TerritoryMobileSheet,
 } from "./TerritoryControl";
+import DistributorScopeBadge from "./DistributorScopeBadge";
 
 /**
  * Spark v2 topbar — wireframe-faithful version of spark-demo/index.html
@@ -269,6 +270,7 @@ export const SparkTopbar: React.FC = () => {
         </div>
 
         {isClient ? <TerritoryControl /> : null}
+        {isClient ? <DistributorScopeBadge /> : null}
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

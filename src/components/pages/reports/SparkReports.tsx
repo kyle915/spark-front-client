@@ -9,6 +9,7 @@ import CohortAndRepeatSection, {
 } from "./CohortAndRepeatSection";
 import { SavedViewsDigestBar } from "@/pilot/SavedViewsDigestBar";
 import ProgramShareControl from "./ProgramShareControl";
+import VoiceIntelligencePanel from "./VoiceIntelligencePanel";
 import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import { ReportsBestPhotosQuery } from "@/api/queries/ReportsBestPhotosQuery";
 import type { ReportsBestPhotosQuery as ReportsBestPhotosQueryType } from "@api/queries/__generated__/ReportsBestPhotosQuery.graphql";
@@ -2282,10 +2283,24 @@ export function ProgramReportBody({
           ) : null}
 
           {tenantId ? (
-            <section className="spark-card p-5 sm:p-6 spark-print-keep" id="report-themes">
+            <section className="spark-card p-5 sm:p-6 spark-print-keep space-y-6" id="report-themes">
               <Suspense fallback={<div className="min-h-[180px]" aria-hidden="true" />}>
                 <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
               </Suspense>
+              <div
+                className="pt-5"
+                style={{
+                  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <VoiceIntelligencePanel
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  scope={territoryScope}
+                  compact
+                />
+              </div>
             </section>
           ) : null}
           <Suspense fallback={<PanelSkeleton label="Loading photos" />}>
@@ -2346,7 +2361,7 @@ export function ProgramReportBody({
                 Live Google Sheets sync &amp; Excel Data Pack
               </p>
               <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-                Push all 6 client-safe tables straight to Google Sheets, download a formatted .xlsx workbook, or connect Looker Studio / Power BI via CSV feeds.
+                Push all 8 client-safe tables straight to Google Sheets, download a formatted .xlsx workbook, or connect Looker Studio / Power BI via CSV feeds.
               </p>
               <Link
                 to="/ai-connector#data-sync"

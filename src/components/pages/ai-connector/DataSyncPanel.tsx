@@ -236,7 +236,9 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           <div className="flex items-start gap-2.5">
             <FileSpreadsheet size={18} className="mt-0.5 shrink-0" style={META} />
             <div>
-              <h2 className="text-lg font-semibold m-0">Live Google Sheets Sync (6 Tabs)</h2>
+              <h2 className="text-lg font-semibold m-0">
+                Live Google Sheets Sync ({cfg.availableTabs.length} Tabs)
+              </h2>
               <p className="text-sm mt-0.5 m-0" style={META}>
                 Share a Google Sheet as Editor with the Spark sync account below, paste the URL, and push clean client-safe tabs on demand.
               </p>
@@ -299,7 +301,9 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               style={PRIMARY_BTN}
             >
               <RefreshCw size={12.5} className={syncing ? "animate-spin" : ""} />
-              <span>{syncing ? "Syncing 6 tabs…" : "Sync Now"}</span>
+              <span>
+                {syncing ? `Syncing ${cfg.availableTabs.length} tabs…` : "Sync Now"}
+              </span>
             </button>
           </div>
         </form>
@@ -319,7 +323,8 @@ const DataSyncInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           <div>
             <h2 className="text-lg font-semibold m-0">Full Brand Data Pack (.xlsx)</h2>
             <p className="text-sm mt-0.5 m-0" style={META}>
-              Download all 6 clean client-safe datasets (Overview, Approved Recaps, SKU Scorecard, Store Performance, Shelf &amp; Voice, POS &amp; Rebates) in one Excel workbook.
+              Download all {cfg.datasets.length} clean client-safe datasets (
+              {cfg.datasets.map((d) => d.label).join(", ")}) in one Excel workbook.
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">

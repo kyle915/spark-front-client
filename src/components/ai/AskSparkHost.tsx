@@ -126,7 +126,7 @@ export default function AskSparkHost() {
     location.pathname === "/chat" || location.pathname.startsWith("/chat/");
   const launcherBottomClass = onChatPage ? "bottom-20" : "bottom-6";
 
-  const canRenderPopup = Boolean(activeTenantId);
+  const canRenderPopup = Boolean(activeTenantId) || !isClient;
 
   return (
     <>
@@ -177,11 +177,11 @@ export default function AskSparkHost() {
       ) : null}
 
       <Suspense fallback={null}>
-        {state.open && activeTenantId ? (
+        {state.open && (isClient ? Boolean(activeTenantId) : true) ? (
           isClient ? (
             <BrandChatPanel
               key={`client-${state.requestKey}`}
-              tenantId={activeTenantId}
+              tenantId={activeTenantId!}
               initialQuestion={state.question}
               routePrompts={routePrompts}
               onClose={close}
@@ -189,11 +189,15 @@ export default function AskSparkHost() {
           ) : (
             <AskAiModal
               key={`admin-${state.requestKey}`}
-              tenantId={activeTenantId}
-              tenantName={askAiSubjectFromTenant({
-                name: null,
-                requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
-              })}
+              tenantId={activeTenantId || ""}
+              tenantName={
+                activeTenantId
+                  ? askAiSubjectFromTenant({
+                      name: null,
+                      requestUrlName: tenantMeta?.requestUrlName ?? tenantSlug,
+                    })
+                  : "All Brands · Ops"
+              }
               scope="tenant"
               initialQuestion={state.question}
               routePrompts={routePrompts}

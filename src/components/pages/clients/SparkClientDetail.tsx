@@ -30,6 +30,7 @@ import { UsersQuery } from "@/api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
 import InviteUserModal from "@/components/pages/people/InviteUserModal";
 import CloseSalesAssistCard from "./CloseSalesAssistCard";
+import DistributorAssignmentsPanel from "./DistributorAssignmentsPanel";
 import {
   describeUserActivation,
   resendUserInviteLink,
@@ -161,6 +162,7 @@ const ClientStakeholdersBody: React.FC<{
   };
 
   return (
+    <>
     <section
       className="spark-card p-5 space-y-4"
       aria-label="Brand stakeholders"
@@ -287,6 +289,15 @@ const ClientStakeholdersBody: React.FC<{
         </div>
       )}
     </section>
+      <DistributorAssignmentsPanel
+        tenantId={tenantId}
+        stakeholders={clientUsers.map((u) => ({
+          id: String(u.id),
+          name: displayName(u),
+          email: u.email ?? "",
+        }))}
+      />
+    </>
   );
 };
 

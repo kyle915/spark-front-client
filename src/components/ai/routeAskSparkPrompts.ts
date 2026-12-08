@@ -24,6 +24,22 @@ export function routeAskSparkPrompts(
     ];
   }
 
+  if (clean === "/inventory" || clean === "/storage") {
+    return [
+      "Which markets have less than 2 weeks of sample stock runway?",
+      "Summarize our current sample stock levels against upcoming scheduled demos",
+      "Which markets need a sample replenishment shipment first?",
+    ];
+  }
+
+  if (clean === "/rebates") {
+    return [
+      "Summarize our active consumer rebate campaigns, redemptions, and budget utilization",
+      "Which rebate campaigns are approaching their budget cap?",
+      "Compare rebate redemptions across retailers this quarter",
+    ];
+  }
+
   if (clean === "/shelf-voice") {
     return [
       "Which stores had missing price tags or MSRP price drift this period?",
@@ -42,8 +58,8 @@ export function routeAskSparkPrompts(
   ) {
     return [
       "Which stores dropped in samples or units vs last period?",
-      "Rank our top 10 stores by conversion rate and units sold",
-      "Compare sampling lift and cost efficiency by market",
+      "Compare our repeat-visit cohort lift across visit 1, 2, and 3+ stores",
+      "Rank our top 10 stores and SKUs by conversion rate and units sold",
     ];
   }
 
@@ -81,13 +97,13 @@ export function routeAskSparkPrompts(
   return isClient
     ? [
         "Summarize this month's sampling, units sold, and conversion highlights",
-        "Which stores should we rebook first based on recent velocity?",
-        "Plan next month's 15-store demo wave",
+        "Which SKUs and repeat-visit stores are driving our strongest lift?",
+        "Check our sample stock runway and active rebate budget pacing",
       ]
     : [
-        "Which pending requests or markets need attention first?",
-        "Summarize this month's sampling, units sold, and conversion highlights",
-        "Which stores should we rebook first based on recent velocity?",
+        "Which brands have unstaffed shifts coming up this weekend?",
+        "Show SLA breaches over 72h across all brands right now",
+        "Which markets have less than 2 weeks of sample stock or overdue demo kits?",
       ];
 }
 
@@ -120,6 +136,22 @@ export function routeSparkHelpPrompts(
       "Compare our top flavors by units per demo and conversion rate",
       "What are shoppers saying about taste and pricing across our SKUs?",
       "Which retail chains are driving the strongest SKU velocity?",
+    ];
+  }
+
+  if (clean === "/inventory" || clean === "/storage") {
+    return [
+      "Which markets have less than 2 weeks of sample stock runway?",
+      "Summarize our current sample stock levels against upcoming scheduled demos",
+      "Which markets need a sample replenishment shipment first?",
+    ];
+  }
+
+  if (clean === "/rebates") {
+    return [
+      "Summarize our active consumer rebate campaigns, redemptions, and budget utilization",
+      "Which rebate campaigns are approaching their budget cap?",
+      "Compare rebate redemptions across retailers this quarter",
     ];
   }
 

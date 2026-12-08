@@ -271,6 +271,13 @@ export const PilotQueriesDemoCostsPageQuery = graphql`
         providerName
         evidenceCount
         hasUnitemizedProof
+        evidences {
+          uuid
+          label
+          proofUrl
+          verifiedAmount
+          isItemized
+        }
       }
     }
   }

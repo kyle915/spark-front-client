@@ -30,9 +30,11 @@ import {
   PilotMutationsUpsertAgreementMutation,
   PilotMutationsUpsertCostLineMutation,
 } from "@/api/mutations/PilotDemoCostsMutations";
+import { PilotMutationsLinkCostEvidenceMutation } from "@/api/mutations/PilotMutationsLinkCostEvidenceMutation";
 import type { PilotQueriesDemoCostsPageQuery as CostsQueryType } from "@/api/queries/__generated__/PilotQueriesDemoCostsPageQuery.graphql";
 import type { PilotMutationsUpsertAgreementMutation as AgreementMutationType } from "@/api/mutations/__generated__/PilotMutationsUpsertAgreementMutation.graphql";
 import type { PilotMutationsUpsertCostLineMutation as CostLineMutationType } from "@/api/mutations/__generated__/PilotMutationsUpsertCostLineMutation.graphql";
+import type { PilotMutationsLinkCostEvidenceMutation as LinkEvidenceMutationType } from "@/api/mutations/__generated__/PilotMutationsLinkCostEvidenceMutation.graphql";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
@@ -133,6 +135,11 @@ const DemoCostsBody: React.FC<{
   const [commitCostLine, savingLine] = useMutation<CostLineMutationType>(
     PilotMutationsUpsertCostLineMutation,
   );
+  const [commitLinkEvidence, linkingEvidence] =
+    useMutation<LinkEvidenceMutationType>(PilotMutationsLinkCostEvidenceMutation);
+  const [linkingLineUuid, setLinkingLineUuid] = useState<string | null>(null);
+  const [evidenceUrl, setEvidenceUrl] = useState("");
+  const [evidenceLabel, setEvidenceLabel] = useState("Receipt proof");
 
   const [agProviderUuid, setAgProviderUuid] = useState(
     ws?.providers[0]?.uuid ?? "",
@@ -588,31 +595,142 @@ const DemoCostsBody: React.FC<{
 
                 {v.costLines.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1 text-xs">
-                    {v.costLines.map((cl) => (
-                      <div
-                        key={cl.uuid}
-                        className="px-3 py-2 rounded-lg flex items-center justify-between gap-2"
-                        style={{
-                          ...BORDER,
-                          background: "var(--spark-surface-2)",
-                        }}
-                      >
-                        <div>
-                          <div className="font-medium capitalize">
-                            {cl.category.replace(/_/g, " ")}
+                    {v.costLines.map((cl) => {
+                      const safeEvidences = (cl.evidences ?? []).filter((ev) =>
+                        /^https?:\/\//i.test(ev.proofUrl || ""),
+                      );
+                      const isLinkingHere = linkingLineUuid === cl.uuid;
+                      return (
+                        <div
+                          key={cl.uuid}
+                          className="px-3 py-2 rounded-lg space-y-2"
+                          style={{
+                            ...BORDER,
+                            background: "var(--spark-surface-2)",
+                          }}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-medium capitalize">
+                                {cl.category.replace(/_/g, " ")}
+                              </div>
+                              <div className="text-[11px]" style={META}>
+                                {cl.sourceType}
+                                {cl.hasUnitemizedProof ? " · unitemized slip" : ""}
+                              </div>
+                            </div>
+                            <span className="tab-num font-semibold shrink-0">
+                              {formatHonestMoney(cl.amount, {
+                                isConfirmedZero: cl.isConfirmedZero,
+                              })}
+                            </span>
                           </div>
-                          <div className="text-[11px]" style={META}>
-                            {cl.sourceType}
-                            {cl.hasUnitemizedProof ? " · unitemized slip" : ""}
-                          </div>
+
+                          {(safeEvidences.length > 0 || ws.canEditFinance) && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              {safeEvidences.map((ev) => (
+                                <a
+                                  key={ev.uuid}
+                                  href={ev.proofUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium no-underline hover:underline"
+                                  style={OK_BANNER_STYLE}
+                                  title={`Open ${ev.label}`}
+                                >
+                                  <span>{ev.label || "Receipt proof"}</span>
+                                  {ev.verifiedAmount ? (
+                                    <span className="tab-num">
+                                      (${ev.verifiedAmount})
+                                    </span>
+                                  ) : null}
+                                  <ArrowUpRight size={11} />
+                                </a>
+                              ))}
+                              {ws.canEditFinance && !isLinkingHere ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setLinkingLineUuid(cl.uuid);
+                                    setEvidenceUrl("");
+                                    setEvidenceLabel("Receipt proof");
+                                  }}
+                                  className="px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer"
+                                  style={FIELD_STYLE}
+                                >
+                                  + Link receipt
+                                </button>
+                              ) : null}
+                            </div>
+                          )}
+
+                          {isLinkingHere ? (
+                            <div className="space-y-1.5 pt-1">
+                              <input
+                                type="url"
+                                value={evidenceUrl}
+                                onChange={(e) => setEvidenceUrl(e.target.value)}
+                                placeholder="https://… receipt or invoice link"
+                                className="w-full px-2 py-1 rounded text-[11px]"
+                                style={FIELD_STYLE}
+                              />
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  value={evidenceLabel}
+                                  onChange={(e) => setEvidenceLabel(e.target.value)}
+                                  placeholder="Label"
+                                  className="flex-1 min-w-0 px-2 py-1 rounded text-[11px]"
+                                  style={FIELD_STYLE}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={
+                                    linkingEvidence || !/^https?:\/\//i.test(evidenceUrl.trim())
+                                  }
+                                  onClick={() => {
+                                    commitLinkEvidence({
+                                      variables: {
+                                        costLineUuid: cl.uuid,
+                                        proofUrl: evidenceUrl.trim(),
+                                        label: evidenceLabel.trim() || "Receipt proof",
+                                        verifiedAmount: cl.amount ?? null,
+                                        isItemized: true,
+                                      },
+                                      onCompleted: (resp) => {
+                                        if (resp.linkCostEvidence?.ok) {
+                                          setLinkingLineUuid(null);
+                                          setEvidenceUrl("");
+                                          setBanner("Linked receipt proof to cost line.");
+                                          bump();
+                                        } else {
+                                          setBanner(
+                                            resp.linkCostEvidence?.error ??
+                                              "Could not link receipt proof.",
+                                          );
+                                        }
+                                      },
+                                    });
+                                  }}
+                                  className="px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer disabled:opacity-45"
+                                  style={PRIMARY_BTN_STYLE}
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setLinkingLineUuid(null)}
+                                  className="px-2 py-1 rounded text-[11px] cursor-pointer"
+                                  style={META}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : null}
                         </div>
-                        <span className="tab-num font-semibold">
-                          {formatHonestMoney(cl.amount, {
-                            isConfirmedZero: cl.isConfirmedZero,
-                          })}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 

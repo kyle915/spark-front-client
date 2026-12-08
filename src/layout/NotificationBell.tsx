@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BellIcon } from "@heroicons/react/24/outline";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useAuthStore } from "@/store/authStore";
 import {
   LAYER_PRIORITY,
   useDismissableLayer,
@@ -54,12 +55,51 @@ type FeedItem = {
   createdAt: string;
   read: boolean;
 };
+type AnnouncementItem = {
+  uuid: string;
+  title: string;
+  body: string;
+  audience: string;
+  publishedAt: string | null;
+  createdByName: string;
+};
 
 const UNREAD_Q = `query { myUnreadNotificationCount }`;
+const ANNOUNCEMENT_UNREAD_Q = `query AnnUnread($since: String, $tenantId: ID) {
+  myAnnouncementsUnreadCount(since: $since, tenantId: $tenantId)
+}`;
+const ANNOUNCEMENT_FEED_Q = `query AnnFeed($tenantId: ID) {
+  myAnnouncements(tenantId: $tenantId) {
+    uuid
+    title
+    body
+    audience
+    publishedAt
+    createdByName
+  }
+}`;
 const FEED_Q = `query {
   pendingShiftExtensions(limit: 50) { uuid baName venue minutesRequested reason createdAt }
   myNotifications(limit: 30) { uuid title body kind createdAt read }
 }`;
+
+function seenAnnouncementsKey(tenantId: string | null | undefined): string {
+  return `spark.announcements.seen:${tenantId || "global"}`;
+}
+function readSeenTimestamp(tenantId: string | null | undefined): string | null {
+  try {
+    return localStorage.getItem(seenAnnouncementsKey(tenantId));
+  } catch {
+    return null;
+  }
+}
+function writeSeenTimestamp(tenantId: string | null | undefined): void {
+  try {
+    localStorage.setItem(seenAnnouncementsKey(tenantId), new Date().toISOString());
+  } catch {
+    /* ignore storage errors */
+  }
+}
 const MARK_READ_M = `mutation { markNotificationsRead }`;
 const DISMISS_M = `mutation Dismiss($uuids: [ID!]) { dismissNotifications(uuids: $uuids) }`;
 const RESOLVE_M = `mutation Resolve($input: ResolveShiftExtensionInput!) {
@@ -79,10 +119,12 @@ const ago = (iso: string) => {
 
 export default function NotificationBell() {
   const { isAdmin } = useSparkRole();
+  const tenantId = useAuthStore((s) => s.tenantId);
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [pending, setPending] = useState<PendingExtension[]>([]);
   const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -97,20 +139,32 @@ export default function NotificationBell() {
 
   const refreshCount = useCallback(async () => {
     try {
-      const d = await postGql<{ myUnreadNotificationCount: number }>(UNREAD_Q);
-      setUnread(d.myUnreadNotificationCount ?? 0);
+      const since = readSeenTimestamp(tenantId);
+      const [notifCount, annCount] = await Promise.all([
+        isAdmin
+          ? postGql<{ myUnreadNotificationCount: number }>(UNREAD_Q)
+              .then((d) => d.myUnreadNotificationCount ?? 0)
+              .catch(() => 0)
+          : Promise.resolve(0),
+        postGql<{ myAnnouncementsUnreadCount: number }>(ANNOUNCEMENT_UNREAD_Q, {
+          since,
+          tenantId: tenantId || null,
+        })
+          .then((d) => d.myAnnouncementsUnreadCount ?? 0)
+          .catch(() => 0),
+      ]);
+      setUnread(notifCount + annCount);
     } catch {
       /* silent — a transient failure shouldn't break the header */
     }
-  }, []);
+  }, [isAdmin, tenantId]);
 
-  // Poll the unread badge while mounted (admins only).
+  // Poll the unread badge while mounted (admins + clients).
   useEffect(() => {
-    if (!isAdmin) return;
     refreshCount();
     const t = setInterval(refreshCount, 30000);
     return () => clearInterval(t);
-  }, [isAdmin, refreshCount]);
+  }, [refreshCount]);
 
   // Close on Escape and outside click; inner reason confirmation closes before outer popover.
   useDismissableLayer(open, () => setOpen(false), ref, {
@@ -134,25 +188,36 @@ export default function NotificationBell() {
     setLoading(true);
     setErr(null);
     try {
-      const d = await postGql<{
-        pendingShiftExtensions: PendingExtension[];
-        myNotifications: FeedItem[];
-      }>(FEED_Q);
-      setPending(d.pendingShiftExtensions ?? []);
-      setFeed(d.myNotifications ?? []);
+      const [adminRes, annRes] = await Promise.all([
+        isAdmin
+          ? postGql<{
+              pendingShiftExtensions: PendingExtension[];
+              myNotifications: FeedItem[];
+            }>(FEED_Q)
+          : Promise.resolve({ pendingShiftExtensions: [], myNotifications: [] }),
+        postGql<{ myAnnouncements: AnnouncementItem[] }>(ANNOUNCEMENT_FEED_Q, {
+          tenantId: tenantId || null,
+        }).catch(() => ({ myAnnouncements: [] })),
+      ]);
+      setPending(adminRes.pendingShiftExtensions ?? []);
+      setFeed(adminRes.myNotifications ?? []);
+      setAnnouncements(annRes.myAnnouncements ?? []);
+      writeSeenTimestamp(tenantId);
       // Opening the panel clears the unread badge.
-      try {
-        await postGql(MARK_READ_M);
-        setUnread(0);
-      } catch {
-        /* non-fatal */
+      if (isAdmin) {
+        try {
+          await postGql(MARK_READ_M);
+        } catch {
+          /* non-fatal */
+        }
       }
+      setUnread(0);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin, tenantId]);
 
   const toggle = () => {
     const next = !open;
@@ -205,8 +270,6 @@ export default function NotificationBell() {
     }
   };
 
-  if (!isAdmin) return null;
-
   return (
     <div className="relative" ref={ref}>
       <button
@@ -251,7 +314,7 @@ export default function NotificationBell() {
               className="mono text-[10px] font-semibold"
               style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
             >
-              NOTIFICATIONS
+              {isAdmin ? "NOTIFICATIONS" : "ANNOUNCEMENTS"}
             </span>
             <div className="flex items-center gap-3">
               {feed.length > 0 && (
@@ -395,14 +458,49 @@ export default function NotificationBell() {
               </div>
             )}
 
+            {/* Announcements feed (for both Brand Clients & Admins) */}
+            {announcements.length > 0 && (
+              <div className="px-3 pt-3">
+                <p className="label-mini px-1 mb-1">ANNOUNCEMENTS</p>
+                {announcements.slice(0, 8).map((a) => (
+                  <div
+                    key={a.uuid}
+                    className="p-2.5 mb-2 rounded-xl"
+                    style={{
+                      background: "var(--spark-surface-2, var(--spark-bg))",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <p className="text-xs font-semibold" style={{ color: "var(--spark-text)" }}>
+                      {a.title}
+                    </p>
+                    {a.body ? (
+                      <p
+                        className="text-xs mt-1 whitespace-pre-wrap leading-snug"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {a.body}
+                      </p>
+                    ) : null}
+                    <p className="text-[10px] mt-1" style={{ color: "var(--spark-text-meta)" }}>
+                      {a.publishedAt ? ago(a.publishedAt) : "Published"}
+                      {a.createdByName ? ` · ${a.createdByName}` : ""}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Recent feed */}
             <div className="px-3 py-3">
-              {pending.length > 0 && <p className="label-mini px-1 mb-1">RECENT</p>}
+              {(pending.length > 0 || announcements.length > 0) && feed.length > 0 && (
+                <p className="label-mini px-1 mb-1">RECENT</p>
+              )}
               {loading ? (
                 <p className="px-1 py-6 text-center text-xs text-base-content/50">Loading…</p>
-              ) : feed.length === 0 && pending.length === 0 ? (
+              ) : feed.length === 0 && pending.length === 0 && announcements.length === 0 ? (
                 <p className="px-1 py-8 text-center text-xs text-base-content/50">
-                  You're all caught up.
+                  {isAdmin ? "You're all caught up." : "No announcements yet."}
                 </p>
               ) : (
                 feed.map((n) => (

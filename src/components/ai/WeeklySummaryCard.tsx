@@ -38,6 +38,26 @@ const WEEKLY_SUMMARY_ARCHIVE_QUERY = `
   }
 `;
 
+const WEEKLY_NARRATION_FALLBACK_QUERY = `
+  query TenantWeeklyNarrationFallback($tenantId: ID!) {
+    tenantWeeklyNarration(tenantId: $tenantId) {
+      weekStart
+      weekEnd
+      body
+      filedRecaps
+      generatedAt
+    }
+  }
+`;
+
+type WeeklyNarrationFallback = {
+  weekStart: string;
+  weekEnd: string;
+  body: string;
+  filedRecaps: number;
+  generatedAt?: string | null;
+};
+
 /**
  * The brand's weekly summary on a dashboard: what ran, the numbers, and what
  * consumers said, with:
@@ -63,11 +83,14 @@ const Body: React.FC<{
   const [fetchedArchive, setFetchedArchive] = useState<
     WeeklySummaryArchiveItem[]
   >([]);
+  const [fallbackNarration, setFallbackNarration] =
+    useState<WeeklyNarrationFallback | null>(null);
   const [weekIndex, setWeekIndex] = useState(0);
 
   useEffect(() => {
     setWeekIndex(0);
     setFetchedArchive([]);
+    setFallbackNarration(null);
     let cancelled = false;
     executeAuthenticatedGraphQL<{
       tenantWeeklySummaries?: ReadonlyArray<WeeklySummaryArchiveItem> | null;
@@ -96,10 +119,46 @@ const Body: React.FC<{
     [latest, fetchedArchive, forClient],
   );
 
-  if (archive.length === 0) return null;
+  // When a brand has no manually reviewed weekly summary yet, gracefully
+  // surface the automated tenantWeeklyNarration compiled from approved recaps.
+  useEffect(() => {
+    if (archive.length > 0) return;
+    let cancelled = false;
+    executeAuthenticatedGraphQL<{
+      tenantWeeklyNarration?: WeeklyNarrationFallback | null;
+    }>(
+      WEEKLY_NARRATION_FALLBACK_QUERY,
+      { tenantId },
+      { operationKind: "query" },
+    )
+      .then((res) => {
+        if (cancelled) return;
+        const n = res.data?.tenantWeeklyNarration;
+        if (n && n.body && n.body.trim()) {
+          setFallbackNarration(n);
+        }
+      })
+      .catch(() => {
+        /* silent fallback — omit card when unavailable */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId, archive.length]);
 
-  const safeIndex = Math.min(weekIndex, archive.length - 1);
-  const summary = archive[safeIndex];
+  const isAutomatedFallback = archive.length === 0 && Boolean(fallbackNarration);
+  if (archive.length === 0 && !fallbackNarration) return null;
+
+  const safeIndex = Math.min(weekIndex, Math.max(0, archive.length - 1));
+  const summary: WeeklySummaryArchiveItem | null = isAutomatedFallback && fallbackNarration
+    ? {
+        weekStart: fallbackNarration.weekStart,
+        weekEnd: fallbackNarration.weekEnd,
+        text: fallbackNarration.body,
+        isDraft: false,
+        reviewedAt: fallbackNarration.generatedAt ?? null,
+      }
+    : (archive[safeIndex] ?? null);
   if (!summary) return null;
   if (forClient && summary.isDraft) return null;
 
@@ -255,6 +314,8 @@ const Body: React.FC<{
                 Review it
               </Link>
             </>
+          ) : isAutomatedFallback ? (
+            `Compiled automatically from ${fallbackNarration?.filedRecaps ?? 0} approved recaps`
           ) : (
             "Compiled from approved recaps · Reviewed by Ignite"
           )}

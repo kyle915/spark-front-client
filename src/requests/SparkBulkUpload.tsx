@@ -11,6 +11,13 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { GetUploadUrlQuery } from "@/api/queries/GetUploadUrlQuery";
 import type { GetUploadUrlQuery as GetUploadUrlQueryType } from "@api/queries/__generated__/GetUploadUrlQuery.graphql";
+import {
+  CANONICAL_BULK_COLUMNS,
+  REQUIRED_MAPPER_KEYS,
+  autoMapBulkHeaders,
+  buildNormalizedBulkRows,
+  headersMatchCanonicalTemplate,
+} from "./bulkColumnMapper";
 
 /**
  * Spark v2 — Bulk request upload.
@@ -80,11 +87,25 @@ const Inner: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dropping, setDropping] = useState(false);
 
+  // Client-side custom column mapper state for arbitrary broker/distributor files.
+  const [mapperState, setMapperState] = useState<{
+    fileName: string;
+    sheetNames: string[];
+    activeSheet: string;
+    sheetsData: Record<
+      string,
+      { headers: string[]; rows: Record<string, unknown>[] }
+    >;
+    mapping: Record<string, string>;
+    defaultSchedulingStatus: "needs_scheduling" | "already_scheduled";
+  } | null>(null);
+
   const resetFlow = () => {
     setFile(null);
     setDryResult(null);
     setCommitResult(null);
     setUploadedBlobName(null);
+    setMapperState(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -340,28 +361,128 @@ const Inner: React.FC = () => {
 
   const onPick = async (f: File | null | undefined) => {
     if (!f) return;
-    if (/\.csv$/i.test(f.name)) {
-      // Convert CSV → XLSX in-browser, then send through the normal flow.
-      try {
-        const converted = await csvToXlsx(f);
-        showAlert(
-          `Converted ${f.name} to XLSX in your browser — running validation now…`,
-          "info",
-        );
-        uploadAndValidate(converted);
-      } catch (e) {
-        showAlert(
-          `Couldn't read CSV: ${(e as Error).message}`,
-          "error",
-        );
-      }
-      return;
-    }
-    if (!/\.xlsx?$/i.test(f.name)) {
+    const isCsv = /\.csv$/i.test(f.name);
+    if (!isCsv && !/\.xlsx?$/i.test(f.name)) {
       showAlert("Pick a .xlsx, .xls, or .csv file.", "warning");
       return;
     }
-    uploadAndValidate(f);
+
+    try {
+      const XLSX = await import("xlsx");
+      const wb = isCsv
+        ? XLSX.read(await f.text(), { type: "string" })
+        : XLSX.read(await f.arrayBuffer(), { type: "array" });
+
+      const sheetNames = wb.SheetNames.filter(Boolean);
+      if (sheetNames.length === 0) {
+        showAlert("That spreadsheet doesn't have any tabs.", "warning");
+        return;
+      }
+
+      const sheetsData: Record<
+        string,
+        { headers: string[]; rows: Record<string, unknown>[] }
+      > = {};
+      for (const name of sheetNames) {
+        const ws = wb.Sheets[name];
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, {
+          defval: "",
+          raw: false,
+        });
+        const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, {
+          header: 1,
+          defval: "",
+        });
+        const firstRow = Array.isArray(matrix[0]) ? matrix[0] : [];
+        const headers = firstRow
+          .map((c) => String(c ?? "").trim())
+          .filter(Boolean);
+        sheetsData[name] = { headers, rows };
+      }
+
+      const primarySheet =
+        sheetNames.find((s) => s.toLowerCase() === "requests") ?? sheetNames[0];
+      const primaryHeaders = sheetsData[primarySheet]?.headers ?? [];
+
+      // Native Spark templates skip straight into dry-run validation.
+      if (headersMatchCanonicalTemplate(primaryHeaders)) {
+        setMapperState(null);
+        if (isCsv) {
+          const converted = await csvToXlsx(f);
+          showAlert(
+            `Converted ${f.name} to XLSX in your browser — running validation now…`,
+            "info",
+          );
+          uploadAndValidate(converted);
+        } else {
+          uploadAndValidate(f);
+        }
+        return;
+      }
+
+      // Custom broker/distributor sheet: open interactive column mapper!
+      setFile(f);
+      setDryResult(null);
+      setCommitResult(null);
+      setUploadedBlobName(null);
+      setMapperState({
+        fileName: f.name,
+        sheetNames,
+        activeSheet: primarySheet,
+        sheetsData,
+        mapping: autoMapBulkHeaders(primaryHeaders),
+        defaultSchedulingStatus: "needs_scheduling",
+      });
+      showAlert(
+        "Custom columns detected — verify your column mapping below before validating.",
+        "info",
+      );
+    } catch (e) {
+      showAlert(`Couldn't read file: ${(e as Error).message}`, "error");
+    }
+  };
+
+  const applyColumnMappingAndValidate = async () => {
+    if (!mapperState) return;
+    const sheet = mapperState.sheetsData[mapperState.activeSheet];
+    if (!sheet) return;
+    const missingRequired = REQUIRED_MAPPER_KEYS.filter(
+      (k) => !mapperState.mapping[k],
+    );
+    if (missingRequired.length > 0) {
+      showAlert(
+        `Map required columns first: ${missingRequired.join(", ")}`,
+        "warning",
+      );
+      return;
+    }
+    try {
+      const XLSX = await import("xlsx");
+      const normalizedRows = buildNormalizedBulkRows(
+        sheet.rows,
+        mapperState.mapping,
+        mapperState.defaultSchedulingStatus,
+      );
+      if (normalizedRows.length === 0) {
+        showAlert("No non-empty rows found to validate.", "warning");
+        return;
+      }
+      const outWb = XLSX.utils.book_new();
+      const outWs = XLSX.utils.json_to_sheet(normalizedRows);
+      XLSX.utils.book_append_sheet(outWb, outWs, "Requests");
+      const xlsxArray = XLSX.write(outWb, { bookType: "xlsx", type: "array" });
+      const blob = new Blob([xlsxArray], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const baseName = mapperState.fileName.replace(/\.(csv|xlsx?)$/i, "");
+      const mappedFile = new File([blob], `${baseName}-mapped.xlsx`, {
+        type: blob.type,
+      });
+      setMapperState(null);
+      void uploadAndValidate(mappedFile);
+    } catch (e) {
+      showAlert(`Couldn't build mapped sheet: ${(e as Error).message}`, "error");
+    }
   };
 
   const totalRows = dryResult?.totalRows ?? commitResult?.totalRows ?? 0;
@@ -777,6 +898,264 @@ const Inner: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Interactive Column Mapper for custom broker/distributor spreadsheets */}
+      {mapperState ? (() => {
+        const activeData = mapperState.sheetsData[mapperState.activeSheet];
+        const sourceHeaders = activeData?.headers ?? [];
+        const previewRows = buildNormalizedBulkRows(
+          (activeData?.rows ?? []).slice(0, 3),
+          mapperState.mapping,
+          mapperState.defaultSchedulingStatus,
+        );
+        const missingReq = REQUIRED_MAPPER_KEYS.filter(
+          (k) => !mapperState.mapping[k],
+        );
+        return (
+          <div className="spark-card p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p
+                  className="mono text-[10px] mb-1"
+                  style={{
+                    letterSpacing: "0.18em",
+                    color: "var(--spark-lime)",
+                  }}
+                >
+                  SMART COLUMN MAPPER
+                </p>
+                <p className="font-bold text-base">
+                  Map columns from {mapperState.fileName}
+                </p>
+                <p
+                  className="text-xs mt-0.5"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  We auto-matched your spreadsheet headers to Spark fields. Confirm required columns (*) then validate.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {mapperState.sheetNames.length > 1 ? (
+                  <select
+                    aria-label="Choose spreadsheet tab"
+                    value={mapperState.activeSheet}
+                    onChange={(e) => {
+                      const nextSheet = e.target.value;
+                      const nextHeaders =
+                        mapperState.sheetsData[nextSheet]?.headers ?? [];
+                      setMapperState((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              activeSheet: nextSheet,
+                              mapping: autoMapBulkHeaders(nextHeaders),
+                            }
+                          : null,
+                      );
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    {mapperState.sheetNames.map((sn) => (
+                      <option key={sn} value={sn}>
+                        Tab: {sn}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                <select
+                  aria-label="Default scheduling status"
+                  value={mapperState.defaultSchedulingStatus}
+                  onChange={(e) =>
+                    setMapperState((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            defaultSchedulingStatus: e.target.value as
+                              | "needs_scheduling"
+                              | "already_scheduled",
+                          }
+                        : null,
+                    )
+                  }
+                  className="px-2.5 py-1.5 rounded-lg text-xs"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <option value="needs_scheduling">
+                    Default: Needs scheduling by Ignite
+                  </option>
+                  <option value="already_scheduled">
+                    Default: Already scheduled with account
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              {CANONICAL_BULK_COLUMNS.map((spec) => (
+                <label key={spec.key} className="block space-y-1">
+                  <span
+                    className="font-medium flex items-center gap-1"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    <span>{spec.label}</span>
+                    {spec.required ? (
+                      <span style={{ color: "var(--spark-orange)" }}>*</span>
+                    ) : null}
+                  </span>
+                  <select
+                    value={mapperState.mapping[spec.key] ?? ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMapperState((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              mapping: { ...prev.mapping, [spec.key]: val },
+                            }
+                          : null,
+                      );
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs"
+                    style={{
+                      background: "var(--spark-bg)",
+                      border: `1px solid ${
+                        spec.required && !mapperState.mapping[spec.key]
+                          ? "var(--spark-orange)"
+                          : "var(--spark-border)"
+                      }`,
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    <option value="">— Skip / Leave blank —</option>
+                    {sourceHeaders.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+
+            {previewRows.length > 0 ? (
+              <div className="space-y-1.5">
+                <p
+                  className="mono text-[10px]"
+                  style={{
+                    letterSpacing: "0.14em",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  LIVE PREVIEW (FIRST {previewRows.length} OF{" "}
+                  {(activeData?.rows ?? []).length} ROWS)
+                </p>
+                <div
+                  className="overflow-x-auto rounded-xl"
+                  style={{ border: "1px solid var(--spark-border)" }}
+                >
+                  <table className="w-full text-xs text-left">
+                    <thead
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        borderBottom: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <tr style={{ color: "var(--spark-text-meta)" }}>
+                        <th className="px-2.5 py-1.5">Date</th>
+                        <th className="px-2.5 py-1.5">Time</th>
+                        <th className="px-2.5 py-1.5">Store #</th>
+                        <th className="px-2.5 py-1.5">Address</th>
+                        <th className="px-2.5 py-1.5">Retailer / Name</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {previewRows.map((pr, idx) => (
+                        <tr
+                          key={idx}
+                          style={{
+                            borderTop:
+                              idx > 0
+                                ? "1px solid var(--spark-border)"
+                                : undefined,
+                          }}
+                        >
+                          <td className="px-2.5 py-1.5 tab-num">
+                            {String(pr.date ?? "") || "—"}
+                          </td>
+                          <td className="px-2.5 py-1.5 tab-num">
+                            {String(pr.start_time ?? "")}–
+                            {String(pr.end_time ?? "")}
+                          </td>
+                          <td className="px-2.5 py-1.5 tab-num">
+                            {String(pr.store_number ?? "") || "—"}
+                          </td>
+                          <td className="px-2.5 py-1.5 truncate max-w-[200px]">
+                            {String(pr.address ?? "") || "—"}
+                          </td>
+                          <td className="px-2.5 py-1.5 truncate max-w-[180px]">
+                            {String(pr.retailer_name || pr.name || "—")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
+              <span
+                className="text-xs"
+                style={{
+                  color:
+                    missingReq.length > 0
+                      ? "var(--spark-orange)"
+                      : "var(--spark-text-meta)",
+                }}
+              >
+                {missingReq.length > 0
+                  ? `Required columns still unmapped: ${missingReq.join(", ")}`
+                  : `All 5 required columns mapped across ${(activeData?.rows ?? []).length} rows.`}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={resetFlow}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                  style={{
+                    background: "transparent",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-secondary)",
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={missingReq.length > 0 || busy !== "idle"}
+                  onClick={() => void applyColumnMappingAndValidate()}
+                  className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-45"
+                  style={{
+                    background: "var(--spark-lime)",
+                    color: "var(--spark-on-accent)",
+                  }}
+                >
+                  Validate Mapped Sheet →
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })() : null}
 
       {/* Validation result */}
       {dryResult && (

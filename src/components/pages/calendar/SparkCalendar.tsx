@@ -8,6 +8,10 @@ import Layout from "@/layout/Layout";
 import { useAllEventPages } from "@/hooks/useAllEventPages";
 import { venueDayOf } from "@/utils/venueDay";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
+import { useMutation } from "react-relay/hooks";
+import { RescheduleEventMutation } from "@/api/mutations/RescheduleEventMutation";
+import type { RescheduleEventMutation as RescheduleEventMutationType } from "@api/mutations/__generated__/RescheduleEventMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { matchesTerritoryEvent } from "@/shared/usStates";
@@ -66,6 +70,7 @@ const VIEW_TABS: readonly { key: CalendarViewMode; label: string }[] = [
 ];
 
 type Shift = {
+  id: string;
   uuid: string;
   title: string;
   market: string;
@@ -78,6 +83,18 @@ type Shift = {
   dayYmd: string;
   opsState: ShiftOpsState;
 };
+
+const pad2 = (n: number) => String(Math.floor(n)).padStart(2, "0");
+
+const formatHourTo24 = (h: number): string => {
+  const clamped = Math.max(0, Math.min(23.75, h));
+  const hh = Math.floor(clamped);
+  const mm = Math.round((clamped - hh) * 60) % 60;
+  return `${pad2(hh)}:${pad2(mm)}`;
+};
+
+const isShiftDraggable = (s: Shift): boolean =>
+  s.opsState !== "live" && s.opsState !== "recap_filed";
 
 const HOUR_PX = 56;
 
@@ -211,10 +228,22 @@ const TimeGrid: React.FC<{
   days: Date[];
   hourStart: number;
   hourEnd: number;
+  reschedulingUuid: string | null;
   onScheduleSlot: (day: Date, hour?: number) => void;
   onOpenShift: (uuid: string, e: React.MouseEvent) => void;
-}> = ({ shifts, days, hourStart, hourEnd, onScheduleSlot, onOpenShift }) => {
+  onDropShift: (shiftId: string, targetDayYmd: string, targetHour?: number) => void;
+}> = ({
+  shifts,
+  days,
+  hourStart,
+  hourEnd,
+  reschedulingUuid,
+  onScheduleSlot,
+  onOpenShift,
+  onDropShift,
+}) => {
   const today = new Date();
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const hours = useMemo(
     () =>
       Array.from(
@@ -358,41 +387,66 @@ const TimeGrid: React.FC<{
                     height: hours.length * HOUR_PX,
                   }}
                 >
-                  {/* Hour gridlines + ghost-slot hover preview */}
-                  {hours.map((h, idx) => (
-                    <button
-                      key={h}
-                      type="button"
-                      onClick={() => onScheduleSlot(day, h)}
-                      title={`Schedule demo on ${ymdOf(day)} at ${fmtHourLabel(h)}`}
-                      aria-label={`Schedule demo on ${ymdOf(day)} at ${fmtHourLabel(h)}`}
-                      className="group/slot w-full text-left transition-colors"
-                      style={{
-                        position: "absolute",
-                        left: 0,
-                        right: 0,
-                        top: idx * HOUR_PX,
-                        height: HOUR_PX,
-                        borderTop:
-                          idx === 0 ? "none" : "1px solid var(--spark-border)",
-                        background: "transparent",
-                        cursor: "pointer",
-                        zIndex: 0,
-                      }}
-                    >
-                      <span
-                        aria-hidden
-                        className="pointer-events-none opacity-0 group-hover/slot:opacity-100 group-focus-visible/slot:opacity-100 transition-opacity duration-150 block mx-1 mt-1 px-2 py-1 rounded-md mono text-[10px] font-semibold truncate"
+                  {/* Hour gridlines + ghost-slot hover preview + drop target */}
+                  {hours.map((h, idx) => {
+                    const dayYmd = ymdOf(day);
+                    const slotKey = `${dayYmd}:${h}`;
+                    const isDropOver = dragOverKey === slotKey;
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() => onScheduleSlot(day, h)}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dragOverKey !== slotKey) setDragOverKey(slotKey);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverKey === slotKey) setDragOverKey(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setDragOverKey(null);
+                          const droppedId = e.dataTransfer.getData("text/spark-shift-id");
+                          if (droppedId) onDropShift(droppedId, dayYmd, h);
+                        }}
+                        title={`Schedule demo on ${dayYmd} at ${fmtHourLabel(h)}`}
+                        aria-label={`Schedule demo on ${dayYmd} at ${fmtHourLabel(h)}`}
+                        className="group/slot w-full text-left transition-colors"
                         style={{
-                          border: "1px dashed rgba(var(--spark-ink-rgb), 0.28)",
-                          background: "rgba(var(--spark-ink-rgb), 0.04)",
-                          color: "var(--spark-text-secondary)",
+                          position: "absolute",
+                          left: 0,
+                          right: 0,
+                          top: idx * HOUR_PX,
+                          height: HOUR_PX,
+                          borderTop:
+                            idx === 0 ? "none" : "1px solid var(--spark-border)",
+                          background: isDropOver
+                            ? "rgba(var(--spark-accent-rgb), 0.14)"
+                            : "transparent",
+                          outline: isDropOver
+                            ? "2px dashed var(--spark-lime)"
+                            : undefined,
+                          outlineOffset: -2,
+                          cursor: "pointer",
+                          zIndex: 0,
                         }}
                       >
-                        {formatGhostSlotLabel(h)}
-                      </span>
-                    </button>
-                  ))}
+                        <span
+                          aria-hidden
+                          className="pointer-events-none opacity-0 group-hover/slot:opacity-100 group-focus-visible/slot:opacity-100 transition-opacity duration-150 block mx-1 mt-1 px-2 py-1 rounded-md mono text-[10px] font-semibold truncate"
+                          style={{
+                            border: "1px dashed rgba(var(--spark-ink-rgb), 0.28)",
+                            background: "rgba(var(--spark-ink-rgb), 0.04)",
+                            color: "var(--spark-text-secondary)",
+                          }}
+                        >
+                          {formatGhostSlotLabel(h)}
+                        </span>
+                      </button>
+                    );
+                  })}
 
                   {/* Now line */}
                   {showNow && (
@@ -453,10 +507,18 @@ const TimeGrid: React.FC<{
                     ]
                       .filter(Boolean)
                       .join(" · ");
+                    const canDrag = isShiftDraggable(s) && !reschedulingUuid;
                     return (
                       <button
                         key={s.uuid}
                         type="button"
+                        draggable={canDrag}
+                        onDragStart={(e) => {
+                          if (!canDrag) return;
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/spark-shift-id", s.id);
+                        }}
+                        onDragEnd={() => setDragOverKey(null)}
                         onClick={(e) => onOpenShift(s.uuid, e)}
                         style={{
                           position: "absolute",
@@ -474,7 +536,8 @@ const TimeGrid: React.FC<{
                           padding: "3px 6px 3px 7px",
                           textAlign: "left",
                           color: "var(--spark-text)",
-                          cursor: "pointer",
+                          cursor: canDrag ? "grab" : "pointer",
+                          opacity: reschedulingUuid === s.uuid ? 0.55 : 1,
                           overflow: "hidden",
                           zIndex: 1,
                           display: "flex",
@@ -569,12 +632,24 @@ const MonthGrid: React.FC<{
   anchor: Date;
   days: Date[];
   shifts: Shift[];
+  reschedulingUuid: string | null;
   onSelectDay: (day: Date) => void;
   onScheduleSlot: (day: Date) => void;
   onOpenShift: (uuid: string, e: React.MouseEvent) => void;
-}> = ({ anchor, days, shifts, onSelectDay, onScheduleSlot, onOpenShift }) => {
+  onDropShift: (shiftId: string, targetDayYmd: string) => void;
+}> = ({
+  anchor,
+  days,
+  shifts,
+  reschedulingUuid,
+  onSelectDay,
+  onScheduleSlot,
+  onOpenShift,
+  onDropShift,
+}) => {
   const today = new Date();
   const activeMonth = anchor.getMonth();
+  const [dragOverYmd, setDragOverYmd] = useState<string | null>(null);
   const weekdays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
   return (
@@ -606,9 +681,25 @@ const MonthGrid: React.FC<{
               const dayShifts = shifts.filter((s) => s.dayIndex === dayIdx);
               const visibleShifts = dayShifts.slice(0, 3);
               const hiddenCount = dayShifts.length - visibleShifts.length;
+              const dayYmd = ymdOf(day);
+              const isDropOver = dragOverYmd === dayYmd;
               return (
                 <div
                   key={dayIdx}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    if (dragOverYmd !== dayYmd) setDragOverYmd(dayYmd);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverYmd === dayYmd) setDragOverYmd(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverYmd(null);
+                    const droppedId = e.dataTransfer.getData("text/spark-shift-id");
+                    if (droppedId) onDropShift(droppedId, dayYmd);
+                  }}
                   className="min-h-[124px] p-2.5 flex flex-col gap-1 group"
                   style={{
                     borderLeft:
@@ -616,9 +707,15 @@ const MonthGrid: React.FC<{
                     borderTop:
                       dayIdx < 7 ? "none" : "1px solid var(--spark-border)",
                     opacity: inMonth ? 1 : 0.45,
-                    background: isToday
-                      ? "rgba(var(--spark-accent-rgb), 0.04)"
-                      : "transparent",
+                    background: isDropOver
+                      ? "rgba(var(--spark-accent-rgb), 0.14)"
+                      : isToday
+                        ? "rgba(var(--spark-accent-rgb), 0.04)"
+                        : "transparent",
+                    outline: isDropOver
+                      ? "2px dashed var(--spark-lime)"
+                      : undefined,
+                    outlineOffset: -2,
                   }}
                 >
                   <div className="flex items-center justify-between">
@@ -647,12 +744,21 @@ const MonthGrid: React.FC<{
                     </button>
                   </div>
                   <div className="space-y-1">
-                    {visibleShifts.map((s) => (
+                    {visibleShifts.map((s) => {
+                      const canDrag = isShiftDraggable(s) && !reschedulingUuid;
+                      return (
                       <button
                         key={s.uuid}
                         type="button"
+                        draggable={canDrag}
+                        onDragStart={(e) => {
+                          if (!canDrag) return;
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/spark-shift-id", s.id);
+                        }}
+                        onDragEnd={() => setDragOverYmd(null)}
                         onClick={(e) => onOpenShift(s.uuid, e)}
-                        title={`${s.startLabel} ${s.title}${s.market ? " · " + s.market : ""}`}
+                        title={`${s.startLabel} ${s.title}${s.market ? " · " + s.market : ""}${canDrag ? " (drag onto another day to reschedule)" : ""}`}
                         className="w-full text-left px-1.5 py-1 rounded text-[11px] flex items-center gap-1 transition hover:opacity-85 cursor-pointer"
                         style={{
                           background: "var(--spark-surface)",
@@ -662,6 +768,7 @@ const MonthGrid: React.FC<{
                               : `3px solid ${KIND_COLOR[s.kind]}`,
                           boxShadow: "inset 0 0 0 1px var(--spark-border)",
                           color: "var(--spark-text)",
+                          opacity: reschedulingUuid === s.uuid ? 0.55 : 1,
                         }}
                       >
                         {s.opsState === "live" ? (
@@ -683,7 +790,8 @@ const MonthGrid: React.FC<{
                           </span>
                         ) : null}
                       </button>
-                    ))}
+                      );
+                    })}
                     {hiddenCount > 0 && (
                       <button
                         type="button"
@@ -722,6 +830,11 @@ const SparkCalendarInner: React.FC<{
   const dayKeys = useMemo(() => visibleDays.map(ymdOf), [visibleDays]);
   const todayKey = useMemo(() => ymdOf(new Date()), []);
   const { tenantId } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [commitReschedule] = useMutation<RescheduleEventMutationType>(
+    RescheduleEventMutation,
+  );
+  const [reschedulingUuid, setReschedulingUuid] = useState<string | null>(null);
 
   const [refreshKey, setRefreshKey] = useState(0);
   const { events } = useAllEventPages(
@@ -781,6 +894,7 @@ const SparkCalendarInner: React.FC<{
           isPastDay: day < todayKey,
         });
         return {
+          id: String(n.id),
           uuid,
           title: cleanCalendarShiftTitle(n.name),
           market: n.request?.retailer?.name ?? n.address ?? "",
@@ -850,6 +964,65 @@ const SparkCalendarInner: React.FC<{
     navigate(buildScheduleHref(day, hour));
   };
 
+  const handleDropShift = (
+    shiftId: string,
+    targetDayYmd: string,
+    targetHour?: number,
+  ) => {
+    if (reschedulingUuid) return;
+    const shift = shifts.find((s) => s.id === shiftId);
+    if (!shift) return;
+    const sameDay = shift.dayYmd === targetDayYmd;
+    const sameHour =
+      targetHour == null || Math.abs(shift.startHour - targetHour) < 0.05;
+    if (sameDay && sameHour) return;
+
+    const input: {
+      eventId: string;
+      date: string;
+      startTime?: string | null;
+      endTime?: string | null;
+    } = {
+      eventId: shift.id,
+      date: targetDayYmd,
+    };
+
+    if (targetHour != null) {
+      const duration = Math.max(0.5, shift.endHour - shift.startHour);
+      const newStart = Math.max(0, Math.min(23, targetHour));
+      const newEnd = Math.min(23.75, newStart + duration);
+      input.startTime = formatHourTo24(newStart);
+      input.endTime = formatHourTo24(newEnd);
+    }
+
+    setReschedulingUuid(shift.uuid);
+    commitReschedule({
+      variables: { input },
+      onCompleted: (resp) => {
+        setReschedulingUuid(null);
+        if (resp.rescheduleEvent?.success) {
+          invalidateEventPeekCache(shift.uuid);
+          setRefreshKey((k) => k + 1);
+          showAlert(
+            `Moved "${shift.title}" to ${targetDayYmd}${
+              input.startTime ? ` (${input.startTime}–${input.endTime})` : ""
+            }.`,
+            "success",
+          );
+        } else {
+          showAlert(
+            resp.rescheduleEvent?.message || "Couldn't reschedule that shift.",
+            "error",
+          );
+        }
+      },
+      onError: (err) => {
+        setReschedulingUuid(null);
+        showAlert(err.message || "Couldn't reschedule that shift.", "error");
+      },
+    });
+  };
+
   const activeLiveShift = peekUuid ? (signals.get(peekUuid)?.liveShift ?? null) : null;
 
   return (
@@ -859,9 +1032,11 @@ const SparkCalendarInner: React.FC<{
           anchor={anchor}
           days={visibleDays}
           shifts={shifts}
+          reschedulingUuid={reschedulingUuid}
           onSelectDay={onSelectDay}
           onScheduleSlot={handleScheduleSlot}
           onOpenShift={handleOpenShift}
+          onDropShift={handleDropShift}
         />
       ) : view === "day" ? (
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
@@ -870,8 +1045,10 @@ const SparkCalendarInner: React.FC<{
             days={visibleDays}
             hourStart={hourStart}
             hourEnd={hourEnd}
+            reschedulingUuid={reschedulingUuid}
             onScheduleSlot={handleScheduleSlot}
             onOpenShift={handleOpenShift}
+            onDropShift={handleDropShift}
           />
           <aside
             className="spark-card overflow-hidden xl:sticky xl:top-4"
@@ -966,8 +1143,10 @@ const SparkCalendarInner: React.FC<{
           days={visibleDays}
           hourStart={hourStart}
           hourEnd={hourEnd}
+          reschedulingUuid={reschedulingUuid}
           onScheduleSlot={handleScheduleSlot}
           onOpenShift={handleOpenShift}
+          onDropShift={handleDropShift}
         />
       )}
 

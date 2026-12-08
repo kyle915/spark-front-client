@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07tco",
+    date: "December 7, 2026",
+    title: "Track C: Shopper Voice Intelligence, Streaming Admin Ops Ask Spark, Drag-and-Drop Calendar, Bulk Column Mapper, Announcements & Distributor Scoping",
+    staffOnly: true,
+    items: [
+      "Shipped `tenantVoiceIntelligence` (objections, purchase-intent split, competitor mentions, SKU/retailer/market slices, and verbatim quotes) on Shelf & Voice and Reports, wired automated `tenantWeeklyNarration` fallback in `WeeklySummaryCard`, and added 5 weekly `BrandInsight` detectors (`msrp_price_drift`, `market_stock_runway`, `store_fatigue_rebook`, `sku_retailer_mismatch`, `rebate_budget_cap`).",
+      "Upgraded Admin Ask Spark (`AskAiButton` & `AskSparkHost`) to live SSE streaming (`/api/brand-chat/stream`) with DB-saved conversation threads, cross-brand Ops mode even with no workspace selected, and 4 Admin Ops tools (unstaffed shifts, SLA breaches >72h, low stock runway, overdue demo kits & expiring BA credentials), plus 4 new client-safe Ask Spark & MCP tools (SKU scorecard, cohort/repeat curves, sample stock runway, consumer rebates).",
+      "Added HTML5 drag-and-drop shift rescheduling on Calendar (`rescheduleEvent` + `rescheduleRequest`), a client-side Smart Column Mapper on `/requests/bulk` for arbitrary broker/distributor CSV/Excel files, multi-audience Announcements (`all_bas`, `all_clients`, `all`) surfaced in the topbar notification bell, Buyer Report inline rebook actions & linked request badges, clickable Demo Cost receipt proof links (`evidences` + `linkCostEvidence`), `cohorts` + `inventory` BI CSV/Sheets/Excel datasets (now 8 total), and Distributor-Scoped Read Views (`UserDistributor` assignments on Client Detail + read-only topbar badge).",
+    ],
+  },
+  {
+    id: "2026-12-07tc",
+    date: "December 7, 2026",
+    title: "Shopper Voice Intelligence, Smarter Ask Spark, Drag-and-Drop Schedule, Custom Bulk Uploads & Expanded Data Sync",
+    items: [
+      "Added Shopper Voice Intelligence on Shelf & Voice and Program Reports with structured shopper objections, purchase-intent breakdowns, competitor mentions, SKU/retailer/market slices, verbatim quotes, and overall sentiment.",
+      "Expanded Ask Spark and your AI Connector with live SKU scorecards, repeat-visit cohort curves, sample stock runway, and consumer rebate summaries, plus five new weekly program alerts covering price drift, stock runway, rebook cadence, breakout SKUs, and rebate caps.",
+      "Added drag-and-drop rescheduling directly on the Calendar grid, an automatic column mapper on Bulk Upload for custom broker or distributor spreadsheets, in-app workspace announcements in the topbar bell, 1-click rebooking and receipt proof links on Buyer Report and Demo Costs, distributor-scoped read views, and two new tables (Cohorts and Sample Stock) in Google Sheets Sync, Excel Data Packs, and BI CSV feeds (now 8 datasets).",
+    ],
+  },
+  {
     id: "2026-12-07rho",
     date: "December 7, 2026",
     title: "Hotfix: Recaps Page Render Loop & Quick Peek Open Full Recap Navigation",

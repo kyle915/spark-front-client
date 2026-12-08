@@ -134,7 +134,7 @@ function buildAuthHeaders(): Record<string, string> {
  */
 export async function streamBrandChat(
   params: {
-    tenantId: string;
+    tenantId?: string | null;
     question: string;
     conversationId: string | null;
     currentPath: string;
@@ -148,15 +148,18 @@ export async function streamBrandChat(
 
   let response: Response;
   try {
+    const bodyPayload: Record<string, unknown> = {
+      question: params.question,
+      conversationId: params.conversationId,
+      currentPath: params.currentPath,
+    };
+    if (params.tenantId) {
+      bodyPayload.tenantId = params.tenantId;
+    }
     response = await fetch(url, {
       method: "POST",
       headers: buildAuthHeaders(),
-      body: JSON.stringify({
-        tenantId: params.tenantId,
-        question: params.question,
-        conversationId: params.conversationId,
-        currentPath: params.currentPath,
-      }),
+      body: JSON.stringify(bodyPayload),
       signal: params.signal,
     });
   } catch {

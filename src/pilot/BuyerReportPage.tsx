@@ -23,6 +23,9 @@ import {
   PilotMutationsSetBuyerDigestMutation,
   PilotMutationsVerifyRestockMutation,
 } from "@/api/mutations/PilotBuyerReportMutations";
+import { PilotMutationsCreateStoreActionMutation } from "@/api/mutations/PilotMutationsCreateStoreActionMutation";
+import type { PilotMutationsCreateStoreActionMutation as CreateStoreActionType } from "@/api/mutations/__generated__/PilotMutationsCreateStoreActionMutation.graphql";
+import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import type { PilotQueriesBuyerReportPageQuery as BuyerQueryType } from "@/api/queries/__generated__/PilotQueriesBuyerReportPageQuery.graphql";
 import type { PilotQueriesExportBuyerReportQuery as ExportQueryType } from "@/api/queries/__generated__/PilotQueriesExportBuyerReportQuery.graphql";
 import type { PilotMutationsRespondStoreActionMutation as RespondActionType } from "@/api/mutations/__generated__/PilotMutationsRespondStoreActionMutation.graphql";
@@ -121,6 +124,9 @@ const BuyerReportBody: React.FC<{
   const [commitDigest, savingDigest] = useMutation<SetBuyerDigestType>(
     PilotMutationsSetBuyerDigestMutation,
   );
+  const [commitCreateAction, creatingAction] = useMutation<CreateStoreActionType>(
+    PilotMutationsCreateStoreActionMutation,
+  );
 
   const [restockNoteByUuid, setRestockNoteByUuid] = useState<
     Record<string, string>
@@ -164,6 +170,16 @@ const BuyerReportBody: React.FC<{
     }
     return Array.from(seen).sort((a, b) => a.localeCompare(b));
   }, [reportRows]);
+
+  const topRebookStoreNames = useMemo(
+    () =>
+      [...reportRows]
+        .sort((a, b) => (b.repObservedUnits ?? 0) - (a.repObservedUnits ?? 0))
+        .slice(0, 12)
+        .map((r) => r.storeLabel)
+        .filter(Boolean),
+    [reportRows],
+  );
 
   if (!ws || !report) {
     return <PanelSkeleton label="Loading buyer report" />;
@@ -346,9 +362,17 @@ const BuyerReportBody: React.FC<{
 
       {/* Store Table */}
       <section className="spark-card p-5 space-y-3">
-        <h2 className="display text-lg font-bold tab-num">
-          Store-by-Store Buyer Summary ({reportRows.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="display text-lg font-bold tab-num">
+            Store-by-Store Buyer Summary ({reportRows.length})
+          </h2>
+          {topRebookStoreNames.length > 0 ? (
+            <RebookTopStoresBar
+              storeNames={topRebookStoreNames}
+              noun="top buyer-report stores"
+            />
+          ) : null}
+        </div>
         {reportRows.length === 0 ? (
           <p className="text-xs" style={META}>
             No store visits or published recommendations in this period yet.
@@ -438,7 +462,54 @@ const BuyerReportBody: React.FC<{
                           </div>
                         </div>
                       ) : (
-                        <span style={META}>No action yet</span>
+                        <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                          {r.recommendationId && ws.canEditBrandOps ? (
+                            <button
+                              type="button"
+                              disabled={creatingAction}
+                              onClick={() => {
+                                commitCreateAction({
+                                  variables: {
+                                    findingId: String(r.recommendationId),
+                                    actionType: "rebook",
+                                    selectedStoreKey: r.storeKey,
+                                    idempotencyKey: `buyer:${r.recommendationId}:${r.storeKey}:${Date.now()}`,
+                                    providerUuid: null,
+                                    ownerUserId: null,
+                                    targetDate: null,
+                                    dueDate: null,
+                                    budgetAmount: null,
+                                    holdReason: "",
+                                    nextReviewDate: null,
+                                    notes: "Created directly from Buyer Report",
+                                  },
+                                  onCompleted: (resp) => {
+                                    if (resp.createStoreInsightAction?.ok) {
+                                      setBanner(`Created Rebook decision for ${r.storeLabel}.`);
+                                      bump();
+                                    } else {
+                                      setBanner(
+                                        resp.createStoreInsightAction?.error ??
+                                          "Could not create rebook decision.",
+                                      );
+                                    }
+                                  },
+                                });
+                              }}
+                              className="px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                              style={PRIMARY_BTN_STYLE}
+                            >
+                              Rebook
+                            </button>
+                          ) : null}
+                          <Link
+                            to={`/requests/create?venue=${encodeURIComponent(r.storeLabel)}`}
+                            className="px-2 py-1 rounded-md text-[11px] font-semibold no-underline hover:opacity-80"
+                            style={FIELD_STYLE}
+                          >
+                            Schedule demo →
+                          </Link>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -492,17 +563,36 @@ const BuyerReportBody: React.FC<{
                       {act.status} · {act.findingId}
                     </span>
                   </div>
-                  {act.submissionCode && (
-                    <a
-                      href={providerSubmitUrl(act.submissionCode)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mono underline font-semibold"
-                      style={{ color: "var(--spark-ok-ink)" }}
-                    >
-                      Field link {act.submissionCode}
-                    </a>
-                  )}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {act.linkedRequestUuid ? (
+                      <Link
+                        to={`/request/view/${act.linkedRequestUuid}`}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold no-underline"
+                        style={OK_BANNER_STYLE}
+                      >
+                        Linked request ↗
+                      </Link>
+                    ) : act.actionType === "rebook" ? (
+                      <Link
+                        to={`/requests/create?venue=${encodeURIComponent(act.storeLabel)}`}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold no-underline"
+                        style={FIELD_STYLE}
+                      >
+                        Schedule demo →
+                      </Link>
+                    ) : null}
+                    {act.submissionCode && (
+                      <a
+                        href={providerSubmitUrl(act.submissionCode)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mono underline font-semibold"
+                        style={{ color: "var(--spark-ok-ink)" }}
+                      >
+                        Field link {act.submissionCode}
+                      </a>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-4" style={META}>

@@ -7,7 +7,7 @@ import { PilotMutationsCreateStoreActionMutation } from "@/api/mutations/PilotMu
 import type { TenantStoreInsightsQuery as QueryType } from "@api/queries/__generated__/TenantStoreInsightsQuery.graphql";
 import type { PilotMutationsCreateStoreActionMutation as CreateActionMutationType } from "@/api/mutations/__generated__/PilotMutationsCreateStoreActionMutation.graphql";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { groupRecommendations, visibleInsights } from "@/lib/storeInsights";
+import { groupRecommendations, insightLabel, visibleInsights } from "@/lib/storeInsights";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
   extractRetailerBannerName,
@@ -47,14 +47,60 @@ const DraftNote: React.FC = () => (
   </p>
 );
 
+const WEEKLY_CATEGORY_CODES = new Set([
+  "msrp_price_drift",
+  "market_stock_runway",
+  "store_fatigue_rebook",
+  "sku_retailer_mismatch",
+  "rebate_budget_cap",
+]);
+
+const NON_STORE_SCOPE_PREFIXES = ["market:", "sku:", "rebate:", "cadence:"];
+
+function isNonStoreInsight(scopeKey: string | null | undefined): boolean {
+  const s = (scopeKey ?? "").trim().toLowerCase();
+  return NON_STORE_SCOPE_PREFIXES.some((p) => s.startsWith(p));
+}
+
+const InsightCategoryBadge: React.FC<{ code: string }> = ({ code }) => {
+  if (!WEEKLY_CATEGORY_CODES.has(code)) return null;
+  const isWarning =
+    code === "msrp_price_drift" ||
+    code === "market_stock_runway" ||
+    code === "rebate_budget_cap";
+  return (
+    <span
+      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold mr-1.5 mb-1"
+      style={
+        isWarning
+          ? {
+              background: "rgba(239, 90, 42, 0.12)",
+              color: "var(--spark-flag-ink, #a8340f)",
+              border: "1px solid rgba(239, 90, 42, 0.28)",
+            }
+          : {
+              background: "var(--spark-surface-2)",
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-border)",
+            }
+      }
+    >
+      {insightLabel(code)}
+    </span>
+  );
+};
+
 const SubjectStoreChip: React.FC<{
   subject: string | null | undefined;
   kind: string | null | undefined;
-}> = ({ subject, kind }) => {
+  scopeKey?: string | null;
+}> = ({ subject, kind, scopeKey }) => {
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const trimmed = (subject ?? "").trim();
   const isStoreSubject =
-    Boolean(trimmed) && (kind === "store" || !kind || kind === "venue");
+    Boolean(trimmed) &&
+    !isNonStoreInsight(scopeKey) &&
+    (kind === "store" || !kind || kind === "venue");
   if (!isStoreSubject) return null;
   return (
     <div className="mb-1">
@@ -309,7 +355,14 @@ const RecommendationRow: React.FC<{
       className="py-3.5 first:pt-0 last:pb-0"
       style={first ? undefined : { borderTop: "1px solid var(--spark-border)" }}
     >
-      <SubjectStoreChip subject={item.subject} kind={item.kind} />
+      <div className="flex flex-wrap items-center gap-1">
+        <InsightCategoryBadge code={item.code} />
+        <SubjectStoreChip
+          subject={item.subject}
+          kind={item.kind}
+          scopeKey={item.scopeKey}
+        />
+      </div>
       <p className="text-sm leading-relaxed" style={TEXT}>
         {item.text}
       </p>
@@ -329,8 +382,8 @@ const RecommendationRow: React.FC<{
         {item.isDraft && <span>· Draft (actions disabled until published)</span>}
       </div>
 
-      {/* Published-only closed-loop actions (never rendered on drafts) */}
-      {!item.isDraft && (
+      {/* Published-only closed-loop actions (never rendered on drafts or non-store program insights) */}
+      {!item.isDraft && !isNonStoreInsight(item.scopeKey) && (
         <div className="flex flex-wrap items-center gap-2 mt-2">
           {item.currentActionType ? (
             <Link
@@ -427,7 +480,14 @@ const AlertItemRow: React.FC<{ item: AlertItem; first: boolean }> = ({
     className="py-3 first:pt-0 last:pb-0"
     style={first ? undefined : { borderTop: "1px solid var(--spark-border)" }}
   >
-    <SubjectStoreChip subject={item.subject} kind={item.kind} />
+    <div className="flex flex-wrap items-center gap-1">
+      <InsightCategoryBadge code={item.code} />
+      <SubjectStoreChip
+        subject={item.subject}
+        kind={item.kind}
+        scopeKey={item.scopeKey}
+      />
+    </div>
     <p className="text-sm leading-relaxed" style={TEXT}>
       {item.text}
     </p>

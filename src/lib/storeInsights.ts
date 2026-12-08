@@ -6,9 +6,9 @@
 type Insight = { code: string; isDraft: boolean };
 
 /** Detector codes the "Where to go next" card lists under "Go back". */
-export const GO_BACK_CODES = ["top_store"] as const;
+export const GO_BACK_CODES = ["top_store", "sku_retailer_mismatch"] as const;
 /** ...and under "Fix", in this order. */
-export const FIX_CODES = ["repeat_no_product", "low_sales"] as const;
+export const FIX_CODES = ["repeat_no_product", "low_sales", "store_fatigue_rebook"] as const;
 
 /** A brand user never sees a draft, whatever the server sent. */
 export function visibleInsights<T extends Insight>(items: readonly T[], forClient: boolean): T[] {
@@ -34,6 +34,11 @@ const LABELS: Record<string, string> = {
   no_product_week: "Product missing",
   conversion_drop: "Conversion drop",
   chain_conversion_drop: "Retailer conversion drop",
+  msrp_price_drift: "Price drift",
+  market_stock_runway: "Stock runway",
+  store_fatigue_rebook: "Rebook cadence",
+  sku_retailer_mismatch: "SKU breakout",
+  rebate_budget_cap: "Rebate cap",
 };
 
 /** A short sentence-case label for a detector code, for staff review. */

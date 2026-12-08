@@ -57,6 +57,7 @@ import PilotPeriodBar from "@/pilot/PilotPeriodBar";
 import { SavedViewsDigestBar } from "@/pilot/SavedViewsDigestBar";
 import { resolvePilotPeriod, type PilotRangeKey } from "@/pilot/pilotPeriodFilter";
 import RegionalAlertsCard from "./RegionalAlertsCard";
+import VoiceIntelligencePanel from "./VoiceIntelligencePanel";
 import { ShelfVoiceHubQuery } from "@/api/queries/ShelfVoiceHubQuery";
 import type { ShelfVoiceHubQuery as ShelfVoiceHubQueryType } from "@api/queries/__generated__/ShelfVoiceHubQuery.graphql";
 import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
@@ -1452,6 +1453,13 @@ export const ShelfVoicePage: React.FC = () => {
               onHeaderSnapshot={setHeaderSnap}
             />
           </Suspense>
+
+          <VoiceIntelligencePanel
+            tenantId={String(tenantId)}
+            startDate={queryStart}
+            endDate={queryEnd}
+            scope={scope}
+          />
         </>
       )}
     </div>
