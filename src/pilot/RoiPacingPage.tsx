@@ -1,5 +1,8 @@
-import React, { Suspense, useEffect, useState, useTransition } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Bar } from "react-chartjs-2";
+import { Download } from "lucide-react";
+import "@/lib/sparkChartRegister";
 import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
 import {
   DeleteDemoBudgetTargetMutation,
@@ -10,8 +13,19 @@ import type { RoiPacingMutationsUpsertDemoBudgetTargetMutation as UpsertMutation
 import type { RoiPacingMutationsDeleteDemoBudgetTargetMutation as DeleteMutationType } from "@/api/mutations/__generated__/RoiPacingMutationsDeleteDemoBudgetTargetMutation.graphql";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAuthStore } from "@/store/authStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import ChartBlock from "@/components/charts/ChartBlock";
+import { barSeries, chartOptions, seriesColor } from "@/lib/sparkChart";
+import { useAppearance } from "@/theme/appearance";
+import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { syncedTargetEditorAmount } from "./roiPacingHelpers";
@@ -110,22 +124,42 @@ const monthInputValue = (iso: string | null | undefined): string => {
   return iso.slice(0, 7);
 };
 
+function downloadPacingCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const PacingBody: React.FC<{
+  scope: ActiveTerritoryScope;
   month: string;
   groupBy: string;
   sortBy: string;
   fetchKey: string | number;
   bump: () => void;
 }> = ({
+  scope,
   month,
   groupBy,
   sortBy,
   fetchKey,
   bump,
 }) => {
+  useAppearance();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<PacingQueryType>(
     RoiPacingPageQuery,
-    { month, groupBy, sortBy },
+    { month, groupBy, sortBy, ...territoryArgs },
     { fetchPolicy: "store-and-network", fetchKey },
   );
   const pacing = data?.demoBudgetPacingAndLeaderboard ?? null;
@@ -294,6 +328,53 @@ const PacingBody: React.FC<{
           </div>
         ) : null}
       </section>
+
+      {(pacing.monthlyTrend?.length ?? 0) > 1 ? (
+        <section className="spark-card spark-panel space-y-2" style={BORDER}>
+          <ChartBlock
+            title="6-month demo spend & target trend"
+            height={220}
+            categoryHeader="Month"
+            valueHeader="Spent ($)"
+            secondaryHeader="Target ($)"
+            tableRows={(pacing.monthlyTrend ?? []).map((pt) => ({
+              label: pt.label,
+              value: Math.round(Number(pt.spentAmount || 0)),
+              secondary: pt.targetAmount ? money(pt.targetAmount) : "—",
+            }))}
+          >
+            <Bar
+              data={{
+                labels: (pacing.monthlyTrend ?? []).map((pt) => pt.label),
+                datasets: [
+                  barSeries({
+                    label: "Spent",
+                    data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.spentAmount || 0)),
+                    color: seriesColor(0),
+                  }),
+                  barSeries({
+                    label: "Committed",
+                    data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.committedAmount || 0)),
+                    color: seriesColor(3),
+                  }),
+                  barSeries({
+                    label: "Target",
+                    data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.targetAmount || 0)),
+                    color: seriesColor(1),
+                  }),
+                ],
+              }}
+              options={chartOptions<"bar">({
+                legend: true,
+                format: (v) => `$${Math.round(v).toLocaleString("en-US")}`,
+              })}
+            />
+          </ChartBlock>
+          <p className="text-xs" style={META}>
+            Rolling 6-month actual spend, committed demos, and monthly budget targets.
+          </p>
+        </section>
+      ) : null}
 
       {(() => {
         const scopedTargets = (pacing.targets ?? []).filter(
@@ -508,8 +589,42 @@ const PacingBody: React.FC<{
       })()}
 
       <section className="spark-card spark-panel" style={BORDER}>
-        <div className="spark-panel-head">
+        <div className="spark-panel-head flex flex-wrap items-center justify-between gap-2">
           <h2 className="spark-panel-title">ROI leaderboard</h2>
+          {pacing.leaderboard.length > 0 ? (
+            <button
+              type="button"
+              onClick={() =>
+                downloadPacingCsv(
+                  `roi-leaderboard-${month}-${groupBy}.csv`,
+                  [
+                    "Group",
+                    "Visits",
+                    "Demo Spend ($)",
+                    "Units Sold",
+                    "Sales ($)",
+                    "Units / $",
+                    "Revenue / $",
+                    "Note",
+                  ],
+                  pacing.leaderboard.map((row) => [
+                    row.groupLabel,
+                    row.visitCount,
+                    row.demoDollars,
+                    row.units,
+                    row.salesDollars,
+                    row.unitsPerDollar,
+                    row.revenuePerDollar,
+                    row.note,
+                  ]),
+                )
+              }
+              className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download size={12.5} aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          ) : null}
         </div>
         {pacing.leaderboard.length === 0 ? (
           <p className="text-sm py-4" style={META}>
@@ -602,6 +717,8 @@ const PacingBody: React.FC<{
 
 export const RoiPacingPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
   const now = new Date();
   const [month, setMonth] = useState(
     `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
@@ -610,6 +727,10 @@ export const RoiPacingPage: React.FC = () => {
   const [sortBy, setSortBy] = useState("units_per_dollar");
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
+
+  const handleResetToNational = useCallback(() => {
+    startTransition(() => setMode("national"));
+  }, [setMode]);
 
   return (
     <div className="space-y-5 max-w-7xl spark-scale">
@@ -621,6 +742,30 @@ export const RoiPacingPage: React.FC = () => {
         eyebrow="Demo budget · Spend vs pace"
         title="Budget pacing & ROI leaderboard"
         support="Spent and committed demo dollars against your monthly target, plus retailers, markets, or SKUs ranked by units or register sales per demo dollar."
+      />
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={handleResetToNational}
+      />
+      <SavedViewsDigestBar
+        surface="roi_pacing"
+        defaultPlaceholder="Monthly Budget Pacing · By Retailer"
+        currentFilters={{
+          month,
+          groupBy,
+          sortBy,
+          ...(scope.active && scope.states.length > 0
+            ? { states: scope.states.join(",") }
+            : {}),
+          ...(scope.active && scope.chains.length > 0
+            ? { chains: scope.chains.join(",") }
+            : {}),
+        }}
+        onApply={(f) => {
+          if (f.month) startTransition(() => setMonth(f.month));
+          if (f.groupBy) startTransition(() => setGroupBy(f.groupBy));
+          if (f.sortBy) startTransition(() => setSortBy(f.sortBy));
+        }}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="inline-flex items-center gap-2 text-xs font-medium">
@@ -671,6 +816,7 @@ export const RoiPacingPage: React.FC = () => {
           <Suspense fallback={<PanelSkeleton label="Loading pacing" />}>
             <PacingBody
               key={tenantId ?? "none"}
+              scope={scope}
               month={month}
               groupBy={groupBy}
               sortBy={sortBy}

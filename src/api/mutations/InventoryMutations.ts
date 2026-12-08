@@ -137,3 +137,24 @@ export const DeleteDemoKitMutation = graphql`
     }
   }
 `;
+
+export const LogClientReplenishmentShipmentMutation = graphql`
+  mutation InventoryMutationsLogClientReplenishmentShipmentMutation(
+    $tenantId: ID!
+    $stockItemUuid: String!
+    $quantityDelta: Int!
+    $trackingNumber: String!
+    $note: String!
+  ) {
+    logClientReplenishmentShipment(
+      tenantId: $tenantId
+      stockItemUuid: $stockItemUuid
+      quantityDelta: $quantityDelta
+      trackingNumber: $trackingNumber
+      note: $note
+    ) {
+      ok
+      message
+    }
+  }
+`;

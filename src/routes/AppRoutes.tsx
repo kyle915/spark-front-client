@@ -526,6 +526,12 @@ const PublicJobBoard = lazyDefault(() => import("@/public/jobs/PublicJobBoard"))
 // Public, no-login clock in/out. The :token is the link (see timeclock/ in spark-api).
 const PublicClock = lazyDefault(() => import("@/public/clock/PublicClock"));
 const PublicPitch = lazyDefault(() => import("@/public/pitch/PublicPitch"));
+const PublicStoreDossier = lazyDefault(
+  () => import("@/public/store/PublicStoreDossier"),
+);
+const PublicPhotoAlbum = lazyDefault(
+  () => import("@/public/photos/PublicPhotoAlbum"),
+);
 const PublicCaseDrop = lazyDefault(() => import("@/public/drops/PublicCaseDrop"));
 const SandboxBrandPage = lazyDefault(
   () => import("@/public/sandbox/SandboxBrandPage"),
@@ -639,6 +645,16 @@ const PublicRoutes = {
     {
       path: "/pitch/:token",
       component: <PublicPitch />,
+      isPublic: true,
+    },
+    {
+      path: "/store-dossier/:token",
+      component: <PublicStoreDossier />,
+      isPublic: true,
+    },
+    {
+      path: "/photo-album/:token",
+      component: <PublicPhotoAlbum />,
       isPublic: true,
     },
     {
@@ -2033,6 +2049,9 @@ const ShelfVoicePage = lazyDefault(
 const SkuScorecardPage = lazyDefault(
   () => import("@/components/pages/reports/SkuScorecardPage"),
 );
+const ClientRebatesPage = lazyDefault(
+  () => import("@/components/pages/reports/ClientRebatesPage"),
+);
 const BrandKitPage = lazyDefault(
   () => import("@/components/pages/brand-kit/BrandKitPage"),
 );
@@ -2041,6 +2060,9 @@ const SparkHelpKnowledgePage = lazyDefault(
 );
 const SparkInventory = lazyDefault(
   () => import("@/components/pages/inventory/SparkInventory"),
+);
+const ClientSampleStockPage = lazyDefault(
+  () => import("@/components/pages/inventory/ClientSampleStockPage"),
 );
 
 const PilotLinks = {
@@ -2133,8 +2155,18 @@ const PilotLinks = {
       isPublic: false,
     },
     {
+      path: "/reports/rebates",
+      component: <ClientRebatesPage />,
+      isPublic: false,
+    },
+    {
       path: "/brand-kit",
       component: <BrandKitPage />,
+      isPublic: false,
+    },
+    {
+      path: "/sample-stock",
+      component: <ClientSampleStockPage />,
       isPublic: false,
     },
     {

@@ -1,0 +1,522 @@
+import React, { Suspense, useMemo, useState } from "react";
+import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { AlertTriangle, Download, Package, Truck } from "lucide-react";
+import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkEmptyState from "@/shared/SparkEmptyState";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { InventoryWorkspaceQuery } from "@/api/queries/InventoryQueries";
+import type { InventoryQueriesWorkspaceQuery as WorkspaceQueryType } from "@api/queries/__generated__/InventoryQueriesWorkspaceQuery.graphql";
+import { LogClientReplenishmentShipmentMutation } from "@/api/mutations/InventoryMutations";
+import type { InventoryMutationsLogClientReplenishmentShipmentMutation as LogShipmentType } from "@api/mutations/__generated__/InventoryMutationsLogClientReplenishmentShipmentMutation.graphql";
+import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
+import ErrorBoundary from "@/components/ErrorBoundary";
+
+const META = { color: "var(--spark-text-meta)" } as const;
+const FIELD_STYLE = {
+  border: "1px solid var(--spark-border)",
+  background: "var(--spark-field-bg, var(--spark-surface))",
+  color: "var(--spark-text)",
+} as const;
+const PRIMARY_BTN = {
+  background: "var(--spark-lime)",
+  color: "var(--spark-on-accent)",
+  border: "1px solid var(--spark-lime)",
+} as const;
+
+function downloadStockCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number | null | undefined)[][],
+) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const SampleStockBody: React.FC<{
+  tenantId: string;
+  fetchKey: number;
+  bump: () => void;
+}> = ({ tenantId, fetchKey, bump }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const data = useLazyLoadQuery<WorkspaceQueryType>(
+    InventoryWorkspaceQuery,
+    { tenantId },
+    { fetchPolicy: "store-and-network", fetchKey },
+  );
+  const ws = data.inventoryWorkspace;
+  const stockItems = useMemo(() => ws?.stockItems ?? [], [ws?.stockItems]);
+  const movements = useMemo(() => ws?.recentMovements ?? [], [ws?.recentMovements]);
+
+  const [commitShipment, loggingShipment] = useMutation<LogShipmentType>(
+    LogClientReplenishmentShipmentMutation,
+  );
+  const [selectedUuid, setSelectedUuid] = useState<string>(
+    () => stockItems[0]?.uuid ?? "",
+  );
+  const [qtyDelta, setQtyDelta] = useState("10");
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [note, setNote] = useState("");
+  const [marketFilter, setMarketFilter] = useState("all");
+
+  const markets = useMemo(
+    () =>
+      Array.from(new Set(stockItems.map((i) => i.market).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [stockItems],
+  );
+
+  const visibleItems = useMemo(
+    () =>
+      marketFilter === "all"
+        ? stockItems
+        : stockItems.filter((i) => i.market === marketFilter),
+    [stockItems, marketFilter],
+  );
+
+  const totalUpcomingDemos = useMemo(
+    () => stockItems.reduce((sum, i) => sum + (i.upcomingDemosInMarket || 0), 0),
+    [stockItems],
+  );
+
+  const handleLogShipment = (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetUuid = selectedUuid || stockItems[0]?.uuid;
+    const qty = Number.parseInt(qtyDelta, 10);
+    if (!targetUuid || !Number.isFinite(qty) || qty <= 0) {
+      showAlert("Enter a positive shipment quantity.", "warning");
+      return;
+    }
+    commitShipment({
+      variables: {
+        tenantId,
+        stockItemUuid: targetUuid,
+        quantityDelta: qty,
+        trackingNumber: trackingNumber.trim(),
+        note: note.trim(),
+      },
+      onCompleted: (res) => {
+        const out = res.logClientReplenishmentShipment;
+        if (out?.ok) {
+          showAlert(out.message || "Inbound replenishment logged.", "success");
+          setTrackingNumber("");
+          setNote("");
+          bump();
+        } else {
+          showAlert(out?.message || "Could not log replenishment shipment.", "error");
+        }
+      },
+      onError: () => showAlert("Could not log replenishment shipment.", "error"),
+    });
+  };
+
+  if (!ws || stockItems.length === 0) {
+    return (
+      <SparkEmptyState
+        title="No market sample stock tracked yet"
+        body="Once your Ignite field team sets up regional storage inventory for your brand, you will see live cases on hand, weeks of supply against upcoming demos, and inbound replenishment tracking here."
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* KPI Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="spark-card p-4">
+          <p className="text-xs font-medium m-0" style={META}>
+            Cases on hand
+          </p>
+          <p className="display text-2xl font-bold tab-num mt-1 m-0">
+            {ws.totalCasesOnHand.toLocaleString("en-US")}
+          </p>
+          <p className="text-[11px] mt-1 m-0" style={META}>
+            Across {markets.length} {markets.length === 1 ? "market" : "markets"}
+          </p>
+        </div>
+
+        <div className="spark-card p-4">
+          <p className="text-xs font-medium m-0" style={META}>
+            Low-stock alerts
+          </p>
+          <p
+            className="display text-2xl font-bold tab-num mt-1 m-0"
+            style={{
+              color:
+                ws.lowStockCount > 0 ? "var(--spark-flag-ink, #a8340f)" : "var(--spark-ok-ink)",
+            }}
+          >
+            {ws.lowStockCount}
+          </p>
+          <p className="text-[11px] mt-1 m-0" style={META}>
+            {ws.lowStockCount > 0 ? "Markets below threshold" : "All markets stocked"}
+          </p>
+        </div>
+
+        <div className="spark-card p-4">
+          <p className="text-xs font-medium m-0" style={META}>
+            Upcoming demos (60d)
+          </p>
+          <p className="display text-2xl font-bold tab-num mt-1 m-0">
+            {totalUpcomingDemos.toLocaleString("en-US")}
+          </p>
+          <p className="text-[11px] mt-1 m-0" style={META}>
+            Used to project weeks of supply
+          </p>
+        </div>
+
+        <div className="spark-card p-4">
+          <p className="text-xs font-medium m-0" style={META}>
+            Active field kits
+          </p>
+          <p className="display text-2xl font-bold tab-num mt-1 m-0">
+            {ws.activeBaKits}
+          </p>
+          <p className="text-[11px] mt-1 m-0" style={META}>
+            Deployed demo tables &amp; gear
+          </p>
+        </div>
+      </section>
+
+      {/* Market Stock Runway Table */}
+      <section className="spark-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Package size={16} style={META} />
+            <h2 className="display text-base font-bold m-0">
+              Market Sample Inventory &amp; Supply Runway
+            </h2>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {markets.length > 1 ? (
+              <select
+                aria-label="Filter stock by market"
+                value={marketFilter}
+                onChange={(e) => setMarketFilter(e.target.value)}
+                className="rounded-lg px-2.5 py-1.5 text-xs"
+                style={FIELD_STYLE}
+              >
+                <option value="all">All markets ({markets.length})</option>
+                {markets.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <button
+              type="button"
+              onClick={() =>
+                downloadStockCsv(
+                  `sample-stock-runway-${new Date().toISOString().slice(0, 10)}.csv`,
+                  [
+                    "Market",
+                    "SKU",
+                    "Qty On Hand",
+                    "Unit Type",
+                    "Low-Stock Threshold",
+                    "Low Stock",
+                    "Upcoming Demos (60d)",
+                    "Est. Cases Needed",
+                    "Est. Weeks of Supply",
+                    "Projected Runout Date",
+                  ],
+                  visibleItems.map((item) => [
+                    item.market,
+                    item.skuLabel || item.productName,
+                    item.quantityOnHand,
+                    item.unitType,
+                    item.lowStockThreshold,
+                    item.isLowStock ? "Yes" : "No",
+                    item.upcomingDemosInMarket,
+                    item.estimatedCasesNeeded,
+                    item.estimatedWeeksOfSupply,
+                    item.projectedRunoutDate,
+                  ]),
+                )
+              }
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download size={12.5} aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
+                <th className="text-left py-2 pr-3">Market / SKU</th>
+                <th className="text-right py-2 px-2">On hand</th>
+                <th className="text-right py-2 px-2">Upcoming (60d)</th>
+                <th className="text-right py-2 px-2">Est. needed</th>
+                <th className="text-right py-2 px-2">Weeks of supply</th>
+                <th className="text-right py-2 px-2">Est. runout</th>
+                <th className="text-right py-2 pl-2">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleItems.map((item, idx) => (
+                <tr
+                  key={item.uuid}
+                  style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
+                >
+                  <td className="py-2.5 pr-3">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-semibold">{item.market}</span>
+                      <span style={META}>·</span>
+                      <span>{item.skuLabel || item.productName || "Sample stock"}</span>
+                      {item.isLowStock ? (
+                        <span
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          style={{
+                            background: "rgba(239, 90, 42, 0.12)",
+                            color: "var(--spark-flag-ink, #a8340f)",
+                            border: "1px solid rgba(239, 90, 42, 0.34)",
+                          }}
+                        >
+                          <AlertTriangle size={10} />
+                          Low stock
+                        </span>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-2 text-right tab-num font-semibold">
+                    {item.quantityOnHand} {item.unitType}
+                  </td>
+                  <td className="py-2.5 px-2 text-right tab-num">
+                    {item.upcomingDemosInMarket} demos
+                  </td>
+                  <td className="py-2.5 px-2 text-right tab-num">
+                    {item.estimatedCasesNeeded != null ? `${item.estimatedCasesNeeded} cs` : "—"}
+                  </td>
+                  <td
+                    className="py-2.5 px-2 text-right tab-num font-semibold"
+                    style={{
+                      color:
+                        item.estimatedWeeksOfSupply != null && item.estimatedWeeksOfSupply <= 2
+                          ? "var(--spark-flag-ink, #a8340f)"
+                          : "var(--spark-ok-ink)",
+                    }}
+                  >
+                    {item.estimatedWeeksOfSupply != null
+                      ? `${item.estimatedWeeksOfSupply} wks`
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 px-2 text-right tab-num" style={META}>
+                    {item.projectedRunoutDate || "—"}
+                  </td>
+                  <td className="py-2.5 pl-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedUuid(item.uuid);
+                        document
+                          .getElementById("log-replenishment-form")
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }}
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] cursor-pointer"
+                    >
+                      Log shipment
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Self-Serve Inbound Replenishment Form */}
+      <section id="log-replenishment-form" className="spark-card p-5 space-y-3">
+        <div className="flex items-center gap-2">
+          <Truck size={16} style={META} />
+          <div>
+            <h2 className="display text-base font-bold m-0">
+              Log Inbound Replenishment Shipment
+            </h2>
+            <p className="text-xs mt-0.5 m-0" style={META}>
+              Shipping fresh sample cases to a regional market? Log your inbound shipment and carrier tracking number so inventory updates immediately.
+            </p>
+          </div>
+        </div>
+        <form
+          onSubmit={handleLogShipment}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs items-end"
+        >
+          <label className="space-y-1 lg:col-span-2">
+            <span style={META}>Market &amp; SKU</span>
+            <select
+              value={selectedUuid || stockItems[0]?.uuid || ""}
+              onChange={(e) => setSelectedUuid(e.target.value)}
+              className="w-full rounded-lg px-3 py-2"
+              style={FIELD_STYLE}
+            >
+              {stockItems.map((item) => (
+                <option key={item.uuid} value={item.uuid}>
+                  {item.market} · {item.skuLabel || item.productName} ({item.quantityOnHand} {item.unitType} on hand)
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span style={META}>Cases / Qty shipped</span>
+            <input
+              type="number"
+              min={1}
+              required
+              value={qtyDelta}
+              onChange={(e) => setQtyDelta(e.target.value)}
+              className="w-full rounded-lg px-3 py-2 tab-num"
+              style={FIELD_STYLE}
+            />
+          </label>
+          <label className="space-y-1">
+            <span style={META}>Tracking # (optional)</span>
+            <input
+              type="text"
+              value={trackingNumber}
+              onChange={(e) => setTrackingNumber(e.target.value)}
+              placeholder="1Z999AA10123456784"
+              className="w-full rounded-lg px-3 py-2"
+              style={FIELD_STYLE}
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={loggingShipment}
+            className="rounded-lg px-4 py-2 text-xs font-bold cursor-pointer"
+            style={PRIMARY_BTN}
+          >
+            {loggingShipment ? "Logging…" : "Log Shipment"}
+          </button>
+          <label className="space-y-1 sm:col-span-2 lg:col-span-5">
+            <span style={META}>Shipment note (optional)</span>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Pallet ETA Thursday via UPS Ground — Q2 West Coast wave"
+              className="w-full rounded-lg px-3 py-2"
+              style={FIELD_STYLE}
+            />
+          </label>
+        </form>
+      </section>
+
+      {/* Recent Stock Movements */}
+      {movements.length > 0 ? (
+        <section className="spark-card p-5 space-y-3">
+          <h2 className="display text-base font-bold m-0">Recent Inventory Movements</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
+                  <th className="text-left py-2 pr-3">Date</th>
+                  <th className="text-left py-2 pr-3">Market / SKU</th>
+                  <th className="text-left py-2 pr-3">Type</th>
+                  <th className="text-right py-2 px-2">Change</th>
+                  <th className="text-right py-2 px-2">Balance</th>
+                  <th className="text-left py-2 pl-3">Tracking / Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movements.slice(0, 20).map((m, idx) => (
+                  <tr
+                    key={m.uuid}
+                    style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
+                  >
+                    <td className="py-2 pr-3 tab-num" style={META}>
+                      {m.createdAt.slice(0, 10)}
+                    </td>
+                    <td className="py-2 pr-3 font-medium">
+                      {m.market} · {m.skuLabel}
+                    </td>
+                    <td className="py-2 pr-3 capitalize">{m.movementType.replace(/_/g, " ")}</td>
+                    <td
+                      className="py-2 px-2 text-right tab-num font-semibold"
+                      style={{
+                        color:
+                          m.quantityDelta > 0
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {m.quantityDelta > 0 ? "+" : ""}
+                      {m.quantityDelta}
+                    </td>
+                    <td className="py-2 px-2 text-right tab-num">{m.quantityAfter}</td>
+                    <td className="py-2 pl-3" style={META}>
+                      {m.trackingUrl ? (
+                        <a
+                          href={m.trackingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline mr-2"
+                        >
+                          {m.trackingNumber || "Track"}
+                        </a>
+                      ) : m.trackingNumber ? (
+                        <span className="mono mr-2">{m.trackingNumber}</span>
+                      ) : null}
+                      <span>{m.note || m.eventName || "—"}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+};
+
+export const ClientSampleStockPage: React.FC = () => {
+  const tenantId = useAuthStore((s) => s.tenantId);
+  const [fetchKey, setFetchKey] = useState(0);
+
+  return (
+    <Layout>
+      <div className="space-y-5 w-full max-w-[1600px] spark-scale">
+        <SparkPageHeader
+          eyebrow="Workspace · Regional sample inventory"
+          title="Sample Stock & Supply Runway"
+          support="Live cases on hand by market, projected weeks of supply against upcoming scheduled demos, and self-serve replenishment shipment logging."
+        />
+        {tenantId ? (
+          <ErrorBoundary key={String(tenantId)}>
+            <Suspense fallback={<PanelSkeleton label="Loading sample stock" />}>
+              <SampleStockBody
+                tenantId={String(tenantId)}
+                fetchKey={fetchKey}
+                bump={() => setFetchKey((k) => k + 1)}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        ) : (
+          <SparkEmptyState
+            title="Select a workspace"
+            body="Choose a brand workspace to view regional sample stock and supply runway."
+          />
+        )}
+      </div>
+    </Layout>
+  );
+};
+
+export default ClientSampleStockPage;

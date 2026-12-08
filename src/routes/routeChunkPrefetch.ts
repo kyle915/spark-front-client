@@ -22,6 +22,8 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/reports": () => import("@/components/pages/reports/SparkReports"),
   "/reports/sku-scorecard": () =>
     import("@/components/pages/reports/SkuScorecardPage"),
+  "/reports/rebates": () =>
+    import("@/components/pages/reports/ClientRebatesPage"),
   "/field-sampling-report": () =>
     import("@/components/pages/field-sampling-report/SparkFieldSamplingReport"),
   "/pnl": () => import("@/components/pages/pnl/SparkPnl"),
@@ -81,6 +83,8 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/field-marketing": () => import("@/field/FieldMarketing"),
   "/requests/bulk-upload": () => import("@/requests/SparkBulkUpload"),
   "/inventory": () => import("@/components/pages/inventory/SparkInventory"),
+  "/sample-stock": () =>
+    import("@/components/pages/inventory/ClientSampleStockPage"),
   "/campaign-cost": () => import("@/components/pages/staffing/SparkCampaignCost"),
 };
 

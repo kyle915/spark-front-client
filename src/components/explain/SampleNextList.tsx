@@ -1,10 +1,11 @@
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { TenantSampleNextQuery } from "@/api/queries/TenantSampleNextQuery";
 import type { TenantSampleNextQuery as TenantSampleNextQueryType } from "@api/queries/__generated__/TenantSampleNextQuery.graphql";
 import { sampleNextKindLabel, sampleNextStatLine } from "@/lib/dashboardExplain";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import { territoryFilterArgs, useActiveTerritoryScope } from "@/store/territoryStore";
 import type { WaveTargetStore } from "@/components/pages/map/waveSchedule";
 
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -25,9 +26,11 @@ const Inner: React.FC<{
   refreshKey?: number;
 }> = ({ tenantId, selectedKeys, onToggleStore, onSelectStores, refreshKey = 0 }) => {
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantSampleNextQueryType>(
     TenantSampleNextQuery,
-    { tenantId },
+    { tenantId, ...territoryArgs },
     {
       fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
       fetchKey: refreshKey,
@@ -60,8 +63,7 @@ const Inner: React.FC<{
         <div>
           <h2 className="text-base font-semibold">Where to sample next</h2>
           <p className="text-xs mt-1" style={META}>
-            Stores never visited, and stores that converted well and have not had a visit for a
-            while. Ranked from approved recaps.
+            High-potential stores not yet visited, plus top-converting doors ready for a rebook — excluding recent OOS doors and prioritizing positive POS lift.
           </p>
         </div>
         {onSelectStores && items.length > 0 ? (

@@ -175,7 +175,7 @@ export function SharedDeckEngagementStrip({
         </div>
 
         <Link
-          to="/reports/pitch-deck"
+          to="/buyer-report?deck=1"
           className="inline-flex items-center gap-1 text-xs font-medium no-underline transition hover:opacity-80"
           style={{ color: "var(--spark-text-secondary)" }}
         >

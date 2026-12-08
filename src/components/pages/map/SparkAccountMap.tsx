@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   Compass,
+  Download,
   List as ListIcon,
   Map as MapIcon,
   MapPin,
@@ -137,6 +138,44 @@ function shortDay(iso: string | null): string | null {
 }
 
 const LIST_ROWS = 200;
+
+function downloadAccountMapCsv(stores: readonly Store[]) {
+  const esc = (v: string | number | boolean | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const headers = [
+    "Store Name",
+    "Coverage Status",
+    "Visit Planned",
+    "Market",
+    "State",
+    "Address",
+    "Last Demo Date",
+    "Latitude",
+    "Longitude",
+  ];
+  const rows = stores.map((s) => [
+    s.name,
+    COVERAGE_MARK[s.coverage].label,
+    s.planned ? "Yes" : "No",
+    s.market ?? "",
+    s.state ?? "",
+    s.address ?? "",
+    s.lastVisitDate ?? "",
+    s.position?.lat ?? "",
+    s.position?.lng ?? "",
+  ]);
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `spark-account-map-stores-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 function StoreRow({
   store,
@@ -746,8 +785,51 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [mobilePane, setMobilePane] = useState<"map" | "list">("map");
   const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
+  const [pinColorMode, setPinColorMode] = useState<"status" | "health">("status");
+  const [visibleListCount, setVisibleListCount] = useState(LIST_ROWS);
   const rowEls = useRef(new Map<string, HTMLLIElement>());
   const hasOpenStoreSheet = useStoreSheetStore((s) => Boolean(s.target));
+
+  useEffect(() => {
+    setVisibleListCount(LIST_ROWS);
+  }, [scope]);
+
+  const bannerCoverage = useMemo(() => {
+    const byChain = new Map<
+      string,
+      { key: string; label: string; total: number; activated: number }
+    >();
+    for (const s of scopedStores) {
+      const label = extractRetailerBannerName(s.name) || s.name.trim();
+      if (!label) continue;
+      const key = retailerChainKey(s.name);
+      if (!key) continue;
+      const cur = byChain.get(key) ?? { key, label, total: 0, activated: 0 };
+      cur.total += 1;
+      if (s.coverage !== "never_visited") cur.activated += 1;
+      byChain.set(key, cur);
+    }
+    return Array.from(byChain.values())
+      .filter((b) => b.total >= 2)
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 6);
+  }, [scopedStores]);
+
+  const signalStoreKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of filtered) {
+      if (matchesStoreSignal(s, scopedStoreSignals, false)) set.add(s.key);
+    }
+    return set;
+  }, [filtered, scopedStoreSignals]);
+
+  const overdueStoreKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of filtered) {
+      if (isStoreOverdueBy(s, overdue60CutoffMs)) set.add(s.key);
+    }
+    return set;
+  }, [filtered, overdue60CutoffMs]);
 
   const placedFiltered = useMemo(
     () => filtered.filter((s) => s.position !== null),
@@ -1741,6 +1823,71 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         ) : null}
       </div>
 
+      {/* Banner Coverage & Whitespace Strip */}
+      {bannerCoverage.length > 0 ? (
+        <section
+          aria-label="Retailer banner coverage and whitespace"
+          className="spark-card p-3.5 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-semibold" style={{ color: "var(--spark-text)" }}>
+              Banner coverage &amp; whitespace
+            </span>
+            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              Click any banner to filter map &amp; unvisited doors
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {bannerCoverage.map((b) => {
+              const pct = b.total > 0 ? Math.round((b.activated / b.total) * 100) : 0;
+              const active = retailerFilter === b.key;
+              return (
+                <button
+                  key={b.key}
+                  type="button"
+                  onClick={() =>
+                    setRetailerFilter((cur) => (cur === b.key ? "all" : b.key))
+                  }
+                  className="text-left rounded-xl p-2.5 transition cursor-pointer"
+                  style={{
+                    background: active ? "var(--spark-surface-2)" : "transparent",
+                    border: active
+                      ? "1.5px solid var(--spark-text)"
+                      : "1px solid var(--spark-border)",
+                  }}
+                >
+                  <p
+                    className="text-xs font-semibold truncate m-0"
+                    style={{ color: "var(--spark-text)" }}
+                    title={b.label}
+                  >
+                    {b.label}
+                  </p>
+                  <p
+                    className="text-[11px] tab-num mt-0.5 m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {b.activated}/{b.total} doors · {pct}%
+                  </p>
+                  <div
+                    className="mt-1.5 h-1.5 rounded-full overflow-hidden"
+                    style={{ background: "rgba(var(--spark-ink-rgb), 0.1)" }}
+                  >
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${pct}%`,
+                        background: "var(--spark-ok-ink, var(--spark-lime))",
+                      }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       <div className="grid gap-5 grid-cols-1 lg:grid-cols-[1fr_380px]">
         <div
           className={`spark-card overflow-hidden order-1 flex-col h-[62dvh] min-h-[420px] max-h-[580px] lg:h-[640px] lg:max-h-none ${
@@ -1823,6 +1970,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 onAddProspectToRoster={handleAddProspectToRoster}
                 onScheduleProspect={scheduleProspect}
                 addingProspectId={addingProspectId}
+                pinColorMode={pinColorMode}
+                signalKeys={signalStoreKeys}
+                overdueKeys={overdueStoreKeys}
               />
             ) : null}
           </div>
@@ -1830,13 +1980,38 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
             style={{ borderTop: "1px solid var(--spark-border)" }}
           >
-            <CoverageLegend showingProspects={showProspects} />
-            {offMap > 0 ? (
-              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                {storesWord(offMap)} in the list {offMap === 1 ? "has" : "have"} no
-                map position.
-              </p>
-            ) : null}
+            <CoverageLegend
+              showingProspects={showProspects}
+              pinColorMode={pinColorMode}
+            />
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="pill-group" role="group" aria-label="Pin color mode">
+                <button
+                  type="button"
+                  onClick={() => setPinColorMode("status")}
+                  className={`pill-btn !py-0.5 !px-2 !text-[11px] ${
+                    pinColorMode === "status" ? "on" : ""
+                  }`}
+                >
+                  Coverage pins
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPinColorMode("health")}
+                  className={`pill-btn !py-0.5 !px-2 !text-[11px] ${
+                    pinColorMode === "health" ? "on" : ""
+                  }`}
+                >
+                  Health pins
+                </button>
+              </div>
+              {offMap > 0 ? (
+                <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+                  {storesWord(offMap)} in the list {offMap === 1 ? "has" : "have"} no
+                  map position.
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -1861,14 +2036,27 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     : counts.all.toLocaleString("en-US")}
                 </span>
               </h3>
-              {coverageSummary.totalStores > 0 ? (
-                <span
-                  className="text-xs font-semibold tab-num"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  {coverageSummary.visitedPct}% sampled
-                </span>
-              ) : null}
+              <div className="flex items-center gap-2">
+                {coverageSummary.totalStores > 0 ? (
+                  <span
+                    className="text-xs font-semibold tab-num"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    {coverageSummary.visitedPct}% sampled
+                  </span>
+                ) : null}
+                {filtered.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => downloadAccountMapCsv(filtered)}
+                    title={`Export ${filtered.length.toLocaleString("en-US")} filtered stores as CSV`}
+                    className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download size={11.5} aria-hidden="true" />
+                    <span>CSV</span>
+                  </button>
+                ) : null}
+              </div>
             </div>
 
             {coverageSummary.totalStores > 0 ? (
@@ -1900,7 +2088,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             </div>
           ) : (
             <ul className="overflow-y-auto flex-1">
-              {filtered.slice(0, LIST_ROWS).map((s) => (
+              {filtered.slice(0, visibleListCount).map((s) => (
                 <StoreRow
                   key={s.key}
                   store={s}
@@ -1918,10 +2106,29 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   }}
                 />
               ))}
-              {filtered.length > LIST_ROWS ? (
-                <li className="px-4 py-3 text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                  Showing the first {LIST_ROWS} of{" "}
-                  {filtered.length.toLocaleString("en-US")}. Search to find a store.
+              {filtered.length > visibleListCount ? (
+                <li className="px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2" style={{ color: "var(--spark-text-meta)" }}>
+                  <span>
+                    Showing {visibleListCount.toLocaleString("en-US")} of{" "}
+                    {filtered.length.toLocaleString("en-US")} stores.
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleListCount((c) => c + LIST_ROWS)}
+                      className="spark-btn-ghost !py-1 !px-2 !text-xs cursor-pointer"
+                    >
+                      Show {Math.min(LIST_ROWS, filtered.length - visibleListCount)} more
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVisibleListCount(filtered.length)}
+                      className="underline cursor-pointer bg-transparent border-0 p-0 text-xs"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      Show all
+                    </button>
+                  </div>
                 </li>
               ) : null}
             </ul>

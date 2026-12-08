@@ -1,12 +1,19 @@
 import { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Download } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { EventTypeQuery } from "@/api/queries/EventTypeQuery";
 import type { EventTypeQuery as EventTypeQueryType } from "@api/queries/__generated__/EventTypeQuery.graphql";
 import { TenantMetroBreakdownQuery } from "@/api/queries/TenantMetroBreakdownQuery";
@@ -191,7 +198,23 @@ const SkuBreakdownCard: React.FC<{
   );
 };
 
-const ReportBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+function downloadFieldSamplingCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const ReportBody: React.FC<{ tenantId: string; scope: ActiveTerritoryScope }> = ({ tenantId, scope }) => {
   const { showAlert } = useAlertStore();
   const initial = weeksAgoRange(1);
   const [startDate, setStartDate] = useState(initial.start);
@@ -252,6 +275,42 @@ const ReportBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
   const ytdTotal = report.ytdSkuBreakdown.items.reduce((s, i) => s + i.total, 0);
   const basisLabels = samplesBasisLabels(report.samplesPerHour.basis);
+  const visibleLocations = useMemo(
+    () =>
+      scope.active
+        ? report.locationsHit.filter((loc) =>
+            matchesTerritoryScope(scope, {
+              market: loc.market,
+              text: `${loc.corridor ?? ""} ${loc.address ?? ""}`,
+            }),
+          )
+        : report.locationsHit,
+    [report.locationsHit, scope],
+  );
+  const visibleUpcoming = useMemo(
+    () =>
+      scope.active
+        ? report.upcoming.items.filter((sh) =>
+            matchesTerritoryScope(scope, {
+              market: sh.market,
+              text: `${sh.name ?? ""} ${sh.corridor ?? ""} ${sh.address ?? ""}`,
+            }),
+          )
+        : report.upcoming.items,
+    [report.upcoming.items, scope],
+  );
+  const visibleCallouts = useMemo(
+    () =>
+      scope.active
+        ? report.callouts.filter((c) =>
+            matchesTerritoryScope(scope, {
+              market: c.market,
+              text: `${c.corridor ?? ""} ${c.text}`,
+            }),
+          )
+        : report.callouts,
+    [report.callouts, scope],
+  );
 
   const [commitSummary, summaryInFlight] =
     useMutation<GenerateFieldSamplingCalloutSummaryMutationType>(
@@ -349,6 +408,42 @@ const ReportBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             ))}
           </select>
         )}
+        <button
+          type="button"
+          onClick={() =>
+            downloadFieldSamplingCsv(
+              `field-sampling-${startDate}-to-${endDate}.csv`,
+              ["Section", "Date / SKU", "Market", "Corridor / Value", "Address / Notes"],
+              [
+                ...report.weekSkuBreakdown.items.map((item) => [
+                  "Window SKU",
+                  item.product,
+                  market ?? "All",
+                  item.total,
+                  report.weekSkuBreakdown.mode,
+                ]),
+                ...visibleLocations.map((loc) => [
+                  "Location Hit",
+                  loc.date ?? "",
+                  loc.market ?? "",
+                  loc.corridor ?? "",
+                  loc.address ?? "",
+                ]),
+                ...visibleCallouts.map((c) => [
+                  "Call-Out",
+                  c.date ?? "",
+                  c.market ?? "",
+                  c.corridor ?? "",
+                  c.text,
+                ]),
+              ],
+            )
+          }
+          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Download size={12.5} aria-hidden="true" />
+          <span>Export CSV</span>
+        </button>
       </div>
 
       {/* KPI strip */}
@@ -407,9 +502,9 @@ const ReportBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       <div className="spark-card p-5">
         <h3 className="font-bold text-sm mb-1">Locations Hit</h3>
         <p className="text-xs mb-3" style={dimmer}>
-          {report.locationsHit.length} stop{report.locationsHit.length === 1 ? "" : "s"} in window
+          {visibleLocations.length} stop{visibleLocations.length === 1 ? "" : "s"} in window
         </p>
-        {report.locationsHit.length === 0 ? (
+        {visibleLocations.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
             No stops recorded in this window.
           </p>
@@ -433,7 +528,7 @@ const ReportBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 </tr>
               </thead>
               <tbody>
-                {report.locationsHit.map((loc, i) => (
+                {visibleLocations.map((loc, i) => (
                   <tr key={i} style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)" }}>
                     <td className="py-1.5 pr-3" style={{ color: "var(--spark-text-secondary)" }}>
                       {shortDate(loc.date)}
@@ -466,13 +561,13 @@ const ReportBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         <p className="mono text-[10px] mb-3" style={dimmer}>
           {report.upcoming.total} SHIFT{report.upcoming.total === 1 ? "" : "S"} SCHEDULED
         </p>
-        {report.upcoming.items.length === 0 ? (
+        {visibleUpcoming.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
             Nothing scheduled in the next 7 days.
           </p>
         ) : (
           <ul className="space-y-2">
-            {report.upcoming.items.map((shift, i) => (
+            {visibleUpcoming.map((shift, i) => (
               <li
                 key={i}
                 className="flex flex-wrap items-baseline justify-between gap-2 py-2"
@@ -541,13 +636,13 @@ const ReportBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           </div>
         )}
 
-        {report.callouts.length === 0 ? (
+        {visibleCallouts.length === 0 ? (
           <p className="text-xs py-4 text-center" style={dim}>
             No field notes or feedback in this window.
           </p>
         ) : (
           <ul className="space-y-2">
-            {report.callouts.map((c, i) => (
+            {visibleCallouts.map((c, i) => (
               <li key={i} className="py-2" style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.05)" }}>
                 <p className="mono text-[9px] mb-1" style={dimmer}>
                   {[c.market, c.corridor].filter(Boolean).join(" · ") || "FIELD NOTE"}
@@ -567,6 +662,8 @@ const ReportBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
 const SparkFieldSamplingReport: React.FC = () => {
   const { tenantId } = useAuthStore();
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
 
   return (
     <Layout>
@@ -577,6 +674,10 @@ const SparkFieldSamplingReport: React.FC = () => {
           title="Field sampling report"
           support="Samples per hour, YTD and weekly SKU breakdowns, locations hit, upcoming shifts, and field call-outs grouped by metro market."
         />
+        <TerritoryScopeBadge
+          scope={scope}
+          onResetToNational={() => setMode("national")}
+        />
         {tenantId ? (
           <Suspense
             fallback={
@@ -585,7 +686,7 @@ const SparkFieldSamplingReport: React.FC = () => {
               </div>
             }
           >
-            <ReportBody tenantId={tenantId} />
+            <ReportBody tenantId={tenantId} scope={scope} />
           </Suspense>
         ) : (
           <p className="text-sm" style={dim}>

@@ -30,6 +30,10 @@ export const InventoryWorkspaceQuery = graphql`
         notes
         lastLowStockAlertAt
         updatedAt
+        upcomingDemosInMarket
+        estimatedCasesNeeded
+        estimatedWeeksOfSupply
+        projectedRunoutDate
       }
       recentMovements {
         id

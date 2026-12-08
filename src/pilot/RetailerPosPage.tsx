@@ -1,14 +1,28 @@
-import React, { Suspense, useMemo, useState, useTransition } from "react";
+import React, { Suspense, useCallback, useMemo, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Bar } from "react-chartjs-2";
+import { Download } from "lucide-react";
+import "@/lib/sparkChartRegister";
 import { formatCoveragePercent, formatHonestMoney } from "./pilotHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import ChartBlock from "@/components/charts/ChartBlock";
+import { barSeries, chartOptions, peakIndex, valueLabels } from "@/lib/sparkChart";
+import { useAppearance } from "@/theme/appearance";
 import { REPORTS_HUB_TABS, STORE_BUYER_SUBTABS } from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useAuthStore } from "@/store/authStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import PilotPeriodBar from "./PilotPeriodBar";
+import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import { resolvePilotPeriod, type PilotRangeKey } from "./pilotPeriodFilter";
 import { PilotQueriesRetailerPosPageQuery } from "@/api/queries/PilotQueries";
 import {
@@ -51,19 +65,41 @@ const OK_BANNER_STYLE = {
   border: "1px solid var(--spark-ok-border)",
 } as const;
 
+const haloValueLabels = valueLabels("all");
+
+function downloadPosCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const PosBody: React.FC<{
+  scope: ActiveTerritoryScope;
   periodStart: string | null;
   periodEnd: string | null;
   fetchKey: string | number;
   bump: () => void;
-}> = ({ periodStart, periodEnd, fetchKey, bump }) => {
+}> = ({ scope, periodStart, periodEnd, fetchKey, bump }) => {
+  useAppearance();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<PosQueryType>(
     PilotQueriesRetailerPosPageQuery,
     {
       periodStart,
       periodEnd,
       contributionPerUnit: null,
+      ...territoryArgs,
     },
     { fetchPolicy: "store-and-network", fetchKey },
   );
@@ -273,6 +309,71 @@ const PosBody: React.FC<{
           </div>
         </section>
       )}
+
+      {/* Live 2–4 Week POS Halo & Lift Trajectory */}
+      {pos.halo?.available && pos.halo.weeks.length > 0 ? (
+        <section className="spark-card p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="display text-base font-bold">
+                2–4 Week POS Halo &amp; Lift Trajectory
+              </h2>
+              <p className="text-xs mt-0.5 tab-num" style={META}>
+                {pos.halo.note || `Averaged across ${pos.halo.matchedStores} matched demo stores`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs tab-num">
+              {pos.halo.baselineAvgUnits != null ? (
+                <span className="px-2.5 py-1 rounded-lg font-medium" style={FIELD_STYLE}>
+                  Pre-demo baseline: {pos.halo.baselineAvgUnits} u/wk
+                </span>
+              ) : null}
+              {pos.halo.demoWeekLiftPct != null ? (
+                <span className="px-2.5 py-1 rounded-lg font-semibold" style={OK_BANNER_STYLE}>
+                  Demo week: {pos.halo.demoWeekLiftPct > 0 ? "+" : ""}
+                  {pos.halo.demoWeekLiftPct}%
+                </span>
+              ) : null}
+              {pos.halo.postDemoHaloPct != null ? (
+                <span className="px-2.5 py-1 rounded-lg font-semibold" style={OK_BANNER_STYLE}>
+                  Weeks +1–+4 halo: {pos.halo.postDemoHaloPct > 0 ? "+" : ""}
+                  {pos.halo.postDemoHaloPct}%
+                </span>
+              ) : null}
+            </div>
+          </div>
+          <ChartBlock
+            title="Avg weekly register units around demo week"
+            height={220}
+            categoryHeader="Period"
+            valueHeader="Avg register units"
+            secondaryHeader="Lift vs baseline"
+            tableRows={pos.halo.weeks.map((w) => ({
+              label: w.label,
+              value: w.avgUnits,
+              secondary:
+                w.liftPct != null
+                  ? `${w.liftPct > 0 ? "+" : ""}${w.liftPct}% (${w.storeWeeks} store-wks)`
+                  : `${w.storeWeeks} store-wks`,
+            }))}
+          >
+            <Bar
+              data={{
+                labels: pos.halo.weeks.map((w) => w.label),
+                datasets: [
+                  barSeries({
+                    label: "Avg register units",
+                    data: pos.halo.weeks.map((w) => w.avgUnits),
+                    emphasis: peakIndex(pos.halo.weeks.map((w) => w.avgUnits)),
+                  }),
+                ],
+              }}
+              options={chartOptions<"bar">()}
+              plugins={[haloValueLabels]}
+            />
+          </ChartBlock>
+        </section>
+      ) : null}
 
       {/* Upload POS CSV + Crew Purchase Adjustment + Contribution Margin */}
       {ws.canManagePos && (
@@ -1050,9 +1151,45 @@ const PosBody: React.FC<{
       {/* Store-Week Comparison Table */}
       {pos.storeWeeks.length > 0 && (
         <section className="spark-card p-5 space-y-3">
-          <h2 className="display text-lg font-bold">
-            Store-Week POS vs Rep-Observed Velocity (Deduplicated)
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="display text-lg font-bold">
+              Store-Week POS vs Rep-Observed Velocity (Deduplicated)
+            </h2>
+            <button
+              type="button"
+              onClick={() =>
+                downloadPosCsv(
+                  `retailer-pos-store-weeks-${periodStart || "all"}-to-${periodEnd || "now"}.csv`,
+                  [
+                    "Store",
+                    "Week Start",
+                    "Demos",
+                    "Shared Store-Week",
+                    "Rep Observed Units",
+                    "Raw POS Units",
+                    "Adjusted POS Units",
+                    "Incremental Lift Units",
+                    "ROI",
+                  ],
+                  pos.storeWeeks.map((sw) => [
+                    sw.storeLabel,
+                    sw.weekStart,
+                    sw.demoCount,
+                    sw.sharedStoreWeek ? "Yes" : "No",
+                    sw.repObservedUnits,
+                    sw.registerUnits,
+                    sw.adjustedRegisterUnits,
+                    sw.incrementalLiftUnits,
+                    sw.roi != null ? `${sw.roi}x` : "",
+                  ]),
+                )
+              }
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download size={12.5} aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
@@ -1123,11 +1260,17 @@ const PosBody: React.FC<{
 export const RetailerPosPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const tenantName = useAuthStore((s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Active workspace");
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
   const [range, setRange] = useState<PilotRangeKey>("all");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
+
+  const handleResetToNational = useCallback(() => {
+    startTransition(() => setMode("national"));
+  }, [setMode]);
 
   const { periodStart, periodEnd } = useMemo(
     () => resolvePilotPeriod(range, customStart, customEnd),
@@ -1156,11 +1299,36 @@ export const RetailerPosPage: React.FC = () => {
           />
         }
       />
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={handleResetToNational}
+      />
+      <SavedViewsDigestBar
+        surface="retailer_pos"
+        defaultPlaceholder="Retailer POS Lift & Halo · Active Scope"
+        currentFilters={{
+          range,
+          ...(customStart ? { customStart } : {}),
+          ...(customEnd ? { customEnd } : {}),
+          ...(scope.active && scope.states.length > 0
+            ? { states: scope.states.join(",") }
+            : {}),
+          ...(scope.active && scope.chains.length > 0
+            ? { chains: scope.chains.join(",") }
+            : {}),
+        }}
+        onApply={(f) => {
+          if (f.range) startTransition(() => setRange(f.range as PilotRangeKey));
+          if (f.customStart !== undefined) startTransition(() => setCustomStart(f.customStart));
+          if (f.customEnd !== undefined) startTransition(() => setCustomEnd(f.customEnd));
+        }}
+      />
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
       <div className={isPending ? "spark-pending-dim" : undefined}>
         <Suspense fallback={<PanelSkeleton label="Loading POS analytics" />}>
           <PosBody
             key={tenantId ?? "none"}
+            scope={scope}
             periodStart={periodStart}
             periodEnd={periodEnd}
             fetchKey={`${tenantId ?? "none"}:${fetchKey}`}

@@ -365,6 +365,8 @@ export const PilotQueriesRetailerPosPageQuery = graphql`
     $periodStart: String
     $periodEnd: String
     $contributionPerUnit: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     workspaceOverview {
       tenantName
@@ -421,6 +423,8 @@ export const PilotQueriesRetailerPosPageQuery = graphql`
       periodStart: $periodStart
       periodEnd: $periodEnd
       contributionPerUnit: $contributionPerUnit
+      states: $states
+      chains: $chains
     ) {
       available
       unavailableMessage
@@ -428,6 +432,22 @@ export const PilotQueriesRetailerPosPageQuery = graphql`
       planUpgradeMessage
       requiredPlan
       retailerBanners
+      halo {
+        available
+        note
+        baselineAvgUnits
+        demoWeekLiftPct
+        postDemoHaloPct
+        matchedStores
+        weeks {
+          offset
+          label
+          avgUnits
+          totalUnits
+          storeWeeks
+          liftPct
+        }
+      }
       matchedStoreSkuWeeks
       eligibleStoreSkuWeeks
       coverageRatio

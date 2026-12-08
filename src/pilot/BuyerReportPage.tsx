@@ -36,9 +36,16 @@ import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import PresentModeControl from "@/shared/PresentModeControl";
 import { REPORTS_HUB_TABS, STORE_BUYER_SUBTABS } from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import PilotPeriodBar from "./PilotPeriodBar";
 import { resolvePilotPeriod, type PilotRangeKey } from "./pilotPeriodFilter";
 
@@ -61,6 +68,7 @@ const OK_BANNER_STYLE = {
 } as const;
 
 const BuyerReportBody: React.FC<{
+  scope: ActiveTerritoryScope;
   periodStart: string | null;
   periodEnd: string | null;
   retailerFilter: string;
@@ -72,6 +80,7 @@ const BuyerReportBody: React.FC<{
   fetchKey: string | number;
   bump: () => void;
 }> = ({
+  scope,
   periodStart,
   periodEnd,
   retailerFilter,
@@ -127,7 +136,17 @@ const BuyerReportBody: React.FC<{
     ws?.buyerDigestRecipientEmails || "",
   );
 
-  const reportRows = report?.rows;
+  const reportRows = useMemo(() => {
+    const raw = report?.rows ?? [];
+    if (!scope.active) return raw;
+    return raw.filter((r) =>
+      matchesTerritoryScope(scope, {
+        market: r.market,
+        retailer: r.retailerBanner,
+        storeLabel: r.storeLabel,
+      }),
+    );
+  }, [report?.rows, scope]);
   const retailerBanners = useMemo(() => {
     const seen = new Set<string>();
     for (const r of reportRows ?? []) {
@@ -328,9 +347,9 @@ const BuyerReportBody: React.FC<{
       {/* Store Table */}
       <section className="spark-card p-5 space-y-3">
         <h2 className="display text-lg font-bold tab-num">
-          Store-by-Store Buyer Summary ({report.rows.length})
+          Store-by-Store Buyer Summary ({reportRows.length})
         </h2>
-        {report.rows.length === 0 ? (
+        {reportRows.length === 0 ? (
           <p className="text-xs" style={META}>
             No store visits or published recommendations in this period yet.
           </p>
@@ -350,7 +369,7 @@ const BuyerReportBody: React.FC<{
                 </tr>
               </thead>
               <tbody>
-                {report.rows.map((r) => (
+                {reportRows.map((r) => (
                   <tr
                     key={r.storeKey}
                     style={{ borderTop: "1px solid var(--spark-border)" }}
@@ -684,6 +703,9 @@ export const BuyerReportPage: React.FC = () => {
     }
   }, [searchParams]);
 
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
+
   const { periodStart, periodEnd } = useMemo(
     () => resolvePilotPeriod(range, customStart, customEnd),
     [range, customStart, customEnd],
@@ -758,6 +780,11 @@ export const BuyerReportPage: React.FC = () => {
         }
       />
 
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={() => startTransition(() => setMode("national"))}
+      />
+
       <div className="spark-card p-4 space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-medium" style={META}>
@@ -826,6 +853,7 @@ export const BuyerReportPage: React.FC = () => {
         <Suspense fallback={<PanelSkeleton label="Loading buyer report" />}>
           <BuyerReportBody
             key={tenantId ?? "none"}
+            scope={scope}
             periodStart={periodStart}
             periodEnd={periodEnd}
             retailerFilter={retailerFilter}

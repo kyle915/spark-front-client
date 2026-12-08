@@ -7,9 +7,9 @@ import {
   useState,
   useTransition,
 } from "react";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
-import { Check, ChevronLeft, ChevronRight, FileDown, Layers, Maximize2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Columns2, FileDown, Layers, Link2, Maximize2, Pin, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -22,6 +22,10 @@ import { TenantPhotoGalleryQuery } from "@/api/queries/TenantPhotoGalleryQuery";
 import type { TenantPhotoGalleryQuery as QueryType } from "@api/queries/__generated__/TenantPhotoGalleryQuery.graphql";
 import { PhotoLibraryQuery } from "@/api/queries/PhotoLibraryQuery";
 import type { PhotoLibraryQuery as LibraryQueryType } from "@api/queries/__generated__/PhotoLibraryQuery.graphql";
+import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabilityMutations";
+import type { DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation as CreateAlbumType } from "@api/mutations/__generated__/DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation.graphql";
+import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMutations";
+import type { PitchDeckMutationsTogglePinMutation as TogglePinType } from "@api/mutations/__generated__/PitchDeckMutationsTogglePinMutation.graphql";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import CalmImg from "@/shared/CalmImg";
 import {
@@ -809,6 +813,14 @@ const SparkPhotoGallery: React.FC = () => {
   const [deckTheme, setDeckTheme] = useState<DeckTheme>("paper");
   const [includeCover, setIncludeCover] = useState(true);
   const [zipping, setZipping] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [pinningDeck, setPinningDeck] = useState(false);
+  const [commitAlbumShare, sharingAlbum] = useMutation<CreateAlbumType>(
+    CreatePhotoAlbumShareLinkMutation,
+  );
+  const [commitPin] = useMutation<TogglePinType>(
+    PitchDeckMutationsTogglePinMutation,
+  );
 
   const update = (patch: Partial<Filters>) => {
     startFilterTransition(() => {
@@ -867,6 +879,66 @@ const SparkPhotoGallery: React.FC = () => {
         "Your browser blocked the deck window. Allow pop-ups for Spark and try again.",
         "error",
       );
+    }
+  };
+
+  const handleShareAlbum = () => {
+    if (sharingAlbum || chosen.length === 0 || !tenantId) return;
+    commitAlbumShare({
+      variables: {
+        tenantId: String(tenantId),
+        title: brandName ? `${brandName} · Curated Photo Album` : "Curated Field Photo Album",
+        photoIds: chosen.map((p) => p.id),
+        note: "",
+      },
+      onCompleted: (res) => {
+        const out = res.createPhotoAlbumShareLink;
+        if (!out?.ok || !out.token) {
+          showAlert(out?.message || "Could not create photo album share link.", "error");
+          return;
+        }
+        const url = `${window.location.origin}/photo-album/${encodeURIComponent(out.token)}`;
+        void navigator.clipboard
+          ?.writeText(url)
+          .then(() => {
+            showAlert(`Curated photo album link copied (${out.photoCount} photos).`, "success");
+          })
+          .catch(() => {
+            showAlert(`Curated photo album ready: ${url}`, "success");
+          });
+      },
+      onError: () => showAlert("Could not create photo album share link.", "error"),
+    });
+  };
+
+  const handlePinSelectedForDeck = async () => {
+    if (pinningDeck || chosen.length === 0) return;
+    setPinningDeck(true);
+    let pinnedOk = 0;
+    try {
+      await Promise.all(
+        chosen.slice(0, 24).map(
+          (p) =>
+            new Promise<void>((resolve) => {
+              commitPin({
+                variables: { photoId: p.id, pinned: true },
+                onCompleted: (r) => {
+                  if (r.togglePhotoWallPin?.ok) pinnedOk += 1;
+                  resolve();
+                },
+                onError: () => resolve(),
+              });
+            }),
+        ),
+      );
+      showAlert(
+        pinnedOk > 0
+          ? `Pinned ${pinnedOk} photo${pinnedOk === 1 ? "" : "s"} for Buyer Pitch Decks.`
+          : "Selected photos could not be pinned (only store recap photos can be pinned).",
+        pinnedOk > 0 ? "success" : "warning",
+      );
+    } finally {
+      setPinningDeck(false);
     }
   };
 
@@ -1198,6 +1270,49 @@ const SparkPhotoGallery: React.FC = () => {
 
                 <button
                   type="button"
+                  disabled={sharingAlbum}
+                  onClick={handleShareAlbum}
+                  className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <Link2 size={13} strokeWidth={1.9} />
+                  {sharingAlbum ? "Sharing…" : "Share album"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={pinningDeck}
+                  onClick={() => void handlePinSelectedForDeck()}
+                  className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <Pin size={13} strokeWidth={1.9} />
+                  {pinningDeck ? "Pinning…" : "Pin for buyer deck"}
+                </button>
+
+                {chosen.length === 2 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCompareOpen(true)}
+                    className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 cursor-pointer"
+                    style={{
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    <Columns2 size={13} strokeWidth={1.9} />
+                    Compare 2
+                  </button>
+                ) : null}
+
+                <button
+                  type="button"
                   onClick={() => void downloadZip()}
                   disabled={zipping}
                   className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
@@ -1306,6 +1421,64 @@ const SparkPhotoGallery: React.FC = () => {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        ) : null}
+
+        {compareOpen && chosen.length === 2 ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Compare two photos side by side"
+            onClick={() => setCompareOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+            style={{ background: "rgba(0, 0, 0, 0.7)", backdropFilter: "blur(3px)" }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-5xl rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="display text-base font-bold m-0">Side-by-side comparison</h2>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(false)}
+                  className="spark-btn-ghost !py-1 !px-2.5 !text-xs cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {chosen.slice(0, 2).map((photo, idx) => (
+                  <figure key={photo.id} className="m-0 space-y-2">
+                    <div
+                      className="rounded-xl overflow-hidden"
+                      style={{ border: "1px solid var(--spark-border)", background: "var(--spark-surface-2)" }}
+                    >
+                      <img
+                        src={photo.url}
+                        alt={photo.caption || photo.category || `Comparison photo ${idx + 1}`}
+                        className="w-full aspect-[4/3] object-cover block"
+                      />
+                    </div>
+                    <figcaption className="text-xs space-y-0.5">
+                      <p className="font-semibold m-0">{photoCaption(photo) || photo.category || `Photo ${idx + 1}`}</p>
+                      {photo.caption ? (
+                        <p className="m-0" style={{ color: "var(--spark-text-secondary)" }}>
+                          {photo.caption}
+                        </p>
+                      ) : null}
+                      <p className="m-0" style={{ color: "var(--spark-text-meta)" }}>
+                        {photo.category || "Field photo"}
+                      </p>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
             </div>
           </div>
         ) : null}

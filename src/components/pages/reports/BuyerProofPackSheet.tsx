@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   Copy,
   Download,
@@ -7,6 +9,7 @@ import {
   FileDown,
   Link2,
   Presentation,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
@@ -77,6 +80,8 @@ const CREATE_BUYER_PACK_MUTATION = `
     $includeCosts: Boolean!
     $passcode: String
     $expiresInDays: Int
+    $slideConfigJson: String
+    $deckType: String
   ) {
     createBuyerPitchDeck(
       tenantId: $tenantId
@@ -91,6 +96,8 @@ const CREATE_BUYER_PACK_MUTATION = `
       includeCosts: $includeCosts
       passcode: $passcode
       expiresInDays: $expiresInDays
+      slideConfigJson: $slideConfigJson
+      deckType: $deckType
     ) {
       ok
       error
@@ -112,6 +119,55 @@ const CREATE_BUYER_PACK_MUTATION = `
     }
   }
 `;
+
+const CREATE_POST_WAVE_FOLLOWUP_MUTATION = `
+  mutation CreatePostWaveFollowupPack(
+    $tenantId: ID
+    $retailerFilter: String
+    $marketFilter: String
+    $buyerName: String
+    $introNote: String
+    $days: Int
+  ) {
+    createPostWaveFollowupDeck(
+      tenantId: $tenantId
+      retailerFilter: $retailerFilter
+      marketFilter: $marketFilter
+      buyerName: $buyerName
+      introNote: $introNote
+      days: $days
+    ) {
+      ok
+      error
+      deck {
+        uuid
+        token
+        title
+        buyerName
+        periodStart
+        periodEnd
+        retailerFilter
+        marketFilter
+        hasPasscode
+        revokedAt
+        photoCount
+        viewCount
+        createdAt
+      }
+    }
+  }
+`;
+
+const CUSTOMIZABLE_SLIDES = [
+  { id: "kpis", label: "Headline KPIs & Banners" },
+  { id: "footprint", label: "Geographic Footprint Map" },
+  { id: "halo", label: "2–4 Week POS Lift Halo" },
+  { id: "shelf", label: "Shelf OSA & Price Compliance" },
+  { id: "stores", label: "Top Performing Doors" },
+  { id: "skus", label: "Winning SKUs Scorecard" },
+  { id: "voice", label: "Shopper Voice & Quotes" },
+  { id: "photos", label: "Curated In-Store Proof Photos" },
+] as const;
 
 const REVOKE_BUYER_PACK_MUTATION = `
   mutation RevokeBuyerProofPack($deckUuid: String!, $tenantId: ID) {
@@ -152,6 +208,11 @@ type BootstrapResponse = {
 
 type CreateResponse = {
   createBuyerPitchDeck?: {
+    ok?: boolean | null;
+    error?: string | null;
+    deck?: BuyerDeckSummaryItem | null;
+  } | null;
+  createPostWaveFollowupDeck?: {
     ok?: boolean | null;
     error?: string | null;
     deck?: BuyerDeckSummaryItem | null;
@@ -238,6 +299,16 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const [title, setTitle] = useState(() =>
     defaultTitleFor(initialRetailer, brandName),
   );
+  const [showSlideCustomizer, setShowSlideCustomizer] = useState(false);
+  const [slideOrder, setSlideOrder] = useState<string[]>(() =>
+    CUSTOMIZABLE_SLIDES.map((s) => s.id),
+  );
+  const [enabledSlides, setEnabledSlides] = useState<string[]>(() =>
+    CUSTOMIZABLE_SLIDES.map((s) => s.id),
+  );
+  const [slideNotes, setSlideNotes] = useState<Record<string, string>>({});
+  const [skuFocusInput, setSkuFocusInput] = useState("");
+  const [creatingFollowup, setCreatingFollowup] = useState(false);
 
   const [serverRetailers, setServerRetailers] = useState<string[]>([]);
   const [serverMarkets, setServerMarkets] = useState<string[]>([]);
@@ -442,6 +513,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       buyer: string;
       note: string;
       code: string;
+      slideConfigJson?: string | null;
     }) => {
       if (!tenantId) return;
       setCreating(true);
@@ -463,6 +535,8 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             includeCosts: false,
             passcode: opts.code.trim() || null,
             expiresInDays: 60,
+            slideConfigJson: opts.slideConfigJson ?? null,
+            deckType: "standard",
           },
         );
         const out = res.data?.createBuyerPitchDeck;
@@ -547,6 +621,19 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (creating) return;
+    const cleanNotes: Record<string, string> = {};
+    for (const [k, v] of Object.entries(slideNotes)) {
+      if (v.trim()) cleanNotes[k] = v.trim();
+    }
+    const skuFocus = skuFocusInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const hasCustomConfig =
+      enabledSlides.length < CUSTOMIZABLE_SLIDES.length ||
+      Object.keys(cleanNotes).length > 0 ||
+      skuFocus.length > 0 ||
+      slideOrder.some((id, idx) => id !== CUSTOMIZABLE_SLIDES[idx]?.id);
     await runCreateDeck({
       deckTitle: title,
       retailerName: effectiveRetailer,
@@ -556,7 +643,56 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       buyer: buyerName,
       note: introNote,
       code: passcode,
+      slideConfigJson: hasCustomConfig
+        ? JSON.stringify({
+            enabledSlides,
+            slideOrder,
+            slideNotes: cleanNotes,
+            skuFocus,
+          })
+        : null,
     });
+  };
+
+  const handleGeneratePostWave = async () => {
+    if (!tenantId || creatingFollowup) return;
+    setCreatingFollowup(true);
+    try {
+      const res = await executeAuthenticatedGraphQL<CreateResponse>(
+        CREATE_POST_WAVE_FOLLOWUP_MUTATION,
+        {
+          tenantId,
+          retailerFilter: effectiveRetailer || null,
+          marketFilter: market.trim() || null,
+          buyerName: buyerName.trim() || null,
+          introNote: introNote.trim() || null,
+          days: 30,
+        },
+      );
+      const out = res.data?.createPostWaveFollowupDeck;
+      if (res.errors?.length || !out?.ok || !out.deck) {
+        showAlert(
+          out?.error || res.errors?.[0]?.message || "Could not generate post-wave follow-up deck.",
+          "error",
+        );
+        return;
+      }
+      setCreatedDeck(out.deck);
+      setDecks((prev) => [out.deck!, ...prev.filter((d) => d.uuid !== out.deck!.uuid)]);
+      const url = pitchPublicUrl(out.deck.token);
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedToken(out.deck.token);
+        window.setTimeout(() => setCopiedToken(null), 2200);
+        showAlert("Post-Wave Follow-Up Deck ready — link copied.", "success");
+      } catch {
+        showAlert("Post-Wave Follow-Up Deck ready.", "success");
+      }
+    } catch {
+      showAlert("Could not generate post-wave follow-up deck.", "error");
+    } finally {
+      setCreatingFollowup(false);
+    }
   };
 
   const handleRevoke = async (deckUuid: string) => {
@@ -870,14 +1006,143 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <SparkGhostButton onClick={() => onOpenChange(false)}>
-              Close
-            </SparkGhostButton>
-            <SparkPrimaryButton type="submit" disabled={creating || !tenantId}>
-              <Link2 size={14} strokeWidth={1.75} />
-              {creating ? "Generating readout…" : "Generate buyer readout"}
-            </SparkPrimaryButton>
+          <div
+            className="rounded-xl p-3 space-y-2.5"
+            style={{ background: "var(--spark-surface-2)", border: "1px solid var(--spark-border)" }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowSlideCustomizer((v) => !v)}
+              className="w-full flex items-center justify-between text-xs font-semibold cursor-pointer bg-transparent border-0 p-0"
+              style={{ color: "var(--spark-text)" }}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                <span>Customize slides, order &amp; buyer notes ({enabledSlides.length}/{CUSTOMIZABLE_SLIDES.length})</span>
+              </span>
+              <span style={{ color: "var(--spark-text-meta)" }}>
+                {showSlideCustomizer ? "Hide" : "Expand"}
+              </span>
+            </button>
+            {showSlideCustomizer ? (
+              <div className="space-y-2.5 pt-1 text-xs">
+                <div>
+                  <label className="block mb-1" style={{ color: "var(--spark-text-meta)" }}>
+                    Focus on specific SKUs (comma-separated, optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={skuFocusInput}
+                    onChange={(e) => setSkuFocusInput(e.target.value)}
+                    placeholder="e.g. Lime, Mango, Blood Orange"
+                    className="spark-input w-full px-2.5 py-1.5 text-xs"
+                    style={{ borderRadius: "var(--spark-radius-control, 8px)" }}
+                  />
+                </div>
+                <ul className="m-0 p-0 list-none space-y-1.5">
+                  {slideOrder.map((id, idx) => {
+                    const meta = CUSTOMIZABLE_SLIDES.find((s) => s.id === id);
+                    if (!meta) return null;
+                    const checked = enabledSlides.includes(id);
+                    return (
+                      <li
+                        key={id}
+                        className="rounded-lg p-2 space-y-1.5"
+                        style={{ background: "var(--spark-surface)", border: "1px solid var(--spark-border)" }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setEnabledSlides((prev) =>
+                                    prev.includes(id) ? prev : [...prev, id],
+                                  );
+                                } else {
+                                  setEnabledSlides((prev) =>
+                                    prev.length > 1 ? prev.filter((x) => x !== id) : prev,
+                                  );
+                                }
+                              }}
+                            />
+                            <span>{meta.label}</span>
+                          </label>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() =>
+                                setSlideOrder((prev) => {
+                                  const copy = [...prev];
+                                  [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                                  return copy;
+                                })
+                              }
+                              aria-label={`Move ${meta.label} up`}
+                              className="p-1 rounded disabled:opacity-30 cursor-pointer"
+                              style={{ border: "1px solid var(--spark-border)" }}
+                            >
+                              <ArrowUp size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === slideOrder.length - 1}
+                              onClick={() =>
+                                setSlideOrder((prev) => {
+                                  const copy = [...prev];
+                                  [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
+                                  return copy;
+                                })
+                              }
+                              aria-label={`Move ${meta.label} down`}
+                              className="p-1 rounded disabled:opacity-30 cursor-pointer"
+                              style={{ border: "1px solid var(--spark-border)" }}
+                            >
+                              <ArrowDown size={11} />
+                            </button>
+                          </div>
+                        </div>
+                        {checked ? (
+                          <input
+                            type="text"
+                            value={slideNotes[id] ?? ""}
+                            onChange={(e) =>
+                              setSlideNotes((prev) => ({ ...prev, [id]: e.target.value }))
+                            }
+                            placeholder={`Optional buyer callout note for ${meta.label}…`}
+                            className="spark-input w-full px-2 py-1 text-[11px]"
+                            style={{ borderRadius: 6 }}
+                          />
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              disabled={creatingFollowup || !tenantId}
+              onClick={() => void handleGeneratePostWave()}
+              className="spark-btn-ghost !py-2 !px-3 !text-xs font-semibold cursor-pointer"
+              title="Auto-assemble a 30-day post-wave follow-up deck for this retailer"
+            >
+              {creatingFollowup ? "Building follow-up…" : "1-Click Post-Wave Follow-Up"}
+            </button>
+            <div className="flex items-center gap-2">
+              <SparkGhostButton onClick={() => onOpenChange(false)}>
+                Close
+              </SparkGhostButton>
+              <SparkPrimaryButton type="submit" disabled={creating || !tenantId}>
+                <Link2 size={14} strokeWidth={1.75} />
+                {creating ? "Generating readout…" : "Generate buyer readout"}
+              </SparkPrimaryButton>
+            </div>
           </div>
         </form>
 

@@ -44,8 +44,16 @@ const FIELD = {
   color: "var(--spark-text)",
 } as const;
 
+export type SavedViewSurface =
+  | "buyer_report"
+  | "shelf_voice"
+  | "program_report"
+  | "retailer_pos"
+  | "sku_scorecard"
+  | "roi_pacing";
+
 const SavedViewsInner: React.FC<{
-  surface: "buyer_report" | "shelf_voice" | "program_report" | "retailer_pos";
+  surface: SavedViewSurface;
   tenantId: string | null;
   currentFilters: SavedViewFilters;
   onApply: (filters: SavedViewFilters) => void;
@@ -538,7 +546,7 @@ const SavedViewsInner: React.FC<{
 };
 
 export const SavedViewsDigestBar: React.FC<{
-  surface: "buyer_report" | "shelf_voice" | "program_report" | "retailer_pos";
+  surface: SavedViewSurface;
   currentFilters: SavedViewFilters;
   onApply: (filters: SavedViewFilters) => void;
   defaultPlaceholder?: string;

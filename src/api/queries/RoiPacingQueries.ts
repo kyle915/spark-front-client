@@ -5,11 +5,15 @@ export const RoiPacingPageQuery = graphql`
     $month: String
     $groupBy: String!
     $sortBy: String!
+    $states: [String!]
+    $chains: [String!]
   ) {
     demoBudgetPacingAndLeaderboard(
       month: $month
       groupBy: $groupBy
       sortBy: $sortBy
+      states: $states
+      chains: $chains
     ) {
       month
       monthEnd
@@ -46,6 +50,15 @@ export const RoiPacingPageQuery = graphql`
         unitsPerDollar
         revenuePerDollar
         note
+      }
+      monthlyTrend {
+        month
+        label
+        targetAmount
+        spentAmount
+        committedAmount
+        projectedAmount
+        visitCount
       }
     }
   }

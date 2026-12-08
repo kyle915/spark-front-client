@@ -81,7 +81,22 @@ const Query = graphql`
         hours
         samplesPerHour
         unitsPerHour
+        conversionPct
+        avgUnitsPerVisit
       }
+      heatmap {
+        weekday
+        daypart
+        recaps
+        sampled
+        sold
+        hours
+        unitsPerHour
+        conversionPct
+        avgUnitsPerVisit
+        avgConsumersPerVisit
+      }
+      retailers
       recapsWithoutHours
       headline
       ratesHeld
@@ -483,9 +498,189 @@ export const EfficiencyTable: React.FC<{
   );
 };
 
+const HEATMAP_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const HEATMAP_PARTS = ["Morning", "Midday", "Afternoon", "Evening"] as const;
+type HeatmapMetric = "conversionPct" | "avgUnitsPerVisit" | "unitsPerHour";
+
+const DayTimeHeatmap: React.FC<{
+  cells: ReadonlyArray<{
+    readonly weekday: string;
+    readonly daypart: string;
+    readonly recaps: number;
+    readonly sampled: number;
+    readonly sold: number;
+    readonly hours: number;
+    readonly unitsPerHour: number | null | undefined;
+    readonly conversionPct: number | null | undefined;
+    readonly avgUnitsPerVisit: number | null | undefined;
+    readonly avgConsumersPerVisit: number | null | undefined;
+  }>;
+  retailers: readonly string[];
+  selectedRetailer: string;
+  onSelectRetailer: (v: string) => void;
+}> = ({ cells, retailers, selectedRetailer, onSelectRetailer }) => {
+  const [metric, setMetric] = useState<HeatmapMetric>("conversionPct");
+
+  const cellMap = useMemo(() => {
+    const m = new Map<string, (typeof cells)[number]>();
+    for (const c of cells) {
+      m.set(`${c.weekday}|${c.daypart}`, c);
+    }
+    return m;
+  }, [cells]);
+
+  const maxVal = useMemo(() => {
+    let best = 0;
+    for (const c of cells) {
+      const v = c[metric];
+      if (typeof v === "number" && Number.isFinite(v) && v > best) best = v;
+    }
+    return best;
+  }, [cells, metric]);
+
+  const activeCells = cells.filter((c) => c.recaps > 0);
+  if (activeCells.length === 0) return null;
+
+  return (
+    <section className="spark-card p-5 overflow-hidden mb-4" aria-label="Day and time conversion heatmap">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h4 className="label-mini m-0">Day × time-of-day heatmap</h4>
+          <p className="text-xs mt-0.5 m-0" style={meta}>
+            Find the highest-converting weekday and shift-start windows across your approved demos.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {retailers.length > 1 ? (
+            <select
+              aria-label="Filter heatmap by retailer banner"
+              value={selectedRetailer}
+              onChange={(e) => onSelectRetailer(e.target.value)}
+              className="rounded-lg px-2 py-1 text-xs"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-field-bg, var(--spark-surface))",
+                color: "var(--spark-text)",
+              }}
+            >
+              <option value="">All banners</option>
+              {retailers.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <div
+            className="inline-flex rounded-lg p-0.5"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            {(
+              [
+                ["conversionPct", "Conv %"],
+                ["avgUnitsPerVisit", "Units/demo"],
+                ["unitsPerHour", "Sold/hr"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMetric(key)}
+                className="px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer"
+                style={
+                  metric === key
+                    ? { background: "var(--spark-lime)", color: "var(--spark-on-accent)" }
+                    : { color: "var(--spark-text-secondary)" }
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-separate" style={{ borderSpacing: "4px" }}>
+          <thead>
+            <tr>
+              <th className="text-left font-medium py-1 pr-2" style={meta}>Shift start</th>
+              {HEATMAP_DAYS.map((day) => (
+                <th key={day} className="text-center font-medium py-1 px-1.5" style={meta}>
+                  {day}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {HEATMAP_PARTS.map((part) => (
+              <tr key={part}>
+                <th scope="row" className="text-left font-medium py-2 pr-2 whitespace-nowrap" style={meta}>
+                  {part}
+                </th>
+                {HEATMAP_DAYS.map((day) => {
+                  const cell = cellMap.get(`${day}|${part}`);
+                  const raw = cell ? cell[metric] : null;
+                  const hasData = Boolean(cell && cell.recaps > 0);
+                  const ratio =
+                    typeof raw === "number" && maxVal > 0 ? Math.min(1, raw / maxVal) : 0;
+                  const alpha = hasData && typeof raw === "number" && raw > 0 ? 0.1 + ratio * 0.48 : 0;
+                  const display =
+                    !hasData || raw == null
+                      ? "—"
+                      : metric === "conversionPct"
+                        ? `${raw.toFixed(1)}%`
+                        : raw.toFixed(1);
+                  return (
+                    <td
+                      key={`${day}-${part}`}
+                      className="text-center rounded-lg px-2 py-2 tab-num transition"
+                      style={{
+                        background:
+                          alpha > 0
+                            ? `rgba(var(--spark-ok-rgb), ${alpha.toFixed(2)})`
+                            : "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-hairline, var(--spark-border))",
+                        color: hasData ? "var(--spark-text)" : "var(--spark-text-meta)",
+                      }}
+                      title={
+                        hasData && cell
+                          ? `${day} ${part}: ${cell.recaps} demos · ${cell.sampled} sampled · ${cell.sold} sold${cell.conversionPct != null ? ` · ${cell.conversionPct}% conv` : ""}`
+                          : `${day} ${part}: no demos`
+                      }
+                    >
+                      <div className="font-semibold text-[12px] leading-tight">{display}</div>
+                      {hasData && cell ? (
+                        <div className="text-[10px] mt-0.5 opacity-75">
+                          {cell.recaps} {cell.recaps === 1 ? "demo" : "demos"}
+                        </div>
+                      ) : null}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
+
 const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> = (props) => {
   const scope = useActiveTerritoryScope();
-  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const [bannerFilter, setBannerFilter] = useState("");
+  const territoryArgs = useMemo(() => {
+    const base = territoryFilterArgs(scope);
+    if (!bannerFilter) return base;
+    return {
+      ...base,
+      chains: [bannerFilter],
+    };
+  }, [scope, bannerFilter]);
   const data = useLazyLoadQuery<QueryType>(
     Query,
     { ...props, ...territoryArgs },
@@ -499,14 +694,7 @@ const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> =
       </p>
     );
   }
-  if (eff.total.hours <= 0) {
-    return (
-      <p className="text-sm" style={meta}>
-        Per-hour results need clocked shifts. None of the {eff.total.recaps} activations in
-        this range have clock-in and clock-out times.
-      </p>
-    );
-  }
+  const hasHours = eff.total.hours > 0;
   const weekdays = eff.byWeekday.map(cleanRates);
   const dayparts = eff.byDaypart.map(cleanRates);
   const stores = eff.topStores.map(cleanRates);
@@ -514,70 +702,85 @@ const Body: React.FC<{ tenantId: string; startDate: string; endDate: string }> =
     eff.headline.trim() || efficiencyHeadline(weekdays, dayparts) || "";
   return (
     <>
-      <div className="flex items-end gap-10 flex-wrap mb-4">
-        <div>
-          <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
-            {samplesPerHourText(eff.total)}
-          </p>
-          <p className="label-mini mt-1">Samples per staffed hour</p>
-        </div>
-        <div>
-          <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
-            {unitsPerHourText(eff.total)}
-          </p>
-          <p className="label-mini mt-1">Units sold per staffed hour</p>
-        </div>
-        {headline ? <p className="text-sm max-w-md">{headline}</p> : null}
-      </div>
-      {weekdays.length > 0 || dayparts.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {weekdays.length > 0 ? (
-            <EfficiencyTable title="By day of week" first="Day" rows={weekdays} />
+      <DayTimeHeatmap
+        cells={eff.heatmap ?? []}
+        retailers={eff.retailers ?? []}
+        selectedRetailer={bannerFilter}
+        onSelectRetailer={setBannerFilter}
+      />
+      {!hasHours ? (
+        <p className="text-sm" style={meta}>
+          Per-hour rates need clocked shifts. None of the {eff.total.recaps} activations in
+          this range have clock-in and clock-out times yet.
+        </p>
+      ) : (
+        <>
+          <div className="flex items-end gap-10 flex-wrap mb-4">
+            <div>
+              <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
+                {samplesPerHourText(eff.total)}
+              </p>
+              <p className="label-mini mt-1">Samples per staffed hour</p>
+            </div>
+            <div>
+              <p className="text-3xl font-semibold tabular-nums" style={{ letterSpacing: "-0.03em" }}>
+                {unitsPerHourText(eff.total)}
+              </p>
+              <p className="label-mini mt-1">Units sold per staffed hour</p>
+            </div>
+            {headline ? <p className="text-sm max-w-md">{headline}</p> : null}
+          </div>
+          {weekdays.length > 0 || dayparts.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {weekdays.length > 0 ? (
+                <EfficiencyTable title="By day of week" first="Day" rows={weekdays} />
+              ) : null}
+              {dayparts.length > 0 ? (
+                <EfficiencyTable title="By time of day" first="Shift start" rows={dayparts} />
+              ) : null}
+            </div>
           ) : null}
-          {dayparts.length > 0 ? (
-            <EfficiencyTable title="By time of day" first="Shift start" rows={dayparts} />
+          {stores.length > 0 ? (
+            <div
+              className={
+                weekdays.length > 0 || dayparts.length > 0
+                  ? "mt-4 space-y-3"
+                  : "space-y-3"
+              }
+            >
+              <EfficiencyTable
+                title="Top stores by units sold"
+                first="Store"
+                rows={stores}
+                showSold
+                cleanStoreLabels
+                tenantId={props.tenantId}
+                startDate={props.startDate}
+                endDate={props.endDate}
+              />
+              <RebookTopStoresBar
+                storeNames={pickTopStoresForWave(
+                  stores.map((s) => ({
+                    label: formatStoreEfficiencyLabel(s.label) || s.label,
+                    sold: s.sold,
+                    unitsPerHour: s.unitsPerHour,
+                  })),
+                )}
+                noun="top-converting stores"
+              />
+            </div>
           ) : null}
-        </div>
-      ) : null}
-      {stores.length > 0 ? (
-        <div
-          className={
-            weekdays.length > 0 || dayparts.length > 0
-              ? "mt-4 space-y-3"
-              : "space-y-3"
-          }
-        >
-          <EfficiencyTable
-            title="Top stores by units sold"
-            first="Store"
-            rows={stores}
-            showSold
-            cleanStoreLabels
-            tenantId={props.tenantId}
-            startDate={props.startDate}
-            endDate={props.endDate}
-          />
-          <RebookTopStoresBar
-            storeNames={pickTopStoresForWave(
-              stores.map((s) => ({
-                label: formatStoreEfficiencyLabel(s.label) || s.label,
-                sold: s.sold,
-                unitsPerHour: s.unitsPerHour,
-              })),
-            )}
-            noun="top-converting stores"
-          />
-        </div>
-      ) : null}
-      <p className="text-xs mt-3" style={meta}>
-        Hours are clocked ambassador time.
-        {eff.recapsWithoutHours > 0
-          ? ` ${eff.recapsWithoutHours} activation${eff.recapsWithoutHours === 1 ? " has" : "s have"} no clock times and ${eff.recapsWithoutHours === 1 ? "is" : "are"} left out of the per-hour figures.`
-          : ""}
-        {eff.ratesHeld > 0
-          ? " A per-hour figure is held when the clocked time cannot support it."
-          : ""}
-      </p>
+          <p className="text-xs mt-3" style={meta}>
+            Hours are clocked ambassador time.
+            {eff.recapsWithoutHours > 0
+              ? ` ${eff.recapsWithoutHours} activation${eff.recapsWithoutHours === 1 ? " has" : "s have"} no clock times and ${eff.recapsWithoutHours === 1 ? "is" : "are"} left out of the per-hour figures.`
+              : ""}
+            {eff.ratesHeld > 0
+              ? " A per-hour figure is held when the clocked time cannot support it."
+              : ""}
+          </p>
+        </>
+      )}
     </>
   );
 };

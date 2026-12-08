@@ -78,6 +78,52 @@ export const StoreProfileQuery = graphql`
         receiptPurchaseTotal
         redemptionRatePct
       }
+      shareToken
+      benchmark {
+        brandAvgConversion
+        brandAvgConsumers
+        brandAvgUnitsSold
+        chainName
+        chainAvgConversion
+        chainAvgConsumers
+        chainAvgUnitsSold
+        conversionVsBrandPp
+        conversionVsChainPp
+      }
+      shelfAudit {
+        auditedVisits
+        osaRatePct
+        priceTagRatePct
+        oosGapVisits
+        avgFacings
+        latestPrice
+        targetMsrp
+        priceDriftPct
+        recentChecks {
+          eventDate
+          recapUuid
+          productOnShelf
+          priceTagVisible
+          outOfStockGap
+          facings
+          price
+        }
+      }
+      posHalo {
+        available
+        note
+        baselineAvgUnits
+        demoWeekLiftPct
+        postDemoHaloPct
+        weeks {
+          offset
+          label
+          avgUnits
+          totalUnits
+          storeWeeks
+          liftPct
+        }
+      }
       staff @skip(if: $isClient) {
         inReview
         people {

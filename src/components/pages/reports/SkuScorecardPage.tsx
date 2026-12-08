@@ -27,7 +27,8 @@ import SparkThumb from "@/shared/SparkThumb";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { CountReel } from "@/motion/CountReel";
-import { StudioKpiSkeleton } from "@/motion/StudioKpiCard";
+import { KpiDeltaBadge, StudioKpiSkeleton } from "@/motion/StudioKpiCard";
+import { SavedViewsDigestBar } from "@/pilot/SavedViewsDigestBar";
 import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import type { TenantSkuScorecardQuery as TenantSkuScorecardQueryType } from "@api/queries/__generated__/TenantSkuScorecardQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
@@ -121,6 +122,43 @@ const LeaderPill: React.FC = () => (
     <span>Leader</span>
   </span>
 );
+
+const SkuWeeklyTrendSvg: React.FC<{
+  points?: readonly { readonly weekStart: string; readonly unitsSold: number }[] | null;
+  width?: number;
+  height?: number;
+}> = ({ points, width = 76, height = 22 }) => {
+  if (!points || points.length < 2) return null;
+  const vals = points.map((p) => p.unitsSold);
+  const max = Math.max(...vals, 1);
+  const min = Math.min(...vals, 0);
+  const span = Math.max(max - min, 1);
+  const stepX = (width - 4) / (vals.length - 1);
+  const coords = vals.map((v, idx) => {
+    const x = 2 + idx * stepX;
+    const y = height - 3 - ((v - min) / span) * (height - 6);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const trendUp = vals[vals.length - 1] >= vals[0];
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="inline-block shrink-0"
+      aria-label={`Weekly units trend: ${vals.join(", ")}`}
+    >
+      <polyline
+        fill="none"
+        stroke={trendUp ? "var(--spark-ok-ink)" : "var(--spark-text-meta)"}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={coords.join(" ")}
+      />
+    </svg>
+  );
+};
 
 const VolumeMicroBar: React.FC<{ pct: number; accent?: boolean }> = ({
   pct,
@@ -328,7 +366,7 @@ export const SkuComparisonMatrix: React.FC<{
                     ...(tint ?? {}),
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span
                       className="text-base font-bold"
                       style={{
@@ -341,7 +379,21 @@ export const SkuComparisonMatrix: React.FC<{
                         ? `${sku.conversionPct.toFixed(1)}%`
                         : "—"}
                     </span>
-                    {isLeader ? <LeaderPill /> : null}
+                    <div className="flex items-center gap-1.5">
+                      {sku.conversionDeltaPp != null ? (
+                        <KpiDeltaBadge
+                          direction={
+                            sku.conversionDeltaPp > 0.2
+                              ? "up"
+                              : sku.conversionDeltaPp < -0.2
+                                ? "down"
+                                : "flat"
+                          }
+                          label={`${sku.conversionDeltaPp > 0 ? "+" : ""}${sku.conversionDeltaPp.toFixed(1)}pp`}
+                        />
+                      ) : null}
+                      {isLeader ? <LeaderPill /> : null}
+                    </div>
                   </div>
                 </td>
               );
@@ -414,7 +466,7 @@ export const SkuComparisonMatrix: React.FC<{
                       "1px solid var(--spark-hairline, var(--spark-border))",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span
                       className="text-base font-bold"
                       style={{
@@ -425,8 +477,30 @@ export const SkuComparisonMatrix: React.FC<{
                     >
                       <CountReel value={sku.unitsSold} />
                     </span>
-                    {isLeader ? <LeaderPill /> : null}
+                    <div className="flex items-center gap-1.5">
+                      {sku.unitsDeltaPct != null ? (
+                        <KpiDeltaBadge
+                          direction={
+                            sku.unitsDeltaPct > 0.5
+                              ? "up"
+                              : sku.unitsDeltaPct < -0.5
+                                ? "down"
+                                : "flat"
+                          }
+                          label={`${sku.unitsDeltaPct > 0 ? "+" : ""}${sku.unitsDeltaPct.toFixed(1)}%`}
+                        />
+                      ) : null}
+                      {isLeader ? <LeaderPill /> : null}
+                    </div>
                   </div>
+                  {sku.weeklyTrend && sku.weeklyTrend.length >= 2 ? (
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <span className="text-[10px]" style={{ color: "var(--spark-text-meta)" }}>
+                        Weekly units ({sku.weeklyTrend.length}w)
+                      </span>
+                      <SkuWeeklyTrendSvg points={sku.weeklyTrend} width={72} height={18} />
+                    </div>
+                  ) : null}
                   {pct > 0 ? (
                     <div
                       className="mt-1.5 h-1.5 w-full rounded-full overflow-hidden"
@@ -916,8 +990,32 @@ export const SkuScorecardTable: React.FC<{
                     <VolumeMicroBar pct={samplesBarPct} />
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-semibold whitespace-nowrap align-top">
-                    <div>{item.unitsSold.toLocaleString("en-US")}</div>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <span>{item.unitsSold.toLocaleString("en-US")}</span>
+                      {item.unitsDeltaPct != null ? (
+                        <span
+                          className="text-[10px] font-medium"
+                          style={{
+                            color:
+                              item.unitsDeltaPct > 0.5
+                                ? "var(--spark-ok-ink)"
+                                : item.unitsDeltaPct < -0.5
+                                  ? "var(--spark-orange)"
+                                  : "var(--spark-text-meta)",
+                          }}
+                          title={`Prior window: ${item.priorUnitsSold ?? 0} units`}
+                        >
+                          {item.unitsDeltaPct > 0 ? "+" : ""}
+                          {item.unitsDeltaPct.toFixed(0)}%
+                        </span>
+                      ) : null}
+                    </div>
                     <VolumeMicroBar pct={soldBarPct} accent />
+                    {item.weeklyTrend && item.weeklyTrend.length >= 2 ? (
+                      <div className="mt-1 flex justify-end">
+                        <SkuWeeklyTrendSvg points={item.weeklyTrend} width={60} height={14} />
+                      </div>
+                    ) : null}
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
                     {item.unitsPerDemo != null
@@ -928,9 +1026,27 @@ export const SkuScorecardTable: React.FC<{
                     className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top"
                     style={convTint}
                   >
-                    {item.conversionPct != null
-                      ? `${item.conversionPct.toFixed(1)}%`
-                      : "—"}
+                    <div>
+                      {item.conversionPct != null
+                        ? `${item.conversionPct.toFixed(1)}%`
+                        : "—"}
+                    </div>
+                    {item.conversionDeltaPp != null ? (
+                      <div
+                        className="text-[10px]"
+                        style={{
+                          color:
+                            item.conversionDeltaPp > 0.2
+                              ? "var(--spark-ok-ink)"
+                              : item.conversionDeltaPp < -0.2
+                                ? "var(--spark-orange)"
+                                : "var(--spark-text-meta)",
+                        }}
+                      >
+                        {item.conversionDeltaPp > 0 ? "+" : ""}
+                        {item.conversionDeltaPp.toFixed(1)}pp
+                      </div>
+                    ) : null}
                   </td>
                   <td
                     className="px-2.5 lg:px-3 py-2.5 text-right tab-num font-medium whitespace-nowrap align-top"
@@ -1406,6 +1522,27 @@ export default function SkuScorecardPage() {
                   </SparkGhostButton>
                 </div>
               }
+            />
+
+            <SavedViewsDigestBar
+              surface="sku_scorecard"
+              defaultPlaceholder="SKU Scorecard · Last 90 days"
+              currentFilters={{
+                range: uiRangeKey,
+                ...(uiCustomFrom ? { customFrom: uiCustomFrom } : {}),
+                ...(uiCustomTo ? { customTo: uiCustomTo } : {}),
+                ...(scope.active && scope.states.length > 0
+                  ? { states: scope.states.join(",") }
+                  : {}),
+                ...(scope.active && scope.chains.length > 0
+                  ? { chains: scope.chains.join(",") }
+                  : {}),
+              }}
+              onApply={(f) => {
+                if (f.range) handleRangeKey(f.range as SkuScorecardRangeKey);
+                if (f.customFrom !== undefined) handleCustomFrom(f.customFrom);
+                if (f.customTo !== undefined) handleCustomTo(f.customTo);
+              }}
             />
 
             <div className="flex flex-wrap items-center gap-3">

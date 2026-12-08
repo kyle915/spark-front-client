@@ -37,6 +37,24 @@ export const COMMAND_PALETTE_ROUTES: readonly CommandPaletteRouteTarget[] = [
     aliases: ["sku scorecard", "sku", "scorecard", "flavor", "conversion"],
   },
   {
+    id: "rebates",
+    label: "Rebates & Trial",
+    to: "/reports/rebates",
+    aliases: ["rebates", "receipts", "trial", "redemptions", "cashback"],
+  },
+  {
+    id: "sample-stock",
+    label: "Sample Stock & Runway",
+    to: "/sample-stock",
+    aliases: ["sample stock", "runway", "replenishment", "cases", "inventory"],
+  },
+  {
+    id: "data-sync",
+    label: "Google Sheets Sync & BI Feeds",
+    to: "/ai-connector#data-sync",
+    aliases: ["sheets", "google sheets", "export", "xlsx", "data pack", "bi", "csv feed"],
+  },
+  {
     id: "brand-kit",
     label: "Brand Kit",
     to: "/brand-kit",

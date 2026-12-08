@@ -33,6 +33,8 @@ export const PitchDeckMutationsCreateDeckMutation = graphql`
     $passcode: String
     $expiresInDays: Int
     $pinnedPhotoIds: [String!]
+    $slideConfigJson: String
+    $deckType: String
   ) {
     createBuyerPitchDeck(
       title: $title
@@ -48,6 +50,8 @@ export const PitchDeckMutationsCreateDeckMutation = graphql`
       passcode: $passcode
       expiresInDays: $expiresInDays
       pinnedPhotoIds: $pinnedPhotoIds
+      slideConfigJson: $slideConfigJson
+      deckType: $deckType
     ) {
       ok
       error
@@ -84,6 +88,51 @@ export const PitchDeckMutationsRevokeDeckMutation = graphql`
         token
         title
         revokedAt
+      }
+    }
+  }
+`;
+
+export const PitchDeckMutationsCreatePostWaveFollowupMutation = graphql`
+  mutation PitchDeckMutationsCreatePostWaveFollowupMutation(
+    $tenantId: ID
+    $requestId: ID
+    $retailerFilter: String
+    $marketFilter: String
+    $buyerName: String
+    $includeCosts: Boolean!
+    $slideConfigJson: String
+  ) {
+    createPostWaveFollowupDeck(
+      tenantId: $tenantId
+      requestId: $requestId
+      retailerFilter: $retailerFilter
+      marketFilter: $marketFilter
+      buyerName: $buyerName
+      includeCosts: $includeCosts
+      slideConfigJson: $slideConfigJson
+    ) {
+      ok
+      error
+      deck {
+        uuid
+        token
+        title
+        subtitle
+        buyerName
+        periodStart
+        periodEnd
+        retailerFilter
+        marketFilter
+        includeCosts
+        hasPasscode
+        expiresAt
+        revokedAt
+        photoCount
+        viewCount
+        createdAt
+        createdByEmail
+        deckType
       }
     }
   }

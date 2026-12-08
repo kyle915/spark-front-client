@@ -29,6 +29,14 @@ export interface SkuSampleQuoteLike {
   readonly eventDate?: string | null | undefined;
 }
 
+export interface SkuTrendPointLike {
+  readonly weekStart: string;
+  readonly demos: number;
+  readonly samples: number;
+  readonly unitsSold: number;
+  readonly conversionPct?: number | null | undefined;
+}
+
 export interface SkuScorecardItemLike {
   readonly productId: string;
   readonly productName: string;
@@ -41,6 +49,13 @@ export interface SkuScorecardItemLike {
   readonly conversionPct?: number | null | undefined;
   readonly firstTimePct?: number | null | undefined;
   readonly themesSource: string;
+  readonly priorDemosCount?: number | null | undefined;
+  readonly priorSamplesCount?: number | null | undefined;
+  readonly priorUnitsSold?: number | null | undefined;
+  readonly priorConversionPct?: number | null | undefined;
+  readonly unitsDeltaPct?: number | null | undefined;
+  readonly conversionDeltaPp?: number | null | undefined;
+  readonly weeklyTrend?: readonly SkuTrendPointLike[] | null | undefined;
   readonly topRetailers: readonly SkuRetailerPerformanceLike[];
   readonly feedbackThemes: readonly SkuFeedbackThemeLike[];
   readonly sampleQuotes: readonly SkuSampleQuoteLike[];

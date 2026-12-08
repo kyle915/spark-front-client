@@ -9,23 +9,39 @@ import React, {
 import { Link } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
-import { Bar } from "react-chartjs-2";
+import { Bar, Line } from "react-chartjs-2";
 import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Download,
   Search,
   Tag,
   TrendingUp,
 } from "lucide-react";
 import "@/lib/sparkChartRegister";
 import { useAuthStore } from "@/store/authStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAppearance } from "@/theme/appearance";
-import { barSeries, chartOptions, valueLabels } from "@/lib/sparkChart";
+import {
+  barSeries,
+  chartOptions,
+  hoverCrosshairPlugin,
+  lineSeries,
+  percentLabel,
+  seriesColor,
+  valueLabels,
+} from "@/lib/sparkChart";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { TideProgress } from "@/motion/PlanAndTideMoments";
@@ -110,8 +126,25 @@ interface ShelfHeaderSnapshot {
   suggestedStates: string[];
 }
 
+function downloadShelfCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const ShelfVoiceBody: React.FC<{
   tenantId: string;
+  scope: ActiveTerritoryScope;
   periodStart: string | null;
   periodEnd: string | null;
   isPending: boolean;
@@ -124,6 +157,7 @@ const ShelfVoiceBody: React.FC<{
   onHeaderSnapshot: (snap: ShelfHeaderSnapshot) => void;
 }> = ({
   tenantId,
+  scope,
   periodStart,
   periodEnd,
   isPending,
@@ -137,6 +171,7 @@ const ShelfVoiceBody: React.FC<{
 }) => {
   useAppearance();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
   const data = useLazyLoadQuery<ShelfVoiceHubQueryType>(
     ShelfVoiceHubQuery,
@@ -144,6 +179,7 @@ const ShelfVoiceBody: React.FC<{
       tenantId,
       startDate: periodStart,
       endDate: periodEnd,
+      ...territoryArgs,
     },
     { fetchPolicy: "store-and-network" },
   );
@@ -301,12 +337,25 @@ const ShelfVoiceBody: React.FC<{
             <p className="display text-3xl font-bold tab-num" style={TEXT}>
               {hub.osaRatePct != null ? `${hub.osaRatePct}%` : "—"}
             </p>
-            {hub.osaRatePct != null ? (
-              <KpiDeltaBadge
-                direction={hub.osaRatePct >= 85 ? "up" : "down"}
-                label={hub.osaRatePct >= 85 ? "Healthy OSA" : "Below 85% target"}
-              />
-            ) : null}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {hub.osaDeltaPp != null ? (
+                <KpiDeltaBadge
+                  direction={
+                    hub.osaDeltaPp > 0.2
+                      ? "up"
+                      : hub.osaDeltaPp < -0.2
+                        ? "down"
+                        : "flat"
+                  }
+                  label={`${hub.osaDeltaPp > 0 ? "+" : ""}${hub.osaDeltaPp.toFixed(1)}pp vs prior`}
+                />
+              ) : hub.osaRatePct != null ? (
+                <KpiDeltaBadge
+                  direction={hub.osaRatePct >= 85 ? "up" : "down"}
+                  label={hub.osaRatePct >= 85 ? "Healthy OSA" : "Below 85% target"}
+                />
+              ) : null}
+            </div>
           </div>
           <TideProgress
             height={8}
@@ -335,12 +384,25 @@ const ShelfVoiceBody: React.FC<{
             <p className="display text-3xl font-bold tab-num" style={TEXT}>
               {hub.priceTagRatePct != null ? `${hub.priceTagRatePct}%` : "—"}
             </p>
-            {hub.priceTagRatePct != null ? (
-              <KpiDeltaBadge
-                direction={hub.priceTagRatePct >= 80 ? "up" : "down"}
-                label={hub.priceTagRatePct >= 80 ? "Tagged" : "Missing tags"}
-              />
-            ) : null}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {hub.priceTagDeltaPp != null ? (
+                <KpiDeltaBadge
+                  direction={
+                    hub.priceTagDeltaPp > 0.2
+                      ? "up"
+                      : hub.priceTagDeltaPp < -0.2
+                        ? "down"
+                        : "flat"
+                  }
+                  label={`${hub.priceTagDeltaPp > 0 ? "+" : ""}${hub.priceTagDeltaPp.toFixed(1)}pp vs prior`}
+                />
+              ) : hub.priceTagRatePct != null ? (
+                <KpiDeltaBadge
+                  direction={hub.priceTagRatePct >= 80 ? "up" : "down"}
+                  label={hub.priceTagRatePct >= 80 ? "Tagged" : "Missing tags"}
+                />
+              ) : null}
+            </div>
           </div>
           <TideProgress
             height={8}
@@ -428,7 +490,50 @@ const ShelfVoiceBody: React.FC<{
         </div>
       </section>
 
-      {/* 2. OSA by Market (Chart <-> Table) */}
+      {/* 2. Weekly OSA % & Price-Tag Trend + OSA by Market */}
+      {(hub.weeklyTrend?.length ?? 0) > 1 ? (
+        <section className="spark-card p-5 space-y-2">
+          <ChartBlock
+            title="Weekly OSA % & price-tag compliance trend"
+            height={210}
+            categoryHeader="Week"
+            valueHeader="OSA %"
+            secondaryHeader="Price tag %"
+            tableRows={(hub.weeklyTrend ?? []).map((w) => ({
+              label: w.weekStart,
+              value: w.osaRatePct != null ? `${w.osaRatePct}%` : "—",
+              secondary: w.priceTagRatePct != null ? `${w.priceTagRatePct}%` : "—",
+            }))}
+          >
+            <Line
+              data={{
+                labels: (hub.weeklyTrend ?? []).map((w) => w.weekStart),
+                datasets: [
+                  lineSeries({
+                    label: "OSA %",
+                    data: (hub.weeklyTrend ?? []).map((w) => w.osaRatePct ?? null),
+                    color: seriesColor(0),
+                  }),
+                  lineSeries({
+                    label: "Price tag %",
+                    data: (hub.weeklyTrend ?? []).map((w) => w.priceTagRatePct ?? null),
+                    color: seriesColor(3),
+                  }),
+                ],
+              }}
+              options={chartOptions<"line">({
+                legend: true,
+                format: percentLabel,
+              })}
+              plugins={[hoverCrosshairPlugin]}
+            />
+          </ChartBlock>
+          <p className="text-xs" style={META}>
+            Weekly compliance trajectory across audited shelf visits in this date window.
+          </p>
+        </section>
+      ) : null}
+
       {marketOsaRows.length > 1 ? (
         <section className="spark-card p-5 space-y-2">
           <ChartBlock
@@ -477,22 +582,74 @@ const ShelfVoiceBody: React.FC<{
                 : "Click any store to inspect visits, logistics notes, and shelf history in StoreSheet."}
             </p>
           </div>
-          <label className="relative flex items-center">
-            <Search
-              size={14}
-              className="absolute left-2.5 pointer-events-none"
-              style={META}
-            />
-            <input
-              type="search"
-              value={storeQuery}
-              onChange={(e) => setStoreQuery(e.target.value)}
-              placeholder="Search store or market…"
-              aria-label="Search stores in shelf compliance table"
-              className="pl-8 pr-3 py-1.5 rounded-lg text-xs w-56"
-              style={FIELD_STYLE}
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative flex items-center">
+              <Search
+                size={14}
+                className="absolute left-2.5 pointer-events-none"
+                style={META}
+              />
+              <input
+                type="search"
+                value={storeQuery}
+                onChange={(e) => setStoreQuery(e.target.value)}
+                placeholder="Search store or market…"
+                aria-label="Search stores in shelf compliance table"
+                className="pl-8 pr-3 py-1.5 rounded-lg text-xs w-56"
+                style={FIELD_STYLE}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={visibleStores.length === 0}
+              onClick={() =>
+                downloadShelfCsv(
+                  `shelf-compliance-${effectiveStart || "all"}-to-${effectiveEnd || "now"}.csv`,
+                  [
+                    "Store",
+                    "Market",
+                    "State",
+                    "Visits",
+                    "Latest Date",
+                    "Latest Status",
+                    "OSA %",
+                    "Latest Facings",
+                    "Avg Facings",
+                    "Latest Shelf Price ($)",
+                    "Price Drift %",
+                    "Missing Tags",
+                    "OOS Gaps",
+                    "Stockout Signal",
+                    "Competitor Promo",
+                  ],
+                  visibleStores.map((row) => {
+                    const drift = computePriceDrift(row.latestPrice, targetMsrp);
+                    return [
+                      row.storeName,
+                      row.market,
+                      row.stateCode,
+                      row.visitCount,
+                      row.latestDate,
+                      row.latestStatus,
+                      row.osaRatePct,
+                      row.latestFacings,
+                      row.avgFacings,
+                      row.latestPrice,
+                      drift ? drift.deltaPct : row.priceDriftPct,
+                      row.missingTagVisits,
+                      row.oosGapVisits,
+                      row.stockoutSignal,
+                      row.competitorPromo,
+                    ];
+                  }),
+                )
+              }
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download size={12.5} aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          </div>
         </div>
 
         <div
@@ -1085,8 +1242,14 @@ const ShelfVoiceBody: React.FC<{
 
 export const ShelfVoicePage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
   const environment = useRelayEnvironment();
   const [isPending, startTransition] = useTransition();
+
+  const handleResetToNational = useCallback(() => {
+    startTransition(() => setMode("national"));
+  }, [setMode]);
 
   const [uiRange, setUiRange] = useState<PilotRangeKey>("90d");
   const [queryRange, setQueryRange] = useState<PilotRangeKey>("90d");
@@ -1223,6 +1386,11 @@ export const ShelfVoicePage: React.FC = () => {
             }
           />
 
+          <TerritoryScopeBadge
+            scope={scope}
+            onResetToNational={handleResetToNational}
+          />
+
           <SavedViewsDigestBar
             surface="shelf_voice"
             defaultPlaceholder="Shelf OOS & MSRP Drift · Last 90d"
@@ -1271,6 +1439,7 @@ export const ShelfVoicePage: React.FC = () => {
             <ShelfVoiceBody
               key={String(tenantId)}
               tenantId={String(tenantId)}
+              scope={scope}
               periodStart={queryStart}
               periodEnd={queryEnd}
               isPending={isPending}

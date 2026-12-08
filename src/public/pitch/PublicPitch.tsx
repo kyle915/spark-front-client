@@ -984,6 +984,7 @@ const PublicPitch: React.FC = () => {
                     style={{ color: muted }}
                   >
                     {brandDisplayName || "Brand"} · {slide.label}
+                    {data.deckType === "post_wave_followup" ? " · Post-Wave Follow-Up" : ""}
                   </p>
                   <h2
                     className="display text-2xl font-bold mt-1"
@@ -1007,6 +1008,23 @@ const PublicPitch: React.FC = () => {
                   </button>
                 ) : null}
               </div>
+
+              {(() => {
+                const noteKey = slide.id.startsWith("photos-") ? "photos" : slide.id;
+                const customNote = data.slideConfig?.slideNotes?.[noteKey]?.trim();
+                return customNote ? (
+                  <p
+                    className="text-sm rounded-xl px-4 py-2.5 m-0"
+                    style={{
+                      background: okBg,
+                      color: okInk,
+                      border: `1px solid ${okBorder}`,
+                    }}
+                  >
+                    {customNote}
+                  </p>
+                ) : null;
+              })()}
 
               {slide.id === "kpis" ? (
                 <div className="space-y-6">

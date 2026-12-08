@@ -38,6 +38,19 @@ export const TenantSkuScorecardQuery = graphql`
         conversionPct
         firstTimePct
         themesSource
+        priorDemosCount
+        priorSamplesCount
+        priorUnitsSold
+        priorConversionPct
+        unitsDeltaPct
+        conversionDeltaPp
+        weeklyTrend {
+          weekStart
+          demos
+          samples
+          unitsSold
+          conversionPct
+        }
         topRetailers {
           retailerName
           demosCount

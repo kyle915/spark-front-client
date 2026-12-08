@@ -5,8 +5,12 @@ import { graphql } from "react-relay";
  * its reason. Null for anyone the server does not show it to.
  */
 export const TenantSampleNextQuery = graphql`
-  query TenantSampleNextQuery($tenantId: ID!) {
-    tenantSampleNext(tenantId: $tenantId) {
+  query TenantSampleNextQuery(
+    $tenantId: ID!
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantSampleNext(tenantId: $tenantId, states: $states, chains: $chains) {
       items {
         key
         kind

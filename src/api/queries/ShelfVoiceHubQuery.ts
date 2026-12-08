@@ -5,11 +5,15 @@ export const ShelfVoiceHubQuery = graphql`
     $tenantId: ID!
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     shelfVoiceHub(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       status
       startDate
@@ -29,6 +33,18 @@ export const ShelfVoiceHubQuery = graphql`
       minPrice
       maxPrice
       pricedVisitsCount
+      priorOsaRatePct
+      priorPriceTagRatePct
+      osaDeltaPp
+      priceTagDeltaPp
+      weeklyTrend {
+        weekStart
+        auditedVisits
+        osaRatePct
+        priceTagRatePct
+        oosGaps
+        avgPrice
+      }
       stores {
         storeKey
         storeName

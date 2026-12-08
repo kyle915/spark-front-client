@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Download } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { InvoicesQuery } from "@/api/queries/InvoicesQuery";
@@ -798,6 +799,48 @@ const StatusAction: React.FC<{
   </button>
 );
 
+function downloadInvoicesCsv(invoices: readonly Invoice[]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const headers = [
+    "Invoice #",
+    "Status",
+    "Client",
+    "Issued",
+    "Due Date",
+    "Paid At",
+    "Subtotal",
+    "Tax Rate (%)",
+    "Total",
+    "Currency",
+    "Notes",
+  ];
+  const rows = invoices.map((inv) => [
+    inv.number,
+    inv.status,
+    inv.clientName,
+    inv.issueDate,
+    inv.dueDate,
+    inv.paidAt,
+    inv.subtotal,
+    inv.taxRate,
+    inv.total,
+    inv.currency,
+    inv.notes,
+  ]);
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `spark-invoices-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 // ─── Invoice list (suspends on the invoices query) ─────────────────────
 const InvoiceList: React.FC<{
   tenantId: string | null;
@@ -806,7 +849,7 @@ const InvoiceList: React.FC<{
   refreshKey: number;
   onEdit: (inv: Invoice) => void;
   onChanged: () => void;
-  onMeta: (m: { total: number; outstanding: string }) => void;
+  onMeta: (m: { total: number; outstanding: string; exportCsv?: (() => void) | null }) => void;
 }> = ({ tenantId, status, readOnly, refreshKey, onEdit, onChanged, onMeta }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
 
@@ -847,6 +890,7 @@ const InvoiceList: React.FC<{
     onMeta({
       total: invoices.length,
       outstanding: formatMoney(outstanding, currency),
+      exportCsv: invoices.length > 0 ? () => downloadInvoicesCsv(invoices) : null,
     });
   }, [invoices, onMeta]);
 
@@ -979,13 +1023,19 @@ export default function SparkBilling() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Invoice | null>(null);
 
-  const [meta, setMeta] = useState<{ total: number; outstanding: string }>({
+  const [meta, setMeta] = useState<{
+    total: number;
+    outstanding: string;
+    exportCsv?: (() => void) | null;
+  }>({
     total: 0,
     outstanding: "",
+    exportCsv: null,
   });
 
   const onMeta = useCallback(
-    (m: { total: number; outstanding: string }) => setMeta(m),
+    (m: { total: number; outstanding: string; exportCsv?: (() => void) | null }) =>
+      setMeta(m),
     [],
   );
 
@@ -1037,16 +1087,29 @@ export default function SparkBilling() {
               )}
             </p>
           </div>
-          {!readOnly ? (
-            <button
-              type="button"
-              onClick={openNew}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-              style={limeButton}
-            >
-              + New invoice
-            </button>
-          ) : null}
+          <div className="flex items-center gap-2 flex-wrap">
+            {meta.exportCsv ? (
+              <button
+                type="button"
+                onClick={() => meta.exportCsv?.()}
+                className="px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                style={ghostButton}
+              >
+                <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+                <span>Export CSV</span>
+              </button>
+            ) : null}
+            {!readOnly ? (
+              <button
+                type="button"
+                onClick={openNew}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                style={limeButton}
+              >
+                + New invoice
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {/* Status filter */}

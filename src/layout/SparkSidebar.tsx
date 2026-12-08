@@ -268,6 +268,13 @@ const SECTIONS: NavSection[] = [
         adminOnly: true,
       },
       {
+        label: "Sample Stock",
+        Icon: Package,
+        to: "/sample-stock",
+        clientLabel: "Sample Stock",
+        clientOnly: true,
+      },
+      {
         label: "Billing & Invoices",
         Icon: DollarSign,
         to: "/billing",

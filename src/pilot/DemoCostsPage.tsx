@@ -8,14 +8,21 @@ import {
   type CostEvidenceKind,
   type CostSettlementKind,
 } from "./pilotHelpers";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Download } from "lucide-react";
 import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useAuthStore } from "@/store/authStore";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import PilotPeriodBar from "./PilotPeriodBar";
 import { resolvePilotPeriod, type PilotRangeKey } from "./pilotPeriodFilter";
 import { PilotQueriesDemoCostsPageQuery } from "@/api/queries/PilotQueries";
@@ -59,7 +66,24 @@ const GROUP_BY_LABELS: Record<string, string> = {
   month: "Month",
 };
 
+function downloadDemoCostsCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const DemoCostsBody: React.FC<{
+  scope: ActiveTerritoryScope;
   groupBy: string;
   setGroupBy: (g: string) => void;
   periodStart: string | null;
@@ -68,6 +92,7 @@ const DemoCostsBody: React.FC<{
   fetchKey: string | number;
   bump: () => void;
 }> = ({
+  scope,
   groupBy,
   setGroupBy,
   periodStart,
@@ -89,7 +114,18 @@ const DemoCostsBody: React.FC<{
   );
   const ws = data?.workspaceOverview;
   const dash = data?.brandCostDashboard;
-  const visits = data?.canonicalVisits ?? [];
+  const visits = useMemo(() => {
+    const allVisits = data?.canonicalVisits ?? [];
+    return scope.active
+      ? allVisits.filter((v) =>
+          matchesTerritoryScope(scope, {
+            market: v.market,
+            retailer: v.chainLabel,
+            storeLabel: v.storeLabel,
+          }),
+        )
+      : allVisits;
+  }, [data?.canonicalVisits, scope]);
 
   const [commitAgreement, savingAgreement] = useMutation<AgreementMutationType>(
     PilotMutationsUpsertAgreementMutation,
@@ -164,6 +200,46 @@ const DemoCostsBody: React.FC<{
                 </button>
               ))}
             </div>
+            {dash.rollups.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadDemoCostsCsv(
+                    `demo-costs-${groupBy}-${periodStart || "all"}-to-${periodEnd || "now"}.csv`,
+                    [
+                      GROUP_BY_LABELS[groupBy] ?? groupBy,
+                      "Visits",
+                      "Complete Visits",
+                      "Incomplete Visits",
+                      "Total Brand Cost ($)",
+                      "Known Cost ($)",
+                      "Supported Cost ($)",
+                      "Invoiced ($)",
+                      "Paid ($)",
+                      "Cost / Sample ($)",
+                      "Cost / Observed Unit ($)",
+                    ],
+                    dash.rollups.map((r) => [
+                      r.label,
+                      r.visitCount,
+                      r.completeVisitCount,
+                      r.incompleteVisitCount,
+                      r.totalCost ?? "",
+                      r.knownTotalCost,
+                      r.supportedCost,
+                      r.invoicedCost,
+                      r.paidCost,
+                      r.costPerSample ?? "",
+                      r.costPerObservedUnit ?? "",
+                    ]),
+                  )
+                }
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download size={12.5} aria-hidden="true" />
+                <span>Export CSV</span>
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -575,6 +651,8 @@ const DemoCostsBody: React.FC<{
 
 export const DemoCostsPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
   const [groupBy, setGroupBy] = useState("store");
   const [range, setRange] = useState<PilotRangeKey>("all");
   const [customStart, setCustomStart] = useState("");
@@ -612,11 +690,16 @@ export const DemoCostsPage: React.FC = () => {
           </Link>
         }
       />
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={() => startTransition(() => setMode("national"))}
+      />
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
       <div className={isPending ? "spark-pending-dim" : undefined}>
         <Suspense fallback={<PanelSkeleton label="Loading demo costs" />}>
           <DemoCostsBody
             key={tenantId ?? "none"}
+            scope={scope}
             groupBy={groupBy}
             setGroupBy={(g) => startTransition(() => setGroupBy(g))}
             periodStart={periodStart}

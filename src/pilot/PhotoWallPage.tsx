@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
 import environment from "@/api/relay/environment";
 import { PitchDeckQueriesPhotoWallQuery } from "@/api/queries/PitchDeckQueries";
@@ -26,6 +27,12 @@ import {
 } from "@/components/pages/photos/photoGallery";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 
 const PAGE_SIZE = 60;
 
@@ -63,6 +70,7 @@ const photoSubline = (p: PhotoRow): string => {
 };
 
 const PhotoWallBody: React.FC<{
+  scope: ActiveTerritoryScope;
   startDate: string | null;
   endDate: string | null;
   retailer: string;
@@ -76,6 +84,7 @@ const PhotoWallBody: React.FC<{
   fetchKey: number;
   bump: () => void;
 }> = ({
+  scope,
   startDate,
   endDate,
   retailer,
@@ -168,15 +177,30 @@ const PhotoWallBody: React.FC<{
     setLightboxIndex(null);
   }, [wall, fetchKey]);
 
+  const visiblePhotos = useMemo(
+    () =>
+      scope.active
+        ? photos.filter((p) =>
+            matchesTerritoryScope(scope, {
+              market: p.market,
+              retailer: p.retailer,
+              storeLabel: p.store,
+              text: p.caption,
+            }),
+          )
+        : photos,
+    [photos, scope],
+  );
+
   const lightboxPhotos: PhotoLightboxItem[] = useMemo(
     () =>
-      photos.map((p) => ({
+      visiblePhotos.map((p) => ({
         url: p.url,
         thumb: directThumbUrl(p.url, 400) || p.url,
         caption: [photoTitle(p), p.category, p.caption].filter(Boolean).join(" · "),
         name: p.store || p.category,
       })),
-    [photos],
+    [visiblePhotos],
   );
 
   const togglePin = (photoId: string, currentlyPinned: boolean) => {
@@ -283,7 +307,7 @@ const PhotoWallBody: React.FC<{
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-        {photos.map((photo, idx) => (
+        {visiblePhotos.map((photo, idx) => (
           <article
             key={photo.id}
             className="rounded-xl overflow-hidden flex flex-col group"
@@ -397,6 +421,8 @@ const PhotoWallBody: React.FC<{
 };
 
 export const PhotoWallPage: React.FC = () => {
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
   const [searchParams, setSearchParams] = useSearchParams();
   const [range, setRange] = useState<DateRangeKey>("all");
   const [retailerInput, setRetailerInput] = useState(
@@ -482,6 +508,10 @@ export const PhotoWallPage: React.FC = () => {
   return (
     <div className="space-y-5 max-w-7xl spark-scale">
       <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={() => setMode("national")}
+      />
       <div className="spark-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <select
           aria-label="Date range"
@@ -572,6 +602,7 @@ export const PhotoWallPage: React.FC = () => {
         }
       >
         <PhotoWallBody
+          scope={scope}
           startDate={dates.startDate}
           endDate={dates.endDate}
           retailer={debounced.retailer}

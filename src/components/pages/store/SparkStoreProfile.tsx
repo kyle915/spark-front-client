@@ -9,7 +9,7 @@ import {
 import { Link, useNavigate, useParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Bar } from "react-chartjs-2";
-import { Camera, Maximize2, Sparkles } from "lucide-react";
+import { Camera, Check, Download, Link2, Maximize2, Sparkles } from "lucide-react";
 import "@/lib/sparkChartRegister";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -27,7 +27,7 @@ import { RebookLastCrewMutation } from "@/api/mutations/RebookLastCrewMutation";
 import type { RebookLastCrewMutation as RebookLastCrewMutationType } from "@api/mutations/__generated__/RebookLastCrewMutation.graphql";
 import { SaveStoreLogisticsNotesMutation } from "@/api/mutations/SaveStoreLogisticsNotesMutation";
 import type { SaveStoreLogisticsNotesMutation as SaveStoreLogisticsNotesMutationType } from "@api/mutations/__generated__/SaveStoreLogisticsNotesMutation.graphql";
-import { barSeries, chartOptions } from "@/lib/sparkChart";
+import { barSeries, chartOptions, peakIndex, percentLabel, valueLabels } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
 import { directThumbUrl, handleThumbError } from "@/utils/thumb";
 import {
@@ -53,6 +53,23 @@ const COMMENT_KIND: Record<string, string> = {
 };
 
 const CONTACT_SHEET_MAX = 4;
+const haloLabels = valueLabels("all");
+
+function downloadStoreCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 const Section: React.FC<{ title: string; note?: string; children: ReactNode }> = ({
   title,
@@ -155,6 +172,8 @@ export const StoreProfileContent: React.FC<{
   const showAlert = useAlertStore((s) => s.showAlert);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [visitChartMetric, setVisitChartMetric] = useState<"sampled" | "sold" | "conversion">("sampled");
+  const [dossierCopied, setDossierCopied] = useState(false);
 
   const data = useLazyLoadQuery<StoreProfileQueryType>(
     StoreProfileQuery,
@@ -163,6 +182,17 @@ export const StoreProfileContent: React.FC<{
   );
   const store = data.storeProfile;
   const series = useMemo(() => visitSeries(store?.visits ?? []), [store]);
+  const visitChartPoints = useMemo(() => {
+    const completed = [...(store?.visits ?? [])]
+      .filter((v) => v.status !== "upcoming" && (v.consumers != null || v.unitsSold != null))
+      .reverse();
+    return completed.map((v) => ({
+      label: dayLabel(v.date) || "Visit",
+      sampled: v.consumers ?? 0,
+      sold: v.unitsSold ?? 0,
+      conversion: v.conversion ?? 0,
+    }));
+  }, [store?.visits]);
 
   useEffect(() => {
     if (store?.name && onResolvedTitle) {
@@ -358,6 +388,49 @@ export const StoreProfileContent: React.FC<{
       >
         <Sparkles size={13} strokeWidth={1.85} />
         Ask Spark
+      </button>
+
+      {store.shareToken ? (
+        <button
+          type="button"
+          onClick={async () => {
+            const url = `${window.location.origin}/store-dossier/${encodeURIComponent(store.shareToken ?? "")}`;
+            try {
+              await navigator.clipboard.writeText(url);
+              setDossierCopied(true);
+              showAlert("Shareable Store Dossier link copied.", "success");
+              window.setTimeout(() => setDossierCopied(false), 2200);
+            } catch {
+              showAlert("Could not copy Store Dossier link.", "warning");
+            }
+          }}
+          className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          {dossierCopied ? <Check size={13} strokeWidth={2.2} /> : <Link2 size={13} strokeWidth={1.85} />}
+          <span>{dossierCopied ? "Dossier link copied" : "Share dossier"}</span>
+        </button>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={() =>
+          downloadStoreCsv(
+            `store-${(store.name || "profile").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
+            ["Date", "Activation Type", "Status", "Consumers Sampled", "Units Sold", "Conversion %"],
+            store.visits.map((v) => [
+              v.date ?? "",
+              activationLabel(v.activationType) || "",
+              v.status,
+              v.consumers,
+              v.unitsSold,
+              v.conversion,
+            ]),
+          )
+        }
+        className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+      >
+        <Download size={13} strokeWidth={1.85} />
+        <span>Export CSV</span>
       </button>
 
       <CopyBrandedCardButton
@@ -602,6 +675,59 @@ export const StoreProfileContent: React.FC<{
       ) : null}
 
       <Section title="Totals" note="From approved recaps at this store.">
+        {store.benchmark &&
+        (store.benchmark.brandAvgConversion != null || store.benchmark.chainAvgConversion != null) ? (
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-xs tab-num">
+            {store.benchmark.chainName && store.benchmark.chainAvgConversion != null ? (
+              <span
+                className="px-2.5 py-1 rounded-lg font-medium"
+                style={{
+                  background:
+                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
+                      ? "var(--spark-ok-bg)"
+                      : "var(--spark-surface-2)",
+                  color:
+                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
+                      ? "var(--spark-ok-ink)"
+                      : "var(--spark-text-secondary)",
+                  border:
+                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
+                      ? "1px solid var(--spark-ok-border)"
+                      : RULE,
+                }}
+              >
+                vs {store.benchmark.chainName} avg ({store.benchmark.chainAvgConversion}%):{" "}
+                {store.benchmark.conversionVsChainPp != null
+                  ? `${store.benchmark.conversionVsChainPp > 0 ? "+" : ""}${store.benchmark.conversionVsChainPp}pp`
+                  : "—"}
+              </span>
+            ) : null}
+            {store.benchmark.brandAvgConversion != null ? (
+              <span
+                className="px-2.5 py-1 rounded-lg font-medium"
+                style={{
+                  background:
+                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
+                      ? "var(--spark-ok-bg)"
+                      : "var(--spark-surface-2)",
+                  color:
+                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
+                      ? "var(--spark-ok-ink)"
+                      : "var(--spark-text-secondary)",
+                  border:
+                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
+                      ? "1px solid var(--spark-ok-border)"
+                      : RULE,
+                }}
+              >
+                vs Brand avg ({store.benchmark.brandAvgConversion}%):{" "}
+                {store.benchmark.conversionVsBrandPp != null
+                  ? `${store.benchmark.conversionVsBrandPp > 0 ? "+" : ""}${store.benchmark.conversionVsBrandPp}pp`
+                  : "—"}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <dl className="m-0 grid gap-x-6 gap-y-4 grid-cols-2 lg:grid-cols-4">
           <Figure
             label="Visits"
@@ -634,29 +760,175 @@ export const StoreProfileContent: React.FC<{
             }`}
           />
         </dl>
-        {series.values.length > 0 ? (
+        {(visitChartPoints.length > 0 || series.values.length > 0) ? (
           <div className="mt-5">
-            <ChartBlock
-              title="Consumers sampled per visit"
-              height={180}
-              categoryHeader="Visit"
-              valueHeader="Consumers sampled"
-              tableRows={series.labels.map((label, idx) => ({
-                label,
-                value: series.values[idx] ?? 0,
-              }))}
-            >
-              <Bar
-                data={{
-                  labels: series.labels,
-                  datasets: [barSeries({ label: "Consumers sampled", data: series.values })],
-                }}
-                options={chartOptions<"bar">()}
-              />
-            </ChartBlock>
+            {(() => {
+              const pts =
+                visitChartPoints.length > 0
+                  ? visitChartPoints
+                  : series.labels.map((label, idx) => ({
+                      label,
+                      sampled: series.values[idx] ?? 0,
+                      sold: 0,
+                      conversion: 0,
+                    }));
+              const metricMeta =
+                visitChartMetric === "sold"
+                  ? { title: "Units sold per visit", header: "Units sold", isPct: false }
+                  : visitChartMetric === "conversion"
+                    ? { title: "Conversion % per visit", header: "Conversion %", isPct: true }
+                    : { title: "Consumers sampled per visit", header: "Consumers sampled", isPct: false };
+              const vals = pts.map((p) => p[visitChartMetric]);
+              return (
+                <ChartBlock
+                  title={metricMeta.title}
+                  height={180}
+                  categoryHeader="Visit"
+                  valueHeader={metricMeta.header}
+                  headerAction={
+                    <div className="pill-group" role="group" aria-label="Visit chart metric">
+                      {(
+                        [
+                          ["sampled", "Sampled"],
+                          ["sold", "Units sold"],
+                          ["conversion", "Conv %"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setVisitChartMetric(key)}
+                          className={`pill-btn ${visitChartMetric === key ? "on" : ""}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  }
+                  tableRows={pts.map((p) => ({
+                    label: p.label,
+                    value: metricMeta.isPct ? `${p.conversion}%` : p[visitChartMetric],
+                  }))}
+                >
+                  <Bar
+                    data={{
+                      labels: pts.map((p) => p.label),
+                      datasets: [barSeries({ label: metricMeta.header, data: vals })],
+                    }}
+                    options={chartOptions<"bar">({
+                      format: metricMeta.isPct ? percentLabel : undefined,
+                    })}
+                  />
+                </ChartBlock>
+              );
+            })()}
           </div>
         ) : null}
       </Section>
+
+      {store.shelfAudit && store.shelfAudit.auditedVisits > 0 ? (
+        <Section
+          title="Shelf audit & MSRP drift history"
+          note={`${store.shelfAudit.auditedVisits} audited shelf visit${store.shelfAudit.auditedVisits === 1 ? "" : "s"} at this door.`}
+        >
+          <dl className="m-0 grid gap-x-6 gap-y-4 grid-cols-2 lg:grid-cols-4">
+            <Figure
+              label="On-shelf availability"
+              value={store.shelfAudit.osaRatePct != null ? `${store.shelfAudit.osaRatePct}%` : "—"}
+              note={store.shelfAudit.oosGapVisits > 0 ? `${store.shelfAudit.oosGapVisits} OOS gap visit(s)` : "No OOS gaps"}
+            />
+            <Figure
+              label="Price tag compliance"
+              value={store.shelfAudit.priceTagRatePct != null ? `${store.shelfAudit.priceTagRatePct}%` : "—"}
+            />
+            <Figure
+              label="Avg facings"
+              value={store.shelfAudit.avgFacings != null ? String(store.shelfAudit.avgFacings) : "—"}
+            />
+            <Figure
+              label="Latest shelf price"
+              value={store.shelfAudit.latestPrice ? `$${store.shelfAudit.latestPrice}` : "—"}
+              note={
+                store.shelfAudit.priceDriftPct != null
+                  ? `${store.shelfAudit.priceDriftPct > 0 ? "+" : ""}${store.shelfAudit.priceDriftPct}% vs target${store.shelfAudit.targetMsrp ? ` ($${store.shelfAudit.targetMsrp})` : ""}`
+                  : undefined
+              }
+            />
+          </dl>
+          {store.shelfAudit.recentChecks.length > 0 ? (
+            <ul className="m-0 mt-4 p-0 list-none text-xs">
+              {store.shelfAudit.recentChecks.slice(0, 6).map((chk, idx) => (
+                <li
+                  key={`${chk.recapUuid || chk.eventDate}-${idx}`}
+                  className="py-2 flex flex-wrap items-center justify-between gap-2 tab-num"
+                  style={idx > 0 ? { borderTop: RULE } : undefined}
+                >
+                  <span className="font-medium" style={INK}>{dayLabel(chk.eventDate) || chk.eventDate}</span>
+                  <span style={SECONDARY}>
+                    {chk.productOnShelf === "yes" ? "On shelf" : chk.productOnShelf === "no" ? "Not found" : chk.productOnShelf}
+                    {chk.facings != null ? ` · ${chk.facings} facings` : ""}
+                    {chk.price ? ` · $${chk.price}` : ""}
+                    {chk.priceTagVisible === "no" ? " · Missing price tag" : ""}
+                    {chk.outOfStockGap === "yes" ? " · OOS gap" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Section>
+      ) : null}
+
+      {store.posHalo?.available && store.posHalo.weeks.length > 0 ? (
+        <Section
+          title="Live 2–4 week POS halo"
+          note={store.posHalo.note || "Register unit trajectory around demo weeks at this door."}
+        >
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs tab-num">
+            {store.posHalo.baselineAvgUnits != null ? (
+              <span className="px-2.5 py-1 rounded-lg font-medium" style={{ background: "var(--spark-surface-2)", border: RULE, color: "var(--spark-text-secondary)" }}>
+                Pre-demo baseline: {store.posHalo.baselineAvgUnits} u/wk
+              </span>
+            ) : null}
+            {store.posHalo.demoWeekLiftPct != null ? (
+              <span className="px-2.5 py-1 rounded-lg font-semibold" style={{ background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)", border: "1px solid var(--spark-ok-border)" }}>
+                Demo week: {store.posHalo.demoWeekLiftPct > 0 ? "+" : ""}{store.posHalo.demoWeekLiftPct}%
+              </span>
+            ) : null}
+            {store.posHalo.postDemoHaloPct != null ? (
+              <span className="px-2.5 py-1 rounded-lg font-semibold" style={{ background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)", border: "1px solid var(--spark-ok-border)" }}>
+                Weeks +1–+4 halo: {store.posHalo.postDemoHaloPct > 0 ? "+" : ""}{store.posHalo.postDemoHaloPct}%
+              </span>
+            ) : null}
+          </div>
+          <ChartBlock
+            title="Avg weekly POS units around demo week"
+            height={180}
+            categoryHeader="Period"
+            valueHeader="Avg units"
+            secondaryHeader="Lift %"
+            tableRows={store.posHalo.weeks.map((w) => ({
+              label: w.label,
+              value: w.avgUnits,
+              secondary: w.liftPct != null ? `${w.liftPct > 0 ? "+" : ""}${w.liftPct}%` : "—",
+            }))}
+          >
+            <Bar
+              data={{
+                labels: store.posHalo.weeks.map((w) => w.label),
+                datasets: [
+                  barSeries({
+                    label: "Avg POS units",
+                    data: store.posHalo.weeks.map((w) => w.avgUnits),
+                    emphasis: peakIndex(store.posHalo.weeks.map((w) => w.avgUnits)),
+                  }),
+                ],
+              }}
+              options={chartOptions<"bar">()}
+              plugins={[haloLabels]}
+            />
+          </ChartBlock>
+        </Section>
+      ) : null}
 
       {store.rebates && store.rebates.submitted > 0 ? (
         <Section

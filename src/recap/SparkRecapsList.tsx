@@ -52,6 +52,12 @@ import { MarkRecapsSharedMutation } from "@/api/mutations/MarkRecapsSharedMutati
 import type { MarkRecapsSharedMutation as MarkRecapsSharedMutationType } from "@api/mutations/__generated__/MarkRecapsSharedMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+} from "@/store/territoryStore";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import useBaLabel from "@/hooks/useBaLabel";
 import useSparkRole from "@/hooks/useSparkRole";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -1747,6 +1753,7 @@ const RecapsListFetched: React.FC<{
   triageFilter = "all",
   triageById,
 }) => {
+  const territoryScope = useActiveTerritoryScope();
   const navigate = useNavigate();
   const { tenantSlug, tenantMeta } = useAuthStore();
   const plansOn = !isClient && isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
@@ -1971,6 +1978,11 @@ const RecapsListFetched: React.FC<{
       const matchMap =
         !needsStoreMap ||
         (r.isThirdParty && r.storeMappingStatus === "unmatched");
+      const matchTerritory = matchesTerritoryScope(territoryScope, {
+        stateCode: r.stateCode,
+        retailer: r.retailerName,
+        storeLabel: r.name,
+      });
       return (
         matchQ &&
         matchR &&
@@ -1979,10 +1991,11 @@ const RecapsListFetched: React.FC<{
         matchStatus &&
         matchActivation &&
         matchDate &&
-        matchMap
+        matchMap &&
+        matchTerritory
       );
     });
-  }, [recaps, search, retailerFilter, stateFilter, baName, activationFilter, dateFrom, dateTo, justApprovedIds, isClient, pipeline, needsStoreMap]);
+  }, [recaps, search, retailerFilter, stateFilter, baName, activationFilter, dateFrom, dateTo, justApprovedIds, isClient, pipeline, needsStoreMap, territoryScope]);
 
   const filtered = useMemo(() => {
     // Admin-only Clean / Needs Eyes. Until any triage rows land, keep the
@@ -2443,6 +2456,8 @@ export default function SparkRecapsList() {
       setPage(1);
     });
   }, []);
+  const territoryScope = useActiveTerritoryScope();
+  const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const [needsStoreMap, setNeedsStoreMap] = useState(false);
   // Selection is always reachable via each card/row's top-left checkbox.
   const selectMode = true;
@@ -4794,6 +4809,11 @@ export default function SparkRecapsList() {
             </div>
           )}
         </div>
+
+        <TerritoryScopeBadge
+          scope={territoryScope}
+          onResetToNational={() => setTerritoryMode("national")}
+        />
 
         <ActiveFilterStrip
           chips={removableChips}

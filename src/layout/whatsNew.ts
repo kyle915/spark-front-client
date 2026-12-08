@@ -14,6 +14,29 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07cdo",
+    date: "December 7, 2026",
+    title: "Client Data Portability, Cohort & Repeat Analytics, Store Dossiers, Rebates Dashboard, Sample Stock Runway & PII Hardening",
+    staffOnly: true,
+    items: [
+      "Hardened non-staff PII masking across `inventory/schema.py` (ambassador contact details masked on kit & movement DTOs) and `receipts/types.py` (shopper email/phone/PayPal/IP masked on non-staff `ConsumerReceiptType`), fixed the `/reports/pitch-deck` 404 link on Home, and fixed KPI-to-chart switching for `Units sold` and `Conversion %` on Program Reports.",
+      "Added zero-migration GraphQL analytics & portability APIs: `tenantCohortMatrix`, `tenantRepeatVisitCurve`, 7x4 weekday x daypart `heatmap` in `field_efficiency.py` (including legacy recaps), `SAMPLE_NEXT_FOR_CLIENTS` enabled by default with territory scope, OOS exclusion & POS lift boost, 6-tab Google Sheets sync (`saveClientSheetSyncUrl` / `triggerClientSheetSync`), 1-click `.xlsx` Full Brand Data Pack (`exportFullBrandDataPack`), and read-only signed BI CSV feeds (`/api/exports/v1/<dataset>.csv`).",
+      "Added client-facing Rebates & Trial dashboard (`/reports/rebates`, anonymized `receiptCampaignAnalytics`), client Sample Stock & Supply Runway (`/sample-stock`, `compute_stock_runway`, `logClientReplenishmentShipment` + brand-admin low-stock email preference), public signed Store Dossiers (`/store-dossier/:token`) and Curated Photo Albums (`/photo-album/:token`), and customizable Buyer Pitch Deck slide configs + 1-click Post-Wave Follow-Up decks.",
+    ],
+  },
+  {
+    id: "2026-12-07cd",
+    date: "December 7, 2026",
+    title: "Cohort & Repeat-Visit Analytics, Live Google Sheets Sync, Rebates Dashboard, Sample Stock Runway & Custom Buyer Decks",
+    items: [
+      "Added a Retailer Banner & Market Cohort Matrix and Repeat-Visit Lift Curve to Program Reports (comparing Visit #1 through #4+ and optimal rebook cadence), plus a 7x4 Weekday x Daypart Conversion Heatmap and working Units Sold & Conversion % KPI chart switching.",
+      "Launched Data Portability & Sync on Integrations: push 6 clean brand-safe tabs directly to your own Google Sheet, download a 1-click Full Brand Data Pack (.xlsx), or generate read-only signed CSV feed links for Google Sheets =IMPORTDATA(), Looker Studio, Power BI, and Tableau.",
+      "Added a dedicated Rebates & Verified Trial tab under Reports showing anonymized shopper redemption funnels, verified retail spend, budget burn, top stores and SKUs, and downloadable campaign QR codes — plus a new Sample Stock & Supply Runway view under Workspace to track weeks of supply by market and log inbound replenishment shipments.",
+      "Upgraded Store Profiles with brand and chain conversion benchmarks, a visit-chart metric switcher, shelf audit & pricing drift history, live 2-4 week POS halo charts, and 1-click shareable Store Dossier links; upgraded Account Map with banner coverage whitespace bars, health-colored pins, expandable store lists, and CSV export; upgraded Photos with Buyer Deck pinning, shareable curated photo albums, and side-by-side 2-photo comparison; and added slide toggles, reordering, per-slide buyer notes, and 1-click Post-Wave Follow-Up decks to Buyer Proof Packs.",
+      "Synced your pinned Territory filter and CSV exports across Shelf & Voice, Retailer POS, Budget Pacing, Demo Costs, Field Sampling, Buyer Report, Photo Wall, Recaps, and Invoices, and completed period-over-period trend charts and Saved Views across all major report tabs.",
+    ],
+  },
+  {
     id: "2026-12-07t2p",
     date: "December 7, 2026",
     title: "Hidden Portfolio Navigation Entry",

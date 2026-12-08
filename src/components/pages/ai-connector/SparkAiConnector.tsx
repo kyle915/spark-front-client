@@ -17,6 +17,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import { SparkGhostLink } from "@/shared/SparkGhostButton";
 import SparkConfirm from "@/shared/SparkConfirm";
 import WebhooksPanel from "@/pilot/WebhooksPanel";
+import DataSyncPanel from "./DataSyncPanel";
 import { MyAiConnectionsQuery } from "@/api/queries/MyAiConnectionsQuery";
 import type { MyAiConnectionsQuery as MyAiConnectionsQueryType } from "@api/queries/__generated__/MyAiConnectionsQuery.graphql";
 import { RevokeAiConnectionMutation } from "@/api/mutations/RevokeAiConnectionMutation";
@@ -172,15 +173,17 @@ export default function SparkAiConnector() {
     <Layout>
       <div className="space-y-6 max-w-4xl">
         <SparkPageHeader
-          eyebrow="Integrations"
-          title="AI connector & webhooks"
-          support="Connect Claude or ChatGPT via the Spark MCP server, or stream signed webhooks to HubSpot, Klaviyo, Airtable, and Zapier."
+          eyebrow="Integrations & Data Portability"
+          title="AI connector, data sync & webhooks"
+          support="Connect Claude or ChatGPT via the Spark MCP server, sync clean tabs to Google Sheets, download a Full Brand Data Pack (.xlsx), or stream signed webhooks."
           action={
             <SparkGhostLink to="/setup-guide#webhooks">
               Setup guide &amp; HMAC snippets →
             </SparkGhostLink>
           }
         />
+
+        <DataSyncPanel />
 
         <Suspense fallback={<div className="spark-card p-5 text-sm" style={meta}>Loading…</div>}>
           <Connections />

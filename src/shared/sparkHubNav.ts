@@ -24,6 +24,7 @@ export const REPORTS_HUB_TABS: readonly HubTabItem[] = [
     matchPaths: ["/buyer-report", "/retailer-pos"],
   },
   { label: "Shelf & Voice", to: "/shelf-voice" },
+  { label: "Rebates & Trial", to: "/reports/rebates" },
   { label: "Field Sampling", to: "/field-sampling-report" },
   {
     label: "Budget & P&L",

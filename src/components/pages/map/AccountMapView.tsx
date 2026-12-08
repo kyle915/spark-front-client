@@ -253,7 +253,54 @@ export function CoverageMark({
   );
 }
 
-export function CoverageLegend({ showingProspects = false }: { showingProspects?: boolean }) {
+function healthPinSvg(tone: "healthy" | "overdue" | "signal" | "unvisited", size = 22): string {
+  const half = size / 2;
+  const r = half - 2;
+  const fill =
+    tone === "healthy"
+      ? "#2b4c08"
+      : tone === "signal"
+        ? "#c2410c"
+        : tone === "overdue"
+          ? "#b45309"
+          : "#6b7280";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+    <circle cx="${half}" cy="${half}" r="${r}" fill="${fill}" stroke="#ffffff" stroke-width="2"/>
+  </svg>`;
+}
+
+export function CoverageLegend({
+  showingProspects = false,
+  pinColorMode = "status",
+}: {
+  showingProspects?: boolean;
+  pinColorMode?: "status" | "health";
+}) {
+  if (pinColorMode === "health") {
+    const items: Array<{ label: string; color: string }> = [
+      { label: "Active / Repeat healthy", color: "#2b4c08" },
+      { label: "Overdue (>60d)", color: "#b45309" },
+      { label: "OOS / Reorder signal", color: "#c2410c" },
+      { label: "Unvisited door", color: "#6b7280" },
+    ];
+    return (
+      <ul
+        className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"
+        style={{ color: "var(--spark-text-secondary)" }}
+      >
+        {items.map((item) => (
+          <li key={item.label} className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block w-3 h-3 rounded-full shrink-0"
+              style={{ background: item.color, border: "1.5px solid #ffffff" }}
+            />
+            <span>{item.label}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <ul
       className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"
@@ -883,6 +930,9 @@ export default function AccountMapView({
   onAddProspectToRoster,
   onScheduleProspect,
   addingProspectId = null,
+  pinColorMode = "status",
+  signalKeys,
+  overdueKeys,
 }: {
   apiKey: string | undefined;
   tenantId?: string | null;
@@ -906,6 +956,9 @@ export default function AccountMapView({
   onAddProspectToRoster?: (p: ProspectPin) => void;
   onScheduleProspect?: (p: ProspectPin) => void;
   addingProspectId?: string | null;
+  pinColorMode?: "status" | "health";
+  signalKeys?: ReadonlySet<string>;
+  overdueKeys?: ReadonlySet<string>;
 }) {
   const { isClient } = useSparkRole();
   const mapStyle = useSparkMapStyle();
@@ -925,14 +978,38 @@ export default function AccountMapView({
   }, [placed]);
   const pins = useMemo(
     () =>
-      placed.map((s) => ({
-        id: s.key,
-        position: s.position,
-        svg: coveragePinSvg(s.coverage, PIN_SIZE),
-        size: PIN_SIZE,
-        title: `${s.name}: ${COVERAGE_MARK[s.coverage].label}`,
-      })),
-    [placed],
+      placed.map((s) => {
+        let svg = coveragePinSvg(s.coverage, PIN_SIZE);
+        let statusText = COVERAGE_MARK[s.coverage].label;
+        if (pinColorMode === "health") {
+          const isSignal = Boolean(signalKeys?.has(s.key));
+          const isOverdue = Boolean(overdueKeys?.has(s.key));
+          const tone = isSignal
+            ? "signal"
+            : isOverdue
+              ? "overdue"
+              : s.coverage === "never_visited"
+                ? "unvisited"
+                : "healthy";
+          svg = healthPinSvg(tone, PIN_SIZE);
+          statusText =
+            tone === "signal"
+              ? "OOS / Reorder signal"
+              : tone === "overdue"
+                ? "Overdue (>60d)"
+                : tone === "unvisited"
+                  ? "Unvisited door"
+                  : "Active healthy door";
+        }
+        return {
+          id: s.key,
+          position: s.position,
+          svg,
+          size: PIN_SIZE,
+          title: `${s.name}: ${statusText}`,
+        };
+      }),
+    [placed, pinColorMode, signalKeys, overdueKeys],
   );
   const points = useMemo(() => placed.map((s) => s.position), [placed]);
 

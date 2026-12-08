@@ -143,9 +143,18 @@ export interface PitchPhoto {
   skus?: string[];
 }
 
+export interface PitchSlideConfig {
+  enabledSlides?: string[];
+  slideOrder?: string[];
+  slideNotes?: Record<string, string>;
+  skuFocus?: string[];
+}
+
 export interface PitchPayload {
   ok?: boolean;
   locked?: boolean;
+  deckType?: string;
+  slideConfig?: PitchSlideConfig | null;
   title?: string;
   subtitle?: string;
   buyerName?: string;
@@ -355,7 +364,35 @@ export function buildPitchSlidePlan(data: PitchPayload): PitchSlideDescriptor[] 
     }
   }
 
-  return slides;
+  const cfg = data.slideConfig;
+  if (!cfg) return slides;
+
+  const enabled = Array.isArray(cfg.enabledSlides) && cfg.enabledSlides.length > 0
+    ? new Set(cfg.enabledSlides)
+    : null;
+  const filtered = slides.filter((s) => {
+    if (s.id === "cover") return true;
+    if (!enabled) return true;
+    const baseKey = s.id.startsWith("photos-") ? "photos" : s.id;
+    return enabled.has(baseKey);
+  });
+
+  if (Array.isArray(cfg.slideOrder) && cfg.slideOrder.length > 0) {
+    const orderIdx = new Map<string, number>();
+    cfg.slideOrder.forEach((id, idx) => orderIdx.set(id, idx));
+    const cover = filtered.filter((s) => s.id === "cover");
+    const body = filtered.filter((s) => s.id !== "cover");
+    body.sort((a, b) => {
+      const ak = a.id.startsWith("photos-") ? "photos" : a.id;
+      const bk = b.id.startsWith("photos-") ? "photos" : b.id;
+      const ai = orderIdx.has(ak) ? orderIdx.get(ak)! : 999;
+      const bi = orderIdx.has(bk) ? orderIdx.get(bk)! : 999;
+      return ai - bi;
+    });
+    return [...cover, ...body];
+  }
+
+  return filtered;
 }
 
 export async function fetchPublicPitchPayload(

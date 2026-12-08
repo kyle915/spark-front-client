@@ -414,6 +414,45 @@ export function territoryFilterArgs(scope: ActiveTerritoryScope): {
 }
 
 /**
+ * Pure client-side predicate mirroring backend territory scope (`states` AND `chains`).
+ * Useful on views whose query returns workspace-wide rows before a per-page filter.
+ */
+export function matchesTerritoryScope(
+  scope: ActiveTerritoryScope,
+  item: {
+    stateCode?: string | null;
+    market?: string | null;
+    retailer?: string | null;
+    storeLabel?: string | null;
+    text?: string | null;
+  },
+): boolean {
+  if (!scope.active) return true;
+  if (scope.states.length > 0) {
+    const stateSet = new Set(scope.states.map((s) => s.trim().toUpperCase()));
+    const direct = (item.stateCode || "").trim().toUpperCase();
+    const market = (item.market || "").trim();
+    const store = (item.storeLabel || "").trim();
+    const haystack = `${direct} ${market} ${store} ${item.text || ""}`.toUpperCase();
+    const matchedState =
+      (direct.length === 2 && stateSet.has(direct)) ||
+      Array.from(stateSet).some((code) =>
+        new RegExp(`(?:^|[,\\s\\-(])${code}(?:$|[,\\s\\-)\\d])`).test(haystack),
+      );
+    if (!matchedState) return false;
+  }
+  if (scope.chains.length > 0) {
+    const chainHaystack = `${item.retailer || ""} ${item.storeLabel || ""} ${item.text || ""}`.toLowerCase();
+    const matchedChain = scope.chains.some((chain) => {
+      const needle = chain.trim().toLowerCase();
+      return needle.length > 0 && chainHaystack.includes(needle);
+    });
+    if (!matchedChain) return false;
+  }
+  return true;
+}
+
+/**
  * Pure non-React reader returning exact `territoryFilterArgs` for intent/idle
  * Relay query prefetching without triggering `MyPreferencesQuery`.
  */

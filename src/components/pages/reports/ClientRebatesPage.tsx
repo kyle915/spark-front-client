@@ -1,0 +1,579 @@
+import React, { Suspense, useMemo, useRef, useState, useTransition } from "react";
+import { useLazyLoadQuery } from "react-relay/hooks";
+import { Bar } from "react-chartjs-2";
+import { QRCodeCanvas } from "qrcode.react";
+import { Check, Copy, Download, QrCode, Ticket } from "lucide-react";
+import "@/lib/sparkChartRegister";
+import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import SparkEmptyState from "@/shared/SparkEmptyState";
+import ChartBlock from "@/components/charts/ChartBlock";
+import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import PilotPeriodBar from "@/pilot/PilotPeriodBar";
+import { resolvePilotPeriod, type PilotRangeKey } from "@/pilot/pilotPeriodFilter";
+import { ReceiptCampaignAnalyticsQuery } from "@/api/queries/ClientRebatesQueries";
+import type { ClientRebatesQueriesReceiptCampaignAnalyticsQuery as RebatesQueryType } from "@api/queries/__generated__/ClientRebatesQueriesReceiptCampaignAnalyticsQuery.graphql";
+import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
+import { receiptCampaignPublicUrl } from "@/utils/publicHosts";
+import { barSeries, chartOptions, seriesColor } from "@/lib/sparkChart";
+import { useAppearance } from "@/theme/appearance";
+import ErrorBoundary from "@/components/ErrorBoundary";
+
+const META = { color: "var(--spark-text-meta)" } as const;
+const BORDER = { border: "1px solid var(--spark-border)" } as const;
+const FIELD_STYLE = {
+  border: "1px solid var(--spark-border)",
+  background: "var(--spark-field-bg, var(--spark-surface))",
+  color: "var(--spark-text)",
+} as const;
+
+function fmtUsd(v: number | null | undefined): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return v.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function downloadRebatesCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number | null | undefined)[][],
+) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const CampaignQrCard: React.FC<{
+  name: string;
+  slug: string;
+  publicUrl: string;
+  isActive: boolean;
+  rewardAmount: number;
+  budgetCap?: number | null;
+  totalPaid: number;
+  totalCommitted: number;
+  budgetRemaining?: number | null;
+  submitted: number;
+  validated: number;
+  paid: number;
+}> = ({
+  name,
+  slug,
+  publicUrl,
+  isActive,
+  rewardAmount,
+  budgetCap,
+  totalPaid,
+  totalCommitted,
+  budgetRemaining,
+  submitted,
+  validated,
+  paid,
+}) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const qrWrapRef = useRef<HTMLDivElement | null>(null);
+  const shareUrl = publicUrl || receiptCampaignPublicUrl(slug);
+  const spent = totalPaid + totalCommitted;
+  const burnPct = budgetCap && budgetCap > 0 ? Math.min(100, Math.round((spent / budgetCap) * 100)) : null;
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      showAlert("Rebate campaign link copied.", "success");
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      showAlert("Could not copy rebate campaign link.", "warning");
+    }
+  };
+
+  const downloadQr = () => {
+    const canvas = qrWrapRef.current?.querySelector("canvas");
+    if (!canvas) return;
+    const url = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rebate-qr-${slug || "campaign"}.png`;
+    a.click();
+  };
+
+  return (
+    <article
+      className="rounded-xl p-4 space-y-3"
+      style={{ background: "var(--spark-surface-2)", ...BORDER }}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-bold m-0 truncate">{name}</h3>
+            <span className={`chip chip-sm ${isActive ? "chip-lime" : "chip-muted"}`}>
+              {isActive ? "Active" : "Paused"}
+            </span>
+          </div>
+          <p className="text-xs tab-num mt-0.5 m-0" style={META}>
+            Reward {fmtUsd(rewardAmount)} · {submitted} submitted · {validated} validated · {paid} paid
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => void copyLink()}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+            <span>{copied ? "Copied" : "Copy /c/ link"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowQr((v) => !v)}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
+          >
+            <QrCode size={12} />
+            <span>{showQr ? "Hide QR" : "QR code"}</span>
+          </button>
+        </div>
+      </div>
+
+      {budgetCap != null && budgetCap > 0 ? (
+        <div className="space-y-1 text-xs tab-num">
+          <div className="flex items-center justify-between" style={META}>
+            <span>
+              Budget burn: {fmtUsd(spent)} / {fmtUsd(budgetCap)} ({burnPct}%)
+            </span>
+            <span>
+              {budgetRemaining != null ? `${fmtUsd(budgetRemaining)} left` : ""}
+            </span>
+          </div>
+          <div
+            className="h-1.5 rounded-full overflow-hidden"
+            style={{ background: "rgba(var(--spark-ink-rgb), 0.1)" }}
+          >
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${burnPct ?? 0}%`,
+                background:
+                  (burnPct ?? 0) >= 90 ? "var(--spark-orange)" : "var(--spark-ok-ink)",
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {showQr ? (
+        <div
+          className="rounded-xl p-3 flex flex-wrap items-center gap-4"
+          style={{ background: "var(--spark-surface)", ...BORDER }}
+        >
+          <div ref={qrWrapRef} className="bg-white p-2 rounded-lg">
+            <QRCodeCanvas value={shareUrl} size={116} />
+          </div>
+          <div className="space-y-1.5 text-xs min-w-0 flex-1">
+            <p className="font-semibold m-0">Shelf talker / tabletop QR</p>
+            <p className="mono text-[11px] break-all m-0" style={META}>
+              {shareUrl}
+            </p>
+            <button
+              type="button"
+              onClick={downloadQr}
+              className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Download size={12} />
+              <span>Download QR PNG</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
+};
+
+const RebatesBody: React.FC<{
+  tenantId: string;
+  campaignId: string | null;
+  setCampaignId: (v: string | null) => void;
+  startDate: string | null;
+  endDate: string | null;
+}> = ({ tenantId, campaignId, setCampaignId, startDate, endDate }) => {
+  useAppearance();
+  const data = useLazyLoadQuery<RebatesQueryType>(
+    ReceiptCampaignAnalyticsQuery,
+    {
+      tenantId,
+      campaignId,
+      startDate,
+      endDate,
+    },
+    { fetchPolicy: "store-and-network" },
+  );
+
+  const analytics = data.receiptCampaignAnalytics;
+  const campaigns = analytics.campaigns ?? [];
+  const topStores = analytics.topStores ?? [];
+  const topProducts = analytics.topProducts ?? [];
+  const weeklyTrend = analytics.weeklyTrend ?? [];
+
+  if (campaigns.length === 0 && analytics.submitted === 0) {
+    return (
+      <SparkEmptyState
+        title="No consumer rebate campaigns yet"
+        body="When Ignite launches a receipt-rebate trial campaign for your brand, anonymized shopper redemptions, verified retail spend, and QR share links will appear here automatically."
+      />
+    );
+  }
+
+  const handleExportCsv = () => {
+    downloadRebatesCsv(
+      `rebates-analytics-${analytics.startDate}-to-${analytics.endDate}.csv`,
+      [
+        "Section",
+        "Name",
+        "Submitted",
+        "Validated",
+        "Paid",
+        "Rebates Paid ($)",
+        "Verified Retail Spend ($)",
+      ],
+      [
+        ...topStores.map((s) => [
+          "Store",
+          s.storeName,
+          s.submitted,
+          s.validated,
+          s.paid,
+          s.rebatePaid.toFixed(2),
+          s.receiptPurchaseTotal.toFixed(2),
+        ]),
+        ...topProducts.map((p) => [
+          "Product",
+          p.productName,
+          p.submitted,
+          p.validated,
+          p.paid,
+          p.rebatePaid.toFixed(2),
+          p.receiptPurchaseTotal.toFixed(2),
+        ]),
+      ],
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {campaigns.length > 1 ? (
+            <select
+              aria-label="Filter by rebate campaign"
+              value={campaignId ?? ""}
+              onChange={(e) => setCampaignId(e.target.value || null)}
+              className="rounded-lg px-3 py-1.5 text-xs"
+              style={FIELD_STYLE}
+            >
+              <option value="">All rebate campaigns ({campaigns.length})</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <span className="text-xs tab-num" style={META}>
+            Window: {analytics.startDate} → {analytics.endDate} · Anonymized aggregate data (shopper contact details hidden)
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Download size={12.5} aria-hidden="true" />
+          <span>Export CSV</span>
+        </button>
+      </div>
+
+      {/* Funnel & ROI KPI Strip */}
+      <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {[
+          {
+            label: "Sampled → Submitted",
+            value: `${analytics.submitted.toLocaleString("en-US")}`,
+            sub:
+              analytics.redemptionRatePct != null
+                ? `${analytics.redemptionRatePct}% of ${analytics.sampledConsumers.toLocaleString("en-US")} sampled`
+                : `${analytics.pending} pending review`,
+          },
+          {
+            label: "Validated receipts",
+            value: analytics.validated.toLocaleString("en-US"),
+            sub:
+              analytics.approvalRatePct != null
+                ? `${analytics.approvalRatePct}% approval rate`
+                : `${analytics.rejected} rejected`,
+          },
+          {
+            label: "Rebates paid",
+            value: fmtUsd(analytics.rebatePaid),
+            sub: `${analytics.paid.toLocaleString("en-US")} paid · ${fmtUsd(analytics.rebateCommitted)} committed`,
+          },
+          {
+            label: "Verified retail spend",
+            value: fmtUsd(analytics.receiptPurchaseTotal),
+            sub: "Matched receipt subtotal",
+          },
+          {
+            label: "Cost / verified buyer",
+            value: fmtUsd(analytics.costPerVerifiedBuyer),
+            sub: "Rebate paid per verified receipt",
+          },
+          {
+            label: "Median days to redeem",
+            value:
+              analytics.medianDaysToRedeem != null
+                ? `${analytics.medianDaysToRedeem}d`
+                : "—",
+            sub: "Purchase to receipt upload",
+          },
+        ].map((card) => (
+          <div key={card.label} className="spark-card p-4">
+            <p className="text-xs font-medium m-0" style={META}>
+              {card.label}
+            </p>
+            <p className="display text-xl font-bold tab-num mt-1 m-0">{card.value}</p>
+            <p className="text-[11px] tab-num mt-1 m-0" style={META}>
+              {card.sub}
+            </p>
+          </div>
+        ))}
+      </section>
+
+      {/* Weekly Redemptions Trend */}
+      {weeklyTrend.length > 1 ? (
+        <section className="spark-card p-5">
+          <ChartBlock
+            title="Weekly receipt redemptions"
+            height={220}
+            categoryHeader="Week"
+            valueHeader="Validated"
+            secondaryHeader="Submitted"
+            tableRows={weeklyTrend.map((w) => ({
+              label: w.weekStart,
+              value: w.validated,
+              secondary: w.submitted,
+            }))}
+          >
+            <Bar
+              data={{
+                labels: weeklyTrend.map((w) => w.weekStart),
+                datasets: [
+                  barSeries({
+                    label: "Submitted",
+                    data: weeklyTrend.map((w) => w.submitted),
+                    color: seriesColor(0),
+                  }),
+                  barSeries({
+                    label: "Validated",
+                    data: weeklyTrend.map((w) => w.validated),
+                    color: seriesColor(3),
+                  }),
+                ],
+              }}
+              options={chartOptions<"bar">({ legend: true })}
+            />
+          </ChartBlock>
+        </section>
+      ) : null}
+
+      {/* Campaigns + QR Share Cards */}
+      {campaigns.length > 0 ? (
+        <section className="spark-card p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <Ticket size={15} style={META} />
+            <h2 className="display text-base font-bold m-0">
+              Active Rebate Campaigns &amp; Share Links ({campaigns.length})
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {campaigns.map((c) => (
+              <CampaignQrCard
+                key={c.id}
+                name={c.name}
+                slug={c.slug}
+                publicUrl={c.publicUrl}
+                isActive={c.isActive}
+                rewardAmount={c.rewardAmount}
+                budgetCap={c.budgetCap}
+                totalPaid={c.totalPaid}
+                totalCommitted={c.totalCommitted}
+                budgetRemaining={c.budgetRemaining}
+                submitted={c.submitted}
+                validated={c.validated}
+                paid={c.paid}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Top Stores & Top SKUs */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section className="spark-card p-5 space-y-3">
+          <h2 className="display text-base font-bold m-0">Top Redeeming Stores</h2>
+          {topStores.length === 0 ? (
+            <p className="text-xs m-0" style={META}>
+              No store-level receipt redemptions in this window yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
+                    <th className="text-left py-2 pr-3">Store</th>
+                    <th className="text-right py-2 px-2">Sub</th>
+                    <th className="text-right py-2 px-2">Val</th>
+                    <th className="text-right py-2 px-2">Paid</th>
+                    <th className="text-right py-2 pl-2">Retail $</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topStores.map((row, idx) => (
+                    <tr
+                      key={row.storeName}
+                      style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
+                    >
+                      <td className="py-2 pr-3 font-medium truncate max-w-[200px]" title={row.storeName}>
+                        {row.storeName}
+                      </td>
+                      <td className="py-2 px-2 text-right tab-num">{row.submitted}</td>
+                      <td className="py-2 px-2 text-right tab-num font-semibold">{row.validated}</td>
+                      <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.rebatePaid)}</td>
+                      <td className="py-2 pl-2 text-right tab-num">{fmtUsd(row.receiptPurchaseTotal)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="spark-card p-5 space-y-3">
+          <h2 className="display text-base font-bold m-0">Top Redeeming SKUs</h2>
+          {topProducts.length === 0 ? (
+            <p className="text-xs m-0" style={META}>
+              No SKU-matched receipt redemptions in this window yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
+                    <th className="text-left py-2 pr-3">SKU / Product</th>
+                    <th className="text-right py-2 px-2">Sub</th>
+                    <th className="text-right py-2 px-2">Val</th>
+                    <th className="text-right py-2 px-2">Paid</th>
+                    <th className="text-right py-2 pl-2">Retail $</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topProducts.map((row, idx) => (
+                    <tr
+                      key={row.productName}
+                      style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
+                    >
+                      <td className="py-2 pr-3 font-medium truncate max-w-[200px]" title={row.productName}>
+                        {row.productName}
+                      </td>
+                      <td className="py-2 px-2 text-right tab-num">{row.submitted}</td>
+                      <td className="py-2 px-2 text-right tab-num font-semibold">{row.validated}</td>
+                      <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.rebatePaid)}</td>
+                      <td className="py-2 pl-2 text-right tab-num">{fmtUsd(row.receiptPurchaseTotal)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};
+
+export const ClientRebatesPage: React.FC = () => {
+  const tenantId = useAuthStore((s) => s.tenantId);
+  const [range, setRange] = useState<PilotRangeKey>("90d");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const [campaignId, setCampaignId] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const { periodStart, periodEnd } = useMemo(
+    () => resolvePilotPeriod(range, customStart, customEnd),
+    [range, customStart, customEnd],
+  );
+
+  return (
+    <Layout>
+      <div className="space-y-5 w-full max-w-[1600px] spark-scale">
+        <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
+        <SparkPageHeader
+          eyebrow="Reports & ROI · Consumer trial rebates"
+          title="Rebates & Verified Trial"
+          support="Anonymized receipt redemption funnel, verified retail spend, budget burn, and shareable /c/ QR links for your consumer rebate campaigns."
+          action={
+            <PilotPeriodBar
+              range={range}
+              onRangeChange={(next) => startTransition(() => setRange(next))}
+              customStart={customStart}
+              onCustomStartChange={(v) => startTransition(() => setCustomStart(v))}
+              customEnd={customEnd}
+              onCustomEndChange={(v) => startTransition(() => setCustomEnd(v))}
+              ariaLabel="Rebate analytics date window"
+            />
+          }
+        />
+        {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
+        {tenantId ? (
+          <div className={isPending ? "spark-pending-dim" : undefined}>
+            <ErrorBoundary key={String(tenantId)}>
+              <Suspense fallback={<PanelSkeleton label="Loading rebate analytics" />}>
+                <RebatesBody
+                  tenantId={String(tenantId)}
+                  campaignId={campaignId}
+                  setCampaignId={(v) => startTransition(() => setCampaignId(v))}
+                  startDate={periodStart}
+                  endDate={periodEnd}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        ) : (
+          <SparkEmptyState
+            title="Select a workspace"
+            body="Choose a brand workspace to view consumer rebate performance."
+          />
+        )}
+      </div>
+    </Layout>
+  );
+};
+
+export default ClientRebatesPage;
