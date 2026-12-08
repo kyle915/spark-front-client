@@ -40,6 +40,7 @@ export async function askProductQuestion(args: {
   code: string;
   session: string;
   question: string;
+  lang?: "en" | "es";
   fetchImpl: FetchLike;
 }): Promise<ProductAnswer> {
   const fallback: ProductAnswer = { answer: AI_UNAVAILABLE, answered: false, source: "" };
@@ -49,7 +50,11 @@ export async function askProductQuestion(args: {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session: args.session, question: args.question }),
+        body: JSON.stringify({
+          session: args.session,
+          question: args.question,
+          ...(args.lang ? { lang: args.lang } : {}),
+        }),
       },
     );
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;

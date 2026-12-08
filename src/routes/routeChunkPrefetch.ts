@@ -66,7 +66,6 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/alerts": () => import("@/components/pages/inbox/SparkInbox"),
   "/payroll": () => import("@/components/pages/wingspan/SparkPayroll"),
   "/payments": () => import("@/components/pages/wingspan/SparkPayments"),
-  "/forms/builder": () => import("@/components/pages/builder/SparkFormBuilder"),
   "/recaps/templates": () => import("@/recap/SparkRecapTemplates"),
   "/clients": () => import("@/components/pages/clients/SparkClients"),
   "/team": () => import("@/components/pages/team/SparkTeam"),

@@ -14,12 +14,10 @@ import type { CreateRequestTypeMutation as CreateRequestTypeMutationType } from 
 import { UpdateRequestTypeMutation } from "@api/mutations/UpdateRequestTypeMutation";
 import type { UpdateRequestTypeMutation as UpdateRequestTypeMutationType } from "@api/mutations/__generated__/UpdateRequestTypeMutation.graphql";
 import { useAlertStore } from "@store/alertStore";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuthStore } from "@/store/authStore";
-import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import FormInputText from "@/shared/FormInputText";
-import { PlusCircle } from "lucide-react";
+import { ArrowLeft, PlusCircle, RefreshCw } from "lucide-react";
 import { useRelayPagination } from "@/hooks/useRelayPagination";
 import Loading from "@/shared/Loading";
 import { RequestTypesTableContent } from "./components/RequestTypesTableContent";
@@ -62,7 +60,7 @@ const RequestTypeForm = ({
           className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          <ArrowLeftIcon className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           Back to list
         </Link>
       </div>
@@ -203,7 +201,7 @@ export function RequestTypesPage() {
           }}
           onClick={() => refreshRef.current?.()}
         >
-          <ArrowPathIcon className="w-3.5 h-3.5" />
+          <RefreshCw className="w-3.5 h-3.5" />
           Reload
         </button>
       </div>

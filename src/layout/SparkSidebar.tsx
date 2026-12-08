@@ -56,7 +56,6 @@ import {
   Radio,
   CalendarRange,
   Inbox,
-  Wrench,
   Plus,
   Receipt,
   ShieldCheck,
@@ -362,7 +361,6 @@ const SECTIONS: NavSection[] = [
     title: "Build",
     adminOnly: true,
     items: [
-      { label: "Form Builder", Icon: Wrench, to: "/forms/builder" },
       { label: "Recap Templates", Icon: Star, to: "/recaps/templates" },
       { label: "Products", Icon: Package, to: "/products/products-list" },
       { label: "Clients", Icon: Building2, to: "/clients" },

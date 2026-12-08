@@ -3,6 +3,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import LoadingButton from "@shared/LoadingButton";
 import { LocationsQuery } from "@api/queries/LocationsQuery";
 import type { LocationsQuery as LocationsQueryType } from "@api/queries/__generated__/LocationsQuery.graphql";
@@ -13,14 +14,12 @@ import type { CreateLocationMutation as CreateLocationMutationType } from "@api/
 import { UpdateLocationMutation } from "@api/mutations/UpdateLocationMutation";
 import type { UpdateLocationMutation as UpdateLocationMutationType } from "@api/mutations/__generated__/UpdateLocationMutation.graphql";
 import { useAlertStore } from "@store/alertStore";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { useAuthStore } from "@/store/authStore";
-import { ArrowLeftIcon, MapPinIcon } from "@heroicons/react/24/solid";
 import FormInputText from "@/shared/FormInputText";
 import FormAutocomplete from "@shared/FormAutocomplete";
 import { StatesQuery } from "@api/queries/StatesQuery";
 import type { StatesQuery as StatesQueryType } from "@api/queries/__generated__/StatesQuery.graphql";
-import { PlusCircle } from "lucide-react";
+import { ArrowLeft, PlusCircle, RefreshCw } from "lucide-react";
 import { useRelayPagination } from "@/hooks/useRelayPagination";
 import Loading from "@/shared/Loading";
 import { LocationsTableContent } from "./components/LocationsTableContent";
@@ -76,101 +75,91 @@ const LocationForm = ({
   }, [defaultValues, reset]);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-      <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
-        <div className="p-8 md:p-10 space-y-8">
-          {/* HEADER */}
-          <div className="flex flex-col gap-4 border-b border-base-100/20">
-            <div className="flex items-center justify-between gap-4">
-              <Link
-                to="/catalogs/locations/list"
-                className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
-              >
-                <ArrowLeftIcon className="w-4 h-4" />
-                Back to list
-              </Link>
-            </div>
+    <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-3xl space-y-5">
+      <div>
+        <Link
+          to="/catalogs/locations/list"
+          className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to list
+        </Link>
+      </div>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                  <MapPinIcon className="w-6 h-6" />
-                  <h1>{isEdit ? "Edit Location" : "Create Location"}</h1>
-                </span>
-              </div>
-              <p className="text-base-content/70 text-sm mt-2">
-                {isEdit
-                  ? "Update the location data for this tenant."
-                  : "Assign the location to a tenant."}
-              </p>
-            </div>
+      <SparkPageHeader
+        eyebrow="Catalogs"
+        title={isEdit ? "Edit Location" : "Create Location"}
+        support={
+          isEdit
+            ? "Update city, code, ZIP, and state metadata for this market."
+            : "Add a new city/market location for scheduling and reporting."
+        }
+      />
+
+      <div className="spark-card p-6 sm:p-8 space-y-6">
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="font-semibold text-base">Basic Information</p>
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Required fields
+            </span>
           </div>
 
-          {/* SECTION: BASIC INFORMATION */}
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            <div className="flex items-center justify-between">
-              <p className="font-semibold text-lg">Basic Information</p>
-              <span className="text-xs text-base-content/60">
-                Required fields
-              </span>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormInputText
+              control={control}
+              name="name"
+              label="Location Name"
+              placeholder="e.g., New York"
+              rules={{
+                required: "Name is required",
+                minLength: {
+                  value: 2,
+                  message: "Name must be at least 2 characters",
+                },
+              }}
+            />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FormInputText
-                control={control}
-                name="name"
-                label="Location Name"
-                placeholder="e.g., New York"
-                rules={{
-                  required: "Name is required",
-                  minLength: {
-                    value: 2,
-                    message: "Name must be at least 2 characters",
-                  },
-                }}
-              />
-
-              <FormInputText
-                control={control}
-                name="code"
-                label="Location Code"
-                placeholder="e.g., NY"
-                rules={{
-                  required: "Code is required",
-                }}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FormInputText
-                control={control}
-                name="zip"
-                label="ZIP Code"
-                placeholder="e.g., 14001"
-                rules={{
-                  required: "ZIP is required",
-                }}
-              />
-
-              <FormAutocomplete<LocationFormValues>
-                control={control}
-                name="stateId"
-                label="State"
-                placeholder="Select state..."
-                options={stateOptions}
-                rules={{ required: "State is required" }}
-              />
-            </div>
-          </section>
-
-          {/* FOOTER ACTIONS */}
-          <div className="pt-2 flex items-center justify-end">
-            <LoadingButton
-              type="submit"
-              loading={isSubmitting}
-              text={submitLabel}
+            <FormInputText
+              control={control}
+              name="code"
+              label="Location Code"
+              placeholder="e.g., NY"
+              rules={{
+                required: "Code is required",
+              }}
             />
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormInputText
+              control={control}
+              name="zip"
+              label="ZIP Code"
+              placeholder="e.g., 14001"
+              rules={{
+                required: "ZIP is required",
+              }}
+            />
+
+            <FormAutocomplete<LocationFormValues>
+              control={control}
+              name="stateId"
+              label="State"
+              placeholder="Select state..."
+              options={stateOptions}
+              rules={{ required: "State is required" }}
+            />
+          </div>
+        </section>
+
+        <div className="pt-2 flex items-center justify-end">
+          <LoadingButton
+            type="submit"
+            loading={isSubmitting}
+            text={submitLabel}
+          />
         </div>
       </div>
     </form>
@@ -238,10 +227,10 @@ export function LocationsPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between mb-4 gap-2">
+      <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
         <input
-          className="input input-bordered input-sm w-64"
-          placeholder="Search locations..."
+          className="spark-input text-xs rounded-[8px] px-3 py-2 w-64"
+          placeholder="Search locations…"
           value={rawQ}
           onChange={(e) => {
             const value = e.target.value;
@@ -255,10 +244,16 @@ export function LocationsPage() {
         />
 
         <button
-          className="btn btn-sm btn-outline gap-2"
+          type="button"
+          className="spark-press px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
           onClick={() => refreshRef.current?.()}
         >
-          <ArrowPathIcon className="w-4 h-4" />
+          <RefreshCw className="w-3.5 h-3.5" />
           Reload
         </button>
       </div>
@@ -281,36 +276,30 @@ export const LocationsList = () => {
 
   return (
     <Layout>
-      <div className="mb-4 flex items-center gap-4">
-        <div className="flex items-center w-full justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-              <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                <MapPinIcon className="w-8 h-8" />
-              </div>
-
-              <h1>Locations</h1>
-            </div>
-            <p className="text-base-content/70">
-              Manage and organize your locations.
-            </p>
-          </div>
-
-          <div>
-            <button
-              className="btn btn-primary"
-              onClick={() => navigate("/catalogs/locations/create")}
-            >
-              <PlusCircle className="w-4 h-4" />
-              New Location
-            </button>
-          </div>
-        </div>
-      </div>
+      <SparkPageHeader
+        eyebrow="Catalogs"
+        title="Locations"
+        support="Manage cities, ZIP codes, and markets across your activations."
+        className="mb-4"
+        action={
+          <button
+            type="button"
+            className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+            }}
+            onClick={() => navigate("/catalogs/locations/create")}
+          >
+            <PlusCircle className="w-4 h-4" />
+            New Location
+          </button>
+        }
+      />
 
       {!tenantId ? (
-        <div className="alert alert-warning">
-          <span>Select a tenant to see the list.</span>
+        <div className="spark-studio-banner is-warn">
+          <span>Select a workspace to view locations.</span>
         </div>
       ) : (
         <LocationsPage />
@@ -414,7 +403,7 @@ export const EditLocation = () => {
   if (!location) {
     return (
       <Layout>
-        <div className="alert alert-error">
+        <div className="spark-studio-banner is-error">
           <span>Location not found.</span>
         </div>
       </Layout>

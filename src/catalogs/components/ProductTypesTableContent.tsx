@@ -6,7 +6,7 @@ import { ProductTypesQuery } from "@api/queries/ProductTypesQuery";
 import type { ProductTypesQuery as ProductTypesQueryType } from "@api/queries/__generated__/ProductTypesQuery.graphql";
 import { productTypeColumns } from "@/utils/columns";
 import type { ProductTypeRow } from "@/types/columnsTypes";
-import { PencilIcon } from "@heroicons/react/24/outline";
+import { Pencil } from "lucide-react";
 
 type Props = {
   queryRef: PreloadedQuery<ProductTypesQueryType>;
@@ -43,7 +43,7 @@ export function ProductTypesTableContent({
 
   if (!connection) {
     return (
-      <div className="alert alert-warning">
+      <div className="spark-studio-banner is-warn">
         <span>Product types data not available.</span>
       </div>
     );
@@ -61,7 +61,7 @@ export function ProductTypesTableContent({
       onPageLoaded={onPageLoaded}
       isNavigating={isNavigating}
       emptyState={
-        <div className="text-center text-sm text-base-content/60">
+        <div className="text-center text-sm py-6" style={{ color: "var(--spark-text-meta)" }}>
           No product types found.
         </div>
       }
@@ -69,10 +69,16 @@ export function ProductTypesTableContent({
         headerLabel: "Actions",
         render: (row) => (
           <button
-            className="btn btn-primary btn-sm"
+            type="button"
+            className="spark-press px-2.5 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
             onClick={() => navigate(`/catalogs/product-types/edit/${row.uuid}`)}
           >
-            <PencilIcon className="w-4 h-4" />
+            <Pencil className="w-3.5 h-3.5" />
             Edit
           </button>
         ),

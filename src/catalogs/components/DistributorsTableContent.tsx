@@ -5,7 +5,7 @@ import type { PreloadedQuery } from "react-relay";
 import DataTableRelay from "@/shared/DataTableRelay";
 import { DistributorsQuery } from "@api/queries/DistributorsQuery";
 import type { DistributorsQuery as DistributorsQueryType } from "@api/queries/__generated__/DistributorsQuery.graphql";
-import { PencilIcon } from "@heroicons/react/24/outline";
+import { Pencil } from "lucide-react";
 import type { DistributorRow } from "@/types/columnsTypes";
 import { distributorColumns } from "@/utils/columns";
 
@@ -43,7 +43,7 @@ export default function DistributorsTableContent({
 
   if (!data.distributors) {
     return (
-      <div className="alert alert-warning">
+      <div className="spark-studio-banner is-warn">
         <span>Distributor data is not available.</span>
       </div>
     );
@@ -61,7 +61,7 @@ export default function DistributorsTableContent({
       onPageLoaded={onPageLoaded}
       isNavigating={isNavigating}
       emptyState={
-        <div className="text-center text-sm text-base-content/60">
+        <div className="text-center text-sm py-6" style={{ color: "var(--spark-text-meta)" }}>
           No distributors found.
         </div>
       }
@@ -69,10 +69,16 @@ export default function DistributorsTableContent({
         headerLabel: "Actions",
         render: (row) => (
           <button
-            className="btn btn-primary btn-sm"
+            type="button"
+            className="spark-press px-2.5 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
             onClick={() => navigate(`/catalogs/distributors/edit/${row.uuid}`)}
           >
-            <PencilIcon className="w-4 h-4" />
+            <Pencil className="w-3.5 h-3.5" />
             Edit
           </button>
         ),

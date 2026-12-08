@@ -22,6 +22,8 @@ import {
   type LiveShiftQuote,
 } from "./liveShiftCounter";
 import { getSpeechRecognition } from "./voiceDraft";
+import { tf, useFieldLocale } from "./fieldLocale";
+import { useWakeLock } from "./useWakeLock";
 
 export interface LiveShiftCounterCardProps {
   code: string;
@@ -77,6 +79,8 @@ export default function LiveShiftCounterCard({
   storage,
   onActivityChange,
 }: LiveShiftCounterCardProps) {
+  const [lang] = useFieldLocale();
+  const wakeLock = useWakeLock();
   const skus = useMemo(() => resolveActiveCounterSkus(template), [template]);
   const [state, setState] = useState<LiveShiftCounterState>(() =>
     readLiveShiftCounter(code, token, storage),
@@ -151,6 +155,9 @@ export default function LiveShiftCounterCard({
   }, [skus, skuFilter, state.skus]);
 
   const bumpSku = (skuId: string, field: "samples" | "sold", delta: number) => {
+    if (delta > 0 && wakeLock.supported && !wakeLock.enabled) {
+      wakeLock.enable();
+    }
     commit((prev) => {
       const cur = prev.skus[skuId] ?? { samples: 0, sold: 0 };
       const nextVal = Math.max(0, Math.min(99999, cur[field] + delta));
@@ -217,7 +224,7 @@ export default function LiveShiftCounterCard({
       const rec = new speechCtor();
       rec.continuous = false;
       rec.interimResults = false;
-      rec.lang = "en-US";
+      rec.lang = lang === "es" ? "es-US" : "en-US";
       rec.onresult = (ev) => {
         const chunks: string[] = [];
         for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
@@ -299,6 +306,30 @@ export default function LiveShiftCounterCard({
             >
               Saved offline
             </span>
+            {wakeLock.supported ? (
+              <button
+                type="button"
+                data-testid="wake-lock-toggle"
+                aria-pressed={wakeLock.enabled}
+                onClick={wakeLock.toggle}
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: "2px 8px",
+                  borderRadius: 999,
+                  border: wakeLock.enabled
+                    ? "1px solid #166534"
+                    : "1px solid rgba(28, 25, 23, 0.16)",
+                  background: wakeLock.enabled ? "#dcfce7" : "#ffffff",
+                  color: wakeLock.enabled ? "#14532d" : "#44403c",
+                  cursor: "pointer",
+                }}
+              >
+                {wakeLock.enabled
+                  ? tf(lang, "Screen awake")
+                  : tf(lang, "Keep screen awake")}
+              </button>
+            ) : null}
           </div>
           <h2 style={{ ...h2, marginTop: 4 }}>Tap counts & quotes as you go</h2>
           {summaryParts.length > 0 ? (

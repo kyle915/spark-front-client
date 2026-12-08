@@ -17,12 +17,12 @@ import { RenameCatalogLabelMutation } from "@api/mutations/RenameCatalogLabelMut
 import type { RenameCatalogLabelMutation as RenameCatalogLabelMutationType } from "@api/mutations/__generated__/RenameCatalogLabelMutation.graphql";
 import { useAlertStore } from "@store/alertStore";
 import { useAuthStore } from "@/store/authStore";
-import { PlusCircle } from "lucide-react";
+import { ArrowLeft, PlusCircle, RefreshCw } from "lucide-react";
 import FormInputText from "@/shared/FormInputText";
-import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { useRelayPagination } from "@/hooks/useRelayPagination";
 import Loading from "@/shared/Loading";
 import { ProductTypesTableContent } from "./components/ProductTypesTableContent";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 type ProductTypeFormValues = {
   name: string;
@@ -64,7 +64,7 @@ const ProductTypeForm = ({
           className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          <ArrowLeftIcon className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           Back to list
         </Link>
       </div>
@@ -112,7 +112,12 @@ const ProductTypeForm = ({
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleSubmit(onRename)}
-                className="btn btn-ghost"
+                className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
               >
                 Rename and update recaps
               </button>
@@ -179,9 +184,6 @@ export function ProductTypesTable({
   );
 }
 
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-
 export function ProductTypesPage() {
   const { tenantId } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -218,7 +220,7 @@ export function ProductTypesPage() {
           }}
           onClick={() => refreshRef.current?.()}
         >
-          <ArrowPathIcon className="w-3.5 h-3.5" />
+          <RefreshCw className="w-3.5 h-3.5" />
           Reload
         </button>
       </div>

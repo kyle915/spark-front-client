@@ -1,6 +1,16 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { buildInitialShiftFormState, type MobileVisitSeed } from "./pilotHelpers";
+import {
+  FIELD_PHOTO_PREP,
+  RECEIPT_UPLOAD_PREP,
+  makeThumbnail,
+  prepareImageForUpload,
+  snapshotFileToMemory,
+} from "@/utils/compressImageForUpload";
+import { coerceHeicFile } from "@/components/pages/checkin/heicUpload";
+import FieldLangToggle from "@/components/pages/checkin/FieldLangToggle";
+import { tf, useFieldLocale } from "@/components/pages/checkin/fieldLocale";
 
 interface AssignmentContext {
   ok: boolean;
@@ -15,6 +25,90 @@ interface AssignmentContext {
   products: { id: number; name: string }[];
 }
 
+interface PreparedAttachment {
+  id: string;
+  file: File;
+  thumbUrl: string | null;
+  originalBytes: number;
+}
+
+interface ProviderSubmitDraft {
+  storeBanner: string;
+  storeNumber: string;
+  address: string;
+  city: string;
+  stateCode: string;
+  visitDate: string;
+  shiftKey: string;
+  repName: string;
+  samplesDistributed: string;
+  consumersSampled: string;
+  repObservedUnits: string;
+  notes: string;
+  productSpendAmount: string;
+  supplySpendAmount: string;
+  isReceiptItemized: boolean;
+  savedAt: number;
+}
+
+const DRAFT_PREFIX = "spark:provider-submit-draft:v1:";
+
+function localYmdToday(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function readLocalDraft(code: string): ProviderSubmitDraft | null {
+  if (!code || typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(`${DRAFT_PREFIX}${code}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ProviderSubmitDraft>;
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      storeBanner: String(parsed.storeBanner ?? ""),
+      storeNumber: String(parsed.storeNumber ?? ""),
+      address: String(parsed.address ?? ""),
+      city: String(parsed.city ?? ""),
+      stateCode: String(parsed.stateCode ?? ""),
+      visitDate: String(parsed.visitDate ?? localYmdToday()),
+      shiftKey: String(parsed.shiftKey ?? "default"),
+      repName: String(parsed.repName ?? ""),
+      samplesDistributed: String(parsed.samplesDistributed ?? ""),
+      consumersSampled: String(parsed.consumersSampled ?? ""),
+      repObservedUnits: String(parsed.repObservedUnits ?? ""),
+      notes: String(parsed.notes ?? ""),
+      productSpendAmount: String(parsed.productSpendAmount ?? ""),
+      supplySpendAmount: String(parsed.supplySpendAmount ?? ""),
+      isReceiptItemized: parsed.isReceiptItemized !== false,
+      savedAt: Number(parsed.savedAt ?? Date.now()),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalDraft(code: string, draft: ProviderSubmitDraft): void {
+  if (!code || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(`${DRAFT_PREFIX}${code}`, JSON.stringify(draft));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function clearLocalDraft(code: string): void {
+  if (!code || typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(`${DRAFT_PREFIX}${code}`);
+  } catch {
+    /* ignore */
+  }
+}
+
 function apiBaseUrl(): string {
   const gql = (import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined) ?? "";
   try {
@@ -26,23 +120,31 @@ function apiBaseUrl(): string {
 
 /**
  * Phone-first mobile recap + multi-photo + multi-receipt submission flow for
- * assigned field agencies (`/provider-submit/:code`). Supports selecting
- * multiple photos and receipts from both the phone photo library and camera.
+ * assigned field agencies (`/provider-submit/:code`).
+ *
+ * Parity with Check-In PWA:
+ * - Offline localStorage draft auto-save/restore & retry banner
+ * - Pure-WASM HEIC decoding + client-side JPEG downscaling + Android snapshotFileToMemory
+ * - Multi-append photo/receipt queues with thumbnails & per-item removal
+ * - Bilingual EN / ES toggle
  */
 export const ProviderMobileSubmitPage: React.FC = () => {
   const { code = "" } = useParams<{ code: string }>();
+  const [lang] = useFieldLocale();
   const [ctx, setCtx] = useState<AssignmentContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(
+    () => (typeof navigator === "undefined" ? true : navigator.onLine !== false),
+  );
+  const [restoredDraft, setRestoredDraft] = useState(false);
 
   const [storeBanner, setStoreBanner] = useState("");
   const [storeNumber, setStoreNumber] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [stateCode, setStateCode] = useState("");
-  const [visitDate, setVisitDate] = useState(
-    () => new Date().toISOString().slice(0, 10),
-  );
+  const [visitDate, setVisitDate] = useState(() => localYmdToday());
   const [shiftKey, setShiftKey] = useState("default");
   const [repName, setRepName] = useState("");
   const [samplesDistributed, setSamplesDistributed] = useState("");
@@ -52,14 +154,26 @@ export const ProviderMobileSubmitPage: React.FC = () => {
   const [productSpendAmount, setProductSpendAmount] = useState("");
   const [supplySpendAmount, setSupplySpendAmount] = useState("");
   const [isReceiptItemized, setIsReceiptItemized] = useState(true);
-  const [photos, setPhotos] = useState<File[]>([]);
-  const [receipts, setReceipts] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<PreparedAttachment[]>([]);
+  const [receipts, setReceipts] = useState<PreparedAttachment[]>([]);
+  const [optimizing, setOptimizing] = useState<"photos" | "receipts" | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submittedVisitUuid, setSubmittedVisitUuid] = useState<string | null>(
-    null,
-  );
+  const [submittedVisitUuid, setSubmittedVisitUuid] = useState<string | null>(null);
+  const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   const resetFormForShift = (visit: AssignmentContext["visit"] | null | undefined) => {
     const fresh = buildInitialShiftFormState(visit);
@@ -68,7 +182,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
     setAddress(fresh.address);
     setCity(fresh.city);
     setStateCode(fresh.stateCode);
-    setVisitDate(fresh.visitDate);
+    setVisitDate(fresh.visitDate || localYmdToday());
     setShiftKey(fresh.shiftKey);
     setRepName(fresh.repName);
     setSamplesDistributed(fresh.samplesDistributed);
@@ -82,6 +196,8 @@ export const ProviderMobileSubmitPage: React.FC = () => {
     setReceipts([]);
     setSubmitError(null);
     setSubmittedVisitUuid(null);
+    setRestoredDraft(false);
+    clearLocalDraft(code);
   };
 
   useEffect(() => {
@@ -95,13 +211,32 @@ export const ProviderMobileSubmitPage: React.FC = () => {
           setLoadError(json.error ?? "Assignment link is unavailable or revoked.");
         } else {
           setCtx(json);
-          if (json.visit) {
+          const saved = readLocalDraft(code);
+          if (saved) {
+            setStoreBanner(json.visit ? json.visit.store_label : saved.storeBanner);
+            setStoreNumber(saved.storeNumber);
+            setAddress(json.visit ? json.visit.address : saved.address);
+            setCity(json.visit ? json.visit.city : saved.city);
+            setStateCode(json.visit ? json.visit.state_code : saved.stateCode);
+            setVisitDate(json.visit ? json.visit.visit_date : saved.visitDate);
+            setShiftKey(saved.shiftKey);
+            setRepName(saved.repName);
+            setSamplesDistributed(saved.samplesDistributed);
+            setConsumersSampled(saved.consumersSampled);
+            setRepObservedUnits(saved.repObservedUnits);
+            setNotes(saved.notes);
+            setProductSpendAmount(saved.productSpendAmount);
+            setSupplySpendAmount(saved.supplySpendAmount);
+            setIsReceiptItemized(saved.isReceiptItemized);
+            setRestoredDraft(true);
+          } else if (json.visit) {
             setStoreBanner(json.visit.store_label);
             setAddress(json.visit.address);
             setCity(json.visit.city);
             setStateCode(json.visit.state_code);
             setVisitDate(json.visit.visit_date);
           }
+          hydratedRef.current = true;
         }
         setLoading(false);
       })
@@ -116,8 +251,112 @@ export const ProviderMobileSubmitPage: React.FC = () => {
     };
   }, [code]);
 
+  // Persist offline draft automatically as the field rep types.
+  useEffect(() => {
+    if (!hydratedRef.current || !code || submittedVisitUuid) return;
+    const hasTyped = Boolean(
+      storeBanner.trim() ||
+        repName.trim() ||
+        samplesDistributed.trim() ||
+        consumersSampled.trim() ||
+        repObservedUnits.trim() ||
+        notes.trim() ||
+        productSpendAmount.trim() ||
+        supplySpendAmount.trim(),
+    );
+    if (!hasTyped) return;
+    writeLocalDraft(code, {
+      storeBanner,
+      storeNumber,
+      address,
+      city,
+      stateCode,
+      visitDate,
+      shiftKey,
+      repName,
+      samplesDistributed,
+      consumersSampled,
+      repObservedUnits,
+      notes,
+      productSpendAmount,
+      supplySpendAmount,
+      isReceiptItemized,
+      savedAt: Date.now(),
+    });
+  }, [
+    code,
+    submittedVisitUuid,
+    storeBanner,
+    storeNumber,
+    address,
+    city,
+    stateCode,
+    visitDate,
+    shiftKey,
+    repName,
+    samplesDistributed,
+    consumersSampled,
+    repObservedUnits,
+    notes,
+    productSpendAmount,
+    supplySpendAmount,
+    isReceiptItemized,
+  ]);
+
+  const processSelectedFiles = async (
+    rawFiles: FileList | null,
+    target: "photos" | "receipts",
+  ) => {
+    const list = Array.from(rawFiles ?? []);
+    if (list.length === 0) return;
+    setOptimizing(target);
+    const prepOptions = target === "photos" ? FIELD_PHOTO_PREP : RECEIPT_UPLOAD_PREP;
+    const prepared: PreparedAttachment[] = [];
+    for (const raw of list) {
+      try {
+        const coerced = await coerceHeicFile(raw);
+        const compressed = await prepareImageForUpload(coerced, prepOptions);
+        const snap = await snapshotFileToMemory(compressed);
+        const thumbFile =
+          snap.type.startsWith("image/") ? await makeThumbnail(snap, 280).catch(() => null) : null;
+        const thumbUrl =
+          thumbFile && typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+            ? URL.createObjectURL(thumbFile)
+            : null;
+        prepared.push({
+          id: `${target}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          file: snap,
+          thumbUrl,
+          originalBytes: raw.size,
+        });
+      } catch {
+        const snap = await snapshotFileToMemory(raw).catch(() => raw);
+        prepared.push({
+          id: `${target}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          file: snap,
+          thumbUrl: null,
+          originalBytes: raw.size,
+        });
+      }
+    }
+    if (target === "photos") {
+      setPhotos((prev) => [...prev, ...prepared].slice(0, 20));
+    } else {
+      setReceipts((prev) => [...prev, ...prepared].slice(0, 20));
+    }
+    setOptimizing(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isOnline) {
+      setSubmitError(
+        lang === "es"
+          ? "Sin conexión — tu borrador está guardado en este dispositivo. Reintenta cuando vuelva la señal."
+          : "Offline — your draft is saved on this device. Tap Submit again once signal returns.",
+      );
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -153,9 +392,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
         visit_date: visitDate,
         shift_key: shiftKey,
         rep_name: repName,
-        samples_distributed: samplesDistributed
-          ? Number(samplesDistributed)
-          : null,
+        samples_distributed: samplesDistributed ? Number(samplesDistributed) : null,
         consumers_sampled: consumersSampled ? Number(consumersSampled) : null,
         rep_observed_units: repObservedUnits ? Number(repObservedUnits) : null,
         notes,
@@ -163,10 +400,10 @@ export const ProviderMobileSubmitPage: React.FC = () => {
       };
       form.append("payload", JSON.stringify(payload));
       for (const p of photos) {
-        form.append("photos", p);
+        form.append("photos", p.file);
       }
       for (const r of receipts) {
-        form.append("receipts", r);
+        form.append("receipts", r.file);
       }
 
       const resp = await fetch(
@@ -184,10 +421,14 @@ export const ProviderMobileSubmitPage: React.FC = () => {
       if (!resp.ok || !data.ok) {
         setSubmitError(data.error ?? "Submission failed.");
       } else {
+        clearLocalDraft(code);
+        setRestoredDraft(false);
         setSubmittedVisitUuid(data.visit_uuid ?? "submitted");
       }
     } catch {
-      setSubmitError("Network error while uploading field recap.");
+      setSubmitError(
+        "Network error while uploading — your draft is still saved on this device so you can retry safely.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -258,7 +499,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             onClick={() => {
               resetFormForShift(ctx.visit);
             }}
-            className="w-full py-2.5 rounded-xl text-sm font-semibold"
+            className="w-full py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
             style={{ background: "#f2f3ee", color: "#0A0B0D" }}
           >
             Submit another shift on this assignment
@@ -281,7 +522,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             border: "1px solid rgba(255,255,255,0.09)",
           }}
         >
-          <div className="flex items-center justify-between gap-2 mb-1">
+          <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
             <span
               className="text-xs mono px-2 py-0.5 rounded-full"
               style={{
@@ -291,7 +532,10 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             >
               {ctx.submission_code}
             </span>
-            <span className="text-xs text-slate-400">{ctx.provider_name}</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-400">{ctx.provider_name}</span>
+              <FieldLangToggle dark />
+            </div>
           </div>
           <h1 className="text-xl font-bold">{ctx.brand_name}</h1>
           <p className="text-xs text-slate-400 mt-1">
@@ -300,6 +544,31 @@ export const ProviderMobileSubmitPage: React.FC = () => {
               ? `Assigned visit: ${ctx.visit.store_label}`
               : "Mobile field recap, photos & receipts"}
           </p>
+          <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+            <span
+              className="px-2 py-0.5 rounded-full font-semibold"
+              style={
+                isOnline
+                  ? { background: "rgba(16,185,129,0.16)", color: "#6ee7b7" }
+                  : { background: "rgba(245,158,11,0.18)", color: "#fcd34d" }
+              }
+            >
+              {isOnline
+                ? restoredDraft
+                  ? tf(lang, "Draft saved on this device")
+                  : "Online · auto-saving draft"
+                : "Offline · draft saved locally"}
+            </span>
+            {restoredDraft ? (
+              <button
+                type="button"
+                onClick={() => resetFormForShift(ctx.visit)}
+                className="underline text-slate-400 hover:text-white bg-transparent border-0 cursor-pointer text-[11px]"
+              >
+                {tf(lang, "Clear draft")}
+              </button>
+            ) : null}
+          </div>
         </header>
 
         <form
@@ -476,55 +745,112 @@ export const ProviderMobileSubmitPage: React.FC = () => {
             </label>
           </div>
 
-          {/* Multi-photo upload (library + camera — never camera-only) */}
-          <div className="space-y-1">
+          {/* Multi-photo upload with HEIC conversion & compression */}
+          <div className="space-y-2">
             <label className="block text-xs font-medium text-slate-200">
-              Activation & Shelf Photos (select multiple from library or camera)
+              Activation &amp; Shelf Photos (iPhone HEIC auto-converted &amp; compressed)
               <input
                 type="file"
                 multiple
-                accept="image/*"
-                onChange={(e) =>
-                  setPhotos(Array.from(e.target.files ?? []))
-                }
+                accept="image/*,.heic,.heif"
+                onChange={(e) => {
+                  void processSelectedFiles(e.target.files, "photos");
+                  e.target.value = "";
+                }}
                 className="mt-1 block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white"
               />
             </label>
+            {optimizing === "photos" ? (
+              <p className="text-xs mono text-amber-300">Optimizing photos for fast upload…</p>
+            ) : null}
             {photos.length > 0 && (
-              <p className="text-xs mono" style={{ color: "#6ee7b7" }}>
-                {photos.length} photo{photos.length === 1 ? "" : "s"} attached
-              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {photos.map((p) => (
+                  <div
+                    key={p.id}
+                    className="relative rounded-xl overflow-hidden border border-white/15 bg-black/40"
+                  >
+                    {p.thumbUrl ? (
+                      <img
+                        src={p.thumbUrl}
+                        alt={p.file.name}
+                        className="w-full h-20 object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-20 flex items-center justify-center text-[10px] text-slate-400 px-1 truncate">
+                        {p.file.name}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${p.file.name}`}
+                      onClick={() =>
+                        setPhotos((prev) => prev.filter((item) => item.id !== p.id))
+                      }
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 text-white text-xs leading-none flex items-center justify-center border-0 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 
-          {/* Multi-receipt upload (library + camera + PDF) */}
+          {/* Multi-receipt upload (images compressed + PDF preserved) */}
           <div className="space-y-2">
             <label className="block text-xs font-medium text-slate-200">
-              Expense Receipts (multiple images or PDFs)
+              Expense Receipts (multiple photos or PDFs)
               <input
                 type="file"
                 multiple
-                accept="image/*,application/pdf"
-                onChange={(e) =>
-                  setReceipts(Array.from(e.target.files ?? []))
-                }
+                accept="image/*,application/pdf,.heic,.heif"
+                onChange={(e) => {
+                  void processSelectedFiles(e.target.files, "receipts");
+                  e.target.value = "";
+                }}
                 className="mt-1 block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white"
               />
             </label>
+            {optimizing === "receipts" ? (
+              <p className="text-xs mono text-amber-300">Optimizing receipts…</p>
+            ) : null}
             {receipts.length > 0 && (
-              <label className="inline-flex items-center gap-2 text-xs text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={isReceiptItemized}
-                  onChange={(e) => setIsReceiptItemized(e.target.checked)}
-                />
-                Receipts include itemized line items (uncheck if summary slip only)
-              </label>
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {receipts.map((r) => (
+                    <span
+                      key={r.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] bg-white/10 text-slate-200"
+                    >
+                      <span className="truncate max-w-[160px]">{r.file.name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${r.file.name}`}
+                        onClick={() =>
+                          setReceipts((prev) => prev.filter((item) => item.id !== r.id))
+                        }
+                        className="text-slate-400 hover:text-white bg-transparent border-0 cursor-pointer p-0"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={isReceiptItemized}
+                    onChange={(e) => setIsReceiptItemized(e.target.checked)}
+                  />
+                  Receipts include itemized line items (uncheck if summary slip only)
+                </label>
+              </div>
             )}
           </div>
 
           <label className="block text-xs text-slate-300">
-            Consumer & Store Notes
+            Consumer &amp; Store Notes
             <textarea
               rows={3}
               value={notes}
@@ -536,15 +862,16 @@ export const ProviderMobileSubmitPage: React.FC = () => {
 
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full py-3 rounded-xl text-sm font-bold transition"
+            disabled={submitting || optimizing !== null}
+            className="w-full py-3 rounded-xl text-sm font-bold transition cursor-pointer disabled:opacity-50"
             style={{
               background: "#f2f3ee",
               color: "#0A0B0D",
-              opacity: submitting ? 0.65 : 1,
             }}
           >
-            {submitting ? "Uploading recap & proof…" : "Submit Field Recap"}
+            {submitting
+              ? tf(lang, "Uploading recap & proof…")
+              : tf(lang, "Submit Field Recap")}
           </button>
         </form>
       </div>

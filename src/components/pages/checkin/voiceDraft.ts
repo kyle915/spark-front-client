@@ -408,6 +408,7 @@ export async function requestVoiceTranscribe(args: {
   audio: Blob;
   type: string;
   durationMs: number;
+  lang?: "en" | "es";
   fetchImpl?: FetchLike;
   timeoutMs?: number;
 }): Promise<VoiceTranscribeResult> {
@@ -429,6 +430,7 @@ export async function requestVoiceTranscribe(args: {
     const form = new FormData();
     form.append("session", args.session);
     form.append("durationMs", String(Math.round(args.durationMs)));
+    if (args.lang) form.append("lang", args.lang);
     const type = args.type.split(";")[0].trim() || "audio/webm";
     form.append("audio", new Blob([args.audio], { type }), recordingFileName(type));
     const res = await doFetch(

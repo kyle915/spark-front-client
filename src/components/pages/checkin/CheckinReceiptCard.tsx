@@ -35,8 +35,12 @@ const TONE_PALETTE: Record<
   },
 };
 
-export const CheckinSyncPill: React.FC<{ state: CheckinSyncPillState }> = ({
+export const CheckinSyncPill: React.FC<{
+  state: CheckinSyncPillState;
+  onInspectQueue?: () => void;
+}> = ({
   state,
+  onInspectQueue,
 }) => {
   if (!state.visible) return null;
   const pal = TONE_PALETTE[state.tone];
@@ -55,7 +59,11 @@ export const CheckinSyncPill: React.FC<{ state: CheckinSyncPillState }> = ({
         marginBottom: 10,
       }}
     >
-      <span
+      <button
+        type="button"
+        onClick={onInspectQueue}
+        disabled={!onInspectQueue}
+        aria-label={onInspectQueue ? `${state.label} — inspect offline queue` : state.label}
         style={{
           pointerEvents: "auto",
           display: "inline-flex",
@@ -72,6 +80,7 @@ export const CheckinSyncPill: React.FC<{ state: CheckinSyncPillState }> = ({
           boxShadow: "0 4px 14px rgba(28, 25, 23, 0.08)",
           backdropFilter: "blur(8px)",
           WebkitBackdropFilter: "blur(8px)",
+          cursor: onInspectQueue ? "pointer" : "default",
         }}
       >
         <span
@@ -85,7 +94,7 @@ export const CheckinSyncPill: React.FC<{ state: CheckinSyncPillState }> = ({
           }}
         />
         <span>{state.label}</span>
-      </span>
+      </button>
     </div>
   );
 };

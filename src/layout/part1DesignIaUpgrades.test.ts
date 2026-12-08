@@ -119,7 +119,6 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
       "src/components/pages/settings/SparkSettings.tsx",
       "src/components/pages/academy/SparkAcademy.tsx",
       "src/recap/SparkRecapTemplates.tsx",
-      "src/components/pages/builder/SparkFormBuilder.tsx",
     ];
 
     for (const rel of unifiedScreens) {
@@ -131,7 +130,7 @@ describe("Part 1 — Design, Look/Feel & IA Craft", () => {
     }
 
     const jobsSrc = read("src/components/pages/jobs/SparkJobs.tsx");
-    expect(jobsSrc).toContain('navigate("/forms/builder")');
+    expect(jobsSrc).not.toContain('navigate("/forms/builder")');
 
     const productsListSrc = read("src/products/ProductsList.tsx");
     const createProductSrc = read("src/products/CreateProduct.tsx");

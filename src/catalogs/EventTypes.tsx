@@ -15,11 +15,9 @@ import { UpdateEventTypeMutation } from "@api/mutations/UpdateEventTypeMutation"
 import type { UpdateEventTypeMutation as UpdateEventTypeMutationType } from "@api/mutations/__generated__/UpdateEventTypeMutation.graphql";
 import { useAlertStore } from "@store/alertStore";
 import { useAuthStore } from "@/store/authStore";
-import { ArrowLeftIcon } from "@heroicons/react/24/solid";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import FormCheckbox from "@/shared/FormCheckbox";
 import FormInputText from "@/shared/FormInputText";
-import { PlusCircle } from "lucide-react";
+import { ArrowLeft, PlusCircle, RefreshCw } from "lucide-react";
 import { useRelayPagination } from "@/hooks/useRelayPagination";
 import Loading from "@/shared/Loading";
 import { EventTypesTableContent } from "./components/EventTypesTableContent";
@@ -64,7 +62,7 @@ const EventTypeForm = ({
           className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
           style={{ color: "var(--spark-text-secondary)" }}
         >
-          <ArrowLeftIcon className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           Back to list
         </Link>
       </div>
@@ -223,7 +221,7 @@ export function EventTypesPage() {
           }}
           onClick={() => refreshRef.current?.()}
         >
-          <ArrowPathIcon className="w-3.5 h-3.5" />
+          <RefreshCw className="w-3.5 h-3.5" />
           Reload
         </button>
       </div>

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { tf, useFieldLocale } from "./fieldLocale";
 import {
   card,
   helperText,
@@ -43,13 +44,14 @@ export function ProductQuestionsView({
   onQuestion: (value: string) => void;
   onAsk: () => void;
 }) {
+  const [lang] = useFieldLocale();
   const mode = productQaMode(state, { recapOnly });
   if (mode === "hidden") return null;
   const brand = brandName.trim() || "this brand";
   const canAsk = mode === "ready" && question.trim().length >= 3 && !busy;
   return (
-    <section style={card} aria-label="Product questions">
-      <p style={title}>Product questions</p>
+    <section style={card} aria-label={tf(lang, "Product questions")}>
+      <p style={title}>{tf(lang, "Product questions")}</p>
       {mode === "no_notes" ? (
         <p style={{ ...helperText, margin: "6px 0 0" }}>{NO_NOTES_YET}</p>
       ) : mode === "unavailable" ? (
@@ -149,6 +151,7 @@ export function ProductQuestionsBox({
   accent: string;
   fetchImpl: FetchLike;
 }) {
+  const [lang] = useFieldLocale();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ProductAnswer | null>(null);
@@ -157,7 +160,7 @@ export function ProductQuestionsBox({
     const q = question.trim();
     if (q.length < 3 || busy) return;
     setBusy(true);
-    const answer = await askProductQuestion({ origin, code, session, question: q, fetchImpl });
+    const answer = await askProductQuestion({ origin, code, session, question: q, lang, fetchImpl });
     setResult(answer);
     setBusy(false);
   };

@@ -6,7 +6,7 @@ import { EventTypeQuery } from "@api/queries/EventTypeQuery";
 import type { EventTypeQuery as EventTypeQueryType } from "@api/queries/__generated__/EventTypeQuery.graphql";
 import { eventTypeColumns } from "@/utils/columns";
 import type { EventTypeRow } from "@/types/columnsTypes";
-import { PencilIcon } from "@heroicons/react/24/outline";
+import { Pencil } from "lucide-react";
 
 type Props = {
   queryRef: PreloadedQuery<EventTypeQueryType>;
@@ -48,7 +48,7 @@ export function EventTypesTableContent({
       onPageLoaded={onPageLoaded}
       isNavigating={isNavigating}
       emptyState={
-        <div className="text-center text-sm text-base-content/60">
+        <div className="text-center text-sm py-6" style={{ color: "var(--spark-text-meta)" }}>
           No event types found.
         </div>
       }
@@ -56,10 +56,16 @@ export function EventTypesTableContent({
         headerLabel: "Actions",
         render: (row) => (
           <button
-            className="btn btn-primary btn-sm"
+            type="button"
+            className="spark-press px-2.5 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
             onClick={() => navigate(`/catalogs/event-types/edit/${row.uuid}`)}
           >
-            <PencilIcon className="w-4 h-4" />
+            <Pencil className="w-3.5 h-3.5" />
             Edit
           </button>
         ),

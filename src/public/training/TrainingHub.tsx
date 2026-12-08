@@ -29,6 +29,8 @@ import {
   trainingHubTheme,
   type TrainingHubTheme,
 } from "./trainingHubTheme";
+import FieldLangToggle from "@/components/pages/checkin/FieldLangToggle";
+import { tf, useFieldLocale } from "@/components/pages/checkin/fieldLocale";
 
 type ResourceKind = "video" | "pdf" | "link" | "page";
 
@@ -392,6 +394,7 @@ export default function TrainingHub() {
 
   // Searchable FAQs & pre-shift AI Brand Coach state
   const [faqQuery, setFaqQuery] = useState("");
+  const [lang] = useFieldLocale();
   const [qaInput, setQaInput] = useState("");
   const [qaBusy, setQaBusy] = useState(false);
   const [qaReply, setQaReply] = useState<{
@@ -514,6 +517,7 @@ export default function TrainingHub() {
             question: q,
             email: baEmail.trim(),
             phone: baPhone.trim(),
+            lang,
           }),
         },
       );
@@ -810,24 +814,27 @@ export default function TrainingHub() {
             </div>
           </div>
 
-          {baStatus?.certified ? (
-            <span
-              style={{
-                fontFamily: MONO,
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                padding: "5px 11px",
-                borderRadius: 999,
-                background: "rgba(22, 163, 74, 0.16)",
-                color: theme.isLiquidDeath ? "#86efac" : "#15803d",
-                border: "1px solid rgba(22, 163, 74, 0.4)",
-              }}
-            >
-              Certified · v{baStatus.quizVersion ?? quiz?.version ?? 1}
-            </span>
-          ) : null}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <FieldLangToggle dark={theme.isLiquidDeath} />
+            {baStatus?.certified ? (
+              <span
+                style={{
+                  fontFamily: MONO,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  padding: "5px 11px",
+                  borderRadius: 999,
+                  background: "rgba(22, 163, 74, 0.16)",
+                  color: theme.isLiquidDeath ? "#86efac" : "#15803d",
+                  border: "1px solid rgba(22, 163, 74, 0.4)",
+                }}
+              >
+                {lang === "es" ? "Certificado" : "Certified"} · v{baStatus.quizVersion ?? quiz?.version ?? 1}
+              </span>
+            ) : null}
+          </div>
         </div>
 
         <h1
@@ -882,12 +889,16 @@ export default function TrainingHub() {
         >
           {(
             [
-              { id: "guide" as const, label: "Guide & SKUs" },
+              { id: "guide" as const, label: tf(lang, "Guide & SKUs") },
               ...(hasFaqsOrQa
                 ? [
                     {
                       id: "faqs" as const,
-                      label: faqs.length ? `FAQs (${faqs.length}) & Ask AI` : "Ask Brand AI",
+                      label: faqs.length
+                        ? lang === "es"
+                          ? `Preguntas (${faqs.length}) e IA`
+                          : `FAQs (${faqs.length}) & Ask AI`
+                        : tf(lang, "Ask AI Brand Coach"),
                     },
                   ]
                 : []),
@@ -896,10 +907,10 @@ export default function TrainingHub() {
                     {
                       id: "check" as const,
                       label: baStatus?.certified
-                        ? "Readiness Check ✓"
+                        ? `${tf(lang, "Readiness Check")} ✓`
                         : quiz?.questions.length
-                          ? `Readiness Check (${quiz.questions.length}Q)`
-                          : "Credentials",
+                          ? `${tf(lang, "Readiness Check")} (${quiz.questions.length}Q)`
+                          : tf(lang, "Compliance Credentials"),
                     },
                   ]
                 : []),

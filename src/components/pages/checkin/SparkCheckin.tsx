@@ -179,6 +179,9 @@ import { shouldShowSamplingStopCard } from "./samplingStops";
 import { RecapPreviewButton, RecapPreviewSheet } from "./RecapPreview";
 import { previewFromContext } from "./recapPreviewModel";
 import IdentifyStep from "./IdentifyStep";
+import FieldLangToggle from "./FieldLangToggle";
+import CheckinInstallBanner from "./CheckinInstallBanner";
+import type { OfflineQueueInspectorItem } from "./OfflineQueueDrawer";
 
 const TimesheetIdentify = lazy(() => import("./TimesheetIdentify"));
 const StorePrepKitCard = lazy(() =>
@@ -193,6 +196,8 @@ const PayableMileageStep = lazy(() => import("./PayableMileageStep"));
 const LiveShiftCounterCard = lazy(() => import("./LiveShiftCounterCard"));
 const ProgramSwitch = lazy(() => import("./ProgramSwitch"));
 const StoreFix = lazy(() => import("./StoreFix"));
+const OfflineQueueDrawer = lazy(() => import("./OfflineQueueDrawer"));
+const ShiftStatusActionCard = lazy(() => import("./ShiftStatusActionCard"));
 
 const loadRecapFormChunk = () => import("./RecapForm");
 const LazyRecapForm = lazy(loadRecapFormChunk);
@@ -791,6 +796,7 @@ export default function SparkCheckin() {
     <Shell brand={ctx.brand}>
       <div style={{ width: "100%", maxWidth: 560 }}>
         {hidePriorEvent ? null : <Header ctx={ctx} />}
+        {hidePriorEvent ? null : <CheckinInstallBanner accent={accent} />}
         {/* Sits directly under the header so it's present on the landing
             screen AND after clock-in — the BA asks "how do I pitch this?"
             at the table, not before they leave the house, and the
@@ -800,9 +806,26 @@ export default function SparkCheckin() {
         {hidePriorEvent ? null : (
           <ResourceButtons resources={checkinResources(ctx)} accent={accent} />
         )}
-        {hidePriorEvent || !ctx.storePrepKit ? null : (
+        {hidePriorEvent ||
+        (!ctx.storePrepKit &&
+          !ctx.event?.storeManagerName &&
+          !ctx.event?.storeManagerPhone) ? null : (
           <Suspense fallback={null}>
-            <StorePrepKitCard kit={ctx.storePrepKit} accent={accent} />
+            <StorePrepKitCard
+              kit={ctx.storePrepKit}
+              accent={accent}
+              apiBase={apiOrigin()}
+              code={code}
+              sessionToken={token ?? undefined}
+              storeManagerFallback={
+                ctx.event?.storeManagerName || ctx.event?.storeManagerPhone
+                  ? {
+                      name: ctx.event?.storeManagerName ?? null,
+                      phone: ctx.event?.storeManagerPhone ?? null,
+                    }
+                  : null
+              }
+            />
           </Suspense>
         )}
         {hidePriorEvent || !ctx.brandReadiness ? null : (
@@ -1334,6 +1357,8 @@ function CheckedInFlow({
     readPendingRoaming(code),
   );
   const [sendingQueuedRecap, setSendingQueuedRecap] = useState(false);
+  const [queueDrawerOpen, setQueueDrawerOpen] = useState(false);
+  const [retryingQueue, setRetryingQueue] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator === "undefined" ? true : navigator.onLine !== false,
   );
@@ -2087,7 +2112,7 @@ function CheckedInFlow({
   const syncPill = deriveCheckinSyncPill({
     identified: true,
     isOnline,
-    syncingNow: sendingQueuedRecap || busy !== "",
+    syncingNow: sendingQueuedRecap || retryingQueue || busy !== "",
     hasQueuedWork,
     hasRejectedWork,
     hasLocalDraft: draftWaiting,
@@ -2095,10 +2120,98 @@ function CheckedInFlow({
     hasRecap,
   });
 
+  const queueInspectorItems: OfflineQueueInspectorItem[] = [];
+  if (queuedClock) {
+    queueInspectorItems.push({
+      id: `clock-in-${queuedClock.id}`,
+      kind: "clock",
+      title: "Clock in",
+      detail: `Saved at ${formatSavedClockTime(queuedClock.clockedInAt)}`,
+    });
+  }
+  if (queuedClockOut) {
+    queueInspectorItems.push({
+      id: `clock-out-${queuedClockOut.id}`,
+      kind: "clock",
+      title: "Clock out",
+      detail: `Saved at ${formatSavedClockTime(queuedClockOut.clockedOutAt)}`,
+    });
+  }
+  if (queuedMileage) {
+    queueInspectorItems.push({
+      id: `mileage-${queuedMileage.id}`,
+      kind: "mileage",
+      title: "Payable mileage",
+      detail: queuedMileage.noMileage
+        ? "No mileage claimed"
+        : `${queuedMileage.provisionalMiles.toFixed(1)} provisional mi`,
+    });
+  }
+  queuedRoaming.forEach((item, idx) => {
+    queueInspectorItems.push({
+      id: `roam-${idx}-${item.id}`,
+      kind: "stop",
+      title:
+        item.kind === "sampling_stop"
+          ? `Sampling stop${item.name ? `: ${item.name}` : ""}`
+          : item.kind === "mileage_start"
+            ? "Drive start"
+            : "Drive stop",
+      detail: `Saved at ${formatSavedClockTime(new Date(item.queuedAt).toISOString())}`,
+    });
+  });
+  if (queuedRecap) {
+    queueInspectorItems.push({
+      id: `recap-${queuedRecap.id}`,
+      kind: "recap",
+      title: "Event recap",
+      detail: `${queuedRecap.files.length} photo${queuedRecap.files.length === 1 ? "" : "s"} · saved ${formatSavedClockTime(queuedRecap.submittedAt)}`,
+      error: queuedRecap.rejected?.message ?? null,
+      rejected: Boolean(queuedRecap.rejected),
+    });
+  }
+
+  const handleRetryQueue = () => {
+    if (retryingQueue) return;
+    setRetryingQueue(true);
+    void (async () => {
+      try {
+        if (queuedClock) await tryFlushPending();
+        if (queuedClockOut) await tryFlushClockOut();
+        if (queuedMileage) await tryFlushMileage();
+        if (queuedRoaming.length > 0) await tryFlushRoaming();
+        if (queuedRecap) await tryFlushRecap();
+      } finally {
+        setRetryingQueue(false);
+      }
+    })();
+  };
+
+  const syncPillNode = (
+    <>
+      <CheckinSyncPill
+        state={syncPill}
+        onInspectQueue={() => setQueueDrawerOpen(true)}
+      />
+      {queueDrawerOpen ? (
+        <Suspense fallback={null}>
+          <OfflineQueueDrawer
+            open={queueDrawerOpen}
+            isOnline={isOnline}
+            retrying={retryingQueue || sendingQueuedRecap || busy !== ""}
+            items={queueInspectorItems}
+            onClose={() => setQueueDrawerOpen(false)}
+            onRetryAll={handleRetryQueue}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  );
+
   if (showMileageStep && activePayable) {
     return (
       <>
-        <CheckinSyncPill state={syncPill} />
+        {syncPillNode}
         <Suspense fallback={null}>
         <PayableMileageStep
         accent={accent}
@@ -2210,7 +2323,7 @@ function CheckedInFlow({
   if (showRecap) {
     return (
       <>
-        <CheckinSyncPill state={syncPill} />
+        {syncPillNode}
         <Suspense
           fallback={
             <div style={card}>
@@ -2382,7 +2495,7 @@ function CheckedInFlow({
       : undefined;
     return (
       <>
-        <CheckinSyncPill state={syncPill} />
+        {syncPillNode}
         <div style={{ ...card, textAlign: "center" }}>
           <CheckinDoneCheck />
           <h2 style={{ ...h2, marginBottom: 6 }}>{TIMESHEET_DONE_TITLE}</h2>
@@ -2438,7 +2551,7 @@ function CheckedInFlow({
       : undefined;
     return (
       <>
-        <CheckinSyncPill state={syncPill} />
+        {syncPillNode}
         <div style={{ ...card, textAlign: "center" }}>
           <CheckinDoneCheck />
           <h2 style={{ ...h2, marginBottom: 6 }}>You're all set</h2>
@@ -2751,7 +2864,7 @@ function CheckedInFlow({
           : 0,
       }}
     >
-      <CheckinSyncPill state={syncPill} />
+      {syncPillNode}
       <div style={card}>
         {effectiveClock === "clocked_in" && clockInAt ? (
           <div>
@@ -3195,6 +3308,18 @@ function CheckedInFlow({
         ) : null}
       </div>
 
+      {/* Running late / Need backup action card wired into Ignite ops rescue cascade */}
+      {!leftover && !hasRecap && !ctx.recapOnly && effectiveClock !== "clocked_out" ? (
+        <Suspense fallback={null}>
+          <ShiftStatusActionCard
+            apiBase={apiOrigin()}
+            code={code}
+            token={token}
+            accent={accent}
+          />
+        </Suspense>
+      ) : null}
+
       {/* Offline live SKU tap counter + verbatim consumer quote scratchpad while on the clock */}
       {!ts && !leftover && effectiveClock === "clocked_in" && !hasRecap ? (
         <Suspense fallback={null}>
@@ -3547,16 +3672,19 @@ function Shell({
               style={{ height: 38, width: "auto" }}
             />
           </a>
-          {brand ? (
-            <TenantLogo
-              variant="header"
-              tone="light"
-              name={brand.name}
-              requestUrlName={brand.requestUrlName}
-              image={brand.image}
-              logoUrl={brand.logoUrl}
-            />
-          ) : null}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <FieldLangToggle />
+            {brand ? (
+              <TenantLogo
+                variant="header"
+                tone="light"
+                name={brand.name}
+                requestUrlName={brand.requestUrlName}
+                image={brand.image}
+                logoUrl={brand.logoUrl}
+              />
+            ) : null}
+          </div>
         </header>
         {framed ? (
           <div

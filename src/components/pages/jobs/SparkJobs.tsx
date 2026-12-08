@@ -5,7 +5,6 @@ import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
-import SparkGhostButton from "@/shared/SparkGhostButton";
 import { JobsQuery } from "@/api/queries/JobsQuery";
 import type { JobsQuery as JobsQueryType } from "@api/queries/__generated__/JobsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
@@ -297,14 +296,9 @@ export default function SparkJobs() {
           title="Job board"
           support="Open shifts posted to the Brand Ambassador board for applicants."
           action={
-            <>
-              <SparkGhostButton onClick={() => navigate("/forms/builder")}>
-                Form templates
-              </SparkGhostButton>
-              <SparkPrimaryButton onClick={() => navigate("/requests/create")}>
-                + Post new job
-              </SparkPrimaryButton>
-            </>
+            <SparkPrimaryButton onClick={() => navigate("/requests/create")}>
+              + Post new job
+            </SparkPrimaryButton>
           }
         />
 

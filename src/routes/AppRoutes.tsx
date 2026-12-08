@@ -388,9 +388,6 @@ const SparkPendingAmbassadors = lazyDefault(
 const SparkComplianceQueue = lazyDefault(
   () => import("@/components/pages/people/SparkComplianceQueue"),
 );
-const SparkFormBuilder = lazyDefault(
-  () => import("@/components/pages/builder/SparkFormBuilder"),
-);
 const SparkNewClient = lazyDefault(
   () => import("@/components/pages/clients/SparkNewClient"),
 );
@@ -1171,11 +1168,7 @@ const RequestsLinks = {
     },
     {
       path: "/forms/builder",
-      component: (
-        <AdminOnly>
-          <SparkFormBuilder />
-        </AdminOnly>
-      ),
+      component: <Navigate to="/requests/list" replace />,
       isPublic: false,
     },
     {

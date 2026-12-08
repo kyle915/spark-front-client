@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { h2, helperText, inkAccentOnLight, label, safeButtonAccent } from "./checkinStyles";
+import { useFieldLocale } from "./fieldLocale";
 import {
   MAX_RECORDING_MS,
   RECORDING_BITS_PER_SECOND,
@@ -47,6 +48,7 @@ export function VoiceRecapCard({
   /** Structuring is unavailable: keep the words in the notes box if there is one. */
   onTextOnly: (transcript: string) => boolean;
 }) {
+  const [lang] = useFieldLocale();
   const [recordable] = useState(() => canRecordAudio());
   const speech = getSpeechRecognition();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -128,6 +130,7 @@ export function VoiceRecapCard({
       audio: blob,
       type,
       durationMs,
+      lang,
     });
     if (!result.transcribed || !result.transcript.trim()) {
       setNote(result.message || "Didn't catch any words. Try again, or type what happened.");
@@ -212,7 +215,7 @@ export function VoiceRecapCard({
     setNote("");
     setSummary("");
     const rec = new speech();
-    rec.lang = "en-US";
+    rec.lang = lang === "es" ? "es-US" : "en-US";
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (event) => {

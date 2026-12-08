@@ -3,6 +3,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useForm, type Control } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import LoadingButton from "@/shared/LoadingButton";
 import { RetailersQuery } from "@/api/queries/RetailersQuery";
 import type { RetailersQuery as RetailersQueryType } from "@/api/queries/__generated__/RetailersQuery.graphql";
@@ -17,17 +18,11 @@ import type { CreateRetailerMutation as CreateRetailerMutationType } from "@/api
 import { UpdateRetailerMutation } from "@/api/mutations/UpdateRetailerMutation";
 import type { UpdateRetailerMutation as UpdateRetailerMutationType } from "@/api/mutations/__generated__/UpdateRetailerMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
-import { XCircleIcon } from "@heroicons/react/24/outline";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { useAuthStore } from "@/store/authStore";
-import {
-  ArrowLeftIcon,
-  BuildingStorefrontIcon,
-} from "@heroicons/react/24/solid";
 import FormAutocomplete from "@/shared/FormAutocomplete";
 import FormInputText from "@/shared/FormInputText";
 import { useLocationsByState } from "@/requests/hooks/useLocationsByState";
-import { PlusCircle } from "lucide-react";
+import { ArrowLeft, PlusCircle, RefreshCw, X } from "lucide-react";
 import { useRelayPagination } from "@/hooks/useRelayPagination";
 import Loading from "@/shared/Loading";
 import { RetailersTableContent } from "./components/RetailersTableContent";
@@ -196,126 +191,120 @@ const RetailerForm = ({
   }, [californiaStateId, setValue, shouldForceCaliforniaState, stateId]);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-      <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
-        <div className="p-8 md:p-10 space-y-8">
-          {/* HEADER (igual al ejemplo) */}
-          <div className="flex flex-col gap-5 border-b border-base-100/20 pb-6">
-            <div className="flex items-center justify-between gap-4">
-              <Link
-                to="/catalogs/retailers/list"
-                className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
-              >
-                <ArrowLeftIcon className="w-4 h-4" />
-                Back to list
-              </Link>
-            </div>
+    <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-3xl space-y-5">
+      <div>
+        <Link
+          to="/catalogs/retailers/list"
+          className="inline-flex items-center gap-1.5 text-xs font-medium transition hover:opacity-100"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to list
+        </Link>
+      </div>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                  <BuildingStorefrontIcon className="w-6 h-6" />
-                  <h1>{isEdit ? "Edit Retailer" : "Create Retailer"}</h1>
-                </div>
-              </div>
-              <p className="text-base-content/70 text-sm mt-2">
-                {isEdit
-                  ? "Update the information of this retailer."
-                  : "Fill out the form below to add a new retailer to your system."}
-              </p>
-            </div>
+      <SparkPageHeader
+        eyebrow="Catalogs"
+        title={isEdit ? "Edit Retailer" : "Create Retailer"}
+        support={
+          isEdit
+            ? "Update store address, contact, and market assignment for this retailer."
+            : "Add a new retail store account to this workspace."
+        }
+      />
+
+      <div className="spark-card p-6 sm:p-8 space-y-6">
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="font-semibold text-base">Basic Information</p>
+            <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Required fields
+            </span>
           </div>
 
-          {/* SECTION: BASIC INFO (igual al patrón) */}
-          <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
-            <div className="flex items-center justify-between">
-              <p className="font-semibold text-lg">Basic Information</p>
-              <span className="text-xs text-base-content/60">
-                Required fields
-              </span>
-            </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormInputText
+              control={control}
+              name="name"
+              label="Name"
+              placeholder="e.g., Retailer Central"
+              rules={{
+                required: "Name is required",
+                minLength: {
+                  value: 2,
+                  message: "Name must be at least 2 characters",
+                },
+              }}
+            />
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormInputText
-                control={control}
-                name="name"
-                label="Name"
-                placeholder="e.g., Retailer Central"
-                rules={{
-                  required: "Name is required",
-                  minLength: {
-                    value: 2,
-                    message: "Name must be at least 2 characters",
-                  },
-                }}
-              />
-
-              <FormInputText
-                control={control}
-                name="storeContact"
-                label="Store contact"
-                placeholder="e.g., +1 555-1234"
-                rules={{
-                  required: "Store contact is required",
-                  minLength: {
-                    value: 2,
-                    message: "Store contact must be at least 2 characters",
-                  },
-                }}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormInputText
-                control={control}
-                name="address"
-                label="Address"
-                placeholder="e.g., 123 Main St, City, Country"
-                rules={{
-                  required: "Address is required",
-                  minLength: {
-                    value: 4,
-                    message: "Address must be at least 4 characters",
-                  },
-                }}
-              />
-
-              <FormAutocomplete
-                control={control}
-                name="stateId"
-                label="State"
-                placeholder="Select a state"
-                options={visibleStateOptions}
-                disabled={shouldForceCaliforniaState && !!californiaStateId}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <TenantLocationSelect
-                control={control}
-                stateId={stateId}
-                defaultLocation={defaultLocation}
-              />
-            </div>
-          </section>
-
-          {/* FOOTER ACTIONS (estilo Create Recap) */}
-          <div className="pt-2 flex items-center justify-end gap-2">
-            <Link
-              type="button"
-              className="btn btn-sm btn-outline"
-              to="/catalogs/retailers/list"
-            >
-              <XCircleIcon className="w-4 h-4" />
-              Cancel
-            </Link>
-
-            <LoadingButton
-              type="submit"
-              loading={isSubmitting}
-              text={submitLabel}
+            <FormInputText
+              control={control}
+              name="storeContact"
+              label="Store contact"
+              placeholder="e.g., +1 555-1234"
+              rules={{
+                required: "Store contact is required",
+                minLength: {
+                  value: 2,
+                  message: "Store contact must be at least 2 characters",
+                },
+              }}
             />
           </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormInputText
+              control={control}
+              name="address"
+              label="Address"
+              placeholder="e.g., 123 Main St, City, Country"
+              rules={{
+                required: "Address is required",
+                minLength: {
+                  value: 4,
+                  message: "Address must be at least 4 characters",
+                },
+              }}
+            />
+
+            <FormAutocomplete
+              control={control}
+              name="stateId"
+              label="State"
+              placeholder="Select a state"
+              options={visibleStateOptions}
+              disabled={shouldForceCaliforniaState && !!californiaStateId}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <TenantLocationSelect
+              control={control}
+              stateId={stateId}
+              defaultLocation={defaultLocation}
+            />
+          </div>
+        </section>
+
+        <div className="pt-2 flex items-center justify-end gap-2">
+          <Link
+            className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+            to="/catalogs/retailers/list"
+          >
+            <X className="w-3.5 h-3.5" />
+            Cancel
+          </Link>
+
+          <LoadingButton
+            type="submit"
+            loading={isSubmitting}
+            text={submitLabel}
+          />
         </div>
       </div>
     </form>
@@ -387,10 +376,10 @@ export function RetailersPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between mb-4 gap-2">
+      <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
         <input
-          className="input input-bordered input-sm w-64"
-          placeholder="Search retailers..."
+          className="spark-input text-xs rounded-[8px] px-3 py-2 w-64"
+          placeholder="Search retailers…"
           value={rawQ}
           onChange={(e) => {
             const value = e.target.value;
@@ -405,10 +394,15 @@ export function RetailersPage() {
 
         <button
           type="button"
-          className="btn btn-sm btn-outline gap-2"
+          className="spark-press px-3 py-1.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
           onClick={() => refreshRef.current?.()}
         >
-          <ArrowPathIcon className="w-4 h-4" />
+          <RefreshCw className="w-3.5 h-3.5" />
           Reload
         </button>
       </div>
@@ -431,35 +425,30 @@ export const RetailersList = () => {
 
   return (
     <Layout>
-      <div className="mb-4 flex items-center gap-4">
-        <div className="flex items-center w-full justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-              <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                <BuildingStorefrontIcon className="w-8 h-8" />
-              </div>
-              <h1>Retailers</h1>
-            </div>
-            <p className="text-base-content/70">
-              Manage and organize your retailers.
-            </p>
-          </div>
-
-          <div>
-            <button
-              className="btn btn-primary"
-              onClick={() => navigate("/catalogs/retailers/create")}
-            >
-              <PlusCircle className="w-4 h-4" />
-              New Retailer
-            </button>
-          </div>
-        </div>
-      </div>
+      <SparkPageHeader
+        eyebrow="Catalogs"
+        title="Retailers"
+        support="Manage retail store accounts, contacts, and addresses for this workspace."
+        className="mb-4"
+        action={
+          <button
+            type="button"
+            className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+            }}
+            onClick={() => navigate("/catalogs/retailers/create")}
+          >
+            <PlusCircle className="w-4 h-4" />
+            New Retailer
+          </button>
+        }
+      />
 
       {!tenantId ? (
-        <div className="alert alert-warning">
-          <span>Select a tenant to see the list.</span>
+        <div className="spark-studio-banner is-warn">
+          <span>Select a workspace to view retailers.</span>
         </div>
       ) : (
         <RetailersPage />
@@ -572,7 +561,7 @@ export const EditRetailer = () => {
   if (!retailer) {
     return (
       <Layout>
-        <div className="alert alert-error">
+        <div className="spark-studio-banner is-error">
           <span>Retailer not found.</span>
         </div>
       </Layout>
