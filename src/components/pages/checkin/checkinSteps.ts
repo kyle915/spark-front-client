@@ -13,8 +13,9 @@ export function checkinSteps(input: {
   hasRecap: boolean;
   recapOnly?: boolean;
   timesheetOnly?: boolean;
+  photosOnly?: boolean;
 }): CheckinStep[] {
-  const { identified, hasRecap, recapOnly, timesheetOnly } = input;
+  const { identified, hasRecap, recapOnly, timesheetOnly, photosOnly } = input;
   const clock = input.clockState ?? "not_started";
   if (timesheetOnly && !recapOnly) {
     const doneTs: Record<string, boolean> = {
@@ -31,6 +32,30 @@ export function checkinSteps(input: {
       ] as [string, string][]
     ).map(([key, label]) => {
       if (doneTs[key]) return { key, label, state: "done" as const };
+      if (!taken) {
+        taken = true;
+        return { key, label, state: "current" as const };
+      }
+      return { key, label, state: "todo" as const };
+    });
+  }
+  if (photosOnly && !recapOnly) {
+    const donePhotos: Record<string, boolean> = {
+      info: identified,
+      in: identified && clock !== "not_started",
+      photos: hasRecap,
+      out: identified && clock === "clocked_out",
+    };
+    let taken = false;
+    return (
+      [
+        ["info", "Your info"],
+        ["in", "Clock in"],
+        ["photos", "Photos"],
+        ["out", "Clock out"],
+      ] as [string, string][]
+    ).map(([key, label]) => {
+      if (donePhotos[key]) return { key, label, state: "done" as const };
       if (!taken) {
         taken = true;
         return { key, label, state: "current" as const };

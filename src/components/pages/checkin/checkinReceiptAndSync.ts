@@ -156,6 +156,7 @@ export interface ShiftReceiptMetrics {
   samplesLabel: string;
   photosLabel: string;
   showSamplesAndPhotos: boolean;
+  showSamples?: boolean;
   statusBadge: string;
 }
 
@@ -165,6 +166,7 @@ export function buildShiftReceiptMetrics(opts: {
   clockOutAt: string | null;
   recapOnly?: boolean;
   timesheetOnly?: boolean;
+  photosOnly?: boolean;
   snapshot: ShiftReceiptSnapshot | null;
   pendingRecapFilesCount?: number | null;
   pendingRecapSamplesCount?: number | null;
@@ -193,6 +195,7 @@ export function buildShiftReceiptMetrics(opts: {
     photosLabel:
       photosCount != null ? photosCount.toLocaleString("en-US") : "Filed",
     showSamplesAndPhotos: !opts.timesheetOnly,
+    showSamples: !opts.timesheetOnly && !opts.photosOnly,
     statusBadge: opts.isQueuedOffline
       ? "Queued offline · Safe to close"
       : "Synced",

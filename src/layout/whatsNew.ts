@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08upo",
+    date: "December 8, 2026",
+    title: "Unbranded Clock + Photos-Only Standing Check-In Mode (`photosOnly`)",
+    staffOnly: true,
+    items: [
+      "Added `is_unbranded_photos_only_checkin` and `strip_for_photos_only` in `ambassadors/checkin_web.py` (plus preview, SMS, and shift-history scrubbing) so unbranded standing check-in links strip all brand names, colors, logos, and recap questions from public responses.",
+      "Updated `setup_kalshi_checkin` to configure a 0-field `Shift Photos` template and neutral `Photos` bucket on `KA-FE8ZXR` while safely archiving any legacy recap template with historical submissions onto a non-default event type.",
+      "Streamlined `SparkCheckin`, `TimesheetIdentify`, `RecapForm`, `checkinSteps`, and `ShiftReceiptCard` for `photosOnly` links so field staff see only neutral Spark chrome, clock in/out controls, and photo upload.",
+    ],
+  },
+  {
     id: "2026-12-08mbo",
     date: "December 8, 2026",
     title: "Top-Bar Clean Recap Fast-Triage Pills, Shelf Telemetry Lift Builders & Throttled Deck Open Alerts",

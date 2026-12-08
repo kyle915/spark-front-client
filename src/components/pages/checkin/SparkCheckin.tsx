@@ -14,6 +14,14 @@ import {
   workedHours,
 } from "./timesheetOnly";
 import {
+  PHOTOS_ONLY_CLOCKED_IN_HINT,
+  PHOTOS_ONLY_DONE_BODY,
+  PHOTOS_ONLY_INTRO,
+  PHOTOS_ONLY_SAVED_CLOCKED_IN_HINT,
+  hasCheckinBrandBadge,
+  sanitizePhotosOnlyContext,
+} from "./photosOnlyCheckin";
+import {
   lazy,
   Suspense,
   useCallback,
@@ -490,20 +498,27 @@ export default function SparkCheckin() {
         if (keepCache && prior?.session) {
           // Bare tenant landing after a soft miss — keep showing today's
           // clocked-in shell instead of flashing identify / wiping cache.
-          setCtx({
+          const merged = sanitizePhotosOnlyContext({
             ...prior,
+            photosOnly: json.photosOnly ?? prior.photosOnly,
             locationMode: json.locationMode ?? prior.locationMode,
             markets: json.markets?.length ? json.markets : prior.markets,
             brand: json.brand ?? prior.brand,
-            resources: json.resources?.length ? json.resources : prior.resources,
+            resources: json.photosOnly
+              ? []
+              : json.resources?.length
+                ? json.resources
+                : prior.resources,
           });
+          writeCachedContext(code, merged);
+          setCtx(merged);
         } else {
           setCtx((prev) => {
-            const next = {
+            const next = sanitizePhotosOnlyContext({
               ...json,
               locationMode: json.locationMode ?? prev?.locationMode,
               markets: json.markets?.length ? json.markets : prev?.markets,
-            };
+            });
             writeCachedContext(code, next);
             return next;
           });
@@ -803,10 +818,10 @@ export default function SparkCheckin() {
             photo-release QR is only ever needed with a consumer
             standing in front of them. On a new-day gate the clock-in
             button leads; guides sit under it. */}
-        {hidePriorEvent ? null : (
+        {hidePriorEvent || ctx.photosOnly ? null : (
           <ResourceButtons resources={checkinResources(ctx)} accent={accent} />
         )}
-        {hidePriorEvent || !ctx.storePrepKit ? null : (
+        {hidePriorEvent || ctx.photosOnly || !ctx.storePrepKit ? null : (
           <Suspense fallback={null}>
             <StorePrepKitCard
               kit={ctx.storePrepKit}
@@ -817,7 +832,7 @@ export default function SparkCheckin() {
             />
           </Suspense>
         )}
-        {hidePriorEvent || !ctx.brandReadiness ? null : (
+        {hidePriorEvent || ctx.photosOnly || !ctx.brandReadiness ? null : (
           <Suspense fallback={null}>
             <BrandReadinessCard
               code={code}
@@ -836,18 +851,20 @@ export default function SparkCheckin() {
               hasRecap,
               recapOnly: Boolean(ctx.recapOnly),
               timesheetOnly: Boolean(ctx.timesheetOnly),
+              photosOnly: Boolean(ctx.photosOnly),
             })}
           />
         )}
-        {!identified && ctx.timesheetOnly && !ctx.recapOnly ? (
+        {!identified && (ctx.timesheetOnly || ctx.photosOnly) && !ctx.recapOnly ? (
           <Suspense fallback={null}>
             <TimesheetIdentify
               code={code}
               accent={accent}
               storeKey={storeKey}
               onDone={setToken}
-              eventTypes={ctx.eventTypes || []}
-              programPickerTitle={ctx.programPickerTitle || ""}
+              eventTypes={ctx.photosOnly ? [] : ctx.eventTypes || []}
+              programPickerTitle={ctx.photosOnly ? "" : ctx.programPickerTitle || ""}
+              photosOnly={Boolean(ctx.photosOnly)}
             />
           </Suspense>
         ) : !identified ? (
@@ -919,7 +936,11 @@ export default function SparkCheckin() {
                 </Suspense>
               </div>
             ) : null}
-            {clockState === "not_started" && !ctx.recapOnly && !hasRecap && previewFromContext(ctx) ? (
+            {!ctx.photosOnly &&
+            clockState === "not_started" &&
+            !ctx.recapOnly &&
+            !hasRecap &&
+            previewFromContext(ctx) ? (
               <div style={{ marginBottom: 12 }}>
                 <RecapPreviewButton onClick={() => setPreviewOpen({ programId: null })} />
               </div>
@@ -939,14 +960,14 @@ export default function SparkCheckin() {
             />
           </>
         )}
-        {hidePriorEvent ? (
+        {hidePriorEvent && !ctx.photosOnly ? (
           <ResourceButtons resources={checkinResources(ctx)} accent={accent} />
         ) : null}
         <p style={{ fontSize: 11, opacity: 0.4, marginTop: 22, textAlign: "center" }}>
           Spark by Ignite
         </p>
       </div>
-      {previewOpen ? (
+      {previewOpen && !ctx.photosOnly ? (
         <RecapPreviewSheet
           code={code}
           programId={previewOpen.programId}
@@ -984,7 +1005,9 @@ function Header({ ctx }: { ctx: Context }) {
         <div style={{ color: "#44403c", fontSize: 13, opacity: 1 }}>
           {ctx.timesheetOnly
             ? TIMESHEET_INTRO
-            : "Clock in, work, then file your recap — all from this page."}
+            : ctx.photosOnly
+              ? PHOTOS_ONLY_INTRO
+              : "Clock in, work, then file your recap — all from this page."}
         </div>
       </div>
     );
@@ -1221,6 +1244,8 @@ function CheckedInFlow({
   const today = todayISO();
   // Time-sheet-only: a clock with no recap. Every recap path below is off.
   const ts = Boolean(ctx.timesheetOnly) && !ctx.recapOnly;
+  // Unbranded photos-only link: clock in/out + add pictures only.
+  const photosOnly = Boolean(ctx.photosOnly) && !ctx.recapOnly;
   // Prior calendar day restored from an earlier visit: the gate is the page
   // until they open that recap. A date picked on this visit is not leftover.
   const leftover =
@@ -2153,7 +2178,7 @@ function CheckedInFlow({
     queueInspectorItems.push({
       id: `recap-${queuedRecap.id}`,
       kind: "recap",
-      title: "Event recap",
+      title: photosOnly ? "Photos" : "Event recap",
       detail: `${queuedRecap.files.length} photo${queuedRecap.files.length === 1 ? "" : "s"} · saved ${formatSavedClockTime(queuedRecap.submittedAt)}`,
       error: queuedRecap.rejected?.message ?? null,
       rejected: Boolean(queuedRecap.rejected),
@@ -2316,7 +2341,9 @@ function CheckedInFlow({
         <Suspense
           fallback={
             <div style={card}>
-              <p style={{ ...helperText, margin: 0 }}>Opening recap form…</p>
+              <p style={{ ...helperText, margin: 0 }}>
+                {photosOnly ? "Opening photos…" : "Opening recap form…"}
+              </p>
             </div>
           }
         >
@@ -2332,6 +2359,7 @@ function CheckedInFlow({
             accent={accent}
             brandName={ctx.brand.name || ""}
             eventDate={ctx.event?.date}
+            photosOnly={photosOnly}
             forceNew={(recapAsNew || Boolean(ctx.recapOnly && hasRecap)) && ctx.mode === "tenant"}
             serverDraft={
               (recapAsNew || Boolean(ctx.recapOnly && hasRecap)) && ctx.mode === "tenant"
@@ -2422,43 +2450,47 @@ function CheckedInFlow({
             disabled={clearing}
             onClick={() => openRecap(false)}
           >
-            {finishLabel}
+            {photosOnly ? "Add previous shift photos" : finishLabel}
           </button>
         ) : null}
-        <p
-          style={{
-            color: "#44403c",
-            fontSize: 13,
-            opacity: 1,
-            margin: "16px 0 8px",
-            textAlign: "center",
-          }}
-        >
-          {FORGOT_PAST_RECAP_HINT}
-        </p>
-        <button
-          type="button"
-          style={{
-            ...secondaryBtn,
-            width: "100%",
-            flex: "none",
-            minHeight: 56,
-            padding: "14px 16px",
-            fontSize: 15,
-            fontWeight: 700,
-            lineHeight: 1.35,
-            background: "#fff",
-            whiteSpace: "normal",
-          }}
-          disabled={clearing || busy !== ""}
-          onClick={() => {
-            if (blockIfUnsent("try again")) return;
-            writePastRecapIntent(code);
-            void clearClockIn();
-          }}
-        >
-          {FORGOT_PAST_RECAP_CTA}
-        </button>
+        {!photosOnly ? (
+          <>
+            <p
+              style={{
+                color: "#44403c",
+                fontSize: 13,
+                opacity: 1,
+                margin: "16px 0 8px",
+                textAlign: "center",
+              }}
+            >
+              {FORGOT_PAST_RECAP_HINT}
+            </p>
+            <button
+              type="button"
+              style={{
+                ...secondaryBtn,
+                width: "100%",
+                flex: "none",
+                minHeight: 56,
+                padding: "14px 16px",
+                fontSize: 15,
+                fontWeight: 700,
+                lineHeight: 1.35,
+                background: "#fff",
+                whiteSpace: "normal",
+              }}
+              disabled={clearing || busy !== ""}
+              onClick={() => {
+                if (blockIfUnsent("try again")) return;
+                writePastRecapIntent(code);
+                void clearClockIn();
+              }}
+            >
+              {FORGOT_PAST_RECAP_CTA}
+            </button>
+          </>
+        ) : null}
         {msg ? <p style={errText}>{msg}</p> : null}
         {switchNotice}
       </div>
@@ -2527,6 +2559,7 @@ function CheckedInFlow({
       clockInAt,
       clockOutAt: outAt,
       recapOnly: Boolean(ctx.recapOnly),
+      photosOnly,
       snapshot: receiptSnap,
       pendingRecapFilesCount: ownQueuedRecap ? ownQueuedRecap.files.length : null,
       pendingRecapSamplesCount: pendingSamples,
@@ -2545,7 +2578,9 @@ function CheckedInFlow({
           <CheckinDoneCheck />
           <h2 style={{ ...h2, marginBottom: 6 }}>You're all set</h2>
           <p style={{ color: "#44403c", fontSize: 14, opacity: 1 }}>
-            Your recap is in{pending ? " and is pending your lead's confirmation" : ""}. Thanks for the great work!
+            {photosOnly
+              ? PHOTOS_ONLY_DONE_BODY
+              : `Your recap is in${pending ? " and is pending your lead's confirmation" : ""}. Thanks for the great work!`}
           </p>
           <ShiftReceiptCard
             metrics={receiptMetrics}
@@ -2558,6 +2593,37 @@ function CheckedInFlow({
             start or end. Clock in again on the same event. Recap-only stays
             recap-only. Per-event codes stay done. */}
         {ctx.mode === "tenant" ? (
+          photosOnly ? (
+            <>
+              {!pastDay ? (
+                <button
+                  onClick={() => clock("in")}
+                  disabled={busy !== ""}
+                  style={{ ...primaryBtn(accent), marginTop: 18, width: "100%" }}
+                >
+                  {busy === "in" ? "Clocking in…" : "Clock in"}
+                </button>
+              ) : null}
+              <button
+                onClick={() => openRecap(false)}
+                style={{ ...secondaryBtn, marginTop: pastDay ? 18 : 10, width: "100%" }}
+              >
+                Add more photos
+              </button>
+              <button
+                onClick={() => requestStartAnother()}
+                style={{ ...secondaryBtn, marginTop: 10, width: "100%" }}
+              >
+                Start another shift
+              </button>
+              {msg ? (
+                <CodeShakeBox trigger={msg}>
+                  <p style={{ ...errText, marginTop: 12 }}>{msg}</p>
+                </CodeShakeBox>
+              ) : null}
+              {switchNotice}
+            </>
+          ) : (
           <>
             {secondShiftOk ? (
               <div
@@ -2665,6 +2731,7 @@ function CheckedInFlow({
             ) : null}
             {switchNotice}
           </>
+          )
         ) : null}
         </div>
       </>
@@ -2725,6 +2792,88 @@ function CheckedInFlow({
                 onConfirm={() => clock("out")}
               />
             )
+          ) : null}
+        </>
+      );
+    }
+    if (photosOnly) {
+      return (
+        <>
+          {effectiveClock === "not_started" && !leftover && pastDay ? (
+            <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+              Add photos
+            </button>
+          ) : null}
+          {effectiveClock === "not_started" && !leftover && !pastDay ? (
+            compact ? (
+              <ActionMorphButton
+                style={fit(primaryBtn(accent))}
+                disabled={busy !== ""}
+                onClick={() => clock("in")}
+                phase={inPhase}
+                pendingLabel="Clocking in…"
+                successLabel="Clocked in"
+              >
+                Clock in
+              </ActionMorphButton>
+            ) : (
+              <SwipeToConfirm
+                label="Clock in"
+                busyLabel="Clocking in…"
+                doneLabel="Clocked in"
+                accent={swipeAccent}
+                textColor={swipeInk}
+                busy={busy === "in"}
+                done={inPhase === "success"}
+                disabled={busy !== ""}
+                onConfirm={() => clock("in")}
+              />
+            )
+          ) : null}
+          {effectiveClock === "clocked_in" && !hasRecap ? (
+            <>
+              <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+                {ownQueuedRecap ? "Edit saved photos" : "Add photos"}
+              </button>
+              <button style={fit(secondaryBtn)} disabled={busy !== ""} onClick={() => clock("out")}>
+                {busy === "out" ? "Clocking out…" : "Clock out"}
+              </button>
+            </>
+          ) : null}
+          {effectiveClock === "clocked_in" && hasRecap ? (
+            <>
+              {compact ? (
+                <button style={fit(primaryBtn(accent))} disabled={busy !== ""} onClick={() => clock("out")}>
+                  {busy === "out" ? "Clocking out…" : "Clock out"}
+                </button>
+              ) : (
+                <SwipeToConfirm
+                  label="Clock out"
+                  busyLabel="Clocking out…"
+                  doneLabel="Clocked out"
+                  accent={swipeAccent}
+                  textColor={swipeInk}
+                  busy={busy === "out"}
+                  disabled={busy !== ""}
+                  onConfirm={() => clock("out")}
+                />
+              )}
+              <button style={fit(secondaryBtn)} onClick={() => openRecap(false)}>
+                Add more photos
+              </button>
+            </>
+          ) : null}
+          {effectiveClock === "clocked_out" && !hasRecap ? (
+            <>
+              <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+                Add photos
+              </button>
+              {ctx.mode === "tenant" && !leftover && !pastDay ? (
+                <button style={fit(secondaryBtn)} disabled={busy !== ""} onClick={() => clock("in")}>
+                  {busy === "in" ? "Clocking in…" : "Clock in"}
+                </button>
+              ) : null}
+            </>
           ) : null}
         </>
       );
@@ -2933,9 +3082,13 @@ function CheckedInFlow({
                 ? "Saved on this phone. It will send when you're back online."
                 : ts
                   ? TIMESHEET_CLOCKED_IN_HINT
-                  : hasRecap
-                    ? "Your hours are running. Clock out when you finish."
-                    : "Your hours are running. Your recap is still open."}
+                  : photosOnly
+                    ? hasRecap
+                      ? PHOTOS_ONLY_SAVED_CLOCKED_IN_HINT
+                      : PHOTOS_ONLY_CLOCKED_IN_HINT
+                    : hasRecap
+                      ? "Your hours are running. Clock out when you finish."
+                      : "Your hours are running. Your recap is still open."}
             </div>
           </div>
         ) : (
@@ -2978,9 +3131,13 @@ function CheckedInFlow({
                   ? "Saved on this phone. It will send when you're back online."
                   : ts
                     ? TIMESHEET_CLOCKED_IN_HINT
-                    : hasRecap
-                    ? "Your hours are running. Clock out when you finish."
-                    : "Your hours are running. Your recap is still open."}
+                    : photosOnly
+                      ? hasRecap
+                        ? PHOTOS_ONLY_SAVED_CLOCKED_IN_HINT
+                        : PHOTOS_ONLY_CLOCKED_IN_HINT
+                      : hasRecap
+                      ? "Your hours are running. Clock out when you finish."
+                      : "Your hours are running. Your recap is still open."}
               </div>
             ) : null}
             {effectiveClock === "not_started" && !pastDay ? (
@@ -3186,6 +3343,7 @@ function CheckedInFlow({
                 clockOutAt:
                   ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null,
                 recapOnly: Boolean(ctx.recapOnly),
+                photosOnly,
                 snapshot: readShiftReceiptSnapshot(code, token),
                 pendingRecapFilesCount: queuedRecap.files.length,
                 pendingRecapSamplesCount: computeRecapSamplesCount({
@@ -3298,7 +3456,7 @@ function CheckedInFlow({
       </div>
 
       {/* Running late / Need backup action card wired into Ignite ops rescue cascade */}
-      {!leftover && !hasRecap && !ctx.recapOnly && effectiveClock !== "clocked_out" ? (
+      {!photosOnly && !leftover && !hasRecap && !ctx.recapOnly && effectiveClock !== "clocked_out" ? (
         <Suspense fallback={null}>
           <ShiftStatusActionCard
             apiBase={apiOrigin()}
@@ -3310,7 +3468,7 @@ function CheckedInFlow({
       ) : null}
 
       {/* Offline live SKU tap counter + verbatim consumer quote scratchpad while on the clock */}
-      {!ts && !leftover && effectiveClock === "clocked_in" && !hasRecap ? (
+      {!ts && !photosOnly && !leftover && effectiveClock === "clocked_in" && !hasRecap ? (
         <Suspense fallback={null}>
           <LiveShiftCounterCard
             code={code}
@@ -3327,30 +3485,50 @@ function CheckedInFlow({
           be mistaken for an action on this shift. Same start-another flow as
           before; Clock in / File recap above stay with the current shift. */}
       {effectiveClock === "clocked_out" && !hasRecap && ctx.mode === "tenant" && !leftover ? (
-        <div>
-          <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 8px", textAlign: "center" }}>
-            {CHECK_IN_ANOTHER_GIG_HINT}
-          </p>
-          <button
-            style={{
-              ...secondaryBtn,
-              width: "100%",
-              flex: "none",
-              minHeight: 56,
-              padding: "16px 18px",
-              fontSize: 16,
-              fontWeight: 700,
-              background: "#fff",
-            }}
-            onClick={() => requestStartAnother()}
-          >
-            {CHECK_IN_SOMEWHERE_ELSE}
-          </button>
-        </div>
+        photosOnly ? (
+          <div>
+            <button
+              style={{
+                ...secondaryBtn,
+                width: "100%",
+                flex: "none",
+                minHeight: 56,
+                padding: "16px 18px",
+                fontSize: 16,
+                fontWeight: 700,
+                background: "#fff",
+              }}
+              onClick={() => requestStartAnother()}
+            >
+              Start another shift
+            </button>
+          </div>
+        ) : (
+          <div>
+            <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 8px", textAlign: "center" }}>
+              {CHECK_IN_ANOTHER_GIG_HINT}
+            </p>
+            <button
+              style={{
+                ...secondaryBtn,
+                width: "100%",
+                flex: "none",
+                minHeight: 56,
+                padding: "16px 18px",
+                fontSize: 16,
+                fontWeight: 700,
+                background: "#fff",
+              }}
+              onClick={() => requestStartAnother()}
+            >
+              {CHECK_IN_SOMEWHERE_ELSE}
+            </button>
+          </div>
+        )
       ) : null}
 
       {/* "What's in this?" at the table: answers from the brand's own notes. */}
-      {!leftover && !ts ? (
+      {!leftover && !ts && !photosOnly ? (
         <Suspense fallback={null}>
           <ProductQuestionsBox
             origin={apiOrigin()}
@@ -3366,9 +3544,11 @@ function CheckedInFlow({
       ) : null}
 
       {/* The BA's own recent shifts: hours + review / approved / paid. */}
-      <Suspense fallback={null}>
-        <MyShiftsCard code={code} token={token} />
-      </Suspense>
+      {!photosOnly ? (
+        <Suspense fallback={null}>
+          <MyShiftsCard code={code} token={token} />
+        </Suspense>
+      ) : null}
 
       {switchNotice}
 
@@ -3557,9 +3737,11 @@ function CheckedInFlow({
       ) : null}
       {effectiveClock === "clocked_in" && !hasRecap && !ts ? (
         <p style={{ color: "#44403c", fontSize: 13, opacity: 1, textAlign: "center" }}>
-          {draftWaiting
-            ? "Next: continue your recap. Answers stay on this phone — reopen this check-in link if you leave."
-            : "Next: file your recap while you're still on site. If it won't go through, clock out anyway — you can come back and file it after."}
+          {photosOnly
+            ? "Add your shift photos before or right after clocking out."
+            : draftWaiting
+              ? "Next: continue your recap. Answers stay on this phone — reopen this check-in link if you leave."
+              : "Next: file your recap while you're still on site. If it won't go through, clock out anyway — you can come back and file it after."}
         </p>
       ) : null}
       {effectiveClock === "clocked_in" && hasRecap ? (
@@ -3663,7 +3845,7 @@ function Shell({
           </a>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <FieldLangToggle />
-            {brand ? (
+            {hasCheckinBrandBadge(brand) && brand ? (
               <TenantLogo
                 variant="header"
                 tone="light"

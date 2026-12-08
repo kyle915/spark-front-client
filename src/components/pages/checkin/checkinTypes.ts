@@ -216,6 +216,9 @@ export type Context = {
   // Time-sheet-only brand: the link is a plain time clock — name + phone,
   // GPS location, clock in, clock out, done. No recap step at all.
   timesheetOnly?: boolean;
+  // Unbranded clock + photos-only link (e.g. KA-FE8ZXR): clock in/out + add
+  // pictures only — zero brand chrome and zero recap questions.
+  photosOnly?: boolean;
   recentLocations?: StoreOption[];
   // Roaming brands (Feel Free) pick a MARKET instead of typing a store
   // address: the event is keyed on the market so a whole crew shares one, and

@@ -417,7 +417,7 @@ describe("whatsNewFor", () => {
     }
 
     expect(whatsNewFor(true)[0]?.id).toBe("2026-12-08mb");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-08mbo");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-08upo");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-06p1")).toBeLessThan(
@@ -630,8 +630,10 @@ describe("whatsNewFor", () => {
     expect(staffIds.has("2026-12-08mb")).toBe(true);
     expect(clientIds.has("2026-12-08mbo")).toBe(false);
     expect(staffIds.has("2026-12-08mbo")).toBe(true);
+    expect(clientIds.has("2026-12-08upo")).toBe(false);
+    expect(staffIds.has("2026-12-08upo")).toBe(true);
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-08mb");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-08mbo");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-08upo");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);

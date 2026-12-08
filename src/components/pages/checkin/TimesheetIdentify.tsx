@@ -30,6 +30,7 @@ export default function TimesheetIdentify({
   onDone,
   eventTypes = [],
   programPickerTitle = "",
+  photosOnly = false,
 }: {
   code: string;
   accent: string;
@@ -37,6 +38,7 @@ export default function TimesheetIdentify({
   onDone: (token: string) => void;
   eventTypes?: EventTypeOption[];
   programPickerTitle?: string;
+  photosOnly?: boolean;
 }) {
   const saved = readIdentity(code);
   const [firstName, setFirstName] = useState(saved.firstName);
@@ -153,8 +155,9 @@ export default function TimesheetIdentify({
     <div style={card}>
       <h2 style={h2}>Who's working?</h2>
       <p style={{ ...helperText, margin: "4px 0 14px" }}>
-        Your name and mobile number go on the time sheet. Already clocked in today? Use the same
-        number to pick up your shift.
+        {photosOnly
+          ? "Enter your name and mobile number to clock in, clock out, or add photos. Already clocked in today? Use the same number to pick up your shift."
+          : "Your name and mobile number go on the time sheet. Already clocked in today? Use the same number to pick up your shift."}
       </p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 140px", minWidth: 0 }}>

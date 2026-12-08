@@ -234,6 +234,7 @@ export default function RecapForm({
   shiftLabel,
   payableMiles = null,
   serverDraft = null,
+  photosOnly = false,
   onCancel,
   onSubmitted,
   onQueued,
@@ -254,6 +255,8 @@ export default function RecapForm({
   payableMiles?: number | null;
   /** Server copy for this scope. A cleared browser restores from here. */
   serverDraft?: RecapDraft | null;
+  /** Unbranded photos-only check-in: render strictly photo upload + Save photos. */
+  photosOnly?: boolean;
   onCancel: () => void;
   onSubmitted: () => Promise<void>;
   onQueued: () => void;
@@ -261,6 +264,7 @@ export default function RecapForm({
    *  parent remounts the form so it opens with those answers and photos. */
   onDraftAdopted?: () => void;
 }) {
+  const isPhotosOnly = Boolean(photosOnly);
   // Prefill the brand into an "Event Name" field. Spark already knows the
   // brand, and every Total Wireless recap wants the same answer — making the
   // BA type it on a phone keyboard is pure friction, and hand-typing is how
@@ -332,13 +336,13 @@ export default function RecapForm({
   const [engagements, setEngagements] = useState(
     () => restored.current?.engagements ?? "",
   );
-  const [usedCorpoCard, setUsedCorpoCard] = useState<boolean | null>(
-    () =>
-      restored.current?.usedCorpoCard === true ||
+  const [usedCorpoCard, setUsedCorpoCard] = useState<boolean | null>(() => {
+    if (isPhotosOnly) return false;
+    return restored.current?.usedCorpoCard === true ||
       restored.current?.usedCorpoCard === false
-        ? restored.current.usedCorpoCard
-        : null,
-  );
+      ? restored.current.usedCorpoCard
+      : null;
+  });
   const [store, setStore] = useState<StoreIdentityDraft>(
     () =>
       restored.current?.store ?? {
@@ -1516,9 +1520,12 @@ export default function RecapForm({
     }
     const offlineForValidation =
       (typeof navigator !== "undefined" && navigator.onLine === false) || allFailedOffline;
-    const coBrandErr = coBrand.validate(photos, { allowFailedOffline: offlineForValidation });
+    const coBrandErr = isPhotosOnly
+      ? null
+      : coBrand.validate(photos, { allowFailedOffline: offlineForValidation });
     if (coBrandErr) return setErr(coBrandErr);
-    if (usedCorpoCard == null) {
+    const effectiveUsedCorpoCard = isPhotosOnly ? false : usedCorpoCard;
+    if (!isPhotosOnly && effectiveUsedCorpoCard == null) {
       return setErr("Please say whether a corporate card was used.");
     }
     // Digests are computed after upload now; give any still-running one a
@@ -1567,7 +1574,9 @@ export default function RecapForm({
         return setErr(
           failedCount > 0
             ? "No photos uploaded yet. Tap Retry, or check your signal."
-            : "Add at least one photo of your event.",
+            : isPhotosOnly
+              ? "Add at least one photo."
+              : "Add at least one photo of your event.",
         );
       }
     }
@@ -1706,9 +1715,9 @@ export default function RecapForm({
         files,
         productSamples,
         ...(productSalesPayload.length > 0 ? { productSales: productSalesPayload } : {}),
-        totalEngagements,
+        totalEngagements: isPhotosOnly ? null : totalEngagements,
         templateId: template?.id,
-        usedCorpoCard,
+        usedCorpoCard: effectiveUsedCorpoCard,
         ...storeFields,
         coBrands: coBrandsBody,
         submitCheck,
@@ -1733,6 +1742,7 @@ export default function RecapForm({
     // recap files as it always has.
     const answers = answersSignature(fieldValues, totalEngagements, photos.length);
     if (
+      !isPhotosOnly &&
       !offlineNow &&
       checkedAnswers.current !== answers &&
       checkRuns.current < RECAP_CHECK_MAX_RUNS
@@ -1795,9 +1805,9 @@ export default function RecapForm({
         })),
         productSamples,
         ...(productSalesPayload.length > 0 ? { productSales: productSalesPayload } : {}),
-        totalEngagements,
+        totalEngagements: isPhotosOnly ? null : totalEngagements,
         templateId: template?.id,
-        usedCorpoCard,
+        usedCorpoCard: effectiveUsedCorpoCard,
         ...storeFields,
         ...(coBrandsBody ? { coBrands: coBrandsBody } : {}),
         ...submitCheck,
@@ -2003,7 +2013,7 @@ export default function RecapForm({
                 whiteSpace: "nowrap",
               }}
             >
-              {template.name || "Event recap"}
+              {isPhotosOnly ? "Add photos" : template.name || "Event recap"}
             </div>
             {eventDate ? (
               <div
@@ -2016,17 +2026,17 @@ export default function RecapForm({
                   whiteSpace: "nowrap",
                 }}
               >
-                Recap for {fmtDay(eventDate)}
-                {forceNew && shiftLabel
+                {isPhotosOnly ? fmtDay(eventDate) : `Recap for ${fmtDay(eventDate)}`}
+                {!isPhotosOnly && forceNew && shiftLabel
                   ? ` · ${shiftLabel}`
-                  : forceNew
+                  : !isPhotosOnly && forceNew
                     ? " · additional filing"
                     : ""}
               </div>
             ) : null}
           </div>
           <div style={{ minWidth: 68, textAlign: "right", flexShrink: 0 }}>
-            {savedAt ? (
+            {!isPhotosOnly && savedAt ? (
               <span
                 aria-live="polite"
                 style={{
@@ -2041,103 +2051,107 @@ export default function RecapForm({
             ) : null}
           </div>
         </div>
-        <RecapCompletionBar
-          totalCheckpoints={totalCheckpoints}
-          items={completenessItems}
-        />
-        {(() => {
-          const hasDetails = template.sections.some(
-            (s) =>
-              s.fields.filter(
-                (f) => !isMileageCustomFieldName(f.name) && isFieldShown(f, values),
-              ).length > 0,
-          );
-          const hasSamples =
-            (template.productSamples &&
-              template.products.length > 0 &&
-              !hasProductsSampledMultiselect &&
-              !hasDropOffLocations) ||
-            (template.productSales && template.products.length > 0);
-          const hasPhotosSection =
-            buckets.length > 0 || (buckets.length === 0 && !hasPhotoField);
-          const navItems: Array<{ label: string; target: string }> = [
-            ...(hasDetails ? [{ label: "Details", target: "section-details" }] : []),
-            ...(hasSamples ? [{ label: "Samples", target: "section-samples" }] : []),
-            ...(hasPhotosSection
-              ? [
-                  {
-                    label: "Photos",
-                    target: buckets.length > 0 ? "section-photos" : "photos",
-                  },
-                ]
-              : []),
-          ];
-          const remainingCount = completenessItems.length;
-          return (
-            <nav
-              aria-label="Recap sections"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 6,
-                marginTop: 6,
-                flexWrap: "wrap",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                {navItems.map((item) => (
+        {!isPhotosOnly ? (
+          <>
+            <RecapCompletionBar
+              totalCheckpoints={totalCheckpoints}
+              items={completenessItems}
+            />
+            {(() => {
+              const hasDetails = template.sections.some(
+                (s) =>
+                  s.fields.filter(
+                    (f) => !isMileageCustomFieldName(f.name) && isFieldShown(f, values),
+                  ).length > 0,
+              );
+              const hasSamples =
+                (template.productSamples &&
+                  template.products.length > 0 &&
+                  !hasProductsSampledMultiselect &&
+                  !hasDropOffLocations) ||
+                (template.productSales && template.products.length > 0);
+              const hasPhotosSection =
+                buckets.length > 0 || (buckets.length === 0 && !hasPhotoField);
+              const navItems: Array<{ label: string; target: string }> = [
+                ...(hasDetails ? [{ label: "Details", target: "section-details" }] : []),
+                ...(hasSamples ? [{ label: "Samples", target: "section-samples" }] : []),
+                ...(hasPhotosSection
+                  ? [
+                      {
+                        label: "Photos",
+                        target: buckets.length > 0 ? "section-photos" : "photos",
+                      },
+                    ]
+                  : []),
+              ];
+              const remainingCount = completenessItems.length;
+              return (
+                <nav
+                  aria-label="Recap sections"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 6,
+                    marginTop: 6,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    {navItems.map((item) => (
+                      <button
+                        key={item.target}
+                        type="button"
+                        onClick={() => scrollToCompletenessTarget(item.target)}
+                        style={{
+                          padding: "4px 10px",
+                          minHeight: 30,
+                          borderRadius: 999,
+                          border: "1px solid rgba(28, 25, 23, 0.14)",
+                          background: "#ffffff",
+                          color: "#44403c",
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          touchAction: "manipulation",
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
                   <button
-                    key={item.target}
                     type="button"
-                    onClick={() => scrollToCompletenessTarget(item.target)}
+                    onClick={() =>
+                      scrollToCompletenessTarget(
+                        remainingCount > 0 ? completenessItems[0].target : "section-submit",
+                      )
+                    }
                     style={{
                       padding: "4px 10px",
                       minHeight: 30,
                       borderRadius: 999,
-                      border: "1px solid rgba(28, 25, 23, 0.14)",
-                      background: "#ffffff",
-                      color: "#44403c",
+                      border:
+                        remainingCount > 0
+                          ? "1px solid rgba(239, 90, 42, 0.35)"
+                          : "1px solid rgba(22, 101, 52, 0.3)",
+                      background: remainingCount > 0 ? "#fff7ed" : "#f0fdf4",
+                      color: remainingCount > 0 ? "#9a3412" : "#166534",
                       fontSize: 11.5,
-                      fontWeight: 600,
+                      fontWeight: 700,
+                      fontVariantNumeric: "tabular-nums",
                       cursor: "pointer",
+                      whiteSpace: "nowrap",
                       touchAction: "manipulation",
                     }}
                   >
-                    {item.label}
+                    {remainingCount > 0 ? `${remainingCount} left ↓` : "Ready ✓"}
                   </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  scrollToCompletenessTarget(
-                    remainingCount > 0 ? completenessItems[0].target : "section-submit",
-                  )
-                }
-                style={{
-                  padding: "4px 10px",
-                  minHeight: 30,
-                  borderRadius: 999,
-                  border:
-                    remainingCount > 0
-                      ? "1px solid rgba(239, 90, 42, 0.35)"
-                      : "1px solid rgba(22, 101, 52, 0.3)",
-                  background: remainingCount > 0 ? "#fff7ed" : "#f0fdf4",
-                  color: remainingCount > 0 ? "#9a3412" : "#166534",
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  fontVariantNumeric: "tabular-nums",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  touchAction: "manipulation",
-                }}
-              >
-                {remainingCount > 0 ? `${remainingCount} left ↓` : "Ready ✓"}
-              </button>
-            </nav>
-          );
-        })()}
+                </nav>
+              );
+            })()}
+          </>
+        ) : null}
       </div>
       {/* ── Sync & Signal Status Bar ── */}
       {(isOffline || uploadingCount > 0 || failedCount > 0) && (
@@ -2288,7 +2302,7 @@ export default function RecapForm({
           </p>
         </div>
       ) : null}
-      {storeIdentity ? (
+      {!isPhotosOnly && storeIdentity ? (
         <div style={card} data-completeness-target="store">
           <h2 style={h2}>Store</h2>
           <label style={label}>
@@ -2322,14 +2336,16 @@ export default function RecapForm({
           </label>
         </div>
       ) : null}
-      <CoBrandToggleCard
-        state={coBrand}
-        hostName={brandName}
-        accent={accent}
-        cardStyle={card}
-        headingStyle={h2}
-      />
-      {token ? (
+      {!isPhotosOnly ? (
+        <CoBrandToggleCard
+          state={coBrand}
+          hostName={brandName}
+          accent={accent}
+          cardStyle={card}
+          headingStyle={h2}
+        />
+      ) : null}
+      {token && !isPhotosOnly ? (
         <div style={card}>
           <VoiceRecapCard
             origin={apiOrigin()}
@@ -2356,7 +2372,7 @@ export default function RecapForm({
             : null}
         </div>
       ) : null}
-      {token && (tallyFieldIds.length > 0 || showProductGrid) ? (
+      {token && !isPhotosOnly && (tallyFieldIds.length > 0 || showProductGrid) ? (
         <div style={card}>
           <TallyPhotoCard
             origin={apiOrigin()}
@@ -2370,7 +2386,8 @@ export default function RecapForm({
           />
         </div>
       ) : null}
-      {template.sections.map((section, sectionIdx) => {
+      {!isPhotosOnly
+        ? template.sections.map((section, sectionIdx) => {
         // Mileage moves to the end of the recap (after photos). Skip empty
         // sections that only held mileage fields.
         const fields = section.fields.filter(
@@ -2470,9 +2487,11 @@ export default function RecapForm({
           </div>
         </div>
         );
-      })}
+      })
+        : null}
 
-      <CoBrandSections
+      {!isPhotosOnly ? (
+        <CoBrandSections
         state={coBrand}
         cardStyle={card}
         headingStyle={h2}
@@ -2502,11 +2521,13 @@ export default function RecapForm({
           );
         }}
       />
+      ) : null}
 
       {/* Full per-SKU qty grid only when there is no Products Sampled
           multiselect and no Drop-off Locations repeater — LD seeding
           captures cases per stop on that field instead. */}
-      {template.productSamples &&
+      {!isPhotosOnly &&
+      template.productSamples &&
       template.products.length > 0 &&
       !hasProductsSampledMultiselect &&
       !hasDropOffLocations ? (
@@ -2556,7 +2577,7 @@ export default function RecapForm({
           Automatically lists the flavors sampled in this shift (or full catalog
           when none picked yet) so BAs log per-SKU units sold in 2 taps without
           needing dozens of static template fields. */}
-      {template.productSales && template.products.length > 0 ? (() => {
+      {!isPhotosOnly && template.productSales && template.products.length > 0 ? (() => {
         const pickedIds = new Set<string>();
         if (hasProductsSampledMultiselect) {
           for (const f of templateFields) {
@@ -2650,9 +2671,9 @@ export default function RecapForm({
         );
       })() : null}
 
-      {!hideEngagementsInput || (buckets.length === 0 && !hasPhotoField) ? (
+      {(!isPhotosOnly && !hideEngagementsInput) || (buckets.length === 0 && !hasPhotoField) ? (
       <div style={card}>
-        {!hideEngagementsInput ? (
+        {!isPhotosOnly && !hideEngagementsInput ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <label style={{ ...label, margin: 0 }}>Total engagements</label>
@@ -2668,7 +2689,7 @@ export default function RecapForm({
         ) : null}
         {buckets.length === 0 && !hasPhotoField ? (
           <>
-            <label style={{ ...label, marginTop: hideEngagementsInput ? 0 : 10 }}>
+            <label style={{ ...label, marginTop: isPhotosOnly || hideEngagementsInput ? 0 : 10 }}>
               Photos <span style={{ color: "#EF5A2A" }}>*</span>
             </label>
             <div data-completeness-target="photos">
@@ -2706,7 +2727,7 @@ export default function RecapForm({
       </div>
       ) : null}
 
-      {buckets.length === 0 ? (
+      {!isPhotosOnly && buckets.length === 0 ? (
         <div style={card}>
           <CorpoCardYesNo
             value={usedCorpoCard}
@@ -2720,11 +2741,13 @@ export default function RecapForm({
         <div style={card} data-completeness-target="section-photos">
           <h2 style={h2}>Photos</h2>
           <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "6px 0 0" }}>
-            Put each shot in its own group so they land in the right place on
-            the client report. You can pick multiple from your library.
+            {isPhotosOnly
+              ? "Take photos now or choose multiple from your library."
+              : "Put each shot in its own group so they land in the right place on the client report. You can pick multiple from your library."}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 14 }}>
-            {buckets.length > 0 &&
+            {!isPhotosOnly &&
+            buckets.length > 0 &&
             !buckets.some((b) => isExpenseReceiptBucket(b.name)) ? (
               <CorpoCardYesNo
                 value={usedCorpoCard}
@@ -2734,7 +2757,7 @@ export default function RecapForm({
             ) : null}
             {buckets.map((b) => {
               const bucketPhotos = photos.filter((p) => p.category === b.id);
-              const isReceiptBucket = isExpenseReceiptBucket(b.name);
+              const isReceiptBucket = !isPhotosOnly && isExpenseReceiptBucket(b.name);
               const bucketReadingCount = isReceiptBucket
                 ? bucketPhotos.filter((p) => receiptReadingIds.has(p.id)).length
                 : 0;
@@ -2796,7 +2819,8 @@ export default function RecapForm({
       ) : null}
 
       {/* Total mileage — end of the recap (after photos), still required. */}
-      {(() => {
+      {!isPhotosOnly
+        ? (() => {
         const mileageFields = template.sections.flatMap((s) =>
           s.fields.filter((f) => isMileageCustomFieldName(f.name)),
         );
@@ -2862,7 +2886,8 @@ export default function RecapForm({
             </div>
           </div>
         );
-      })()}
+      })()
+        : null}
 
       {uploadingCount > 0 ? (
         <p style={{ color: "#44403c", textAlign: "center", fontSize: 13, opacity: 1 }} aria-live="polite">
@@ -2928,15 +2953,19 @@ export default function RecapForm({
         onRetake={retakePhoto}
       />
 
-      <RecapCompletenessChecklist items={completenessItems} />
+      {!isPhotosOnly ? (
+        <>
+          <RecapCompletenessChecklist items={completenessItems} />
 
-      <RecapCheckNotes
-        items={checkItems}
-        confirmedKeys={checkConfirmed}
-        onToggleConfirm={toggleCheckConfirmed}
-        busy={busy}
-        onSubmitAsIs={submit}
-      />
+          <RecapCheckNotes
+            items={checkItems}
+            confirmedKeys={checkConfirmed}
+            onToggleConfirm={toggleCheckConfirmed}
+            busy={busy}
+            onSubmitAsIs={submit}
+          />
+        </>
+      ) : null}
 
       {err ? <p style={{ ...errText, textAlign: "center" }}>{err}</p> : null}
 
@@ -2957,32 +2986,7 @@ export default function RecapForm({
           borderTop: "1px solid rgba(28, 25, 23, 0.1)",
         }}
       >
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 10,
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => persistDraft(false)}
-            disabled={busy}
-            style={{
-              width: "100%",
-              minHeight: 48,
-              padding: "12px 14px",
-              borderRadius: 12,
-              border: "1px solid rgba(28, 25, 23, 0.18)",
-              background: "#efeae0",
-              color: "#1c1917",
-              fontSize: 15,
-              fontWeight: 700,
-              cursor: busy ? "not-allowed" : "pointer",
-            }}
-          >
-            Save draft
-          </button>
+        {isPhotosOnly ? (
           <ActionMorphButton
             style={{
               width: "100%",
@@ -2999,16 +3003,69 @@ export default function RecapForm({
             onClick={submit}
             disabled={busy || (uploadingCount > 0 && doneCount === 0)}
             phase={submitPhase}
-            pendingLabel={checking ? "Checking…" : "Submitting…"}
-            successLabel="Submitted"
+            pendingLabel="Saving…"
+            successLabel="Saved"
           >
             {allFailedOffline
               ? "Save & send when back online"
               : failedCount + uploadingCount > 0 && doneCount > 0
-                ? `Submit without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
-                : "Submit recap"}
+                ? `Save without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
+                : "Save photos"}
           </ActionMorphButton>
-        </div>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 10,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => persistDraft(false)}
+              disabled={busy}
+              style={{
+                width: "100%",
+                minHeight: 48,
+                padding: "12px 14px",
+                borderRadius: 12,
+                border: "1px solid rgba(28, 25, 23, 0.18)",
+                background: "#efeae0",
+                color: "#1c1917",
+                fontSize: 15,
+                fontWeight: 700,
+                cursor: busy ? "not-allowed" : "pointer",
+              }}
+            >
+              Save draft
+            </button>
+            <ActionMorphButton
+              style={{
+                width: "100%",
+                minHeight: 48,
+                padding: "12px 14px",
+                borderRadius: 12,
+                border: "none",
+                background: submitAccentBg,
+                color: submitAccentInk,
+                fontSize: 15,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+              onClick={submit}
+              disabled={busy || (uploadingCount > 0 && doneCount === 0)}
+              phase={submitPhase}
+              pendingLabel={checking ? "Checking…" : "Submitting…"}
+              successLabel="Submitted"
+            >
+              {allFailedOffline
+                ? "Save & send when back online"
+                : failedCount + uploadingCount > 0 && doneCount > 0
+                  ? `Submit without ${failedCount + uploadingCount} photo${failedCount + uploadingCount === 1 ? "" : "s"}`
+                  : "Submit recap"}
+            </ActionMorphButton>
+          </div>
+        )}
       </div>
     </div>
   );

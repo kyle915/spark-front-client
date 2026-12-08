@@ -123,13 +123,18 @@ export const ShiftReceiptCard: React.FC<{
   dateAndPlace?: string;
   punchLine?: string;
 }> = ({ metrics, dateAndPlace, punchLine }) => {
-  const cells = metrics.showSamplesAndPhotos
-    ? [
-        { label: "Hours", value: metrics.hoursLabel },
-        { label: "Samples", value: metrics.samplesLabel },
-        { label: "Photos filed", value: metrics.photosLabel },
-      ]
-    : [{ label: "Hours logged", value: metrics.hoursLabel }];
+  const cells = !metrics.showSamplesAndPhotos
+    ? [{ label: "Hours logged", value: metrics.hoursLabel }]
+    : metrics.showSamples === false
+      ? [
+          { label: "Hours", value: metrics.hoursLabel },
+          { label: "Photos", value: metrics.photosLabel },
+        ]
+      : [
+          { label: "Hours", value: metrics.hoursLabel },
+          { label: "Samples", value: metrics.samplesLabel },
+          { label: "Photos filed", value: metrics.photosLabel },
+        ];
 
   return (
     <div
