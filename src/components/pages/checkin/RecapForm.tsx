@@ -147,6 +147,8 @@ import {
   collectReceiptAdvisories,
   combineReceiptProposals,
   multipleReceiptPhotoIds,
+  multipleReceiptsCountOf,
+  multipleReceiptsSyntheticRead,
   multipleReceiptSubmitBlock,
   requestReceiptRead,
   shownReceiptProposal,
@@ -921,7 +923,12 @@ export default function RecapForm({
     });
   };
 
-  const runReceiptRead = (id: string, file: File, shaTask: Promise<void>) => {
+  const runReceiptRead = (
+    id: string,
+    file: File,
+    shaTask: Promise<void>,
+    blobName?: string | null,
+  ) => {
     if (!token || !file.type.startsWith("image/") || submittedRef.current) return;
     const photo = photosRef.current.find((ph) => ph.id === id);
     if (!photo) return;
@@ -950,19 +957,26 @@ export default function RecapForm({
         const storeNumber = curStore.noNumber
           ? ""
           : curStore.number.trim().replace(/^#\s*/, "");
+        const resolvedBlob =
+          blobName ?? photosRef.current.find((ph) => ph.id === id)?.blobName ?? null;
         const result = await requestReceiptRead({
           origin: apiOrigin(),
           code,
           session: token,
           file,
           contentType: file.type || "image/jpeg",
-          sha256: shaByPhotoId.current.get(id),
+          sha256: shaByPhotoId.current.get(id) ?? photo.sha256,
+          blobName: resolvedBlob,
           storeName,
           storeNumber,
         });
         if (!photosRef.current.some((ph) => ph.id === id) || submittedRef.current) return;
         receiptReadsRef.current = { ...receiptReadsRef.current, [id]: result };
         setReceiptReads((prev) => ({ ...prev, [id]: result }));
+        const multiCount = multipleReceiptsCountOf(result);
+        if (multiCount != null) {
+          patchPhoto(id, { multipleReceiptsCount: multiCount });
+        }
       } finally {
         setReceiptReadingIds((prev) => {
           if (!prev.has(id)) return prev;
@@ -984,7 +998,11 @@ export default function RecapForm({
   // the tile thumbnail, and the server photo check. All of it runs after the
   // upload has landed and patches the photo when it finishes — warnings and
   // digests merge in whenever they arrive, and nothing here can reject.
-  const runDeferredPhotoChecks = (id: string, file: File) => {
+  const runDeferredPhotoChecks = (
+    id: string,
+    file: File,
+    blobName?: string | null,
+  ) => {
     if (!file.type.startsWith("image/") || submittedRef.current) return;
     if (!photosRef.current.some((ph) => ph.id === id)) return;
     const shaTask = (async () => {
@@ -1012,7 +1030,7 @@ export default function RecapForm({
     })();
     runPhotoCheck(id, file);
     runShelfCoach(id, file);
-    runReceiptRead(id, file, shaTask);
+    runReceiptRead(id, file, shaTask, blobName);
   };
 
   // Compress once — a raw iPhone shot is 3-5MB and a BA may file dozens from a
@@ -1080,8 +1098,11 @@ export default function RecapForm({
       // Digest / thumbnail / advisory check run from here, off the upload
       // path — the tile is already "done" before any of them start.
       if (photosRef.current.some((ph) => ph.id === id) && !submittedRef.current) {
-        if (file.type.startsWith("image/")) runDeferredPhotoChecks(id, file);
-        else void deleteDraftPhotoFiles(code, token, [id]);
+        if (file.type.startsWith("image/")) {
+          runDeferredPhotoChecks(id, file, uploaded.blobName);
+        } else {
+          void deleteDraftPhotoFiles(code, token, [id]);
+        }
       }
     } catch (error) {
       const failedOffline = isOfflineClockFailure({ error });
@@ -1249,6 +1270,10 @@ export default function RecapForm({
           state: photo.blobName ? "done" : "uploading",
           category: photo.category,
           ...(photo.sha256 ? { sha256: photo.sha256 } : {}),
+          ...(typeof photo.multipleReceiptsCount === "number" &&
+          photo.multipleReceiptsCount >= 2
+            ? { multipleReceiptsCount: photo.multipleReceiptsCount }
+            : {}),
         }));
       const seen = new Set([...have, ...fromDevice.map((p) => p.id)]);
       const fromServer: Photo[] = (restored.current?.photos ?? [])
@@ -1261,10 +1286,46 @@ export default function RecapForm({
           state: "done",
           category: photo.category,
           ...(photo.sha256 ? { sha256: photo.sha256 } : {}),
+          ...(typeof photo.multipleReceiptsCount === "number" &&
+          photo.multipleReceiptsCount >= 2
+            ? { multipleReceiptsCount: photo.multipleReceiptsCount }
+            : {}),
         }));
       const back = [...fromDevice, ...fromServer];
       photosRef.current = [...back, ...photosRef.current];
       setPhotos(photosRef.current);
+      // Hydrate persisted multi-receipt blockers immediately so a page reload
+      // or iOS tab discard never wipes the red badge or submit block.
+      const restoredBlockedReads: Record<string, ReceiptReadResult> = {};
+      for (const ph of back) {
+        if (
+          typeof ph.multipleReceiptsCount === "number" &&
+          ph.multipleReceiptsCount >= 2
+        ) {
+          restoredBlockedReads[ph.id] = multipleReceiptsSyntheticRead(
+            ph.multipleReceiptsCount,
+          );
+        }
+      }
+      if (Object.keys(restoredBlockedReads).length > 0) {
+        receiptReadsRef.current = {
+          ...restoredBlockedReads,
+          ...receiptReadsRef.current,
+        };
+        setReceiptReads((prev) => ({ ...restoredBlockedReads, ...prev }));
+      }
+      // Resume background receipt OCR for already-uploaded receipt photos that
+      // still have local bytes and haven't been flagged yet (e.g. tab discarded
+      // mid-scan before /receipt-read returned).
+      for (const ph of back) {
+        if (
+          ph.state === "done" &&
+          ph.file.size > 0 &&
+          !(ph.id in restoredBlockedReads)
+        ) {
+          runReceiptRead(ph.id, ph.file, Promise.resolve(), ph.blobName);
+        }
+      }
       writeDraftPhotos(code, token, photosRef.current.filter((p) => !p.unrecoverable).map(draftPhotoOf));
       await Promise.all(
         back.filter((p) => p.state === "uploading").map((ph) => uploadOne(ph.id, ph.file)),
@@ -1754,6 +1815,31 @@ export default function RecapForm({
           setSubmitPhase("success");
           await holdActionSuccess();
           return;
+        }
+        if (posted.errorCode === "multiple_receipts") {
+          const blockedSet = new Set(posted.blockedBlobs ?? []);
+          const matched = photosRef.current.filter(
+            (ph) => ph.blobName && blockedSet.has(ph.blobName),
+          );
+          if (matched.length > 0) {
+            const synthetic: Record<string, ReceiptReadResult> = {};
+            const matchedIds = new Set(matched.map((ph) => ph.id));
+            for (const ph of matched) {
+              synthetic[ph.id] = multipleReceiptsSyntheticRead(2);
+            }
+            setPhotos((prev) =>
+              prev.map((ph) =>
+                matchedIds.has(ph.id)
+                  ? { ...ph, multipleReceiptsCount: ph.multipleReceiptsCount ?? 2 }
+                  : ph,
+              ),
+            );
+            receiptReadsRef.current = { ...receiptReadsRef.current, ...synthetic };
+            setReceiptReads((prev) => ({ ...prev, ...synthetic }));
+            scrollToCompletenessTarget(
+              matched[0].category ? `bucket:${matched[0].category}` : "photos",
+            );
+          }
         }
         setErr(posted.message || "Couldn't submit your recap.");
         setBusy(false);

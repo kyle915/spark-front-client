@@ -24,6 +24,8 @@ export type DraftPhoto = {
   type: string;
   /** SHA-256 of the compressed upload copy, when the browser could hash it. */
   sha256?: string;
+  /** Persisted count (>= 2) when flagged for showing multiple paper receipts. */
+  multipleReceiptsCount?: number;
 };
 
 export type RestoredDraftPhoto = { photo: DraftPhoto; file: File | null };
@@ -68,6 +70,10 @@ export function readDraftPhotos(
       };
       const digest = (p as { sha256?: unknown }).sha256;
       if (typeof digest === "string" && /^[a-f0-9]{64}$/.test(digest)) photo.sha256 = digest;
+      const multi = (p as { multipleReceiptsCount?: unknown }).multipleReceiptsCount;
+      if (typeof multi === "number" && Number.isInteger(multi) && multi >= 2 && multi <= 20) {
+        photo.multipleReceiptsCount = multi;
+      }
       return photo;
     });
   } catch {

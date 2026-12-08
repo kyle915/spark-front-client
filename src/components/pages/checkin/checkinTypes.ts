@@ -291,6 +291,9 @@ export type Photo = {
   autoRetry?: boolean;
   /** SHA-256 of the compressed copy sent with the recap. */
   sha256?: string;
+  /** Persisted count (>= 2) when OCR or server validation flagged multiple
+   *  separate paper receipts in this single photo. Survives draft reloads. */
+  multipleReceiptsCount?: number;
   /** Advisory photo check. Never blocks the upload. */
   check?: { kind: "pending" | "unavailable" | "warn" | "ok"; message: string; dismissed: boolean };
 };

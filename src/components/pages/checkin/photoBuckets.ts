@@ -46,7 +46,12 @@ export function bucketCountHint(
 export function isExpenseReceiptBucket(name: string | null | undefined): boolean {
   const n = (name ?? "").trim().toLowerCase();
   if (!n) return false;
-  return n.includes("receipt") || n.includes("expense") || n.includes("product spend");
+  return (
+    n.includes("receipt") ||
+    n.includes("expense") ||
+    n.includes("product spend") ||
+    n.includes("reimburs")
+  );
 }
 
 /**

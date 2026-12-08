@@ -9,12 +9,14 @@ import type { Photo } from "./checkinTypes";
 import { TallyPhotoCard, TallyProposal } from "./TallyPhotoCard";
 import {
   RECEIPT_READ_TIMEOUT_MS,
+  RECEIPT_SUBMIT_WAIT_MS,
   advisoryKindTitle,
   collectReceiptAdvisories,
   combineReceiptProposals,
   formatReceiptProposalDetail,
   isBlockingReceiptAdvisory,
   multipleReceiptPhotoIds,
+  multipleReceiptsSyntheticRead,
   multipleReceiptSubmitBlock,
   parseReceiptRead,
   requestReceiptRead,
@@ -22,6 +24,8 @@ import {
   unavailableReceiptRead,
   waitBrieflyForReceiptReads,
 } from "./receiptRead";
+import { readDraftPhotos, writeDraftPhotos } from "./photoDraft";
+import { isExpenseReceiptBucket } from "./photoBuckets";
 
 const base = {
   origin: "https://api.example.test",
@@ -594,5 +598,85 @@ describe("One receipt per photo submit blocker", () => {
     expect(src).toContain("ReceiptAdvisoryBanners");
     expect(src).toContain("RECEIPT_PHOTO_TIP");
     expect(src).toContain('data-photo-blocked={isMultiReceipt ? "multiple_receipts" : undefined}');
+  });
+
+  it("tightens all 4 multi-receipt loopholes: 9s submit wait, blobName forwarding, draft persistence, and server 400 recovery", async () => {
+    // 1. Submit wait covers backend 8s OCR deadline.
+    expect(RECEIPT_SUBMIT_WAIT_MS).toBeGreaterThanOrEqual(9_000);
+    expect(isExpenseReceiptBucket("Reimbursement Receipts")).toBe(true);
+    expect(isExpenseReceiptBucket("Reimbursements")).toBe(true);
+
+    // 2. requestReceiptRead forwards blobName so server caches verdicts by blobName + SHA-256.
+    let sentBody: Record<string, unknown> = {};
+    await requestReceiptRead({
+      ...base,
+      sha256: "a".repeat(64),
+      blobName: "recap_files/checkin/evt-1/receipt.jpg",
+      fetchImpl: async (_url, init) => {
+        sentBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return reply({ available: false, advisories: [] });
+      },
+    });
+    expect(sentBody.blobName).toBe("recap_files/checkin/evt-1/receipt.jpg");
+
+    // 3. Draft storage preserves valid multipleReceiptsCount (>= 2) and blocks even with empty receiptReads.
+    const backing = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => backing.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        backing.set(k, v);
+      },
+      removeItem: (k: string) => {
+        backing.delete(k);
+      },
+    };
+    writeDraftPhotos(
+      "BD-AQRACD",
+      "tok-123",
+      [
+        {
+          id: "p-dual",
+          blobName: "recap_files/checkin/evt-1/dual.jpg",
+          category: "cat-r",
+          name: "dual.jpg",
+          type: "image/jpeg",
+          sha256: "b".repeat(64),
+          multipleReceiptsCount: 2,
+        },
+        {
+          id: "p-clean",
+          blobName: "recap_files/checkin/evt-1/ok.jpg",
+          category: "cat-r",
+          name: "ok.jpg",
+          type: "image/jpeg",
+          multipleReceiptsCount: 1,
+        },
+      ],
+      storage,
+    );
+    const restored = readDraftPhotos("BD-AQRACD", "tok-123", storage);
+    expect(restored[0].multipleReceiptsCount).toBe(2);
+    expect(restored[1].multipleReceiptsCount).toBeUndefined();
+
+    // Even before receiptReads state populates, multipleReceiptPhotoIds & submit block catch persisted flags.
+    expect(multipleReceiptPhotoIds(restored, {})).toEqual(new Set(["p-dual"]));
+    const block = multipleReceiptSubmitBlock(restored, {});
+    expect(block?.photoIds).toEqual(["p-dual"]);
+    expect(block?.firstCategory).toBe("cat-r");
+
+    // Synthetic read reconstructs blocking advisory cleanly.
+    const syn = multipleReceiptsSyntheticRead(3);
+    expect(syn.advisories[0].kind).toBe("multiple_receipts");
+    expect(syn.advisories[0].receiptCount).toBe(3);
+
+    // 4. RecapForm wires blobName, draft hydration, and server 400 multiple_receipts tile highlight.
+    const formSrc = readFileSync(
+      resolve(process.cwd(), "src/components/pages/checkin/RecapForm.tsx"),
+      "utf8",
+    );
+    expect(formSrc).toContain("multipleReceiptsCount");
+    expect(formSrc).toContain("multipleReceiptsSyntheticRead");
+    expect(formSrc).toContain('posted.errorCode === "multiple_receipts"');
+    expect(formSrc).toContain("posted.blockedBlobs");
   });
 });

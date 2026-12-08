@@ -10,8 +10,9 @@ import { spendAmountStored } from "@/recap/spendAmount";
 import { withTimeout, type FetchLike } from "./timedFetch";
 
 export const RECEIPT_READ_TIMEOUT_MS = 12_000;
-/** Brief max wait on Submit if a receipt OCR scan is still in flight; fails open on timeout. */
-export const RECEIPT_SUBMIT_WAIT_MS = 4_000;
+/** Max wait on Submit if a receipt OCR scan is still in flight; covers the
+ *  backend's 8s OCR deadline + mobile latency while still failing open if offline. */
+export const RECEIPT_SUBMIT_WAIT_MS = 9_000;
 const MAX_UPLOAD_BYTES = 4_000_000;
 const MONEY_VALUE = /^\d{1,6}\.\d{2}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,6 +40,35 @@ export function hasMultipleReceiptsAdvisory(
   return Boolean(
     result?.advisories.some((adv) => adv.kind === "multiple_receipts"),
   );
+}
+
+export function multipleReceiptsCountOf(
+  result: ReceiptReadResult | undefined,
+): number | null {
+  const adv = result?.advisories.find((a) => a.kind === "multiple_receipts");
+  if (!adv) return null;
+  return adv.receiptCount && adv.receiptCount >= 2 ? adv.receiptCount : 2;
+}
+
+/** Reconstruct a blocking ReceiptReadResult from a persisted draft flag or
+ *  server-side `multiple_receipts` submit refusal so the badge & banner persist
+ *  across page reloads and iOS tab discards. */
+export function multipleReceiptsSyntheticRead(
+  receiptCount: number = 2,
+): ReceiptReadResult {
+  const count = Number.isInteger(receiptCount) && receiptCount >= 2 ? receiptCount : 2;
+  return {
+    ...unavailableReceiptRead(),
+    advisories: [
+      {
+        kind: "multiple_receipts",
+        receiptCount: count,
+        message:
+          `This photo shows ${count} receipts. Spark can only read one per ` +
+          "photo — remove this shot and upload a separate photo for each receipt.",
+      },
+    ],
+  };
 }
 
 export type ReceiptReadResult = {
@@ -321,12 +351,16 @@ export function collectReceiptAdvisories(
 
 /** IDs of attached photos currently flagged for containing multiple receipts. */
 export function multipleReceiptPhotoIds(
-  photos: readonly { id: string }[],
+  photos: readonly { id: string; multipleReceiptsCount?: number }[],
   receiptReads: Readonly<Record<string, ReceiptReadResult>>,
 ): Set<string> {
   const blocked = new Set<string>();
   for (const photo of photos) {
-    if (hasMultipleReceiptsAdvisory(receiptReads[photo.id])) {
+    if (
+      hasMultipleReceiptsAdvisory(receiptReads[photo.id]) ||
+      (typeof photo.multipleReceiptsCount === "number" &&
+        photo.multipleReceiptsCount >= 2)
+    ) {
       blocked.add(photo.id);
     }
   }
@@ -345,11 +379,18 @@ export type MultipleReceiptSubmitBlock = {
  * Returns null once offending photos are removed (or if OCR was offline/unavailable).
  */
 export function multipleReceiptSubmitBlock(
-  photos: readonly { id: string; category?: string | null }[],
+  photos: readonly {
+    id: string;
+    category?: string | null;
+    multipleReceiptsCount?: number;
+  }[],
   receiptReads: Readonly<Record<string, ReceiptReadResult>>,
 ): MultipleReceiptSubmitBlock | null {
-  const offending = photos.filter((p) =>
-    hasMultipleReceiptsAdvisory(receiptReads[p.id]),
+  const offending = photos.filter(
+    (p) =>
+      hasMultipleReceiptsAdvisory(receiptReads[p.id]) ||
+      (typeof p.multipleReceiptsCount === "number" &&
+        p.multipleReceiptsCount >= 2),
   );
   if (offending.length === 0) return null;
   const count = offending.length;
@@ -406,6 +447,7 @@ export async function requestReceiptRead(args: {
   file: Blob;
   contentType: string;
   sha256?: string;
+  blobName?: string | null;
   storeName?: string;
   storeNumber?: string;
   fetchImpl?: FetchLike;
@@ -431,6 +473,7 @@ export async function requestReceiptRead(args: {
       contentType: args.contentType,
     };
     if (args.sha256) payload.sha256 = args.sha256;
+    if (args.blobName?.trim()) payload.blobName = args.blobName.trim();
     if (args.storeName?.trim()) payload.storeName = args.storeName.trim();
     if (args.storeNumber?.trim()) payload.storeNumber = args.storeNumber.trim();
     const res = await doFetch(

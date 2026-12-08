@@ -56,7 +56,8 @@ export function isReceiptLikeCategory(name: string | null | undefined): boolean 
     n.includes("receipt") ||
     n.includes("spend") ||
     n.includes("purchase") ||
-    n.includes("expense")
+    n.includes("expense") ||
+    n.includes("reimburs")
   );
 }
 

@@ -30,6 +30,9 @@ export const draftPhotoOf = (p: Photo): DraftPhoto => ({
   name: p.file.name,
   type: p.file.type,
   ...(p.sha256 ? { sha256: p.sha256 } : {}),
+  ...(typeof p.multipleReceiptsCount === "number" && p.multipleReceiptsCount >= 2
+    ? { multipleReceiptsCount: p.multipleReceiptsCount }
+    : {}),
 });
 
 export const FALLBACK_ACCENT = "#C4D82E";
@@ -359,6 +362,8 @@ export async function postCheckinRecap(
   status: number;
   already?: boolean;
   permanentConflict?: boolean;
+  errorCode?: string;
+  blockedBlobs?: string[];
   message?: string;
 }> {
   const res = await fetchWithTimeout(
@@ -372,6 +377,8 @@ export async function postCheckinRecap(
   );
   let already = false;
   let permanentConflict = false;
+  let errorCode: string | undefined;
+  let blockedBlobs: string[] | undefined;
   let success: boolean | undefined;
   let message: string | undefined;
   try {
@@ -383,10 +390,18 @@ export async function postCheckinRecap(
       message?: string;
       error?: string;
       code?: string;
+      blockedBlobs?: unknown;
     };
     already = Boolean(json.already || json.alreadySubmitted || json.hasRecap);
     success = json.success;
     const errCode = (json.error || json.code || "").trim().toLowerCase();
+    if (errCode) errorCode = errCode;
+    if (Array.isArray(json.blockedBlobs)) {
+      const blobs = json.blockedBlobs
+        .map((b) => (typeof b === "string" ? b.trim() : ""))
+        .filter(Boolean);
+      if (blobs.length > 0) blockedBlobs = blobs;
+    }
     if (res.status === 409 && !already && NON_DUPLICATE_CONFLICT_CODES.has(errCode)) {
       permanentConflict = true;
     }
@@ -400,6 +415,8 @@ export async function postCheckinRecap(
     status: res.status,
     already,
     permanentConflict,
+    ...(errorCode ? { errorCode } : {}),
+    ...(blockedBlobs ? { blockedBlobs } : {}),
     message,
   };
 }

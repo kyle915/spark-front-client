@@ -14,6 +14,17 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08mr",
+    date: "December 8, 2026",
+    title: "Tightened One-Receipt-Per-Photo Enforcement (Server Gate, Draft Persistence & OCR Fallback)",
+    staffOnly: true,
+    items: [
+      "Hardened walk-up check-in so multi-receipt photos can no longer slip past the one-receipt-per-photo gate via fast submits, page reloads, or OCR fallbacks.",
+      "Raised the client submit OCR wait to 9s (matching the 8s backend deadline), persisted `multipleReceiptsCount` flags in localStorage + server `WalkupRecapDraft` so iOS tab discards and refreshes keep the red blocker badge, and forwarded `blobName` on `/receipt-read`.",
+      "Added a corroborated GCP Cloud Vision dual-receipt heuristic fallback (`estimate_ocr_receipt_count`), a 24-hour server verdict cache keyed by both `blobName` and `sha256`, and a server-side `RecapMultipleReceipts` 400 gate on `POST /api/public/checkin/<code>/recap` with fast low-detail checks for uncached receipt blobs.",
+    ],
+  },
+  {
     id: "2026-12-07wao",
     date: "December 7, 2026",
     title: "Removed Weekly Summary 60-Second Audio Player",
