@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08clo",
+    date: "December 8, 2026",
+    title: "Closed-Loop Buyer Inquiry Audit Logs, 72h OOS Pre-Shift Guardrail, NTB Economics & Digest Durable Media",
+    staffOnly: true,
+    items: [
+      "Persisted public `/pitch/:token` and `/program/:token` buyer inquiries in `WorkspaceAuditLog(category='buyer_inquiry')` with instant `PushNotification(kind='buyer_inquiry')` fanout, `buyerInquiries(tenantId)` + `inquiryCount` GraphQL fields, canonical `pitchPublicUrl` links on `SharedDeckEngagementStrip`, and `openSheet=1` wave auto-open on `SparkAccountMap`.",
+      "Added `merchandisingLift` (cooler/endcap multiplier, promo-tag lift, price tiers, and repeat-visit before/after shelf pairs) to `/pitch/:token` and OOXML `.pptx` exports (`buyerDeckPptx.ts`), smart heatmap shift + quadrant SKU presets and restock guardrails in `WaveScheduleSheet`, and `upcomingLowStockShifts` / `ClientLiveSummary.lowStockAlerts` 72-hour pre-shift OOS checks.",
+      "Upgraded Monday `ExecutiveSummaryMailer` with `units_sold`, `conversion_pct`, durable private-media photo thumbnails (`media_url(..., durable=True)`), reorder/stockout leads, and `client.igniteproductions.co` client deep links; added NTB CAC fields across `demoBudgetPacingAndLeaderboard` & `TrialToSaleFunnel`, `shelfBeforeAfter` + `fieldSignals` on `storeProfile` & `/store-dossier/:token`, and `oneVisitWinners` + `sweetSpotCallout` on `tenantRepeatVisitCurve`.",
+    ],
+  },
+  {
+    id: "2026-12-08cl",
+    date: "December 8, 2026",
+    title: "Buyer Inquiries & 1-Click Expansion Waves, Merchandising Lift Decks, Smart Wave Presets, NTB Economics & 72h Stock Alerts",
+    items: [
+      "Track inbound retail buyer inquiries from shared Buyer Proof Packs and Live Program Links right on Client Home and inside the Buyer Proof Pack drawer — complete with instant inbox alerts and a 1-click Plan Expansion Wave button pre-scoped to that retailer, plus a new Merchandising & Promo Lift slide in both live web decks and downloaded PowerPoint (.pptx) files.",
+      "Book smarter demo waves with a 1-click Apply Best Converting Window & Top SKUs preset powered by your brand's highest-converting day/time slots and winning SKUs, paired with a Restock First wave check and a proactive 72-hour pre-shift low-stock alert (with 1-click copyable distributor restock notes) before upcoming demos.",
+      "Measure New-to-Brand customer acquisition (% New-to-Brand Shoppers, Cost / New-to-Brand Trier, and top new-customer recruiting retailers and SKUs) across Budget Pacing and Program Reports, inspect interactive Before / After shelf comparison sliders and captured field intelligence on every Store Profile and Store Dossier, rebook high-converting 1-Visit Winners in one click from the Repeat-Visit Curve, and get Units Sold, Conversion %, approved field photos, and reorder leads in the Monday Weekly Executive Summary email.",
+    ],
+  },
+  {
     id: "2026-12-08upo",
     date: "December 8, 2026",
     title: "Unbranded Clock + Photos-Only Standing Check-In Mode (`photosOnly`)",

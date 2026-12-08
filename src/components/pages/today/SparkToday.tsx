@@ -17,6 +17,10 @@ import { RecentLocationPingsQuery } from "@/api/queries/RecentLocationPingsQuery
 import type { RecentLocationPingsQuery as RecentLocationPingsQueryType } from "@api/queries/__generated__/RecentLocationPingsQuery.graphql";
 import { LiveShiftBoardQuery } from "@/api/queries/LiveShiftBoardQuery";
 import type { LiveShiftBoardQuery as LiveShiftBoardQueryType } from "@api/queries/__generated__/LiveShiftBoardQuery.graphql";
+import { UpcomingLowStockShiftsQuery } from "@/api/queries/UpcomingLowStockShiftsQuery";
+import type { UpcomingLowStockShiftsQuery as UpcomingLowStockShiftsQueryType } from "@api/queries/__generated__/UpcomingLowStockShiftsQuery.graphql";
+import { LowStockGuardrailBanner } from "./LowStockGuardrailBanner";
+import type { LowStockShiftItem } from "./lowStockGuardrail";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import useSidebarCounts from "@/hooks/useSidebarCounts";
@@ -281,6 +285,34 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     { tenantId: tenantId || null },
     { fetchPolicy: "store-and-network", fetchKey: tick },
   );
+  const lowStockData = useLazyLoadQuery<UpcomingLowStockShiftsQueryType>(
+    UpcomingLowStockShiftsQuery,
+    { tenantId: tenantId || null, hours: 72 },
+    { fetchPolicy: "store-or-network", fetchKey: tick },
+  );
+  const lowStockAlerts = useMemo<LowStockShiftItem[]>(
+    () =>
+      (lowStockData?.upcomingLowStockShifts ?? []).map((a) => ({
+        eventUuid: a.eventUuid,
+        brandName: a.brandName,
+        storeKey: a.storeKey,
+        store: a.store,
+        retailerName: a.retailerName,
+        address: a.address,
+        city: a.city,
+        state: a.state,
+        startTime: a.startTime,
+        startLocal: a.startLocal,
+        localDate: a.localDate,
+        hoursUntilStart: a.hoursUntilStart,
+        riskSource: a.riskSource,
+        riskDetail: a.riskDetail,
+        lastAuditDate: a.lastAuditDate,
+        latestFacings: a.latestFacings,
+        distributorName: a.distributorName,
+      })),
+    [lowStockData?.upcomingLowStockShifts],
+  );
 
   const board: BoardRow[] = useMemo(() => {
     return (shiftData?.liveShiftBoard ?? [])
@@ -387,6 +419,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return (
       <div className="space-y-4">
         {tiles}
+        {lowStockAlerts.length > 0 ? (
+          <LowStockGuardrailBanner alerts={lowStockAlerts} />
+        ) : null}
         <p
           className="spark-card px-4 py-3 text-sm"
           style={{ color: "var(--spark-text-secondary)" }}
@@ -416,6 +451,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   return (
     <div className="space-y-4">
       {tiles}
+      {lowStockAlerts.length > 0 ? (
+        <LowStockGuardrailBanner alerts={lowStockAlerts} />
+      ) : null}
       {!showMap && coverage.note ? (
         <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
           {coverage.note}

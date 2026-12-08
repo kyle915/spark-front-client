@@ -124,6 +124,19 @@ describe("ProgramInsightsPanels SSR rendering", () => {
             brandSpend: 4200,
             costPerTrial: 5.83,
             costPerUnit: 16.67,
+            firstTimeConsumers: 540,
+            firstTimeBase: 720,
+            ntbSharePct: 75.0,
+            costPerNtbTrier: 7.78,
+            topNtbRetailers: [
+              {
+                retailer: "H-E-B",
+                visitsCount: 8,
+                firstTimeConsumers: 340,
+                sampledBase: 420,
+                ntbSharePct: 81.0,
+              },
+            ],
           }}
           skuQuadrant={{
             medianSamples: 200,
@@ -137,6 +150,7 @@ describe("ProgramInsightsPanels SSR rendering", () => {
                 samplesCount: 400,
                 unitsSold: 160,
                 conversionPct: 40,
+                firstTimePct: 78.5,
                 quadrant: "workhorse_winner",
               },
             ],

@@ -1077,9 +1077,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }
     if (planWave.activationPlanId) {
       setWavePlanId(planWave.activationPlanId);
-      if (picked.length > 0) {
-        setWaveSheetOpen(true);
-      }
+    }
+    if ((planWave.activationPlanId || planWave.openSheet) && picked.length > 0) {
+      setWaveSheetOpen(true);
     }
     setPlanWaveBanner({
       selectedCount: picked.length,

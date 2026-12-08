@@ -1,8 +1,10 @@
 import React, { Suspense, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Bar } from "react-chartjs-2";
 import type { Plugin } from "chart.js";
-import { Download, Layers, Repeat } from "lucide-react";
+import { CalendarPlus, Download, Layers, Repeat } from "lucide-react";
+import { buildRebookOneVisitWinnersUrl } from "./repeatWinnersUrl";
 import "@/lib/sparkChartRegister";
 import {
   TenantCohortMatrixQuery,
@@ -297,6 +299,7 @@ const RepeatVisitBody: React.FC<{
   const curve = data.tenantRepeatVisitCurve;
   const ordinals = curve?.byVisitOrdinal ?? [];
   const cadences = curve?.byCadence ?? [];
+  const oneVisitWinners = curve?.oneVisitWinners ?? [];
 
   if (!curve || ordinals.length === 0) {
     return (
@@ -323,6 +326,88 @@ const RepeatVisitBody: React.FC<{
 
   return (
     <div className="space-y-4">
+      {(curve.sweetSpotCallout || oneVisitWinners.length > 0) ? (
+        <div
+          className="rounded-xl p-3.5 space-y-2.5"
+          style={{
+            background: "var(--spark-ok-bg)",
+            border: "1px solid var(--spark-ok-border)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p
+                className="text-xs font-semibold uppercase tracking-wider m-0"
+                style={{ color: "var(--spark-ok-ink)" }}
+              >
+                Repeat-Demo Cadence Sweet Spot
+              </p>
+              <p
+                className="text-xs sm:text-sm font-medium m-0 leading-snug"
+                style={TEXT}
+              >
+                {curve.sweetSpotCallout ||
+                  curve.recommendedCadence ||
+                  `${oneVisitWinners.length} high-converting 1-visit doors ready for Visit #2.`}
+              </p>
+            </div>
+            {oneVisitWinners.length > 0 ? (
+              <Link
+                to={buildRebookOneVisitWinnersUrl(oneVisitWinners)}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold no-underline shrink-0 transition hover:opacity-90"
+                style={{
+                  background: "var(--spark-text)",
+                  color: "var(--spark-surface)",
+                  border: "1px solid var(--spark-text)",
+                }}
+              >
+                <CalendarPlus size={13} />
+                <span>
+                  Rebook {oneVisitWinners.length} 1-Visit{" "}
+                  {oneVisitWinners.length === 1 ? "Winner" : "Winners"}
+                </span>
+              </Link>
+            ) : null}
+          </div>
+
+          {oneVisitWinners.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {oneVisitWinners.slice(0, 6).map((w) => (
+                <span
+                  key={w.storeKey}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium tab-num"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <span className="font-semibold">{w.storeName}</span>
+                  {w.state ? <span style={META}>({w.state})</span> : null}
+                  {w.conversionPct != null ? (
+                    <span style={{ color: "var(--spark-ok-ink)" }}>
+                      · {w.conversionPct}% conv
+                    </span>
+                  ) : (
+                    <span style={{ color: "var(--spark-ok-ink)" }}>
+                      · {w.unitsSold} units
+                    </span>
+                  )}
+                </span>
+              ))}
+              {oneVisitWinners.length > 6 ? (
+                <span
+                  className="inline-flex items-center px-2 py-1 text-[11px] tab-num"
+                  style={META}
+                >
+                  +{oneVisitWinners.length - 6} more doors
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {(curve.headline || curve.recommendedCadence) ? (
         <div className="flex flex-wrap gap-2">
           {curve.headline ? (

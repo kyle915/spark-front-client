@@ -68,6 +68,7 @@ export const TenantRepeatVisitCurveQuery = graphql`
       repeatStoreCount
       headline
       recommendedCadence
+      sweetSpotCallout
       byVisitOrdinal {
         key
         label
@@ -91,6 +92,19 @@ export const TenantRepeatVisitCurveQuery = graphql`
         avgUnitsSold
         conversionPct
         firstTimePct
+      }
+      oneVisitWinners {
+        storeKey
+        storeName
+        address
+        city
+        state
+        retailer
+        visits
+        lastVisitDate
+        consumers
+        unitsSold
+        conversionPct
       }
     }
   }

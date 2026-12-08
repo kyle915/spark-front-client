@@ -17,6 +17,8 @@ import ChartBlock from "@/components/charts/ChartBlock";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
+import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
+import { StoreFieldSignalsStrip } from "@/components/reports/StoreFieldSignalsStrip";
 import useSparkRole from "@/hooks/useSparkRole";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAuthStore } from "@/store/authStore";
@@ -508,6 +510,43 @@ export const StoreProfileContent: React.FC<{
         <p className="text-sm leading-relaxed max-w-3xl" style={INK}>
           {store.summary}
         </p>
+      ) : null}
+
+      {/* Extracted Field Signal Strip (Manager Contact, Reorder, Competitor Promo, Low Stock) */}
+      {store.fieldSignals?.hasSignals ? (
+        <div className="spark-card p-4">
+          <StoreFieldSignalsStrip signals={store.fieldSignals} />
+        </div>
+      ) : null}
+
+      {/* Repeat-Visit Before/After Shelf Slider (2+ audited shelf photo visits) */}
+      {store.shelfBeforeAfter?.beforePhotoUrl &&
+      store.shelfBeforeAfter?.afterPhotoUrl ? (
+        <section
+          aria-label="Repeat-visit before and after shelf progression"
+          className="spark-card p-4 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold" style={INK}>
+              Before / After shelf progression
+            </span>
+            <span className="text-[11px] tab-num" style={META}>
+              {store.shelfBeforeAfter.beforeDate} →{" "}
+              {store.shelfBeforeAfter.afterDate}
+            </span>
+          </div>
+          <BeforeAfterPhotoSlider
+            beforeUrl={store.shelfBeforeAfter.beforePhotoUrl}
+            afterUrl={store.shelfBeforeAfter.afterPhotoUrl}
+            beforeDate={store.shelfBeforeAfter.beforeDate}
+            afterDate={store.shelfBeforeAfter.afterDate}
+            storeName={store.name || "Store"}
+            firstFacings={store.shelfBeforeAfter.firstFacings}
+            latestFacings={store.shelfBeforeAfter.latestFacings}
+            facingsDelta={store.shelfBeforeAfter.facingsDelta}
+            visitCount={store.shelfBeforeAfter.visitCount}
+          />
+        </section>
       ) : null}
 
       {/* Top-of-profile Store Shelf & Setup Contact Sheet */}

@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { AlertTriangle, Check, Copy, Sparkles } from "lucide-react";
 import SparkSheet from "@/shared/SparkSheet";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { RequestTypesQuery } from "@/api/queries/RequestTypesQuery";
@@ -26,6 +27,15 @@ import {
   type WaveTimezoneOption,
   type WaveWindowAssignMode,
 } from "./waveSchedule";
+import {
+  buildSmartShiftRecommendation,
+  buildWaveRestockBrokerNote,
+  findWaveLowStockWarnings,
+  type HeatmapCellInput,
+  type MatrixStoreInput,
+  type QuadrantSkuInput,
+  type SignalStoreInput,
+} from "./waveSmartPreset";
 
 export interface WaveCreatedSummary {
   createdCount: number;
@@ -62,6 +72,53 @@ const WAVE_SHEET_PLANS_QUERY = `
       id
       name
       stage
+    }
+  }
+`;
+
+const WAVE_SMART_SIGNALS_QUERY = `
+  query WaveSheetSmartSignals($tenantId: ID!) {
+    tenantFieldEfficiency(tenantId: $tenantId) {
+      heatmap {
+        weekday
+        daypart
+        recaps
+        sampled
+        sold
+        hours
+        unitsPerHour
+        conversionPct
+        avgUnitsPerVisit
+      }
+    }
+    tenantProgramDashboardInsights(tenantId: $tenantId) {
+      skuQuadrant {
+        items {
+          productId
+          productName
+          quadrant
+          conversionPct
+          unitsSold
+        }
+      }
+      storeActionMatrix {
+        rows {
+          storeKey
+          storeName
+          bucket
+          oosCount
+          inStockPct
+          reason
+        }
+      }
+    }
+    accountMapStoreSignals(tenantId: $tenantId) {
+      storeKey
+      storeName
+      address
+      eventDate
+      stockoutRisk
+      distributorName
     }
   }
 `;
@@ -150,6 +207,13 @@ const WaveScheduleSheetBody: React.FC<{
     initialPlanId ?? "",
   );
   const [planOptions, setPlanOptions] = useState<WavePlanOption[]>([]);
+  const [heatmapCells, setHeatmapCells] = useState<HeatmapCellInput[]>([]);
+  const [quadrantSkus, setQuadrantSkus] = useState<QuadrantSkuInput[]>([]);
+  const [matrixRows, setMatrixRows] = useState<MatrixStoreInput[]>([]);
+  const [signalRows, setSignalRows] = useState<SignalStoreInput[]>([]);
+  const [presetApplied, setPresetApplied] = useState(false);
+  const [restockConfirmed, setRestockConfirmed] = useState(false);
+  const [copiedRestockNote, setCopiedRestockNote] = useState(false);
 
   useEffect(() => {
     setSelectedPlanId(initialPlanId ?? "");
@@ -167,6 +231,39 @@ const WaveScheduleSheetBody: React.FC<{
       })
       .catch(() => {
         if (active) setPlanOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenantId]);
+
+  useEffect(() => {
+    let active = true;
+    executeAuthenticatedGraphQL<{
+      tenantFieldEfficiency?: { heatmap?: HeatmapCellInput[] | null } | null;
+      tenantProgramDashboardInsights?: {
+        skuQuadrant?: { items?: QuadrantSkuInput[] | null } | null;
+        storeActionMatrix?: { rows?: MatrixStoreInput[] | null } | null;
+      } | null;
+      accountMapStoreSignals?: SignalStoreInput[] | null;
+    }>(WAVE_SMART_SIGNALS_QUERY, { tenantId }, { operationKind: "query" })
+      .then((res) => {
+        if (!active) return;
+        setHeatmapCells(res.data?.tenantFieldEfficiency?.heatmap ?? []);
+        setQuadrantSkus(
+          res.data?.tenantProgramDashboardInsights?.skuQuadrant?.items ?? [],
+        );
+        setMatrixRows(
+          res.data?.tenantProgramDashboardInsights?.storeActionMatrix?.rows ?? [],
+        );
+        setSignalRows(res.data?.accountMapStoreSignals ?? []);
+      })
+      .catch(() => {
+        if (!active) return;
+        setHeatmapCells([]);
+        setQuadrantSkus([]);
+        setMatrixRows([]);
+        setSignalRows([]);
       });
     return () => {
       active = false;
@@ -325,6 +422,71 @@ const WaveScheduleSheetBody: React.FC<{
   };
 
   const overnight = isOvernightShift(startTime, endTime);
+
+  const smartPreset = useMemo(
+    () => buildSmartShiftRecommendation(heatmapCells, quadrantSkus, products),
+    [heatmapCells, quadrantSkus, products],
+  );
+
+  const lowStockWarnings = useMemo(
+    () => findWaveLowStockWarnings(stores, signalRows, matrixRows),
+    [stores, signalRows, matrixRows],
+  );
+
+  const activeLowStockWarnings = useMemo(() => {
+    if (lowStockWarnings.length === 0) return [];
+    const includedStoreKeys = new Set(activeRows.map((r) => r.storeKey));
+    return lowStockWarnings.filter((w) => includedStoreKeys.has(w.storeKey));
+  }, [lowStockWarnings, activeRows]);
+
+  const applySmartPreset = () => {
+    if (!smartPreset) return;
+    setDateMode("window");
+    setWeekdays(smartPreset.weekdays);
+    setStartTime(smartPreset.startTime);
+    setEndTime(smartPreset.endTime);
+    if (smartPreset.topSkuIds.length > 0) {
+      setSelectedProductIds(new Set(smartPreset.topSkuIds));
+    }
+    setPresetApplied(true);
+    showAlert(
+      "Applied best converting shift window & top SKUs.",
+      "success",
+    );
+  };
+
+  const excludeLowStockDoors = () => {
+    const flaggedKeys = new Set(activeLowStockWarnings.map((w) => w.storeKey));
+    setExcludedRowKeys((prev) => {
+      const next = new Set(prev);
+      for (const row of previewRows) {
+        if (flaggedKeys.has(row.storeKey)) {
+          next.add(row.rowKey);
+        }
+      }
+      return next;
+    });
+    showAlert(
+      `Excluded ${flaggedKeys.size} restock-flagged ${flaggedKeys.size === 1 ? "door" : "doors"} from this wave.`,
+      "info",
+    );
+  };
+
+  const handleCopyRestockNote = async () => {
+    const noteText = buildWaveRestockBrokerNote(
+      activeLowStockWarnings,
+      dateMode === "single" ? singleDate : windowStart,
+    );
+    if (!noteText) return;
+    try {
+      await navigator.clipboard.writeText(noteText);
+      setCopiedRestockNote(true);
+      window.setTimeout(() => setCopiedRestockNote(false), 2000);
+      showAlert("Copied distributor restock note.", "success");
+    } catch {
+      showAlert("Could not copy automatically.", "warning");
+    }
+  };
 
   const selectedRequestTypeName = useMemo(() => {
     const rt = requestTypes.find((r) => r.id === requestTypeId);
@@ -496,6 +658,131 @@ const WaveScheduleSheetBody: React.FC<{
 
   return (
     <div className="space-y-5">
+      {/* 0a. Smart Shift Window & Winning SKU Preset */}
+      {smartPreset ? (
+        <div
+          className="rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+          style={{
+            background: "var(--spark-ok-bg)",
+            border: "1px solid var(--spark-ok-border)",
+          }}
+        >
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center gap-1.5">
+              <Sparkles size={13.5} style={{ color: "var(--spark-ok-ink)" }} />
+              <span
+                className="text-xs font-semibold"
+                style={{ color: "var(--spark-ok-ink)" }}
+              >
+                Recommended Converting Window &amp; Top SKUs
+              </span>
+            </div>
+            <p
+              className="text-xs m-0 leading-snug"
+              style={{ color: "var(--spark-text)" }}
+            >
+              {smartPreset.summaryText}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={applySmartPreset}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0 transition hover:opacity-90"
+            style={{
+              background: "var(--spark-text)",
+              color: "var(--spark-surface)",
+              border: "1px solid var(--spark-text)",
+            }}
+          >
+            {presetApplied ? <Check size={12.5} /> : <Sparkles size={12.5} />}
+            <span>
+              {presetApplied
+                ? "Preset Applied"
+                : "Apply Best Converting Window & Top SKUs"}
+            </span>
+          </button>
+        </div>
+      ) : null}
+
+      {/* 0b. OOS / Restock First Guardrail */}
+      {activeLowStockWarnings.length > 0 && !restockConfirmed ? (
+        <div
+          role="alert"
+          className="rounded-xl p-3.5 space-y-2.5"
+          style={{
+            background: "rgba(217, 119, 6, 0.1)",
+            border: "1px solid rgba(217, 119, 6, 0.35)",
+          }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={15} style={{ color: "#b45309" }} />
+              <span
+                className="text-xs font-semibold"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Restock First Guardrail · {activeLowStockWarnings.length}{" "}
+                {activeLowStockWarnings.length === 1
+                  ? "selected door"
+                  : "selected doors"}{" "}
+                flagged low stock / OOS on last visit
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleCopyRestockNote()}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                {copiedRestockNote ? <Check size={11.5} /> : <Copy size={11.5} />}
+                <span>
+                  {copiedRestockNote ? "Copied note" : "Copy restock note"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={excludeLowStockDoors}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                Exclude flagged
+              </button>
+              <button
+                type="button"
+                onClick={() => setRestockConfirmed(true)}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                style={{
+                  background: "var(--spark-text)",
+                  color: "var(--spark-surface)",
+                  border: "1px solid var(--spark-text)",
+                }}
+              >
+                Confirm restocked
+              </button>
+            </div>
+          </div>
+          <ul className="space-y-1 m-0 pl-4 text-xs" style={{ color: "var(--spark-text-secondary)" }}>
+            {activeLowStockWarnings.slice(0, 4).map((w) => (
+              <li key={w.storeKey}>
+                <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                  {w.storeName}
+                </span>
+                {w.distributorName ? ` (${w.distributorName})` : ""}: {w.detail}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {/* 1. Activation Type + Scheduling Status */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>

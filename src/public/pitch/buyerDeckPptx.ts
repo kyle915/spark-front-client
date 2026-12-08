@@ -1235,6 +1235,241 @@ async function buildSlideXml(
         }),
       );
     });
+  } else if (descriptor.id === "merchandising") {
+    const merch = data.merchandisingLift;
+    const promo = merch?.promoTag;
+    const pe = merch?.priceElasticity;
+    const kpiCards = [
+      {
+        label: "COOLER / ENDCAP LIFT",
+        value:
+          merch?.secondaryDisplayMultiplier != null
+            ? `${merch.secondaryDisplayMultiplier.toFixed(2)}x`
+            : merch?.placements?.[0]?.avgUnitsPerDemo != null
+              ? `${merch.placements[0].avgUnitsPerDemo} u/demo`
+              : "—",
+        detail:
+          merch?.aisleAvgUnits != null
+            ? `vs. ${merch.aisleAvgUnits} avg units/demo on main aisle`
+            : `${fmtPitchNum(merch?.auditedVisits ?? 0)} audited placement visits`,
+        highlight: true,
+      },
+      {
+        label: "PROMO-TAG VELOCITY LIFT",
+        value:
+          promo?.unitsMultiplier != null
+            ? `${promo.unitsMultiplier.toFixed(2)}x`
+            : promo?.conversionDeltaPts != null
+              ? `${promo.conversionDeltaPts > 0 ? "+" : ""}${promo.conversionDeltaPts} pp`
+              : "—",
+        detail:
+          promo?.conversionDeltaPts != null
+            ? `${promo.conversionDeltaPts > 0 ? "+" : ""}${promo.conversionDeltaPts} pp conversion with promo tag`
+            : "Promo shelf tag vs. standard shelf tag",
+        highlight: false,
+      },
+      {
+        label: "OPTIMAL PRICE TIER",
+        value: clip(pe?.optimalTierLabel || "Everyday MSRP", 22),
+        detail:
+          pe?.promoVsPremiumMultiplier != null
+            ? `${pe.promoVsPremiumMultiplier.toFixed(2)}x volume vs. premium price tier`
+            : "Observed shelf & receipt unit pricing",
+        highlight: false,
+      },
+    ];
+
+    kpiCards.forEach((c, idx) => {
+      const cw = 3.87;
+      const x = 0.65 + idx * (cw + 0.21);
+      const y = 1.62;
+      parts.push(
+        rectShape({
+          id: nextId(),
+          name: `MerchKpi${idx}`,
+          x,
+          y,
+          w: cw,
+          h: 1.25,
+          fill: c.highlight ? OK_BG_HEX : CARD_HEX,
+          border: BORDER_HEX,
+          rounded: true,
+        }),
+        textBox({
+          id: nextId(),
+          name: `MerchKpiLbl${idx}`,
+          x: x + 0.18,
+          y: y + 0.14,
+          w: cw - 0.36,
+          h: 0.24,
+          text: c.label,
+          fontSize: 8.5,
+          bold: true,
+          color: c.highlight ? OK_HEX : MUTED_HEX,
+        }),
+        textBox({
+          id: nextId(),
+          name: `MerchKpiVal${idx}`,
+          x: x + 0.18,
+          y: y + 0.4,
+          w: cw - 0.36,
+          h: 0.45,
+          text: c.value,
+          fontSize: 22,
+          bold: true,
+          color: c.highlight ? OK_HEX : INK_HEX,
+        }),
+        textBox({
+          id: nextId(),
+          name: `MerchKpiDet${idx}`,
+          x: x + 0.18,
+          y: y + 0.88,
+          w: cw - 0.36,
+          h: 0.28,
+          text: clip(c.detail, 54),
+          fontSize: 8.5,
+          color: c.highlight ? OK_HEX : MUTED_HEX,
+        }),
+      );
+    });
+
+    const placements = (merch?.placements || []).slice(0, 5);
+    const pairWithPhotos = (merch?.beforeAfterPairs || []).find(
+      (p) => p.beforePhotoUrl && p.afterPhotoUrl,
+    );
+    const hasPhotoPair = Boolean(pairWithPhotos);
+
+    if (placements.length > 0) {
+      const tblW = hasPhotoPair ? 6.1 : 12.03;
+      const colWidths = hasPhotoPair
+        ? [2.0, 0.9, 1.1, 1.0, 1.1]
+        : [4.23, 1.7, 2.1, 2.0, 2.0];
+      const rows = placements.map((pl) => [
+        clip(pl.label || pl.level, 26),
+        fmtPitchNum(pl.visits),
+        pl.avgUnitsPerDemo != null ? String(pl.avgUnitsPerDemo) : "—",
+        fmtPitchPct(pl.conversionPct),
+        pl.liftVsAislePct != null ? fmtPitchPct(pl.liftVsAislePct, true) : "Baseline",
+      ]);
+      parts.push(
+        tableShape({
+          id: nextId(),
+          name: "MerchPlacementTable",
+          x: 0.65,
+          y: 3.12,
+          w: tblW,
+          h: 3.55,
+          colWidths,
+          headers: ["Placement", "Demos", "Units/Demo", "Conv %", "Lift vs Aisle"],
+          rows,
+          alignRightCols: new Set([1, 2, 3, 4]),
+        }),
+      );
+    }
+
+    if (pairWithPhotos) {
+      const [beforeImg, afterImg] = fetchPhotos
+        ? await Promise.all([
+            fetchImageForSlide(pairWithPhotos.beforePhotoUrl!),
+            fetchImageForSlide(pairWithPhotos.afterPhotoUrl!),
+          ])
+        : [null, null];
+      const boxX = placements.length > 0 ? 6.98 : 0.65;
+      const boxW = placements.length > 0 ? 5.7 : 12.03;
+      const facingsSummary =
+        pairWithPhotos.firstFacings != null && pairWithPhotos.latestFacings != null
+          ? ` · Facings ${pairWithPhotos.firstFacings} → ${pairWithPhotos.latestFacings}${
+              pairWithPhotos.facingsDelta && pairWithPhotos.facingsDelta > 0
+                ? ` (+${pairWithPhotos.facingsDelta})`
+                : ""
+            }`
+          : "";
+      parts.push(
+        rectShape({
+          id: nextId(),
+          name: "BeforeAfterCard",
+          x: boxX,
+          y: 3.12,
+          w: boxW,
+          h: 3.58,
+          fill: CARD_HEX,
+          border: BORDER_HEX,
+          rounded: true,
+        }),
+        textBox({
+          id: nextId(),
+          name: "BeforeAfterHdr",
+          x: boxX + 0.16,
+          y: 3.22,
+          w: boxW - 0.32,
+          h: 0.3,
+          text: clip(
+            `Repeat-Visit Shelf Progression: ${pairWithPhotos.storeName}${facingsSummary}`,
+            68,
+          ),
+          fontSize: 10,
+          bold: true,
+          color: INK_HEX,
+        }),
+      );
+      const halfW = (boxW - 0.44) / 2;
+      const slots = [
+        {
+          img: beforeImg,
+          label: `Before · ${pairWithPhotos.beforePhotoDate || pairWithPhotos.firstDate || "Visit 1"}`,
+          x: boxX + 0.16,
+        },
+        {
+          img: afterImg,
+          label: `Latest · ${pairWithPhotos.afterPhotoDate || pairWithPhotos.latestDate || "Repeat"}`,
+          x: boxX + 0.28 + halfW,
+        },
+      ];
+      slots.forEach((slot, sIdx) => {
+        if (slot.img) {
+          const rId = registerMedia(ctx, slideImages, slot.img.data, slot.img.ext);
+          parts.push(
+            picShape({
+              id: nextId(),
+              name: `MerchPairImg${sIdx}`,
+              rId,
+              x: slot.x,
+              y: 3.6,
+              w: halfW,
+              h: 2.65,
+            }),
+          );
+        } else {
+          parts.push(
+            rectShape({
+              id: nextId(),
+              name: `MerchPairPh${sIdx}`,
+              x: slot.x,
+              y: 3.6,
+              w: halfW,
+              h: 2.65,
+              fill: SOFT_BG_HEX,
+              rounded: true,
+            }),
+          );
+        }
+        parts.push(
+          textBox({
+            id: nextId(),
+            name: `MerchPairCap${sIdx}`,
+            x: slot.x,
+            y: 6.3,
+            w: halfW,
+            h: 0.28,
+            text: clip(slot.label, 34),
+            fontSize: 8.5,
+            bold: true,
+            color: MUTED_HEX,
+            align: "ctr",
+          }),
+        );
+      });
+    }
   } else if (descriptor.id === "stores") {
     const stores = (data.topStoreWins || []).slice(0, 8);
     const headers = [

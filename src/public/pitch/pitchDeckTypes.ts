@@ -88,6 +88,71 @@ export interface PitchShelfCompliance {
   scopedToFilter?: boolean;
 }
 
+export interface PitchMerchandisingPlacement {
+  level: string;
+  label: string;
+  visits: number;
+  unitsSold: number;
+  avgUnitsPerDemo?: number | null;
+  conversionPct?: number | null;
+  liftVsAislePct?: number | null;
+}
+
+export interface PitchPromoTagLift {
+  promoVisits: number;
+  promoAvgUnits?: number | null;
+  promoConversionPct?: number | null;
+  regularVisits: number;
+  regularAvgUnits?: number | null;
+  regularConversionPct?: number | null;
+  unitsMultiplier?: number | null;
+  conversionDeltaPts?: number | null;
+}
+
+export interface PitchPriceTier {
+  tierKey: string;
+  label: string;
+  visits: number;
+  avgPrice?: number | null;
+  avgUnitsPerDemo?: number | null;
+  conversionPct?: number | null;
+  volumeMultiplier?: number | null;
+}
+
+export interface PitchPriceElasticity {
+  referencePrice?: number | null;
+  optimalTierLabel?: string;
+  promoVsPremiumMultiplier?: number | null;
+  tiers: PitchPriceTier[];
+}
+
+export interface PitchBeforeAfterPair {
+  storeName: string;
+  chain?: string;
+  state?: string;
+  visitCount: number;
+  firstDate?: string;
+  latestDate?: string;
+  firstFacings?: number | null;
+  latestFacings?: number | null;
+  facingsDelta?: number | null;
+  beforePhotoUrl?: string | null;
+  afterPhotoUrl?: string | null;
+  beforePhotoDate?: string;
+  afterPhotoDate?: string;
+}
+
+export interface PitchMerchandisingLift {
+  available: boolean;
+  auditedVisits: number;
+  aisleAvgUnits?: number | null;
+  secondaryDisplayMultiplier?: number | null;
+  placements: PitchMerchandisingPlacement[];
+  promoTag?: PitchPromoTagLift | null;
+  priceElasticity?: PitchPriceElasticity | null;
+  beforeAfterPairs: PitchBeforeAfterPair[];
+}
+
 export interface PitchVoiceTheme {
   section: string;
   label: string;
@@ -180,6 +245,7 @@ export interface PitchPayload {
   footprint?: PitchFootprint;
   posHalo?: PitchPosHalo;
   shelfCompliance?: PitchShelfCompliance;
+  merchandisingLift?: PitchMerchandisingLift;
   shopperVoice?: PitchShopperVoice;
   photos?: PitchPhoto[];
   error?: string;
@@ -192,6 +258,7 @@ export type PitchSlideDescriptor =
   | { id: "footprint"; label: string; title: string }
   | { id: "halo"; label: string; title: string }
   | { id: "shelf"; label: string; title: string }
+  | { id: "merchandising"; label: string; title: string }
   | { id: "stores"; label: string; title: string }
   | { id: "skus"; label: string; title: string }
   | { id: "voice"; label: string; title: string }
@@ -268,8 +335,33 @@ export function resolveDeckAccentHex(data: PitchPayload): string {
   return "#14160F";
 }
 
+const SLIDE_CONFIG_ALIAS_MAP: Record<string, string> = {
+  pos_halo: "halo",
+  halo: "halo",
+  shelf_compliance: "shelf",
+  shelf: "shelf",
+  merchandising_lift: "merchandising",
+  merchandising: "merchandising",
+  top_store_wins: "stores",
+  stores: "stores",
+  winning_skus: "skus",
+  skus: "skus",
+  shopper_voice: "voice",
+  voice: "voice",
+  retailer_breakdown: "kpis",
+  kpis: "kpis",
+  footprint: "footprint",
+  photos: "photos",
+};
+
+export function normalizePitchSlideKey(rawKey: string): string {
+  const clean = rawKey.trim();
+  if (clean.startsWith("photos-")) return "photos";
+  return SLIDE_CONFIG_ALIAS_MAP[clean] ?? clean;
+}
+
 /**
- * Build the ordered 6–8+ slide presentation outline for a Buyer QBR Deck.
+ * Build the ordered 6–9+ slide presentation outline for a Buyer QBR Deck.
  * Omits empty optional modules so every slide carries real, verified evidence.
  */
 export function buildPitchSlidePlan(data: PitchPayload): PitchSlideDescriptor[] {
@@ -312,6 +404,14 @@ export function buildPitchSlidePlan(data: PitchPayload): PitchSlideDescriptor[] 
       id: "shelf",
       label: "Shelf OSA",
       title: "On-Shelf Availability & Price Compliance",
+    });
+  }
+
+  if (data.merchandisingLift?.available) {
+    slides.push({
+      id: "merchandising",
+      label: "Merch Lift",
+      title: "Merchandising, Promo & Shelf Progression",
     });
   }
 
@@ -367,24 +467,27 @@ export function buildPitchSlidePlan(data: PitchPayload): PitchSlideDescriptor[] 
   const cfg = data.slideConfig;
   if (!cfg) return slides;
 
-  const enabled = Array.isArray(cfg.enabledSlides) && cfg.enabledSlides.length > 0
-    ? new Set(cfg.enabledSlides)
-    : null;
+  const enabled =
+    Array.isArray(cfg.enabledSlides) && cfg.enabledSlides.length > 0
+      ? new Set(cfg.enabledSlides.map((k) => normalizePitchSlideKey(k)))
+      : null;
   const filtered = slides.filter((s) => {
     if (s.id === "cover") return true;
     if (!enabled) return true;
-    const baseKey = s.id.startsWith("photos-") ? "photos" : s.id;
-    return enabled.has(baseKey);
+    return enabled.has(normalizePitchSlideKey(s.id));
   });
 
   if (Array.isArray(cfg.slideOrder) && cfg.slideOrder.length > 0) {
     const orderIdx = new Map<string, number>();
-    cfg.slideOrder.forEach((id, idx) => orderIdx.set(id, idx));
+    cfg.slideOrder.forEach((id, idx) => {
+      const norm = normalizePitchSlideKey(id);
+      if (!orderIdx.has(norm)) orderIdx.set(norm, idx);
+    });
     const cover = filtered.filter((s) => s.id === "cover");
     const body = filtered.filter((s) => s.id !== "cover");
     body.sort((a, b) => {
-      const ak = a.id.startsWith("photos-") ? "photos" : a.id;
-      const bk = b.id.startsWith("photos-") ? "photos" : b.id;
+      const ak = normalizePitchSlideKey(a.id);
+      const bk = normalizePitchSlideKey(b.id);
       const ai = orderIdx.has(ak) ? orderIdx.get(ak)! : 999;
       const bi = orderIdx.has(bk) ? orderIdx.get(bk)! : 999;
       return ai - bi;

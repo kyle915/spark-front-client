@@ -51,6 +51,17 @@ export const ProgramDashboardInsightsQuery = graphql`
         brandSpend
         costPerTrial
         costPerUnit
+        firstTimeConsumers
+        firstTimeBase
+        ntbSharePct
+        costPerNtbTrier
+        topNtbRetailers {
+          retailer
+          visitsCount
+          firstTimeConsumers
+          sampledBase
+          ntbSharePct
+        }
       }
       skuQuadrant {
         medianSamples
@@ -63,6 +74,7 @@ export const ProgramDashboardInsightsQuery = graphql`
           samplesCount
           unitsSold
           conversionPct
+          firstTimePct
           quadrant
         }
       }

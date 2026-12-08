@@ -107,7 +107,31 @@ export const StoreProfileQuery = graphql`
           outOfStockGap
           facings
           price
+          photoUrl
         }
+      }
+      shelfBeforeAfter {
+        beforePhotoUrl
+        afterPhotoUrl
+        beforeDate
+        afterDate
+        firstFacings
+        latestFacings
+        facingsDelta
+        visitCount
+      }
+      fieldSignals {
+        hasSignals
+        managerContact
+        managerNote
+        managerDate
+        reorderDetail
+        reorderDate
+        competitorBrand
+        competitorDetail
+        competitorDate
+        stockoutDetail
+        stockoutDate
       }
       posHalo {
         available

@@ -32,6 +32,9 @@ export const RoiPacingPageQuery = graphql`
       canEditBudget
       groupBy
       sortBy
+      ntbConsumers
+      ntbSharePct
+      costPerNtbTrier
       targets {
         uuid
         scopeType
@@ -50,6 +53,9 @@ export const RoiPacingPageQuery = graphql`
         unitsPerDollar
         revenuePerDollar
         note
+        ntbConsumers
+        ntbSharePct
+        costPerNtbTrier
       }
       monthlyTrend {
         month

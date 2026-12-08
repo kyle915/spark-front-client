@@ -4,6 +4,7 @@ import { matchesStoreSignal, type StoreSignalRow } from "./storeSignals";
 export interface PlanWaveParams {
   count: number;
   activationPlanId?: string;
+  openSheet?: boolean;
 }
 
 export interface PlanWaveReadinessInput {
@@ -27,9 +28,11 @@ export function parsePlanWaveParams(
   const raw = Number(searchParams.get("count") ?? "");
   if (!Number.isFinite(raw) || raw < 1) return null;
   const rawPlanId = (searchParams.get("planId") ?? "").trim();
+  const openSheet = searchParams.get("openSheet") === "1";
   return {
     count: Math.min(100, Math.max(1, Math.round(raw))),
     ...(rawPlanId ? { activationPlanId: rawPlanId } : {}),
+    ...(openSheet ? { openSheet: true } : {}),
   };
 }
 
@@ -40,6 +43,7 @@ export function stripPlanWaveSearchParams(
   next.delete("planWave");
   next.delete("count");
   next.delete("planId");
+  next.delete("openSheet");
   return next;
 }
 

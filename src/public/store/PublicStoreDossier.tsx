@@ -3,67 +3,91 @@ import { useParams } from "react-router";
 import { Printer } from "lucide-react";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
+import {
+  StoreFieldSignalsStrip,
+  type StoreFieldSignalsData,
+} from "@/components/reports/StoreFieldSignalsStrip";
+
+interface StoreDossierStoreData {
+  storeKey: string;
+  name: string;
+  address: string;
+  city: string;
+  state: string;
+  summary?: string | null;
+  visitTotal?: number;
+  totals: {
+    visits: number;
+    upcoming: number;
+    approvedRecaps: number;
+    consumers: number;
+    unitsSold: number;
+    conversion?: number | null;
+    averageConsumers?: number | null;
+    averageUnitsSold?: number | null;
+    firstVisit?: string | null;
+    lastVisit?: string | null;
+  };
+  benchmark?: {
+    brandAvgConversion?: number | null;
+    chainName?: string | null;
+    chainAvgConversion?: number | null;
+    conversionVsBrandPp?: number | null;
+    conversionVsChainPp?: number | null;
+  } | null;
+  shelfAudit?: {
+    auditedVisits: number;
+    osaRatePct?: number | null;
+    priceTagRatePct?: number | null;
+    oosGapVisits: number;
+    avgFacings?: number | null;
+    latestPrice?: string | null;
+    targetMsrp?: string | null;
+    priceDriftPct?: number | null;
+  } | null;
+  shelfBeforeAfter?: {
+    beforePhotoUrl: string;
+    afterPhotoUrl: string;
+    beforeDate: string;
+    afterDate: string;
+    firstFacings?: number | null;
+    latestFacings?: number | null;
+    facingsDelta?: number | null;
+    visitCount?: number;
+  } | null;
+  fieldSignals?: StoreFieldSignalsData | null;
+  posHalo?: {
+    available: boolean;
+    note?: string;
+    baselineAvgUnits?: number | null;
+    demoWeekLiftPct?: number | null;
+    postDemoHaloPct?: number | null;
+    weeks?: Array<{ label: string; avgUnits: number; liftPct?: number | null }>;
+  } | null;
+  visits: Array<{
+    date?: string | null;
+    activationType?: string;
+    status: string;
+    consumers?: number | null;
+    unitsSold?: number | null;
+    conversion?: number | null;
+  }>;
+  products: Array<{ label: string; samples: number; sold?: number | null }>;
+  comments: Array<{ text: string; kind?: string }>;
+  photos: Array<{ url: string; category?: string; eventDate?: string | null }>;
+}
 
 interface StoreDossierPayload {
-  brandName: string;
-  brandLogoUrl?: string | null;
-  store: {
-    storeKey: string;
-    name: string;
-    address: string;
-    city: string;
-    state: string;
-    summary?: string | null;
-    visitTotal: number;
-    totals: {
-      visits: number;
-      upcoming: number;
-      approvedRecaps: number;
-      consumers: number;
-      unitsSold: number;
-      conversion?: number | null;
-      averageConsumers?: number | null;
-      averageUnitsSold?: number | null;
-      firstVisit?: string | null;
-      lastVisit?: string | null;
-    };
-    benchmark?: {
-      brandAvgConversion?: number | null;
-      chainName?: string | null;
-      chainAvgConversion?: number | null;
-      conversionVsBrandPp?: number | null;
-      conversionVsChainPp?: number | null;
-    } | null;
-    shelfAudit?: {
-      auditedVisits: number;
-      osaRatePct?: number | null;
-      priceTagRatePct?: number | null;
-      oosGapVisits: number;
-      avgFacings?: number | null;
-      latestPrice?: string | null;
-      targetMsrp?: string | null;
-      priceDriftPct?: number | null;
-    } | null;
-    posHalo?: {
-      available: boolean;
-      note?: string;
-      baselineAvgUnits?: number | null;
-      demoWeekLiftPct?: number | null;
-      postDemoHaloPct?: number | null;
-      weeks?: Array<{ label: string; avgUnits: number; liftPct?: number | null }>;
-    } | null;
-    visits: Array<{
-      date?: string | null;
-      activationType?: string;
-      status: string;
-      consumers?: number | null;
-      unitsSold?: number | null;
-      conversion?: number | null;
-    }>;
-    products: Array<{ label: string; samples: number; sold?: number | null }>;
-    comments: Array<{ text: string; kind?: string }>;
-    photos: Array<{ url: string; category?: string; eventDate?: string | null }>;
+  ok?: boolean;
+  brand?: {
+    name?: string;
+    logoUrl?: string | null;
   };
+  brandName?: string;
+  brandLogoUrl?: string | null;
+  profile?: StoreDossierStoreData;
+  store?: StoreDossierStoreData;
 }
 
 function apiOrigin(): string {
@@ -140,7 +164,20 @@ export const PublicStoreDossier: React.FC = () => {
     );
   }
 
-  const { store, brandName } = data;
+  const store = data.profile ?? data.store;
+  const brandName = data.brand?.name || data.brandName || "Brand";
+  if (!store) {
+    return (
+      <main className="min-h-screen p-6 sm:p-10 max-w-3xl mx-auto">
+        <div className="spark-card p-8 space-y-2">
+          <h1 className="display text-xl font-bold">Store Dossier Unavailable</h1>
+          <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
+            This link may have expired.
+          </p>
+        </div>
+      </main>
+    );
+  }
   const location = store.address || [store.city, store.state].filter(Boolean).join(", ");
   const lightboxPhotos: PhotoLightboxItem[] = (store.photos ?? []).map((p) => ({
     url: p.url,
@@ -228,6 +265,41 @@ export const PublicStoreDossier: React.FC = () => {
                 : "—"}
             </span>
           ) : null}
+        </section>
+      ) : null}
+
+      {store.fieldSignals?.hasSignals ? (
+        <section className="spark-card p-5">
+          <StoreFieldSignalsStrip signals={store.fieldSignals} />
+        </section>
+      ) : null}
+
+      {store.shelfBeforeAfter?.beforePhotoUrl &&
+      store.shelfBeforeAfter?.afterPhotoUrl ? (
+        <section className="spark-card p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="display text-base font-bold m-0">
+              Before / After Shelf Progression
+            </h2>
+            <span
+              className="text-xs tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {store.shelfBeforeAfter.beforeDate} →{" "}
+              {store.shelfBeforeAfter.afterDate}
+            </span>
+          </div>
+          <BeforeAfterPhotoSlider
+            beforeUrl={store.shelfBeforeAfter.beforePhotoUrl}
+            afterUrl={store.shelfBeforeAfter.afterPhotoUrl}
+            beforeDate={store.shelfBeforeAfter.beforeDate}
+            afterDate={store.shelfBeforeAfter.afterDate}
+            storeName={store.name}
+            firstFacings={store.shelfBeforeAfter.firstFacings}
+            latestFacings={store.shelfBeforeAfter.latestFacings}
+            facingsDelta={store.shelfBeforeAfter.facingsDelta}
+            visitCount={store.shelfBeforeAfter.visitCount}
+          />
         </section>
       ) : null}
 

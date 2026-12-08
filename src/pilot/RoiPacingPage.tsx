@@ -304,6 +304,94 @@ const PacingBody: React.FC<{
           {pacing.visitCount}.
         </p>
 
+        {(pacing.ntbSharePct != null ||
+          pacing.leaderboard.some((r) => r.ntbSharePct != null)) ? (
+          <div
+            className="rounded-xl p-3.5 space-y-2.5"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider" style={META}>
+                New-to-Brand Customer Acquisition Economics
+              </span>
+              <span className="text-[11px]" style={META}>
+                First-time triers recruited vs. existing brand buyers
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <p className="text-xs m-0" style={META}>
+                  % New-to-Brand Shoppers
+                </p>
+                <p
+                  className="display text-xl font-bold tab-num m-0 mt-0.5"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {pacing.ntbSharePct != null
+                    ? `${pacing.ntbSharePct.toFixed(1)}%`
+                    : "—"}
+                </p>
+                {pacing.ntbConsumers > 0 ? (
+                  <p className="text-[11px] tab-num m-0 mt-0.5" style={META}>
+                    {pacing.ntbConsumers.toLocaleString("en-US")} brand-new triers
+                  </p>
+                ) : null}
+              </div>
+              <div>
+                <p className="text-xs m-0" style={META}>
+                  Cost / New-to-Brand Trier
+                </p>
+                <p
+                  className="display text-xl font-bold tab-num m-0 mt-0.5"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {money(pacing.costPerNtbTrier)}
+                </p>
+                <p className="text-[11px] m-0 mt-0.5" style={META}>
+                  Demo spend per new customer acquired
+                </p>
+              </div>
+              <div>
+                <p className="text-xs m-0" style={META}>
+                  Top New-Customer Recruiter
+                </p>
+                {(() => {
+                  const topRecruiter = [...pacing.leaderboard]
+                    .filter((r) => r.ntbSharePct != null)
+                    .sort(
+                      (a, b) =>
+                        (b.ntbSharePct ?? 0) - (a.ntbSharePct ?? 0) ||
+                        (b.ntbConsumers ?? 0) - (a.ntbConsumers ?? 0),
+                    )[0];
+                  return topRecruiter ? (
+                    <>
+                      <p
+                        className="text-sm font-bold m-0 mt-1 truncate"
+                        style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+                      >
+                        {topRecruiter.groupLabel} ·{" "}
+                        {topRecruiter.ntbSharePct!.toFixed(1)}% NTB
+                      </p>
+                      <p className="text-[11px] tab-num m-0 mt-0.5" style={META}>
+                        {topRecruiter.costPerNtbTrier
+                          ? `${money(topRecruiter.costPerNtbTrier)} / new trier`
+                          : `${topRecruiter.ntbConsumers ?? 0} first-time shoppers`}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm font-semibold m-0 mt-1" style={META}>
+                      —
+                    </p>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {pacing.canEditBudget ? (
           <div className="flex flex-wrap items-end gap-3 pt-2">
             <label className="text-xs font-medium">
@@ -605,6 +693,8 @@ const PacingBody: React.FC<{
                     "Sales ($)",
                     "Units / $",
                     "Revenue / $",
+                    "NTB Share (%)",
+                    "Cost / NTB Trier ($)",
                     "Note",
                   ],
                   pacing.leaderboard.map((row) => [
@@ -615,6 +705,8 @@ const PacingBody: React.FC<{
                     row.salesDollars,
                     row.unitsPerDollar,
                     row.revenuePerDollar,
+                    row.ntbSharePct,
+                    row.costPerNtbTrier,
                     row.note,
                   ]),
                 )
@@ -642,6 +734,8 @@ const PacingBody: React.FC<{
                   <th className="text-right font-medium py-2">Sales $</th>
                   <th className="text-right font-medium py-2">Units/$</th>
                   <th className="text-right font-medium py-2">Rev/$</th>
+                  <th className="text-right font-medium py-2">NTB %</th>
+                  <th className="text-right font-medium py-2">Cost / NTB</th>
                 </tr>
               </thead>
               <tbody>
@@ -701,6 +795,14 @@ const PacingBody: React.FC<{
                         </td>
                         <td className="text-right tab-num py-2">
                           {rate(row.revenuePerDollar)}
+                        </td>
+                        <td className="text-right tab-num py-2">
+                          {row.ntbSharePct != null
+                            ? `${row.ntbSharePct.toFixed(1)}%`
+                            : "—"}
+                        </td>
+                        <td className="text-right tab-num py-2">
+                          {money(row.costPerNtbTrier)}
                         </td>
                       </tr>
                     );

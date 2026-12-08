@@ -52,8 +52,8 @@ export const PitchDeckQueriesPhotoWallQuery = graphql`
 `;
 
 export const PitchDeckQueriesBuyerPitchDecksQuery = graphql`
-  query PitchDeckQueriesBuyerPitchDecksQuery {
-    buyerPitchDecks {
+  query PitchDeckQueriesBuyerPitchDecksQuery($tenantId: ID) {
+    buyerPitchDecks(tenantId: $tenantId) {
       uuid
       token
       title
@@ -70,8 +70,27 @@ export const PitchDeckQueriesBuyerPitchDecksQuery = graphql`
       photoCount
       viewCount
       lastViewedAt
+      inquiryCount
+      lastInquiryAt
       createdAt
       createdByEmail
+    }
+    buyerInquiries(tenantId: $tenantId, limit: 20) {
+      uuid
+      sourceKind
+      deckUuid
+      deckTitle
+      token
+      retailer
+      market
+      buyerName
+      buyerEmail
+      company
+      intent
+      intentLabel
+      storesCount
+      note
+      createdAt
     }
   }
 `;

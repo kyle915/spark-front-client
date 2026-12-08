@@ -1,17 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import {
   ArrowDown,
   ArrowUp,
+  CalendarPlus,
   Check,
   Copy,
   Download,
   ExternalLink,
   FileDown,
+  Inbox,
   Link2,
   Presentation,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
+import {
+  buildBuyerInquiryExpansionWaveUrl,
+  type BuyerInquiryRow,
+} from "@/components/pages/client-dashboard/buyerInquiryHelpers";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkSheet from "@/shared/SparkSheet";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
@@ -63,6 +70,25 @@ const BUYER_PACK_BOOTSTRAP_QUERY = `
       photoCount
       viewCount
       lastViewedAt
+      inquiryCount
+      lastInquiryAt
+      createdAt
+    }
+    buyerInquiries(tenantId: $tenantId, limit: 12) {
+      uuid
+      sourceKind
+      deckUuid
+      deckTitle
+      token
+      retailer
+      market
+      buyerName
+      buyerEmail
+      company
+      intent
+      intentLabel
+      storesCount
+      note
       createdAt
     }
   }
@@ -203,6 +229,7 @@ const CUSTOMIZABLE_SLIDES = [
   { id: "footprint", label: "Geographic Footprint Map" },
   { id: "halo", label: "2–4 Week POS Lift Halo" },
   { id: "shelf", label: "Shelf OSA & Price Compliance" },
+  { id: "merchandising", label: "Merchandising & Promo Lift" },
   { id: "stores", label: "Top Performing Doors" },
   { id: "skus", label: "Winning SKUs Scorecard" },
   { id: "voice", label: "Shopper Voice & Quotes" },
@@ -232,6 +259,8 @@ interface BuyerDeckSummaryItem {
   photoCount?: number;
   viewCount?: number;
   lastViewedAt?: string | null;
+  inquiryCount?: number;
+  lastInquiryAt?: string | null;
   createdAt?: string;
 }
 
@@ -254,6 +283,7 @@ type BootstrapResponse = {
     byState?: Array<{ label?: string | null } | null> | null;
   } | null;
   buyerPitchDecks?: BuyerDeckSummaryItem[] | null;
+  buyerInquiries?: BuyerInquiryRow[] | null;
 };
 
 type CreateResponse = {
@@ -331,6 +361,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   knownMarkets = [],
   autoGenerate = false,
 }) => {
+  const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
 
   const [retailer, setRetailer] = useState(initialRetailer);
@@ -363,6 +394,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const [serverRetailers, setServerRetailers] = useState<string[]>([]);
   const [serverMarkets, setServerMarkets] = useState<string[]>([]);
   const [decks, setDecks] = useState<BuyerDeckSummaryItem[]>([]);
+  const [inquiries, setInquiries] = useState<BuyerInquiryRow[]>([]);
   const [loadingBootstrap, setLoadingBootstrap] = useState(false);
   const [creating, setCreating] = useState(false);
   const [revokingUuid, setRevokingUuid] = useState<string | null>(null);
@@ -456,6 +488,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       setDecks(
         (res.data?.buyerPitchDecks ?? []).filter((d) => !d.revokedAt),
       );
+      setInquiries(res.data?.buyerInquiries ?? []);
     } catch {
       /* keep local options usable */
     } finally {
@@ -1336,6 +1369,104 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           </div>
         </form>
 
+        {/* Inbound Buyer Inquiries */}
+        {inquiries.length > 0 ? (
+          <div
+            className="pt-4 space-y-2.5"
+            style={{ borderTop: "1px solid var(--spark-border)" }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Inbox size={14} style={{ color: "var(--spark-ok-ink)" }} />
+                <p className="label-mini m-0">
+                  Buyer inquiries ({inquiries.length})
+                </p>
+              </div>
+              <span
+                className="text-[11px]"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                1-click expansion wave pre-scoped by retailer
+              </span>
+            </div>
+            <ul className="space-y-2 list-none p-0 m-0">
+              {inquiries.slice(0, 5).map((inq) => {
+                const scopeLabel = inq.retailer || inq.company || "";
+                const waveUrl = buildBuyerInquiryExpansionWaveUrl(inq);
+                return (
+                  <li
+                    key={inq.uuid}
+                    className="rounded-[12px] p-3 flex flex-wrap items-start justify-between gap-2.5"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                          style={{
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                            border: "1px solid var(--spark-ok-border)",
+                          }}
+                        >
+                          {inq.intentLabel}
+                        </span>
+                        <span className="text-xs font-semibold">
+                          {inq.buyerName || "Retail buyer"}
+                          {scopeLabel ? ` · ${scopeLabel}` : ""}
+                        </span>
+                        {inq.storesCount ? (
+                          <span
+                            className="text-[11px] tab-num"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            ({inq.storesCount} doors)
+                          </span>
+                        ) : null}
+                      </div>
+                      {inq.note ? (
+                        <p
+                          className="text-xs m-0 leading-snug"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          “{inq.note}”
+                        </p>
+                      ) : null}
+                      <p
+                        className="text-[11px] m-0 truncate"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {[inq.buyerEmail, inq.deckTitle]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenChange(false);
+                        navigate(waveUrl);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer shrink-0 transition hover:opacity-90"
+                      style={{
+                        background: "var(--spark-text)",
+                        color: "var(--spark-surface)",
+                        border: "1px solid var(--spark-text)",
+                      }}
+                    >
+                      <CalendarPlus size={12} />
+                      <span>Plan Expansion Wave</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+
         {/* Active shareable readouts */}
         <div
           className="pt-4 space-y-2.5"
@@ -1400,6 +1531,19 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                       >
                         {openStatus.label}
                       </span>
+                      {(d.inquiryCount ?? 0) > 0 ? (
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num"
+                          style={{
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                            border: "1px solid var(--spark-ok-border)",
+                          }}
+                        >
+                          {d.inquiryCount}{" "}
+                          {d.inquiryCount === 1 ? "inquiry" : "inquiries"}
+                        </span>
+                      ) : null}
                     </div>
                     <p
                       className="text-[11px] tab-num truncate m-0"

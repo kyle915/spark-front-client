@@ -32,6 +32,8 @@ import {
   ClientLiveMapView,
   type ClientLiveMapPin,
 } from "./ClientLiveMapView";
+import { LowStockGuardrailBanner } from "@/components/pages/today/LowStockGuardrailBanner";
+import type { LowStockShiftItem } from "@/components/pages/today/lowStockGuardrail";
 
 export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
   tenantId,
@@ -190,9 +192,37 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
     [photos],
   );
 
-  // Zero-noise gate: render nothing on quiet days with 0 activations today.
-  if (!summary || summary.totalToday < 1) {
+  const lowStockAlerts = useMemo<LowStockShiftItem[]>(
+    () =>
+      (summary?.lowStockAlerts ?? []).map((a) => ({
+        eventUuid: a.eventUuid,
+        brandName: a.brandName,
+        storeKey: a.storeKey,
+        store: a.store,
+        retailerName: a.retailerName,
+        address: a.address,
+        city: a.city,
+        state: a.state,
+        startTime: a.startTime,
+        startLocal: a.startLocal,
+        localDate: a.localDate,
+        hoursUntilStart: a.hoursUntilStart,
+        riskSource: a.riskSource,
+        riskDetail: a.riskDetail,
+        lastAuditDate: a.lastAuditDate,
+        latestFacings: a.latestFacings,
+        distributorName: a.distributorName,
+      })),
+    [summary?.lowStockAlerts],
+  );
+
+  // Zero-noise gate: render nothing on quiet days with 0 activations today AND 0 72h low-stock alerts.
+  if (!summary || (summary.totalToday < 1 && lowStockAlerts.length < 1)) {
     return null;
+  }
+
+  if (summary.totalToday < 1) {
+    return <LowStockGuardrailBanner alerts={lowStockAlerts} />;
   }
 
   const breakdown = formatBannerBreakdown(summary);
@@ -201,7 +231,7 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
   const fitKey = `${mapScope}|${mappedPins.length}`;
 
   return (
-    <>
+    <div className="space-y-3">
       <button
         type="button"
         onClick={() => setSheetOpen(true)}
@@ -246,6 +276,10 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
           <ArrowRight size={13} strokeWidth={2} />
         </span>
       </button>
+
+      {lowStockAlerts.length > 0 ? (
+        <LowStockGuardrailBanner alerts={lowStockAlerts} />
+      ) : null}
 
       <SparkSheet
         open={sheetOpen}
@@ -316,6 +350,10 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
               </div>
             ))}
           </div>
+
+          {lowStockAlerts.length > 0 ? (
+            <LowStockGuardrailBanner alerts={lowStockAlerts} />
+          ) : null}
 
           <ClientLiveMapView
             apiKey={apiKey}
@@ -500,7 +538,7 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
           onStep={setLightboxIdx}
         />
       ) : null}
-    </>
+    </div>
   );
 };
 

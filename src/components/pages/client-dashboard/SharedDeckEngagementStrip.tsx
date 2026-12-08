@@ -1,12 +1,27 @@
 import { useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link } from "react-router";
-import { ArrowRight, Check, Copy, ExternalLink, Eye } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarPlus,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  ExternalLink,
+  Eye,
+  Inbox,
+  Mail,
+} from "lucide-react";
 import { PitchDeckQueriesBuyerPitchDecksQuery } from "@/api/queries/PitchDeckQueries";
 import type { PitchDeckQueriesBuyerPitchDecksQuery as BuyerPitchDecksQueryType } from "@api/queries/__generated__/PitchDeckQueriesBuyerPitchDecksQuery.graphql";
 import { ProgramShareLinkQuery } from "@/api/queries/ProgramShareLinkQuery";
 import type { ProgramShareLinkQuery as ProgramShareLinkQueryType } from "@api/queries/__generated__/ProgramShareLinkQuery.graphql";
-import { programLinkUrl } from "@/public/program/programShare";
+import { pitchPublicUrl, programPublicUrl } from "@/utils/publicHosts";
+import {
+  buildBuyerInquiryExpansionWaveUrl,
+  type BuyerInquiryRow,
+} from "./buyerInquiryHelpers";
 
 interface ViewedSharedItem {
   key: string;
@@ -14,6 +29,7 @@ interface ViewedSharedItem {
   title: string;
   subtitle: string | null;
   views: number;
+  inquiries: number;
   lastViewedAt: string | null;
   sortKey: string;
   url: string;
@@ -36,17 +52,10 @@ function formatRelativeViewed(iso: string | null): string {
   });
 }
 
-function publicOrigin(): string {
-  if (typeof window !== "undefined" && window.location?.origin) {
-    return window.location.origin;
-  }
-  return "https://client.igniteproductions.co";
-}
-
 /**
- * Compact live buyer-deck & program-link view counter strip for Client Home.
- * Renders nothing until at least one active shared link has been opened so
- * brands that haven't shared decks yet keep a zero-clutter overview.
+ * Compact live buyer-deck & program-link view counter + Buyer Inquiries strip
+ * for Client Home. Renders nothing until at least one active shared link has
+ * been opened or a buyer submits an inquiry.
  */
 export function SharedDeckEngagementStrip({
   tenantId,
@@ -55,7 +64,7 @@ export function SharedDeckEngagementStrip({
 }) {
   const decksData = useLazyLoadQuery<BuyerPitchDecksQueryType>(
     PitchDeckQueriesBuyerPitchDecksQuery,
-    {},
+    { tenantId },
     { fetchPolicy: "store-or-network" },
   );
   const programData = useLazyLoadQuery<ProgramShareLinkQueryType>(
@@ -65,9 +74,31 @@ export function SharedDeckEngagementStrip({
   );
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [inquiriesOpen, setInquiriesOpen] = useState<boolean>(false);
+
+  const inquiries = useMemo<BuyerInquiryRow[]>(
+    () =>
+      (decksData.buyerInquiries ?? []).map((q) => ({
+        uuid: q.uuid,
+        sourceKind: q.sourceKind,
+        deckUuid: q.deckUuid,
+        deckTitle: q.deckTitle,
+        token: q.token,
+        retailer: q.retailer,
+        market: q.market,
+        buyerName: q.buyerName,
+        buyerEmail: q.buyerEmail,
+        company: q.company,
+        intent: q.intent,
+        intentLabel: q.intentLabel,
+        storesCount: q.storesCount,
+        note: q.note,
+        createdAt: q.createdAt,
+      })),
+    [decksData.buyerInquiries],
+  );
 
   const items = useMemo<ViewedSharedItem[]>(() => {
-    const origin = publicOrigin();
     const now = Date.now();
     const out: ViewedSharedItem[] = [];
 
@@ -77,7 +108,8 @@ export function SharedDeckEngagementStrip({
         const expMs = Date.parse(d.expiresAt);
         if (Number.isFinite(expMs) && expMs < now) continue;
       }
-      if ((d.viewCount ?? 0) <= 0) continue;
+      const inqCount = d.inquiryCount ?? 0;
+      if ((d.viewCount ?? 0) <= 0 && inqCount <= 0) continue;
       const context = [d.buyerName, d.retailerFilter, d.marketFilter]
         .filter(Boolean)
         .join(" · ");
@@ -87,35 +119,44 @@ export function SharedDeckEngagementStrip({
         title: d.title || "Buyer Pitch Deck",
         subtitle: context || null,
         views: d.viewCount,
+        inquiries: inqCount,
         lastViewedAt: d.lastViewedAt ?? null,
-        sortKey: d.lastViewedAt || d.createdAt || "",
-        url: `${origin.replace(/\/$/, "")}/pitch/${encodeURIComponent(d.token)}`,
+        sortKey: d.lastInquiryAt || d.lastViewedAt || d.createdAt || "",
+        url: pitchPublicUrl(d.token),
       });
     }
 
     const prog = programData.programShareLink;
-    if (prog?.enabled && !prog.expired && prog.token && (prog.views ?? 0) > 0) {
+    const progInquiries = inquiries.filter((q) => q.sourceKind === "program").length;
+    if (
+      prog?.enabled &&
+      !prog.expired &&
+      prog.token &&
+      ((prog.views ?? 0) > 0 || progInquiries > 0)
+    ) {
       out.push({
         key: `program:${prog.token}`,
         kind: "program",
         title: "Live program summary link",
         subtitle: "Always-current leave-behind",
-        views: prog.views,
+        views: prog.views ?? 0,
+        inquiries: progInquiries,
         lastViewedAt: prog.lastViewedAt ?? null,
         sortKey: prog.lastViewedAt || "",
-        url: programLinkUrl(origin, prog.token),
+        url: programPublicUrl(prog.token),
       });
     }
 
     out.sort((a, b) => {
+      if (b.inquiries !== a.inquiries) return b.inquiries - a.inquiries;
       const cmp = b.sortKey.localeCompare(a.sortKey);
       if (cmp !== 0) return cmp;
       return b.views - a.views;
     });
     return out;
-  }, [decksData.buyerPitchDecks, programData.programShareLink]);
+  }, [decksData.buyerPitchDecks, inquiries, programData.programShareLink]);
 
-  if (items.length === 0) return null;
+  if (items.length === 0 && inquiries.length === 0) return null;
 
   const totalViews = items.reduce((sum, item) => sum + item.views, 0);
   const topItems = items.slice(0, 3);
@@ -174,15 +215,162 @@ export function SharedDeckEngagementStrip({
           </div>
         </div>
 
-        <Link
-          to="/buyer-report?deck=1"
-          className="inline-flex items-center gap-1 text-xs font-medium no-underline transition hover:opacity-80"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          <span>Manage decks</span>
-          <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
-        </Link>
+        <div className="flex items-center gap-2.5">
+          {inquiries.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setInquiriesOpen((v) => !v)}
+              aria-expanded={inquiriesOpen}
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold cursor-pointer transition hover:opacity-90"
+              style={{
+                background: "var(--spark-ok-bg)",
+                color: "var(--spark-ok-ink)",
+                border: "1px solid var(--spark-ok-border)",
+              }}
+            >
+              <Inbox size={12.5} strokeWidth={2} />
+              <span className="tab-num">
+                {inquiries.length} buyer{" "}
+                {inquiries.length === 1 ? "inquiry" : "inquiries"}
+              </span>
+              {inquiriesOpen ? (
+                <ChevronUp size={12.5} />
+              ) : (
+                <ChevronDown size={12.5} />
+              )}
+            </button>
+          ) : null}
+
+          <Link
+            to="/buyer-report?deck=1"
+            className="inline-flex items-center gap-1 text-xs font-medium no-underline transition hover:opacity-80"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            <span>Manage decks</span>
+            <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
+
+      {inquiries.length > 0 && (inquiriesOpen || items.length === 0) ? (
+        <div
+          className="rounded-xl p-3.5 space-y-2.5"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              Inbound buyer inquiries
+            </span>
+            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+              Convert buyer interest directly into a demo wave
+            </span>
+          </div>
+          <ul className="space-y-2 list-none p-0 m-0">
+            {inquiries.slice(0, 6).map((inq) => {
+              const rel = formatRelativeViewed(inq.createdAt);
+              const waveUrl = buildBuyerInquiryExpansionWaveUrl(inq);
+              const scopeName = inq.retailer || inq.company || "";
+              return (
+                <li
+                  key={inq.uuid}
+                  className="rounded-xl p-3 flex flex-wrap items-start justify-between gap-3"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                        style={{
+                          background: "var(--spark-ok-bg)",
+                          color: "var(--spark-ok-ink)",
+                          border: "1px solid var(--spark-ok-border)",
+                        }}
+                      >
+                        {inq.intentLabel}
+                      </span>
+                      <span
+                        className="text-xs font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {inq.buyerName || "Retail buyer"}
+                        {scopeName ? ` · ${scopeName}` : ""}
+                      </span>
+                      {inq.storesCount ? (
+                        <span
+                          className="text-[11px] font-medium tab-num"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          ({inq.storesCount} doors)
+                        </span>
+                      ) : null}
+                      {rel ? (
+                        <span
+                          className="text-[11px] tab-num"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          · {rel}
+                        </span>
+                      ) : null}
+                    </div>
+                    {inq.note ? (
+                      <p
+                        className="text-xs m-0 leading-snug"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        “{inq.note}”
+                      </p>
+                    ) : null}
+                    <p
+                      className="text-[11px] m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {[inq.buyerEmail, inq.deckTitle].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {inq.buyerEmail ? (
+                      <a
+                        href={`mailto:${encodeURIComponent(inq.buyerEmail)}?subject=${encodeURIComponent(`Re: ${inq.deckTitle || "Sampling Expansion"}`)}`}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium no-underline transition hover:opacity-85"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text-secondary)",
+                        }}
+                      >
+                        <Mail size={11.5} />
+                        <span>Reply</span>
+                      </a>
+                    ) : null}
+                    <Link
+                      to={waveUrl}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-semibold no-underline transition hover:opacity-90"
+                      style={{
+                        background: "var(--spark-text)",
+                        color: "var(--spark-surface)",
+                        border: "1px solid var(--spark-text)",
+                      }}
+                    >
+                      <CalendarPlus size={11.5} />
+                      <span>Plan Expansion Wave</span>
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       <ul className="divide-y list-none p-0 m-0" style={{ borderColor: "var(--spark-border)" }}>
         {topItems.map((item) => {
@@ -213,6 +401,19 @@ export function SharedDeckEngagementStrip({
                     {item.views.toLocaleString("en-US")}{" "}
                     {item.views === 1 ? "view" : "views"}
                   </span>
+                  {item.inquiries > 0 ? (
+                    <span
+                      className="text-[11px] font-semibold tab-num px-1.5 py-0.5 rounded-md shrink-0"
+                      style={{
+                        background: "var(--spark-ok-bg)",
+                        color: "var(--spark-ok-ink)",
+                        border: "1px solid var(--spark-ok-border)",
+                      }}
+                    >
+                      {item.inquiries}{" "}
+                      {item.inquiries === 1 ? "inquiry" : "inquiries"}
+                    </span>
+                  ) : null}
                 </div>
                 <p
                   className="text-[11.5px] m-0 mt-0.5 truncate"

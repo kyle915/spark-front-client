@@ -22,6 +22,7 @@ import {
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
+import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
 import PitchFootprintMap from "./PitchFootprintMap";
 import { downloadBuyerDeckPptx } from "./buyerDeckPptx";
 import { BuyerNextStepCard } from "./BuyerNextStepCard";
@@ -175,6 +176,27 @@ function MiniSlidePreview({
         </div>
         <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#e5e7dd" }}>
           <div className="h-full w-[78%] rounded-full" style={{ background: accentHex }} />
+        </div>
+      </div>
+    );
+  }
+
+  if (slide.id === "merchandising") {
+    return (
+      <div className="grid grid-cols-2 gap-1 h-10 items-center">
+        <div
+          className="h-full rounded-[4px] p-1 flex flex-col justify-end gap-0.5"
+          style={{ background: okBg, border: `1px solid ${okBorder}` }}
+        >
+          <div className="h-2 w-3/4 rounded-sm" style={{ background: okInk }} />
+          <div className="h-1 w-1/2 rounded-sm" style={{ background: accentHex }} />
+        </div>
+        <div
+          className="h-full rounded-[4px] overflow-hidden grid grid-cols-2"
+          style={{ border: "1px solid #e2e4d8" }}
+        >
+          <div style={{ background: "#d4d7cb" }} />
+          <div style={{ background: accentHex, opacity: 0.85 }} />
         </div>
       </div>
     );
@@ -415,6 +437,7 @@ const PublicPitch: React.FC = () => {
         : "deck",
   );
   const [activeSlide, setActiveSlide] = useState(0);
+  const [merchPairIdx, setMerchPairIdx] = useState(0);
   const [exportingPptx, setExportingPptx] = useState(false);
   const [pptxNotice, setPptxNotice] = useState<string | null>(null);
 
@@ -1517,6 +1540,242 @@ const PublicPitch: React.FC = () => {
                 </div>
               ) : null}
 
+              {slide.id === "merchandising" && data.merchandisingLift?.available ? (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div
+                      className="rounded-xl p-4"
+                      style={{
+                        border: `1px solid ${okBorder}`,
+                        background: okBg,
+                      }}
+                    >
+                      <p
+                        className="mono text-[10px] font-semibold uppercase tracking-wider"
+                        style={{ color: okInk }}
+                      >
+                        Cooler / Endcap vs. Main Aisle
+                      </p>
+                      <p
+                        className="display text-2xl font-bold mt-1 tab-num"
+                        style={{ color: okInk }}
+                      >
+                        {data.merchandisingLift.secondaryDisplayMultiplier != null
+                          ? `${data.merchandisingLift.secondaryDisplayMultiplier.toFixed(2)}x`
+                          : data.merchandisingLift.placements[0]?.avgUnitsPerDemo != null
+                            ? `${data.merchandisingLift.placements[0].avgUnitsPerDemo} units/demo`
+                            : "—"}
+                      </p>
+                      <p className="text-xs mt-1" style={{ color: okInk }}>
+                        {data.merchandisingLift.aisleAvgUnits != null
+                          ? `vs. ${data.merchandisingLift.aisleAvgUnits} avg units/demo on main aisle`
+                          : `${fmtPitchNum(data.merchandisingLift.auditedVisits)} audited placement demos`}
+                      </p>
+                    </div>
+
+                    <div
+                      className="rounded-xl p-4"
+                      style={{
+                        border: `1px solid ${border}`,
+                        background: "#ffffff",
+                      }}
+                    >
+                      <p
+                        className="mono text-[10px] font-semibold uppercase tracking-wider"
+                        style={{ color: muted }}
+                      >
+                        Promo-Tag Velocity Lift
+                      </p>
+                      <p
+                        className="display text-2xl font-bold mt-1 tab-num"
+                        style={{ color: ink }}
+                      >
+                        {data.merchandisingLift.promoTag?.unitsMultiplier != null
+                          ? `${data.merchandisingLift.promoTag.unitsMultiplier.toFixed(2)}x`
+                          : data.merchandisingLift.promoTag?.conversionDeltaPts != null
+                            ? `${data.merchandisingLift.promoTag.conversionDeltaPts > 0 ? "+" : ""}${data.merchandisingLift.promoTag.conversionDeltaPts} pp`
+                            : "—"}
+                      </p>
+                      <p className="text-xs mt-1" style={{ color: muted }}>
+                        {data.merchandisingLift.promoTag?.conversionDeltaPts != null
+                          ? `${data.merchandisingLift.promoTag.conversionDeltaPts > 0 ? "+" : ""}${data.merchandisingLift.promoTag.conversionDeltaPts} pp conversion with visible promo tag`
+                          : "Promo shelf tag vs. standard everyday shelf tag"}
+                      </p>
+                    </div>
+
+                    <div
+                      className="rounded-xl p-4"
+                      style={{
+                        border: `1px solid ${border}`,
+                        background: "#ffffff",
+                      }}
+                    >
+                      <p
+                        className="mono text-[10px] font-semibold uppercase tracking-wider"
+                        style={{ color: muted }}
+                      >
+                        Optimal Price &amp; Shelf Facings
+                      </p>
+                      <p
+                        className="display text-2xl font-bold mt-1 tab-num"
+                        style={{ color: ink }}
+                      >
+                        {data.merchandisingLift.priceElasticity?.optimalTierLabel ||
+                          (data.merchandisingLift.beforeAfterPairs[0]?.latestFacings != null
+                            ? `${data.merchandisingLift.beforeAfterPairs[0].latestFacings} facings`
+                            : "Verified")}
+                      </p>
+                      <p className="text-xs mt-1" style={{ color: muted }}>
+                        {data.merchandisingLift.priceElasticity?.promoVsPremiumMultiplier != null
+                          ? `${data.merchandisingLift.priceElasticity.promoVsPremiumMultiplier.toFixed(2)}x volume vs. premium price tier`
+                          : `${data.merchandisingLift.beforeAfterPairs.length} repeat-visit shelf progressions`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                    {data.merchandisingLift.placements.length > 0 ? (
+                      <div
+                        className={
+                          data.merchandisingLift.beforeAfterPairs.some(
+                            (p) => p.beforePhotoUrl && p.afterPhotoUrl,
+                          )
+                            ? "lg:col-span-6 space-y-3"
+                            : "lg:col-span-12 space-y-3"
+                        }
+                      >
+                        <h3
+                          className="text-sm font-semibold m-0"
+                          style={{ color: ink }}
+                        >
+                          Velocity by In-Store Placement
+                        </h3>
+                        <div
+                          className="overflow-x-auto rounded-xl"
+                          style={{ border: `1px solid ${border}` }}
+                        >
+                          <table className="w-full text-xs sm:text-sm border-collapse">
+                            <thead>
+                              <tr
+                                className="text-left text-[11px] uppercase tracking-wider"
+                                style={{
+                                  background: "#f8f8f4",
+                                  color: muted,
+                                  borderBottom: `1px solid ${border}`,
+                                }}
+                              >
+                                <th className="py-2.5 px-3 font-semibold">Placement</th>
+                                <th className="py-2.5 px-3 font-semibold text-right">Demos</th>
+                                <th className="py-2.5 px-3 font-semibold text-right">Units / Demo</th>
+                                <th className="py-2.5 px-3 font-semibold text-right">Conv %</th>
+                                <th className="py-2.5 px-3 font-semibold text-right">Lift vs. Aisle</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {data.merchandisingLift.placements.map((pl) => (
+                                <tr
+                                  key={pl.level || pl.label}
+                                  style={{ borderBottom: `1px solid ${border}` }}
+                                >
+                                  <td className="py-2.5 px-3 font-semibold" style={{ color: ink }}>
+                                    {pl.label}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                                    {fmtPitchNum(pl.visits)}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
+                                    {pl.avgUnitsPerDemo != null ? pl.avgUnitsPerDemo : "—"}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                                    {fmtPitchPct(pl.conversionPct)}
+                                  </td>
+                                  <td
+                                    className="py-2.5 px-3 text-right tab-num font-semibold"
+                                    style={{
+                                      color:
+                                        (pl.liftVsAislePct ?? 0) > 0 ? okInk : muted,
+                                    }}
+                                  >
+                                    {pl.liftVsAislePct != null
+                                      ? fmtPitchPct(pl.liftVsAislePct, true)
+                                      : "Baseline"}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {(() => {
+                      const photoPairs = data.merchandisingLift.beforeAfterPairs.filter(
+                        (p) => p.beforePhotoUrl && p.afterPhotoUrl,
+                      );
+                      if (photoPairs.length === 0) return null;
+                      const safeIdx = Math.min(merchPairIdx, photoPairs.length - 1);
+                      const pair = photoPairs[safeIdx];
+                      return (
+                        <div
+                          className={
+                            data.merchandisingLift.placements.length > 0
+                              ? "lg:col-span-6 space-y-2.5"
+                              : "lg:col-span-12 space-y-2.5"
+                          }
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3
+                              className="text-sm font-semibold m-0"
+                              style={{ color: ink }}
+                            >
+                              Repeat-Visit Shelf Progression · {pair.storeName}
+                            </h3>
+                            {photoPairs.length > 1 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {photoPairs.map((cand, cIdx) => (
+                                  <button
+                                    key={`${cand.storeName}-${cIdx}`}
+                                    type="button"
+                                    onClick={() => setMerchPairIdx(cIdx)}
+                                    className="px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer"
+                                    style={
+                                      cIdx === safeIdx
+                                        ? {
+                                            background: ink,
+                                            color: "#ffffff",
+                                          }
+                                        : {
+                                            background: "#f4f5ef",
+                                            color: muted,
+                                            border: `1px solid ${border}`,
+                                          }
+                                    }
+                                  >
+                                    {cand.storeName}
+                                  </button>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                          <BeforeAfterPhotoSlider
+                            beforeUrl={pair.beforePhotoUrl!}
+                            afterUrl={pair.afterPhotoUrl!}
+                            beforeDate={pair.beforePhotoDate || pair.firstDate}
+                            afterDate={pair.afterPhotoDate || pair.latestDate}
+                            storeName={pair.storeName}
+                            firstFacings={pair.firstFacings}
+                            latestFacings={pair.latestFacings}
+                            facingsDelta={pair.facingsDelta}
+                            visitCount={pair.visitCount}
+                            lightTheme
+                          />
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              ) : null}
+
               {slide.id === "stores" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(data.topStoreWins || []).map((row, i) => (
@@ -2029,6 +2288,67 @@ const PublicPitch: React.FC = () => {
               <section aria-label="Verified velocity metrics">
                 <RecapKpiStrip items={kpiItems} />
               </section>
+
+              {/* Merchandising & Promo Lift Readout Strip */}
+              {data.merchandisingLift?.available ? (
+                <section
+                  aria-label="Merchandising and promo lift"
+                  className="space-y-3 break-inside-avoid"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2
+                      className="display text-lg font-semibold"
+                      style={{ color: ink, letterSpacing: "-0.02em" }}
+                    >
+                      Merchandising &amp; Promo Lift
+                    </h2>
+                    <span className="text-xs tab-num" style={{ color: muted }}>
+                      Observed velocity lift from secondary displays &amp; promo tags
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {data.merchandisingLift.secondaryDisplayMultiplier != null ? (
+                      <div
+                        className="rounded-lg p-3.5"
+                        style={{ background: okBg, border: `1px solid ${okBorder}` }}
+                      >
+                        <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={{ color: okInk }}>
+                          Cooler / Endcap Multiplier
+                        </p>
+                        <p className="text-xl font-bold tab-num m-0 mt-1" style={{ color: okInk }}>
+                          {data.merchandisingLift.secondaryDisplayMultiplier.toFixed(2)}x velocity
+                        </p>
+                      </div>
+                    ) : null}
+                    {data.merchandisingLift.promoTag?.unitsMultiplier != null ? (
+                      <div
+                        className="rounded-lg p-3.5"
+                        style={{ background: "#fafaf6", border: `1px solid ${border}` }}
+                      >
+                        <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={{ color: muted }}>
+                          Promo-Tag Lift
+                        </p>
+                        <p className="text-xl font-bold tab-num m-0 mt-1" style={{ color: ink }}>
+                          {data.merchandisingLift.promoTag.unitsMultiplier.toFixed(2)}x units/demo
+                        </p>
+                      </div>
+                    ) : null}
+                    {data.merchandisingLift.priceElasticity?.optimalTierLabel ? (
+                      <div
+                        className="rounded-lg p-3.5"
+                        style={{ background: "#fafaf6", border: `1px solid ${border}` }}
+                      >
+                        <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={{ color: muted }}>
+                          Top Converting Price Tier
+                        </p>
+                        <p className="text-xl font-bold tab-num m-0 mt-1" style={{ color: ink }}>
+                          {data.merchandisingLift.priceElasticity.optimalTierLabel}
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+                </section>
+              ) : null}
 
               {/* Winning SKUs from SKU Scorecard */}
               {winningSkus.length > 0 ? (

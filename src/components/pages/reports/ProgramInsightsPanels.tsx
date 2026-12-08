@@ -441,35 +441,69 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
               </div>
             ))}
 
-            {funnel.brandSpend != null ? (
+            {(funnel.brandSpend != null || funnel.ntbSharePct != null) ? (
               <div
-                className="grid grid-cols-3 gap-2 pt-3 mt-3 tab-num"
+                className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-3 mt-3 tab-num"
                 style={hairlineBorder}
               >
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
-                    Program spend
-                  </p>
-                  <p className="text-sm font-bold m-0 mt-0.5">
-                    {fmtMoney(funnel.brandSpend)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
-                    Cost / trial
-                  </p>
-                  <p className="text-sm font-bold m-0 mt-0.5">
-                    {fmtMoney(funnel.costPerTrial)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
-                    Cost / unit
-                  </p>
-                  <p className="text-sm font-bold m-0 mt-0.5">
-                    {fmtMoney(funnel.costPerUnit)}
-                  </p>
-                </div>
+                {funnel.brandSpend != null ? (
+                  <>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                        Program spend
+                      </p>
+                      <p className="text-sm font-bold m-0 mt-0.5">
+                        {fmtMoney(funnel.brandSpend)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                        Cost / trial
+                      </p>
+                      <p className="text-sm font-bold m-0 mt-0.5">
+                        {fmtMoney(funnel.costPerTrial)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                        Cost / unit
+                      </p>
+                      <p className="text-sm font-bold m-0 mt-0.5">
+                        {fmtMoney(funnel.costPerUnit)}
+                      </p>
+                    </div>
+                  </>
+                ) : null}
+                {funnel.ntbSharePct != null ? (
+                  <>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                        % New-to-Brand
+                      </p>
+                      <p
+                        className="text-sm font-bold m-0 mt-0.5"
+                        style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}
+                      >
+                        {funnel.ntbSharePct.toFixed(1)}%
+                      </p>
+                      {funnel.firstTimeConsumers > 0 ? (
+                        <p className="text-[10px] m-0" style={metaStyle}>
+                          {fmtInt(funnel.firstTimeConsumers)} new triers
+                        </p>
+                      ) : null}
+                    </div>
+                    {funnel.costPerNtbTrier != null ? (
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider m-0" style={metaStyle}>
+                          Cost / NTB Trier
+                        </p>
+                        <p className="text-sm font-bold m-0 mt-0.5">
+                          {fmtMoney(funnel.costPerNtbTrier)}
+                        </p>
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -544,6 +578,9 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                         {sku.conversionPct != null
                           ? ` · ${sku.conversionPct.toFixed(1)}% conv`
                           : ""}
+                        {sku.firstTimePct != null
+                          ? ` · ${sku.firstTimePct.toFixed(0)}% NTB`
+                          : ""}
                       </p>
                     </div>
                     <span
@@ -559,6 +596,84 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
           </div>
         ) : null}
       </div>
+
+      {((funnel.topNtbRetailers?.length ?? 0) > 0 ||
+        skuItems.some((s) => s.firstTimePct != null)) ? (
+        <div
+          className="mt-4 rounded-xl p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          {(funnel.topNtbRetailers?.length ?? 0) > 0 ? (
+            <div className="space-y-1.5">
+              <p
+                className="text-[11px] font-semibold uppercase tracking-wider m-0"
+                style={metaStyle}
+              >
+                Top New-to-Brand Recruiting Retailers
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {(funnel.topNtbRetailers ?? []).slice(0, 4).map((r) => (
+                  <span
+                    key={r.retailer}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num"
+                    style={{
+                      background: "var(--spark-surface)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    <span className="font-semibold">{r.retailer}</span>
+                    <span style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}>
+                      {r.ntbSharePct.toFixed(0)}% new
+                    </span>
+                    <span style={metaStyle}>({fmtInt(r.firstTimeConsumers)})</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {skuItems.some((s) => s.firstTimePct != null) ? (
+            <div className="space-y-1.5">
+              <p
+                className="text-[11px] font-semibold uppercase tracking-wider m-0"
+                style={metaStyle}
+              >
+                Top New-to-Brand Recruiting SKUs
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {[...skuItems]
+                  .filter((s) => s.firstTimePct != null)
+                  .sort(
+                    (a, b) =>
+                      (b.firstTimePct ?? 0) - (a.firstTimePct ?? 0) ||
+                      b.samplesCount - a.samplesCount,
+                  )
+                  .slice(0, 4)
+                  .map((s) => (
+                    <span
+                      key={s.productId}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    >
+                      <span className="font-semibold">{s.productName}</span>
+                      <span style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}>
+                        {s.firstTimePct!.toFixed(0)}% new
+                      </span>
+                    </span>
+                  ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 };

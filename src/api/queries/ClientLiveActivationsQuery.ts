@@ -38,6 +38,25 @@ export const ClientLiveActivationsQuery = graphql`
         category
         eventDate
       }
+      lowStockAlerts {
+        eventUuid
+        brandName
+        storeKey
+        store
+        retailerName
+        address
+        city
+        state
+        startTime
+        startLocal
+        localDate
+        hoursUntilStart
+        riskSource
+        riskDetail
+        lastAuditDate
+        latestFacings
+        distributorName
+      }
     }
   }
 `;
