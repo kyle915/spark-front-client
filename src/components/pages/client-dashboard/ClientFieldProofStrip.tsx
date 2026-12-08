@@ -89,18 +89,22 @@ export interface ClientFieldProofStripProps {
   endDate?: string;
   /** Fallback horizon when rendered standalone without explicit startDate/endDate. */
   horizon?: ClientSnapshotHorizon;
+  /** Compact 2x2 grid for Client Home's above-the-fold right rail vs full-width 4-up strip. */
+  layout?: "strip4" | "grid2x2";
 }
 
 /**
- * 4-up editorial contact strip on the Client Dashboard: real approved setup
- * and sampling frames with in-place PhotoLightbox, always-visible touch-friendly
- * footer actions (Quick peek, LikeBurst Pin to Deck, and Copy card).
+ * 4-up editorial contact strip (or above-the-fold 2x2 proof grid) on the Client
+ * Dashboard: real approved setup and sampling frames with in-place PhotoLightbox,
+ * always-visible touch-friendly footer actions (Quick peek, LikeBurst Pin to Deck,
+ * and Copy card).
  */
 export function ClientFieldProofStrip({
   tenantId,
   startDate: propStartDate,
   endDate: propEndDate,
   horizon = "30d",
+  layout = "strip4",
 }: ClientFieldProofStripProps) {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -338,15 +342,22 @@ export function ClientFieldProofStrip({
 
   return (
     <>
-      <section className="spark-card p-5 sm:p-6" aria-label="Recent field proof">
-        <div className="flex items-baseline justify-between gap-3 flex-wrap mb-4">
+      <section
+        className={
+          layout === "grid2x2"
+            ? "spark-card p-4 sm:p-5"
+            : "spark-card p-5 sm:p-6"
+        }
+        aria-label="Recent field proof"
+      >
+        <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3.5">
           <h2
             className="text-base font-semibold m-0"
             style={{ color: "var(--spark-text)", letterSpacing: "-0.015em" }}
           >
             Recent field proof
           </h2>
-          <div className="flex items-center gap-4 text-xs font-medium">
+          <div className="flex items-center gap-3.5 text-xs font-medium">
             <Link
               to="/photo-wall"
               className="no-underline hover:underline"
@@ -364,7 +375,13 @@ export function ClientFieldProofStrip({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div
+          className={
+            layout === "grid2x2"
+              ? "grid grid-cols-1 sm:grid-cols-2 gap-3.5"
+              : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          }
+        >
           {frames.map((frame, idx) => {
             const pinned = isFramePinned(frame);
             return (

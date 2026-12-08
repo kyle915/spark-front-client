@@ -21,6 +21,7 @@ import { buyerProofReadoutUrl, pitchPublicUrl } from "@/utils/publicHosts";
 import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
 import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
 import { inputColorScheme } from "@/theme/inputColorScheme";
+import { formatDeckOpenStatus } from "./programReportHelpers";
 
 const BUYER_PACK_BOOTSTRAP_QUERY = `
   query BuyerProofPackBootstrap($tenantId: ID) {
@@ -61,7 +62,44 @@ const BUYER_PACK_BOOTSTRAP_QUERY = `
       revokedAt
       photoCount
       viewCount
+      lastViewedAt
       createdAt
+    }
+  }
+`;
+
+const BUYER_PACK_LIFT_SIGNALS_QUERY = `
+  query BuyerProofPackLiftSignals(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $chains: [String!]
+  ) {
+    tenantProgramDashboardInsights(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      chains: $chains
+    ) {
+      shelfPlacementLift {
+        auditedVisits
+        secondaryDisplayMultiplier
+        promoTag {
+          promoVisits
+          unitsMultiplier
+          conversionDeltaPts
+        }
+      }
+      posHaloCurve {
+        matchedStores
+        duringDemoLiftPct
+        postDemoHaloPct
+      }
+      priceElasticity {
+        totalPricedVisits
+        promoVsPremiumMultiplier
+        optimalTierLabel
+      }
     }
   }
 `;
@@ -114,6 +152,7 @@ const CREATE_BUYER_PACK_MUTATION = `
         revokedAt
         photoCount
         viewCount
+        lastViewedAt
         createdAt
       }
     }
@@ -152,6 +191,7 @@ const CREATE_POST_WAVE_FOLLOWUP_MUTATION = `
         revokedAt
         photoCount
         viewCount
+        lastViewedAt
         createdAt
       }
     }
@@ -191,7 +231,17 @@ interface BuyerDeckSummaryItem {
   revokedAt?: string | null;
   photoCount?: number;
   viewCount?: number;
+  lastViewedAt?: string | null;
   createdAt?: string;
+}
+
+interface LiftSignalsPreview {
+  secondaryDisplayMultiplier?: number | null;
+  promoUnitsMultiplier?: number | null;
+  duringDemoLiftPct?: number | null;
+  postDemoHaloPct?: number | null;
+  promoVsPremiumMultiplier?: number | null;
+  matchedPosStores?: number;
 }
 
 type BootstrapResponse = {
@@ -323,6 +373,9 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const [exportingPptxToken, setExportingPptxToken] = useState<string | null>(
     null,
   );
+  const [liftPreview, setLiftPreview] = useState<LiftSignalsPreview | null>(
+    null,
+  );
   const autoGenFiredKeyRef = useRef<string | null>(null);
   const wasOpenRef = useRef(false);
 
@@ -413,6 +466,107 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   useEffect(() => {
     void loadBootstrap();
   }, [loadBootstrap]);
+
+  useEffect(() => {
+    if (!open || !tenantId) return;
+    let cancelled = false;
+    executeAuthenticatedGraphQL<{
+      tenantProgramDashboardInsights?: {
+        shelfPlacementLift?: {
+          secondaryDisplayMultiplier?: number | null;
+          promoTag?: { unitsMultiplier?: number | null } | null;
+        } | null;
+        posHaloCurve?: {
+          matchedStores?: number | null;
+          duringDemoLiftPct?: number | null;
+          postDemoHaloPct?: number | null;
+        } | null;
+        priceElasticity?: {
+          promoVsPremiumMultiplier?: number | null;
+        } | null;
+      } | null;
+    }>(
+      BUYER_PACK_LIFT_SIGNALS_QUERY,
+      {
+        tenantId,
+        startDate: startDate || null,
+        endDate: endDate || null,
+        chains: effectiveRetailer ? [effectiveRetailer] : null,
+      },
+      { operationKind: "query" },
+    )
+      .then((res) => {
+        if (cancelled) return;
+        const ins = res.data?.tenantProgramDashboardInsights;
+        if (!ins) {
+          setLiftPreview(null);
+          return;
+        }
+        setLiftPreview({
+          secondaryDisplayMultiplier:
+            ins.shelfPlacementLift?.secondaryDisplayMultiplier ?? null,
+          promoUnitsMultiplier:
+            ins.shelfPlacementLift?.promoTag?.unitsMultiplier ?? null,
+          duringDemoLiftPct: ins.posHaloCurve?.duringDemoLiftPct ?? null,
+          postDemoHaloPct: ins.posHaloCurve?.postDemoHaloPct ?? null,
+          matchedPosStores: ins.posHaloCurve?.matchedStores ?? 0,
+          promoVsPremiumMultiplier:
+            ins.priceElasticity?.promoVsPremiumMultiplier ?? null,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setLiftPreview(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, tenantId, startDate, endDate, effectiveRetailer]);
+
+  const proofSignalBadges = useMemo(() => {
+    if (!liftPreview) return [];
+    const items: string[] = [];
+    if (
+      liftPreview.duringDemoLiftPct != null &&
+      liftPreview.duringDemoLiftPct > 0
+    ) {
+      items.push(
+        `+${liftPreview.duringDemoLiftPct.toFixed(0)}% demo-week POS lift`,
+      );
+    }
+    if (
+      liftPreview.postDemoHaloPct != null &&
+      liftPreview.postDemoHaloPct > 0
+    ) {
+      items.push(
+        `+${liftPreview.postDemoHaloPct.toFixed(0)}% post-demo POS halo`,
+      );
+    }
+    if (
+      liftPreview.secondaryDisplayMultiplier != null &&
+      liftPreview.secondaryDisplayMultiplier > 1.05
+    ) {
+      items.push(
+        `${liftPreview.secondaryDisplayMultiplier.toFixed(2)}x cooler/endcap lift`,
+      );
+    }
+    if (
+      liftPreview.promoUnitsMultiplier != null &&
+      liftPreview.promoUnitsMultiplier > 1.05
+    ) {
+      items.push(
+        `${liftPreview.promoUnitsMultiplier.toFixed(2)}x promo-tag lift`,
+      );
+    }
+    if (
+      liftPreview.promoVsPremiumMultiplier != null &&
+      liftPreview.promoVsPremiumMultiplier > 1.05
+    ) {
+      items.push(
+        `${liftPreview.promoVsPremiumMultiplier.toFixed(2)}x promo price volume`,
+      );
+    }
+    return items;
+  }, [liftPreview]);
 
   const retailerChoices = useMemo(() => {
     const map = new Map<string, string>();
@@ -992,9 +1146,45 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           </div>
 
           <div>
-            <label className="label-mini block mb-1.5" htmlFor="bpp-note">
-              Executive summary note (optional — auto-drafted if blank)
-            </label>
+            <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+              <label className="label-mini block m-0" htmlFor="bpp-note">
+                Executive summary note (optional — auto-drafted if blank)
+              </label>
+              {proofSignalBadges.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const summaryLine = `Verified field & POS lift highlights: ${proofSignalBadges.join(" · ")}.`;
+                    setIntroNote((prev) =>
+                      prev.trim()
+                        ? `${prev.trim()}\n${summaryLine}`
+                        : summaryLine,
+                    );
+                  }}
+                  className="text-[11px] font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  + Insert lift proof highlights
+                </button>
+              ) : null}
+            </div>
+            {proofSignalBadges.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {proofSignalBadges.map((badge) => (
+                  <span
+                    key={badge}
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold tab-num"
+                    style={{
+                      background: "var(--spark-ok-bg)",
+                      color: "var(--spark-ok-ink)",
+                      border: "1px solid var(--spark-ok-border)",
+                    }}
+                  >
+                    {badge}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <textarea
               id="bpp-note"
               rows={2}
@@ -1151,8 +1341,16 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
           className="pt-4 space-y-2.5"
           style={{ borderTop: "1px solid var(--spark-border)" }}
         >
-          <div className="flex items-center justify-between">
-            <p className="label-mini">Recent buyer readouts</p>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <p className="label-mini m-0">Recent buyer readouts</p>
+              <p
+                className="text-[11px] m-0 mt-0.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Live open tracking — you receive an inbox alert when a buyer opens your readout link.
+              </p>
+            </div>
             {loadingBootstrap ? (
               <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
                 Syncing…
@@ -1167,7 +1365,12 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
             </p>
           ) : (
             <ul className="space-y-2">
-              {decks.slice(0, 6).map((d) => (
+              {decks.slice(0, 6).map((d) => {
+                const openStatus = formatDeckOpenStatus(
+                  d.viewCount,
+                  d.lastViewedAt,
+                );
+                return (
                 <li
                   key={d.uuid}
                   className="rounded-[12px] p-3 flex flex-wrap items-center justify-between gap-2"
@@ -1176,17 +1379,36 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold truncate">{d.title}</p>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-xs font-semibold truncate m-0">{d.title}</p>
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tab-num"
+                        style={
+                          openStatus.opened
+                            ? {
+                                background: "var(--spark-ok-bg)",
+                                color: "var(--spark-ok-ink)",
+                                border: "1px solid var(--spark-ok-border)",
+                              }
+                            : {
+                                background: "var(--spark-surface-2)",
+                                color: "var(--spark-text-meta)",
+                                border: "1px solid var(--spark-border)",
+                              }
+                        }
+                      >
+                        {openStatus.label}
+                      </span>
+                    </div>
                     <p
-                      className="text-[11px] tab-num truncate mt-0.5"
+                      className="text-[11px] tab-num truncate m-0"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {[
                         d.retailerFilter || "All retailers",
                         d.marketFilter || null,
                         `${d.periodStart} → ${d.periodEnd}`,
-                        `${d.viewCount ?? 0} ${d.viewCount === 1 ? "view" : "views"}`,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -1241,7 +1463,8 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                     </button>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </div>

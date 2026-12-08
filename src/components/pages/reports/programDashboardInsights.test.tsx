@@ -9,9 +9,20 @@ import {
 import {
   FunnelAndSkuQuadrantPanel,
   MsrpDispersionPanel,
+  PosHaloLiftPanel,
+  PriceElasticityPanel,
   ShelfBeforeAfterPanel,
+  ShelfPlacementAndPromoLiftPanel,
   StoreActionMatrixPanel,
 } from "./ProgramInsightsPanels";
+import {
+  alignWeeklyOverlayValues,
+  formatDeckOpenStatus,
+} from "./programReportHelpers";
+import {
+  filterFieldSignalLeads,
+  formatBrokerReorderLeadNote,
+} from "@/components/pages/client-dashboard/fieldReorderLeadsHelpers";
 import {
   buildCardFilename,
   cardDimensionsFor,
@@ -209,6 +220,195 @@ describe("ProgramInsightsPanels SSR rendering", () => {
     expect(html).toContain("Buyer pack");
     expect(html).toContain("+3 facings");
     expect(html).toContain("Before and after shelf photo comparison slider");
+  });
+
+  it("renders ShelfPlacementAndPromoLiftPanel, PriceElasticityPanel, and PosHaloLiftPanel", () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <ShelfPlacementAndPromoLiftPanel
+          data={{
+            auditedVisits: 12,
+            aisleAvgUnits: 18.0,
+            secondaryDisplayMultiplier: 2.15,
+            placements: [
+              {
+                level: "cooler",
+                label: "Chilled Cooler",
+                visits: 5,
+                unitsSold: 210,
+                avgUnitsPerDemo: 42.0,
+                conversionPct: 48.5,
+                liftVsAislePct: 133.3,
+              },
+              {
+                level: "mid",
+                label: "Mid Aisle Shelf",
+                visits: 7,
+                unitsSold: 126,
+                avgUnitsPerDemo: 18.0,
+                conversionPct: 26.0,
+                liftVsAislePct: 0,
+              },
+            ],
+            promoTag: {
+              promoVisits: 6,
+              promoAvgUnits: 38.5,
+              promoConversionPct: 45.0,
+              regularVisits: 6,
+              regularAvgUnits: 19.0,
+              regularConversionPct: 25.5,
+              unitsMultiplier: 2.03,
+              conversionDeltaPts: 19.5,
+            },
+            adjacentCompetitors: [
+              { brand: "Celsius", sightings: 8, sharePct: 66.7 },
+            ],
+          }}
+        />
+        <PriceElasticityPanel
+          data={{
+            referencePrice: 3.99,
+            referenceSource: "target_msrp",
+            totalPricedVisits: 14,
+            optimalTierLabel: "Promo (< $3.67)",
+            promoVsPremiumMultiplier: 2.5,
+            tiers: [
+              {
+                tierKey: "promo",
+                label: "Promo (< $3.67)",
+                visits: 5,
+                minPrice: 2.99,
+                maxPrice: 3.49,
+                avgPrice: 3.29,
+                unitsSold: 200,
+                avgUnitsPerDemo: 40.0,
+                conversionPct: 46.0,
+                volumeMultiplier: 2.5,
+              },
+              {
+                tierKey: "premium",
+                label: "Above MSRP (> $4.31)",
+                visits: 4,
+                minPrice: 4.49,
+                maxPrice: 4.99,
+                avgPrice: 4.69,
+                unitsSold: 64,
+                avgUnitsPerDemo: 16.0,
+                conversionPct: 21.0,
+                volumeMultiplier: 1.0,
+              },
+            ],
+          }}
+        />
+        <PosHaloLiftPanel
+          data={{
+            matchedStores: 6,
+            preDemoAvgUnits: 20.0,
+            demoWeekAvgUnits: 52.0,
+            postDemoAvgUnits: 29.0,
+            duringDemoLiftPct: 160.0,
+            postDemoHaloPct: 45.0,
+            points: [
+              {
+                offsetWeeks: -1,
+                label: "Wk -1",
+                storeWeeks: 6,
+                avgRegisterUnits: 20.0,
+                avgBaselineUnits: 20.0,
+                liftPct: 0,
+              },
+              {
+                offsetWeeks: 0,
+                label: "Demo wk",
+                storeWeeks: 6,
+                avgRegisterUnits: 52.0,
+                avgBaselineUnits: 20.0,
+                liftPct: 160.0,
+              },
+              {
+                offsetWeeks: 1,
+                label: "Wk +1",
+                storeWeeks: 6,
+                avgRegisterUnits: 29.0,
+                avgBaselineUnits: 20.0,
+                liftPct: 45.0,
+              },
+            ],
+          }}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain("2.15x on cooler / endcap");
+    expect(html).toContain("Chilled Cooler");
+    expect(html).toContain("Celsius");
+    expect(html).toContain("2.50x promo volume multiplier");
+    expect(html).toContain("Post-demo halo: +45%");
+    expect(html).toContain("Demo wk: +160%");
+  });
+
+  it("aligns dual-metric weekly overlays, formats reorder lead notes, and formats deck open status", () => {
+    const weeks = [
+      { weekStart: "2026-11-02", consumers: 200, recaps: 4 },
+      { weekStart: "2026-11-09", consumers: 320, recaps: 5 },
+    ];
+    const weeklySales = [
+      { weekStart: "2026-11-02", unitsSold: 74, conversionPct: 37.0 },
+      { weekStart: "2026-11-09", unitsSold: 128, conversionPct: 40.0 },
+    ];
+    const soldOverlay = alignWeeklyOverlayValues(weeks, "sold", weeklySales);
+    expect(soldOverlay).toEqual({
+      label: "Units sold",
+      isPercent: false,
+      values: [74, 128],
+    });
+    const convOverlay = alignWeeklyOverlayValues(weeks, "conversion", weeklySales);
+    expect(convOverlay).toEqual({
+      label: "Conversion %",
+      isPercent: true,
+      values: [37.0, 40.0],
+    });
+
+    const lead = {
+      recapUuid: "u-1",
+      storeKey: "heb-12",
+      storeName: "H-E-B #12",
+      chain: "H-E-B",
+      address: "100 Congress Ave",
+      city: "Austin",
+      stateCode: "TX",
+      eventDate: "2026-11-20",
+      stockoutRisk: "Only 2 cans of Lime left on shelf",
+      reorderOpportunity: "Grocery manager requested 4 cases of Lime & Mango",
+      managerContact: "Chris P.",
+      managerNote: "Follow up Tuesday morning",
+      competitorBrand: "Celsius",
+      competitorPromo: "2 for $4 endcap tag",
+      rmmEmail: "tx@brand.example",
+      distributorName: "UNFI",
+      photoUrl: "https://cdn.example/shelf.jpg",
+    };
+    expect(filterFieldSignalLeads([lead], "reorder")).toHaveLength(1);
+    expect(filterFieldSignalLeads([lead], "stockout")).toHaveLength(1);
+    expect(filterFieldSignalLeads([lead], "competitor")).toHaveLength(1);
+    const note = formatBrokerReorderLeadNote(lead, "Feel Free");
+    expect(note).toContain("Feel Free — Field Store Action Note");
+    expect(note).toContain("H-E-B #12 (Austin, TX)");
+    expect(note).toContain("Reorder signal: Grocery manager requested 4 cases");
+    expect(note).toContain("Distributor: UNFI");
+    expect(note).toContain("https://cdn.example/shelf.jpg");
+
+    const nowMs = Date.parse("2026-12-08T10:30:00Z");
+    expect(formatDeckOpenStatus(0, null, nowMs)).toEqual({
+      opened: false,
+      label: "Awaiting first open",
+    });
+    expect(
+      formatDeckOpenStatus(3, "2026-12-08T10:15:00Z", nowMs),
+    ).toEqual({
+      opened: true,
+      label: "Opened · 3 views · 15m ago",
+    });
   });
 });
 

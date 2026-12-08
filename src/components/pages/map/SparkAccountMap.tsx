@@ -686,9 +686,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           { fetchPolicy: waveRefreshKey > 0 ? "network-only" : "store-or-network" },
         ).toPromise();
         if (!active) return;
-        const rows = (res?.accountMapStoreSignals ?? []).filter(
-          (s): s is StoreSignalRow => Boolean(s),
-        );
+        const rows: StoreSignalRow[] = [...(res?.accountMapStoreSignals ?? [])];
         setStoreSignals(rows);
       } catch {
         if (active) setStoreSignals([]);

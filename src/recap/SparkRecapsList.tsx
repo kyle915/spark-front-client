@@ -4183,23 +4183,78 @@ export default function SparkRecapsList() {
             pipelineKey === "needs_review" &&
             flagsEnabled &&
             triageReady &&
-            triageCounts.clean > 0 && (
-              <button
-                type="button"
-                disabled={
-                  isBulkApproving ||
-                  isBulkApprovingClean ||
-                  approvePhase !== "idle"
-                }
-                onClick={() => approveAllClean()}
-                title="Approve only Clean recaps with zero flags — Needs Eyes rows remain for manual review"
-                className="rounded-xl px-3 py-1.5 text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
-                style={limeBtn}
+            (triageCounts.clean > 0 || triageCounts.needsEyes > 0) && (
+              <div
+                className="inline-flex items-center gap-1.5 shrink-0"
+                role="group"
+                aria-label="Fast clean recap triage"
               >
-                {isBulkApprovingClean
-                  ? "Approving Clean…"
-                  : `Approve Clean (${triageCounts.clean})`}
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={triageFilter === "clean"}
+                  onClick={() =>
+                    setTriageFilter((prev) =>
+                      prev === "clean" ? "all" : "clean",
+                    )
+                  }
+                  title="Filter to zero-flag Clean recaps ready for fast approval"
+                  className="rounded-xl px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition"
+                  style={
+                    triageFilter === "clean"
+                      ? {
+                          ...ghostBtn,
+                          borderColor: "var(--spark-lime-ink, #4d7c0f)",
+                          background:
+                            "color-mix(in srgb, var(--spark-lime) 18%, var(--spark-surface))",
+                        }
+                      : ghostBtn
+                  }
+                >
+                  Clean to approve ({triageCounts.clean})
+                </button>
+                {triageCounts.needsEyes > 0 ? (
+                  <button
+                    type="button"
+                    aria-pressed={triageFilter === "needs_eyes"}
+                    onClick={() =>
+                      setTriageFilter((prev) =>
+                        prev === "needs_eyes" ? "all" : "needs_eyes",
+                      )
+                    }
+                    title="Filter to recaps with review flags requiring ops inspection"
+                    className="rounded-xl px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition"
+                    style={
+                      triageFilter === "needs_eyes"
+                        ? {
+                            ...ghostBtn,
+                            borderColor: "var(--spark-orange)",
+                            color: "var(--spark-orange)",
+                          }
+                        : ghostBtn
+                    }
+                  >
+                    Needs Eyes ({triageCounts.needsEyes})
+                  </button>
+                ) : null}
+                {triageCounts.clean > 0 ? (
+                  <button
+                    type="button"
+                    disabled={
+                      isBulkApproving ||
+                      isBulkApprovingClean ||
+                      approvePhase !== "idle"
+                    }
+                    onClick={() => approveAllClean()}
+                    title="Approve only Clean recaps with zero flags — Needs Eyes rows remain for manual review"
+                    className="rounded-xl px-3 py-1.5 text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                    style={limeBtn}
+                  >
+                    {isBulkApprovingClean
+                      ? "Approving Clean…"
+                      : `Approve Clean (${triageCounts.clean})`}
+                  </button>
+                ) : null}
+              </div>
             )}
 
           {/* Type filter popover (replaces separate stacked type-chip row) */}

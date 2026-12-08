@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08mbo",
+    date: "December 8, 2026",
+    title: "Top-Bar Clean Recap Fast-Triage Pills, Shelf Telemetry Lift Builders & Throttled Deck Open Alerts",
+    staffOnly: true,
+    items: [
+      "Surfaced 1-click `Clean to approve (N)` and `Needs Eyes (N)` triage filter pills directly beside `Approve Clean (N)` in the Recaps top bar so ops can review or batch-approve zero-flag recaps without opening `+ More`.",
+      "Added `shelfPlacementLift`, `priceElasticity`, `posHaloCurve`, and Monday-aligned `weeklyUnits` builders on `tenantProgramDashboardInsights`, plus `chain` and non-paperwork shelf `photoUrl` enrichment on `accountMapStoreSignals`.",
+      "Wired 4-hour throttled brand-only `PushNotification` (`buyer_deck_opened`) alerts in `record_pitch_deck_view` whenever a shared Buyer Proof Pack is opened.",
+    ],
+  },
+  {
+    id: "2026-12-08mb",
+    date: "December 8, 2026",
+    title: "Above-the-Fold Home Proof Grid, Dual-Metric Reports, Reorder Leads & Shelf / POS Lift Charts",
+    items: [
+      "Upgraded Client Home so your headline KPIs and weekly written summary sit together on the left beside an above-the-fold 2×2 recent field photo grid on the right, plus a new Reorder & Promo Leads card with 1-click copyable buyer and distributor follow-up notes.",
+      "Streamlined Program Reports with a fused KPI and dual-metric weekly trend chart (overlay Units sold, Conversion %, Activations, or Avg / demo on a second axis), side-by-side tabbed breakdowns (Stores · Retailers · States and SKUs · Trial-to-Sale Funnel), and a unified two-row report header.",
+      "Added Shelf Placement & Promo-Tag Conversion Lift (including adjacent shelf neighbors), Price-Point Elasticity tiers, Pre / During / Post-Demo POS Halo Lift curves, and live Buyer Proof Pack open tracking with inbox alerts.",
+    ],
+  },
+  {
     id: "2026-12-08pdo",
     date: "December 8, 2026",
     title: "Logged-In Multi-Receipt Gate Parity, Check-In Sticky Section Bar & Pinned Recap Presets",

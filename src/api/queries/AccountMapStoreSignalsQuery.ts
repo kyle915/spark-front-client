@@ -11,6 +11,7 @@ export const AccountMapStoreSignalsQuery = graphql`
       recapUuid
       storeKey
       storeName
+      chain
       address
       city
       stateCode
@@ -23,6 +24,7 @@ export const AccountMapStoreSignalsQuery = graphql`
       competitorPromo
       rmmEmail
       distributorName
+      photoUrl
     }
   }
 `;

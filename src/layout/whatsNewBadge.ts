@@ -7,8 +7,8 @@
  * Kept strictly in sync with `WHATS_NEW` via `whatsNew.test.ts`.
  */
 
-export const LATEST_STAFF_WHATS_NEW_ID = "2026-12-08pdo";
-export const LATEST_CLIENT_WHATS_NEW_ID = "2026-12-08pd";
+export const LATEST_STAFF_WHATS_NEW_ID = "2026-12-08mbo";
+export const LATEST_CLIENT_WHATS_NEW_ID = "2026-12-08mb";
 
 const LEGACY_KEY = "@spark.whatsNew.seen";
 

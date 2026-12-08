@@ -13,6 +13,7 @@
 
 import ClientProgramSnapshot from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
+import FieldReorderLeadsCard from "./FieldReorderLeadsCard";
 import ClientWelcomeBanner from "./ClientWelcomeBanner";
 import HappeningTodayBanner from "./HappeningTodayBanner";
 import ProgramPacingBar from "./ProgramPacingBar";
@@ -772,24 +773,32 @@ const ClientInner: React.FC = () => {
           ) : null}
         </div>
 
-        {/* Wide desktop only (xl+): program snapshot left, weekly summary
-            right — at lg the w-64 sidebar leaves too little content width
-            for three KPI/photo columns beside a 280px summary. Narrower
-            viewports stack. Empty right slot keeps the program card full
-            width. */}
+        {/* Wide desktop only (xl+): Direction A (Churnkey / Shopify) —
+            unified KPI snapshot + weekly prose summary on the left, 2x2 visual
+            field proof grid on the right so clients see headline numbers, written
+            brief, pacing, and 4 approved field photos above the fold. Empty right
+            slot expands the unified program card to full width automatically. */}
         <div
           className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
         >
         <div className="grid grid-cols-1 gap-4 xl:gap-5 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
           <div className="min-w-0 space-y-4">
             {tenantId ? (
-              <Suspense fallback={<PanelSkeleton label="Loading your program" />}>
-                <ClientProgramSnapshot
+              <div className="spark-card overflow-hidden">
+                <Suspense fallback={<PanelSkeleton label="Loading your program" />}>
+                  <ClientProgramSnapshot
+                    tenantId={tenantId}
+                    horizon={horizon}
+                    onHorizonChange={handleHorizonChange}
+                    embeddedInCard
+                  />
+                </Suspense>
+                <WeeklySummaryCard
                   tenantId={tenantId}
-                  horizon={horizon}
-                  onHorizonChange={handleHorizonChange}
+                  forClient
+                  embeddedInCard
                 />
-              </Suspense>
+              </div>
             ) : null}
             {tenantId ? (
               <ErrorBoundary fallback={null}>
@@ -801,11 +810,17 @@ const ClientInner: React.FC = () => {
           </div>
           {tenantId ? (
             <div className="client-weekly-slot min-w-0 xl:sticky xl:top-4 self-start">
-              <WeeklySummaryCard
-                tenantId={tenantId}
-                forClient
-                className="p-4 sm:p-5 xl:p-5"
-              />
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <ClientFieldProofStrip
+                    tenantId={tenantId}
+                    startDate={horizonWindow.startDate}
+                    endDate={horizonWindow.endDate}
+                    horizon={horizon}
+                    layout="grid2x2"
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           ) : null}
         </div>
@@ -847,11 +862,9 @@ const ClientInner: React.FC = () => {
         {tenantId ? (
           <ErrorBoundary fallback={null}>
             <Suspense fallback={null}>
-              <ClientFieldProofStrip
+              <FieldReorderLeadsCard
                 tenantId={tenantId}
-                startDate={horizonWindow.startDate}
-                endDate={horizonWindow.endDate}
-                horizon={horizon}
+                brandName={brandLabel}
               />
             </Suspense>
           </ErrorBoundary>

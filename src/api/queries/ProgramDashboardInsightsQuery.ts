@@ -115,6 +115,78 @@ export const ProgramDashboardInsightsQuery = graphql`
           photoUrl
         }
       }
+      weeklyUnits {
+        weekStart
+        demosCount
+        consumersSampled
+        unitsSold
+        avgUnitsPerDemo
+        conversionPct
+      }
+      shelfPlacementLift {
+        auditedVisits
+        aisleAvgUnits
+        secondaryDisplayMultiplier
+        placements {
+          level
+          label
+          visits
+          unitsSold
+          avgUnitsPerDemo
+          conversionPct
+          liftVsAislePct
+        }
+        promoTag {
+          promoVisits
+          promoAvgUnits
+          promoConversionPct
+          regularVisits
+          regularAvgUnits
+          regularConversionPct
+          unitsMultiplier
+          conversionDeltaPts
+        }
+        adjacentCompetitors {
+          brand
+          sightings
+          sharePct
+        }
+      }
+      priceElasticity {
+        referencePrice
+        referenceSource
+        totalPricedVisits
+        optimalTierLabel
+        promoVsPremiumMultiplier
+        tiers {
+          tierKey
+          label
+          visits
+          minPrice
+          maxPrice
+          avgPrice
+          unitsSold
+          avgUnitsPerDemo
+          conversionPct
+          volumeMultiplier
+        }
+      }
+      posHaloCurve {
+        matchedStores
+        preDemoAvgUnits
+        demoWeekAvgUnits
+        postDemoAvgUnits
+        duringDemoLiftPct
+        postDemoHaloPct
+        points {
+          offsetWeeks
+          label
+          storeWeeks
+          avgRegisterUnits
+          avgBaselineUnits
+          liftPct
+        }
+      }
     }
   }
 `;

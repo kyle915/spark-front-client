@@ -35,6 +35,7 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
 import { Link, useSearchParams } from "react-router";
 import {
   ArrowRight,
+  Bookmark,
   Calendar,
   Check,
   ChevronDown,
@@ -49,7 +50,10 @@ import {
   X,
 } from "lucide-react";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
-import { ProgramInsightsBand } from "./ProgramInsightsPanels";
+import {
+  ProgramInsightsBand,
+  WeeklyUnitsOverlayBridge,
+} from "./ProgramInsightsPanels";
 import {
   buildReportsUrlParams,
   isBandVisibleInLens,
@@ -82,8 +86,7 @@ import FieldEfficiencySectionQueryNode from "./__generated__/FieldEfficiencySect
 import type { FieldEfficiencySectionQuery as FieldEfficiencySectionQueryType } from "./__generated__/FieldEfficiencySectionQuery.graphql";
 import type { Chart as ChartJS } from "chart.js";
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
-import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
-import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
+import type { WeeklyOverlayMetric } from "@/components/charts/ConsumerCharts";
 import { RebookTopStoresBar } from "@/components/charts/RebookTopStoresBar";
 import { pickTopStoresForWave } from "@/components/charts/rebookTopStores";
 
@@ -111,7 +114,6 @@ const ReportsRebookTopStores: React.FC<{
     </div>
   );
 };
-import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
 import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
 import { foldToOther } from "@/lib/sparkChart";
@@ -126,7 +128,7 @@ import {
   StudioKpiSkeleton,
 } from "@/motion/StudioKpiCard";
 import { splitDeltaLabel } from "@/motion/sparklineMath";
-import { ofAsked, perEvent } from "@/lib/consumerBreakdown";
+import { ofAsked } from "@/lib/consumerBreakdown";
 import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
 import type { TenantConversionKpisQuery as TenantConversionKpisQueryType } from "@api/queries/__generated__/TenantConversionKpisQuery.graphql";
 import {
@@ -155,9 +157,24 @@ const ConsumersPerWeek = lazy(() =>
     default: m.ConsumersPerWeek,
   })),
 );
-const ConsumerSplits = lazy(() =>
+const ConsumersByStore = lazy(() =>
   import("@/components/charts/ConsumerCharts").then((m) => ({
-    default: m.ConsumerSplits,
+    default: m.ConsumersByStore,
+  })),
+);
+const ConsumersByRetailer = lazy(() =>
+  import("@/components/charts/ConsumerCharts").then((m) => ({
+    default: m.ConsumersByRetailer,
+  })),
+);
+const ConsumersByState = lazy(() =>
+  import("@/components/charts/ConsumerCharts").then((m) => ({
+    default: m.ConsumersByState,
+  })),
+);
+const SamplesByProduct = lazy(() =>
+  import("@/components/charts/ConsumerCharts").then((m) => ({
+    default: m.SamplesByProduct,
   })),
 );
 const ConsumersAddUpNote = lazy(() =>
@@ -877,214 +894,35 @@ const PeriodConversionSupport: React.FC<{
 };
 
 type VelocityKpiTab = "sampled" | "sold" | "conversion" | "activations" | "avg";
+type AccountBreakdownTab = "stores" | "retailers" | "states";
+type ProductBreakdownTab = "skus" | "funnel";
 
-const toBandDelta = (badge: DeltaBadge | null) => {
-  if (!badge) return null;
-  const { figure, context } = splitDeltaLabel(badge.text);
-  return {
-    direction: badge.direction,
-    label: figure,
-    sublabel: context ?? undefined,
-  };
-};
+const HERO_PRIMARY_SERIES: ReadonlyArray<{
+  key: VelocityKpiTab;
+  label: string;
+}> = [
+  { key: "sampled", label: "Consumers sampled" },
+  { key: "sold", label: "Units sold" },
+  { key: "conversion", label: "Conversion %" },
+  { key: "activations", label: "Activations" },
+  { key: "avg", label: "Avg / demo" },
+];
 
-const VelocityPriorKpiLoader: React.FC<{
-  tenantId: string;
-  priorStartDate: string;
-  priorEndDate: string;
-  onData: (d: { total: number; recaps: number }) => void;
-}> = ({ tenantId, priorStartDate, priorEndDate, onData }) => {
-  const prior = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
-  useEffect(() => {
-    if (prior) onData({ total: prior.total, recaps: prior.recaps });
-  }, [prior, onData]);
-  return null;
-};
-
-const VelocityFusedHeader: React.FC<{
-  tenantId: string;
-  startDate: string;
-  endDate: string;
-  comparePrior: boolean;
-  activeTab: VelocityKpiTab;
-  onSelectTab: (tab: VelocityKpiTab) => void;
-  rangeLabel: string;
-}> = ({
-  tenantId,
-  startDate,
-  endDate,
-  comparePrior,
-  activeTab,
-  onSelectTab,
-  rangeLabel,
-}) => {
-  const scope = useActiveTerritoryScope();
-  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
-  const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
-  const convData = useLazyLoadQuery<TenantConversionKpisQueryType>(
-    TenantConversionKpisQuery,
-    { tenantId, startDate, endDate, ...territoryArgs },
-    { fetchPolicy: "store-or-network" },
-  );
-  const priorWin = useMemo(
-    () => (comparePrior ? computePriorDateWindow(startDate, endDate) : null),
-    [comparePrior, startDate, endDate],
-  );
-  const [priorMetrics, setPriorMetrics] = useState<{
-    total: number;
-    recaps: number;
-  } | null>(null);
-  const onPriorData = useCallback((next: { total: number; recaps: number }) => {
-    setPriorMetrics((prev) =>
-      prev && prev.total === next.total && prev.recaps === next.recaps
-        ? prev
-        : next,
-    );
-  }, []);
-
-  const conv = convData.tenantConversionKpis;
-  const sampled = breakdown?.total ?? 0;
-  const recaps = breakdown?.recaps ?? 0;
-  const avg = perEvent(sampled, recaps);
-  const sold = conv?.sold ?? 0;
-  const convPct = conv?.pct != null && sold > 0 && (conv?.engagements ?? 0) > 0 ? conv.pct : null;
-  const priorLabel = priorWin?.shortLabel ?? "prior window";
-  const priorAvg = priorMetrics ? perEvent(priorMetrics.total, priorMetrics.recaps) : null;
-
-  const items = useMemo<FusedKpiTabItem[]>(
-    () => [
-      {
-        key: "sampled",
-        label: "Consumers sampled",
-        figure: sampled.toLocaleString("en-US"),
-        delta: priorWin
-          ? toBandDelta(formatPercentDelta(sampled, priorMetrics?.total, priorLabel))
-          : null,
-        note: `${recaps.toLocaleString("en-US")} approved ${recaps === 1 ? "recap" : "recaps"}`,
-      },
-      {
-        key: "sold",
-        label: "Units sold",
-        figure: sold > 0 ? sold.toLocaleString("en-US") : "—",
-        delta: comparePrior
-          ? toBandDelta(
-              formatPercentDelta(
-                sold,
-                conv?.previousSold,
-                conv?.previousLabel?.trim() || priorLabel,
-              ),
-            )
-          : null,
-        note: "retail & on-premise",
-      },
-      {
-        key: "conversion",
-        label: "Conversion %",
-        figure: convPct != null ? `${convPct.toFixed(1)}%` : "—",
-        delta: comparePrior
-          ? toBandDelta(
-              formatPointDelta(
-                convPct,
-                conv?.previousPct,
-                conv?.previousLabel?.trim() || priorLabel,
-              ),
-            )
-          : null,
-        note:
-          sold > 0 && (conv?.engagements ?? 0) > 0
-            ? `${sold.toLocaleString("en-US")} ÷ ${(conv?.engagements ?? 0).toLocaleString("en-US")}`
-            : "retail & on-premise",
-      },
-      {
-        key: "activations",
-        label: "Events run",
-        figure: recaps.toLocaleString("en-US"),
-        delta: priorWin
-          ? toBandDelta(formatPercentDelta(recaps, priorMetrics?.recaps, priorLabel))
-          : null,
-        note: "approved activations",
-      },
-      {
-        key: "avg",
-        label: "Avg / event",
-        figure: avg != null ? avg.toLocaleString("en-US") : "—",
-        delta: priorWin
-          ? toBandDelta(formatPercentDelta(avg, priorAvg, priorLabel))
-          : null,
-        note: "sampled per activation",
-      },
-    ],
-    [
-      sampled,
-      priorWin,
-      priorMetrics?.total,
-      priorMetrics?.recaps,
-      priorLabel,
-      recaps,
-      sold,
-      comparePrior,
-      conv?.previousSold,
-      conv?.previousLabel,
-      conv?.previousPct,
-      conv?.engagements,
-      convPct,
-      avg,
-      priorAvg,
-    ],
-  );
-
-  const engagedCount = Math.max(
-    sampled + (conv?.dryEngagements ?? 0),
-    conv?.engagements ?? 0,
-    sampled,
-  );
-
-  return (
-    <>
-      {priorWin ? (
-        <ErrorBoundary key={`${tenantId}|${priorWin.startDate}|${priorWin.endDate}`} fallback={null}>
-          <Suspense fallback={null}>
-            <VelocityPriorKpiLoader
-              tenantId={tenantId}
-              priorStartDate={priorWin.startDate}
-              priorEndDate={priorWin.endDate}
-              onData={onPriorData}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      ) : null}
-      <FusedKpiHeaderBand
-        items={items}
-        activeKey={activeTab}
-        onSelect={(key) => onSelectTab(key as VelocityKpiTab)}
-        ariaLabel="Sampling velocity metric switcher"
-      />
-      {(activeTab === "sold" || activeTab === "conversion") && sold > 0 ? (
-        <div
-          className="px-5 sm:px-6 pt-5"
-          style={{
-            borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
-            paddingBottom: 20,
-          }}
-        >
-          <FunnelConversionStrip
-            engaged={engagedCount}
-            sampled={sampled}
-            sold={sold}
-            explicitConvPct={convPct}
-            rangeLabel={rangeLabel}
-            collapseEqualEngaged
-          />
-        </div>
-      ) : null}
-    </>
-  );
-};
+const HERO_OVERLAY_OPTIONS: ReadonlyArray<{
+  key: WeeklyOverlayMetric;
+  label: string;
+}> = [
+  { key: "none", label: "None" },
+  { key: "sold", label: "Units sold" },
+  { key: "conversion", label: "Conversion %" },
+  { key: "activations", label: "Activations" },
+  { key: "avg", label: "Avg / demo" },
+];
 
 const REPORT_SECTIONS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "report-kpis", label: "Headline KPIs" },
   { id: "program-brief", label: "Brief" },
-  { id: "report-velocity", label: "Velocity & stores" },
+  { id: "report-velocity", label: "Breakdowns" },
   { id: "report-efficiency", label: "Hourly ROI" },
   { id: "report-markets", label: "Markets" },
   { id: "report-themes", label: "Shopper voice" },
@@ -1147,6 +985,10 @@ export function ProgramReportBody({
   const [activeSectionId, setActiveSectionId] = useState<string>(REPORT_SECTIONS[0].id);
   const [chartMetric, setChartMetric] = useState<ReportChartMetric>("sampled");
   const [velocityKpiTab, setVelocityKpiTab] = useState<VelocityKpiTab>("sampled");
+  const [overlayMetric, setOverlayMetric] = useState<WeeklyOverlayMetric>("sold");
+  const [accountTab, setAccountTab] = useState<AccountBreakdownTab>("stores");
+  const [productTab, setProductTab] = useState<ProductBreakdownTab>("skus");
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
@@ -1644,286 +1486,45 @@ export function ProgramReportBody({
             )}
           </div>
 
-          {/* Compact single-row sticky toolbar: Date Range & Compare popover + Section jump pills */}
+          {/* Two-row unified report header (Move 3): Row 1 underline focus lens tabs + section jump links; Row 2 compact filter chips */}
           <div className="spark-insights-range sticky z-20 overflow-visible print:hidden">
             {isPending ? (
               <div className="spark-transition-hairline" aria-hidden="true" />
             ) : null}
-            <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
-              <div ref={rangePopoverRef} className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setRangePopoverOpen((open) => !open)}
-                  aria-haspopup="dialog"
-                  aria-expanded={rangePopoverOpen}
-                  aria-label="Date range and compare prior window"
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer transition whitespace-nowrap"
-                  style={{
-                    background: "var(--spark-surface)",
-                    color: "var(--spark-text)",
-                    border: "1px solid var(--spark-border)",
-                  }}
-                >
-                  <Calendar
-                    size={13.5}
-                    strokeWidth={1.9}
-                    style={{ color: "var(--spark-text-meta)" }}
-                    aria-hidden
-                  />
-                  <span className="tab-num">{range.label}</span>
-                  {comparePrior ? (
-                    <span
-                      className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
+
+            {/* Row 1: Underline focus lens tabs + scroll-spy section jump links */}
+            <div
+              className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap pb-2 mb-2 border-b"
+              style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+            >
+              <div
+                className="flex items-center gap-3 overflow-x-auto spark-scroll-fade"
+                role="tablist"
+                aria-label="Report focus lens"
+              >
+                {REPORT_LENSES.map((item) => {
+                  const active = lens === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => startTransition(() => setLens(item.value))}
+                      className="whitespace-nowrap px-0.5 py-1 text-xs font-semibold cursor-pointer transition bg-transparent border-0 border-b-2"
                       style={{
-                        background: "var(--spark-lime)",
-                        color: "var(--spark-on-accent)",
+                        color: active
+                          ? "var(--spark-text)"
+                          : "var(--spark-text-secondary)",
+                        borderBottomColor: active
+                          ? "var(--spark-text)"
+                          : "transparent",
                       }}
                     >
-                      vs prior
-                    </span>
-                  ) : null}
-                  <ChevronDown
-                    size={13}
-                    strokeWidth={2}
-                    style={{ color: "var(--spark-text-meta)" }}
-                    className={`transition-transform duration-150 ${rangePopoverOpen ? "rotate-180" : ""}`}
-                    aria-hidden
-                  />
-                </button>
-
-                {rangePopoverOpen ? (
-                  <div
-                    role="dialog"
-                    aria-label="Date range and comparison settings"
-                    className={`absolute left-0 mt-1.5 rounded-[12px] p-3 z-40 ${
-                      rangeKey === "custom"
-                        ? "w-[calc(100vw-2rem)] max-w-[660px]"
-                        : "w-[296px] sm:w-[320px]"
-                    }`}
-                    style={{
-                      background: "var(--spark-surface)",
-                      border: "1px solid var(--spark-border)",
-                      boxShadow: "var(--spark-elev-2)",
-                    }}
-                  >
-                    <div
-                      className={
-                        rangeKey === "custom"
-                          ? "grid grid-cols-1 md:grid-cols-[176px_1fr] gap-3"
-                          : "space-y-3"
-                      }
-                    >
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <p
-                            className="text-[11px] font-semibold uppercase tracking-[0.08em] px-2 m-0"
-                            style={{ color: "var(--spark-text-meta)" }}
-                          >
-                            Period
-                          </p>
-                          <div
-                            className="space-y-0.5"
-                            role="radiogroup"
-                            aria-label="Report date range"
-                          >
-                            {(
-                              [
-                                ["30", "30 days"],
-                                ["90", "90 days"],
-                                ["180", "6 months"],
-                                ["ytd", "Year to date"],
-                                ["custom", "Custom"],
-                              ] as [RangeKey, string][]
-                            ).map(([key, label]) => {
-                              const active = rangeKey === key;
-                              return (
-                                <button
-                                  key={key}
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={active}
-                                  onClick={() => {
-                                    startTransition(() => setRangeKey(key));
-                                    if (key !== "custom") setRangePopoverOpen(false);
-                                  }}
-                                  className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition text-left border-0"
-                                  style={{
-                                    background: active
-                                      ? "var(--spark-surface-2)"
-                                      : "transparent",
-                                    color: active
-                                      ? "var(--spark-text)"
-                                      : "var(--spark-text-secondary)",
-                                  }}
-                                >
-                                  <span>{label}</span>
-                                  {active ? (
-                                    <Check
-                                      size={13}
-                                      strokeWidth={2.2}
-                                      style={{ color: "var(--spark-text)" }}
-                                      aria-hidden
-                                    />
-                                  ) : null}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div
-                          className="pt-2.5 border-t flex items-center justify-between gap-2"
-                          style={{
-                            borderColor:
-                              "var(--spark-hairline, var(--spark-border))",
-                          }}
-                        >
-                          <InkSwitch
-                            checked={comparePrior}
-                            onChange={(next) =>
-                              startTransition(() => setComparePrior(next))
-                            }
-                            label={
-                              <span
-                                className="text-xs font-medium"
-                                style={{ color: "var(--spark-text)" }}
-                              >
-                                Compare prior window
-                              </span>
-                            }
-                            ariaLabel="Compare prior window"
-                          />
-                        </div>
-                      </div>
-
-                      {rangeKey === "custom" ? (
-                        <div
-                          className="pt-3 md:pt-0 md:pl-3 border-t md:border-t-0 md:border-l space-y-2.5 min-w-0"
-                          style={{
-                            borderColor:
-                              "var(--spark-hairline, var(--spark-border))",
-                          }}
-                        >
-                          <DayPicker
-                            mode="range"
-                            numberOfMonths={2}
-                            showOutsideDays
-                            selected={selectedDayRange}
-                            defaultMonth={defaultCalendarMonth}
-                            onSelect={(next) => {
-                              startTransition(() => {
-                                setCustomFrom(next?.from ? ymdLocal(next.from) : "");
-                                setCustomTo(next?.to ? ymdLocal(next.to) : "");
-                              });
-                            }}
-                            className="text-xs tab-num select-none"
-                            classNames={{
-                              root: "w-full",
-                              months: "grid grid-cols-1 sm:grid-cols-2 gap-4 relative",
-                              month: "space-y-2",
-                              month_caption:
-                                "flex items-center justify-center h-7 font-semibold text-xs",
-                              caption_label: "text-xs font-semibold",
-                              nav: "flex items-center justify-between absolute top-0 inset-x-0 z-10 pointer-events-none",
-                              button_previous:
-                                "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
-                              button_next:
-                                "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
-                              month_grid: "w-full border-collapse",
-                              weekdays: "grid grid-cols-7 mb-1",
-                              weekday:
-                                "text-center text-[10.5px] font-medium py-0.5 opacity-60",
-                              week: "grid grid-cols-7",
-                              day: "p-0 text-center",
-                              day_button:
-                                "w-full h-7 rounded-md text-xs font-medium cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]",
-                              today: "font-bold underline underline-offset-2",
-                              outside: "opacity-35",
-                              disabled: "opacity-25 cursor-not-allowed",
-                            }}
-                            styles={{
-                              root: { color: "var(--spark-text)" },
-                              range_start: {
-                                backgroundColor: "var(--spark-lime)",
-                                color: "var(--spark-on-accent)",
-                                borderRadius: "6px 0 0 6px",
-                                fontWeight: 700,
-                              },
-                              range_end: {
-                                backgroundColor: "var(--spark-lime)",
-                                color: "var(--spark-on-accent)",
-                                borderRadius: "0 6px 6px 0",
-                                fontWeight: 700,
-                              },
-                              range_middle: {
-                                backgroundColor: "var(--spark-surface-2)",
-                                color: "var(--spark-text)",
-                                borderRadius: 0,
-                              },
-                              selected: {
-                                backgroundColor: "var(--spark-lime)",
-                                color: "var(--spark-on-accent)",
-                                borderRadius: 6,
-                                fontWeight: 700,
-                              },
-                            }}
-                            components={{
-                              Chevron: ({ orientation }) =>
-                                orientation === "left" ? (
-                                  <ChevronLeft
-                                    size={14}
-                                    strokeWidth={2}
-                                    style={{ color: "var(--spark-text-secondary)" }}
-                                  />
-                                ) : (
-                                  <ChevronRight
-                                    size={14}
-                                    strokeWidth={2}
-                                    style={{ color: "var(--spark-text-secondary)" }}
-                                  />
-                                ),
-                            }}
-                          />
-                          <div
-                            className="flex items-center justify-between gap-2 pt-2 border-t text-[11px] tab-num"
-                            style={{
-                              borderColor:
-                                "var(--spark-hairline, var(--spark-border))",
-                              color: "var(--spark-text-secondary)",
-                            }}
-                          >
-                            <span>
-                              {customFrom || "Start date"} → {customTo || "End date"}
-                            </span>
-                            {customFrom || customTo ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  startTransition(() => {
-                                    setCustomFrom("");
-                                    setCustomTo("");
-                                  });
-                                }}
-                                className="text-[11px] font-semibold cursor-pointer bg-transparent border-0 p-0 hover:underline"
-                                style={{ color: "var(--spark-text-meta)" }}
-                              >
-                                Clear
-                              </button>
-                            ) : null}
-                          </div>
-                          {customIncomplete ? (
-                            <p
-                              className="text-[11px] m-0"
-                              style={{ color: "var(--spark-text-meta)" }}
-                            >
-                              Pick both dates — showing 90 days until then.
-                            </p>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null}
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
 
               <nav
@@ -1966,43 +1567,309 @@ export function ProgramReportBody({
               </nav>
             </div>
 
-            <div
-              className="flex items-center justify-between gap-2 flex-wrap pt-2 mt-2 border-t"
-              style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
-            >
-              <div
-                className="flex items-center gap-1 overflow-x-auto spark-scroll-fade"
-                role="tablist"
-                aria-label="Report focus lens"
-              >
-                {REPORT_LENSES.map((item) => {
-                  const active = lens === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => startTransition(() => setLens(item.value))}
-                      className="whitespace-nowrap px-2.5 py-1 rounded-full text-[11.5px] font-semibold cursor-pointer transition border"
-                      style={
-                        active
-                          ? {
-                              background: "var(--spark-text)",
-                              color: "var(--spark-surface)",
-                              borderColor: "var(--spark-text)",
-                            }
-                          : {
-                              background: "transparent",
-                              color: "var(--spark-text-secondary)",
-                              borderColor: "transparent",
-                            }
-                      }
+            {/* Row 2: Compact filter chips (Date range + Compare prior, Saved views toggle, Active cross-filters) */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div ref={rangePopoverRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setRangePopoverOpen((open) => !open)}
+                    aria-haspopup="dialog"
+                    aria-expanded={rangePopoverOpen}
+                    aria-label="Date range and compare prior window"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer transition whitespace-nowrap"
+                    style={{
+                      background: "var(--spark-surface)",
+                      color: "var(--spark-text)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <Calendar
+                      size={13.5}
+                      strokeWidth={1.9}
+                      style={{ color: "var(--spark-text-meta)" }}
+                      aria-hidden
+                    />
+                    <span className="tab-num">{range.label}</span>
+                    {comparePrior ? (
+                      <span
+                        className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
+                        style={{
+                          background: "var(--spark-lime)",
+                          color: "var(--spark-on-accent)",
+                        }}
+                      >
+                        vs prior
+                      </span>
+                    ) : null}
+                    <ChevronDown
+                      size={13}
+                      strokeWidth={2}
+                      style={{ color: "var(--spark-text-meta)" }}
+                      className={`transition-transform duration-150 ${rangePopoverOpen ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+
+                  {rangePopoverOpen ? (
+                    <div
+                      role="dialog"
+                      aria-label="Date range and comparison settings"
+                      className={`absolute left-0 mt-1.5 rounded-[12px] p-3 z-40 ${
+                        rangeKey === "custom"
+                          ? "w-[calc(100vw-2rem)] max-w-[660px]"
+                          : "w-[296px] sm:w-[320px]"
+                      }`}
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        boxShadow: "var(--spark-elev-2)",
+                      }}
                     >
-                      {item.label}
-                    </button>
-                  );
-                })}
+                      <div
+                        className={
+                          rangeKey === "custom"
+                            ? "grid grid-cols-1 md:grid-cols-[176px_1fr] gap-3"
+                            : "space-y-3"
+                        }
+                      >
+                        <div className="space-y-3">
+                          <div className="space-y-1">
+                            <p
+                              className="text-[11px] font-semibold uppercase tracking-[0.08em] px-2 m-0"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              Period
+                            </p>
+                            <div
+                              className="space-y-0.5"
+                              role="radiogroup"
+                              aria-label="Report date range"
+                            >
+                              {(
+                                [
+                                  ["30", "30 days"],
+                                  ["90", "90 days"],
+                                  ["180", "6 months"],
+                                  ["ytd", "Year to date"],
+                                  ["custom", "Custom"],
+                                ] as [RangeKey, string][]
+                              ).map(([key, label]) => {
+                                const active = rangeKey === key;
+                                return (
+                                  <button
+                                    key={key}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={active}
+                                    onClick={() => {
+                                      startTransition(() => setRangeKey(key));
+                                      if (key !== "custom") setRangePopoverOpen(false);
+                                    }}
+                                    className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition text-left border-0"
+                                    style={{
+                                      background: active
+                                        ? "var(--spark-surface-2)"
+                                        : "transparent",
+                                      color: active
+                                        ? "var(--spark-text)"
+                                        : "var(--spark-text-secondary)",
+                                    }}
+                                  >
+                                    <span>{label}</span>
+                                    {active ? (
+                                      <Check
+                                        size={13}
+                                        strokeWidth={2.2}
+                                        style={{ color: "var(--spark-text)" }}
+                                        aria-hidden
+                                      />
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div
+                            className="pt-2.5 border-t flex items-center justify-between gap-2"
+                            style={{
+                              borderColor:
+                                "var(--spark-hairline, var(--spark-border))",
+                            }}
+                          >
+                            <InkSwitch
+                              checked={comparePrior}
+                              onChange={(next) =>
+                                startTransition(() => setComparePrior(next))
+                              }
+                              label={
+                                <span
+                                  className="text-xs font-medium"
+                                  style={{ color: "var(--spark-text)" }}
+                                >
+                                  Compare prior window
+                                </span>
+                              }
+                              ariaLabel="Compare prior window"
+                            />
+                          </div>
+                        </div>
+
+                        {rangeKey === "custom" ? (
+                          <div
+                            className="pt-3 md:pt-0 md:pl-3 border-t md:border-t-0 md:border-l space-y-2.5 min-w-0"
+                            style={{
+                              borderColor:
+                                "var(--spark-hairline, var(--spark-border))",
+                            }}
+                          >
+                            <DayPicker
+                              mode="range"
+                              numberOfMonths={2}
+                              showOutsideDays
+                              selected={selectedDayRange}
+                              defaultMonth={defaultCalendarMonth}
+                              onSelect={(next) => {
+                                startTransition(() => {
+                                  setCustomFrom(next?.from ? ymdLocal(next.from) : "");
+                                  setCustomTo(next?.to ? ymdLocal(next.to) : "");
+                                });
+                              }}
+                              className="text-xs tab-num select-none"
+                              classNames={{
+                                root: "w-full",
+                                months: "grid grid-cols-1 sm:grid-cols-2 gap-4 relative",
+                                month: "space-y-2",
+                                month_caption:
+                                  "flex items-center justify-center h-7 font-semibold text-xs",
+                                caption_label: "text-xs font-semibold",
+                                nav: "flex items-center justify-between absolute top-0 inset-x-0 z-10 pointer-events-none",
+                                button_previous:
+                                  "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
+                                button_next:
+                                  "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
+                                month_grid: "w-full border-collapse",
+                                weekdays: "grid grid-cols-7 mb-1",
+                                weekday:
+                                  "text-center text-[10.5px] font-medium py-0.5 opacity-60",
+                                week: "grid grid-cols-7",
+                                day: "p-0 text-center",
+                                day_button:
+                                  "w-full h-7 rounded-md text-xs font-medium cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]",
+                                today: "font-bold underline underline-offset-2",
+                                outside: "opacity-35",
+                                disabled: "opacity-25 cursor-not-allowed",
+                              }}
+                              styles={{
+                                root: { color: "var(--spark-text)" },
+                                range_start: {
+                                  backgroundColor: "var(--spark-lime)",
+                                  color: "var(--spark-on-accent)",
+                                  borderRadius: "6px 0 0 6px",
+                                  fontWeight: 700,
+                                },
+                                range_end: {
+                                  backgroundColor: "var(--spark-lime)",
+                                  color: "var(--spark-on-accent)",
+                                  borderRadius: "0 6px 6px 0",
+                                  fontWeight: 700,
+                                },
+                                range_middle: {
+                                  backgroundColor: "var(--spark-surface-2)",
+                                  color: "var(--spark-text)",
+                                  borderRadius: 0,
+                                },
+                                selected: {
+                                  backgroundColor: "var(--spark-lime)",
+                                  color: "var(--spark-on-accent)",
+                                  borderRadius: 6,
+                                  fontWeight: 700,
+                                },
+                              }}
+                              components={{
+                                Chevron: ({ orientation }) =>
+                                  orientation === "left" ? (
+                                    <ChevronLeft
+                                      size={14}
+                                      strokeWidth={2}
+                                      style={{ color: "var(--spark-text-secondary)" }}
+                                    />
+                                  ) : (
+                                    <ChevronRight
+                                      size={14}
+                                      strokeWidth={2}
+                                      style={{ color: "var(--spark-text-secondary)" }}
+                                    />
+                                  ),
+                              }}
+                            />
+                            <div
+                              className="flex items-center justify-between gap-2 pt-2 border-t text-[11px] tab-num"
+                              style={{
+                                borderColor:
+                                  "var(--spark-hairline, var(--spark-border))",
+                                color: "var(--spark-text-secondary)",
+                              }}
+                            >
+                              <span>
+                                {customFrom || "Start date"} → {customTo || "End date"}
+                              </span>
+                              {customFrom || customTo ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    startTransition(() => {
+                                      setCustomFrom("");
+                                      setCustomTo("");
+                                    });
+                                  }}
+                                  className="text-[11px] font-semibold cursor-pointer bg-transparent border-0 p-0 hover:underline"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Clear
+                                </button>
+                              ) : null}
+                            </div>
+                            {customIncomplete ? (
+                              <p
+                                className="text-[11px] m-0"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                Pick both dates — showing 90 days until then.
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+
+                {tenantId ? (
+                  <button
+                    type="button"
+                    aria-expanded={savedViewsOpen}
+                    onClick={() => setSavedViewsOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
+                    style={
+                      savedViewsOpen
+                        ? {
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text)",
+                            border: "1px solid var(--spark-text)",
+                          }
+                        : {
+                            background: "var(--spark-surface)",
+                            color: "var(--spark-text-secondary)",
+                            border: "1px solid var(--spark-border)",
+                          }
+                    }
+                  >
+                    <Bookmark size={13} strokeWidth={1.9} aria-hidden />
+                    <span>Saved views</span>
+                  </button>
+                ) : null}
               </div>
 
               {crossChain || crossState ? (
@@ -2053,6 +1920,54 @@ export function ProgramReportBody({
               ) : null}
             </div>
           </div>
+
+          {tenantId && savedViewsOpen ? (
+            <div className="print:hidden">
+              <SavedViewsDigestBar
+                surface="program_report"
+                currentFilters={{
+                  range: rangeKey === "custom" ? "custom" : `${rangeKey}d`,
+                  customStart: rangeKey === "custom" ? customFrom : "",
+                  customEnd: rangeKey === "custom" ? customTo : "",
+                  comparePrior: comparePrior ? "1" : "",
+                  photos: photosView,
+                  lens,
+                  states: (territoryArgs.states ?? []).join(","),
+                  chains: (territoryArgs.chains ?? []).join(","),
+                }}
+                onApply={(f) => {
+                  const r = (f.range || "90d").replace(/d$/, "");
+                  startTransition(() => {
+                    if (r === "30" || r === "90" || r === "180" || r === "ytd" || r === "custom") {
+                      setRangeKey(r);
+                      if (r === "custom") {
+                        setCustomFrom(f.customStart || "");
+                        setCustomTo(f.customEnd || "");
+                      }
+                    }
+                    if (f.comparePrior !== undefined) {
+                      setComparePrior(f.comparePrior === "1" || f.comparePrior === "true");
+                    }
+                    if (f.photos === "best" || f.photos === "all") {
+                      setPhotosView(f.photos);
+                    }
+                    if (
+                      f.lens === "all" ||
+                      f.lens === "overview" ||
+                      f.lens === "stores" ||
+                      f.lens === "shelf" ||
+                      f.lens === "photos"
+                    ) {
+                      setLens(f.lens);
+                    }
+                    setCrossChain((f.chains || "").split(",")[0]?.trim() || "");
+                    setCrossState((f.states || "").split(",")[0]?.trim().toUpperCase() || "");
+                  });
+                }}
+                defaultPlaceholder="e.g. Executive Weekly Program Summary"
+              />
+            </div>
+          ) : null}
 
           <div className={`space-y-6 ${isPending ? "spark-pending-dim" : ""}`}>
           {/* 2-tier executive performance summary directly beneath the sticky toolbar */}
@@ -2361,6 +2276,174 @@ export function ProgramReportBody({
                 </Suspense>
               </ErrorBoundary>
             ) : null}
+
+            {/* Move 1: Fused weekly trend + dual-metric overlay stage attached directly to #report-kpis */}
+            {tenantId ? (
+              <div
+                className="mt-5 pt-5 space-y-4"
+                style={{
+                  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+                  <div
+                    className="inline-flex items-center gap-1 flex-wrap"
+                    role="group"
+                    aria-label="Primary weekly chart metric"
+                  >
+                    {HERO_PRIMARY_SERIES.map((opt) => {
+                      const active = velocityKpiTab === opt.key;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            startTransition(() => {
+                              setVelocityKpiTab(opt.key);
+                              if (
+                                opt.key === "sampled" ||
+                                opt.key === "avg" ||
+                                opt.key === "activations"
+                              ) {
+                                setChartMetric(opt.key);
+                                if (overlayMetric === opt.key) {
+                                  setOverlayMetric("none");
+                                }
+                              }
+                            });
+                          }}
+                          className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition"
+                          style={
+                            active
+                              ? {
+                                  background: "var(--spark-text)",
+                                  color: "var(--spark-surface)",
+                                  border: "1px solid var(--spark-text)",
+                                }
+                              : {
+                                  background: "var(--spark-surface-2)",
+                                  color: "var(--spark-text-secondary)",
+                                  border: "1px solid var(--spark-border)",
+                                }
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {velocityKpiTab !== "sold" && velocityKpiTab !== "conversion" ? (
+                    <div
+                      className="inline-flex items-center gap-1.5 text-xs"
+                      aria-label="Secondary overlay metric"
+                    >
+                      <span
+                        className="font-medium"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        + Overlay:
+                      </span>
+                      {HERO_OVERLAY_OPTIONS.filter(
+                        (opt) => opt.key !== velocityKpiTab,
+                      ).map((opt) => {
+                        const active = overlayMetric === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              startTransition(() => setOverlayMetric(opt.key))
+                            }
+                            className="px-2 py-0.5 rounded text-[11.5px] font-medium cursor-pointer transition"
+                            style={
+                              active
+                                ? {
+                                    background: "rgba(239, 90, 42, 0.14)",
+                                    color: "var(--spark-orange, #c2410c)",
+                                    border: "1px solid rgba(239, 90, 42, 0.4)",
+                                  }
+                                : {
+                                    background: "transparent",
+                                    color: "var(--spark-text-secondary)",
+                                    border: "1px solid var(--spark-border)",
+                                  }
+                            }
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+
+                {velocityKpiTab === "sold" || velocityKpiTab === "conversion" ? (
+                  <ErrorBoundary
+                    key={`sales-conv|${tenantId}|${startYmd}|${endYmd}|${velocityKpiTab}`}
+                    fallback={
+                      <p
+                        className="text-sm"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Chart unavailable.
+                      </p>
+                    }
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="min-h-[240px]" aria-hidden="true" />
+                      }
+                    >
+                      <SalesConversionVelocityPanel
+                        tenantId={tenantId}
+                        startDate={startYmd}
+                        endDate={endYmd}
+                        mode={velocityKpiTab}
+                      />
+                    </Suspense>
+                  </ErrorBoundary>
+                ) : (
+                  <ErrorBoundary
+                    key={`hero-wk|${tenantId}|${startYmd}|${endYmd}`}
+                    fallback={null}
+                  >
+                    <WeeklyUnitsOverlayBridge
+                      tenantId={tenantId}
+                      startDate={startYmd}
+                      endDate={endYmd}
+                      states={territoryArgs.states}
+                      chains={territoryArgs.chains}
+                      enabled={
+                        overlayMetric === "sold" || overlayMetric === "conversion"
+                      }
+                    >
+                      {(weeklyUnits) => (
+                        <Suspense
+                          fallback={
+                            <div className="min-h-[240px]" aria-hidden="true" />
+                          }
+                        >
+                          <ConsumersPerWeek
+                            tenantId={tenantId}
+                            startDate={startYmd}
+                            endDate={endYmd}
+                            metric={chartMetric}
+                            comparePrior={comparePrior}
+                            overlayMetric={overlayMetric}
+                            weeklyUnitsSeries={weeklyUnits}
+                            hideRestingHeadline
+                            height={248}
+                          />
+                        </Suspense>
+                      )}
+                    </WeeklyUnitsOverlayBridge>
+                  </ErrorBoundary>
+                )}
+              </div>
+            ) : null}
           </section>
 
           {/* Shared Recap Decks (renders nothing when none are published) */}
@@ -2397,54 +2480,6 @@ export function ProgramReportBody({
             <ReportEvidenceStrip tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
           ) : null}
 
-          {tenantId ? (
-            <div className="print:hidden">
-              <SavedViewsDigestBar
-                surface="program_report"
-                currentFilters={{
-                  range: rangeKey === "custom" ? "custom" : `${rangeKey}d`,
-                  customStart: rangeKey === "custom" ? customFrom : "",
-                  customEnd: rangeKey === "custom" ? customTo : "",
-                  comparePrior: comparePrior ? "1" : "",
-                  photos: photosView,
-                  lens,
-                  states: (territoryArgs.states ?? []).join(","),
-                  chains: (territoryArgs.chains ?? []).join(","),
-                }}
-                onApply={(f) => {
-                  const r = (f.range || "90d").replace(/d$/, "");
-                  startTransition(() => {
-                    if (r === "30" || r === "90" || r === "180" || r === "ytd" || r === "custom") {
-                      setRangeKey(r);
-                      if (r === "custom") {
-                        setCustomFrom(f.customStart || "");
-                        setCustomTo(f.customEnd || "");
-                      }
-                    }
-                    if (f.comparePrior !== undefined) {
-                      setComparePrior(f.comparePrior === "1" || f.comparePrior === "true");
-                    }
-                    if (f.photos === "best" || f.photos === "all") {
-                      setPhotosView(f.photos);
-                    }
-                    if (
-                      f.lens === "all" ||
-                      f.lens === "overview" ||
-                      f.lens === "stores" ||
-                      f.lens === "shelf" ||
-                      f.lens === "photos"
-                    ) {
-                      setLens(f.lens);
-                    }
-                    setCrossChain((f.chains || "").split(",")[0]?.trim() || "");
-                    setCrossState((f.states || "").split(",")[0]?.trim().toUpperCase() || "");
-                  });
-                }}
-                defaultPlaceholder="e.g. Executive Weekly Program Summary"
-              />
-            </div>
-          ) : null}
-
           {isBandVisibleInLens("overview", lens) && tenantId ? (
             <MonthHighlight
               tenantId={tenantId}
@@ -2459,101 +2494,182 @@ export function ProgramReportBody({
             </Suspense>
           ) : null}
 
-          {/* Velocity, Stores, States & SKUs with fused clickable KPI metric tabs */}
+          {/* Move 2: Two-column tabbed breakdown panels (Left: Stores | Retailers | States; Right: SKUs | Trial-to-Sale Funnel) */}
           {isBandVisibleInLens("stores", lens) && tenantId ? (
             <section
               id="report-velocity"
-              className="spark-card overflow-hidden spark-print-keep"
+              className="space-y-3 spark-print-keep"
+              aria-label="Account and SKU breakdowns"
             >
-              <div
-                className="flex items-center justify-between gap-3 flex-wrap px-5 sm:px-6 pt-5 pb-3.5"
-                style={{
-                  borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
-                }}
-              >
-                <div>
-                  <h3 className="display font-semibold text-base m-0" style={{ letterSpacing: "-0.02em" }}>
-                    Sampling velocity &amp; account breakdown
-                  </h3>
-                  <p className="text-xs mt-0.5 m-0" style={{ color: "var(--spark-text-meta)" }}>
-                    Click a KPI tab above the chart to switch series, or click any store or state row to drill in.
-                  </p>
-                </div>
-              </div>
-
-              <ErrorBoundary key={`vel-head|${tenantId}|${startYmd}|${endYmd}`} fallback={null}>
-                <Suspense fallback={null}>
-                  <VelocityFusedHeader
-                    tenantId={tenantId}
-                    startDate={startYmd}
-                    endDate={endYmd}
-                    comparePrior={comparePrior}
-                    activeTab={velocityKpiTab}
-                    onSelectTab={(tab) => {
-                      startTransition(() => {
-                        setVelocityKpiTab(tab);
-                        if (tab === "sampled" || tab === "avg" || tab === "activations") {
-                          setChartMetric(tab);
-                        }
-                      });
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                {/* Left Breakdown Card: Stores | Retailers | States */}
+                <div className="spark-card p-5 space-y-4 min-w-0">
+                  <div
+                    className="flex items-center justify-between gap-2 pb-2.5 border-b"
+                    style={{
+                      borderColor: "var(--spark-hairline, var(--spark-border))",
                     }}
-                    rangeLabel={range.label}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-
-              <div className="p-5 sm:p-6 space-y-6">
-                {velocityKpiTab === "sold" || velocityKpiTab === "conversion" ? (
-                  <ErrorBoundary
-                    key={`sales-conv|${tenantId}|${startYmd}|${endYmd}|${velocityKpiTab}`}
-                    fallback={<p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>Chart unavailable.</p>}
                   >
-                    <Suspense fallback={<div className="min-h-[240px]" aria-hidden="true" />}>
-                      <SalesConversionVelocityPanel
+                    <div
+                      className="flex items-center gap-4"
+                      role="tablist"
+                      aria-label="Account and geography breakdown"
+                    >
+                      {(
+                        [
+                          ["stores", "Stores"],
+                          ["retailers", "Retailers"],
+                          ["states", "States"],
+                        ] as [AccountBreakdownTab, string][]
+                      ).map(([key, lbl]) => {
+                        const active = accountTab === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setAccountTab(key)}
+                            className="px-0.5 py-1 text-xs font-semibold cursor-pointer transition bg-transparent border-0 border-b-2 -mb-[11px]"
+                            style={{
+                              color: active
+                                ? "var(--spark-text)"
+                                : "var(--spark-text-secondary)",
+                              borderBottomColor: active
+                                ? "var(--spark-text)"
+                                : "transparent",
+                            }}
+                          >
+                            {lbl}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <Suspense
+                    fallback={
+                      <div className="min-h-[240px]" aria-hidden="true" />
+                    }
+                  >
+                    {accountTab === "stores" ? (
+                      <ConsumersByStore
                         tenantId={tenantId}
                         startDate={startYmd}
                         endDate={endYmd}
-                        mode={velocityKpiTab}
+                        metric={chartMetric}
                       />
-                    </Suspense>
-                  </ErrorBoundary>
-                ) : (
-                  <Suspense fallback={<div className="min-h-[240px]" aria-hidden="true" />}>
-                    <ConsumersPerWeek
+                    ) : accountTab === "retailers" ? (
+                      <ConsumersByRetailer
+                        tenantId={tenantId}
+                        startDate={startYmd}
+                        endDate={endYmd}
+                        metric={chartMetric}
+                        onCrossFilterChain={toggleCrossChain}
+                      />
+                    ) : (
+                      <ConsumersByState
+                        tenantId={tenantId}
+                        startDate={startYmd}
+                        endDate={endYmd}
+                        metric={chartMetric}
+                      />
+                    )}
+                  </Suspense>
+
+                  <Suspense fallback={null}>
+                    <ReportsRebookTopStores
                       tenantId={tenantId}
                       startDate={startYmd}
                       endDate={endYmd}
-                      metric={chartMetric}
-                      comparePrior={comparePrior}
-                      hideRestingHeadline
-                      height={256}
                     />
                   </Suspense>
-                )}
-                <Suspense fallback={<div className="min-h-[260px]" aria-hidden="true" />}>
-                  <ConsumerSplits
-                    tenantId={tenantId}
-                    startDate={startYmd}
-                    endDate={endYmd}
-                    metric={chartMetric}
-                  />
-                </Suspense>
-                <Suspense fallback={null}>
-                  <ReportsRebookTopStores
-                    tenantId={tenantId}
-                    startDate={startYmd}
-                    endDate={endYmd}
-                  />
-                </Suspense>
-                <Suspense fallback={null}>
-                  <ConsumersAddUpNote
-                    tenantId={tenantId}
-                    startDate={startYmd}
-                    endDate={endYmd}
-                    metric={chartMetric}
-                  />
-                </Suspense>
+                </div>
+
+                {/* Right Breakdown Card: SKUs | Trial-to-Sale Funnel */}
+                <div className="spark-card p-5 space-y-4 min-w-0">
+                  <div
+                    className="flex items-center justify-between gap-2 pb-2.5 border-b"
+                    style={{
+                      borderColor: "var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <div
+                      className="flex items-center gap-4"
+                      role="tablist"
+                      aria-label="Product and funnel breakdown"
+                    >
+                      {(
+                        [
+                          ["skus", "SKUs"],
+                          ["funnel", "Trial-to-Sale Funnel"],
+                        ] as [ProductBreakdownTab, string][]
+                      ).map(([key, lbl]) => {
+                        const active = productTab === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setProductTab(key)}
+                            className="px-0.5 py-1 text-xs font-semibold cursor-pointer transition bg-transparent border-0 border-b-2 -mb-[11px]"
+                            style={{
+                              color: active
+                                ? "var(--spark-text)"
+                                : "var(--spark-text-secondary)",
+                              borderBottomColor: active
+                                ? "var(--spark-text)"
+                                : "transparent",
+                            }}
+                          >
+                            {lbl}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {productTab === "skus" ? (
+                    <Suspense
+                      fallback={
+                        <div className="min-h-[240px]" aria-hidden="true" />
+                      }
+                    >
+                      <SamplesByProduct
+                        tenantId={tenantId}
+                        startDate={startYmd}
+                        endDate={endYmd}
+                      />
+                    </Suspense>
+                  ) : (
+                    <ErrorBoundary
+                      key={`funnel-tab|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
+                      fallback={null}
+                    >
+                      <ProgramInsightsBand
+                        tenantId={tenantId}
+                        startDate={startYmd}
+                        endDate={endYmd}
+                        states={territoryArgs.states}
+                        chains={territoryArgs.chains}
+                        periodLabel={range.label}
+                        band="funnel_only"
+                        onCrossFilterChain={toggleCrossChain}
+                      />
+                    </ErrorBoundary>
+                  )}
+                </div>
               </div>
+
+              <Suspense fallback={null}>
+                <ConsumersAddUpNote
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  metric={chartMetric}
+                />
+              </Suspense>
             </section>
           ) : null}
 
@@ -2646,30 +2762,26 @@ export function ProgramReportBody({
               <FieldPhotos view={photosView} onViewChange={setPhotosView} />
             </Suspense>
           ) : null}
+          {/* Move 4: Borderless 2-up analytical grid on #FAF9F5 canvas */}
           {isBandVisibleInLens("shelf", lens) && tenantId ? (
-            <section
-              className="pt-5 spark-print-keep"
+            <div
+              className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-5 spark-print-keep"
               style={{
                 borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
               }}
               id="report-competitors"
             >
-              <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
-                <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-              </Suspense>
-            </section>
-          ) : null}
-          {isBandVisibleInLens("shelf", lens) && tenantId ? (
-            <section
-              className="pt-5 spark-print-keep"
-              style={{
-                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-              }}
-            >
-              <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
-                <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-              </Suspense>
-            </section>
+              <section className="min-w-0">
+                <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
+                  <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+                </Suspense>
+              </section>
+              <section className="min-w-0">
+                <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
+                  <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+                </Suspense>
+              </section>
+            </div>
           ) : null}
           {isBandVisibleInLens("shelf", lens) && tenantId ? (
             <div id="report-shelf" className="spark-print-keep">

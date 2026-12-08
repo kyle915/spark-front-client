@@ -41,11 +41,14 @@ import {
 } from "@/lib/consumerBreakdown";
 import {
   alignPriorWeeklyValues,
+  alignWeeklyOverlayValues,
   computePriorDateWindow,
   metricAxisTitle,
   transformSplitRowsByMetric,
   transformWeeklyByMetric,
   type ReportChartMetric,
+  type WeeklyOverlayMetric,
+  type WeeklySalesSeriesPoint,
 } from "@/components/pages/reports/programReportHelpers";
 import type { ChartKind } from "@/lib/dashboardExplain";
 import type { Chart as ChartJS, ChartDataset, ChartOptions, Plugin, TooltipItem } from "chart.js";
@@ -82,6 +85,8 @@ const Nothing: React.FC<{ title: string; children: ReactNode }> = ({ title, chil
   </figure>
 );
 
+export type { WeeklyOverlayMetric, WeeklySalesSeriesPoint };
+
 type Window = {
   tenantId: string;
   startDate: string;
@@ -92,6 +97,10 @@ type Window = {
   hideRestingHeadline?: boolean;
   /** Optional plot height override in px. */
   height?: number;
+  /** Optional secondary right-axis metric overlay (Pinterest / Google Ads style). */
+  overlayMetric?: WeeklyOverlayMetric;
+  /** Optional Monday-aligned weekly units & conversion series for dual-axis overlay. */
+  weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>;
 };
 
 /** Keeps one chart's failed or slow query from taking the page with it. */
@@ -142,6 +151,8 @@ const WeeklyPlot: React.FC<{
   note?: string;
   hideRestingHeadline?: boolean;
   height?: number;
+  overlayMetric?: WeeklyOverlayMetric;
+  weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>;
 }> = ({
   tenantId,
   startDate,
@@ -153,6 +164,8 @@ const WeeklyPlot: React.FC<{
   note,
   hideRestingHeadline = false,
   height = WEEKLY_HEIGHT,
+  overlayMetric = "none",
+  weeklyUnitsSeries,
 }) => {
   const appearance = useAppearance();
   const [focusTypical, setFocusTypical] = useState(false);
@@ -212,12 +225,22 @@ const WeeklyPlot: React.FC<{
     return vals.some((v) => v != null && v > 0) ? vals : null;
   }, [priorBreakdown, trend.values.length, metric]);
 
+  const alignedOverlay = useMemo(
+    () =>
+      alignWeeklyOverlayValues(
+        breakdown?.byWeek ?? [],
+        overlayMetric,
+        weeklyUnitsSeries,
+      ),
+    [breakdown?.byWeek, overlayMetric, weeklyUnitsSeries],
+  );
+
   const spikeMeta = useMemo(
     () =>
-      metric === "sampled" && !alignedPrior
+      metric === "sampled" && !alignedPrior && !alignedOverlay
         ? computeTypicalWeeksScale(trend.values, trend.labels)
         : null,
-    [trend.values, trend.labels, metric, alignedPrior],
+    [trend.values, trend.labels, metric, alignedPrior, alignedOverlay],
   );
 
   useEffect(() => {
@@ -242,16 +265,34 @@ const WeeklyPlot: React.FC<{
         area: true,
         provisionalFromIndex: provisionalIdx,
       });
-      if (!alignedPrior) return [main];
-      const ghost: ChartDataset<"line", Array<number | null>> = {
-        ...lineSeries({
-          label: formatPriorLegendLabel(priorShortLabel),
-          data: alignedPrior,
-          quiet: true,
-        }),
-        borderDash: [4, 4],
-      };
-      return [main, ghost];
+      const out: ChartDataset<"line", Array<number | null>>[] = [main];
+      if (alignedPrior) {
+        out.push({
+          ...lineSeries({
+            label: formatPriorLegendLabel(priorShortLabel),
+            data: alignedPrior,
+            quiet: true,
+          }),
+          borderDash: [4, 4],
+        });
+      }
+      if (alignedOverlay) {
+        out.push({
+          label: alignedOverlay.label,
+          data: alignedOverlay.values,
+          yAxisID: "y1",
+          borderColor: "#ef5a2a",
+          backgroundColor: "rgba(239, 90, 42, 0.14)",
+          borderWidth: 2,
+          borderDash: [5, 3],
+          pointRadius: 2.5,
+          pointHoverRadius: 4.5,
+          tension: 0.25,
+          spanGaps: true,
+          fill: false,
+        });
+      }
+      return out;
     }
     const baseMain = lineSeries({
       label: axisCopy.measure,
@@ -299,6 +340,7 @@ const WeeklyPlot: React.FC<{
     trend.values,
     provisionalIdx,
     alignedPrior,
+    alignedOverlay,
     priorShortLabel,
     axisCopy.measure,
     appearance,
@@ -444,7 +486,7 @@ const WeeklyPlot: React.FC<{
     // keep Chart.js tooltip external as a no-op so hoverCrosshairPlugin stays active
     // without painting Chart.js's built-in #14160f canvas tooltip.
     const base = chartOptions<"line">({
-      legend: Boolean(alignedPrior && !focusTypical),
+      legend: Boolean((alignedPrior || alignedOverlay) && !focusTypical),
       externalTooltip: false,
     });
     const silentTooltip = {
@@ -479,6 +521,31 @@ const WeeklyPlot: React.FC<{
           ...base.plugins,
           tooltip: silentTooltip,
         },
+        ...(alignedOverlay
+          ? {
+              scales: {
+                ...base.scales,
+                y1: {
+                  type: "linear",
+                  display: true,
+                  position: "right",
+                  min: 0,
+                  grid: { drawOnChartArea: false },
+                  border: { display: false },
+                  ticks: {
+                    color: "#ef5a2a",
+                    maxTicksLimit: 5,
+                    font: {
+                      family: "'JetBrains Mono', ui-monospace, monospace",
+                      size: 10.5,
+                    },
+                    callback: (val) =>
+                      alignedOverlay.isPercent ? `${val}%` : `${val}`,
+                  },
+                },
+              },
+            }
+          : {}),
       } as ChartOptions<"line">;
     }
     const tooltip = base.plugins?.tooltip;
@@ -527,7 +594,16 @@ const WeeklyPlot: React.FC<{
         },
       },
     } as ChartOptions<"line">;
-  }, [focusTypical, spikeMeta, trend.values, trend.labels.length, alignedPrior, appearance, setHoveredIndexSafe]);
+  }, [
+    focusTypical,
+    spikeMeta,
+    trend.values,
+    trend.labels.length,
+    alignedPrior,
+    alignedOverlay,
+    appearance,
+    setHoveredIndexSafe,
+  ]);
 
   const hoverCardData = useMemo(() => {
     if (
@@ -602,11 +678,24 @@ const WeeklyPlot: React.FC<{
     return <Nothing title={axisCopy.title}>No approved recaps in these weeks yet.</Nothing>;
   }
   const peakVal = Math.max(0, ...trend.values);
-  const tableRows = trend.labels.map((lbl, idx) => ({
-    label: lbl,
-    value: trend.values[idx] ?? 0,
-    secondary: alignedPrior ? (alignedPrior[idx] ?? "—") : undefined,
-  }));
+  const tableRows = trend.labels.map((lbl, idx) => {
+    const ovVal = alignedOverlay?.values[idx];
+    const formattedOverlay =
+      ovVal == null
+        ? "—"
+        : alignedOverlay?.isPercent
+          ? `${ovVal.toFixed(1)}%`
+          : ovVal;
+    return {
+      label: lbl,
+      value: trend.values[idx] ?? 0,
+      secondary: alignedPrior
+        ? (alignedPrior[idx] ?? "—")
+        : alignedOverlay
+          ? formattedOverlay
+          : undefined,
+    };
+  });
 
   return (
     <div className="flex flex-col gap-2">
@@ -616,7 +705,9 @@ const WeeklyPlot: React.FC<{
         categoryHeader="Week"
         valueHeader={axisCopy.measure}
         secondaryHeader={
-          alignedPrior ? formatPriorLegendLabel(priorShortLabel) : undefined
+          alignedPrior
+            ? formatPriorLegendLabel(priorShortLabel)
+            : alignedOverlay?.label
         }
         tableRows={tableRows}
         headline={
@@ -652,7 +743,7 @@ const WeeklyPlot: React.FC<{
           ) : null}
           <Line
             ref={attachChartRef}
-            key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${focusTypical ? "typical" : "full"}`}
+            key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${overlayMetric}-${focusTypical ? "typical" : "full"}`}
             aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
             data={{
               labels: trend.labels,
@@ -698,6 +789,8 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
   note,
   hideRestingHeadline = false,
   height,
+  overlayMetric,
+  weeklyUnitsSeries,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   return (
@@ -710,6 +803,8 @@ const WeeklySingle: React.FC<Window & { note?: string }> = ({
       note={note}
       hideRestingHeadline={hideRestingHeadline}
       height={height}
+      overlayMetric={overlayMetric}
+      weeklyUnitsSeries={weeklyUnitsSeries}
     />
   );
 };
@@ -727,6 +822,8 @@ const WeeklyCompared: React.FC<
   note,
   hideRestingHeadline = false,
   height,
+  overlayMetric,
+  weeklyUnitsSeries,
 }) => {
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
   const priorBreakdown = useConsumerBreakdown(tenantId, priorStartDate, priorEndDate);
@@ -742,6 +839,8 @@ const WeeklyCompared: React.FC<
       note={note}
       hideRestingHeadline={hideRestingHeadline}
       height={height}
+      overlayMetric={overlayMetric}
+      weeklyUnitsSeries={weeklyUnitsSeries}
     />
   );
 };
@@ -1136,6 +1235,115 @@ export const ConsumersByStore: React.FC<Window> = (props) => (
     endDate={props.endDate}
   >
     <StoreInner {...props} />
+  </Guard>
+);
+
+const RetailerInner: React.FC<
+  Window & { onCrossFilterChain?: (chain: string) => void }
+> = ({ tenantId, startDate, endDate, metric = "sampled", onCrossFilterChain }) => {
+  const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
+  const title =
+    metric === "activations"
+      ? "Approved activations by retailer"
+      : metric === "avg"
+        ? "Avg sampled per activation by retailer"
+        : "Consumers sampled by retailer";
+  const measure = metricAxisTitle("store", metric).measure;
+
+  const split = useMemo(() => {
+    const grouped = new Map<
+      string,
+      { label: string; consumers: number; recaps: number }
+    >();
+    for (const row of breakdown?.byStore ?? []) {
+      if (row.kind === "missing" || row.kind === "other") continue;
+      const banner =
+        extractRetailerBannerName(row.label)?.trim() || row.label.trim();
+      if (!banner) continue;
+      const key = banner.toLowerCase();
+      const prev = grouped.get(key);
+      if (prev) {
+        prev.consumers += row.consumers;
+        prev.recaps += row.recaps ?? 0;
+      } else {
+        grouped.set(key, {
+          label: banner,
+          consumers: row.consumers,
+          recaps: row.recaps ?? 0,
+        });
+      }
+    }
+    const rawRows = Array.from(grouped.values()).map((g) => ({
+      label: g.label,
+      kind: "named" as const,
+      consumers: g.consumers,
+      recaps: g.recaps,
+    }));
+    const transformed = transformSplitRowsByMetric(rawRows, metric);
+    return rankedSplit(transformed, {
+      missingLabel: "Unassigned retailer",
+      namedCount: grouped.size,
+    });
+  }, [breakdown, metric]);
+
+  if (!breakdown) {
+    return <Nothing title={title}>This chart could not load.</Nothing>;
+  }
+  return (
+    <RankedSplitChart
+      title={title}
+      measure={measure}
+      split={split}
+      empty="No approved recaps in these dates."
+      noun="store"
+      ask={{ tenantId, startDate, endDate, chart: "consumers_by_store" }}
+      where="at"
+      showFoldedTailNote={metric !== "avg"}
+      onBarSelect={
+        onCrossFilterChain
+          ? (bar) => {
+              if (!bar.context && !bar.venue) {
+                onCrossFilterChain(bar.label);
+              }
+            }
+          : undefined
+      }
+      renderBarAction={(bar) => {
+        if (bar.venue || bar.context) return null;
+        return (
+          <button
+            type="button"
+            onClick={() =>
+              useBuyerPackStore.getState().openBuyerPack({
+                retailer: bar.label,
+                tenantId,
+                startDate,
+                endDate,
+                autoGenerate: true,
+              })
+            }
+            className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+            title={`Build a 1-click Buyer Pitch Pack for ${bar.label}`}
+          >
+            Build Buyer Pack
+          </button>
+        );
+      }}
+    />
+  );
+};
+
+export const ConsumersByRetailer: React.FC<
+  Window & { onCrossFilterChain?: (chain: string) => void }
+> = (props) => (
+  <Guard
+    title="Consumers sampled by retailer"
+    height={splitHeight(6)}
+    tenantId={props.tenantId}
+    startDate={props.startDate}
+    endDate={props.endDate}
+  >
+    <RetailerInner {...props} />
   </Guard>
 );
 

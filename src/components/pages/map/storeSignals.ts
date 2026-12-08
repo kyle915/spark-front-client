@@ -14,6 +14,8 @@ export interface StoreSignalRow {
   competitorPromo: string;
   rmmEmail: string;
   distributorName: string;
+  chain?: string;
+  photoUrl?: string;
 }
 
 export type StoreSignalFilterKind = "all" | "oos_reorder" | "promo";

@@ -40,6 +40,8 @@ export interface ClientProgramSnapshotProps {
   /** Controlled horizon lifted into SparkClientDashboard (falls back to internal state when omitted). */
   horizon?: ClientSnapshotHorizon;
   onHorizonChange?: (next: ClientSnapshotHorizon) => void;
+  /** Omit outer .spark-card border/background when fused above WeeklySummaryCard. */
+  embeddedInCard?: boolean;
 }
 
 /**
@@ -54,6 +56,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   tenantId,
   horizon: controlledHorizon,
   onHorizonChange,
+  embeddedInCard = false,
 }) => {
   const [uncontrolledHorizon, setUncontrolledHorizon] =
     useState<ClientSnapshotHorizon>("30d");
@@ -157,7 +160,11 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   if (!hasActivity) {
     return (
       <section
-        className="spark-card p-5 sm:p-6 space-y-4"
+        className={
+          embeddedInCard
+            ? "p-5 sm:p-6 space-y-4"
+            : "spark-card p-5 sm:p-6 space-y-4"
+        }
         aria-label="Program launch status"
       >
         <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -330,7 +337,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
 
   return (
     <section
-      className="spark-card p-4 sm:p-5"
+      className={embeddedInCard ? "p-4 sm:p-5" : "spark-card p-4 sm:p-5"}
       aria-label={`Your program · ${heading}`}
     >
       <div className="flex items-center justify-between gap-3 flex-wrap">

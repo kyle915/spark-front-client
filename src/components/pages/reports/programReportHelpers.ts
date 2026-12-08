@@ -385,3 +385,95 @@ export function buildProgramExecutiveBrief(input: ProgramReportExportInput): str
 
   return lines.join("\n");
 }
+
+export type WeeklyOverlayMetric =
+  | "none"
+  | "sold"
+  | "conversion"
+  | "activations"
+  | "avg";
+
+export interface WeeklySalesSeriesPoint {
+  weekStart: string;
+  unitsSold: number;
+  conversionPct?: number | null;
+  avgUnitsPerDemo?: number | null;
+  demosCount?: number;
+}
+
+export function alignWeeklyOverlayValues(
+  weeks: ReadonlyArray<{ weekStart: string; consumers: number; recaps: number }>,
+  overlayMetric: WeeklyOverlayMetric,
+  weeklyUnitsSeries?: ReadonlyArray<WeeklySalesSeriesPoint>,
+): { label: string; isPercent: boolean; values: Array<number | null> } | null {
+  if (!overlayMetric || overlayMetric === "none" || weeks.length === 0) {
+    return null;
+  }
+  const salesMap = new Map<string, WeeklySalesSeriesPoint>();
+  for (const pt of weeklyUnitsSeries ?? []) {
+    if (pt.weekStart) salesMap.set(pt.weekStart, pt);
+  }
+
+  let label = "";
+  let isPercent = false;
+  const values: Array<number | null> = weeks.map((w) => {
+    if (overlayMetric === "activations") {
+      return Math.max(0, w.recaps);
+    }
+    if (overlayMetric === "avg") {
+      return w.recaps > 0 ? Math.round(w.consumers / w.recaps) : 0;
+    }
+    const match = salesMap.get(w.weekStart);
+    if (overlayMetric === "sold") {
+      return match ? Math.max(0, match.unitsSold) : 0;
+    }
+    if (overlayMetric === "conversion") {
+      return match?.conversionPct != null ? match.conversionPct : null;
+    }
+    return null;
+  });
+
+  if (overlayMetric === "activations") label = "Activations";
+  else if (overlayMetric === "avg") label = "Avg sampled / demo";
+  else if (overlayMetric === "sold") label = "Units sold";
+  else if (overlayMetric === "conversion") {
+    label = "Conversion %";
+    isPercent = true;
+  }
+
+  const hasAny = values.some((v) => typeof v === "number" && v > 0);
+  if (!hasAny) return null;
+  return { label, isPercent, values };
+}
+
+export function formatDeckOpenStatus(
+  viewCount?: number | null,
+  lastViewedAt?: string | null,
+  nowMs: number = Date.now(),
+): { opened: boolean; label: string } {
+  const views = Math.max(0, Number(viewCount ?? 0));
+  if (views <= 0) {
+    return { opened: false, label: "Awaiting first open" };
+  }
+  const viewWord = `${views} ${views === 1 ? "view" : "views"}`;
+  if (!lastViewedAt) {
+    return { opened: true, label: `Opened · ${viewWord}` };
+  }
+  const parsed = Date.parse(lastViewedAt);
+  if (!Number.isFinite(parsed)) {
+    return { opened: true, label: `Opened · ${viewWord}` };
+  }
+  const diffMin = Math.max(0, Math.floor((nowMs - parsed) / 60_000));
+  let ago = "";
+  if (diffMin < 1) ago = "just now";
+  else if (diffMin < 60) ago = `${diffMin}m ago`;
+  else if (diffMin < 24 * 60) ago = `${Math.floor(diffMin / 60)}h ago`;
+  else if (diffMin < 14 * 24 * 60) ago = `${Math.floor(diffMin / (24 * 60))}d ago`;
+  else {
+    ago = new Date(parsed).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+  }
+  return { opened: true, label: `Opened · ${viewWord} · ${ago}` };
+}

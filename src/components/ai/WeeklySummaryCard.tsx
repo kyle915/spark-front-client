@@ -69,7 +69,8 @@ const Body: React.FC<{
   tenantId: string;
   forClient: boolean;
   className?: string;
-}> = ({ tenantId, forClient, className }) => {
+  embeddedInCard?: boolean;
+}> = ({ tenantId, forClient, className, embeddedInCard = false }) => {
   const { tenantMeta, tenantSlug } = useAuthStore();
   const brandName = tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug);
 
@@ -179,7 +180,19 @@ const Body: React.FC<{
   });
 
   return (
-    <section className={cn("spark-card p-6 lg:p-8", className)}>
+    <section
+      className={cn(
+        embeddedInCard
+          ? "px-4 pb-4 pt-4 sm:px-5 sm:pb-5 border-t"
+          : "spark-card p-6 lg:p-8",
+        className,
+      )}
+      style={
+        embeddedInCard
+          ? { borderColor: "var(--spark-hairline, var(--spark-border))" }
+          : undefined
+      }
+    >
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <h2
@@ -329,7 +342,8 @@ const WeeklySummaryCard: React.FC<{
   tenantId: string;
   forClient?: boolean;
   className?: string;
-}> = ({ tenantId, forClient = false, className }) => {
+  embeddedInCard?: boolean;
+}> = ({ tenantId, forClient = false, className, embeddedInCard = false }) => {
   if (!tenantId) return null;
   return (
     <ErrorBoundary key={tenantId} fallback={null}>
@@ -338,6 +352,7 @@ const WeeklySummaryCard: React.FC<{
           tenantId={tenantId}
           forClient={forClient}
           className={className}
+          embeddedInCard={embeddedInCard}
         />
       </Suspense>
     </ErrorBoundary>

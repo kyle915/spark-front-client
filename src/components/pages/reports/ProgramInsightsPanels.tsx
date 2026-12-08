@@ -1110,6 +1110,486 @@ export const ShelfBeforeAfterPanel: React.FC<{
   );
 };
 
+// ── 5. Shelf Placement, Promo-Tag Lift & Adjacent Shelf Competitors ──────────
+
+export const ShelfPlacementAndPromoLiftPanel: React.FC<{
+  data: InsightsData["shelfPlacementLift"];
+}> = ({ data }) => {
+  const placements = useMemo(() => data?.placements ?? [], [data?.placements]);
+  const competitors = useMemo(
+    () => data?.adjacentCompetitors ?? [],
+    [data?.adjacentCompetitors],
+  );
+  const maxAvgUnits = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...placements.map((p) => p.avgUnitsPerDemo ?? 0),
+      ),
+    [placements],
+  );
+
+  const promo = data?.promoTag;
+  const hasPromoComparison =
+    Boolean(promo) &&
+    ((promo?.promoVisits ?? 0) > 0 || (promo?.regularVisits ?? 0) > 0);
+
+  if (
+    placements.length === 0 &&
+    !hasPromoComparison &&
+    competitors.length === 0
+  ) {
+    return null;
+  }
+
+  return (
+    <section
+      aria-label="Shelf placement and promo-tag conversion lift"
+      className="pt-5 space-y-4"
+      style={hairlineBorder}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="label-mini m-0">
+            Shelf placement &amp; promo-tag conversion lift
+          </p>
+          <p className="text-xs mt-1 m-0" style={metaStyle}>
+            Units sold per demo and conversion across {data.auditedVisits} audited
+            shelf visit{data.auditedVisits === 1 ? "" : "s"}.
+          </p>
+        </div>
+        {data.secondaryDisplayMultiplier != null &&
+        data.secondaryDisplayMultiplier > 1.05 ? (
+          <span
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold tab-num"
+            style={{
+              background: "var(--spark-ok-bg)",
+              color: "var(--spark-ok-ink)",
+              border: "1px solid var(--spark-ok-border)",
+            }}
+          >
+            <TrendingUp size={12} aria-hidden />
+            {data.secondaryDisplayMultiplier.toFixed(2)}x on cooler / endcap
+          </span>
+        ) : null}
+      </div>
+
+      {placements.length > 0 ? (
+        <div className="space-y-2.5">
+          {placements.map((row) => {
+            const avgU = row.avgUnitsPerDemo ?? 0;
+            const widthPct = Math.max(6, Math.round((avgU / maxAvgUnits) * 100));
+            const isSecondary =
+              row.level === "cooler" || row.level === "endcap";
+            return (
+              <div key={row.level} className="space-y-1">
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="font-semibold truncate"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {row.label}
+                    </span>
+                    <span className="text-[11px] tab-num" style={metaStyle}>
+                      n={row.visits}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2 tab-num shrink-0">
+                    <span className="font-bold" style={{ color: "var(--spark-text)" }}>
+                      {avgU.toFixed(1)} units/demo
+                    </span>
+                    {row.conversionPct != null ? (
+                      <span style={metaStyle}>
+                        {row.conversionPct.toFixed(1)}% conv
+                      </span>
+                    ) : null}
+                    {row.liftVsAislePct != null &&
+                    Math.abs(row.liftVsAislePct) >= 3 ? (
+                      <span
+                        className="font-semibold"
+                        style={{
+                          color:
+                            row.liftVsAislePct > 0
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-orange, #c2410c)",
+                        }}
+                      >
+                        {row.liftVsAislePct > 0
+                          ? `+${row.liftVsAislePct.toFixed(0)}%`
+                          : `${row.liftVsAislePct.toFixed(0)}%`}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <div
+                  className="h-2.5 rounded-full overflow-hidden"
+                  style={{ background: "var(--spark-surface-2)" }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${widthPct}%`,
+                      background: isSecondary
+                        ? "var(--spark-lime)"
+                        : "var(--spark-text)",
+                      opacity: isSecondary ? 1 : 0.78,
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {hasPromoComparison && promo ? (
+        <div
+          className="grid grid-cols-2 gap-3 pt-3 tab-num"
+          style={hairlineBorder}
+        >
+          <div>
+            <p className="text-[11px] font-medium m-0" style={metaStyle}>
+              Promo tag visible ({promo.promoVisits} visits)
+            </p>
+            <p className="text-base font-bold m-0 mt-0.5">
+              {promo.promoAvgUnits != null
+                ? `${promo.promoAvgUnits.toFixed(1)} units/demo`
+                : "—"}
+            </p>
+            <p className="text-[11px] m-0 mt-0.5" style={metaStyle}>
+              {promo.promoConversionPct != null
+                ? `${promo.promoConversionPct.toFixed(1)}% conversion`
+                : "Shelf promo active"}
+              {promo.unitsMultiplier != null && promo.unitsMultiplier > 1
+                ? ` · ${promo.unitsMultiplier.toFixed(2)}x lift`
+                : ""}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium m-0" style={metaStyle}>
+              Everyday shelf price ({promo.regularVisits} visits)
+            </p>
+            <p className="text-base font-bold m-0 mt-0.5">
+              {promo.regularAvgUnits != null
+                ? `${promo.regularAvgUnits.toFixed(1)} units/demo`
+                : "—"}
+            </p>
+            <p className="text-[11px] m-0 mt-0.5" style={metaStyle}>
+              {promo.regularConversionPct != null
+                ? `${promo.regularConversionPct.toFixed(1)}% conversion`
+                : "Standard tag"}
+              {promo.conversionDeltaPts != null &&
+              Math.abs(promo.conversionDeltaPts) >= 0.5
+                ? ` (${promo.conversionDeltaPts > 0 ? `+${promo.conversionDeltaPts.toFixed(1)}` : promo.conversionDeltaPts.toFixed(1)} pts w/ promo)`
+                : ""}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {competitors.length > 0 ? (
+        <div className="pt-3 space-y-2" style={hairlineBorder}>
+          <p className="text-[11px] font-semibold m-0" style={metaStyle}>
+            Adjacent shelf neighbors (% of audited shelves)
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {competitors.slice(0, 8).map((comp) => (
+              <span
+                key={comp.brand}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium tab-num"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-hairline, var(--spark-border))",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <span>{comp.brand}</span>
+                <span style={metaStyle}>{comp.sharePct.toFixed(0)}%</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+};
+
+// ── 6. Price-Point Elasticity Curve ─────────────────────────────────────────
+
+export const PriceElasticityPanel: React.FC<{
+  data: InsightsData["priceElasticity"];
+}> = ({ data }) => {
+  const tiers = useMemo(() => data?.tiers ?? [], [data?.tiers]);
+  const maxUnits = useMemo(
+    () => Math.max(1, ...tiers.map((t) => t.avgUnitsPerDemo ?? 0)),
+    [tiers],
+  );
+
+  if (tiers.length === 0) return null;
+
+  return (
+    <section
+      aria-label="Price-point elasticity curve"
+      className="pt-5 space-y-4"
+      style={hairlineBorder}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="label-mini m-0">Price-point elasticity curve</p>
+          <p className="text-xs mt-1 m-0" style={metaStyle}>
+            Demo sales velocity across {data.totalPricedVisits} priced activation
+            {data.totalPricedVisits === 1 ? "" : "s"}
+            {data.referencePrice != null
+              ? ` (${data.referenceSource === "target_msrp" ? `${fmtMoney(data.referencePrice)} target MSRP` : `${fmtMoney(data.referencePrice)} median`})`
+              : ""}
+            .
+          </p>
+        </div>
+        {data.promoVsPremiumMultiplier != null &&
+        data.promoVsPremiumMultiplier > 1.05 ? (
+          <span
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold tab-num"
+            style={{
+              background: "var(--spark-ok-bg)",
+              color: "var(--spark-ok-ink)",
+              border: "1px solid var(--spark-ok-border)",
+            }}
+          >
+            {data.promoVsPremiumMultiplier.toFixed(2)}x promo volume multiplier
+          </span>
+        ) : null}
+      </div>
+
+      <div className="space-y-3">
+        {tiers.map((tier) => {
+          const avgU = tier.avgUnitsPerDemo ?? 0;
+          const widthPct = Math.max(8, Math.round((avgU / maxUnits) * 100));
+          const isOptimal =
+            data.optimalTierLabel != null &&
+            tier.label === data.optimalTierLabel;
+          return (
+            <div key={tier.tierKey} className="space-y-1">
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="font-semibold truncate"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {tier.label}
+                  </span>
+                  <span className="text-[11px] tab-num" style={metaStyle}>
+                    n={tier.visits}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 tab-num shrink-0">
+                  <span className="font-bold" style={{ color: "var(--spark-text)" }}>
+                    {avgU.toFixed(1)} units/demo
+                  </span>
+                  {tier.conversionPct != null ? (
+                    <span style={metaStyle}>
+                      {tier.conversionPct.toFixed(1)}% conv
+                    </span>
+                  ) : null}
+                  {tier.volumeMultiplier != null && tiers.length >= 2 ? (
+                    <span
+                      className="font-semibold"
+                      style={{
+                        color:
+                          tier.volumeMultiplier > 1.05
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text-meta)",
+                      }}
+                    >
+                      {tier.volumeMultiplier.toFixed(2)}x
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div
+                className="h-2.5 rounded-full overflow-hidden"
+                style={{ background: "var(--spark-surface-2)" }}
+              >
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${widthPct}%`,
+                    background: isOptimal
+                      ? "var(--spark-lime)"
+                      : "var(--spark-text)",
+                    opacity: isOptimal ? 1 : 0.78,
+                  }}
+                />
+              </div>
+              <p className="text-[11px] m-0 tab-num" style={metaStyle}>
+                Avg observed price {fmtMoney(tier.avgPrice)} · {fmtInt(tier.unitsSold)}{" "}
+                total units sold
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
+// ── 7. Pre / During / Post-Demo POS Halo Lift Curve ─────────────────────────
+
+export const PosHaloLiftPanel: React.FC<{
+  data: InsightsData["posHaloCurve"];
+}> = ({ data }) => {
+  const points = useMemo(() => data?.points ?? [], [data?.points]);
+  const maxVal = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...points.map((p) =>
+          Math.max(p.avgRegisterUnits ?? 0, p.avgBaselineUnits ?? 0),
+        ),
+      ),
+    [points],
+  );
+
+  if (!data || data.matchedStores === 0 || points.length === 0) return null;
+
+  return (
+    <section
+      aria-label="Pre during and post-demo POS halo lift curve"
+      className="pt-5 space-y-4"
+      style={hairlineBorder}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="label-mini m-0">
+            Pre / during / post-demo POS halo lift
+          </p>
+          <p className="text-xs mt-1 m-0" style={metaStyle}>
+            Weekly store register units aligned around activation week across{" "}
+            {data.matchedStores} POS-matched store
+            {data.matchedStores === 1 ? "" : "s"}.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap tab-num">
+          {data.duringDemoLiftPct != null ? (
+            <span
+              className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            >
+              Demo wk:{" "}
+              {data.duringDemoLiftPct > 0
+                ? `+${data.duringDemoLiftPct.toFixed(0)}%`
+                : `${data.duringDemoLiftPct.toFixed(0)}%`}
+            </span>
+          ) : null}
+          {data.postDemoHaloPct != null ? (
+            <span
+              className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+              style={
+                data.postDemoHaloPct > 0
+                  ? {
+                      background: "var(--spark-ok-bg)",
+                      color: "var(--spark-ok-ink)",
+                      border: "1px solid var(--spark-ok-border)",
+                    }
+                  : {
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-secondary)",
+                      border: "1px solid var(--spark-border)",
+                    }
+              }
+            >
+              Post-demo halo:{" "}
+              {data.postDemoHaloPct > 0
+                ? `+${data.postDemoHaloPct.toFixed(0)}%`
+                : `${data.postDemoHaloPct.toFixed(0)}%`}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-7 gap-2 items-end pt-2">
+        {points.map((pt) => {
+          const reg = pt.avgRegisterUnits ?? 0;
+          const hasData = pt.storeWeeks > 0 && pt.avgRegisterUnits != null;
+          const barHeight = hasData ? Math.max(10, Math.round((reg / maxVal) * 88)) : 4;
+          const isDemoWeek = pt.offsetWeeks === 0;
+          const isPost = pt.offsetWeeks > 0;
+          return (
+            <div
+              key={pt.offsetWeeks}
+              className="flex flex-col items-center gap-1.5 text-center min-w-0"
+            >
+              <span
+                className="text-[11px] font-semibold tab-num"
+                style={{
+                  color: hasData ? "var(--spark-text)" : "var(--spark-text-meta)",
+                }}
+              >
+                {hasData ? reg.toFixed(0) : "—"}
+              </span>
+              <div
+                className="w-full flex items-end justify-center"
+                style={{ height: 92 }}
+              >
+                <div
+                  className="w-full max-w-[38px] rounded-t-md transition-all"
+                  style={{
+                    height: barHeight,
+                    background: !hasData
+                      ? "var(--spark-surface-2)"
+                      : isDemoWeek
+                        ? "var(--spark-lime)"
+                        : isPost
+                          ? "var(--spark-text)"
+                          : "rgba(var(--spark-ink-rgb, 20, 22, 15), 0.32)",
+                    border: isDemoWeek
+                      ? "1px solid var(--spark-ok-border, #84a832)"
+                      : "none",
+                  }}
+                  title={
+                    hasData
+                      ? `${pt.label}: ${reg.toFixed(1)} avg register units (${pt.storeWeeks} store-wk${pt.storeWeeks === 1 ? "" : "s"})`
+                      : `${pt.label}: no POS rows`
+                  }
+                />
+              </div>
+              <div>
+                <p
+                  className="text-[11px] font-semibold m-0 whitespace-nowrap"
+                  style={{
+                    color: isDemoWeek
+                      ? "var(--spark-text)"
+                      : "var(--spark-text-secondary)",
+                  }}
+                >
+                  {pt.label}
+                </p>
+                <p
+                  className="text-[10.5px] m-0 tab-num"
+                  style={{
+                    color:
+                      pt.liftPct != null && pt.liftPct > 0
+                        ? "var(--spark-ok-ink)"
+                        : "var(--spark-text-meta)",
+                  }}
+                >
+                  {pt.liftPct != null
+                    ? `${pt.liftPct > 0 ? `+${pt.liftPct.toFixed(0)}%` : `${pt.liftPct.toFixed(0)}%`}`
+                    : " "}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
 // ── Relay-connected Band wrapper (single cached query across report lenses) ─
 
 const ProgramInsightsBandInner: React.FC<{
@@ -1119,7 +1599,7 @@ const ProgramInsightsBandInner: React.FC<{
   states?: string[];
   chains?: string[];
   periodLabel: string;
-  band: "stores" | "shelf";
+  band: "stores" | "shelf" | "funnel_only";
   onCrossFilterChain?: (chain: string) => void;
 }> = ({
   tenantId,
@@ -1145,14 +1625,20 @@ const ProgramInsightsBandInner: React.FC<{
   const insights = data.tenantProgramDashboardInsights;
   if (!insights) return null;
 
+  if (band === "funnel_only") {
+    return (
+      <FunnelAndSkuQuadrantPanel
+        funnel={insights.funnel}
+        skuQuadrant={insights.skuQuadrant}
+        periodLabel={periodLabel}
+      />
+    );
+  }
+
   if (band === "stores") {
     return (
       <div className="space-y-6 mt-5">
-        <FunnelAndSkuQuadrantPanel
-          funnel={insights.funnel}
-          skuQuadrant={insights.skuQuadrant}
-          periodLabel={periodLabel}
-        />
+        <PosHaloLiftPanel data={insights.posHaloCurve} />
         <StoreActionMatrixPanel
           data={insights.storeActionMatrix}
           tenantId={tenantId}
@@ -1166,11 +1652,15 @@ const ProgramInsightsBandInner: React.FC<{
 
   return (
     <div className="space-y-6 mt-5">
-      <MsrpDispersionPanel
-        data={insights.msrpDispersion}
-        periodLabel={periodLabel}
-        onCrossFilterChain={onCrossFilterChain}
-      />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6 has-[>:only-child]:lg:grid-cols-1">
+        <MsrpDispersionPanel
+          data={insights.msrpDispersion}
+          periodLabel={periodLabel}
+          onCrossFilterChain={onCrossFilterChain}
+        />
+        <PriceElasticityPanel data={insights.priceElasticity} />
+      </div>
+      <ShelfPlacementAndPromoLiftPanel data={insights.shelfPlacementLift} />
       <ShelfBeforeAfterPanel stores={insights.shelfBeforeAfter} />
     </div>
   );
@@ -1183,7 +1673,7 @@ export const ProgramInsightsBand: React.FC<{
   states?: string[];
   chains?: string[];
   periodLabel: string;
-  band: "stores" | "shelf";
+  band: "stores" | "shelf" | "funnel_only";
   onCrossFilterChain?: (chain: string) => void;
 }> = (props) => (
   <Suspense
@@ -1200,3 +1690,48 @@ export const ProgramInsightsBand: React.FC<{
     <ProgramInsightsBandInner {...props} />
   </Suspense>
 );
+
+const WeeklyUnitsOverlayLoader: React.FC<{
+  tenantId: string;
+  startDate?: string;
+  endDate?: string;
+  states?: string[];
+  chains?: string[];
+  children: (
+    weeklyUnits: InsightsData["weeklyUnits"],
+  ) => React.ReactNode;
+}> = ({ tenantId, startDate, endDate, states, chains, children }) => {
+  const data = useLazyLoadQuery<InsightsQueryType>(
+    ProgramDashboardInsightsQuery,
+    {
+      tenantId,
+      startDate: startDate ?? null,
+      endDate: endDate ?? null,
+      states: states && states.length > 0 ? states : null,
+      chains: chains && chains.length > 0 ? chains : null,
+    },
+    { fetchPolicy: "store-or-network" },
+  );
+  return <>{children(data.tenantProgramDashboardInsights?.weeklyUnits ?? [])}</>;
+};
+
+export const WeeklyUnitsOverlayBridge: React.FC<{
+  tenantId: string;
+  startDate?: string;
+  endDate?: string;
+  states?: string[];
+  chains?: string[];
+  enabled: boolean;
+  children: (
+    weeklyUnits: InsightsData["weeklyUnits"],
+  ) => React.ReactNode;
+}> = ({ enabled, children, ...rest }) => {
+  if (!enabled) {
+    return <>{children([])}</>;
+  }
+  return (
+    <Suspense fallback={<>{children([])}</>}>
+      <WeeklyUnitsOverlayLoader {...rest}>{children}</WeeklyUnitsOverlayLoader>
+    </Suspense>
+  );
+};
