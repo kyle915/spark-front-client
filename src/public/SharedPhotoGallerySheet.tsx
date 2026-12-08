@@ -547,17 +547,19 @@ export function SharedPhotoGallerySheet({
                           type="button"
                           onClick={() => handlePhotoClick(photo.originalIndex)}
                           aria-label={`Open photo ${photo.originalIndex + 1}: ${label}`}
-                          className={`block w-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden ${
+                          className={`relative block w-full p-0 border-0 bg-transparent cursor-zoom-in overflow-hidden ${
                             isWide
                               ? "aspect-[16/10] max-h-[440px]"
                               : "aspect-[4/3]"
                           }`}
                         >
-                          <SparkThumb
-                            sources={thumbSources(photo.url, isWide ? 800 : 400)}
-                            alt={label}
-                            className="object-[center_30%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
-                          />
+                          <div className="absolute inset-0 w-full h-full">
+                            <SparkThumb
+                              sources={thumbSources(photo.url, isWide ? 800 : 400)}
+                              alt={label}
+                              className="object-[center_30%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                            />
+                          </div>
                         </button>
                         {photo.title || photo.caption || photo.meta ? (
                           <figcaption

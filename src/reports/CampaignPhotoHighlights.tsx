@@ -123,13 +123,15 @@ const CampaignPhotoHighlights: React.FC<{
             aria-label={
               hero.caption ? `Enlarge photo: ${hero.caption}` : "Enlarge photo 1"
             }
-            className="block w-full p-0 border-0 bg-transparent cursor-pointer overflow-hidden aspect-[16/10] max-h-[420px]"
+            className="relative block w-full p-0 border-0 bg-transparent cursor-pointer overflow-hidden aspect-[16/10] max-h-[420px]"
           >
-            <SparkThumb
-              sources={thumbSources(hero.url, 800)}
-              alt={hero.caption || "Activation photo 1"}
-              className="object-[center_30%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
-            />
+            <div className="absolute inset-0 w-full h-full">
+              <SparkThumb
+                sources={thumbSources(hero.url, 800)}
+                alt={hero.caption || "Activation photo 1"}
+                className="object-[center_30%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+              />
+            </div>
           </button>
           {hero.caption ? (
             <figcaption
@@ -146,7 +148,9 @@ const CampaignPhotoHighlights: React.FC<{
         </figure>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[1.32fr_1fr] gap-3 items-stretch">
-          {/* Lead 4:3 editorial hero shot */}
+          {/* Lead editorial hero shot: on desktop, absolute-fill keeps tall portrait
+              photos from stretching the entire bento grid and leaving blank space
+              under the supporting 2x2 cards. */}
           <figure
             style={{ ...frameStyle, margin: 0, padding: 0, overflow: "hidden" }}
             className="group flex flex-col"
@@ -159,17 +163,19 @@ const CampaignPhotoHighlights: React.FC<{
                   ? `Enlarge featured photo: ${hero.caption}`
                   : "Enlarge featured photo"
               }
-              className="relative block w-full flex-1 min-h-[240px] sm:min-h-[310px] p-0 border-0 bg-transparent cursor-pointer overflow-hidden aspect-[4/3] lg:aspect-auto"
+              className="relative block w-full aspect-[4/3] lg:aspect-auto lg:flex-1 lg:min-h-[260px] p-0 border-0 bg-transparent cursor-pointer overflow-hidden"
             >
-              <SparkThumb
-                sources={thumbSources(hero.url, 800)}
-                alt={hero.caption || "Featured activation photo"}
-                className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
-              />
+              <div className="absolute inset-0 w-full h-full">
+                <SparkThumb
+                  sources={thumbSources(hero.url, 800)}
+                  alt={hero.caption || "Featured activation photo"}
+                  className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                />
+              </div>
             </button>
             {hero.caption ? (
               <figcaption
-                className="truncate"
+                className="truncate shrink-0"
                 style={{
                   padding: "0.6rem 0.85rem",
                   fontSize: 12,
@@ -182,10 +188,14 @@ const CampaignPhotoHighlights: React.FC<{
             ) : null}
           </figure>
 
-          {/* Supporting 2x2 photo tiles */}
+          {/* Supporting 2x2 photo tiles (or 1x2 stacked column when exactly 2 supporting photos) */}
           <div
             className={`grid gap-3 ${
-              secondary.length === 1 ? "grid-cols-1" : "grid-cols-2"
+              secondary.length === 1
+                ? "grid-cols-1"
+                : secondary.length === 2
+                  ? "grid-cols-2 lg:grid-cols-1"
+                  : "grid-cols-2"
             }`}
           >
             {secondary.map((p, idx) => {
@@ -217,13 +227,17 @@ const CampaignPhotoHighlights: React.FC<{
                           ? `Enlarge photo: ${p.caption}`
                           : `Enlarge photo ${photoIdx + 1}`
                     }
-                    className="relative block w-full aspect-[4/3] p-0 border-0 bg-transparent cursor-pointer overflow-hidden"
+                    className={`relative block w-full grow ${
+                      secondary.length === 2 ? "aspect-[4/3] lg:aspect-[16/9]" : "aspect-[4/3]"
+                    } p-0 border-0 bg-transparent cursor-pointer overflow-hidden`}
                   >
-                    <SparkThumb
-                      sources={thumbSources(p.url, 400)}
-                      alt={p.caption || `Activation photo ${photoIdx + 1}`}
-                      className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.025]"
-                    />
+                    <div className="absolute inset-0 w-full h-full">
+                      <SparkThumb
+                        sources={thumbSources(p.url, 400)}
+                        alt={p.caption || `Activation photo ${photoIdx + 1}`}
+                        className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.025]"
+                      />
+                    </div>
                     {isLastBentoSlot ? (
                       <span
                         className="absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
@@ -240,7 +254,7 @@ const CampaignPhotoHighlights: React.FC<{
                   </button>
                   {p.caption && !isLastBentoSlot ? (
                     <figcaption
-                      className="truncate"
+                      className="truncate shrink-0"
                       style={{
                         padding: "0.45rem 0.65rem",
                         fontSize: 11.5,

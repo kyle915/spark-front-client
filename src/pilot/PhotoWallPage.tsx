@@ -313,10 +313,10 @@ const PhotoWallBody: React.FC<{
             className="rounded-xl overflow-hidden flex flex-col group"
             style={{ border: "1px solid var(--spark-border)" }}
           >
-            <div className="relative aspect-[4/3]" style={{ background: "rgba(var(--spark-ink-rgb),0.05)" }}>
+            <div className="relative aspect-[4/3] overflow-hidden" style={{ background: "rgba(var(--spark-ink-rgb),0.05)" }}>
               <button
                 type="button"
-                className="w-full h-full block"
+                className="absolute inset-0 w-full h-full block"
                 onClick={() => setLightboxIndex(idx)}
               >
                 <SparkThumb

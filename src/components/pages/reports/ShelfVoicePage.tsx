@@ -939,11 +939,13 @@ const ShelfVoiceBody: React.FC<{
                         className="rounded-lg overflow-hidden text-left cursor-pointer transition hover:opacity-95"
                         style={{ ...BORDER, background: "var(--spark-surface)" }}
                       >
-                        <div className="relative aspect-[4/3]">
-                          <SparkThumb
-                            sources={thumbSources(photo.photoUrl, 400)}
-                            alt={`${tag} shelf at ${pair.storeName}`}
-                          />
+                        <div className="relative aspect-[4/3] overflow-hidden">
+                          <div className="absolute inset-0 w-full h-full">
+                            <SparkThumb
+                              sources={thumbSources(photo.photoUrl, 400)}
+                              alt={`${tag} shelf at ${pair.storeName}`}
+                            />
+                          </div>
                           <span
                             className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[10px] font-semibold"
                             style={{
@@ -1028,13 +1030,15 @@ const ShelfVoiceBody: React.FC<{
                   <button
                     type="button"
                     onClick={() => setLightboxIndex(idx)}
-                    className="relative aspect-[4/3] w-full block cursor-pointer"
+                    className="relative aspect-[4/3] w-full block cursor-pointer overflow-hidden"
                     style={{ background: "var(--spark-surface-2)" }}
                   >
-                    <SparkThumb
-                      sources={thumbSources(p.photoUrl, 400)}
-                      alt={`Shelf photo at ${p.storeName}`}
-                    />
+                    <div className="absolute inset-0 w-full h-full">
+                      <SparkThumb
+                        sources={thumbSources(p.photoUrl, 400)}
+                        alt={`Shelf photo at ${p.storeName}`}
+                      />
+                    </div>
                     <span
                       className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold"
                       style={badge.style}

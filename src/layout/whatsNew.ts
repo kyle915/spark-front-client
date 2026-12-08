@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07ph",
+    date: "December 7, 2026",
+    title: "Photo Gallery & Highlights Layout Fix",
+    items: [
+      "Fixed Photo Highlights, shelf photo grids, and photo gallery sheets across Program Reports and shareable reports where tall portrait photos stretched neighboring cards and left empty white space beneath captions.",
+    ],
+  },
+  {
     id: "2026-12-07tfo",
     date: "December 7, 2026",
     title: "Track F: Realtime WebRTC Voice Debrief & Pitch Coach, EN/ES TTS Audio Briefs, Ask Spark Code Interpreter, Website Brand Builder, 512d Semantic Search & Golden Evals",
