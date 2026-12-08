@@ -123,6 +123,7 @@ const CampaignUpload: React.FC = () => {
   const [brandVars, setBrandVars] = useState<Record<string, string> | null>(
     null,
   );
+  const [payoutMethod, setPayoutMethod] = useState<"paypal" | "venmo">("paypal");
   const [payoutHandle, setPayoutHandle] = useState("");
   const [storeName, setStoreName] = useState("");
   const [purchaseDate, setPurchaseDate] = useState("");
@@ -131,6 +132,17 @@ const CampaignUpload: React.FC = () => {
   const [consumerName, setConsumerName] = useState("");
   const [consumerEmail, setConsumerEmail] = useState("");
   const [consumerPhone, setConsumerPhone] = useState("");
+
+  // Optional demo-attribution query params (?eventToken=... or ?eventId=...)
+  // carried on QR codes printed for a specific in-store demo.
+  const attributionParams = useMemo(() => {
+    if (typeof window === "undefined") return { eventToken: "", eventId: "" };
+    const qs = new URLSearchParams(window.location.search);
+    return {
+      eventToken: (qs.get("eventToken") || qs.get("event_token") || "").trim(),
+      eventId: (qs.get("eventId") || qs.get("event_id") || "").trim(),
+    };
+  }, []);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
@@ -250,7 +262,11 @@ const CampaignUpload: React.FC = () => {
       return;
     }
     if (!payoutHandle.trim()) {
-      setSubmitErr("Please enter your PayPal email so we can pay you.");
+      setSubmitErr(
+        payoutMethod === "venmo"
+          ? "Please enter your Venmo @handle so we can pay you."
+          : "Please enter your PayPal email so we can pay you.",
+      );
       return;
     }
     setSubmitting(true);
@@ -258,7 +274,13 @@ const CampaignUpload: React.FC = () => {
     try {
       const form = new FormData();
       form.append("image", file);
+      form.append("payoutMethod", payoutMethod);
       form.append("payoutHandle", payoutHandle.trim());
+      if (attributionParams.eventToken) {
+        form.append("eventToken", attributionParams.eventToken);
+      } else if (attributionParams.eventId) {
+        form.append("eventId", attributionParams.eventId);
+      }
       if (consumerName.trim()) form.append("consumerName", consumerName.trim());
       if (consumerEmail.trim())
         form.append("consumerEmail", consumerEmail.trim());
@@ -291,7 +313,9 @@ const CampaignUpload: React.FC = () => {
   }, [
     submitting,
     file,
+    payoutMethod,
     payoutHandle,
+    attributionParams,
     submitEndpoint,
     consumerName,
     consumerEmail,
@@ -349,8 +373,10 @@ const CampaignUpload: React.FC = () => {
         </h1>
         <p className="text-sm" style={{ opacity: 0.78 }}>
           We've got your receipt. Once it's verified we'll send your reward
-          {payoutHandle.trim() ? ` to ${payoutHandle.trim()} via PayPal` : ""}.
-          You can safely close this tab.
+          {payoutHandle.trim()
+            ? ` to ${payoutHandle.trim()} via ${payoutMethod === "venmo" ? "Venmo" : "PayPal"}`
+            : ""}
+          . You can safely close this tab.
         </p>
       </Shell>
     );
@@ -512,22 +538,59 @@ const CampaignUpload: React.FC = () => {
           )}
         </div>
 
-        {/* PayPal email — required, this is how the consumer gets paid. */}
-        <Field label="PayPal email">
-          <input
-            type="email"
-            value={payoutHandle}
-            onChange={(e) => setPayoutHandle(e.target.value)}
-            placeholder="you@email.com"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            className={CONTROL_CLS}
-          />
-          <p className="text-xs mt-1" style={{ opacity: 0.6 }}>
-            We'll send your reward here once your receipt is verified.
-          </p>
-        </Field>
+        {/* Payout method + handle — required, this is how the consumer gets paid. */}
+        <div>
+          <label className={LABEL_CLS}>How should we pay you?</label>
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            {(
+              [
+                { id: "paypal", label: "PayPal" },
+                { id: "venmo", label: "Venmo" },
+              ] as const
+            ).map((opt) => {
+              const active = payoutMethod === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPayoutMethod(opt.id)}
+                  aria-pressed={active}
+                  className="py-2 px-3 rounded-lg text-sm font-semibold cursor-pointer transition"
+                  style={
+                    active
+                      ? {
+                          background: pick(brandVars, "--color-primary", "#14160f"),
+                          color: pick(brandVars, "--color-primary-content", "#ffffff"),
+                          border: `1px solid ${pick(brandVars, "--color-primary", "#14160f")}`,
+                        }
+                      : {
+                          background: "#ffffff",
+                          color: "#14160f",
+                          border: "1px solid #dcddd5",
+                        }
+                  }
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <Field label={payoutMethod === "venmo" ? "Venmo @handle" : "PayPal email"}>
+            <input
+              type={payoutMethod === "venmo" ? "text" : "email"}
+              value={payoutHandle}
+              onChange={(e) => setPayoutHandle(e.target.value)}
+              placeholder={payoutMethod === "venmo" ? "@your-venmo" : "you@email.com"}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className={CONTROL_CLS}
+            />
+            <p className="text-xs mt-1" style={{ opacity: 0.6 }}>
+              We'll send your reward here once your receipt is verified.
+            </p>
+          </Field>
+        </div>
 
         <TextField
           label="Store"

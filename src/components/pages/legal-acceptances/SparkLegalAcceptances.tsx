@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchQuery, graphql } from "react-relay";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
 import environment from "@/api/relay/environment";
 import type { SparkLegalAcceptancesQuery } from "./__generated__/SparkLegalAcceptancesQuery.graphql";
 import {
@@ -105,16 +106,11 @@ const Inner = () => {
 
   return (
     <div className="space-y-6 max-w-7xl">
-      <div>
-        <h1 className="display text-4xl font-bold" style={{ letterSpacing: "-0.04em" }}>
-          Legal acceptances
-        </h1>
-        <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-          Admin and brand users must accept the Terms of Service and Acceptable Use
-          Policy, and acknowledge the Privacy Policy, before using Spark. Brand
-          ambassadors are not included.
-        </p>
-      </div>
+      <SparkPageHeader
+        eyebrow="System · Compliance"
+        title="Legal acceptances"
+        support="Admin and brand users must accept the Terms of Service and Acceptable Use Policy, and acknowledge the Privacy Policy, before using Spark. Brand ambassadors are not included."
+      />
 
       {loading ? (
         <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>

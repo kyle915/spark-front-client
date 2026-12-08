@@ -68,6 +68,16 @@ export const StoreProfileQuery = graphql`
         recapUuid
         eventDate
       }
+      rebates {
+        submitted
+        validated
+        paid
+        rejected
+        rebatePaid
+        rebateCommitted
+        receiptPurchaseTotal
+        redemptionRatePct
+      }
       staff @skip(if: $isClient) {
         inReview
         people {

@@ -58,6 +58,15 @@ export const CampaignReportQuery = graphql`
         text
         source
       }
+      rebates {
+        submitted
+        validated
+        paid
+        rebatePaid
+        rebateCommitted
+        receiptPurchaseTotal
+        redemptionRatePct
+      }
     }
   }
 `;

@@ -172,3 +172,18 @@ export const SendTestWebhookMutation = graphql`
     }
   }
 `;
+
+export const ReplayWebhookDeliveryMutation = graphql`
+  mutation SavedViewsWebhooksMutationsReplayWebhookDeliveryMutation(
+    $deliveryUuid: String!
+    $tenantId: ID
+  ) {
+    replayWebhookDelivery(deliveryUuid: $deliveryUuid, tenantId: $tenantId) {
+      ok
+      status
+      httpStatus
+      durationMs
+      error
+    }
+  }
+`;

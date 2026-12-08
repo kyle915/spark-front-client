@@ -399,6 +399,7 @@ export const PilotQueriesRetailerPosPageQuery = graphql`
         notes
         lastIngestedAt
         dropUrlPath
+        emailDropAddress
         createdAt
       }
       recentDrops {

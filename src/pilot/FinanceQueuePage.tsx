@@ -1,6 +1,9 @@
 import React, { Suspense, useState } from "react";
-import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { fetchQuery } from "relay-runtime";
+import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { useAuthStore } from "@/store/authStore";
+import { FinanceExceptionDisputePackQuery } from "@/api/queries/FinanceDisputePackQuery";
+import type { FinanceDisputePackQuery as FinanceDisputePackQueryType } from "@/api/queries/__generated__/FinanceDisputePackQuery.graphql";
 import {
   exceptionStatusLabel,
   formatHonestMoney,
@@ -94,6 +97,19 @@ const FinanceBody: React.FC<{
   const [visitMatchByUuid, setVisitMatchByUuid] = useState<
     Record<string, string>
   >({});
+  const relayEnv = useRelayEnvironment();
+  const [polishedByUuid, setPolishedByUuid] = useState<
+    Record<
+      string,
+      {
+        summary: string;
+        source: string;
+        facts: ReadonlyArray<string>;
+        suggestedNextStep: string;
+      }
+    >
+  >({});
+  const [polishingUuid, setPolishingUuid] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
   if (!ws || !q) {
@@ -256,56 +272,118 @@ const FinanceBody: React.FC<{
                     className="pt-3 space-y-3 text-xs"
                     style={{ borderTop: "1px solid var(--spark-border)" }}
                   >
-                    {exc.disputePack ? (
-                      <div
-                        className="rounded-xl p-3 space-y-2"
-                        style={{
-                          background: "var(--spark-surface-2, var(--spark-surface))",
-                          border: "1px solid var(--spark-border)",
-                        }}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-semibold">Dispute pack</p>
-                          <button
-                            type="button"
-                            className="px-2.5 py-1 rounded-lg font-semibold"
-                            style={FIELD_STYLE}
-                            onClick={async () => {
-                              const pack = exc.disputePack;
-                              if (!pack) return;
-                              const blob = [
-                                pack.summary,
-                                "",
-                                ...(pack.facts || []),
-                                "",
-                                `Next: ${pack.suggestedNextStep}`,
-                              ].join("\n");
-                              try {
-                                await navigator.clipboard.writeText(blob);
-                                setBanner("Dispute note copied.");
-                              } catch {
-                                setBanner("Could not copy — select the note manually.");
-                              }
-                            }}
-                          >
-                            Copy dispute note
-                          </button>
+                    {(() => {
+                      const activePack = polishedByUuid[exc.uuid] ?? exc.disputePack;
+                      if (!activePack) return null;
+                      const packText = [
+                        `Finance Dispute Pack — ${ws.tenantName}`,
+                        `Exception: ${exc.exceptionType.replace(/_/g, " ")} — ${exc.explanation}`,
+                        "",
+                        activePack.summary,
+                        "",
+                        ...(activePack.facts || []).map((f) => `- ${f}`),
+                        "",
+                        `Suggested next step: ${activePack.suggestedNextStep}`,
+                      ].join("\n");
+                      return (
+                        <div
+                          className="rounded-xl p-3 space-y-2"
+                          style={{
+                            background: "var(--spark-surface-2, var(--spark-surface))",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold">Dispute pack</p>
+                              <span className="chip chip-sm chip-muted">
+                                {activePack.source === "ai" ? "AI-polished" : "Rules brief"}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={polishingUuid === exc.uuid}
+                                className="px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
+                                style={PRIMARY_BTN_STYLE}
+                                onClick={async () => {
+                                  setPolishingUuid(exc.uuid);
+                                  setBanner(null);
+                                  try {
+                                    const res = await fetchQuery<FinanceDisputePackQueryType>(
+                                      relayEnv,
+                                      FinanceExceptionDisputePackQuery,
+                                      { exceptionUuid: exc.uuid, polish: true },
+                                    ).toPromise();
+                                    if (res?.financeExceptionDisputePack) {
+                                      setPolishedByUuid((prev) => ({
+                                        ...prev,
+                                        [exc.uuid]: res.financeExceptionDisputePack!,
+                                      }));
+                                      setBanner("Dispute pack polished with evidence.");
+                                    }
+                                  } catch {
+                                    setBanner("Could not polish dispute pack right now.");
+                                  } finally {
+                                    setPolishingUuid(null);
+                                  }
+                                }}
+                              >
+                                {polishingUuid === exc.uuid
+                                  ? "Polishing…"
+                                  : "Polish with AI"}
+                              </button>
+                              <button
+                                type="button"
+                                className="px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
+                                style={FIELD_STYLE}
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(packText);
+                                    setBanner("Dispute note copied.");
+                                  } catch {
+                                    setBanner("Could not copy — select the note manually.");
+                                  }
+                                }}
+                              >
+                                Copy note
+                              </button>
+                              <button
+                                type="button"
+                                className="px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
+                                style={FIELD_STYLE}
+                                onClick={() => {
+                                  const blob = new Blob([packText], {
+                                    type: "text/plain;charset=utf-8",
+                                  });
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement("a");
+                                  a.href = url;
+                                  a.download = `dispute-pack-${exc.uuid.slice(0, 8)}.txt`;
+                                  a.click();
+                                  URL.revokeObjectURL(url);
+                                }}
+                              >
+                                Download .txt
+                              </button>
+                            </div>
+                          </div>
+                          <p style={{ color: "var(--spark-text)" }}>
+                            {activePack.summary}
+                          </p>
+                          {activePack.facts?.length ? (
+                            <ul className="space-y-0.5 mono" style={META}>
+                              {activePack.facts.map((line) => (
+                                <li key={line}>{line}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          <p style={META}>
+                            Next: {activePack.suggestedNextStep}
+                          </p>
                         </div>
-                        <p style={{ color: "var(--spark-text)" }}>
-                          {exc.disputePack.summary}
-                        </p>
-                        {exc.disputePack.facts?.length ? (
-                          <ul className="space-y-0.5 mono" style={META}>
-                            {exc.disputePack.facts.map((line) => (
-                              <li key={line}>{line}</li>
-                            ))}
-                          </ul>
-                        ) : null}
-                        <p style={META}>
-                          Next: {exc.disputePack.suggestedNextStep}
-                        </p>
-                      </div>
-                    ) : null}
+                      );
+                    })()}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                       <select
                         value={exc.ownerUserId ?? ""}

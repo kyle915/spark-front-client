@@ -29,6 +29,14 @@ import { DeleteReceiptCampaignMutation } from "@/api/mutations/DeleteReceiptCamp
 import type { DeleteReceiptCampaignMutation as DeleteReceiptCampaignMutationType } from "@api/mutations/__generated__/DeleteReceiptCampaignMutation.graphql";
 import { RunReceiptOcrMutation } from "@/api/mutations/RunReceiptOcrMutation";
 import type { RunReceiptOcrMutation as RunReceiptOcrMutationType } from "@api/mutations/__generated__/RunReceiptOcrMutation.graphql";
+import {
+  BulkApproveCleanReceiptsMutation,
+  BulkMarkReceiptsPaidMutation,
+  ExportReceiptsPaypalMassPayCsvMutation,
+} from "@/api/mutations/ReceiptBulkMutations";
+import type { ReceiptBulkMutationsBulkApproveCleanReceiptsMutation as BulkApproveCleanType } from "@api/mutations/__generated__/ReceiptBulkMutationsBulkApproveCleanReceiptsMutation.graphql";
+import type { ReceiptBulkMutationsBulkMarkReceiptsPaidMutation as BulkMarkPaidType } from "@api/mutations/__generated__/ReceiptBulkMutationsBulkMarkReceiptsPaidMutation.graphql";
+import type { ReceiptBulkMutationsExportReceiptsPaypalMassPayCsvMutation as ExportMassPayType } from "@api/mutations/__generated__/ReceiptBulkMutationsExportReceiptsPaypalMassPayCsvMutation.graphql";
 import { fetchQuery } from "react-relay";
 import environment from "@/api/relay/environment";
 import { UploadUrlQuery } from "@/api/queries/UploadUrlQuery";
@@ -1350,6 +1358,14 @@ const SubmissionsQueue: React.FC<{
   const [ocrCommit] = useMutation<RunReceiptOcrMutationType>(
     RunReceiptOcrMutation,
   );
+  const [bulkApproveCommit, bulkApproving] = useMutation<BulkApproveCleanType>(
+    BulkApproveCleanReceiptsMutation,
+  );
+  const [bulkPayCommit, bulkPaying] = useMutation<BulkMarkPaidType>(
+    BulkMarkReceiptsPaidMutation,
+  );
+  const [exportMassPayCommit, exportingMassPay] =
+    useMutation<ExportMassPayType>(ExportReceiptsPaypalMassPayCsvMutation);
 
   // Local overrides keyed by receipt id so a row reflects its new state
   // after a review / payout / OCR run without waiting on a refetch.
@@ -1362,6 +1378,7 @@ const SubmissionsQueue: React.FC<{
   const [ocrBusyId, setOcrBusyId] = useState<string | null>(null);
   const [triageFilter, setTriageFilter] = useState<PendingTriageFilter>("all");
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false);
+  const [bulkPayConfirmOpen, setBulkPayConfirmOpen] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
   const autoOcrAttemptedRef = useRef<Set<string>>(new Set());
   const autoOcrHaltedRef = useRef(false);
@@ -1618,52 +1635,145 @@ const SubmissionsQueue: React.FC<{
     runOcr(nextReceipt, { silent: true });
   }, [tab, ocrBusyId, visible, runOcr]);
 
-  const batchValidatePreMatched = async () => {
-    if (batchBusy || readyToValidate.length === 0) return;
+  const batchValidatePreMatched = () => {
+    if (batchBusy || bulkApproving || readyToValidate.length === 0) return;
     setBatchBusy(true);
-    let validated = 0;
-    for (const receipt of readyToValidate) {
-      await new Promise<void>((resolve) => {
-        reviewCommit({
-          variables: {
-            input: {
-              id: receipt.id,
-              status: "validated",
-              note: "Auto-OCR pre-check matched",
-            },
-          },
-          onCompleted: (res) => {
-            const payload = res.reviewReceipt;
-            if (payload?.success) {
-              validated += 1;
-              setOverrides((prev) => ({
-                ...prev,
-                [receipt.id]: {
-                  ...prev[receipt.id],
-                  status: payload.receipt?.status ?? "validated",
-                  reviewNote:
-                    payload.receipt?.reviewNote ??
-                    "Auto-OCR pre-check matched",
-                },
-              }));
+    const targetIds = readyToValidate.map((r) => r.id);
+    bulkApproveCommit({
+      variables: {
+        input: {
+          campaignId,
+          receiptIds: targetIds,
+          limit: Math.max(100, targetIds.length),
+        },
+      },
+      onCompleted: (res) => {
+        setBatchBusy(false);
+        setBatchConfirmOpen(false);
+        const payload = res.bulkApproveCleanReceipts;
+        if (payload?.success && payload.approvedCount > 0) {
+          setOverrides((prev) => {
+            const next = { ...prev };
+            for (const id of targetIds) {
+              next[id] = {
+                ...next[id],
+                status: "validated",
+                reviewNote: next[id]?.reviewNote ?? "Auto-OCR pre-check matched",
+              };
             }
-            resolve();
-          },
-          onError: () => resolve(),
-        });
-      });
-    }
-    setBatchBusy(false);
-    setBatchConfirmOpen(false);
-    if (validated > 0) {
-      showAlert(
-        `Validated ${validated} pre-matched receipt${validated === 1 ? "" : "s"}.`,
-        "success",
-      );
-      onQueueChanged?.();
-    } else {
-      showAlert("No receipts could be validated.", "warning");
-    }
+            return next;
+          });
+          showAlert(
+            payload.message ||
+              `Validated ${payload.approvedCount} pre-matched receipt${payload.approvedCount === 1 ? "" : "s"}.`,
+            "success",
+          );
+          onQueueChanged?.();
+        } else {
+          showAlert(
+            payload?.message || "No receipts could be validated.",
+            "warning",
+          );
+        }
+      },
+      onError: (err) => {
+        setBatchBusy(false);
+        setBatchConfirmOpen(false);
+        showAlert(`Batch validate failed: ${err.message}`, "error");
+      },
+    });
+  };
+
+  const awaitingTotal = useMemo(() => {
+    if (tab !== "awaiting") return 0;
+    return visible.reduce((sum, r) => sum + (parseMoney(r.rewardAmount) ?? 0), 0);
+  }, [tab, visible]);
+
+  const exportMassPayCsv = () => {
+    if (exportingMassPay || visible.length === 0) return;
+    exportMassPayCommit({
+      variables: {
+        input: {
+          campaignId,
+          receiptIds: visible.map((r) => r.id),
+        },
+      },
+      onCompleted: (res) => {
+        const payload = res.exportReceiptsPaypalMassPayCsv;
+        if (payload?.success && payload.csvText) {
+          const blob = new Blob([payload.csvText], {
+            type: "text/csv;charset=utf-8",
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = payload.filename || "paypal-mass-pay.csv";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showAlert(
+            payload.message ||
+              `Exported ${payload.rowCount} payouts ($${payload.totalAmount.toFixed(2)}) for PayPal Mass Pay.`,
+            "success",
+          );
+        } else {
+          showAlert(
+            payload?.message || "No eligible PayPal payouts to export.",
+            "warning",
+          );
+        }
+      },
+      onError: (err) => {
+        showAlert(`Mass Pay CSV export failed: ${err.message}`, "error");
+      },
+    });
+  };
+
+  const bulkMarkAwaitingPaid = () => {
+    if (bulkPaying || visible.length === 0) return;
+    const targetIds = visible.map((r) => r.id);
+    bulkPayCommit({
+      variables: {
+        input: {
+          campaignId,
+          receiptIds: targetIds,
+        },
+      },
+      onCompleted: (res) => {
+        setBulkPayConfirmOpen(false);
+        const payload = res.bulkMarkReceiptsPaid;
+        if (payload?.success && payload.paidCount > 0) {
+          const nowIso = new Date().toISOString();
+          setOverrides((prev) => {
+            const next = { ...prev };
+            for (const id of targetIds) {
+              next[id] = {
+                ...next[id],
+                status: "validated",
+                paidAt: nowIso,
+              };
+            }
+            return next;
+          });
+          showAlert(
+            payload.message ||
+              `Marked ${payload.paidCount} receipt${payload.paidCount === 1 ? "" : "s"} paid ($${payload.totalAmount.toFixed(2)}) and notified shoppers.`,
+            "success",
+          );
+          onQueueChanged?.();
+        } else {
+          showAlert(
+            payload?.message || "No awaiting receipts were marked paid.",
+            "warning",
+          );
+        }
+      },
+      onError: (err) => {
+        setBulkPayConfirmOpen(false);
+        showAlert(`Bulk payout failed: ${err.message}`, "error");
+      },
+    });
   };
 
   if (visible.length === 0) {
@@ -1674,7 +1784,8 @@ const SubmissionsQueue: React.FC<{
     );
   }
 
-  const busy = reviewing || payingMut || batchBusy;
+  const busy =
+    reviewing || payingMut || batchBusy || bulkApproving || bulkPaying;
 
   const triageOptions: Array<{
     key: PendingTriageFilter;
@@ -1718,7 +1829,7 @@ const SubmissionsQueue: React.FC<{
               );
             })}
           </div>
-          {readyToValidate.length >= 2 && (
+          {readyToValidate.length >= 1 && (
             <button
               type="button"
               disabled={busy}
@@ -1729,6 +1840,43 @@ const SubmissionsQueue: React.FC<{
               ✓ Validate {readyToValidate.length} pre-matched
             </button>
           )}
+        </div>
+      )}
+
+      {tab === "awaiting" && visible.length > 0 && (
+        <div
+          className="spark-card p-3.5 flex flex-wrap items-center justify-between gap-3"
+          aria-label="Batch payout actions"
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-semibold">
+              {visible.length} validated receipt{visible.length === 1 ? "" : "s"} awaiting payout
+              {awaitingTotal > 0 ? ` · $${awaitingTotal.toFixed(2)} total` : ""}
+            </p>
+            <p className="text-[11px] mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+              Export a PayPal Mass Pay CSV to pay shoppers in one batch, then mark all paid to send confirmation alerts.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={exportingMassPay || busy}
+              onClick={exportMassPayCsv}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              style={ghostButton}
+            >
+              {exportingMassPay ? "Exporting…" : "⬇ Export PayPal Mass Pay CSV"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setBulkPayConfirmOpen(true)}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              style={limeButton}
+            >
+              ✓ Mark {visible.length} paid
+            </button>
+          </div>
         </div>
       )}
 
@@ -1767,10 +1915,35 @@ const SubmissionsQueue: React.FC<{
               .
             </>
           }
-          onConfirm={() => void batchValidatePreMatched()}
+          onConfirm={() => batchValidatePreMatched()}
           onCancel={() => {
-            if (batchBusy) return;
+            if (batchBusy || bulkApproving) return;
             setBatchConfirmOpen(false);
+          }}
+        />
+      )}
+
+      {bulkPayConfirmOpen && (
+        <ConfirmDialog
+          title={`Mark ${visible.length} receipt${visible.length === 1 ? "" : "s"} paid?`}
+          kicker="Batch payout"
+          confirmLabel={`Mark ${visible.length} paid`}
+          busy={bulkPaying}
+          body={
+            <>
+              All {visible.length} validated receipt{visible.length === 1 ? "" : "s"}
+              {awaitingTotal > 0 ? ` ($${awaitingTotal.toFixed(2)} total)` : ""} will
+              move to{" "}
+              <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                Paid
+              </span>{" "}
+              and shoppers with an email or phone number will receive an automatic payout confirmation.
+            </>
+          }
+          onConfirm={() => bulkMarkAwaitingPaid()}
+          onCancel={() => {
+            if (bulkPaying) return;
+            setBulkPayConfirmOpen(false);
           }}
         />
       )}

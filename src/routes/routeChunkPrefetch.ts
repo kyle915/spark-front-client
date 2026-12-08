@@ -80,6 +80,9 @@ const ROUTE_CHUNK_LOADERS: Record<string, ChunkLoader> = {
   "/plans-billing": () => import("@/pilot/PlansAndBillingPage"),
   "/field-marketing": () => import("@/field/FieldMarketing"),
   "/requests/bulk-upload": () => import("@/requests/SparkBulkUpload"),
+  "/inventory": () => import("@/components/pages/inventory/SparkInventory"),
+  "/portfolio": () => import("@/components/pages/portfolio/SparkPortfolio"),
+  "/campaign-cost": () => import("@/components/pages/staffing/SparkCampaignCost"),
 };
 
 const prefetchedPaths = new Set<string>();

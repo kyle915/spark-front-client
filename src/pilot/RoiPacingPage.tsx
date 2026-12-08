@@ -1,9 +1,13 @@
 import React, { Suspense, useEffect, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
-import { UpsertDemoBudgetTargetMutation } from "@/api/mutations/RoiPacingMutations";
+import {
+  DeleteDemoBudgetTargetMutation,
+  UpsertDemoBudgetTargetMutation,
+} from "@/api/mutations/RoiPacingMutations";
 import type { RoiPacingQueriesPageQuery as PacingQueryType } from "@/api/queries/__generated__/RoiPacingQueriesPageQuery.graphql";
 import type { RoiPacingMutationsUpsertDemoBudgetTargetMutation as UpsertMutationType } from "@/api/mutations/__generated__/RoiPacingMutationsUpsertDemoBudgetTargetMutation.graphql";
+import type { RoiPacingMutationsDeleteDemoBudgetTargetMutation as DeleteMutationType } from "@/api/mutations/__generated__/RoiPacingMutationsDeleteDemoBudgetTargetMutation.graphql";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -128,7 +132,16 @@ const PacingBody: React.FC<{
   const [commitUpsert, saving] = useMutation<UpsertMutationType>(
     UpsertDemoBudgetTargetMutation,
   );
+  const [commitDeleteTarget, deletingTarget] = useMutation<DeleteMutationType>(
+    DeleteDemoBudgetTargetMutation,
+  );
   const [amount, setAmount] = useState(pacing?.targetAmount ?? "");
+  const [capScopeType, setCapScopeType] = useState<"retailer" | "market">(
+    "retailer",
+  );
+  const [capScopeLabel, setCapScopeLabel] = useState("");
+  const [capAmount, setCapAmount] = useState("");
+  const [capNotes, setCapNotes] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
 
   useEffect(() => {
@@ -271,7 +284,7 @@ const PacingBody: React.FC<{
             </label>
             <button
               type="button"
-              className="rounded-lg px-4 py-2 text-xs font-semibold"
+              className="rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
               style={PRIMARY_BTN_STYLE}
               disabled={saving}
               onClick={saveTarget}
@@ -281,6 +294,218 @@ const PacingBody: React.FC<{
           </div>
         ) : null}
       </section>
+
+      {(() => {
+        const scopedTargets = (pacing.targets ?? []).filter(
+          (t) => t.scopeType !== "workspace",
+        );
+        const saveScopedCap = () => {
+          const label = capScopeLabel.trim();
+          if (!label || !capAmount.trim()) return;
+          const key = label
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "");
+          setBanner(null);
+          commitUpsert({
+            variables: {
+              targetAmount: capAmount.trim(),
+              month,
+              scopeType: capScopeType,
+              scopeKey: key || label.toLowerCase(),
+              scopeLabel: label,
+              notes: capNotes.trim(),
+            },
+            onCompleted: (res) => {
+              if (res.upsertDemoBudgetTarget?.ok) {
+                setBanner(`Saved ${capScopeType} budget cap for ${label}.`);
+                setCapScopeLabel("");
+                setCapAmount("");
+                setCapNotes("");
+                bump();
+              } else {
+                setBanner(
+                  res.upsertDemoBudgetTarget?.reason || "Could not save cap.",
+                );
+              }
+            },
+            onError: () => setBanner("Could not save scoped budget cap."),
+          });
+        };
+
+        if (!pacing.canEditBudget && scopedTargets.length === 0) return null;
+        return (
+          <section className="spark-card spark-panel space-y-4" style={BORDER}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="spark-panel-title">
+                  Retailer &amp; Market Budget Caps
+                </h2>
+                <p className="text-xs mt-0.5" style={META}>
+                  Set monthly demo spend caps per retailer chain or market so spend stays balanced across key accounts.
+                </p>
+              </div>
+              <span className="text-xs tab-num" style={META}>
+                {scopedTargets.length} active cap
+                {scopedTargets.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            {pacing.canEditBudget ? (
+              <div className="flex flex-wrap items-end gap-2.5 text-xs">
+                <label className="space-y-1">
+                  <span style={META}>Scope</span>
+                  <select
+                    value={capScopeType}
+                    onChange={(e) =>
+                      setCapScopeType(e.target.value as "retailer" | "market")
+                    }
+                    className="block rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  >
+                    <option value="retailer">Retailer</option>
+                    <option value="market">Market</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span style={META}>
+                    {capScopeType === "retailer" ? "Retailer name" : "Market name"}
+                  </span>
+                  <input
+                    value={capScopeLabel}
+                    onChange={(e) => setCapScopeLabel(e.target.value)}
+                    placeholder={
+                      capScopeType === "retailer"
+                        ? "Whole Foods Market"
+                        : "Austin, TX"
+                    }
+                    className="block rounded-lg px-3 py-2 w-48"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span style={META}>Monthly cap ($)</span>
+                  <input
+                    value={capAmount}
+                    onChange={(e) => setCapAmount(e.target.value)}
+                    placeholder="2500.00"
+                    className="block rounded-lg px-3 py-2 w-32 tab-num"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1 flex-1 min-w-[160px]">
+                  <span style={META}>Note (optional)</span>
+                  <input
+                    value={capNotes}
+                    onChange={(e) => setCapNotes(e.target.value)}
+                    placeholder="Q4 promo push"
+                    className="block w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={saving || !capScopeLabel.trim() || !capAmount.trim()}
+                  onClick={saveScopedCap}
+                  className="rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
+                  style={PRIMARY_BTN_STYLE}
+                >
+                  Add cap
+                </button>
+              </div>
+            ) : null}
+
+            {scopedTargets.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {scopedTargets.map((t) => {
+                  const lbMatch = pacing.leaderboard.find(
+                    (row) =>
+                      row.groupLabel.toLowerCase() ===
+                        t.scopeLabel.toLowerCase() ||
+                      row.groupKey.toLowerCase() === t.scopeKey.toLowerCase(),
+                  );
+                  const spent = Number(lbMatch?.demoDollars || 0);
+                  const capNum = Number(t.targetAmount || 0);
+                  const pct = capNum > 0 ? Math.round((spent / capNum) * 100) : 0;
+                  return (
+                    <div
+                      key={t.uuid}
+                      className="rounded-xl p-3.5 space-y-2 text-xs"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="chip chip-sm chip-muted uppercase">
+                            {t.scopeType}
+                          </span>
+                          <p className="font-bold text-sm mt-1">{t.scopeLabel}</p>
+                        </div>
+                        {pacing.canEditBudget ? (
+                          <button
+                            type="button"
+                            disabled={deletingTarget}
+                            onClick={() => {
+                              commitDeleteTarget({
+                                variables: { uuid: t.uuid },
+                                onCompleted: () => {
+                                  setBanner(`Removed cap for ${t.scopeLabel}.`);
+                                  bump();
+                                },
+                              });
+                            }}
+                            className="px-2 py-0.5 rounded font-semibold cursor-pointer"
+                            style={FIELD_STYLE}
+                          >
+                            Remove
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="flex items-baseline justify-between tab-num">
+                        <span className="font-bold">
+                          {money(t.targetAmount)} cap
+                        </span>
+                        {lbMatch ? (
+                          <span
+                            style={{
+                              color:
+                                pct > 100
+                                  ? "var(--spark-warn-ink)"
+                                  : "var(--spark-text-meta)",
+                            }}
+                          >
+                            {money(String(spent))} spent ({pct}%)
+                          </span>
+                        ) : (
+                          <span style={META}>No spend logged yet</span>
+                        )}
+                      </div>
+                      <div
+                        className="h-1.5 rounded-full overflow-hidden"
+                        style={{ background: "var(--spark-border)" }}
+                      >
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.min(100, pct)}%`,
+                            background:
+                              pct > 100
+                                ? "var(--spark-orange)"
+                                : "var(--spark-lime)",
+                          }}
+                        />
+                      </div>
+                      {t.notes ? <p style={META}>{t.notes}</p> : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </section>
+        );
+      })()}
 
       <section className="spark-card spark-panel" style={BORDER}>
         <div className="spark-panel-head">

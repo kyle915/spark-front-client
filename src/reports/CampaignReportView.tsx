@@ -50,6 +50,16 @@ export type CampaignReportBa = {
 };
 export type CampaignReportQuote = { text: string; source?: string | null };
 
+export type CampaignReportRebates = {
+  submitted: number;
+  validated: number;
+  paid: number;
+  rebatePaid: number;
+  rebateCommitted: number;
+  receiptPurchaseTotal: number;
+  redemptionRatePct?: number | null;
+};
+
 export type CampaignReportData = {
   requestId: string;
   brandName: string;
@@ -61,6 +71,7 @@ export type CampaignReportData = {
   photos: ReadonlyArray<CampaignReportPhoto>;
   ambassadors: ReadonlyArray<CampaignReportBa>;
   highlights: ReadonlyArray<CampaignReportQuote>;
+  rebates?: CampaignReportRebates | null;
 };
 
 const C = {
@@ -481,6 +492,67 @@ const CampaignReportView: React.FC<{
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Consumer Rebate Redemption & Trial Attribution */}
+      {report.rebates && report.rebates.submitted > 0 ? (
+        <section
+          aria-label="Consumer rebate redemptions"
+          style={{ ...cardStyle, padding: "1.25rem 1.35rem" }}
+          className="spark-print-keep"
+        >
+          <SectionHeading
+            title="Consumer rebate redemptions"
+            subtitle="Verified shopper rebate submissions attributed to activations in this campaign."
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
+            <div>
+              <p className="text-xs m-0" style={{ color: C.muted }}>
+                Submissions
+              </p>
+              <p className="display text-2xl font-semibold tab-num m-0 mt-0.5" style={{ color: C.text }}>
+                {nf(report.rebates.submitted)}
+              </p>
+              <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: C.muted }}>
+                {nf(report.rebates.validated)} validated · {nf(report.rebates.paid)} paid
+              </p>
+            </div>
+            <div>
+              <p className="text-xs m-0" style={{ color: C.muted }}>
+                Rebates paid
+              </p>
+              <p className="display text-2xl font-semibold tab-num m-0 mt-0.5" style={{ color: C.accent }}>
+                ${report.rebates.rebatePaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+              {report.rebates.rebateCommitted > 0 ? (
+                <p className="text-xs m-0 mt-0.5 tab-num" style={{ color: C.muted }}>
+                  ${report.rebates.rebateCommitted.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} awaiting payout
+                </p>
+              ) : null}
+            </div>
+            <div>
+              <p className="text-xs m-0" style={{ color: C.muted }}>
+                Receipt purchase volume
+              </p>
+              <p className="display text-2xl font-semibold tab-num m-0 mt-0.5" style={{ color: C.text }}>
+                ${report.rebates.receiptPurchaseTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs m-0" style={{ color: C.muted }}>
+                Redemption rate
+              </p>
+              <p className="display text-2xl font-semibold tab-num m-0 mt-0.5" style={{ color: C.text }}>
+                {report.rebates.redemptionRatePct != null
+                  ? `${report.rebates.redemptionRatePct.toFixed(1)}%`
+                  : "—"}
+              </p>
+              <p className="text-xs m-0 mt-0.5" style={{ color: C.muted }}>
+                Validated vs. consumers reached
+              </p>
+            </div>
           </div>
         </section>
       ) : null}

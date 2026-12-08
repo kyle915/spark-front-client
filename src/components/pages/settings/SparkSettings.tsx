@@ -408,36 +408,100 @@ export default function SparkSettings() {
           </div>
 
           {isAdmin ? (
-            <div
-              className="flex items-center gap-3 py-3 px-3 rounded-xl"
-              style={{
-                background: "rgba(var(--spark-ink-rgb),0.025)",
-                border: "1px solid var(--spark-border)",
-              }}
-            >
-              <div className="flex-1">
-                <p className="text-sm font-medium">
-                  Sample Brand Sandbox (Admin Preview)
-                </p>
-                <p
-                  className="text-xs"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  Internal admin-only preview using fictional brand and store data ahead of future public launch.
-                </p>
-              </div>
-              <Link
-                to="/sandbox"
-                className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+            <>
+              <div
+                className="flex items-center gap-3 py-3 px-3 rounded-xl"
                 style={{
-                  background: "transparent",
-                  color: "var(--spark-text)",
+                  background: "rgba(var(--spark-ink-rgb),0.025)",
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                Open Sandbox →
-              </Link>
-            </div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium">
+                    Brand Theme &amp; Public Page Styling
+                  </p>
+                  <p
+                    className="text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Customize brand colors and logo styling applied to public rebate, request, and report links.
+                  </p>
+                </div>
+                <Link
+                  to="/customize-theme"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                  style={{
+                    background: "transparent",
+                    color: "var(--spark-text)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  Customize →
+                </Link>
+              </div>
+
+              <div
+                className="flex items-center gap-3 py-3 px-3 rounded-xl"
+                style={{
+                  background: "rgba(var(--spark-ink-rgb),0.025)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="flex-1">
+                  <p className="text-sm font-medium">
+                    Legal Acceptances &amp; Compliance Audit
+                  </p>
+                  <p
+                    className="text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Review which admin and brand users have accepted the Terms of Service and export compliance CSVs.
+                  </p>
+                </div>
+                <Link
+                  to="/legal-acceptances"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                  style={{
+                    background: "transparent",
+                    color: "var(--spark-text)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  View Audit →
+                </Link>
+              </div>
+
+              <div
+                className="flex items-center gap-3 py-3 px-3 rounded-xl"
+                style={{
+                  background: "rgba(var(--spark-ink-rgb),0.025)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="flex-1">
+                  <p className="text-sm font-medium">
+                    Sample Brand Sandbox (Admin Preview)
+                  </p>
+                  <p
+                    className="text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Internal admin-only preview using fictional brand and store data ahead of future public launch.
+                  </p>
+                </div>
+                <Link
+                  to="/sandbox"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                  style={{
+                    background: "transparent",
+                    color: "var(--spark-text)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  Open Sandbox →
+                </Link>
+              </div>
+            </>
           ) : null}
 
           {/* Google Sheet append observability — last sync, errors, REQ link */}

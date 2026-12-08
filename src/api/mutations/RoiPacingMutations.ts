@@ -31,6 +31,15 @@ export const UpsertDemoBudgetTargetMutation = graphql`
   }
 `;
 
+export const DeleteDemoBudgetTargetMutation = graphql`
+  mutation RoiPacingMutationsDeleteDemoBudgetTargetMutation($uuid: String!) {
+    deleteDemoBudgetTarget(uuid: $uuid) {
+      ok
+      reason
+    }
+  }
+`;
+
 /** Shared discard — clears the notice for every Ignite admin, not localStorage. */
 export const DiscardTodayAttentionItemsMutation = graphql`
   mutation RoiPacingMutationsDiscardTodayAttentionItemsMutation(

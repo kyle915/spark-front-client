@@ -199,9 +199,6 @@ export function prefetchHotRoutes(opts?: { isClient?: boolean }): void {
 }
 
 // ─── Lazy: dashboard variants, all leaf routes ────────────────────────
-const DashboardRetail = lazyDefault(
-  () => import("@/components/pages/dashboard-retail/DashboardRetail"),
-);
 // Requests (legacy)
 const RequestsList = lazyDefault(() => import("@/requests/RequestsList"));
 const RequestView = lazyDefault(() => import("@/requests/RequestView"));
@@ -214,8 +211,6 @@ const CreateEvent = lazyDefault(() => import("@/events/CreateEvent"));
 const EditEvent = lazyDefault(() => import("@/events/EditEvent"));
 const EventView = lazyDefault(() => import("@/events/EventView"));
 const SparkEventView = lazyDefault(() => import("@/events/SparkEventView"));
-const TodayEvents = lazyDefault(() => import("@/events/TodayEvents"));
-const TodayEventsMap = lazyDefault(() => import("@/events/TodayEventsMap"));
 const CreateEventWithoutRequest = lazyDefault(
   () => import("@/events/CreateEventWithoutRequest"),
 );
@@ -321,7 +316,6 @@ const SparkRecapTemplateEdit = lazyDefault(
       "@/components/pages/recap-templates/SparkRecapTemplateEdit"
     ),
 );
-const RecapCustomList = lazyDefault(() => import("@/recap/RecapCustomList"));
 const RecapView = lazyDefault(() => import("@/recap/RecapView"));
 const RecapCustomView = lazyDefault(loadRecapCustomView);
 // Client-facing recap sign-off list (/my-approvals). The clean counterpart
@@ -731,7 +725,7 @@ const DashboardLinks = {
     { path: "/", component: <DashboardEvents />, isPublic: false },
     {
       path: "/retail-dashboard",
-      component: <DashboardRetail />,
+      component: <Navigate to="/reports" replace />,
       isPublic: false,
     },
   ],
@@ -1314,11 +1308,11 @@ const EventsLinks = {
       component: <EventsList fixedFilters={{ edited: true }} />,
       isPublic: false,
     },
-    { path: "/events/today", component: <TodayEvents />, isPublic: false },
-    { path: "/events/map", component: <TodayEventsMap />, isPublic: false },
+    { path: "/events/today", component: <Navigate to="/today" replace />, isPublic: false },
+    { path: "/events/map", component: <Navigate to="/account-map" replace />, isPublic: false },
     {
       path: "/events/archived",
-      component: <EventsList fixedFilters={{ archived: true }} />,
+      component: <Navigate to="/requests/list" replace />,
       isPublic: false,
     },
     {
@@ -1485,7 +1479,7 @@ const RecapLinks = {
     },
     {
       path: "/recaps/custom-list",
-      component: <RecapCustomList />,
+      component: <Navigate to="/recaps/list" replace />,
       isPublic: false,
     },
     { path: "/recap/view/:uuid", component: <SparkRecapView />, isPublic: false },
@@ -2045,6 +2039,12 @@ const BrandKitPage = lazyDefault(
 const SparkHelpKnowledgePage = lazyDefault(
   () => import("@/components/pages/help/SparkHelpKnowledgePage"),
 );
+const SparkInventory = lazyDefault(
+  () => import("@/components/pages/inventory/SparkInventory"),
+);
+const SparkPortfolio = lazyDefault(
+  () => import("@/components/pages/portfolio/SparkPortfolio"),
+);
 
 const PilotLinks = {
   routes: [
@@ -2138,6 +2138,20 @@ const PilotLinks = {
     {
       path: "/brand-kit",
       component: <BrandKitPage />,
+      isPublic: false,
+    },
+    {
+      path: "/inventory",
+      component: (
+        <AdminOnly>
+          <SparkInventory />
+        </AdminOnly>
+      ),
+      isPublic: false,
+    },
+    {
+      path: "/portfolio",
+      component: <SparkPortfolio />,
       isPublic: false,
     },
   ],

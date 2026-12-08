@@ -211,6 +211,7 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
       photos: report.photos.map((p) => ({ ...p })),
       ambassadors: report.ambassadors.map((b) => ({ ...b })),
       highlights: report.highlights.map((h) => ({ ...h })),
+      rebates: report.rebates ? { ...report.rebates } : null,
     };
   }, [report]);
 

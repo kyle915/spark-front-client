@@ -14,6 +14,30 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07t2o",
+    date: "December 7, 2026",
+    title: "Demo Kit Custody & Sample Inventory, Consumer Rebate Automation, Cloud Tasks Offload & Nav Cleanup",
+    staffOnly: true,
+    items: [
+      "Launched the new Inventory & Kits hub (`/inventory`) with per-market sample stock ledgers, low-stock thresholds, movement audit trails, idempotent auto-decrement when approved recaps report samples used, 24h-throttled low-stock ops alerts, and BA physical demo kit custody tracking with return due dates, email/SMS return notices, and a Smart BA Match `+0.06` 'Holds kit' boost.",
+      "Upgraded Consumer Rebates (`/receipts`) with server-side bulk validation of OCR pre-matched receipts, one-click PayPal Mass Pay CSV export, batch Mark Paid with automatic shopper email/SMS lifecycle updates (submitted, approved, rejected with 1-tap re-upload link, and paid), Venmo/PayPal shopper payout selection on `/c/:slug`, and demo-to-rebate ROI attribution on Store Profiles, Campaign Reports, and PDFs.",
+      "Completed Cloud Run async reliability offload by migrating the remaining 5 background daemon threads (webhooks, regional alerts, event signals, job notifications, and ambassador onboarding) to durable Cloud Tasks endpoints, expanded Outbound Webhooks to 8 event types with exponential retries (30s → 2m → 10m), auto-pause after 10 failures, endpoint editing, payload inspection, and 1-click delivery replay.",
+      "Cleaned up navigation and legacy routes: retired legacy Spark Academy from the primary sidebar, wired live counts into the Job Board stats strip, added Campaign Cost to the Budget & P&L hub, linked Brand Theme and Legal Acceptances from Settings, added Portfolio links for multi-brand workspaces, and cleanly redirected legacy v1 routes.",
+    ],
+  },
+  {
+    id: "2026-12-07t2",
+    date: "December 7, 2026",
+    title: "Automated POS Email Feeds, Multi-Brand Portfolio, Budget Caps, Rebate ROI & Enterprise Webhooks",
+    items: [
+      "Added hands-free POS email forwarding feeds on Retailer POS & Lift: copy your brand's unique feed address to email weekly distributor or retailer CSV/XLSX reports directly into Spark, manage pause/rotate/delete controls, and auto-match unmapped store and product names in one click with AI.",
+      "Launched the Multi-Brand Portfolio Overview for executives and agencies managing multiple brands, rolling up events, samples, units sold, conversion, spend, and POS lift across every workspace with instant jump-in links.",
+      "Added per-retailer and per-market budget caps with live progress bars on Budget Pacing, plus one-click AI-polished and downloadable `.txt` dispute packs in the Finance Queue.",
+      "Upgraded Consumer Rebates with PayPal or Venmo payout selection, automatic shopper status notifications, and verified rebate redemption and purchase-volume attribution right inside Store Profiles and Campaign Reports.",
+      "Expanded Outbound Webhooks to 8 real-time event types with automatic retry protection, endpoint editing, delivery payload inspection, and one-click delivery replay.",
+    ],
+  },
+  {
     id: "2026-12-07tr2o",
     date: "December 7, 2026",
     title: "Light-Mode Contrast Polish on Brand Kit Tabs & Compliance Verify Controls",

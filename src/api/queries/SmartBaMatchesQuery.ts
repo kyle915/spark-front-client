@@ -28,6 +28,8 @@ export const SmartBaMatchesQuery = graphql`
       distanceMiles
       isAvailable
       isFavorited
+      holdsBrandKit
+      heldKitLabel
       email
       phone
       reasons

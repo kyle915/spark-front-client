@@ -62,6 +62,7 @@ const REPORT_PATHS = new Set([
   "/roi-pacing",
   "/demo-costs",
   "/pnl",
+  "/campaign-cost",
   "/finance-queue",
   "/provider-imports",
   "/billing",
@@ -73,6 +74,7 @@ export function activeMobileDockKey(pathname: string): MobileDockKey | null {
     clean === "/" ||
     clean === "/dashboard" ||
     clean === "/client-dashboard" ||
+    clean === "/portfolio" ||
     clean === "/inbox" ||
     clean === "/my-approvals" ||
     clean === "/approvals"

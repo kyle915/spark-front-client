@@ -28,7 +28,7 @@ export const REPORTS_HUB_TABS: readonly HubTabItem[] = [
   {
     label: "Budget & P&L",
     to: "/roi-pacing",
-    matchPaths: ["/roi-pacing", "/demo-costs", "/pnl"],
+    matchPaths: ["/roi-pacing", "/demo-costs", "/pnl", "/campaign-cost"],
   },
 ];
 
@@ -47,6 +47,7 @@ export const BUDGET_PNL_SUBTABS: readonly HubTabItem[] = [
   { label: "Budget Pacing", to: "/roi-pacing" },
   { label: "Demo Costs", to: "/demo-costs" },
   { label: "Event P&L", to: "/pnl", adminOnly: true },
+  { label: "Campaign Cost", to: "/campaign-cost", adminOnly: true },
 ];
 
 /** Canonical hub entry path for sibling sub-tab routes so the sidebar highlights its hub. */
@@ -76,6 +77,7 @@ export const HUB_PARENT_BY_PREFIX: ReadonlyArray<{
       "/roi-pacing",
       "/demo-costs",
       "/pnl",
+      "/campaign-cost",
     ],
   },
   {

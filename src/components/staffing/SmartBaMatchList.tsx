@@ -7,6 +7,8 @@ export type SmartBaMatchRow = {
   isFavorited?: boolean;
   isAvailable?: boolean | null;
   brandCertified?: boolean;
+  holdsBrandKit?: boolean;
+  heldKitLabel?: string | null;
   brandGigs?: number;
   reliabilityRate?: number | null;
   distanceMiles?: number | null;
@@ -131,6 +133,22 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                     }}
                   >
                     Brand cert
+                  </span>
+                ) : null}
+                {m.holdsBrandKit ? (
+                  <span
+                    className="mono text-[9px] shrink-0 uppercase"
+                    title={m.heldKitLabel || "Holds reusable demo kit for this brand"}
+                    style={{
+                      letterSpacing: "0.1em",
+                      color: onOps ? "var(--spark-ok-ink)" : FOREST,
+                      background: onOps ? "var(--spark-ok-bg)" : "rgba(20,83,45,0.08)",
+                      border: `1px solid ${onOps ? "var(--spark-ok-border)" : "rgba(20,83,45,0.28)"}`,
+                      borderRadius: 999,
+                      padding: "1px 6px",
+                    }}
+                  >
+                    Holds kit
                   </span>
                 ) : null}
               </p>

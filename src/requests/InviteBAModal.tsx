@@ -141,6 +141,8 @@ const SuggestionsInner: React.FC<{
         isFavorited: m.isFavorited,
         isAvailable: m.isAvailable,
         brandCertified: m.brandCertified,
+        holdsBrandKit: m.holdsBrandKit,
+        heldKitLabel: m.heldKitLabel,
         brandGigs: m.brandGigs,
         reliabilityRate: m.reliabilityRate,
         distanceMiles: m.distanceMiles,

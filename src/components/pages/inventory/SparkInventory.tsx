@@ -1,0 +1,1282 @@
+import React, { Suspense, useMemo, useState } from "react";
+import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Box,
+  CheckCircle2,
+  ExternalLink,
+  History,
+  Package,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Truck,
+} from "lucide-react";
+import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkEmptyState from "@/shared/SparkEmptyState";
+import { useAuthStore } from "@/store/authStore";
+import { InventoryWorkspaceQuery } from "@/api/queries/InventoryQueries";
+import type { InventoryQueriesWorkspaceQuery as InventoryWorkspaceQueryType } from "@/api/queries/__generated__/InventoryQueriesWorkspaceQuery.graphql";
+import {
+  DeleteDemoKitMutation,
+  DeleteStorageStockItemMutation,
+  RecordInventoryMovementMutation,
+  UpdateDemoKitCustodyMutation,
+  UpsertDemoKitMutation,
+  UpsertStorageStockItemMutation,
+} from "@/api/mutations/InventoryMutations";
+import type { InventoryMutationsUpsertStorageStockItemMutation } from "@/api/mutations/__generated__/InventoryMutationsUpsertStorageStockItemMutation.graphql";
+import type { InventoryMutationsRecordInventoryMovementMutation } from "@/api/mutations/__generated__/InventoryMutationsRecordInventoryMovementMutation.graphql";
+import type { InventoryMutationsDeleteStorageStockItemMutation } from "@/api/mutations/__generated__/InventoryMutationsDeleteStorageStockItemMutation.graphql";
+import type { InventoryMutationsUpsertDemoKitMutation } from "@/api/mutations/__generated__/InventoryMutationsUpsertDemoKitMutation.graphql";
+import type { InventoryMutationsUpdateDemoKitCustodyMutation } from "@/api/mutations/__generated__/InventoryMutationsUpdateDemoKitCustodyMutation.graphql";
+import type { InventoryMutationsDeleteDemoKitMutation } from "@/api/mutations/__generated__/InventoryMutationsDeleteDemoKitMutation.graphql";
+import { AmbassadorsListQuery } from "@/api/queries/AmbassadorsListQuery";
+import type { AmbassadorsListQuery as AmbassadorsListQueryType } from "@/api/queries/__generated__/AmbassadorsListQuery.graphql";
+
+type InventoryTab = "stock" | "kits" | "movements";
+
+const FIELD_STYLE: React.CSSProperties = {
+  border: "1px solid var(--spark-border)",
+  background: "var(--spark-field-bg, var(--spark-surface))",
+  color: "var(--spark-text)",
+};
+
+function kitStatusMeta(status: string): { label: string; className: string } {
+  switch (status) {
+    case "with_ba":
+      return { label: "Held by BA", className: "chip chip-sm chip-lime" };
+    case "shipped":
+      return { label: "Shipped to BA", className: "chip chip-sm chip-sky" };
+    case "return_requested":
+      return { label: "Return requested", className: "chip chip-sm chip-orange" };
+    case "retired":
+      return { label: "Retired", className: "chip chip-sm chip-muted" };
+    default:
+      return { label: "In storage", className: "chip chip-sm chip-muted" };
+  }
+}
+
+function movementLabel(kind: string): string {
+  switch (kind) {
+    case "inbound_shipment":
+      return "Inbound shipment";
+    case "recap_decrement":
+      return "Recap auto-decrement";
+    case "case_drop":
+      return "Case drop";
+    case "transfer_in":
+      return "Transfer in";
+    case "transfer_out":
+      return "Transfer out";
+    default:
+      return "Manual adjustment";
+  }
+}
+
+const AmbassadorOptions: React.FC<{
+  value: string;
+  onChange: (val: string) => void;
+}> = ({ value, onChange }) => {
+  const data = useLazyLoadQuery<AmbassadorsListQueryType>(
+    AmbassadorsListQuery,
+    { first: 150, filters: { isActive: true } },
+    { fetchPolicy: "store-or-network" },
+  );
+  const options = useMemo(() => {
+    const edges = data?.ambassadors?.edges ?? [];
+    return edges
+      .map((e) => e?.node)
+      .filter((n): n is NonNullable<typeof n> => Boolean(n))
+      .map((n) => {
+        const name =
+          `${n.user?.firstName ?? ""} ${n.user?.lastName ?? ""}`.trim() ||
+          n.user?.email ||
+          `Ambassador ${n.id}`;
+        return { id: n.id, label: name };
+      })
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [data]);
+
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-full rounded-lg px-3 py-2 text-xs"
+      style={FIELD_STYLE}
+    >
+      <option value="">Unassigned (In Storage)</option>
+      {options.map((opt) => (
+        <option key={opt.id} value={opt.id}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  );
+};
+
+const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+  const [fetchKey, setFetchKey] = useState(0);
+  const [tab, setTab] = useState<InventoryTab>("stock");
+  const [marketFilter, setMarketFilter] = useState("all");
+  const [lowOnly, setLowOnly] = useState(false);
+  const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Stock create form
+  const [showAddStock, setShowAddStock] = useState(false);
+  const [stockMarket, setStockMarket] = useState("");
+  const [stockAddr, setStockAddr] = useState("");
+  const [stockSku, setStockSku] = useState("");
+  const [stockUnitType, setStockUnitType] = useState("cases");
+  const [stockQty, setStockQty] = useState("10");
+  const [stockUpc, setStockUpc] = useState("12");
+  const [stockThreshold, setStockThreshold] = useState("5");
+  const [stockNotes, setStockNotes] = useState("");
+
+  // Quick movement form
+  const [movingItemUuid, setMovingItemUuid] = useState<string | null>(null);
+  const [moveType, setMoveType] = useState("inbound_shipment");
+  const [moveDelta, setMoveDelta] = useState("5");
+  const [moveTracking, setMoveTracking] = useState("");
+  const [moveNote, setMoveNote] = useState("");
+
+  // Kit create form
+  const [showAddKit, setShowAddKit] = useState(false);
+  const [kitName, setKitName] = useState("");
+  const [kitCode, setKitCode] = useState("");
+  const [kitMarket, setKitMarket] = useState("");
+  const [kitContents, setKitContents] = useState("");
+  const [kitStatus, setKitStatus] = useState("in_storage");
+  const [kitBaId, setKitBaId] = useState("");
+  const [kitTracking, setKitTracking] = useState("");
+  const [kitReturnDue, setKitReturnDue] = useState("");
+  const [kitNotes, setKitNotes] = useState("");
+
+  const data = useLazyLoadQuery<InventoryWorkspaceQueryType>(
+    InventoryWorkspaceQuery,
+    { tenantId },
+    { fetchPolicy: "store-and-network", fetchKey },
+  );
+
+  const [commitUpsertStock, savingStock] =
+    useMutation<InventoryMutationsUpsertStorageStockItemMutation>(
+      UpsertStorageStockItemMutation,
+    );
+  const [commitMove, savingMove] =
+    useMutation<InventoryMutationsRecordInventoryMovementMutation>(
+      RecordInventoryMovementMutation,
+    );
+  const [commitDeleteStock] =
+    useMutation<InventoryMutationsDeleteStorageStockItemMutation>(
+      DeleteStorageStockItemMutation,
+    );
+  const [commitUpsertKit, savingKit] =
+    useMutation<InventoryMutationsUpsertDemoKitMutation>(UpsertDemoKitMutation);
+  const [commitCustody, savingCustody] =
+    useMutation<InventoryMutationsUpdateDemoKitCustodyMutation>(
+      UpdateDemoKitCustodyMutation,
+    );
+  const [commitDeleteKit] =
+    useMutation<InventoryMutationsDeleteDemoKitMutation>(DeleteDemoKitMutation);
+
+  const ws = data?.inventoryWorkspace;
+
+  const markets = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of ws?.stockItems ?? []) {
+      if (s.market) set.add(s.market);
+    }
+    for (const u of ws?.storageUnits ?? []) {
+      if (u.market) set.add(u.market);
+    }
+    return Array.from(set).sort();
+  }, [ws]);
+
+  const filteredStock = useMemo(() => {
+    return (ws?.stockItems ?? []).filter((item) => {
+      if (marketFilter !== "all" && item.market !== marketFilter) return false;
+      if (lowOnly && !item.isLowStock) return false;
+      return true;
+    });
+  }, [ws, marketFilter, lowOnly]);
+
+  if (!ws) {
+    return (
+      <SparkEmptyState
+        title="Inventory unavailable"
+        body="Select a brand workspace to manage market storage stock and reusable demo kits."
+      />
+    );
+  }
+
+  const refresh = () => setFetchKey((k) => k + 1);
+
+  const handleCreateStock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stockMarket.trim() || !stockSku.trim()) return;
+    setBanner(null);
+    commitUpsertStock({
+      variables: {
+        tenantId,
+        market: stockMarket.trim(),
+        skuLabel: stockSku.trim(),
+        stockItemUuid: null,
+        productId: null,
+        storageAddress: stockAddr.trim() || null,
+        unitType: stockUnitType,
+        quantityOnHand: Number.parseInt(stockQty || "0", 10) || 0,
+        unitsPerCase: Math.max(1, Number.parseInt(stockUpc || "12", 10) || 12),
+        lowStockThreshold: Math.max(
+          0,
+          Number.parseInt(stockThreshold || "5", 10) || 0,
+        ),
+        notes: stockNotes.trim(),
+      },
+      onCompleted: (res) => {
+        if (res.upsertStorageStockItem.ok) {
+          setBanner({ ok: true, text: res.upsertStorageStockItem.message });
+          setShowAddStock(false);
+          setStockSku("");
+          setStockNotes("");
+          refresh();
+        } else {
+          setBanner({ ok: false, text: res.upsertStorageStockItem.message });
+        }
+      },
+      onError: () =>
+        setBanner({ ok: false, text: "Could not save stock item." }),
+    });
+  };
+
+  const handleRecordMovement = (stockItemUuid: string) => {
+    const delta = Number.parseInt(moveDelta, 10);
+    if (!delta) return;
+    setBanner(null);
+    commitMove({
+      variables: {
+        tenantId,
+        stockItemUuid,
+        movementType: moveType,
+        quantityDelta: delta,
+        trackingNumber: moveTracking.trim(),
+        note: moveNote.trim(),
+      },
+      onCompleted: (res) => {
+        if (res.recordInventoryMovement.ok) {
+          setBanner({ ok: true, text: res.recordInventoryMovement.message });
+          setMovingItemUuid(null);
+          setMoveTracking("");
+          setMoveNote("");
+          refresh();
+        } else {
+          setBanner({ ok: false, text: res.recordInventoryMovement.message });
+        }
+      },
+      onError: () =>
+        setBanner({ ok: false, text: "Could not log stock movement." }),
+    });
+  };
+
+  const handleCreateKit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!kitName.trim()) return;
+    setBanner(null);
+    commitUpsertKit({
+      variables: {
+        tenantId,
+        kitName: kitName.trim(),
+        kitUuid: null,
+        kitCode: kitCode.trim(),
+        contents: kitContents.trim(),
+        market: kitMarket.trim(),
+        status: kitStatus,
+        ambassadorId: kitBaId || null,
+        trackingNumber: kitTracking.trim(),
+        returnDueAt: kitReturnDue || null,
+        notes: kitNotes.trim(),
+      },
+      onCompleted: (res) => {
+        if (res.upsertDemoKit.ok) {
+          setBanner({ ok: true, text: res.upsertDemoKit.message });
+          setShowAddKit(false);
+          setKitName("");
+          setKitCode("");
+          setKitContents("");
+          setKitTracking("");
+          setKitNotes("");
+          refresh();
+        } else {
+          setBanner({ ok: false, text: res.upsertDemoKit.message });
+        }
+      },
+      onError: () => setBanner({ ok: false, text: "Could not save demo kit." }),
+    });
+  };
+
+  const updateKitStatus = (kitUuid: string, nextStatus: string) => {
+    setBanner(null);
+    commitCustody({
+      variables: {
+        tenantId,
+        kitUuid,
+        status: nextStatus,
+        ambassadorId: null,
+        trackingNumber: null,
+        returnDueAt: null,
+        notes: null,
+      },
+      onCompleted: (res) => {
+        setBanner({
+          ok: res.updateDemoKitCustody.ok,
+          text: res.updateDemoKitCustody.message,
+        });
+        if (res.updateDemoKitCustody.ok) refresh();
+      },
+      onError: () =>
+        setBanner({ ok: false, text: "Could not update kit custody." }),
+    });
+  };
+
+  const tabs: Array<{ id: InventoryTab; label: string; icon: React.ReactNode; count?: number }> = [
+    {
+      id: "stock",
+      label: "Sample Stock",
+      icon: <Package size={14} />,
+      count: ws.stockItems.length,
+    },
+    {
+      id: "kits",
+      label: "Demo Kit Custody",
+      icon: <Box size={14} />,
+      count: ws.kits.length,
+    },
+    {
+      id: "movements",
+      label: "Movement Ledger",
+      icon: <History size={14} />,
+      count: ws.recentMovements.length,
+    },
+  ];
+
+  return (
+    <div className="space-y-6 w-full max-w-[1600px]">
+      <SparkPageHeader
+        eyebrow={`Field Logistics · ${ws.tenantName}`}
+        title="Sample Inventory & Demo Kit Custody"
+        support="Track sample cases by market storage unit with automatic recap burn-down and low-stock alerts, plus reusable demo kit custody across Brand Ambassadors."
+        action={
+          ws.canManage ? (
+            <div className="flex flex-wrap gap-2">
+              <SparkPrimaryButton
+                onClick={() => {
+                  setTab("stock");
+                  setShowAddStock((v) => !v);
+                }}
+              >
+                <Plus size={14} /> Add Stock Item
+              </SparkPrimaryButton>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("kits");
+                  setShowAddKit((v) => !v);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                style={FIELD_STYLE}
+              >
+                <Box size={14} /> Register Demo Kit
+              </button>
+            </div>
+          ) : undefined
+        }
+      />
+
+      {/* Fused 4-KPI Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          {
+            label: "Cases on hand",
+            value: ws.totalCasesOnHand.toLocaleString(),
+            sub: `${ws.stockItems.length} tracked SKU-market rows`,
+            tone: "var(--spark-text)",
+          },
+          {
+            label: "Low stock alerts",
+            value: String(ws.lowStockCount),
+            sub:
+              ws.lowStockCount > 0
+                ? "At or below threshold — replenish soon"
+                : "All markets above threshold",
+            tone:
+              ws.lowStockCount > 0
+                ? "var(--spark-warn-ink)"
+                : "var(--spark-ok-ink)",
+          },
+          {
+            label: "Kits held by BAs",
+            value: String(ws.activeBaKits),
+            sub: "Boosted automatically in Smart BA Match",
+            tone: "var(--spark-text)",
+          },
+          {
+            label: "Returns requested",
+            value: String(ws.returnPendingKits),
+            sub: "Awaiting check-in back to storage",
+            tone:
+              ws.returnPendingKits > 0
+                ? "var(--spark-warn-badge-ink)"
+                : "var(--spark-text-meta)",
+          },
+        ].map((card) => (
+          <div key={card.label} className="spark-card p-4">
+            <p
+              className="text-[11px] font-semibold uppercase tracking-wide"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {card.label}
+            </p>
+            <p
+              className="display text-2xl font-bold tab-num mt-1"
+              style={{ color: card.tone }}
+            >
+              {card.value}
+            </p>
+            <p
+              className="text-xs mt-1"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {card.sub}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {banner ? (
+        <div
+          className="rounded-xl px-4 py-2.5 text-xs font-semibold"
+          style={
+            banner.ok
+              ? {
+                  background: "var(--spark-ok-bg)",
+                  color: "var(--spark-ok-ink)",
+                  border: "1px solid var(--spark-ok-border)",
+                }
+              : {
+                  background: "rgba(210, 72, 27, 0.12)",
+                  color: "var(--spark-warn-ink)",
+                  border: "1px solid rgba(210, 72, 27, 0.3)",
+                }
+          }
+        >
+          {banner.text}
+        </div>
+      ) : null}
+
+      {/* Tabs */}
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="tablist"
+        aria-label="Inventory sections"
+      >
+        {tabs.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(t.id)}
+              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer transition"
+              style={
+                active
+                  ? {
+                      background: "var(--spark-lime)",
+                      color: "var(--spark-on-accent)",
+                      border: "1px solid var(--spark-lime)",
+                    }
+                  : {
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-secondary)",
+                      border: "1px solid var(--spark-border)",
+                    }
+              }
+            >
+              {t.icon}
+              {t.label}
+              {t.count != null ? (
+                <span className="mono text-[10px] opacity-80">({t.count})</span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: SAMPLE STOCK */}
+      {tab === "stock" ? (
+        <div className="space-y-4">
+          {showAddStock && ws.canManage ? (
+            <form
+              onSubmit={handleCreateStock}
+              className="spark-card p-5 space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold">Add Market Storage Stock</h2>
+                {ws.storageUnits.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {ws.storageUnits.map((u) => (
+                      <button
+                        key={u.market}
+                        type="button"
+                        onClick={() => {
+                          setStockMarket(u.market);
+                          setStockAddr(u.address);
+                        }}
+                        className="chip chip-sm chip-muted cursor-pointer"
+                      >
+                        {u.market}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Market *</span>
+                  <input
+                    required
+                    value={stockMarket}
+                    onChange={(e) => setStockMarket(e.target.value)}
+                    placeholder="Austin, TX"
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>SKU / Item Label *</span>
+                  <input
+                    required
+                    value={stockSku}
+                    onChange={(e) => setStockSku(e.target.value)}
+                    placeholder="Severed Lime 12oz (12-pk Case)"
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Storage Unit Address</span>
+                  <input
+                    value={stockAddr}
+                    onChange={(e) => setStockAddr(e.target.value)}
+                    placeholder="Auto-fills from market storage unit"
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Unit Type</span>
+                  <select
+                    value={stockUnitType}
+                    onChange={(e) => setStockUnitType(e.target.value)}
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  >
+                    <option value="cases">Cases</option>
+                    <option value="units">Units / Cans</option>
+                    <option value="bottles">Bottles</option>
+                    <option value="kits">Sample Kits</option>
+                  </select>
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="space-y-1">
+                    <span style={{ color: "var(--spark-text-meta)" }}>On Hand</span>
+                    <input
+                      type="number"
+                      value={stockQty}
+                      onChange={(e) => setStockQty(e.target.value)}
+                      className="w-full rounded-lg px-2.5 py-2 tab-num"
+                      style={FIELD_STYLE}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span style={{ color: "var(--spark-text-meta)" }}>Units/Case</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={stockUpc}
+                      onChange={(e) => setStockUpc(e.target.value)}
+                      className="w-full rounded-lg px-2.5 py-2 tab-num"
+                      style={FIELD_STYLE}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span style={{ color: "var(--spark-text-meta)" }}>Low Alert</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={stockThreshold}
+                      onChange={(e) => setStockThreshold(e.target.value)}
+                      className="w-full rounded-lg px-2.5 py-2 tab-num"
+                      style={FIELD_STYLE}
+                    />
+                  </label>
+                </div>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Notes</span>
+                  <input
+                    value={stockNotes}
+                    onChange={(e) => setStockNotes(e.target.value)}
+                    placeholder="Unit # / access gate notes"
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddStock(false)}
+                  className="rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer"
+                  style={FIELD_STYLE}
+                >
+                  Cancel
+                </button>
+                <SparkPrimaryButton type="submit" disabled={savingStock}>
+                  {savingStock ? "Saving…" : "Save Stock Item"}
+                </SparkPrimaryButton>
+              </div>
+            </form>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <select
+              value={marketFilter}
+              onChange={(e) => setMarketFilter(e.target.value)}
+              className="rounded-lg px-3 py-1.5"
+              style={FIELD_STYLE}
+            >
+              <option value="all">All markets ({markets.length})</option>
+              {markets.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer px-2 py-1">
+              <input
+                type="checkbox"
+                checked={lowOnly}
+                onChange={(e) => setLowOnly(e.target.checked)}
+              />
+              <span>Low stock only</span>
+            </label>
+          </div>
+
+          {filteredStock.length === 0 ? (
+            <SparkEmptyState
+              title="No sample stock tracked yet"
+              body="Add your first market storage unit SKU above so Spark can track inbound replenishments, auto-decrement approved recaps, and warn ops before a market runs dry."
+            />
+          ) : (
+            <div className="spark-card overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr
+                    style={{
+                      color: "var(--spark-text-meta)",
+                      borderBottom: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <th className="text-left p-3 font-semibold">Market & Storage</th>
+                    <th className="text-left p-3 font-semibold">SKU / Item</th>
+                    <th className="text-right p-3 font-semibold">On Hand</th>
+                    <th className="text-right p-3 font-semibold">Low Threshold</th>
+                    <th className="text-left p-3 font-semibold">Status</th>
+                    {ws.canManage ? (
+                      <th className="text-right p-3 font-semibold">Actions</th>
+                    ) : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredStock.map((item) => {
+                    const isMoving = movingItemUuid === item.uuid;
+                    return (
+                      <React.Fragment key={item.uuid}>
+                        <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
+                          <td className="p-3">
+                            <p className="font-semibold">{item.market}</p>
+                            {item.storageAddress ? (
+                              <p
+                                className="text-[11px]"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                {item.storageAddress}
+                              </p>
+                            ) : null}
+                          </td>
+                          <td className="p-3">
+                            <p className="font-semibold">{item.skuLabel}</p>
+                            <p
+                              className="text-[11px]"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {item.unitType === "cases"
+                                ? `${item.unitsPerCase} units / case`
+                                : item.unitType}
+                              {item.notes ? ` · ${item.notes}` : ""}
+                            </p>
+                          </td>
+                          <td className="p-3 text-right font-bold tab-num text-sm">
+                            {item.quantityOnHand.toLocaleString()} {item.unitType}
+                          </td>
+                          <td className="p-3 text-right tab-num">
+                            {item.lowStockThreshold}
+                          </td>
+                          <td className="p-3">
+                            {item.isLowStock ? (
+                              <span className="chip chip-sm chip-orange inline-flex items-center gap-1">
+                                <AlertTriangle size={11} /> Low stock
+                              </span>
+                            ) : (
+                              <span className="chip chip-sm chip-lime inline-flex items-center gap-1">
+                                <CheckCircle2 size={11} /> Healthy
+                              </span>
+                            )}
+                          </td>
+                          {ws.canManage ? (
+                            <td className="p-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMovingItemUuid(isMoving ? null : item.uuid);
+                                    setMoveType("inbound_shipment");
+                                    setMoveDelta("10");
+                                  }}
+                                  className="rounded-lg px-2.5 py-1 font-semibold cursor-pointer"
+                                  style={{
+                                    background: "var(--spark-lime)",
+                                    color: "var(--spark-on-accent)",
+                                  }}
+                                >
+                                  Log shipment / adjust
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Delete stock item"
+                                  onClick={() => {
+                                    commitDeleteStock({
+                                      variables: {
+                                        tenantId,
+                                        stockItemUuid: item.uuid,
+                                      },
+                                      onCompleted: () => refresh(),
+                                    });
+                                  }}
+                                  className="rounded-lg p-1.5 cursor-pointer"
+                                  style={FIELD_STYLE}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            </td>
+                          ) : null}
+                        </tr>
+                        {isMoving ? (
+                          <tr
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              borderBottom: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            <td colSpan={6} className="p-3">
+                              <div className="flex flex-wrap items-end gap-2.5">
+                                <label className="space-y-1">
+                                  <span style={{ color: "var(--spark-text-meta)" }}>
+                                    Movement
+                                  </span>
+                                  <select
+                                    value={moveType}
+                                    onChange={(e) => setMoveType(e.target.value)}
+                                    className="block rounded-lg px-2.5 py-1.5"
+                                    style={FIELD_STYLE}
+                                  >
+                                    <option value="inbound_shipment">
+                                      + Inbound shipment
+                                    </option>
+                                    <option value="transfer_in">
+                                      + Transfer in
+                                    </option>
+                                    <option value="case_drop">
+                                      - Case drop fulfillment
+                                    </option>
+                                    <option value="transfer_out">
+                                      - Transfer out
+                                    </option>
+                                    <option value="manual_adjust">
+                                      +/- Manual adjustment
+                                    </option>
+                                  </select>
+                                </label>
+                                <label className="space-y-1">
+                                  <span style={{ color: "var(--spark-text-meta)" }}>
+                                    Qty ({item.unitType})
+                                  </span>
+                                  <input
+                                    type="number"
+                                    value={moveDelta}
+                                    onChange={(e) => setMoveDelta(e.target.value)}
+                                    className="block w-24 rounded-lg px-2.5 py-1.5 tab-num"
+                                    style={FIELD_STYLE}
+                                  />
+                                </label>
+                                <label className="space-y-1">
+                                  <span style={{ color: "var(--spark-text-meta)" }}>
+                                    Tracking # (optional)
+                                  </span>
+                                  <input
+                                    value={moveTracking}
+                                    onChange={(e) => setMoveTracking(e.target.value)}
+                                    placeholder="UPS / FedEx tracking"
+                                    className="block w-44 rounded-lg px-2.5 py-1.5 mono"
+                                    style={FIELD_STYLE}
+                                  />
+                                </label>
+                                <label className="space-y-1 flex-1 min-w-[160px]">
+                                  <span style={{ color: "var(--spark-text-meta)" }}>
+                                    Note
+                                  </span>
+                                  <input
+                                    value={moveNote}
+                                    onChange={(e) => setMoveNote(e.target.value)}
+                                    placeholder="e.g. Pallet #4 delivered to unit 218"
+                                    className="block w-full rounded-lg px-2.5 py-1.5"
+                                    style={FIELD_STYLE}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  disabled={savingMove}
+                                  onClick={() => handleRecordMovement(item.uuid)}
+                                  className="rounded-lg px-3.5 py-1.5 font-semibold cursor-pointer"
+                                  style={{
+                                    background: "var(--spark-lime)",
+                                    color: "var(--spark-on-accent)",
+                                  }}
+                                >
+                                  {savingMove ? "Logging…" : "Record"}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* TAB 2: DEMO KIT CUSTODY */}
+      {tab === "kits" ? (
+        <div className="space-y-4">
+          {showAddKit && ws.canManage ? (
+            <form onSubmit={handleCreateKit} className="spark-card p-5 space-y-4">
+              <h2 className="text-sm font-bold">Register Reusable Demo Kit</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Kit Name *</span>
+                  <input
+                    required
+                    value={kitName}
+                    onChange={(e) => setKitName(e.target.value)}
+                    placeholder="Folding Table + Cooler + Branded Canopy"
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>
+                    Kit Code (auto if blank)
+                  </span>
+                  <input
+                    value={kitCode}
+                    onChange={(e) => setKitCode(e.target.value)}
+                    placeholder="LD-ATX-01"
+                    className="w-full rounded-lg px-3 py-2 mono"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Market</span>
+                  <input
+                    value={kitMarket}
+                    onChange={(e) => setKitMarket(e.target.value)}
+                    placeholder="Austin, TX"
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Custody Status</span>
+                  <select
+                    value={kitStatus}
+                    onChange={(e) => setKitStatus(e.target.value)}
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  >
+                    <option value="in_storage">In Storage</option>
+                    <option value="shipped">Shipped to BA</option>
+                    <option value="with_ba">Held by BA</option>
+                    <option value="return_requested">Return Requested</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>
+                    Assigned Ambassador
+                  </span>
+                  <Suspense fallback={<div className="py-2 text-xs">Loading BAs…</div>}>
+                    <AmbassadorOptions value={kitBaId} onChange={setKitBaId} />
+                  </Suspense>
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>
+                    Carrier Tracking #
+                  </span>
+                  <input
+                    value={kitTracking}
+                    onChange={(e) => setKitTracking(e.target.value)}
+                    placeholder="1Z... or FedEx #"
+                    className="w-full rounded-lg px-3 py-2 mono"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1 md:col-span-2">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Kit Contents</span>
+                  <input
+                    value={kitContents}
+                    onChange={(e) => setKitContents(e.target.value)}
+                    placeholder="1x 4ft table, 1x branded tablecloth, 1x rolling cooler, 2x shirts, easel signage"
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span style={{ color: "var(--spark-text-meta)" }}>Return Due Date</span>
+                  <input
+                    type="date"
+                    value={kitReturnDue}
+                    onChange={(e) => setKitReturnDue(e.target.value)}
+                    className="w-full rounded-lg px-3 py-2"
+                    style={FIELD_STYLE}
+                  />
+                </label>
+              </div>
+              <label className="block space-y-1 text-xs">
+                <span style={{ color: "var(--spark-text-meta)" }}>Notes</span>
+                <input
+                  value={kitNotes}
+                  onChange={(e) => setKitNotes(e.target.value)}
+                  placeholder="Condition notes, handoff instructions"
+                  className="w-full rounded-lg px-3 py-2"
+                  style={FIELD_STYLE}
+                />
+              </label>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddKit(false)}
+                  className="rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer"
+                  style={FIELD_STYLE}
+                >
+                  Cancel
+                </button>
+                <SparkPrimaryButton type="submit" disabled={savingKit}>
+                  {savingKit ? "Saving…" : "Save Demo Kit"}
+                </SparkPrimaryButton>
+              </div>
+            </form>
+          ) : null}
+
+          {ws.kits.length === 0 ? (
+            <SparkEmptyState
+              title="No demo kits registered yet"
+              body="Track tables, coolers, canopies, shirts, and POSM signage held by Brand Ambassadors — Smart BA Match automatically prioritizes BAs who already hold this brand's kit."
+            />
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {ws.kits.map((kit) => {
+                const badge = kitStatusMeta(kit.status);
+                return (
+                  <div
+                    key={kit.uuid}
+                    className="spark-card p-5 space-y-3 flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="mono text-xs font-bold px-2 py-0.5 rounded bg-[var(--spark-surface-2)]">
+                              {kit.kitCode}
+                            </span>
+                            <span className={badge.className}>{badge.label}</span>
+                          </div>
+                          <h3 className="text-sm font-bold mt-1.5">
+                            {kit.kitName}
+                          </h3>
+                        </div>
+                        {ws.canManage ? (
+                          <button
+                            type="button"
+                            title="Delete kit"
+                            onClick={() => {
+                              commitDeleteKit({
+                                variables: { tenantId, kitUuid: kit.uuid },
+                                onCompleted: () => refresh(),
+                              });
+                            }}
+                            className="rounded-lg p-1.5 cursor-pointer"
+                            style={FIELD_STYLE}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        ) : null}
+                      </div>
+
+                      {kit.contents ? (
+                        <p
+                          className="text-xs"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          {kit.contents}
+                        </p>
+                      ) : null}
+
+                      <div
+                        className="flex flex-wrap gap-x-4 gap-y-1 text-xs"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {kit.market ? <span>Market: {kit.market}</span> : null}
+                        {kit.ambassadorName ? (
+                          <span style={{ color: "var(--spark-text)" }}>
+                            Custodian: <strong>{kit.ambassadorName}</strong>
+                            {kit.ambassadorPhone ? ` (${kit.ambassadorPhone})` : ""}
+                          </span>
+                        ) : (
+                          <span>Custodian: Storage Hub</span>
+                        )}
+                        {kit.returnDueAt ? (
+                          <span style={{ color: "var(--spark-warn-badge-ink)" }}>
+                            Return due: {kit.returnDueAt}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {kit.trackingNumber ? (
+                        <div className="flex items-center gap-2 text-xs">
+                          <Truck size={13} />
+                          <span className="mono">{kit.trackingNumber}</span>
+                          {kit.trackingUrl ? (
+                            <a
+                              href={kit.trackingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 underline font-semibold"
+                            >
+                              Track {kit.carrier || "shipment"}{" "}
+                              <ExternalLink size={11} />
+                            </a>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {ws.canManage ? (
+                      <div
+                        className="flex flex-wrap gap-2 pt-3"
+                        style={{ borderTop: "1px solid var(--spark-border)" }}
+                      >
+                        {kit.status === "shipped" ? (
+                          <button
+                            type="button"
+                            disabled={savingCustody}
+                            onClick={() => updateKitStatus(kit.uuid, "with_ba")}
+                            className="rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                            style={{
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                            }}
+                          >
+                            Confirm BA received
+                          </button>
+                        ) : null}
+                        {kit.status === "with_ba" ? (
+                          <button
+                            type="button"
+                            disabled={savingCustody}
+                            onClick={() =>
+                              updateKitStatus(kit.uuid, "return_requested")
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                            style={FIELD_STYLE}
+                          >
+                            <RotateCcw size={12} /> Request return (emails/texts BA)
+                          </button>
+                        ) : null}
+                        {kit.status !== "in_storage" ? (
+                          <button
+                            type="button"
+                            disabled={savingCustody}
+                            onClick={() => updateKitStatus(kit.uuid, "in_storage")}
+                            className="rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                            style={FIELD_STYLE}
+                          >
+                            Check back into storage
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* TAB 3: MOVEMENT LEDGER */}
+      {tab === "movements" ? (
+        ws.recentMovements.length === 0 ? (
+          <SparkEmptyState
+            title="No movements logged yet"
+            body="Inbound shipments, recap auto-decrements, and manual balance adjustments appear here automatically."
+          />
+        ) : (
+          <div className="spark-card overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr
+                  style={{
+                    color: "var(--spark-text-meta)",
+                    borderBottom: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <th className="text-left p-3 font-semibold">When</th>
+                  <th className="text-left p-3 font-semibold">Market & SKU</th>
+                  <th className="text-left p-3 font-semibold">Type</th>
+                  <th className="text-right p-3 font-semibold">Change</th>
+                  <th className="text-right p-3 font-semibold">Balance</th>
+                  <th className="text-left p-3 font-semibold">Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ws.recentMovements.map((m) => (
+                  <tr
+                    key={m.uuid}
+                    style={{ borderBottom: "1px solid var(--spark-border)" }}
+                  >
+                    <td className="p-3 tab-num whitespace-nowrap">
+                      {m.createdAt.slice(0, 16).replace("T", " ")}
+                    </td>
+                    <td className="p-3">
+                      <span className="font-semibold">{m.skuLabel}</span>
+                      <span
+                        className="block text-[11px]"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {m.market}
+                      </span>
+                    </td>
+                    <td className="p-3">{movementLabel(m.movementType)}</td>
+                    <td className="p-3 text-right font-bold tab-num">
+                      <span
+                        className="inline-flex items-center gap-0.5"
+                        style={{
+                          color:
+                            m.quantityDelta > 0
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-warn-ink)",
+                        }}
+                      >
+                        {m.quantityDelta > 0 ? (
+                          <ArrowDownLeft size={12} />
+                        ) : (
+                          <ArrowUpRight size={12} />
+                        )}
+                        {m.quantityDelta > 0 ? `+${m.quantityDelta}` : m.quantityDelta}
+                      </span>
+                    </td>
+                    <td className="p-3 text-right tab-num">{m.quantityAfter}</td>
+                    <td className="p-3">
+                      <span>{m.note || m.eventName || "—"}</span>
+                      {m.trackingNumber ? (
+                        <span className="ml-2 mono text-[11px]">
+                          {m.trackingUrl ? (
+                            <a
+                              href={m.trackingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline"
+                            >
+                              {m.trackingNumber}
+                            </a>
+                          ) : (
+                            m.trackingNumber
+                          )}
+                        </span>
+                      ) : null}
+                      {m.actorName ? (
+                        <span
+                          className="block text-[11px]"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          By {m.actorName}
+                        </span>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+};
+
+export const SparkInventory: React.FC = () => {
+  const tenantId = useAuthStore((s) => s.tenantId);
+
+  return (
+    <Layout>
+      <div className="p-4 sm:p-6">
+        {!tenantId ? (
+          <SparkEmptyState
+            title="Select a brand workspace"
+            body="Choose a brand in the workspace picker to view its market storage sample stock and demo kit custody."
+          />
+        ) : (
+          <Suspense
+            fallback={
+              <div className="spark-card p-6 text-sm">
+                Loading inventory workspace…
+              </div>
+            }
+          >
+            <InventoryBody key={tenantId} tenantId={String(tenantId)} />
+          </Suspense>
+        )}
+      </div>
+    </Layout>
+  );
+};
+
+export default SparkInventory;

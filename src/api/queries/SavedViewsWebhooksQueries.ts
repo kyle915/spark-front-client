@@ -56,6 +56,7 @@ export const WorkspaceWebhooksQuery = graphql`
           durationMs
           responseExcerpt
           errorMessage
+          payloadJson
           createdAt
         }
       }

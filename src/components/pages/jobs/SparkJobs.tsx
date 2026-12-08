@@ -22,11 +22,31 @@ type JobRow = {
   code: string;
   venue: string;
   when: string;
+  startDateIso: string | null;
+  endDateIso: string | null;
   role: string;
   status: "open" | "filling" | "confirmed";
   urgent: boolean;
   /** Job Relay id — used by the delete mutation. */
   relayId: string;
+};
+
+const todayYmd = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+const dateOnly = (raw: string | null | undefined): string =>
+  raw ? String(raw).slice(0, 10) : "";
+
+const isJobOnDate = (job: JobRow, ymd: string): boolean => {
+  const start = dateOnly(job.startDateIso);
+  const end = dateOnly(job.endDateIso) || start;
+  if (!start) return false;
+  return start <= ymd && ymd <= end;
 };
 
 const fmtDate = (raw: string | null | undefined) => {
@@ -80,6 +100,8 @@ const JobsInner: React.FC = () => {
             code: `JOB-${(n.code ?? String(n.id)).toString().slice(-4).toUpperCase()}`,
             venue: n.event?.name ?? n.name ?? "—",
             when: when || "—",
+            startDateIso: n.startDate ?? null,
+            endDateIso: n.endDate ?? null,
             role: n.jobTitle?.name ?? "Brand Ambassador",
             status,
             urgent: !n.closed && !n.ongoing,
@@ -89,12 +111,78 @@ const JobsInner: React.FC = () => {
     );
   }, [data]);
 
+  const stats = useMemo(() => {
+    const today = todayYmd();
+    let open = 0;
+    let filling = 0;
+    let confirmed = 0;
+    let todayCount = 0;
+    for (const j of jobs) {
+      if (j.status === "open") open += 1;
+      else if (j.status === "filling") filling += 1;
+      else confirmed += 1;
+      if (isJobOnDate(j, today)) todayCount += 1;
+    }
+    const fillRate =
+      jobs.length > 0
+        ? `${Math.round(((confirmed + filling) / jobs.length) * 100)}%`
+        : "—";
+    return { open, filling, confirmed, todayCount, fillRate };
+  }, [jobs]);
+
+  const statsStrip = (
+    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="spark-card p-4">
+        <p className="label-mini">OPEN</p>
+        <p
+          className="tab-num text-3xl font-bold mt-1"
+          style={{ color: "var(--spark-orange)" }}
+        >
+          {stats.open}
+        </p>
+      </div>
+      <div className="spark-card p-4">
+        <p className="label-mini">FILLING</p>
+        <p className="tab-num text-3xl font-bold mt-1">{stats.filling}</p>
+      </div>
+      <div className="spark-card p-4">
+        <p className="label-mini">CONFIRMED</p>
+        <p
+          className="tab-num text-3xl font-bold mt-1"
+          style={{ color: "var(--spark-lime)" }}
+        >
+          {stats.confirmed}
+        </p>
+      </div>
+      <div className="spark-card p-4">
+        <p className="label-mini">TODAY</p>
+        <p className="tab-num text-3xl font-bold mt-1">{stats.todayCount}</p>
+      </div>
+      <div className="spark-card p-4">
+        <p className="label-mini">FILL RATE</p>
+        <p
+          className="tab-num text-3xl font-bold mt-1"
+          style={{ color: "var(--spark-lime)" }}
+        >
+          {stats.fillRate}
+        </p>
+      </div>
+    </div>
+  );
+
   if (jobs.length === 0) {
-    return <SparkEmptyState title="No jobs posted yet." />;
+    return (
+      <div className="space-y-6">
+        {statsStrip}
+        <SparkEmptyState title="No jobs posted yet." />
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-6">
+      {statsStrip}
+      <div className="space-y-3">
       {jobs.map((j) => (
         <div
           key={j.uuid}
@@ -194,6 +282,7 @@ const JobsInner: React.FC = () => {
           }}
         />
       )}
+      </div>
     </div>
   );
 };
@@ -219,52 +308,25 @@ export default function SparkJobs() {
           }
         />
 
-        {/* Stats strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="spark-card p-4">
-            <p className="label-mini">OPEN</p>
-            <p
-              className="tab-num text-3xl font-bold mt-1"
-              style={{ color: "var(--spark-orange)" }}
-            >
-              —
-            </p>
-          </div>
-          <div className="spark-card p-4">
-            <p className="label-mini">FILLING</p>
-            <p className="tab-num text-3xl font-bold mt-1">—</p>
-          </div>
-          <div className="spark-card p-4">
-            <p className="label-mini">CONFIRMED</p>
-            <p
-              className="tab-num text-3xl font-bold mt-1"
-              style={{ color: "var(--spark-lime)" }}
-            >
-              —
-            </p>
-          </div>
-          <div className="spark-card p-4">
-            <p className="label-mini">TODAY</p>
-            <p className="tab-num text-3xl font-bold mt-1">—</p>
-          </div>
-          <div className="spark-card p-4">
-            <p className="label-mini">FILL RATE</p>
-            <p
-              className="tab-num text-3xl font-bold mt-1"
-              style={{ color: "var(--spark-lime)" }}
-            >
-              —
-            </p>
-          </div>
-        </div>
-
         <Suspense
           fallback={
-            <div
-              className="spark-card p-8 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Loading jobs…
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                {["OPEN", "FILLING", "CONFIRMED", "TODAY", "FILL RATE"].map((label) => (
+                  <div key={label} className="spark-card p-4">
+                    <p className="label-mini">{label}</p>
+                    <p className="tab-num text-3xl font-bold mt-1" style={{ color: "var(--spark-text-meta)" }}>
+                      …
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div
+                className="spark-card p-8 text-center text-sm"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Loading jobs…
+              </div>
             </div>
           }
         >

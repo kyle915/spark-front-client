@@ -658,6 +658,44 @@ export const StoreProfileContent: React.FC<{
         ) : null}
       </Section>
 
+      {store.rebates && store.rebates.submitted > 0 ? (
+        <Section
+          title="Consumer rebates"
+          note="Shopper receipt redemptions matched to this store."
+        >
+          <dl className="m-0 grid gap-x-6 gap-y-4 grid-cols-2 lg:grid-cols-4">
+            <Figure
+              label="Rebate submissions"
+              value={count(store.rebates.submitted)}
+              note={`${count(store.rebates.validated)} validated · ${count(store.rebates.paid)} paid`}
+            />
+            <Figure
+              label="Rebates paid"
+              value={`$${store.rebates.rebatePaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              note={
+                store.rebates.rebateCommitted > 0
+                  ? `$${store.rebates.rebateCommitted.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} awaiting payout`
+                  : undefined
+              }
+            />
+            <Figure
+              label="Verified receipt spend"
+              value={`$${store.rebates.receiptPurchaseTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              note="From validated receipts"
+            />
+            <Figure
+              label="Redemption rate"
+              value={
+                store.rebates.redemptionRatePct != null
+                  ? `${store.rebates.redemptionRatePct.toFixed(1)}%`
+                  : "—"
+              }
+              note="Validated vs. sampled shoppers"
+            />
+          </dl>
+        </Section>
+      ) : null}
+
       <Section
         title="Visits"
         note={

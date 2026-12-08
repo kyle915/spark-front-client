@@ -24,6 +24,14 @@ import type { PilotMutationsResolvePosRowMutation as ResolvePosType } from "@/ap
 import type { PilotMutationsLinkCrewPurchaseMutation as CrewPurchaseType } from "@/api/mutations/__generated__/PilotMutationsLinkCrewPurchaseMutation.graphql";
 import type { PilotMutationsSetContributionMutation as SetContribType } from "@/api/mutations/__generated__/PilotMutationsSetContributionMutation.graphql";
 import type { PilotMutationsUpsertPosFeedMutation as UpsertFeedType } from "@/api/mutations/__generated__/PilotMutationsUpsertPosFeedMutation.graphql";
+import {
+  BulkResolvePosAliasesMutation,
+  DeletePosFeedConfigMutation,
+  SuggestPosAliasesWithAiMutation,
+} from "@/api/mutations/PosAutomationMutations";
+import type { PosAutomationMutationsDeletePosFeedConfigMutation } from "@/api/mutations/__generated__/PosAutomationMutationsDeletePosFeedConfigMutation.graphql";
+import type { PosAutomationMutationsSuggestPosAliasesWithAiMutation } from "@/api/mutations/__generated__/PosAutomationMutationsSuggestPosAliasesWithAiMutation.graphql";
+import type { PosAutomationMutationsBulkResolvePosAliasesMutation } from "@/api/mutations/__generated__/PosAutomationMutationsBulkResolvePosAliasesMutation.graphql";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
@@ -83,13 +91,38 @@ const PosBody: React.FC<{
   const [commitFeed, savingFeed] = useMutation<UpsertFeedType>(
     PilotMutationsUpsertPosFeedMutation,
   );
+  const [commitDeleteFeed] =
+    useMutation<PosAutomationMutationsDeletePosFeedConfigMutation>(
+      DeletePosFeedConfigMutation,
+    );
+  const [commitSuggestAliases, suggestingAliases] =
+    useMutation<PosAutomationMutationsSuggestPosAliasesWithAiMutation>(
+      SuggestPosAliasesWithAiMutation,
+    );
+  const [commitBulkAliases, applyingAliases] =
+    useMutation<PosAutomationMutationsBulkResolvePosAliasesMutation>(
+      BulkResolvePosAliasesMutation,
+    );
 
   const [bannerName, setBannerName] = useState("");
   const [presetKey, setPresetKey] = useState("");
+  const [feedSourceKind, setFeedSourceKind] = useState("email_drop");
   const [feedCompleteness, setFeedCompleteness] = useState("complete");
   const [filename, setFilename] = useState("pos_weekly.csv");
   const [csvText, setCsvText] = useState("");
   const [feedNotes, setFeedNotes] = useState("");
+  const [aiSuggestions, setAiSuggestions] = useState<
+    Array<{
+      kind: string;
+      rawKey: string;
+      rowCount: number;
+      suggestedId: number;
+      suggestedLabel: string;
+      confidence: number;
+      reason: string;
+    }>
+  >([]);
+  const [aiSource, setAiSource] = useState<string | null>(null);
   const [contribInput, setContribInput] = useState(
     ws?.defaultContributionPerUnit ?? "",
   );
@@ -472,9 +505,9 @@ const PosBody: React.FC<{
               Automated POS feed (email / webhook drop)
             </h2>
             <p className="text-xs mt-1" style={META}>
-              Mint a token, POST weekly portal CSVs to the drop URL (or forward
-              them via sync), and Spark imports through the same versioned
-              matcher as manual upload. Hourly cron drains pending drops.
+              Forward weekly SPINS, UNFI, KeHE, or Whole Foods CSV emails directly
+              to your feed&apos;s forwarding address (or POST to the drop URL) and
+              Spark imports through the same versioned matcher automatically.
             </p>
           </div>
           <form
@@ -486,7 +519,7 @@ const PosBody: React.FC<{
                 variables: {
                   retailerBanner: bannerName.trim(),
                   presetKey: presetKey || "",
-                  sourceKind: "email_drop",
+                  sourceKind: feedSourceKind,
                   enabled: true,
                   defaultFeedCompleteness: feedCompleteness,
                   notes: feedNotes.trim(),
@@ -496,7 +529,7 @@ const PosBody: React.FC<{
                 onCompleted: (r) => {
                   if (r.upsertPosFeedConfig.ok) {
                     setFeedback(
-                      "Saved automated POS feed. Copy the drop URL below.",
+                      "Saved automated POS feed. Copy the forwarding email or drop URL below.",
                     );
                     bump();
                   } else {
@@ -508,6 +541,19 @@ const PosBody: React.FC<{
               });
             }}
           >
+            <label className="space-y-1">
+              <span style={META}>Delivery source</span>
+              <select
+                value={feedSourceKind}
+                onChange={(e) => setFeedSourceKind(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg"
+                style={FIELD_STYLE}
+              >
+                <option value="email_drop">Email forward / webhook</option>
+                <option value="sftp">SFTP / scheduled sync</option>
+                <option value="manual_upload">Manual portal drop</option>
+              </select>
+            </label>
             <label className="md:col-span-2 space-y-1">
               <span style={META}>Notes (optional)</span>
               <input
@@ -521,7 +567,7 @@ const PosBody: React.FC<{
             <button
               type="submit"
               disabled={savingFeed || !bannerName.trim()}
-              className="px-4 py-2 rounded-lg text-xs font-bold"
+              className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
               style={PRIMARY_BTN_STYLE}
             >
               {savingFeed ? "Saving…" : "Enable automated feed"}
@@ -535,9 +581,10 @@ const PosBody: React.FC<{
                   <tr style={META}>
                     <th className="text-left py-2 pr-3 font-semibold">Banner</th>
                     <th className="text-left py-2 pr-3 font-semibold">Preset</th>
-                    <th className="text-left py-2 pr-3 font-semibold">Drop URL</th>
+                    <th className="text-left py-2 pr-3 font-semibold">Forwarding Email & Drop URL</th>
                     <th className="text-left py-2 pr-3 font-semibold">Last ingest</th>
-                    <th className="text-left py-2 font-semibold">Status</th>
+                    <th className="text-left py-2 pr-3 font-semibold">Status</th>
+                    <th className="text-right py-2 font-semibold">Controls</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -545,14 +592,140 @@ const PosBody: React.FC<{
                     <tr key={f.uuid} style={BORDER}>
                       <td className="py-2 pr-3 font-medium">{f.retailerBanner}</td>
                       <td className="py-2 pr-3 mono">{f.presetKey || "auto"}</td>
-                      <td className="py-2 pr-3 mono break-all">
-                        {f.dropUrlPath || "—"}
+                      <td className="py-2 pr-3 space-y-1">
+                        {f.emailDropAddress ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="mono break-all font-semibold">
+                              {f.emailDropAddress}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(
+                                    f.emailDropAddress,
+                                  );
+                                  setFeedback("Copied POS forwarding email.");
+                                } catch {
+                                  setFeedback("Could not copy email.");
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded font-semibold cursor-pointer"
+                              style={FIELD_STYLE}
+                            >
+                              Copy email
+                            </button>
+                          </div>
+                        ) : null}
+                        {f.dropUrlPath ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="mono text-[11px] break-all" style={META}>
+                              {f.dropUrlPath}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const full = `https://api.igniteproductions.co${f.dropUrlPath}`;
+                                  await navigator.clipboard.writeText(full);
+                                  setFeedback("Copied full POS webhook URL.");
+                                } catch {
+                                  setFeedback("Could not copy URL.");
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded font-semibold cursor-pointer"
+                              style={FIELD_STYLE}
+                            >
+                              Copy URL
+                            </button>
+                          </div>
+                        ) : null}
                       </td>
                       <td className="py-2 pr-3 tab-num">
                         {f.lastIngestedAt?.slice(0, 16) ?? "—"}
                       </td>
-                      <td className="py-2">
-                        {f.enabled ? "Enabled" : "Paused"}
+                      <td className="py-2 pr-3">
+                        <span
+                          className={`chip chip-sm ${
+                            f.enabled ? "chip-lime" : "chip-muted"
+                          }`}
+                        >
+                          {f.enabled ? "Enabled" : "Paused"}
+                        </span>
+                      </td>
+                      <td className="py-2 text-right">
+                        <div className="inline-flex flex-wrap justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={savingFeed}
+                            onClick={() => {
+                              commitFeed({
+                                variables: {
+                                  retailerBanner: f.retailerBanner,
+                                  presetKey: f.presetKey,
+                                  sourceKind: f.sourceKind,
+                                  enabled: !f.enabled,
+                                  defaultFeedCompleteness: f.defaultFeedCompleteness,
+                                  notes: f.notes,
+                                  remintToken: false,
+                                  feedUuid: f.uuid,
+                                },
+                                onCompleted: () => {
+                                  setFeedback(
+                                    f.enabled ? "Paused POS feed." : "Resumed POS feed.",
+                                  );
+                                  bump();
+                                },
+                              });
+                            }}
+                            className="px-2 py-1 rounded font-semibold cursor-pointer"
+                            style={FIELD_STYLE}
+                          >
+                            {f.enabled ? "Pause" : "Resume"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingFeed}
+                            onClick={() => {
+                              commitFeed({
+                                variables: {
+                                  retailerBanner: f.retailerBanner,
+                                  presetKey: f.presetKey,
+                                  sourceKind: f.sourceKind,
+                                  enabled: f.enabled,
+                                  defaultFeedCompleteness: f.defaultFeedCompleteness,
+                                  notes: f.notes,
+                                  remintToken: true,
+                                  feedUuid: f.uuid,
+                                },
+                                onCompleted: () => {
+                                  setFeedback("Rotated POS feed token.");
+                                  bump();
+                                },
+                              });
+                            }}
+                            className="px-2 py-1 rounded font-semibold cursor-pointer"
+                            style={FIELD_STYLE}
+                          >
+                            Rotate token
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              commitDeleteFeed({
+                                variables: { feedUuid: f.uuid },
+                                onCompleted: () => {
+                                  setFeedback("Deleted POS feed.");
+                                  bump();
+                                },
+                              });
+                            }}
+                            className="px-2 py-1 rounded font-semibold cursor-pointer"
+                            style={FIELD_STYLE}
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -645,12 +818,153 @@ const PosBody: React.FC<{
       {/* Unmatched POS Rows */}
       {pos.unmatchedRows.length > 0 && (
         <section className="spark-card p-5 space-y-3">
-          <h2
-            className="display text-base font-bold tab-num"
-            style={{ color: "var(--spark-warn-badge-ink)" }}
-          >
-            Unmatched POS Store / SKU Rows ({pos.unmatchedRows.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              className="display text-base font-bold tab-num"
+              style={{ color: "var(--spark-warn-badge-ink)" }}
+            >
+              Unmatched POS Store / SKU Rows ({pos.unmatchedRows.length})
+            </h2>
+            {ws.canManagePos ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={suggestingAliases}
+                  onClick={() => {
+                    setFeedback(null);
+                    commitSuggestAliases({
+                      variables: { limit: 30 },
+                      onCompleted: (res) => {
+                        const list = res.suggestPosAliasesWithAi?.suggestions ?? [];
+                        setAiSource(res.suggestPosAliasesWithAi?.source ?? null);
+                        setAiSuggestions([...list]);
+                        if (list.length === 0) {
+                          setFeedback("No high-confidence alias matches found.");
+                        }
+                      },
+                      onError: () =>
+                        setFeedback("Could not run AI alias matcher right now."),
+                    });
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                  style={PRIMARY_BTN_STYLE}
+                >
+                  {suggestingAliases
+                    ? "Matching with AI…"
+                    : "AI Batch Alias Match"}
+                </button>
+                {aiSuggestions.filter((s) => s.confidence >= 0.8).length > 0 ? (
+                  <button
+                    type="button"
+                    disabled={applyingAliases}
+                    onClick={() => {
+                      const high = aiSuggestions.filter((s) => s.confidence >= 0.8);
+                      commitBulkAliases({
+                        variables: {
+                          mappings: high.map((s) => ({
+                            kind: s.kind,
+                            rawKey: s.rawKey,
+                            targetId: s.suggestedId,
+                            saveAlias: true,
+                          })),
+                        },
+                        onCompleted: (res) => {
+                          const out = res.bulkResolvePosAliases;
+                          if (out.ok) {
+                            setFeedback(
+                              `Batch-resolved ${out.resolvedRows} rows and saved ${out.aliasesSaved} reusable aliases.`,
+                            );
+                            setAiSuggestions([]);
+                            bump();
+                          } else {
+                            setFeedback(out.error ?? "Bulk resolve failed.");
+                          }
+                        },
+                      });
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                    style={OK_BANNER_STYLE}
+                  >
+                    {applyingAliases
+                      ? "Applying…"
+                      : `Accept all ≥80% (${aiSuggestions.filter((s) => s.confidence >= 0.8).length})`}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          {aiSuggestions.length > 0 ? (
+            <div
+              className="rounded-xl p-3.5 space-y-2 text-xs"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <p className="font-semibold">
+                Suggested reusable aliases ({aiSource === "ai" ? "AI" : "Fuzzy"})
+              </p>
+              {aiSuggestions.map((s) => (
+                <div
+                  key={`${s.kind}:${s.rawKey}`}
+                  className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+                  style={{ borderTop: "1px solid var(--spark-border)" }}
+                >
+                  <div>
+                    <span className="chip chip-sm chip-muted mr-1.5">
+                      {s.kind}
+                    </span>
+                    <strong>{s.rawKey}</strong> →{" "}
+                    <strong style={{ color: "var(--spark-ok-ink)" }}>
+                      {s.suggestedLabel}
+                    </strong>{" "}
+                    <span className="mono" style={META}>
+                      ({Math.round(s.confidence * 100)}% · {s.rowCount} row
+                      {s.rowCount === 1 ? "" : "s"})
+                    </span>
+                    <div style={META}>{s.reason}</div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={applyingAliases}
+                    onClick={() => {
+                      commitBulkAliases({
+                        variables: {
+                          mappings: [
+                            {
+                              kind: s.kind,
+                              rawKey: s.rawKey,
+                              targetId: s.suggestedId,
+                              saveAlias: true,
+                            },
+                          ],
+                        },
+                        onCompleted: (res) => {
+                          if (res.bulkResolvePosAliases.ok) {
+                            setAiSuggestions((prev) =>
+                              prev.filter(
+                                (p) =>
+                                  !(p.kind === s.kind && p.rawKey === s.rawKey),
+                              ),
+                            );
+                            setFeedback(
+                              `Saved alias for "${s.rawKey}" and resolved ${res.bulkResolvePosAliases.resolvedRows} row(s).`,
+                            );
+                            bump();
+                          }
+                        },
+                      });
+                    }}
+                    className="px-2.5 py-1 rounded-lg font-bold cursor-pointer"
+                    style={PRIMARY_BTN_STYLE}
+                  >
+                    Accept & save alias
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
           <div className="space-y-2 text-xs">
             {pos.unmatchedRows.map((ur) => (
               <div

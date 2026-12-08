@@ -1,6 +1,10 @@
 import { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
+import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkHubTabs from "@/shared/SparkHubTabs";
+import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { CampaignCostQuery } from "@/api/queries/CampaignCostQuery";
 import type { CampaignCostQuery as CampaignCostQueryType } from "@api/queries/__generated__/CampaignCostQuery.graphql";
 import { ClientLiveTokenQuery } from "@/api/queries/ClientLiveTokenQuery";
@@ -250,45 +254,49 @@ export default function SparkCampaignCost() {
   } as const;
 
   return (
-    <div className="p-5 md:p-8">
-      <p className="mono text-[10px] mb-1" style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}>
-        WORKSPACE
-      </p>
-      <div className="mb-5">
-        <h1 className="display text-2xl font-bold">Campaign cost &amp; margin</h1>
-        <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-          What each program cost — labor + spend, straight from the clock and
-          receipt data. Add revenue to see margin.
-        </p>
-      </div>
+    <Layout>
+      <div className="space-y-6 w-full max-w-[1600px]">
+        <div className="space-y-2">
+          <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Reports views" />
+          <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget and P&L views" />
+        </div>
 
-      <div className="flex items-end gap-3 flex-wrap mb-5">
-        <label className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
-          FROM
-          <input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} style={inputStyle} />
-        </label>
-        <label className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
-          TO
-          <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} style={inputStyle} />
-        </label>
-        <button
-          onClick={() => setApplied({ s: start, e: end })}
-          className="px-4 py-2 rounded-xl text-sm font-semibold"
-          style={{ background: "transparent", color: "var(--spark-text)", border: "1px solid var(--spark-border)" }}
-        >
-          Run
-        </button>
-      </div>
+        <SparkPageHeader
+          eyebrow="Budget & P&L"
+          title="Campaign cost & margin"
+          support="What each program cost — labor + spend, straight from the clock and receipt data. Add revenue to see margin."
+        />
 
-      <Suspense
-        fallback={
-          <p className="p-10 text-center text-sm" style={{ color: "var(--spark-text-meta)" }}>
-            Computing costs…
-          </p>
-        }
-      >
-        <Inner key={`${applied.s}:${applied.e}`} startDate={applied.s} endDate={applied.e} />
-      </Suspense>
-    </div>
+        <div className="flex items-end gap-3 flex-wrap">
+          <label className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+            FROM
+            <input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} style={inputStyle} />
+          </label>
+          <label className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
+            TO
+            <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} style={inputStyle} />
+          </label>
+          <button
+            onClick={() => setApplied({ s: start, e: end })}
+            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+            style={{ background: "transparent", color: "var(--spark-text)", border: "1px solid var(--spark-border)" }}
+          >
+            Run
+          </button>
+        </div>
+
+        <div className="spark-card p-5">
+          <Suspense
+            fallback={
+              <p className="p-10 text-center text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                Computing costs…
+              </p>
+            }
+          >
+            <Inner key={`${applied.s}:${applied.e}`} startDate={applied.s} endDate={applied.e} />
+          </Suspense>
+        </div>
+      </div>
+    </Layout>
   );
 }
