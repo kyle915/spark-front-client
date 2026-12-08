@@ -14,6 +14,25 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-07rho",
+    date: "December 7, 2026",
+    title: "Hotfix: Recaps Page Render Loop & Quick Peek Open Full Recap Navigation",
+    staffOnly: true,
+    items: [
+      "Fixed `Minified React error #185` (maximum update depth exceeded) on Admin `/recaps/list` by memoizing `useActiveTerritoryScope()` in `territoryStore.ts`, stabilizing `visibleRecaps` and `triageBaseRecaps` updates in `SparkRecapsList.tsx`, and stabilizing `useRecapReviewFlags` / `useRecapReviewTriage` empty resets.",
+      "Fixed clicking Open full recap inside `RecapQuickPeekSheet` doing nothing across both client and admin views by guarding `/recaps/list` URL query sync effects against off-route writes, computing the destination URL directly from the peeked recap, and rendering Open full recap as a native link that also supports Cmd/Ctrl-click in a new tab.",
+    ],
+  },
+  {
+    id: "2026-12-07rh",
+    date: "December 7, 2026",
+    title: "Recaps Page Loading & Full Recap Link Fix",
+    items: [
+      "Fixed an issue that prevented the Recaps page from loading smoothly and stopped the Open full recap button inside Recap Quick Peek from opening the full recap page.",
+      "Open full recap now opens directly on click and supports Cmd/Ctrl-click to open in a new tab.",
+    ],
+  },
+  {
     id: "2026-12-07tbo",
     date: "December 7, 2026",
     title: "Ops Throughput & Zero-Touch Dispatch: Compliance Queue, AI Recap QA, 1-Tap Rescue, Talent Pools, Slack/Teams Cards, Inventory Runway & Close Sales Assist",

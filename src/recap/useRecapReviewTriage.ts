@@ -64,7 +64,7 @@ export function useRecapReviewTriage(
 
   useEffect(() => {
     if (!enabled || !signature) {
-      setById(new Map());
+      setById((prev) => (prev.size === 0 ? prev : new Map()));
       setSettled(true);
       setFailed(false);
       lastSig.current = "";

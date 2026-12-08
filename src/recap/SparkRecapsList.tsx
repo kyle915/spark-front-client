@@ -2492,6 +2492,7 @@ export default function SparkRecapsList() {
     }
   }, [filterSignature]);
   useEffect(() => {
+    if (location.pathname !== "/recaps/list") return;
     const incoming = searchParams.toString();
     if (incoming === lastSyncedSearchRef.current) return;
     lastSyncedSearchRef.current = incoming;
@@ -2522,8 +2523,9 @@ export default function SparkRecapsList() {
       parsed.from,
       parsed.to,
     ].join("|");
-  }, [searchParams, isClient, baFromNav, baName]);
+  }, [location.pathname, searchParams, isClient, baFromNav, baName]);
   useEffect(() => {
+    if (location.pathname !== "/recaps/list") return;
     const nextParams = buildRecapListSearchParams({
       isClient,
       status: statusFilter,
@@ -2546,6 +2548,7 @@ export default function SparkRecapsList() {
       setSearchParams(nextParams, { replace: true });
     }
   }, [
+    location.pathname,
     isClient,
     statusFilter,
     activationFilter,
@@ -2648,6 +2651,20 @@ export default function SparkRecapsList() {
   const [visibleRecaps, setVisibleRecaps] = useState<Recap[]>([]);
   /** Pre-triage Needs-review rows — independent of Clean/Needs Eyes filter. */
   const [triageBaseRecaps, setTriageBaseRecaps] = useState<Recap[]>([]);
+  const updateVisibleRecaps = useCallback((next: Recap[]) => {
+    setVisibleRecaps((prev) =>
+      prev.length === next.length && prev.every((item, idx) => item === next[idx])
+        ? prev
+        : next,
+    );
+  }, []);
+  const updateTriageBaseRecaps = useCallback((next: Recap[]) => {
+    setTriageBaseRecaps((prev) =>
+      prev.length === next.length && prev.every((item, idx) => item === next[idx])
+        ? prev
+        : next,
+    );
+  }, []);
   const [justApprovedIds, setJustApprovedIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -5062,8 +5079,8 @@ export default function SparkRecapsList() {
               dateTo={dateTo}
               sortKey={sortKey}
               onMeta={onMeta}
-              onVisibleRecapsChange={setVisibleRecaps}
-              onTriageBaseRecapsChange={setTriageBaseRecaps}
+              onVisibleRecapsChange={updateVisibleRecaps}
+              onTriageBaseRecapsChange={updateTriageBaseRecaps}
               selectedIds={selectedIds}
               onToggleSelected={toggleSelected}
               selectMode={selectMode}
@@ -5447,13 +5464,25 @@ export default function SparkRecapsList() {
               const target = visibleRecaps.find((r) => r.uuid === item.uuid);
               if (target) setPeekShareModalRecap(target);
             }}
+            fullHref={
+              peekRecap
+                ? recapHref(peekRecap, statusFilter, activationFilter, returnFilters)
+                : undefined
+            }
             onOpenFull={(item) => {
               const target = visibleRecaps.find((r) => r.uuid === item.uuid);
-              if (!target) return;
+              const href = target
+                ? recapHref(target, statusFilter, activationFilter, returnFilters)
+                : withRecapListReturn(
+                    item.kind === "custom"
+                      ? `/recap/view-custom/${item.uuid}`
+                      : `/recap/view/${item.uuid}`,
+                    statusFilter,
+                    activationFilter,
+                    returnFilters,
+                  );
               setPeekUuid(null);
-              navigate(
-                recapHref(target, statusFilter, activationFilter, returnFilters),
-              );
+              navigate(href);
             }}
             onOpenRequest={(reqUuid) => {
               setPeekUuid(null);

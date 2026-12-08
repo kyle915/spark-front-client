@@ -108,6 +108,7 @@ export function RecapQuickPeekSheet({
   onCopyShareLink,
   onOpenShareModal,
   onDownloadPdf,
+  fullHref,
   onOpenFull,
   onOpenRequest,
   reviewFlags,
@@ -136,6 +137,7 @@ export function RecapQuickPeekSheet({
   onCopyShareLink?: (recap: RecapQuickPeekItem) => Promise<void> | void;
   onOpenShareModal?: (recap: RecapQuickPeekItem) => void;
   onDownloadPdf?: (recap: RecapQuickPeekItem) => Promise<void> | void;
+  fullHref?: string;
   onOpenFull: (recap: RecapQuickPeekItem) => void;
   onOpenRequest?: (requestUuid: string) => void;
   reviewFlags?: readonly ReviewFlagSummary[] | null;
@@ -1010,10 +1012,26 @@ export function RecapQuickPeekSheet({
             </button>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => onOpenFull(recap)}
-            className="ml-auto px-3.5 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition"
+          <a
+            href={
+              fullHref ??
+              (recap.kind === "custom"
+                ? `/recap/view-custom/${recap.uuid}`
+                : `/recap/view/${recap.uuid}`)
+            }
+            onClick={(e) => {
+              if (
+                e.button === 0 &&
+                !e.metaKey &&
+                !e.ctrlKey &&
+                !e.shiftKey &&
+                !e.altKey
+              ) {
+                e.preventDefault();
+                onOpenFull(recap);
+              }
+            }}
+            className="ml-auto px-3.5 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition no-underline cursor-pointer"
             style={{
               border: "1px solid var(--spark-border)",
               color: "var(--spark-text)",
@@ -1022,7 +1040,7 @@ export function RecapQuickPeekSheet({
           >
             <span>Open full recap ↗</span>
             <kbd className="mono text-[10px] opacity-65">↵</kbd>
-          </button>
+          </a>
         </div>
       </div>
     </SparkSheet>

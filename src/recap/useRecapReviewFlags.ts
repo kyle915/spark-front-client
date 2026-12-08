@@ -32,10 +32,12 @@ export function useRecapReviewFlags(
       .join("|");
   }, [enabled, targets]);
   const lastSig = useRef("");
+  const targetsRef = useRef(targets);
+  targetsRef.current = targets;
 
   useEffect(() => {
     if (!enabled || !signature) {
-      setById(new Map());
+      setById((prev) => (prev.size === 0 ? prev : new Map()));
       lastSig.current = "";
       return;
     }
@@ -43,11 +45,12 @@ export function useRecapReviewFlags(
     lastSig.current = signature;
 
     let cancelled = false;
-    const legacyIds = targets
+    const activeTargets = targetsRef.current;
+    const legacyIds = activeTargets
       .filter((t) => t.kind === "legacy")
       .map((t) => t.id)
       .slice(0, MAX_BATCH);
-    const customIds = targets
+    const customIds = activeTargets
       .filter((t) => t.kind === "custom")
       .map((t) => t.id)
       .slice(0, MAX_BATCH);
@@ -114,7 +117,7 @@ export function useRecapReviewFlags(
     return () => {
       cancelled = true;
     };
-  }, [enabled, environment, signature, targets]);
+  }, [enabled, environment, signature]);
 
   return byId;
 }

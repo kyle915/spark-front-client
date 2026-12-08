@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { commitMutation, fetchQuery } from "react-relay";
 import { create } from "zustand";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
@@ -336,6 +336,14 @@ export function useTerritoryHydrationReady(): boolean {
   return !token || hydrated;
 }
 
+const INACTIVE_TERRITORY_SCOPE: ActiveTerritoryScope = Object.freeze({
+  active: false,
+  states: [],
+  chains: [],
+  mode: "national",
+  summaryLabel: "",
+});
+
 export function useTerritory() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const token = useAuthStore((s) => s.token);
@@ -361,13 +369,19 @@ export function useTerritory() {
     }
   }, [userId, tenantKey, token, epoch, syncContext, hydrateFromServer]);
 
-  const territory =
-    activeContextKey === contextKey
-      ? storedTerritory
-      : (readLocalTerritory(contextKey) ?? EMPTY_TERRITORY);
+  const territory = useMemo(
+    () =>
+      activeContextKey === contextKey
+        ? storedTerritory
+        : (readLocalTerritory(contextKey) ?? EMPTY_TERRITORY),
+    [activeContextKey, contextKey, storedTerritory],
+  );
 
   const hasSaved = territory.states.length > 0 || territory.chains.length > 0;
-  const summaryLabel = formatTerritorySummary(territory.states, territory.chains);
+  const summaryLabel = useMemo(
+    () => formatTerritorySummary(territory.states, territory.chains),
+    [territory.states, territory.chains],
+  );
   const territoryHydrated = !token || hydrated;
 
   return {
@@ -384,22 +398,20 @@ export function useTerritory() {
 export function useActiveTerritoryScope(): ActiveTerritoryScope {
   const { isClient } = useSparkRole();
   const { territory, hasSaved, summaryLabel } = useTerritory();
-  if (!isClient || !hasSaved || territory.mode !== "territory") {
+  const active = isClient && hasSaved && territory.mode === "territory";
+  const statesKey = active ? territory.states.join("\u001f") : "";
+  const chainsKey = active ? territory.chains.join("\u001f") : "";
+
+  return useMemo<ActiveTerritoryScope>(() => {
+    if (!active) return INACTIVE_TERRITORY_SCOPE;
     return {
-      active: false,
-      states: [],
-      chains: [],
-      mode: "national",
-      summaryLabel: "",
+      active: true,
+      states: statesKey ? statesKey.split("\u001f") : [],
+      chains: chainsKey ? chainsKey.split("\u001f") : [],
+      mode: "territory",
+      summaryLabel,
     };
-  }
-  return {
-    active: true,
-    states: territory.states,
-    chains: territory.chains,
-    mode: "territory",
-    summaryLabel,
-  };
+  }, [active, statesKey, chainsKey, summaryLabel]);
 }
 
 export function territoryFilterArgs(scope: ActiveTerritoryScope): {
