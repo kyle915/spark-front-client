@@ -151,6 +151,7 @@ const TalentInner: React.FC = () => {
   // value keeps the current roster (and the box's focus) on screen while
   // the next result loads instead of dropping to the page fallback.
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [semanticSearch, setSemanticSearch] = useState(false);
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => window.clearTimeout(t);
@@ -159,7 +160,10 @@ const TalentInner: React.FC = () => {
   const liveFilters = useMemo(() => {
     const f: Record<string, unknown> = {};
     if (tenantId) f.tenantId = tenantId;
-    if (debouncedQuery) f.talentSearch = debouncedQuery;
+    if (debouncedQuery) {
+      f.talentSearch = debouncedQuery;
+      if (semanticSearch) f.semanticSearch = true;
+    }
     if (city.trim()) f.city = city.trim();
     if (college.trim()) f.college = college.trim();
     if (inCollegeOnly) f.inCollege = true;
@@ -172,6 +176,7 @@ const TalentInner: React.FC = () => {
   }, [
     tenantId,
     debouncedQuery,
+    semanticSearch,
     city,
     college,
     inCollegeOnly,
@@ -381,12 +386,32 @@ const TalentInner: React.FC = () => {
         <>
           {/* Filter row */}
       <div className="spark-card p-4 grid lg:grid-cols-3 gap-3">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Name, phone, email…"
-          style={inputStyle}
-        />
+        <div className="flex items-center gap-2">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              semanticSearch
+                ? "AI match: e.g. bilingual energetic Austin fitness…"
+                : "Name, phone, email…"
+            }
+            style={{ ...inputStyle, flex: 1 }}
+          />
+          <button
+            type="button"
+            onClick={() => setSemanticSearch((v) => !v)}
+            aria-pressed={semanticSearch}
+            title="Match BAs semantically across bios, skills, college, and experience"
+            className="px-2.5 py-2 rounded-xl text-xs font-semibold shrink-0 cursor-pointer transition"
+            style={{
+              background: semanticSearch ? "var(--spark-lime)" : "var(--spark-surface-2)",
+              color: semanticSearch ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
+              border: `1px solid ${semanticSearch ? "var(--spark-lime)" : "var(--spark-border)"}`,
+            }}
+          >
+            AI Match
+          </button>
+        </div>
         <input
           value={city}
           onChange={(e) => setCity(e.target.value)}

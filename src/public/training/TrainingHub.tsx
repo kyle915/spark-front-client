@@ -23,6 +23,7 @@ import {
 } from "react";
 import { useParams } from "react-router";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { useRealtimeVoice } from "@/components/pages/checkin/useRealtimeVoice";
 import { tenantLogoPlate } from "@/layout/tenantLogo";
 import {
   trainingHubLogoSrc,
@@ -395,6 +396,7 @@ export default function TrainingHub() {
   // Searchable FAQs & pre-shift AI Brand Coach state
   const [faqQuery, setFaqQuery] = useState("");
   const [lang] = useFieldLocale();
+  const pitchCoach = useRealtimeVoice();
   const [qaInput, setQaInput] = useState("");
   const [qaBusy, setQaBusy] = useState(false);
   const [qaReply, setQaReply] = useState<{
@@ -1195,6 +1197,120 @@ export default function TrainingHub() {
                 <p style={{ margin: "10px 0 0", fontSize: 13, color: "#ef4444" }}>
                   {qaError}
                 </p>
+              ) : null}
+              {pitchCoach.supported ? (
+                <div
+                  style={{
+                    marginTop: 14,
+                    paddingTop: 14,
+                    borderTop: `1px solid ${theme.cardBorder}`,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: 13.5 }}>
+                        {lang === "es"
+                          ? "Entrenador de Pitch en Vivo (Voz)"
+                          : "Live Voice Pitch Coach"}
+                      </strong>
+                      <p style={{ margin: "2px 0 0", fontSize: 12.5, color: theme.muted }}>
+                        {lang === "es"
+                          ? "Practica responder objeciones reales de clientes antes de tu turno."
+                          : "Practice answering realistic shopper questions aloud before your shift."}
+                      </p>
+                    </div>
+                    {pitchCoach.status === "live" || pitchCoach.status === "connecting" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          pitchCoach.stop();
+                        }}
+                        style={{
+                          fontFamily: MONO,
+                          fontSize: 11.5,
+                          letterSpacing: "0.08em",
+                          textTransform: "uppercase",
+                          background: "#b91c1c",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: theme.isLiquidDeath ? 0 : 10,
+                          padding: "9px 14px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {pitchCoach.status === "connecting" ? "Connecting…" : "End Session"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void pitchCoach.start(
+                            `${apiOrigin()}/api/public/training/${encodeURIComponent(code)}/realtime-token`,
+                            { lang },
+                            {
+                              greetingPrompt:
+                                lang === "es"
+                                  ? "Saluda brevemente al embajador y hazle tu primera pregunta como un cliente curioso en el pasillo."
+                                  : "Greet the ambassador briefly and ask your first curious grocery shopper question.",
+                            },
+                          )
+                        }
+                        style={{
+                          fontFamily: MONO,
+                          fontSize: 11.5,
+                          letterSpacing: "0.08em",
+                          textTransform: "uppercase",
+                          color: theme.buttonColor,
+                          background: theme.buttonBg,
+                          border: "none",
+                          borderRadius: theme.isLiquidDeath ? 0 : 10,
+                          padding: "9px 14px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        🎙️ {lang === "es" ? "Practicar Pitch" : "Practice Pitch"}
+                      </button>
+                    )}
+                  </div>
+                  {pitchCoach.turns.length > 0 ? (
+                    <div
+                      style={{
+                        borderRadius: 10,
+                        border: `1px solid ${theme.cardBorder}`,
+                        padding: "8px 10px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 4,
+                        maxHeight: 160,
+                        overflowY: "auto",
+                        fontSize: 12.5,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {pitchCoach.turns.slice(-6).map((t, idx) => (
+                        <p key={idx} style={{ margin: 0 }}>
+                          <strong>{t.role === "user" ? "You:" : "Coach:"}</strong> {t.text}
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
+                  {pitchCoach.error ? (
+                    <p style={{ margin: 0, fontSize: 12.5, color: "#ef4444" }}>
+                      {pitchCoach.error}
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
               {qaReply ? (
                 <div

@@ -17,6 +17,7 @@ export const PhotoLibraryQuery = graphql`
       tagged
       states
       approvedOnly
+      semanticUsed
       products {
         key
         label

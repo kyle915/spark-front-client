@@ -80,7 +80,7 @@ export const LibrarySearchBar: React.FC<{
         setNote("Searched your words as typed.");
         return;
       }
-      onFilters(fromInterpretation(result.filters));
+      onFilters({ ...fromInterpretation(result.filters), semantic: filters.semantic });
       if (!result.ok && result.reason) setNote(result.reason);
     } catch {
       onFilters({ ...filters, text: words });
@@ -111,6 +111,20 @@ export const LibrarySearchBar: React.FC<{
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
+        <button
+          type="button"
+          aria-pressed={Boolean(filters.semantic)}
+          onClick={() => onFilters({ ...filters, semantic: !filters.semantic })}
+          title="Rank matching photos semantically by concept, mood, and scene"
+          className="px-3 py-2 rounded-xl font-semibold text-xs cursor-pointer transition"
+          style={{
+            background: filters.semantic ? "var(--spark-lime)" : "var(--spark-surface-2)",
+            color: filters.semantic ? "var(--spark-on-accent)" : "var(--spark-text-secondary)",
+            border: `1px solid ${filters.semantic ? "var(--spark-lime)" : "var(--spark-border)"}`,
+          }}
+        >
+          Semantic AI
+        </button>
         <button
           type="submit"
           disabled={busy || !draft.trim()}
@@ -310,10 +324,15 @@ export const LibraryGrid: React.FC<{
   return (
     <>
       <div className="flex items-center justify-between gap-3 flex-wrap mb-3 text-sm">
-        <span style={{ color: "var(--spark-text-meta)" }}>
-          {lib.total.toLocaleString("en-US")} photo{lib.total === 1 ? "" : "s"}
-          {pages > 1 ? ` · page ${page + 1} of ${pages}` : ""}
-          {notTagged > 0 ? ` · ${notTagged.toLocaleString("en-US")} not tagged yet` : ""}
+        <span className="inline-flex items-center gap-2 flex-wrap" style={{ color: "var(--spark-text-meta)" }}>
+          <span>
+            {lib.total.toLocaleString("en-US")} photo{lib.total === 1 ? "" : "s"}
+            {pages > 1 ? ` · page ${page + 1} of ${pages}` : ""}
+            {notTagged > 0 ? ` · ${notTagged.toLocaleString("en-US")} not tagged yet` : ""}
+          </span>
+          {lib.semanticUsed ? (
+            <span className="chip chip-sm chip-lime">Semantic AI ranked</span>
+          ) : null}
         </span>
         <button
           type="button"

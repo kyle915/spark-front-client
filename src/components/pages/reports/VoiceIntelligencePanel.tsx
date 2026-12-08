@@ -409,6 +409,50 @@ const VoiceIntelligenceInner: React.FC<{
             </div>
           ) : null}
 
+          {/* Semantic Shopper Quote Clusters */}
+          {!compact && (vi.quoteClusters?.length ?? 0) > 0 ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
+                  <MessageSquareQuote size={14} style={{ color: "var(--spark-lime)" }} />
+                  <span>Repeating Shopper Quote Clusters</span>
+                </div>
+                <span className="text-[11px]" style={META}>
+                  Grouped semantically across stores &amp; markets
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {vi.quoteClusters.slice(0, 4).map((cl, idx) => (
+                  <div
+                    key={`${cl.theme}-${idx}`}
+                    className="rounded-xl p-3 space-y-1.5 text-xs"
+                    style={{
+                      background: "var(--spark-surface-2, var(--spark-surface))",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold" style={TEXT}>
+                        {cl.theme}
+                      </span>
+                      <span className="chip chip-sm chip-lime tab-num">
+                        {cl.count} similar quotes
+                      </span>
+                    </div>
+                    <p className="m-0 leading-relaxed" style={TEXT}>
+                      &ldquo;{cl.representativeQuote}&rdquo;
+                    </p>
+                    {(cl.topRetailers.length > 0 || cl.topMarkets.length > 0) ? (
+                      <p className="m-0 text-[11px]" style={META}>
+                        {[...cl.topRetailers.slice(0, 2), ...cl.topMarkets.slice(0, 3)].join(" · ")}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {/* Verbatim Shopper Quotes */}
           {!compact && vi.verbatimQuotes.length > 0 ? (
             <div className="space-y-2.5">

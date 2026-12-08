@@ -115,6 +115,8 @@ export default function SparkNewClient() {
   const [previewing, setPreviewing] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [launched, setLaunched] = useState<LaunchResult | null>(null);
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [draftingWebsite, setDraftingWebsite] = useState(false);
   const [draft, setDraft] = useState<Draft>({
     name: "",
     slug: "",
@@ -136,6 +138,67 @@ export default function SparkNewClient() {
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
+
+  const handleAutoDraftFromWebsite = async () => {
+    const cleanUrl = websiteUrl.trim();
+    if (!cleanUrl || draftingWebsite) return;
+    setDraftingWebsite(true);
+    try {
+      const data = await gqlPost<{
+        draftBrandKitFromWebsite: {
+          success: boolean;
+          message: string;
+          brandName: string;
+          brandSummary: string;
+          talkingPoints: string;
+          targetMsrp: string | null;
+          suggestedSkus: string[];
+          competitors: string[];
+        };
+      }>(
+        `mutation DraftBrandFromWebsite($websiteUrl: String!, $brandName: String) {
+          draftBrandKitFromWebsite(websiteUrl: $websiteUrl, brandName: $brandName) {
+            success message brandName brandSummary talkingPoints targetMsrp suggestedSkus competitors
+          }
+        }`,
+        { websiteUrl: cleanUrl, brandName: draft.name.trim() || null },
+      );
+      const out = data.draftBrandKitFromWebsite;
+      if (!out?.success) {
+        showAlert(out?.message || "Could not research that website URL.", "warning");
+        return;
+      }
+      setDraft((prev) => {
+        const nextName = prev.name.trim() || out.brandName || "";
+        const nextSlug = prev.slug.trim() || slugifyBrand(nextName);
+        const skuCsv =
+          !prev.catalogCsv.trim() && out.suggestedSkus.length > 0
+            ? "name\n" + out.suggestedSkus.map((s) => `"${s.replace(/"/g, '""')}"`).join("\n")
+            : prev.catalogCsv;
+        const noteLines = [
+          out.brandSummary ? `Summary: ${out.brandSummary}` : "",
+          out.targetMsrp ? `Target MSRP: $${out.targetMsrp}` : "",
+          out.talkingPoints ? `Talking Points:\n${out.talkingPoints}` : "",
+          out.competitors.length ? `Shelf Competitors: ${out.competitors.join(", ")}` : "",
+        ].filter(Boolean);
+        return {
+          ...prev,
+          name: nextName,
+          slug: nextSlug,
+          catalogCsv: skuCsv,
+          notes: prev.notes.trim() || noteLines.join("\n\n"),
+        };
+      });
+      showAlert(
+        `Auto-filled brand basics${out.suggestedSkus.length ? ` and ${out.suggestedSkus.length} SKUs` : ""} from ${cleanUrl}.`,
+        "success",
+      );
+    } catch (err) {
+      showAlert(err instanceof Error ? err.message : "Website auto-build failed.", "error");
+    } finally {
+      setDraftingWebsite(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -415,6 +478,42 @@ export default function SparkNewClient() {
             {step === "basics" && (
               <div className="spark-card p-6 space-y-5">
                 <p className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-lime)" }}>01 · BRAND BASICS</p>
+                <div
+                  className="rounded-2xl p-4 space-y-2.5"
+                  style={{
+                    background: "var(--spark-surface-2, rgba(128,128,128,0.06))",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <p className="mono text-[10px] m-0" style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}>
+                    1-CLICK AI BRAND ONBOARDING
+                  </p>
+                  <p className="text-xs m-0" style={{ color: "var(--spark-text-secondary)" }}>
+                    Paste the brand&apos;s website URL to auto-draft its name, starter SKU catalog, target MSRP, talking points, and shelf competitors.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="url"
+                      style={{ ...inputStyle, flex: "1 1 260px", padding: "0.6rem 0.85rem" }}
+                      value={websiteUrl}
+                      onChange={(e) => setWebsiteUrl(e.target.value)}
+                      placeholder="https://yourbrand.com"
+                      aria-label="Brand website URL"
+                    />
+                    <button
+                      type="button"
+                      disabled={draftingWebsite || !websiteUrl.trim()}
+                      onClick={() => void handleAutoDraftFromWebsite()}
+                      className="px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      style={{
+                        background: "var(--spark-lime)",
+                        color: "var(--spark-on-accent)",
+                      }}
+                    >
+                      {draftingWebsite ? "Researching website…" : "Auto-fill from URL"}
+                    </button>
+                  </div>
+                </div>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="label-mini block mb-1.5">Brand name *</label>

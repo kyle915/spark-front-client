@@ -85,6 +85,14 @@ export const TenantVoiceIntelligenceQuery = graphql`
         eventDate
         skus
       }
+      quoteClusters {
+        theme
+        count
+        representativeQuote
+        sampleQuotes
+        topMarkets
+        topRetailers
+      }
     }
   }
 `;

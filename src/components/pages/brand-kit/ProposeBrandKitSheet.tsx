@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useMutation } from "react-relay/hooks";
-import { Info, Plus, Sparkles, Trash2, Upload } from "lucide-react";
+import { Globe, Info, Plus, Sparkles, Trash2, Upload } from "lucide-react";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkSheet from "@/shared/SparkSheet";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
@@ -52,6 +53,12 @@ export const ProposeBrandKitSheet: React.FC<{
   const [summaryNote, setSummaryNote] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [draftingWebsite, setDraftingWebsite] = useState(false);
+  const [websiteMeta, setWebsiteMeta] = useState<{
+    suggestedSkus: string[];
+    competitors: string[];
+  } | null>(null);
 
   const wasOpenRef = useRef(false);
   useEffect(() => {
@@ -77,7 +84,77 @@ export const ProposeBrandKitSheet: React.FC<{
     );
     setSummaryNote("");
     setErrorMsg(null);
+    setWebsiteMeta(null);
   }, [open, brandKit]);
+
+  const handleDraftFromWebsite = async () => {
+    const cleanUrl = websiteUrl.trim();
+    if (!cleanUrl || draftingWebsite) return;
+    setErrorMsg(null);
+    setDraftingWebsite(true);
+    try {
+      const res = await executeAuthenticatedGraphQL<{
+        draftBrandKitFromWebsite?: {
+          success: boolean;
+          message: string;
+          talkingPoints: string;
+          targetMsrp: string | null;
+          shopperFaqs: Array<{ question: string; answer: string }>;
+          suggestedSkus: string[];
+          competitors: string[];
+        } | null;
+      }>(
+        `mutation DraftBrandKitFromWebsite($websiteUrl: String!, $brandName: String, $tenantId: ID) {
+          draftBrandKitFromWebsite(websiteUrl: $websiteUrl, brandName: $brandName, tenantId: $tenantId) {
+            success message talkingPoints targetMsrp
+            shopperFaqs { question answer }
+            suggestedSkus competitors
+          }
+        }`,
+        {
+          websiteUrl: cleanUrl,
+          brandName: brandKit.tenantName,
+          tenantId: brandKit.tenantId,
+        },
+        { operationKind: "mutation" },
+      );
+      const out = res.data?.draftBrandKitFromWebsite;
+      if (!out?.success) {
+        setErrorMsg(out?.message || "Could not draft from that website URL.");
+        return;
+      }
+      if (out.talkingPoints.trim()) {
+        setTalkingPoints(out.talkingPoints);
+      }
+      if (out.targetMsrp && !targetMsrp.trim()) {
+        setTargetMsrp(out.targetMsrp);
+        setClearTargetMsrp(false);
+      }
+      if (out.shopperFaqs.length > 0) {
+        setShopperFaqs((prev) => {
+          const seen = new Set(prev.map((f) => f.question.trim().toLowerCase()));
+          const merged = [...prev];
+          for (const row of out.shopperFaqs) {
+            if (merged.length >= MAX_SHOPPER_FAQS) break;
+            if (!seen.has(row.question.trim().toLowerCase())) {
+              seen.add(row.question.trim().toLowerCase());
+              merged.push({ question: row.question, answer: row.answer });
+            }
+          }
+          return merged;
+        });
+      }
+      setWebsiteMeta({
+        suggestedSkus: out.suggestedSkus ?? [],
+        competitors: out.competitors ?? [],
+      });
+      showAlert("Drafted Brand Kit from website — review and edit before submitting.", "success");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Website AI draft failed.");
+    } finally {
+      setDraftingWebsite(false);
+    }
+  };
 
   const handleDraftWithAi = () => {
     setErrorMsg(null);
@@ -247,6 +324,58 @@ export const ProposeBrandKitSheet: React.FC<{
             <Sparkles size={13} />
             {draftingAi ? "Drafting…" : "Draft FAQs & Pitch with AI"}
           </button>
+        </div>
+
+        {/* 1-Click Draft from Website URL (OpenAI Responses web_search) */}
+        <div
+          className="rounded-xl p-3 space-y-2 text-xs"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--spark-text)" }}>
+            <Globe size={13} />
+            <span>Auto-build from brand website URL</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="url"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              placeholder="https://yourbrand.com"
+              aria-label="Brand website URL for AI draft"
+              className="flex-1 min-w-[200px] rounded-lg px-2.5 py-1.5 text-xs"
+              style={FIELD_STYLE}
+            />
+            <button
+              type="button"
+              disabled={draftingWebsite || !websiteUrl.trim()}
+              onClick={() => void handleDraftFromWebsite()}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              style={{
+                background: "var(--spark-lime)",
+                color: "var(--spark-on-accent)",
+              }}
+            >
+              <Sparkles size={12} />
+              {draftingWebsite ? "Researching…" : "Draft from Website"}
+            </button>
+          </div>
+          {websiteMeta && (websiteMeta.suggestedSkus.length > 0 || websiteMeta.competitors.length > 0) ? (
+            <div className="space-y-1 pt-1" style={{ color: "var(--spark-text-meta)" }}>
+              {websiteMeta.suggestedSkus.length > 0 ? (
+                <p className="m-0">
+                  <strong>Detected SKUs:</strong> {websiteMeta.suggestedSkus.join(", ")}
+                </p>
+              ) : null}
+              {websiteMeta.competitors.length > 0 ? (
+                <p className="m-0">
+                  <strong>Shelf competitors:</strong> {websiteMeta.competitors.join(", ")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {/* Target MSRP */}

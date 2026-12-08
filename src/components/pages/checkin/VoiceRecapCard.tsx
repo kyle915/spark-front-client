@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { h2, helperText, inkAccentOnLight, label, safeButtonAccent } from "./checkinStyles";
 import { useFieldLocale } from "./fieldLocale";
+import { useRealtimeVoice } from "./useRealtimeVoice";
 import {
   MAX_RECORDING_MS,
   RECORDING_BITS_PER_SECOND,
@@ -49,6 +50,7 @@ export function VoiceRecapCard({
   onTextOnly: (transcript: string) => boolean;
 }) {
   const [lang] = useFieldLocale();
+  const realtime = useRealtimeVoice();
   const [recordable] = useState(() => canRecordAudio());
   const speech = getSpeechRecognition();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -248,6 +250,40 @@ export function VoiceRecapCard({
     })();
   };
 
+  const handleStartLiveDebrief = async () => {
+    if (phase !== "idle") return;
+    setNote("");
+    setSummary("");
+    await realtime.start(
+      `${origin}/api/public/checkin/${encodeURIComponent(code)}/realtime-token`,
+      { session, lang },
+      {
+        greetingPrompt:
+          lang === "es"
+            ? "Saluda brevemente al embajador en una oración corta y pregúntale cuántas muestras dio y cuántas unidades se vendieron hoy."
+            : "Greet the ambassador in one short friendly sentence and ask how many samples they gave out and how many units sold today.",
+      },
+    );
+  };
+
+  const handleFinishLiveDebrief = async () => {
+    const spoken = realtime.stop();
+    if (!spoken) {
+      setNote("No spoken recap answers were captured yet. Try again or record a voice note.");
+      return;
+    }
+    const merged = transcriptRef.current.trim()
+      ? `${transcriptRef.current.trim()}\n${spoken}`
+      : spoken;
+    remember(merged);
+    setPhase("working");
+    setNote("");
+    setSummary("");
+    const draft = await requestVoiceDraft({ origin, code, session, transcript: merged });
+    applyDraft(draft, merged);
+    setPhase("idle");
+  };
+
   const mode: "record" | "dictate" | "type" = recordable ? "record" : speech ? "dictate" : "type";
   const recording = phase === "recording";
   const working = phase === "working";
@@ -332,6 +368,80 @@ export function VoiceRecapCard({
           <span aria-hidden style={dot} />
           {working ? "Filling in the form…" : recording ? "Stop and fill the form" : "Record"}
         </button>
+      ) : null}
+
+      {realtime.supported ? (
+        <div style={{ marginTop: 10 }}>
+          {realtime.status === "live" || realtime.status === "connecting" ? (
+            <div
+              role="status"
+              style={{
+                borderRadius: 12,
+                border: `1.5px solid ${inkAccentOnLight(accent)}`,
+                background: "#fafaf8",
+                padding: "10px 12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#1c1917" }}>
+                  {realtime.status === "connecting"
+                    ? "Connecting hands-free voice debrief…"
+                    : "Live hands-free debrief active — speak naturally"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleFinishLiveDebrief()}
+                  style={{
+                    ...secondary,
+                    minHeight: 38,
+                    padding: "0 12px",
+                    fontSize: 13,
+                    background: "#1c1917",
+                    color: "#ffffff",
+                    border: "none",
+                  }}
+                >
+                  Stop &amp; fill form
+                </button>
+              </div>
+              {realtime.turns.length > 0 ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 140, overflowY: "auto" }}>
+                  {realtime.turns.slice(-6).map((t, i) => (
+                    <p key={i} style={{ margin: 0, fontSize: 12.5, lineHeight: 1.4, color: t.role === "user" ? "#1c1917" : "#57534e" }}>
+                      <strong>{t.role === "user" ? "You:" : "Spark:"}</strong> {t.text}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={working || recording}
+              onClick={() => void handleStartLiveDebrief()}
+              style={{
+                ...secondary,
+                width: "100%",
+                minHeight: 44,
+                fontSize: 14,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+              }}
+            >
+              <span>🎙️ Hands-free live debrief ({lang === "es" ? "ES" : "EN"})</span>
+            </button>
+          )}
+          {realtime.error ? (
+            <p style={{ ...helperText, margin: "6px 0 0", color: "#b91c1c" }}>
+              {realtime.error}
+            </p>
+          ) : null}
+        </div>
       ) : null}
 
       <details

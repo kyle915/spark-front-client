@@ -808,7 +808,13 @@ export default function SparkCheckin() {
         )}
         {hidePriorEvent || !ctx.storePrepKit ? null : (
           <Suspense fallback={null}>
-            <StorePrepKitCard kit={ctx.storePrepKit} accent={accent} />
+            <StorePrepKitCard
+              kit={ctx.storePrepKit}
+              accent={accent}
+              origin={apiOrigin()}
+              code={code}
+              session={token}
+            />
           </Suspense>
         )}
         {hidePriorEvent || !ctx.brandReadiness ? null : (

@@ -16,6 +16,7 @@ export type LibraryFilters = {
   peoplePresent: boolean | null;
   hideIssues: boolean;
   sort: string;
+  semantic?: boolean;
 };
 
 export const EMPTY_LIBRARY_FILTERS: LibraryFilters = {
@@ -226,6 +227,7 @@ export const toFilterInput = (
   approvedOnly: opts.approvedOnly,
   picksOnly: opts.picksOnly,
   sort: f.sort || null,
+  semantic: Boolean(f.semantic),
 });
 
 type LibraryPhotoLike = {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { card, helperText, hexRelativeLuminance } from "./checkinStyles";
+import { useFieldLocale } from "./fieldLocale";
 import {
   formatStorePlaybookBenchmark,
   normalizeStorePlaybook,
@@ -213,13 +214,23 @@ function StorePlaybookCheatSheet({
 export function StorePrepKitCard({
   kit,
   accent,
+  origin,
+  code,
+  session,
 }: {
   kit: StorePrepKit | null | undefined;
   accent: string;
+  origin?: string;
+  code?: string;
+  session?: string | null;
 }) {
+  const [lang] = useFieldLocale();
   const riskWantsOpen = storePrepKitShouldStartOpen(kit);
   const [open, setOpen] = useState(riskWantsOpen);
   const [faqQuery, setFaqQuery] = useState("");
+  const [audioSrc, setAudioSrc] = useState<string | null>(null);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioErr, setAudioErr] = useState("");
   // Kit often arrives after identify (store chosen) while this card stays
   // mounted — open once when watch/high risk first shows up.
   const autoOpenedForRisk = useRef(riskWantsOpen);
@@ -228,7 +239,45 @@ export function StorePrepKitCard({
     autoOpenedForRisk.current = true;
     setOpen(true);
   }, [riskWantsOpen]);
+  useEffect(() => {
+    // Clear cached brief URL when switching EN/ES so next play fetches that language
+    setAudioSrc(null);
+    setAudioErr("");
+  }, [lang]);
   if (!storePrepKitHasContent(kit) || !kit) return null;
+
+  const canPlayAudio = Boolean(origin && code && session);
+  const handlePlayPrepAudio = async () => {
+    if (!origin || !code || !session || audioLoading) return;
+    setAudioLoading(true);
+    setAudioErr("");
+    try {
+      const res = await fetch(
+        `${origin}/api/public/checkin/${encodeURIComponent(code)}/prep-audio`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session, lang }),
+        },
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        available?: boolean;
+        audioUrl?: string | null;
+        audioBase64?: string | null;
+        message?: string;
+      };
+      const src = data.audioUrl || data.audioBase64 || null;
+      if (!res.ok || !data.available || !src) {
+        setAudioErr(data.message || "Audio brief is unavailable right now.");
+      } else {
+        setAudioSrc(src);
+      }
+    } catch {
+      setAudioErr("You look offline — audio brief needs a connection.");
+    } finally {
+      setAudioLoading(false);
+    }
+  };
 
   const risk = kit.stockRisk;
   const playbook = normalizeStorePlaybook(kit.storePlaybook);
@@ -255,6 +304,52 @@ export function StorePrepKitCard({
 
   return (
     <section style={{ ...card, marginBottom: 12 }} aria-label="Store prep kit">
+      {canPlayAudio ? (
+        <div style={{ marginBottom: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+          <button
+            type="button"
+            disabled={audioLoading}
+            onClick={() => void handlePlayPrepAudio()}
+            style={{
+              width: "100%",
+              minHeight: 40,
+              borderRadius: 10,
+              border: "1px solid rgba(28, 25, 23, 0.16)",
+              background: "#fafaf8",
+              color: "#1c1917",
+              fontSize: 13,
+              fontWeight: 700,
+              padding: "6px 12px",
+              cursor: audioLoading ? "wait" : "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+            }}
+          >
+            <span>
+              {audioLoading
+                ? lang === "es"
+                  ? "Preparando audio…"
+                  : "Preparing audio brief…"
+                : lang === "es"
+                  ? "🔊 Escuchar resumen de la tienda (45s)"
+                  : "🔊 Listen to Store Prep Brief (45s)"}
+            </span>
+          </button>
+          {audioSrc ? (
+            <audio
+              controls
+              autoPlay
+              src={audioSrc}
+              style={{ width: "100%", height: 36 }}
+            />
+          ) : null}
+          {audioErr ? (
+            <p style={{ ...helperText, margin: 0, color: "#b91c1c" }}>{audioErr}</p>
+          ) : null}
+        </div>
+      ) : null}
       {secondaryCount > 0 ? (
         <button
           type="button"
