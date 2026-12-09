@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08wdo",
+    date: "December 8, 2026",
+    title: "Weekly Brand Intelligence Detector Payload Hardening",
+    staffOnly: true,
+    items: [
+      "Fixed `KeyError: 'bucket'` in `brand_insights.weekly_detectors.detect_store_fatigue_rebook` by indexing `build_repeat_visit_curve.by_visit_ordinal` rows on their canonical `key` field (with `bucket` fallback) and cleaning trailing punctuation on `recommended_cadence`.",
+      "Hardened `detect_msrp_price_drift` to parse string `median_price` / `latest_price` values and `store_name` labels from `build_shelf_voice_hub`, and updated `detect_sku_retailer_mismatch` to read `SkuRetailerPerformance.retailer_name` so weekly cron runs resolve real store and banner names cleanly.",
+    ],
+  },
+  {
     id: "2026-12-08clo",
     date: "December 8, 2026",
     title: "Closed-Loop Buyer Inquiry Audit Logs, 72h OOS Pre-Shift Guardrail, NTB Economics & Digest Durable Media",
