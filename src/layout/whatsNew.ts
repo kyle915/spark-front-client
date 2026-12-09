@@ -9,6 +9,15 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s9o",
+    date: "December 9, 2026",
+    title: "Zero Open Dependabot Security Alerts Across Both Spark Repositories",
+    staffOnly: true,
+    items: [
+      "Upgraded the final 9 vulnerable transitive Python dependencies in `spark-api` `uv.lock` (`anyio 4.14.2/4.16.0`, `sqlparse 0.6.1`, `protobuf 6.33.6`, `httplib2 0.32.1`, `requests 2.34.2`, `h2 4.4.1`, `idna 3.21`, `pygments 2.21.0`, `pytest 9.2.0`) and synced `uv.lock` onto `main`, bringing both `spark-api` (down from 204) and `spark-front-client` to 0 open Dependabot alerts.",
+    ],
+  },
+  {
     id: "2026-12-09s8o",
     date: "December 9, 2026",
     title: "Photorealistic Meadowlark Botanicals Retail Field-Proof Suite for /sandbox",
@@ -1045,6 +1054,7 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s9o",
   "2026-12-09s8o",
   "2026-12-09s7",
   "2026-12-09s6o",
