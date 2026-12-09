@@ -983,7 +983,7 @@ export default function SparkRecapCreate() {
               style={{
                 border: templateId
                   ? "1px solid rgba(var(--spark-accent-rgb),0.4)"
-                  : "1px solid rgba(255,200,80,0.5)",
+                  : "1px solid var(--spark-warn-border)",
               }}
             >
               <option value="">— Select recap template —</option>
@@ -1002,7 +1002,7 @@ export default function SparkRecapCreate() {
               {(selectedTemplate.customField ?? []).length} fields.
             </p>
           ) : templates.length > 1 ? (
-            <p className="text-xs mt-1" style={{ color: "rgba(255,200,80,0.85)" }}>
+            <p className="text-xs mt-1" style={{ color: "var(--spark-warn-badge-ink)" }}>
               This client has multiple templates — pick the one for this recap.
             </p>
           ) : null}
@@ -1026,7 +1026,7 @@ export default function SparkRecapCreate() {
               className="shrink-0 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold cursor-pointer"
               style={{
                 background: parsing ? "var(--spark-surface-2)" : "var(--spark-lime)",
-                color: parsing ? "rgba(var(--spark-ink-rgb),0.6)" : "#0b0b0b",
+                color: parsing ? "var(--spark-text-meta)" : "var(--spark-on-accent)",
                 border: "1px solid var(--spark-border)",
                 opacity: parsing ? 0.7 : 1,
                 cursor: parsing ? "wait" : "pointer",

@@ -1,11 +1,22 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ChevronLeft, ChevronRight, MessageSquare, UserPlus } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  MessageSquare,
+  UserPlus,
+} from "lucide-react";
 import SparkSheet from "@/shared/SparkSheet";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { checkinUrl } from "@/utils/publicHosts";
+import {
+  fetchEventIcsUrl,
+  triggerCalendarIcsDownload,
+} from "@/components/pages/calendar/calendarFeedClient";
 import {
   fetchEventPeekDetail,
   getCachedEventPeekDetail,
@@ -37,9 +48,32 @@ export const EventQuickPeekSheet: React.FC<{
   onStep,
 }) => {
   const tenantMeta = useAuthStore((s) => s.tenantMeta);
+  const showAlert = useAlertStore((s) => s.showAlert);
   const { isClient } = useSparkRole();
   const [detail, setDetail] = useState<EventPeekDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [downloadingIcs, setDownloadingIcs] = useState(false);
+
+  const handleDownloadIcs = async () => {
+    if (!detail?.id || downloadingIcs) return;
+    setDownloadingIcs(true);
+    try {
+      const url = await fetchEventIcsUrl(detail.id);
+      const slug = (detail.retailerName || detail.name || "shift")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 48);
+      triggerCalendarIcsDownload(url, `${slug || "spark-event"}.ics`);
+    } catch (e) {
+      showAlert(
+        e instanceof Error ? e.message : "Couldn't download calendar invite.",
+        "error",
+      );
+    } finally {
+      setDownloadingIcs(false);
+    }
+  };
 
   const activeUuid = shift?.eventUuid ?? eventUuid ?? "";
 
@@ -423,6 +457,23 @@ export const EventQuickPeekSheet: React.FC<{
                 color: "var(--spark-text)",
               }}
             />
+          ) : null}
+          {detail?.id ? (
+            <button
+              type="button"
+              onClick={() => void handleDownloadIcs()}
+              disabled={downloadingIcs}
+              className="px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text)",
+                opacity: downloadingIcs ? 0.65 : 1,
+              }}
+            >
+              <CalendarPlus size={13.5} strokeWidth={1.9} />
+              {downloadingIcs ? "Preparing .ics…" : "Add to Calendar (.ics)"}
+            </button>
           ) : null}
           <Link
             to={`/event/view/${activeUuid}`}

@@ -33,6 +33,7 @@ import { PayrollTimesheetExportQuery } from "@/api/queries/PayrollTimesheetExpor
 import type { PayrollTimesheetExportQuery as ExportQueryType } from "@api/queries/__generated__/PayrollTimesheetExportQuery.graphql";
 import { timesheetCsv } from "./timesheetCsv";
 import { payrollSummaryCsv } from "./payrollSummaryCsv";
+import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 
 /**
  * Payroll timesheet — per-BA worked hours, base pay, reimbursements/extras
@@ -869,6 +870,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                             Review
                           </StatusChip>
                         ) : null}
+                        <GeofenceBadge miles={r.geofenceMismatchMiles} compact />
                         <BaFlagChip shifts={flagsByBa.get(r.ambassadorUuid)} />
                       </div>
                       {r.phone ? (

@@ -229,77 +229,131 @@ export default function DataTableRelay<T>({
   if (!resolvedEdges.length && emptyState) return <>{emptyState}</>;
 
   return (
-    <div className="overflow-x-auto rounded-xl shadow-lg bg-base-100 p-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-base-content font-medium">
-          Total: {resolvedTotalCount}
+    <div className="spark-card overflow-hidden">
+      <div
+        className="flex items-center justify-between gap-3 px-4 py-3 border-b"
+        style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+      >
+        <span
+          className="text-xs font-semibold uppercase tracking-wider tab-num"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          Total:{" "}
+          <span style={{ color: "var(--spark-text)" }}>
+            {resolvedTotalCount}
+          </span>
         </span>
 
         {onRefresh ? (
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5"
             onClick={onRefresh}
+            disabled={isRefreshing}
           >
             <ArrowPathIcon
-              className={isRefreshing ? "h-5 w-5 animate-spin" : "h-5 w-5"}
+              className={isRefreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"}
             />
             {isRefreshing ? "Reloading..." : "Reload"}
           </button>
         ) : null}
       </div>
 
-      <table className="table table-zebra w-full">
-        <thead className="text-base-content text-sm">
-          <tr>
-            {columns.map((col) => (
-              <th key={String(col.key)}>{col.label}</th>
-            ))}
-            {customActions ? (
-              <th>{customActions.headerLabel ?? "Actions"}</th>
-            ) : null}
-          </tr>
-        </thead>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr
+              style={{
+                background: "var(--spark-surface-2)",
+                borderBottom:
+                  "1px solid var(--spark-hairline, var(--spark-border))",
+              }}
+            >
+              {columns.map((col) => (
+                <th
+                  key={String(col.key)}
+                  className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {col.label}
+                </th>
+              ))}
+              {customActions ? (
+                <th
+                  className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {customActions.headerLabel ?? "Actions"}
+                </th>
+              ) : null}
+            </tr>
+          </thead>
 
-        <tbody>
-          {resolvedEdges.map(({ node }, index) => {
-            const rowKey =
-              (node as { id?: string | number } | undefined)?.id ?? index;
+          <tbody>
+            {resolvedEdges.map(({ node }, index) => {
+              const rowKey =
+                (node as { id?: string | number } | undefined)?.id ?? index;
 
-            return (
-              <tr key={rowKey} className="hover:bg-base-200">
-                {columns.map((col) => {
-                  const key = col.key;
-                  const value =
-                    typeof key === "string"
-                      ? ((node as Record<string, unknown>)[key] as
-                          | T[keyof T]
-                          | undefined)
-                      : node[key];
+              return (
+                <tr
+                  key={rowKey}
+                  className="spark-row-hover transition-colors"
+                  style={{
+                    borderBottom:
+                      index < resolvedEdges.length - 1
+                        ? "1px solid var(--spark-hairline, var(--spark-border))"
+                        : undefined,
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  {columns.map((col) => {
+                    const key = col.key;
+                    const value =
+                      typeof key === "string"
+                        ? ((node as Record<string, unknown>)[key] as
+                            | T[keyof T]
+                            | undefined)
+                        : node[key];
 
-                  return (
-                    <td key={String(col.key)}>
-                      {col.render
-                        ? col.render(value, node)
-                        : (value as unknown as ReactNode)}
+                    return (
+                      <td
+                        key={String(col.key)}
+                        className="px-4 py-3 align-middle"
+                      >
+                        {col.render
+                          ? col.render(value, node)
+                          : (value as unknown as ReactNode)}
+                      </td>
+                    );
+                  })}
+
+                  {customActions ? (
+                    <td className="px-4 py-3 align-middle">
+                      {customActions.render(node)}
                     </td>
-                  );
-                })}
+                  ) : null}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
-                {customActions ? <td>{customActions.render(node)}</td> : null}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+      <div
+        className="flex flex-wrap items-center justify-center gap-1.5 px-4 py-3 border-t"
+        style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+      >
         {onPreviousChunk ? (
           <button
             type="button"
             onClick={onPreviousChunk}
             disabled={isNavigating || safeCurrentPage <= 1}
-            className="btn btn-sm btn-ghost border border-base-300"
+            className="inline-flex items-center justify-center min-w-[32px] h-8 px-2.5 rounded-lg text-xs font-medium transition spark-row-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+            }}
             title="Previous chunk"
           >
             «
@@ -310,7 +364,12 @@ export default function DataTableRelay<T>({
           type="button"
           onClick={onPrevious}
           disabled={!resolvedPageInfo.hasPreviousPage || isNavigating}
-          className="btn btn-sm btn-ghost border border-base-300"
+          className="inline-flex items-center justify-center min-w-[32px] h-8 px-2.5 rounded-lg text-xs font-medium transition spark-row-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          style={{
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+            background: "transparent",
+          }}
           title="Previous"
         >
           ‹
@@ -318,7 +377,11 @@ export default function DataTableRelay<T>({
 
         {paginationItems.map((item) =>
           item.type === "ellipsis" ? (
-            <span key={item.key} className="px-2 text-base-content">
+            <span
+              key={item.key}
+              className="px-1.5 text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
               …
             </span>
           ) : (
@@ -330,13 +393,26 @@ export default function DataTableRelay<T>({
                 <button
                   key={item.value}
                   type="button"
-                  className={`btn btn-sm ${
+                  className={`inline-flex items-center justify-center min-w-[32px] h-8 px-2.5 rounded-lg text-xs transition tab-num ${
                     isCurrent
-                      ? "btn-primary"
+                      ? "font-semibold cursor-default"
                       : reachable
-                        ? "btn-ghost border border-base-300"
-                        : "btn-ghost border border-base-300 opacity-40 cursor-not-allowed"
+                        ? "font-medium spark-row-hover cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        : "font-medium opacity-40 cursor-not-allowed"
                   }`}
+                  style={
+                    isCurrent
+                      ? {
+                          border: "1px solid var(--spark-lime)",
+                          background: "var(--spark-lime)",
+                          color: "var(--spark-on-accent)",
+                        }
+                      : {
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text-secondary)",
+                          background: "transparent",
+                        }
+                  }
                   disabled={
                     isCurrent || isNavigating || !onGoToPage || !reachable
                   }
@@ -344,7 +420,7 @@ export default function DataTableRelay<T>({
                     !onGoToPage
                       ? "Go to page is not enabled"
                       : !reachable
-                        ? "Usa las flechas (o salto) para llegar a esta página"
+                        ? "Use the arrows to navigate to this page"
                         : "Go to page"
                   }
                   onClick={() => {
@@ -362,7 +438,12 @@ export default function DataTableRelay<T>({
           type="button"
           onClick={onNext}
           disabled={!resolvedPageInfo.hasNextPage || isNavigating}
-          className="btn btn-sm btn-ghost border border-base-300"
+          className="inline-flex items-center justify-center min-w-[32px] h-8 px-2.5 rounded-lg text-xs font-medium transition spark-row-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          style={{
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+            background: "transparent",
+          }}
           title="Next"
         >
           ›
@@ -373,7 +454,12 @@ export default function DataTableRelay<T>({
             type="button"
             onClick={onNextChunk}
             disabled={isNavigating}
-            className="btn btn-sm btn-ghost border border-base-300"
+            className="inline-flex items-center justify-center min-w-[32px] h-8 px-2.5 rounded-lg text-xs font-medium transition spark-row-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+              background: "transparent",
+            }}
             title="Next chunk"
           >
             »

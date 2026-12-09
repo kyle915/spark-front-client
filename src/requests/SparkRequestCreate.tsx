@@ -70,6 +70,17 @@ import {
 } from "@/public/form/eventActivationSchedule";
 import { CreateRequestMutation } from "@/api/mutations/RequestMutation";
 import type { RequestMutation } from "@api/mutations/__generated__/RequestMutation.graphql";
+import { CreateRecurringRequestSeriesMutation } from "@/api/mutations/CreateRecurringRequestSeriesMutation";
+import type { CreateRecurringRequestSeriesMutation as CreateRecurringSeriesMutationType } from "@api/mutations/__generated__/CreateRecurringRequestSeriesMutation.graphql";
+import {
+  DEFAULT_RECURRING_OCCURRENCES,
+  MAX_RECURRING_OCCURRENCES,
+  MIN_RECURRING_OCCURRENCES,
+  computeRecurringSeriesDates,
+  formatRecurringDatePreview,
+  formatRecurringSuccessToast,
+  type RecurringCadence,
+} from "./recurringSeriesHelpers";
 import { CreateDistributorMutation } from "@/api/mutations/CreateDistributorMutation";
 import type { CreateDistributorMutation as CreateDistributorMutationType } from "@api/mutations/__generated__/CreateDistributorMutation.graphql";
 import { RequestTypesQuery } from "@/api/queries/RequestTypesQuery";
@@ -278,6 +289,10 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
   const [commit, isCommitting] = useMutation<RequestMutation>(
     CreateRequestMutation,
   );
+  const [commitRecurringSeries, isCreatingSeries] =
+    useMutation<CreateRecurringSeriesMutationType>(
+      CreateRecurringRequestSeriesMutation,
+    );
   const [commitDistributor, isCreatingDistributor] =
     useMutation<CreateDistributorMutationType>(CreateDistributorMutation);
 
@@ -554,6 +569,10 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
   // Other tenants share one start/end across those dates. Wook, FAMUS,
   // and Alcohol Armor Event Activation uses visitSlots instead.
   const [extraDates, setExtraDates] = useState<string[]>([]);
+  const [repeatCadence, setRepeatCadence] = useState<RecurringCadence>("once");
+  const [repeatOccurrences, setRepeatOccurrences] = useState<number>(
+    DEFAULT_RECURRING_OCCURRENCES,
+  );
   const [visitSlots, setVisitSlots] = useState<VisitSlot[]>([
     { date: qpDate, startTime: qpStart, endTime: qpEnd },
   ]);
@@ -610,10 +629,31 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
   // Only a pasted draft can leave a time empty (the form starts with
   // 12:00 PM to 4:00 PM). An empty time is never sent as a default.
   const timeMissing = !multiDateEvent && (!startTime || !endTime);
-  const canSubmit = !isCommitting && !submitProgress && !submitBlocker && !timeMissing;
+  const isRecurringSeries = !multiDateEvent && repeatCadence !== "once";
+  const recurringDates = useMemo(
+    () =>
+      isRecurringSeries && date
+        ? computeRecurringSeriesDates(date, repeatCadence, repeatOccurrences)
+        : [],
+    [isRecurringSeries, date, repeatCadence, repeatOccurrences],
+  );
+  const recurringPreview = useMemo(
+    () => formatRecurringDatePreview(recurringDates),
+    [recurringDates],
+  );
+  const canSubmit =
+    !isCommitting &&
+    !isCreatingSeries &&
+    !submitProgress &&
+    !submitBlocker &&
+    !timeMissing;
   const listedVisits = multiDateEvent
     ? visitSlots.filter((slot) => slot.date.trim()).length
-    : (date ? 1 : 0) + (legacyBulkDates ? extraDates.filter(Boolean).length : 0);
+    : isRecurringSeries
+      ? date
+        ? repeatOccurrences
+        : 0
+      : (date ? 1 : 0) + (legacyBulkDates ? extraDates.filter(Boolean).length : 0);
   const [distributorId, setDistributorId] = useState(qpDistributorId);
   // Distributor input is an autocomplete: type to filter the existing
   // distributor list; if nothing matches, offer to create-on-the-fly.
@@ -1072,9 +1112,12 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     }
     const submitSlots: VisitSlot[] = multiDateEvent
       ? visitSlotsForSubmit(visitSlots)
-      : [date, ...(legacyBulkDates ? extraDates.filter(Boolean) : [])].map(
-          (d) => ({ date: d, startTime, endTime }),
-        );
+      : [
+          date,
+          ...(legacyBulkDates && !isRecurringSeries
+            ? extraDates.filter(Boolean)
+            : []),
+        ].map((d) => ({ date: d, startTime, endTime }));
     if (multiDateEvent) {
       const issue = visitSlotIssues(visitSlots);
       if (issue) {
@@ -1108,6 +1151,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
       .join("\n");
 
     let successes = 0;
+    let firstCreatedRequestId: string | null = null;
     const failures: string[] = [];
     // Keep the actual backend reason(s) so a fully-failed batch shows *why*
     // instead of a generic "try again". First distinct message is enough.
@@ -1199,8 +1243,15 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             },
           },
           onCompleted: (res) => {
-            if (res.createRequest?.success) successes += 1;
-            else {
+            if (res.createRequest?.success) {
+              successes += 1;
+              if (!firstCreatedRequestId) {
+                const reqObj = res.createRequest.request;
+                firstCreatedRequestId =
+                  (reqObj?.id ? String(reqObj.id) : null) ??
+                  (reqObj?.uuid ? String(reqObj.uuid) : null);
+              }
+            } else {
               failures.push(d);
               const msg = res.createRequest?.message;
               if (msg && !failureReasons.includes(msg)) failureReasons.push(msg);
@@ -1223,6 +1274,65 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
     if (failures.length === 0) {
       // Whole batch landed cleanly — the draft is no longer useful.
       clearDraft();
+
+      // Recurring shift series: generate the follow-up occurrences from the
+      // freshly created anchor request, failing gracefully if the series call
+      // errors so the primary request is never lost.
+      if (isRecurringSeries && firstCreatedRequestId) {
+        const activeCadence = repeatCadence;
+        const seriesResult = await new Promise<{
+          ok: boolean;
+          message: string;
+        }>((resolve) => {
+          commitRecurringSeries({
+            variables: {
+              input: {
+                sourceRequestId: firstCreatedRequestId as string,
+                cadence: activeCadence,
+                occurrences: repeatOccurrences,
+              },
+            },
+            onCompleted: (resp) => {
+              const r = resp.createRecurringRequestSeries;
+              resolve({
+                ok: Boolean(r?.success),
+                message: r?.message || "Could not create recurring series.",
+              });
+            },
+            onError: (err) => {
+              resolve({
+                ok: false,
+                message: err?.message || "Could not create recurring series.",
+              });
+            },
+          });
+        });
+
+        const upNext = pasteQueue ? nextPastedDraft() : null;
+        if (upNext) {
+          showAlert(
+            seriesResult.ok
+              ? `${formatRecurringSuccessToast(activeCadence, repeatOccurrences)}. ${queueLabel(upNext)} is loaded for you to check.`
+              : `First request submitted, but recurring series failed: ${seriesResult.message}`,
+            seriesResult.ok ? "success" : "warning",
+          );
+          window.scrollTo({ top: 0 });
+          return;
+        }
+        showAlert(
+          seriesResult.ok
+            ? formatRecurringSuccessToast(activeCadence, repeatOccurrences)
+            : `First request submitted, but recurring series failed: ${seriesResult.message}`,
+          seriesResult.ok ? "success" : "warning",
+        );
+        navigate(
+          activationPlanId
+            ? `/requests/list?plan=${encodeURIComponent(activationPlanId)}`
+            : "/requests/list",
+        );
+        return;
+      }
+
       // More pasted drafts waiting: stay here and load the next one.
       const upNext = pasteQueue ? nextPastedDraft() : null;
       if (upNext) {
@@ -2077,9 +2187,144 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
             </div>
           )}
 
+          {/* Recurring shift series generator (optional) */}
+          {!multiDateEvent && (
+            <div
+              className="rounded-xl p-4 space-y-3"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <label className="label-mini block">
+                    Repeat this activation
+                  </label>
+                  <p
+                    className="text-xs mt-0.5 m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Optional — schedule a recurring weekly or biweekly series at
+                    this venue with DST-safe times.
+                  </p>
+                </div>
+              </div>
+              <div
+                className="grid grid-cols-3 gap-1 p-1 rounded-xl"
+                role="radiogroup"
+                aria-label="Repeat cadence"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                {(
+                  [
+                    { id: "once", label: "One-time" },
+                    { id: "weekly", label: "Repeat weekly" },
+                    { id: "biweekly", label: "Repeat every 2 weeks" },
+                  ] as const
+                ).map((opt) => {
+                  const active = repeatCadence === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setRepeatCadence(opt.id);
+                        if (opt.id !== "once" && extraDates.length > 0) {
+                          setExtraDates([]);
+                        }
+                      }}
+                      className="rounded-lg px-2.5 py-2 text-xs font-semibold transition cursor-pointer text-center"
+                      style={{
+                        background: active
+                          ? "var(--spark-ok-bg)"
+                          : "transparent",
+                        color: active
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text-secondary)",
+                        border: active
+                          ? "1px solid var(--spark-ok-border)"
+                          : "1px solid transparent",
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {isRecurringSeries ? (
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <label
+                      htmlFor="spark-recurring-occurrences"
+                      className="text-xs font-semibold"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      Occurrences (total visits)
+                    </label>
+                    <select
+                      id="spark-recurring-occurrences"
+                      value={repeatOccurrences}
+                      onChange={(e) =>
+                        setRepeatOccurrences(Number(e.target.value))
+                      }
+                      className="rounded-lg px-3 py-1.5 text-xs font-semibold tab-num"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                        outline: "none",
+                      }}
+                    >
+                      {Array.from(
+                        {
+                          length:
+                            MAX_RECURRING_OCCURRENCES -
+                            MIN_RECURRING_OCCURRENCES +
+                            1,
+                        },
+                        (_, idx) => MIN_RECURRING_OCCURRENCES + idx,
+                      ).map((n) => (
+                        <option key={n} value={n}>
+                          {n} visits
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div
+                    className="rounded-lg px-3 py-2 text-xs font-medium tab-num"
+                    data-testid="recurring-date-preview"
+                    style={{
+                      background: recurringPreview
+                        ? "var(--spark-ok-bg)"
+                        : "var(--spark-surface)",
+                      border: `1px solid ${
+                        recurringPreview
+                          ? "var(--spark-ok-border)"
+                          : "var(--spark-border)"
+                      }`,
+                      color: recurringPreview
+                        ? "var(--spark-ok-ink)"
+                        : "var(--spark-text-meta)",
+                    }}
+                  >
+                    {recurringPreview ||
+                      "Pick a visit date above to preview the series."}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+
           {/* Bulk dates — other tenants share one start/end. The three
               brand-group Event Activation forms use per-row times above. */}
-          {legacyBulkDates && extraDates.length > 0 && (
+          {legacyBulkDates && !isRecurringSeries && extraDates.length > 0 && (
             <div
               className="rounded-xl p-3 space-y-2"
               style={{
@@ -2137,6 +2382,7 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
           )}
           {legacyBulkDates && (
           <div className="flex items-center justify-between gap-3 flex-wrap">
+            {!isRecurringSeries ? (
             <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
@@ -2162,6 +2408,9 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
                 </button>
               )}
             </div>
+            ) : (
+              <div />
+            )}
             {/* BA count selector */}
             <div className="flex items-center gap-2">
               <span className="label-mini">BAs</span>
@@ -2601,17 +2850,19 @@ const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
               opacity: !canSubmit ? 0.5 : 1,
             }}
           >
-            {isCommitting || submitProgress
-              ? submitProgress && submitProgress.total > 1
-                ? `Submitting ${submitProgress.current}/${submitProgress.total}…`
-                : "Submitting…"
-              : isClient
-                ? listedVisits > 1
-                  ? `Submit ${listedVisits} requests →`
-                  : "Submit request →"
-                : listedVisits > 1
-                  ? `Create ${listedVisits} requests →`
-                  : "Create request →"}
+            {isCreatingSeries
+              ? "Creating series…"
+              : isCommitting || submitProgress
+                ? submitProgress && submitProgress.total > 1
+                  ? `Submitting ${submitProgress.current}/${submitProgress.total}…`
+                  : "Submitting…"
+                : isClient
+                  ? listedVisits > 1
+                    ? `Submit ${listedVisits} requests →`
+                    : "Submit request →"
+                  : listedVisits > 1
+                    ? `Create ${listedVisits} requests →`
+                    : "Create request →"}
           </button>
         </div>
       </div>

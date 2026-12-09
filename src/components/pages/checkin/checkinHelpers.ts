@@ -267,6 +267,9 @@ export async function postCheckinClock(
   status: number;
   alreadyIn?: boolean;
   alreadyOut?: boolean;
+  code?: string;
+  geofenceMismatchMiles?: number | null;
+  message?: string;
 }> {
   const res = await fetchWithTimeout(
     `${apiOrigin()}/api/public/checkin/${encodeURIComponent(code)}/clock`,
@@ -278,18 +281,43 @@ export async function postCheckinClock(
   );
   let alreadyIn = false;
   let alreadyOut = false;
+  let respCode: string | undefined;
+  let geofenceMismatchMiles: number | null | undefined;
+  let message: string | undefined;
   try {
     const json = (await res.clone().json()) as {
       alreadyIn?: boolean;
       alreadyOut?: boolean;
       clock?: Clock;
+      code?: string;
+      error?: string;
+      geofenceMismatchMiles?: number | null;
+      message?: string;
     };
     alreadyIn = Boolean(json.alreadyIn || json.clock?.state === "clocked_in");
     alreadyOut = Boolean(json.alreadyOut || json.clock?.state === "clocked_out");
+    respCode = (json.code || json.error || "").trim() || undefined;
+    if (
+      typeof json.geofenceMismatchMiles === "number" &&
+      Number.isFinite(json.geofenceMismatchMiles)
+    ) {
+      geofenceMismatchMiles = json.geofenceMismatchMiles;
+    }
+    if (typeof json.message === "string" && json.message.trim()) {
+      message = json.message.trim();
+    }
   } catch {
     /* gateway / empty */
   }
-  return { ok: res.ok, status: res.status, alreadyIn, alreadyOut };
+  return {
+    ok: res.ok,
+    status: res.status,
+    alreadyIn,
+    alreadyOut,
+    ...(respCode ? { code: respCode } : {}),
+    ...(geofenceMismatchMiles !== undefined ? { geofenceMismatchMiles } : {}),
+    ...(message ? { message } : {}),
+  };
 }
 
 export async function postCheckinPayableMileage(

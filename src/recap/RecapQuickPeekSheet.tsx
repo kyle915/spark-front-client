@@ -31,6 +31,8 @@ import { RecapAiQaCard } from "./RecapAiQaCard";
 import type { ReviewFlagSummary } from "./reviewCheckDisplay";
 import { resolveRecapQuickPeekKey } from "./recapQuickPeek";
 import { prefetchQuickPeekPhotos, useQuickPeekPhotos } from "./useQuickPeekPhotos";
+import { useRecapGeofenceMismatch } from "./useRecapGeofenceMismatch";
+import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 import { formatEventDateLong } from "@/utils/eventLabel";
 import { handleThumbError } from "@/utils/thumb";
 
@@ -161,6 +163,7 @@ export function RecapQuickPeekSheet({
   const [declineRetake, setDeclineRetake] = useState(true);
 
   const { photos, loadingPhotos } = useQuickPeekPhotos(recap, open);
+  const geofenceMismatchMiles = useRecapGeofenceMismatch(recap, open, isClient);
   const tenantId = useAuthStore((s) => s.tenantId);
 
   useEffect(() => {
@@ -446,6 +449,11 @@ export function RecapQuickPeekSheet({
               <span className="chip chip-muted tab-num">
                 {totalPhotoDisplay} {totalPhotoDisplay === 1 ? "photo" : "photos"}
               </span>
+            ) : null}
+            {!isClient &&
+            geofenceMismatchMiles != null &&
+            geofenceMismatchMiles > 0 ? (
+              <GeofenceBadge miles={geofenceMismatchMiles} />
             ) : null}
           </div>
 

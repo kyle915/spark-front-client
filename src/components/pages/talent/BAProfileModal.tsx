@@ -266,12 +266,12 @@ const ProfileInner: React.FC<{
             style={{
               color:
                 p.reliabilityScore == null
-                  ? "rgba(var(--spark-ink-rgb),0.45)"
+                  ? "var(--spark-text-meta)"
                   : p.reliabilityScore >= 70
                     ? "var(--spark-lime)"
                     : p.reliabilityScore >= 40
-                      ? "#fbbf24"
-                      : "#f87171",
+                      ? "var(--spark-warn-badge-ink)"
+                      : "var(--spark-danger-ink)",
             }}
           >
             {p.reliabilityScore == null

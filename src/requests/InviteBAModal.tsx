@@ -25,11 +25,18 @@ import type { SmartBaMatchesQuery as SmartBaMatchesQueryType } from "@api/querie
 import SmartBaMatchList, {
   type SmartBaMatchRow,
 } from "@/components/staffing/SmartBaMatchList";
+import {
+  isDoubleBookingConflictMessage,
+  resolveCandidateConflict,
+  stripForceOverlapHint,
+  type CandidateConflictInput,
+} from "@/components/staffing/conflictHelpers";
 import { InviteAmbassadorToShiftMutation } from "@/api/mutations/InviteAmbassadorToShiftMutation";
 import type { InviteAmbassadorToShiftMutation as InviteAmbassadorToShiftMutationType } from "@api/mutations/__generated__/InviteAmbassadorToShiftMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import SparkOverlay from "@/shared/SparkOverlay";
+import SparkConfirm from "@/shared/SparkConfirm";
 
 /**
  * Admin modal that lists active BAs and lets the admin invite one
@@ -104,9 +111,10 @@ const SuggestionsInner: React.FC<{
   eventId: string;
   done: Set<string>;
   pendingIds: Set<string>;
-  onInvite: (baId: string, name: string) => void;
+  onInvite: (baId: string, name: string, row?: SmartBaMatchRow) => void;
+  onConflictsLoaded?: (map: Map<string, CandidateConflictInput>) => void;
   verb: string;
-}> = ({ eventId, done, pendingIds, onInvite, verb }) => {
+}> = ({ eventId, done, pendingIds, onInvite, onConflictsLoaded, verb }) => {
   const smartData = useLazyLoadQuery<SmartBaMatchesQueryType>(
     SmartBaMatchesQuery,
     { eventId, limit: 20 },
@@ -117,6 +125,22 @@ const SuggestionsInner: React.FC<{
     () => (smartData?.smartBaMatches ?? []).filter(Boolean),
     [smartData],
   );
+
+  useEffect(() => {
+    if (!onConflictsLoaded) return;
+    const map = new Map<string, CandidateConflictInput>();
+    for (const m of smartMatches) {
+      if (m.hasTimeConflict || m.hasTravelWarning || m.conflictSummary) {
+        map.set(String(m.baId), {
+          hasTimeConflict: m.hasTimeConflict,
+          hasTravelWarning: m.hasTravelWarning,
+          travelBufferMinutes: m.travelBufferMinutes ?? null,
+          conflictSummary: m.conflictSummary ?? null,
+        });
+      }
+    }
+    onConflictsLoaded(map);
+  }, [smartMatches, onConflictsLoaded]);
 
   const useLegacy = smartMatches.length === 0;
   const legacyData = useLazyLoadQuery<StaffingSuggestionsQueryType>(
@@ -146,6 +170,10 @@ const SuggestionsInner: React.FC<{
         brandGigs: m.brandGigs,
         reliabilityRate: m.reliabilityRate,
         distanceMiles: m.distanceMiles,
+        hasTimeConflict: m.hasTimeConflict,
+        hasTravelWarning: m.hasTravelWarning,
+        travelBufferMinutes: m.travelBufferMinutes ?? null,
+        conflictSummary: m.conflictSummary ?? null,
       }));
     }
     return legacySuggestions.map((s) => ({
@@ -201,7 +229,8 @@ const SuggestionsSection: React.FC<{
   eventId: string;
   done: Set<string>;
   pendingIds: Set<string>;
-  onInvite: (baId: string, name: string) => void;
+  onInvite: (baId: string, name: string, row?: SmartBaMatchRow) => void;
+  onConflictsLoaded?: (map: Map<string, CandidateConflictInput>) => void;
   verb: string;
 }> = (props) => (
   <Suspense
@@ -307,6 +336,20 @@ const Inner: React.FC<{
   // can show "Sending…" while the global "Invite N" button is busy.
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const [optimisticDone, setOptimisticDone] = useState<Set<string>>(new Set());
+  const [smartConflicts, setSmartConflicts] = useState<
+    Map<string, CandidateConflictInput>
+  >(() => new Map());
+  const [overlapConfirm, setOverlapConfirm] = useState<{
+    targets: Array<{ baId: string; name: string; summary: string | null }>;
+  } | null>(null);
+  const [confirmingOverlap, setConfirmingOverlap] = useState(false);
+
+  const handleConflictsLoaded = useCallback(
+    (map: Map<string, CandidateConflictInput>) => {
+      setSmartConflicts(map);
+    },
+    [],
+  );
 
   const baFilters = useMemo(
     () =>
@@ -484,30 +527,35 @@ const Inner: React.FC<{
   };
 
   // Fires exactly one invite mutation for a single BA (by Relay
-  // ambassador id) against this event. Resolves true on success.
-  // Shared by both the batch "Invite N" footer flow AND the
-  // "Suggested for this gig" rows so there's a single code path that
-  // touches the InviteAmbassadorToShift mutation. Marks the row done
-  // in optimisticDone (so it flips to "✓ ON SHIFT" in every list that
-  // matches the id) and threads the new AmbassadorEvent uuid up to
-  // onInvited. `silent` suppresses the per-row error toast so the
-  // batch flow can roll its failures up into one summary toast.
+  // ambassador id) against this event. Shared by both the batch "Invite N"
+  // footer flow AND the "Suggested for this gig" rows so there's a single
+  // code path that touches the InviteAmbassadorToShift mutation.
   const inviteOne = (
     baId: string,
     name: string,
-    silent = false,
-  ): Promise<boolean> => {
+    opts?: { silent?: boolean; forceOverlap?: boolean },
+  ): Promise<{ ok: boolean; conflictSummary?: string | null }> => {
+    const silent = Boolean(opts?.silent);
+    const forceOverlap = Boolean(opts?.forceOverlap);
     setPendingIds((prev) => {
       const next = new Set(prev);
       next.add(baId);
       return next;
     });
-    return new Promise<boolean>((resolve) => {
+    return new Promise<{ ok: boolean; conflictSummary?: string | null }>((resolve) => {
       commitInvite({
-        variables: { input: { ambassadorId: baId, eventId, approved: directAssign } },
+        variables: {
+          input: {
+            ambassadorId: baId,
+            eventId,
+            approved: directAssign,
+            forceOverlap,
+          },
+        },
         onCompleted: (resp) => {
           const r = resp.inviteAmbassadorToShift;
           let ok = false;
+          let conflictSummary: string | null | undefined = undefined;
           if (r?.success) {
             ok = true;
             setOptimisticDone((prev) => {
@@ -518,6 +566,11 @@ const Inner: React.FC<{
             if (r.ambassadorEventUuid) {
               onInvited?.(String(r.ambassadorEventUuid));
             }
+          } else if (
+            !forceOverlap &&
+            isDoubleBookingConflictMessage(r?.message)
+          ) {
+            conflictSummary = stripForceOverlapHint(r?.message) || null;
           } else if (!silent) {
             showAlert(r?.message || `Couldn't invite ${name}.`, "error");
           }
@@ -526,7 +579,7 @@ const Inner: React.FC<{
             next.delete(baId);
             return next;
           });
-          resolve(ok);
+          resolve({ ok, conflictSummary });
         },
         onError: (err) => {
           if (!silent) showAlert(`${name}: ${err.message}`, "error");
@@ -535,7 +588,7 @@ const Inner: React.FC<{
             next.delete(baId);
             return next;
           });
-          resolve(false);
+          resolve({ ok: false });
         },
       });
     });
@@ -543,8 +596,8 @@ const Inner: React.FC<{
 
   // Fires one invite mutation per selected BA. Sequential rather than
   // Promise.all so we get well-ordered toasts + can show "X of N"
-  // progress in the footer button. For a typical 2–5 BA batch the
-  // total wall-clock is well under a second.
+  // progress in the footer button. Any BA blocked by a cross-tenant time
+  // conflict is held for a single double-booking confirmation prompt.
   const inviteSelected = async () => {
     if (selectedIds.size === 0) return;
     const targets = filtered.filter(
@@ -556,17 +609,38 @@ const Inner: React.FC<{
     }
     let okCount = 0;
     let failCount = 0;
+    const conflictTargets: Array<{
+      baId: string;
+      name: string;
+      summary: string | null;
+    }> = [];
+    const succeededIds = new Set<string>();
+
     for (const row of targets) {
-      // Each iteration awaits the mutation so the in-flight set
-      // shrinks one row at a time — gives the user real progress.
-      // silent=true so we can show a single rollup toast below
-      // instead of N per-row error toasts.
-      const ok = await inviteOne(row.id, row.name, true);
-      if (ok) okCount += 1;
-      else failCount += 1;
+      const smart = smartConflicts.get(row.id);
+      if (smart?.hasTimeConflict) {
+        conflictTargets.push({
+          baId: row.id,
+          name: row.name,
+          summary: (smart.conflictSummary ?? "").trim() || null,
+        });
+        continue;
+      }
+      const res = await inviteOne(row.id, row.name, { silent: true });
+      if (res.ok) {
+        okCount += 1;
+        succeededIds.add(row.id);
+      } else if (res.conflictSummary !== undefined) {
+        conflictTargets.push({
+          baId: row.id,
+          name: row.name,
+          summary: res.conflictSummary || (smart?.conflictSummary ?? null),
+        });
+      } else {
+        failCount += 1;
+      }
     }
-    // Single rollup toast on completion so the user doesn't see N
-    // individual success toasts.
+
     if (okCount > 0) {
       showAlert(
         failCount > 0
@@ -580,9 +654,17 @@ const Inner: React.FC<{
         "error",
       );
     }
-    // Clear selection once the batch is done so the modal is ready
-    // for a follow-up round (rare but cheap).
-    setSelectedIds(new Set());
+
+    if (conflictTargets.length > 0) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of succeededIds) next.delete(id);
+        return next;
+      });
+      setOverlapConfirm({ targets: conflictTargets });
+    } else {
+      setSelectedIds(new Set());
+    }
   };
 
   // BAs already on the shift — the union the parent passed plus
@@ -594,15 +676,89 @@ const Inner: React.FC<{
     [alreadyInvited, optimisticDone],
   );
 
-  // Single-click invite from a suggestion row. Reuses the shared
-  // single-BA invite path and toasts on success (the batch flow
-  // handles its own rollup toast, so this only fires for the
-  // tap-to-invite shortcut).
-  const inviteFromSuggestion = (baId: string, name: string) => {
+  // Single-click invite from a suggestion row. Checks known cross-tenant
+  // conflicts first and falls back to server conflict detection so ops
+  // always gets a clear double-booking confirmation before forceOverlap.
+  const inviteFromSuggestion = (
+    baId: string,
+    name: string,
+    row?: SmartBaMatchRow,
+  ) => {
     if (doneIds.has(baId) || pendingIds.has(baId)) return;
-    void inviteOne(baId, name).then((ok) => {
-      if (ok) showAlert(`${verbed} ${name}.`, "success");
+    if (row?.hasTimeConflict) {
+      setOverlapConfirm({
+        targets: [
+          {
+            baId,
+            name,
+            summary: (row.conflictSummary ?? "").trim() || null,
+          },
+        ],
+      });
+      return;
+    }
+    void inviteOne(baId, name).then((res) => {
+      if (res.ok) {
+        showAlert(`${verbed} ${name}.`, "success");
+      } else if (res.conflictSummary !== undefined) {
+        setOverlapConfirm({
+          targets: [
+            {
+              baId,
+              name,
+              summary:
+                res.conflictSummary || (row?.conflictSummary ?? "").trim() || null,
+            },
+          ],
+        });
+      }
     });
+  };
+
+  const confirmOverlapOverride = async () => {
+    if (!overlapConfirm || confirmingOverlap) return;
+    setConfirmingOverlap(true);
+    let okCount = 0;
+    let failCount = 0;
+    const succeededIds = new Set<string>();
+    const targets = overlapConfirm.targets;
+
+    for (const target of targets) {
+      const res = await inviteOne(target.baId, target.name, {
+        silent: targets.length > 1,
+        forceOverlap: true,
+      });
+      if (res.ok) {
+        okCount += 1;
+        succeededIds.add(target.baId);
+      } else {
+        failCount += 1;
+      }
+    }
+
+    setConfirmingOverlap(false);
+    setOverlapConfirm(null);
+    if (succeededIds.size > 0) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of succeededIds) next.delete(id);
+        return next;
+      });
+    }
+    if (okCount > 0) {
+      const label =
+        targets.length === 1
+          ? `${verbed} ${targets[0].name} (double-booked).`
+          : failCount > 0
+            ? `${verbed} ${okCount} BA${okCount === 1 ? "" : "s"} (${failCount} failed).`
+            : `${verbed} ${okCount} BA${okCount === 1 ? "" : "s"} (double-booked).`;
+      showAlert(label, failCount > 0 ? "warning" : "success");
+    } else if (targets.length > 1 && failCount > 0) {
+      showAlert(
+        `Couldn't ${verb.toLowerCase()} ${failCount} BA${failCount === 1 ? "" : "s"}.`,
+        "error",
+      );
+    }
   };
 
   return (
@@ -701,6 +857,7 @@ const Inner: React.FC<{
             done={doneIds}
             pendingIds={pendingIds}
             onInvite={inviteFromSuggestion}
+            onConflictsLoaded={handleConflictsLoaded}
             verb={verb}
           />
           {filtered.length === 0 && (
@@ -714,6 +871,10 @@ const Inner: React.FC<{
           {filtered.map((row) => {
             const checked = selectedIds.has(row.id);
             const busy = pendingIds.has(row.id);
+            const smartConflict = smartConflicts.get(row.id);
+            const rowConflict = resolveCandidateConflict(
+              smartConflict ?? { hasTimeConflict: row.hasConflict },
+            );
             // Tap anywhere on the row toggles selection — easier on
             // mobile than aiming for the checkbox.
             const onRowClick = () => {
@@ -791,39 +952,77 @@ const Inner: React.FC<{
                     >
                       {row.email}
                     </span>
-                    {row.hasConflict && !row.alreadyInvited && (
+                    {rowConflict.kind === "double_booked" && !row.alreadyInvited && (
                       <span
-                        className="mono text-[9px] shrink-0"
+                        className="mono text-[9px] font-semibold shrink-0"
                         style={{
-                          letterSpacing: "0.16em",
-                          color: "var(--spark-orange)",
-                          background: "rgba(239,90,42,0.12)",
-                          border: "1px solid rgba(239,90,42,0.35)",
-                          padding: "1px 6px",
+                          letterSpacing: "0.06em",
+                          color: "var(--spark-danger-ink)",
+                          background: "var(--spark-danger-bg)",
+                          border: "1px solid var(--spark-danger-border)",
+                          padding: "1px 7px",
                           borderRadius: 999,
                         }}
-                        title="This BA is already on another shift that day."
+                        title={
+                          rowConflict.summary ||
+                          "This BA is already booked on an overlapping shift."
+                        }
                       >
-                        ⚠ DOUBLE-BOOK
+                        {rowConflict.badgeLabel}
                       </span>
                     )}
-                    {row.localityScore === 2 && !row.hasConflict && (
+                    {rowConflict.kind === "tight_travel" && !row.alreadyInvited && (
                       <span
-                        className="mono text-[9px] shrink-0"
+                        className="mono text-[9px] font-semibold shrink-0 tab-num"
                         style={{
-                          letterSpacing: "0.16em",
-                          color: "var(--spark-lime)",
-                          background: "rgba(var(--spark-accent-rgb),0.10)",
-                          border: "1px solid rgba(var(--spark-accent-rgb),0.30)",
-                          padding: "1px 6px",
+                          letterSpacing: "0.06em",
+                          color: "var(--spark-warn-badge-ink)",
+                          background: "var(--spark-warn-bg)",
+                          border: "1px solid var(--spark-warn-border)",
+                          padding: "1px 7px",
                           borderRadius: 999,
                         }}
-                        title="State match — likely closer to the event"
+                        title={
+                          rowConflict.summary ||
+                          "Tight travel window between shifts."
+                        }
                       >
-                        ✓ LOCAL
+                        {rowConflict.badgeLabel}
                       </span>
                     )}
+                    {row.localityScore === 2 &&
+                      rowConflict.kind === "none" && (
+                        <span
+                          className="mono text-[9px] shrink-0"
+                          style={{
+                            letterSpacing: "0.16em",
+                            color: "var(--spark-ok-ink)",
+                            background: "var(--spark-ok-bg)",
+                            border: "1px solid var(--spark-ok-border)",
+                            padding: "1px 6px",
+                            borderRadius: 999,
+                          }}
+                          title="State match — likely closer to the event"
+                        >
+                          LOCAL
+                        </span>
+                      )}
                   </div>
+                  {rowConflict.kind !== "none" &&
+                  rowConflict.summary &&
+                  !row.alreadyInvited ? (
+                    <p
+                      className="text-xs mt-0.5 font-medium"
+                      style={{
+                        color:
+                          rowConflict.kind === "double_booked"
+                            ? "var(--spark-danger-ink)"
+                            : "var(--spark-warn-badge-ink)",
+                      }}
+                    >
+                      {rowConflict.summary}
+                    </p>
+                  ) : null}
                 </div>
                 {row.alreadyInvited && (
                   <span
@@ -928,6 +1127,67 @@ const Inner: React.FC<{
           </div>
         </div>
       </div>
+
+      {overlapConfirm ? (
+        <SparkConfirm
+          kicker="Double-booking conflict"
+          title={
+            overlapConfirm.targets.length === 1
+              ? `Double-book ${overlapConfirm.targets[0].name}?`
+              : `Double-book ${overlapConfirm.targets.length} ambassadors?`
+          }
+          body={
+            <div className="space-y-2.5">
+              <p className="m-0">
+                {overlapConfirm.targets.length === 1
+                  ? `${overlapConfirm.targets[0].name} already has an overlapping shift scheduled.`
+                  : "These ambassadors already have overlapping shifts scheduled."}
+              </p>
+              <div
+                className="rounded-xl p-3 space-y-1.5"
+                style={{
+                  background: "var(--spark-danger-bg)",
+                  border: "1px solid var(--spark-danger-border)",
+                }}
+              >
+                {overlapConfirm.targets.map((t) => (
+                  <div key={t.baId} className="text-xs">
+                    <span
+                      className="font-semibold"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {t.name}
+                    </span>
+                    {t.summary ? (
+                      <p
+                        className="m-0 mt-0.5"
+                        style={{ color: "var(--spark-danger-ink)" }}
+                      >
+                        {t.summary}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+              <p
+                className="m-0 text-xs"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Confirm to override the conflict guard and double-book this shift.
+              </p>
+            </div>
+          }
+          confirmLabel={
+            directAssign
+              ? "Assign anyway (double-book)"
+              : "Invite anyway (double-book)"
+          }
+          cancelLabel="Cancel"
+          busy={confirmingOverlap}
+          onConfirm={() => void confirmOverlapOverride()}
+          onCancel={() => setOverlapConfirm(null)}
+        />
+      ) : null}
     </SparkOverlay>
   );
 };

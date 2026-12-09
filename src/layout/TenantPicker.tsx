@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { commitMutation, fetchQuery } from "relay-runtime";
-import { ChevronDown, Star } from "lucide-react";
-import environment from "@/api/relay/environment";
+import { ChevronDown, Layers, Star } from "lucide-react";
+import environment, { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { portfolioPortalPath } from "@/components/brandGroup/portfolioHelpers";
 import { PilotQueriesWorkspaceContextsQuery } from "@/api/queries/PilotQueriesWorkspaceContextsQuery";
 import { PilotMutationsSwitchContextMutation } from "@/api/mutations/PilotMutationsSwitchContextMutation";
 import type { PilotQueriesWorkspaceContextsQuery as ContextsQueryType } from "@/api/queries/__generated__/PilotQueriesWorkspaceContextsQuery.graphql";
@@ -62,6 +63,8 @@ export interface WorkspaceSwitcherViewProps {
   fallbackTenantSlug?: string | null;
   defaultOpen?: boolean;
   defaultQuery?: string;
+  showPortfolioLink?: boolean;
+  onOpenPortfolio?: () => void;
   onSelectOption: (option: UnifiedWorkspaceOption) => void;
   onOpenChange?: (open: boolean) => void;
 }
@@ -77,6 +80,8 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
   fallbackTenantSlug = null,
   defaultOpen = false,
   defaultQuery = "",
+  showPortfolioLink = false,
+  onOpenPortfolio,
   onSelectOption,
   onOpenChange,
 }) => {
@@ -195,19 +200,44 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
     const label = (fallbackName ?? "").trim();
     if (!label) return null;
     return (
-      <div
-        data-testid="workspace-single-pill"
-        className="w-full flex items-center gap-2 px-3 py-2 rounded-md bg-base-300/40 border border-base-300"
-        title={label}
-      >
-        <TenantLogo
-          name={label}
-          requestUrlName={fallbackRequestUrlName}
-          tenantSlug={fallbackTenantSlug}
-          image={fallbackLogo}
-          active
-        />
-        <span className="text-sm truncate flex-1 text-left">{label}</span>
+      <div className="space-y-1.5">
+        <div
+          data-testid="workspace-single-pill"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-md bg-base-300/40 border border-base-300"
+          title={label}
+        >
+          <TenantLogo
+            name={label}
+            requestUrlName={fallbackRequestUrlName}
+            tenantSlug={fallbackTenantSlug}
+            image={fallbackLogo}
+            active
+          />
+          <span className="text-sm truncate flex-1 text-left">{label}</span>
+        </div>
+        {showPortfolioLink && onOpenPortfolio ? (
+          <button
+            type="button"
+            onClick={onOpenPortfolio}
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <Layers size={13} strokeWidth={1.9} />
+              Portfolio Portal
+            </span>
+            <span
+              className="mono text-[9px] uppercase tracking-[0.12em]"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              ROLLUP
+            </span>
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -221,19 +251,41 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         displayLabel: single.displayLabel,
       }) || single.name;
     return (
-      <div
-        data-testid="workspace-single-pill"
-        className="w-full flex items-center gap-2 px-3 py-2 rounded-md bg-base-300/40 border border-base-300"
-        title={single.displayLabel}
-      >
-        <TenantLogo
-          name={single.name}
-          requestUrlName={single.requestUrlName}
-          tenantSlug={single.tenantSlug}
-          image={single.logo}
-          active
-        />
-        <span className="text-sm truncate flex-1 text-left">{badgeLabel}</span>
+      <div className="space-y-1.5">
+        <div
+          data-testid="workspace-single-pill"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-md bg-base-300/40 border border-base-300"
+          title={single.displayLabel}
+        >
+          <TenantLogo
+            name={single.name}
+            requestUrlName={single.requestUrlName}
+            tenantSlug={single.tenantSlug}
+            image={single.logo}
+            active
+          />
+          <span className="text-sm truncate flex-1 text-left">{badgeLabel}</span>
+        </div>
+        {showPortfolioLink && onOpenPortfolio ? (
+          <button
+            type="button"
+            onClick={onOpenPortfolio}
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <Layers size={13} strokeWidth={1.9} />
+              Portfolio Portal
+            </span>
+            <span className="mono text-[9px] uppercase tracking-[0.12em]" style={{ color: "var(--spark-text-meta)" }}>
+              ROLLUP
+            </span>
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -427,8 +479,68 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
                   {remainingRows.map((opt) => renderRow(opt))}
                 </div>
               )}
+
+          {showPortfolioLink && onOpenPortfolio ? (
+            <div
+              className="sticky bottom-0 p-1.5 mt-1"
+              style={{
+                borderTop: "1px solid var(--spark-border)",
+                background:
+                  "color-mix(in srgb, var(--spark-surface, #141416) 96%, transparent)",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onOpenPortfolio();
+                }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-semibold cursor-pointer transition"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Layers size={13} strokeWidth={1.9} />
+                  Portfolio Portal
+                </span>
+                <span
+                  className="mono text-[9px] uppercase tracking-[0.12em]"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  MULTI-BRAND
+                </span>
+              </button>
+            </div>
+          ) : null}
         </div>
       )}
+
+      {showPortfolioLink && onOpenPortfolio && !open ? (
+        <button
+          type="button"
+          onClick={onOpenPortfolio}
+          className="mt-1.5 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
+        >
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <Layers size={12.5} strokeWidth={1.9} />
+            Portfolio Portal
+          </span>
+          <span
+            className="mono text-[9px] uppercase tracking-[0.12em]"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            ROLLUP
+          </span>
+        </button>
+      ) : null}
     </div>
   );
 };
@@ -437,6 +549,7 @@ export const TenantPicker: React.FC = () => {
   const {
     isAuthenticated,
     user,
+    tenantId,
     tenantUuid,
     tenantSlug,
     tenantMeta,
@@ -450,8 +563,42 @@ export const TenantPicker: React.FC = () => {
   const [contexts, setContexts] = useState<readonly WorkspaceContextItem[]>([]);
   const [tenants, setTenants] = useState<readonly SwitchableTenant[]>([]);
   const [switching, setSwitching] = useState(false);
+  const [canCompare, setCanCompare] = useState(false);
   const inFlightRef = useRef(0);
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    if (!isAuthenticated || !tenantId) {
+      setCanCompare(false);
+      return;
+    }
+    let cancelled = false;
+    executeAuthenticatedGraphQL<{ canCompareBrands?: boolean }>(
+      `query TenantPickerCompareGate($tenantId: ID!) { canCompareBrands(tenantId: $tenantId) }`,
+      { tenantId },
+      { operationKind: "query" },
+    )
+      .then((res) => {
+        if (!cancelled) setCanCompare(Boolean(res.data?.canCompareBrands));
+      })
+      .catch(() => {
+        if (!cancelled) setCanCompare(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, tenantId]);
+
+  const handleOpenPortfolio = useCallback(() => {
+    setMobileNavOpen(false);
+    const target = portfolioPortalPath(isClient);
+    navigate(target);
+    if (typeof window !== "undefined") {
+      window.setTimeout(() => {
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      }, 0);
+    }
+  }, [isClient, navigate, setMobileNavOpen]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -639,6 +786,8 @@ export const TenantPicker: React.FC = () => {
       fallbackLogo={tenantMeta?.logo ?? null}
       fallbackRequestUrlName={tenantMeta?.requestUrlName ?? null}
       fallbackTenantSlug={tenantSlug}
+      showPortfolioLink={canCompare}
+      onOpenPortfolio={handleOpenPortfolio}
       onSelectOption={handleSelectOption}
       onOpenChange={handleOpenChange}
     />

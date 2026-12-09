@@ -646,7 +646,7 @@ export default function SparkWalkups() {
   const bump = () => setRefreshKey((k) => k + 1);
 
   return (
-    <div className="p-5 md:p-8 max-w-4xl mx-auto">
+    <div className="p-5 md:p-8 w-full max-w-7xl mx-auto">
       <SparkPageHeader
         className="mb-4"
         eyebrow="WORKSPACE"
@@ -680,7 +680,7 @@ export default function SparkWalkups() {
                 tab === id
                   ? "2px solid var(--spark-ok-ink)"
                   : "2px solid transparent",
-              color: tab === id ? "var(--spark-text)" : "rgba(var(--spark-ink-rgb),0.45)",
+              color: tab === id ? "var(--spark-text)" : "var(--spark-text-meta)",
               fontWeight: tab === id ? 600 : 500,
               marginBottom: -1,
               paddingLeft: 0,

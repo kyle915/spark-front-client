@@ -1286,7 +1286,7 @@ const ReceiptCard: React.FC<{
                   </a>
                 ) : (
                   <span
-                    className="px-4 py-2 rounded-xl text-sm font-semibold opacity-40"
+                    className="px-4 py-2 rounded-xl text-sm font-semibold opacity-65"
                     style={limeButton}
                     title="No payout link available"
                   >

@@ -1,17 +1,134 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  Image as ImageIcon,
+  Layers,
+  MapPin,
+  Printer,
+  Receipt,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { BrandCompareGateQuery } from "@/api/queries/BrandCompareGateQuery";
 import type { BrandCompareGateQuery as BrandCompareGateQueryType } from "@api/queries/__generated__/BrandCompareGateQuery.graphql";
-import { BrandGroupCompareQuery } from "@/api/queries/BrandGroupCompareQuery";
-import type { BrandGroupCompareQuery as BrandGroupCompareQueryType } from "@api/queries/__generated__/BrandGroupCompareQuery.graphql";
 import { BrandGroupAccessQuery } from "@/api/queries/BrandGroupAccessQuery";
 import type { BrandGroupAccessQuery as BrandGroupAccessQueryType } from "@api/queries/__generated__/BrandGroupAccessQuery.graphql";
 import { SetBrandGroupAccessMutation } from "@/api/mutations/SetBrandGroupAccessMutation";
-import type { SetBrandGroupAccessMutation as SetBrandGroupAccessMutationType } from "@/api/mutations/__generated__/SetBrandGroupAccessMutation.graphql";
+import type { SetBrandGroupAccessMutation as SetBrandGroupAccessMutationType } from "@api/mutations/__generated__/SetBrandGroupAccessMutation.graphql";
+import SparkOverlay from "@/shared/SparkOverlay";
 import { useAlertStore } from "@/store/alertStore";
 import type { BrandView } from "./useBrandView";
+import {
+  buildGoogleMapsStoreUrl,
+  buildPortfolioCsv,
+  computePortfolioRollup,
+  formatPortfolioDateTime,
+  formatUsdFromCents,
+  joinPortfolioBrandRows,
+  type BrandGroupPortfolioData,
+} from "./portfolioHelpers";
 
-const muted = "rgba(var(--spark-ink-rgb),0.55)";
+const META = { color: "var(--spark-text-meta)" } as const;
+const SECONDARY = { color: "var(--spark-text-secondary)" } as const;
+const FIELD = {
+  background: "var(--spark-surface)",
+  border: "1px solid var(--spark-border)",
+  color: "var(--spark-text)",
+} as const;
+
+const PORTFOLIO_QUERY = `
+  query BrandGroupPortfolioQuery(
+    $tenantId: ID!
+    $startDate: Date
+    $endDate: Date
+    $coActivationsOnly: Boolean!
+  ) {
+    brandGroupPortfolio(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      coActivationsOnly: $coActivationsOnly
+    ) {
+      groupPk
+      groupName
+      startDate
+      endDate
+      compare {
+        groupPk
+        groupName
+        startDate
+        endDate
+        coActivationsOnly
+        activations
+        coActivations
+        notes
+        brands {
+          tenantPk
+          name
+          recaps
+          retailRecaps
+          otherRecaps
+          coActivationRecaps
+          consumersSampled
+          unitsSold
+          conversionPct
+        }
+      }
+      brandFinancials {
+        tenantPk
+        name
+        openRequests
+        upcomingEvents
+        invoicedCents
+        outstandingCents
+        overdueCents
+      }
+      upcomingEvents {
+        eventUuid
+        tenantPk
+        brandName
+        name
+        address
+        city
+        state
+        startsAt
+        endsAt
+        status
+        latitude
+        longitude
+      }
+      mapStores {
+        storeName
+        address
+        city
+        state
+        latitude
+        longitude
+        brandNames
+        eventsCount
+        unitsSold
+        consumersSampled
+        conversionPct
+      }
+      recentPhotos {
+        url
+        thumbUrl
+        brandName
+        storeName
+        eventDate
+        caption
+      }
+      qbrHighlights
+    }
+  }
+`;
 
 function SwitchInner({
   tenantId,
@@ -36,13 +153,13 @@ function SwitchInner({
     <div
       role="tablist"
       aria-label="Brand view"
-      className="inline-flex p-1 rounded-xl"
+      className="inline-flex p-1 rounded-xl print:hidden"
       style={{ border: "1px solid var(--spark-border)" }}
     >
       {(
         [
           { key: "brand", label: "This brand" },
-          { key: "compare", label: "Compare brands" },
+          { key: "compare", label: "Portfolio Portal" },
         ] as { key: BrandView; label: string }[]
       ).map((t) => {
         const active = view === t.key;
@@ -53,10 +170,10 @@ function SwitchInner({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(t.key)}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold transition"
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer"
             style={{
               background: active ? "var(--spark-selected-bg)" : "transparent",
-              color: active ? "var(--spark-selected-ink)" : muted,
+              color: active ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
             }}
           >
             {t.label}
@@ -81,8 +198,10 @@ export function BrandViewSwitch(props: {
   );
 }
 
-type Period = "30" | "90" | "ytd" | "all";
-const PERIODS: { key: Period; label: string }[] = [
+type Period = "30" | "90" | "ytd" | "all" | "custom";
+type PortfolioTab = "overview" | "schedule" | "photos" | "billing";
+
+const PERIODS: { key: Exclude<Period, "custom">; label: string }[] = [
   { key: "30", label: "30D" },
   { key: "90", label: "90D" },
   { key: "ytd", label: "YTD" },
@@ -96,7 +215,11 @@ const iso = (d: Date) => {
   return `${y}-${m}-${day}`;
 };
 
-const periodRange = (p: Period): { startDate: string | null; endDate: string | null } => {
+const periodRange = (
+  p: Period,
+  customStart: string,
+  customEnd: string,
+): { startDate: string | null; endDate: string | null } => {
   const today = new Date();
   switch (p) {
     case "30":
@@ -109,6 +232,11 @@ const periodRange = (p: Period): { startDate: string | null; endDate: string | n
       return { startDate: `${today.getFullYear()}-01-01`, endDate: iso(today) };
     case "all":
       return { startDate: null, endDate: null };
+    case "custom":
+      return {
+        startDate: customStart.trim() || null,
+        endDate: customEnd.trim() || null,
+      };
     default: {
       const unreachable: never = p;
       return unreachable;
@@ -118,114 +246,31 @@ const periodRange = (p: Period): { startDate: string | null; endDate: string | n
 
 const fmt = (n: number) => n.toLocaleString();
 
-function CompareBody({
-  tenantId,
-  period,
-  coOnly,
+function KpiCard({
+  label,
+  value,
+  sub,
+  tone = "default",
 }: {
-  tenantId: string;
-  period: Period;
-  coOnly: boolean;
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "default" | "warn" | "ok";
 }) {
-  const range = useMemo(() => periodRange(period), [period]);
-  const data = useLazyLoadQuery<BrandGroupCompareQueryType>(
-    BrandGroupCompareQuery,
-    { tenantId, ...range, coActivationsOnly: coOnly },
-    { fetchPolicy: "store-and-network" },
-  );
-  const cmp = data.brandGroupCompare;
-  if (!cmp) {
-    return (
-      <div className="spark-card p-6 text-sm" style={{ color: muted }}>
-        Brand comparison isn&apos;t available for this brand.
-      </div>
-    );
-  }
-  const maxSampled = Math.max(1, ...cmp.brands.map((b) => b.consumersSampled));
-  return (
-    <>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi label="Activations" value={fmt(cmp.activations)} sub="Multi-brand counted once" />
-        <Kpi label="Co-activations" value={fmt(cmp.coActivations)} sub="2+ brands on one shift" />
-        <Kpi
-          label="Brand recaps"
-          value={fmt(cmp.brands.reduce((s, b) => s + b.recaps, 0))}
-          sub="One per brand per shift"
-        />
-        <Kpi
-          label="Units sold"
-          value={fmt(cmp.brands.reduce((s, b) => s + b.unitsSold, 0))}
-          sub="Each brand's own sales"
-        />
-      </div>
-
-      <div className="spark-card p-5 overflow-x-auto">
-        <p className="mono text-[10px] mb-3" style={{ letterSpacing: "0.18em", color: muted }}>
-          {cmp.groupName.toUpperCase()} · PER BRAND
-        </p>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left" style={{ color: muted }}>
-              <th className="py-2 pr-3 font-medium">Brand</th>
-              <th className="py-2 pr-3 font-medium text-right">Recaps</th>
-              <th className="py-2 pr-3 font-medium text-right">Co-activation</th>
-              <th className="py-2 pr-3 font-medium text-right">Consumers sampled</th>
-              <th className="py-2 pr-3 font-medium text-right">Units sold</th>
-              <th className="py-2 font-medium text-right">Conversion</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cmp.brands.map((b) => (
-              <tr key={b.tenantPk} style={{ borderTop: "1px solid var(--spark-border)" }}>
-                <td className="py-2.5 pr-3">
-                  <div className="font-semibold">{b.name}</div>
-                  <div
-                    className="h-1.5 rounded-full mt-1.5"
-                    style={{
-                      width: `${Math.max(4, (b.consumersSampled / maxSampled) * 100)}%`,
-                      background: "var(--spark-lime)",
-                      opacity: 0.8,
-                    }}
-                  />
-                </td>
-                <td className="py-2.5 pr-3 text-right tab-num">
-                  {fmt(b.recaps)}
-                  <div className="text-[11px]" style={{ color: muted }}>
-                    {fmt(b.retailRecaps)} retail · {fmt(b.otherRecaps)} event
-                  </div>
-                </td>
-                <td className="py-2.5 pr-3 text-right tab-num">{fmt(b.coActivationRecaps)}</td>
-                <td className="py-2.5 pr-3 text-right tab-num">{fmt(b.consumersSampled)}</td>
-                <td className="py-2.5 pr-3 text-right tab-num">{fmt(b.unitsSold)}</td>
-                <td className="py-2.5 text-right tab-num">
-                  {b.conversionPct == null ? "—" : `${b.conversionPct.toFixed(1)}%`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {cmp.notes.length > 0 ? (
-        <ul className="text-[12px] space-y-1 pl-4 list-disc" style={{ color: muted }}>
-          {cmp.notes.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
-      ) : null}
-    </>
-  );
-}
-
-function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  const subColor =
+    tone === "warn"
+      ? "var(--spark-danger-ink, var(--spark-orange))"
+      : tone === "ok"
+        ? "var(--spark-ok-ink)"
+        : "var(--spark-text-meta)";
   return (
     <div className="spark-card p-4">
-      <p className="text-sm mb-1" style={{ color: muted }}>
+      <p className="text-xs font-medium mb-1" style={META}>
         {label}
       </p>
       <p className="tab-num text-2xl font-bold leading-none">{value}</p>
       {sub ? (
-        <p className="text-[11px] mt-1.5" style={{ color: muted }}>
+        <p className="text-[11px] mt-1.5 font-medium" style={{ color: subColor }}>
           {sub}
         </p>
       ) : null}
@@ -254,23 +299,24 @@ function AccessManager({ tenantId }: { tenantId: string }) {
         }
         if (granted) setEmail("");
         setFetchKey((k) => k + 1);
-        showAlert(granted ? "Compare access granted" : "Compare access removed", "success");
+        showAlert(granted ? "Portfolio access granted" : "Portfolio access removed", "success");
       },
       onError: (e) => showAlert(e.message, "error"),
     });
 
   return (
-    <div className="spark-card p-5">
-      <p className="mono text-[10px] mb-1" style={{ letterSpacing: "0.18em", color: muted }}>
-        WHO CAN COMPARE
+    <div className="spark-card p-5 print:hidden">
+      <p className="mono text-[10px] mb-1" style={{ letterSpacing: "0.18em", ...META }}>
+        WHO CAN ACCESS PORTFOLIO PORTAL
       </p>
-      <p className="text-[12px] mb-3" style={{ color: muted }}>
-        Ignite staff always see this tab. Brand contacts only see it when added here.
+      <p className="text-[12px] mb-3" style={META}>
+        Ignite staff always see this portal. Brand executives and distributors see it when granted
+        access below.
       </p>
       <ul className="space-y-1.5 mb-3">
         {data.brandGroupAccess.length === 0 ? (
-          <li className="text-sm" style={{ color: muted }}>
-            No brand contacts yet.
+          <li className="text-sm" style={META}>
+            No brand contacts granted yet.
           </li>
         ) : (
           data.brandGroupAccess.map((g) => (
@@ -278,7 +324,7 @@ function AccessManager({ tenantId }: { tenantId: string }) {
               <span className="truncate">
                 {g.name || g.email}
                 {g.name ? (
-                  <span className="ml-2" style={{ color: muted }}>
+                  <span className="ml-2" style={META}>
                     {g.email}
                   </span>
                 ) : null}
@@ -287,8 +333,8 @@ function AccessManager({ tenantId }: { tenantId: string }) {
                 type="button"
                 disabled={busy}
                 onClick={() => save(g.email, false)}
-                className="text-[12px] px-2 py-1 rounded-lg"
-                style={{ border: "1px solid var(--spark-border)", color: muted }}
+                className="text-[12px] px-2.5 py-1 rounded-lg cursor-pointer"
+                style={{ border: "1px solid var(--spark-border)", color: "var(--spark-text-secondary)" }}
               >
                 Remove
               </button>
@@ -305,12 +351,17 @@ function AccessManager({ tenantId }: { tenantId: string }) {
       >
         <input
           type="email"
-          className="input input-sm input-bordered flex-1"
-          placeholder="client@brand.com"
+          className="px-3 py-1.5 rounded-lg text-sm flex-1 min-w-0"
+          style={FIELD}
+          placeholder="executive@brand.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <button type="submit" disabled={busy || !email.trim()} className="btn btn-sm">
+        <button
+          type="submit"
+          disabled={busy || !email.trim()}
+          className="spark-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+        >
           Grant
         </button>
       </form>
@@ -318,7 +369,7 @@ function AccessManager({ tenantId }: { tenantId: string }) {
   );
 }
 
-/** Body of the "Compare brands" view: per-brand table + staff access list. */
+/** Multi-Brand & Distributor Executive Portfolio Portal. */
 export function BrandComparePanel({
   tenantId,
   canManageAccess,
@@ -326,46 +377,1100 @@ export function BrandComparePanel({
   tenantId: string;
   canManageAccess: boolean;
 }) {
+  const showAlert = useAlertStore((s) => s.showAlert);
   const [period, setPeriod] = useState<Period>("90");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
   const [coOnly, setCoOnly] = useState(false);
+  const [activeTab, setActiveTab] = useState<PortfolioTab>("overview");
+
+  const [portfolio, setPortfolio] = useState<BrandGroupPortfolioData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Filters for Tab 2 & Tab 3
+  const [scheduleBrandFilter, setScheduleBrandFilter] = useState("");
+  const [scheduleStateFilter, setScheduleStateFilter] = useState("");
+  const [photoBrandFilter, setPhotoBrandFilter] = useState("");
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const range = useMemo(
+    () => periodRange(period, customStart, customEnd),
+    [period, customStart, customEnd],
+  );
+
+  const fetchPortfolio = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await executeAuthenticatedGraphQL<{
+        brandGroupPortfolio?: BrandGroupPortfolioData | null;
+      }>(
+        PORTFOLIO_QUERY,
+        {
+          tenantId,
+          startDate: range.startDate,
+          endDate: range.endDate,
+          coActivationsOnly: coOnly,
+        },
+        { operationKind: "query", bypassCache: true },
+      );
+      if (res.errors?.length) {
+        throw new Error(res.errors[0].message || "Couldn't load portfolio data.");
+      }
+      setPortfolio(res.data?.brandGroupPortfolio ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't load portfolio portal.");
+      setPortfolio(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [tenantId, range.startDate, range.endDate, coOnly]);
+
+  useEffect(() => {
+    void fetchPortfolio();
+  }, [fetchPortfolio]);
+
+  const joinedBrands = useMemo(
+    () =>
+      portfolio
+        ? joinPortfolioBrandRows(
+            portfolio.compare.brands,
+            portfolio.brandFinancials,
+          )
+        : [],
+    [portfolio],
+  );
+
+  const rollup = useMemo(
+    () => (portfolio ? computePortfolioRollup(portfolio) : null),
+    [portfolio],
+  );
+
+  const availableScheduleBrands = useMemo(() => {
+    if (!portfolio) return [];
+    const set = new Set<string>();
+    for (const ev of portfolio.upcomingEvents) {
+      if (ev.brandName) set.add(ev.brandName);
+    }
+    for (const st of portfolio.mapStores) {
+      for (const b of st.brandNames) set.add(b);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [portfolio]);
+
+  const availableStates = useMemo(() => {
+    if (!portfolio) return [];
+    const set = new Set<string>();
+    for (const ev of portfolio.upcomingEvents) {
+      if (ev.state?.trim()) set.add(ev.state.trim().toUpperCase());
+    }
+    for (const st of portfolio.mapStores) {
+      if (st.state?.trim()) set.add(st.state.trim().toUpperCase());
+    }
+    return [...set].sort();
+  }, [portfolio]);
+
+  const filteredUpcomingEvents = useMemo(() => {
+    if (!portfolio) return [];
+    return portfolio.upcomingEvents.filter((ev) => {
+      if (scheduleBrandFilter && ev.brandName !== scheduleBrandFilter) return false;
+      if (
+        scheduleStateFilter &&
+        ev.state.trim().toUpperCase() !== scheduleStateFilter
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [portfolio, scheduleBrandFilter, scheduleStateFilter]);
+
+  const filteredStores = useMemo(() => {
+    if (!portfolio) return [];
+    return portfolio.mapStores.filter((st) => {
+      if (scheduleBrandFilter && !st.brandNames.includes(scheduleBrandFilter)) {
+        return false;
+      }
+      if (
+        scheduleStateFilter &&
+        st.state.trim().toUpperCase() !== scheduleStateFilter
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [portfolio, scheduleBrandFilter, scheduleStateFilter]);
+
+  const photoBrands = useMemo(() => {
+    if (!portfolio) return [];
+    return [...new Set(portfolio.recentPhotos.map((p) => p.brandName).filter(Boolean))].sort();
+  }, [portfolio]);
+
+  const filteredPhotos = useMemo(() => {
+    if (!portfolio) return [];
+    if (!photoBrandFilter) return portfolio.recentPhotos;
+    return portfolio.recentPhotos.filter((p) => p.brandName === photoBrandFilter);
+  }, [portfolio, photoBrandFilter]);
+
+  // Keyboard navigation in Photo Lightbox
+  useEffect(() => {
+    if (lightboxIndex == null || filteredPhotos.length <= 1) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setLightboxIndex((i) =>
+          i == null ? null : (i + 1) % filteredPhotos.length,
+        );
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setLightboxIndex((i) =>
+          i == null
+            ? null
+            : (i - 1 + filteredPhotos.length) % filteredPhotos.length,
+        );
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxIndex, filteredPhotos.length]);
+
+  const handleExportCsv = () => {
+    if (!portfolio) return;
+    const csv = buildPortfolioCsv(portfolio);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const slug = portfolio.groupName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const stamp = iso(new Date());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `spark-portfolio-${slug || "group"}-${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showAlert("Portfolio CSV downloaded.", "success");
+  };
+
+  const handlePrintQbr = () => {
+    window.print();
+  };
+
+  const maxSampled = Math.max(1, ...joinedBrands.map((b) => b.consumersSampled));
+
+  const tabs: Array<{ id: PortfolioTab; label: string; icon: React.ReactNode; badge?: number }> = [
+    { id: "overview", label: "Overview & Brand Compare", icon: <Layers size={13.5} /> },
+    {
+      id: "schedule",
+      label: "Unified Schedule & Map",
+      icon: <Calendar size={13.5} />,
+      badge: portfolio?.upcomingEvents.length,
+    },
+    {
+      id: "photos",
+      label: "Photo Proof Wall",
+      icon: <ImageIcon size={13.5} />,
+      badge: portfolio?.recentPhotos.length,
+    },
+    { id: "billing", label: "Billing Overview", icon: <Receipt size={13.5} /> },
+  ];
+
+  const activePhoto =
+    lightboxIndex != null ? filteredPhotos[lightboxIndex] ?? null : null;
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {PERIODS.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            onClick={() => setPeriod(p.key)}
-            className="mono text-[10px] px-2.5 py-1.5 rounded-lg"
-            style={{
-              letterSpacing: "0.12em",
-              color: period === p.key ? "var(--spark-selected-ink)" : muted,
-              background: period === p.key ? "var(--spark-selected-bg)" : "transparent",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            {p.label}
-          </button>
-        ))}
-        <label className="flex items-center gap-2 text-sm ml-2 cursor-pointer" style={{ color: muted }}>
-          <input
-            type="checkbox"
-            className="toggle toggle-sm"
-            checked={coOnly}
-            onChange={(e) => setCoOnly(e.target.checked)}
-          />
-          Co-activations only
-        </label>
-      </div>
-      <Suspense
-        fallback={
-          <div className="spark-card p-6 text-sm" style={{ color: muted }}>
-            Loading brand comparison…
+      {/* Executive Header & Filter Bar */}
+      <div className="spark-card p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="mono text-[10px] uppercase tracking-[0.16em]" style={META}>
+              EXECUTIVE PORTFOLIO PORTAL
+              {portfolio?.startDate && portfolio?.endDate
+                ? ` · ${portfolio.startDate} TO ${portfolio.endDate}`
+                : period === "all"
+                  ? " · ALL TIME"
+                  : ""}
+            </p>
+            <h2
+              className="display text-xl font-bold"
+              style={{ letterSpacing: "-0.02em" }}
+            >
+              {portfolio?.groupName || "Portfolio Rollup"}
+            </h2>
           </div>
-        }
+
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={!portfolio}
+              className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              style={FIELD}
+            >
+              <Download size={13} strokeWidth={1.9} />
+              Export Portfolio CSV
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintQbr}
+              disabled={!portfolio}
+              className="spark-btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <Printer size={13} strokeWidth={1.9} />
+              Print / Save QBR PDF
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="pill-group" role="group" aria-label="Portfolio date window">
+              {PERIODS.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => setPeriod(p.key)}
+                  className={`pill-btn ${period === p.key ? "on" : ""}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!customStart || !customEnd) {
+                    const fallback = periodRange("90", "", "");
+                    setCustomStart(fallback.startDate ?? "");
+                    setCustomEnd(fallback.endDate ?? "");
+                  }
+                  setPeriod("custom");
+                }}
+                className={`pill-btn ${period === "custom" ? "on" : ""}`}
+              >
+                Custom
+              </button>
+            </div>
+
+            {period === "custom" ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  aria-label="Portfolio start date"
+                  className="px-2.5 py-1 rounded-lg text-xs mono"
+                  style={FIELD}
+                />
+                <span className="text-xs" style={META}>
+                  to
+                </span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  aria-label="Portfolio end date"
+                  className="px-2.5 py-1 rounded-lg text-xs mono"
+                  style={FIELD}
+                />
+              </div>
+            ) : null}
+
+            <label
+              className="flex items-center gap-2 text-xs font-medium ml-1 cursor-pointer"
+              style={SECONDARY}
+            >
+              <input
+                type="checkbox"
+                className="toggle toggle-sm"
+                checked={coOnly}
+                onChange={(e) => setCoOnly(e.target.checked)}
+              />
+              Co-activations only
+            </label>
+          </div>
+        </div>
+
+        {/* 4-Tab Bar */}
+        <div
+          role="tablist"
+          aria-label="Portfolio Portal sections"
+          className="flex flex-wrap items-center gap-1.5 pt-2 print:hidden"
+          style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+        >
+          {tabs.map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(t.id)}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+                style={
+                  active
+                    ? {
+                        background: "var(--spark-selected-bg)",
+                        color: "var(--spark-selected-ink)",
+                        border: "1px solid var(--spark-border)",
+                      }
+                    : {
+                        background: "transparent",
+                        color: "var(--spark-text-secondary)",
+                        border: "1px solid transparent",
+                      }
+                }
+              >
+                {t.icon}
+                <span>{t.label}</span>
+                {typeof t.badge === "number" && t.badge > 0 ? (
+                  <span
+                    className="mono text-[10px] px-1.5 py-0.2 rounded-full tab-num"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    {t.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Body States */}
+      {loading && !portfolio ? (
+        <div className="spark-card p-6 space-y-3" aria-busy="true">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="skeleton-block h-20 rounded-xl" />
+            ))}
+          </div>
+          <div className="skeleton-block h-44 rounded-xl" />
+        </div>
+      ) : error ? (
+        <div className="spark-card p-6 text-sm space-y-3" style={SECONDARY}>
+          <p className="m-0">{error}</p>
+          <button
+            type="button"
+            onClick={() => void fetchPortfolio()}
+            className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            style={FIELD}
+          >
+            Try again
+          </button>
+        </div>
+      ) : !portfolio || !rollup ? (
+        <div className="spark-card p-6 text-sm" style={META}>
+          Portfolio portal isn&apos;t available for this brand.
+        </div>
+      ) : (
+        <>
+          {/* QBR Highlights Strip — shown on Overview and always included in Print QBR PDF */}
+          {portfolio.qbrHighlights.length > 0 && activeTab === "overview" ? (
+            <section
+              aria-label="QBR executive highlights"
+              className="spark-card p-4 sm:p-5 space-y-2.5"
+              style={{
+                background: "var(--spark-surface)",
+                borderLeft: "3px solid var(--spark-ok-ink)",
+              }}
+            >
+              <div className="flex items-center gap-1.5">
+                <Sparkles size={13.5} style={{ color: "var(--spark-ok-ink)" }} />
+                <p
+                  className="mono text-[10px] uppercase tracking-[0.16em] m-0 font-semibold"
+                  style={{ color: "var(--spark-ok-ink)" }}
+                >
+                  QBR EXECUTIVE HIGHLIGHTS
+                </p>
+              </div>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 m-0 pl-4 list-disc text-xs sm:text-sm">
+                {portfolio.qbrHighlights.map((hl) => (
+                  <li key={hl} style={{ color: "var(--spark-text)" }}>
+                    {hl}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {/* TAB 1: Overview & Brand Compare */}
+          {activeTab === "overview" ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                <KpiCard
+                  label="Total activations"
+                  value={fmt(rollup.totalActivations)}
+                  sub={`${fmt(rollup.coActivations)} co-activations`}
+                />
+                <KpiCard
+                  label="Units sold"
+                  value={fmt(rollup.totalUnitsSold)}
+                  sub={`${fmt(rollup.totalSampled)} consumers sampled`}
+                />
+                <KpiCard
+                  label="Portfolio conversion"
+                  value={
+                    rollup.portfolioConversionPct == null
+                      ? "—"
+                      : `${rollup.portfolioConversionPct.toFixed(1)}%`
+                  }
+                  sub="Retail & on-premise"
+                  tone={
+                    rollup.portfolioConversionPct != null &&
+                    rollup.portfolioConversionPct >= 20
+                      ? "ok"
+                      : "default"
+                  }
+                />
+                <KpiCard
+                  label="Upcoming shifts"
+                  value={fmt(rollup.totalUpcomingShifts)}
+                  sub={`${fmt(rollup.totalOpenRequests)} open request${
+                    rollup.totalOpenRequests === 1 ? "" : "s"
+                  }`}
+                />
+                <KpiCard
+                  label="Outstanding balance"
+                  value={formatUsdFromCents(rollup.totalOutstandingCents)}
+                  sub={
+                    rollup.totalOverdueCents > 0
+                      ? `${formatUsdFromCents(rollup.totalOverdueCents)} overdue`
+                      : `${formatUsdFromCents(rollup.totalInvoicedCents)} invoiced`
+                  }
+                  tone={rollup.totalOverdueCents > 0 ? "warn" : "default"}
+                />
+              </div>
+
+              <div className="spark-card p-5 overflow-x-auto">
+                <p
+                  className="mono text-[10px] mb-3"
+                  style={{ letterSpacing: "0.18em", ...META }}
+                >
+                  {portfolio.groupName.toUpperCase()} · SIDE-BY-SIDE BRAND PERFORMANCE &amp; PIPELINE
+                </p>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs" style={META}>
+                      <th className="py-2 pr-3 font-medium">Brand</th>
+                      <th className="py-2 pr-3 font-medium text-right">Recaps</th>
+                      <th className="py-2 pr-3 font-medium text-right">Sampled</th>
+                      <th className="py-2 pr-3 font-medium text-right">Units sold</th>
+                      <th className="py-2 pr-3 font-medium text-right">Conversion</th>
+                      <th className="py-2 pr-3 font-medium text-right">Open reqs</th>
+                      <th className="py-2 pr-3 font-medium text-right">Upcoming</th>
+                      <th className="py-2 font-medium text-right">Outstanding</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {joinedBrands.map((b) => (
+                      <tr
+                        key={b.tenantPk}
+                        style={{ borderTop: "1px solid var(--spark-border)" }}
+                      >
+                        <td className="py-2.5 pr-3 min-w-[160px]">
+                          <div className="font-semibold">{b.name}</div>
+                          <div
+                            className="h-1.5 rounded-full mt-1.5"
+                            style={{
+                              width: `${Math.max(4, (b.consumersSampled / maxSampled) * 100)}%`,
+                              background: "var(--spark-ok-ink)",
+                              opacity: 0.78,
+                            }}
+                          />
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tab-num">
+                          {fmt(b.recaps)}
+                          <div className="text-[11px]" style={META}>
+                            {fmt(b.retailRecaps)} retail · {fmt(b.otherRecaps)} event
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tab-num">
+                          {fmt(b.consumersSampled)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tab-num font-semibold">
+                          {fmt(b.unitsSold)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tab-num">
+                          {b.conversionPct == null
+                            ? "—"
+                            : `${b.conversionPct.toFixed(1)}%`}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tab-num">
+                          {fmt(b.openRequests)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tab-num">
+                          {fmt(b.upcomingEvents)}
+                        </td>
+                        <td className="py-2.5 text-right tab-num">
+                          <div>{formatUsdFromCents(b.outstandingCents)}</div>
+                          {b.overdueCents > 0 ? (
+                            <div
+                              className="text-[11px] font-semibold"
+                              style={{
+                                color: "var(--spark-danger-ink, var(--spark-orange))",
+                              }}
+                            >
+                              {formatUsdFromCents(b.overdueCents)} overdue
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {portfolio.compare.notes.length > 0 ? (
+                <ul className="text-[12px] space-y-1 pl-4 list-disc" style={META}>
+                  {portfolio.compare.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* TAB 2: Unified Schedule & Map */}
+          {activeTab === "schedule" ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                <select
+                  value={scheduleBrandFilter}
+                  onChange={(e) => setScheduleBrandFilter(e.target.value)}
+                  aria-label="Filter schedule by brand"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium"
+                  style={FIELD}
+                >
+                  <option value="">All portfolio brands</option>
+                  {availableScheduleBrands.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+                {availableStates.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setScheduleStateFilter("")}
+                      className={`pill-btn ${scheduleStateFilter === "" ? "on" : ""}`}
+                    >
+                      All states
+                    </button>
+                    {availableStates.map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() =>
+                          setScheduleStateFilter((cur) => (cur === st ? "" : st))
+                        }
+                        className={`pill-btn ${scheduleStateFilter === st ? "on" : ""}`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+                {/* Upcoming Shifts Timeline */}
+                <section className="spark-card p-5 xl:col-span-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className="mono text-[10px] uppercase tracking-[0.16em] m-0"
+                      style={META}
+                    >
+                      UPCOMING SHIFTS TIMELINE
+                    </p>
+                    <span className="text-xs tab-num" style={META}>
+                      {filteredUpcomingEvents.length} scheduled
+                    </span>
+                  </div>
+                  {filteredUpcomingEvents.length === 0 ? (
+                    <p className="text-xs py-4 m-0" style={META}>
+                      No upcoming shifts match the selected filters.
+                    </p>
+                  ) : (
+                    <ul
+                      className="divide-y m-0 p-0 list-none max-h-[540px] overflow-y-auto"
+                      style={{ borderColor: "var(--spark-border)" }}
+                    >
+                      {filteredUpcomingEvents.map((ev) => (
+                        <li
+                          key={ev.eventUuid}
+                          className="py-3 first:pt-1 last:pb-1 space-y-1"
+                          style={{ borderColor: "var(--spark-border)" }}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span
+                                className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold mb-1"
+                                style={{
+                                  background: "var(--spark-surface-2)",
+                                  border: "1px solid var(--spark-border)",
+                                  color: "var(--spark-text)",
+                                }}
+                              >
+                                {ev.brandName}
+                              </span>
+                              <p className="text-sm font-semibold m-0 truncate">
+                                {ev.name}
+                              </p>
+                            </div>
+                            <span
+                              className="mono text-[10px] uppercase px-2 py-0.5 rounded-md shrink-0"
+                              style={{
+                                background: "var(--spark-surface-2)",
+                                color: "var(--spark-text-secondary)",
+                              }}
+                            >
+                              {ev.status || "Scheduled"}
+                            </span>
+                          </div>
+                          <p className="text-xs m-0 tab-num" style={SECONDARY}>
+                            {formatPortfolioDateTime(ev.startsAt)}
+                          </p>
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="truncate" style={META}>
+                              {[ev.address, ev.city, ev.state]
+                                .filter(Boolean)
+                                .join(", ")}
+                            </span>
+                            <Link
+                              to={`/event/view/${ev.eventUuid}`}
+                              className="shrink-0 font-semibold underline underline-offset-2"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              View
+                            </Link>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                {/* Store Footprint Table */}
+                <section className="spark-card p-5 xl:col-span-7 overflow-x-auto space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className="mono text-[10px] uppercase tracking-[0.16em] m-0"
+                      style={META}
+                    >
+                      STORE FOOTPRINT &amp; MAP PINS
+                    </p>
+                    <span className="text-xs tab-num" style={META}>
+                      {filteredStores.length} door{filteredStores.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  {filteredStores.length === 0 ? (
+                    <p className="text-xs py-4 m-0" style={META}>
+                      No store footprint records match the selected filters.
+                    </p>
+                  ) : (
+                    <table className="w-full text-xs sm:text-sm">
+                      <thead>
+                        <tr className="text-left text-xs" style={META}>
+                          <th className="py-2 pr-3 font-medium">Store</th>
+                          <th className="py-2 pr-3 font-medium">Brands</th>
+                          <th className="py-2 pr-3 font-medium text-right">Events</th>
+                          <th className="py-2 pr-3 font-medium text-right">Units</th>
+                          <th className="py-2 pr-3 font-medium text-right">Conv %</th>
+                          <th className="py-2 font-medium text-right">Map</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredStores.map((st, idx) => (
+                          <tr
+                            key={`${st.storeName}-${st.address}-${idx}`}
+                            style={{ borderTop: "1px solid var(--spark-border)" }}
+                          >
+                            <td className="py-2.5 pr-3">
+                              <div className="font-semibold">{st.storeName}</div>
+                              <div className="text-[11px]" style={META}>
+                                {[st.city, st.state].filter(Boolean).join(", ") || st.address}
+                              </div>
+                              {st.latitude != null && st.longitude != null ? (
+                                <span
+                                  className="mono text-[10px] inline-flex items-center gap-1 mt-0.5"
+                                  style={META}
+                                >
+                                  <MapPin size={10} />
+                                  {st.latitude.toFixed(3)}, {st.longitude.toFixed(3)}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <div className="flex flex-wrap gap-1">
+                                {st.brandNames.map((bn) => (
+                                  <span
+                                    key={bn}
+                                    className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                                    style={{
+                                      background: "var(--spark-surface-2)",
+                                      border: "1px solid var(--spark-border)",
+                                    }}
+                                  >
+                                    {bn}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3 text-right tab-num">
+                              {fmt(st.eventsCount)}
+                            </td>
+                            <td className="py-2.5 pr-3 text-right tab-num font-semibold">
+                              {fmt(st.unitsSold)}
+                            </td>
+                            <td className="py-2.5 pr-3 text-right tab-num">
+                              {st.conversionPct == null
+                                ? "—"
+                                : `${st.conversionPct.toFixed(1)}%`}
+                            </td>
+                            <td className="py-2.5 text-right">
+                              <a
+                                href={buildGoogleMapsStoreUrl(st)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2"
+                                style={{ color: "var(--spark-text)" }}
+                              >
+                                Maps
+                                <ExternalLink size={11} />
+                              </a>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </section>
+              </div>
+            </div>
+          ) : null}
+
+          {/* TAB 3: Photo Proof Wall */}
+          {activeTab === "photos" ? (
+            <div className="space-y-4">
+              {photoBrands.length > 1 ? (
+                <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoBrandFilter("");
+                      setLightboxIndex(null);
+                    }}
+                    className={`pill-btn ${photoBrandFilter === "" ? "on" : ""}`}
+                  >
+                    All brands ({portfolio.recentPhotos.length})
+                  </button>
+                  {photoBrands.map((brand) => (
+                    <button
+                      key={brand}
+                      type="button"
+                      onClick={() => {
+                        setPhotoBrandFilter(brand);
+                        setLightboxIndex(null);
+                      }}
+                      className={`pill-btn ${photoBrandFilter === brand ? "on" : ""}`}
+                    >
+                      {brand}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              {filteredPhotos.length === 0 ? (
+                <div className="spark-card p-6 text-sm" style={META}>
+                  No approved field proof photos available in this date window yet.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+                  {filteredPhotos.map((photo, idx) => (
+                    <button
+                      key={`${photo.url}-${idx}`}
+                      type="button"
+                      onClick={() => setLightboxIndex(idx)}
+                      className="spark-card overflow-hidden text-left cursor-pointer group transition hover:opacity-95 p-0"
+                    >
+                      <div
+                        className="aspect-[4/3] w-full overflow-hidden relative"
+                        style={{ background: "var(--spark-surface-2)" }}
+                      >
+                        <img
+                          src={photo.thumbUrl || photo.url}
+                          alt={`${photo.brandName} at ${photo.storeName}`}
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                        <span
+                          className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                          style={{
+                            background: "rgba(10, 11, 13, 0.78)",
+                            color: "#ffffff",
+                          }}
+                        >
+                          {photo.brandName}
+                        </span>
+                      </div>
+                      <div className="p-3 space-y-0.5">
+                        <p className="text-xs font-semibold truncate m-0">
+                          {photo.storeName || "Field activation"}
+                        </p>
+                        <p className="text-[11px] tab-num m-0" style={META}>
+                          {photo.eventDate}
+                        </p>
+                        {photo.caption ? (
+                          <p className="text-[11px] line-clamp-1 m-0" style={SECONDARY}>
+                            {photo.caption}
+                          </p>
+                        ) : null}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* TAB 4: Billing Overview */}
+          {activeTab === "billing" ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <KpiCard
+                  label="Total invoiced"
+                  value={formatUsdFromCents(rollup.totalInvoicedCents)}
+                  sub={`Across ${portfolio.brandFinancials.length} brand${
+                    portfolio.brandFinancials.length === 1 ? "" : "s"
+                  }`}
+                />
+                <KpiCard
+                  label="Total outstanding"
+                  value={formatUsdFromCents(rollup.totalOutstandingCents)}
+                  sub="Open invoice balance"
+                />
+                <KpiCard
+                  label="Total overdue"
+                  value={formatUsdFromCents(rollup.totalOverdueCents)}
+                  sub={
+                    rollup.totalOverdueCents > 0
+                      ? "Past due balance requires attention"
+                      : "All portfolio accounts current"
+                  }
+                  tone={rollup.totalOverdueCents > 0 ? "warn" : "ok"}
+                />
+              </div>
+
+              <div className="spark-card p-5 overflow-x-auto">
+                <p
+                  className="mono text-[10px] mb-3"
+                  style={{ letterSpacing: "0.18em", ...META }}
+                >
+                  PER-BRAND BILLING &amp; ACTIVITY SUMMARY
+                </p>
+                {portfolio.brandFinancials.length === 0 ? (
+                  <p className="text-sm m-0" style={META}>
+                    No billing rows available for this brand group yet.
+                  </p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs" style={META}>
+                        <th className="py-2 pr-3 font-medium">Brand</th>
+                        <th className="py-2 pr-3 font-medium text-right">Open requests</th>
+                        <th className="py-2 pr-3 font-medium text-right">Upcoming shifts</th>
+                        <th className="py-2 pr-3 font-medium text-right">Invoiced</th>
+                        <th className="py-2 pr-3 font-medium text-right">Outstanding</th>
+                        <th className="py-2 pr-3 font-medium text-right">Overdue</th>
+                        <th className="py-2 font-medium text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {portfolio.brandFinancials.map((row) => {
+                        const statusPill =
+                          row.overdueCents > 0
+                            ? {
+                                label: "Overdue",
+                                style: {
+                                  background:
+                                    "var(--spark-danger-bg, rgba(239, 90, 42, 0.14))",
+                                  color:
+                                    "var(--spark-danger-ink, var(--spark-orange))",
+                                  border:
+                                    "1px solid var(--spark-danger-border, rgba(239, 90, 42, 0.3))",
+                                },
+                              }
+                            : row.outstandingCents > 0
+                              ? {
+                                  label: "Open balance",
+                                  style: {
+                                    background: "var(--spark-warn-bg, var(--spark-surface-2))",
+                                    color: "var(--spark-warn-ink, var(--spark-text-secondary))",
+                                    border: "1px solid var(--spark-warn-border, var(--spark-border))",
+                                  },
+                                }
+                              : {
+                                  label: "Current",
+                                  style: {
+                                    background: "var(--spark-ok-bg)",
+                                    color: "var(--spark-ok-ink)",
+                                    border: "1px solid var(--spark-ok-border)",
+                                  },
+                                };
+                        return (
+                          <tr
+                            key={row.tenantPk}
+                            style={{ borderTop: "1px solid var(--spark-border)" }}
+                          >
+                            <td className="py-2.5 pr-3 font-semibold">{row.name}</td>
+                            <td className="py-2.5 pr-3 text-right tab-num">
+                              {fmt(row.openRequests)}
+                            </td>
+                            <td className="py-2.5 pr-3 text-right tab-num">
+                              {fmt(row.upcomingEvents)}
+                            </td>
+                            <td className="py-2.5 pr-3 text-right tab-num">
+                              {formatUsdFromCents(row.invoicedCents)}
+                            </td>
+                            <td className="py-2.5 pr-3 text-right tab-num font-semibold">
+                              {formatUsdFromCents(row.outstandingCents)}
+                            </td>
+                            <td
+                              className="py-2.5 pr-3 text-right tab-num"
+                              style={
+                                row.overdueCents > 0
+                                  ? {
+                                      color:
+                                        "var(--spark-danger-ink, var(--spark-orange))",
+                                      fontWeight: 600,
+                                    }
+                                  : undefined
+                              }
+                            >
+                              {formatUsdFromCents(row.overdueCents)}
+                            </td>
+                            <td className="py-2.5 text-right">
+                              <span
+                                className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                style={statusPill.style}
+                              >
+                                {statusPill.label}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
+
+      {/* Photo Lightbox Overlay */}
+      <SparkOverlay
+        open={activePhoto != null}
+        onClose={() => setLightboxIndex(null)}
+        size="lg"
+        label={activePhoto ? `${activePhoto.brandName} field proof photo` : "Photo preview"}
       >
-        <CompareBody tenantId={tenantId} period={period} coOnly={coOnly} />
-      </Suspense>
+        {activePhoto ? (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="mono text-[10px] uppercase tracking-[0.14em]" style={META}>
+                  {activePhoto.brandName} · {activePhoto.eventDate}
+                </p>
+                <h3 className="text-base font-bold m-0">{activePhoto.storeName}</h3>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {filteredPhotos.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxIndex((i) =>
+                          i == null
+                            ? 0
+                            : (i - 1 + filteredPhotos.length) % filteredPhotos.length,
+                        )
+                      }
+                      aria-label="Previous photo"
+                      className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
+                      style={FIELD}
+                    >
+                      <ChevronLeft size={15} />
+                    </button>
+                    <span className="mono text-[11px] px-1 tab-num" style={META}>
+                      {(lightboxIndex ?? 0) + 1} / {filteredPhotos.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxIndex((i) =>
+                          i == null ? 0 : (i + 1) % filteredPhotos.length,
+                        )
+                      }
+                      aria-label="Next photo"
+                      className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
+                      style={FIELD}
+                    >
+                      <ChevronRight size={15} />
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex(null)}
+                  aria-label="Close photo preview"
+                  className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
+                  style={FIELD}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="rounded-xl overflow-hidden flex items-center justify-center max-h-[65vh]"
+              style={{ background: "var(--spark-surface-2)" }}
+            >
+              <img
+                src={activePhoto.url}
+                alt={`${activePhoto.brandName} at ${activePhoto.storeName}`}
+                className="max-h-[65vh] w-auto max-w-full object-contain"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span style={SECONDARY}>
+                {activePhoto.caption || "Approved field proof"}
+              </span>
+              <a
+                href={activePhoto.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold underline"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Open original
+                <ExternalLink size={12} />
+              </a>
+            </div>
+          </div>
+        ) : null}
+      </SparkOverlay>
+
       {canManageAccess ? (
         <Suspense fallback={null}>
           <AccessManager tenantId={tenantId} />

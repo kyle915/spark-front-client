@@ -24,6 +24,7 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useAppearance } from "@/theme/appearance";
 import AdminPunchControls from "@/components/staffing/AdminPunchControls";
+import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { checkinUrl } from "@/utils/publicHosts";
 import LiveShiftMapPanel from "./LiveShiftMapPanel";
@@ -248,6 +249,7 @@ const BARow: React.FC<{
             PENDING RECAP
           </span>
         ) : null}
+        <GeofenceBadge miles={ba.geofenceMismatchMiles} compact />
       </div>
 
       <span
@@ -589,6 +591,7 @@ const Inner: React.FC<{
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <GeofenceBadge miles={s.geofenceMismatchMiles} />
                   {s.checkinCode ? (
                     <CopyMorphButton
                       text={checkinUrl(s.checkinCode)}

@@ -1,10 +1,11 @@
 import { Suspense, useState, type ReactNode } from "react";
 import { useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate } from "relay-runtime";
-import { Check, UserPlus, X } from "lucide-react";
+import { Calendar, Check, UserPlus, X } from "lucide-react";
 import { BulkAssignAmbassadorMutation } from "@/api/mutations/BulkAssignAmbassadorMutation";
 import type { BulkAssignAmbassadorMutation as BulkAssignType } from "@api/mutations/__generated__/BulkAssignAmbassadorMutation.graphql";
 import { BulkBaPicker } from "@/components/pages/staffing/SparkStaffingBoard";
+import BulkRescheduleModal from "./BulkRescheduleModal";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
@@ -56,6 +57,7 @@ export const TrackerBulkBar: React.FC<{
   const { approvable, assignable } = bulkTargets(rows);
   const [approving, setApproving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [commitAssign, assigning] = useMutation<BulkAssignType>(
     BulkAssignAmbassadorMutation,
   );
@@ -189,6 +191,19 @@ export const TrackerBulkBar: React.FC<{
             <span className="tab-num">Assign BA ({assignable.length})</span>
           </button>
 
+          {assignable.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setRescheduleOpen(true)}
+              disabled={approving || assigning}
+              title="Shift dates for selected events"
+              className="spark-floating-bulk-secondary"
+            >
+              <Calendar size={13} strokeWidth={1.75} aria-hidden />
+              <span>Shift dates</span>
+            </button>
+          ) : null}
+
           {planSlot ? (
             <>
               <span className="spark-floating-bulk-divider" aria-hidden="true" />
@@ -207,6 +222,14 @@ export const TrackerBulkBar: React.FC<{
             onClose={() => setPickerOpen(false)}
           />
         </Suspense>
+      ) : null}
+
+      {rescheduleOpen && assignable.length > 0 ? (
+        <BulkRescheduleModal
+          eventIds={assignable.map((r) => r.eventId as string)}
+          onClose={() => setRescheduleOpen(false)}
+          onMoved={onDone}
+        />
       ) : null}
     </>
   );

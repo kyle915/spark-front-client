@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08s2",
+    date: "December 8, 2026",
+    title: "Live Calendar Feeds, Brand Setup Wizard, Portfolio Portal, Slack/Teams Alerts & Light/Dark Polish",
+    items: [
+      "Subscribe to your live activation schedule in Apple Calendar, Outlook, or Google Calendar using a private .ics / webcal feed directly from Calendar (with territory-aware filtering, 1-click link reset, and per-event Add to Calendar downloads).",
+      "Brand admins now get an interactive 4-step Brand Setup Wizard (brand identity, SKUs, shopper FAQs, and team invites) paired with a dismissible progress card on Client Home, plus an upgraded multi-brand Portfolio Portal with unified schedules, store footprints, a cross-brand photo proof wall, billing rollups, CSV export, and printable QBR highlights.",
+      "Scope weekly digests and recap emails by state or retailer in Email Preferences, connect Slack or Microsoft Teams channel webhooks with 1-click test cards, schedule recurring weekly or biweekly activation series in one step, and enjoy crisp Light and Dark mode contrast across date pickers, reports, plans, and dashboards.",
+    ],
+  },
+  {
     id: "2026-12-08fm",
     date: "December 8, 2026",
     title: "Cleaner, Higher-Contrast Plans & Scorecard Layout",

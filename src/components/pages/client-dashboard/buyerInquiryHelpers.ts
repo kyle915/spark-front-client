@@ -50,16 +50,16 @@ export function buyerInquiryStatusStyle(raw: string | null | undefined): {
   }
   if (status === "wave_booked") {
     return {
-      background: "color-mix(in srgb, var(--spark-accent) 14%, transparent)",
-      color: "var(--spark-accent-ink, var(--spark-text))",
-      border: "1px solid color-mix(in srgb, var(--spark-accent) 34%, transparent)",
+      background: "var(--spark-info-bg)",
+      color: "var(--spark-info-ink)",
+      border: "1px solid rgba(31, 127, 192, 0.3)",
     };
   }
   if (status === "contacted") {
     return {
-      background: "var(--spark-warn-bg, rgba(239, 90, 42, 0.12))",
-      color: "var(--spark-warn-ink, #ef5a2a)",
-      border: "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.3))",
+      background: "var(--spark-warn-bg)",
+      color: "var(--spark-warn-ink)",
+      border: "1px solid var(--spark-warn-border)",
     };
   }
   return {

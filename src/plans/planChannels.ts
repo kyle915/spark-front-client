@@ -41,8 +41,8 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     venuePlaceholder: "Whole Foods Market — South Lamar",
     targetCountLabel: "Target retail demos",
     pinColor: "#00795c",
-    badgeBg: "rgba(0, 121, 92, 0.12)",
-    badgeText: "#00795c",
+    badgeBg: "var(--spark-ok-bg)",
+    badgeText: "var(--spark-ok-ink)",
   },
   event_activation: {
     key: "event_activation",
@@ -52,8 +52,8 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     venuePlaceholder: "ACL Run Club / Zilker Park",
     targetCountLabel: "Target events",
     pinColor: "#1f5fa8",
-    badgeBg: "rgba(31, 95, 168, 0.12)",
-    badgeText: "#1f5fa8",
+    badgeBg: "var(--spark-info-bg)",
+    badgeText: "var(--spark-info-ink)",
   },
   field_sampling: {
     key: "field_sampling",
@@ -63,8 +63,8 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     venuePlaceholder: "Venice Beach Boardwalk",
     targetCountLabel: "Target field drops",
     pinColor: "#a16207",
-    badgeBg: "rgba(161, 98, 7, 0.13)",
-    badgeText: "#a16207",
+    badgeBg: "var(--spark-warn-badge-bg)",
+    badgeText: "var(--spark-warn-badge-ink)",
   },
   product_seeding: {
     key: "product_seeding",
@@ -74,8 +74,8 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     venuePlaceholder: "Equinox Venice / Buyer Office",
     targetCountLabel: "Target case drops",
     pinColor: "#c8501a",
-    badgeBg: "rgba(200, 80, 26, 0.12)",
-    badgeText: "#c8501a",
+    badgeBg: "rgba(239, 90, 42, 0.13)",
+    badgeText: "var(--spark-flag-ink)",
   },
 };
 
@@ -96,14 +96,14 @@ export const PLAN_STAGES: Record<PlanStageKey, PlanStageMeta> = {
   proposed: {
     key: "proposed",
     label: "Proposed",
-    color: "var(--spark-orange, #c8501a)",
-    bg: "rgba(200, 80, 26, 0.12)",
+    color: "var(--spark-flag-ink)",
+    bg: "rgba(239, 90, 42, 0.13)",
   },
   active: {
     key: "active",
     label: "Active",
-    color: "var(--spark-ok-ink, #00795c)",
-    bg: "rgba(0, 121, 92, 0.12)",
+    color: "var(--spark-ok-ink)",
+    bg: "var(--spark-ok-bg)",
   },
   completed: {
     key: "completed",

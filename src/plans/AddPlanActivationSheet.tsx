@@ -986,7 +986,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                         key={s.key}
                         type="button"
                         onClick={() => applyAccountStore(s)}
-                        className="w-full text-left px-3 py-2 text-xs hover:bg-black/5 transition flex items-center justify-between gap-2 cursor-pointer"
+                        className="w-full text-left px-3 py-2 text-xs spark-row-hover transition flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <span className="min-w-0">
                           <span
@@ -1532,7 +1532,7 @@ export const AddPlanActivationSheet: React.FC<AddPlanActivationSheetProps> = ({
                     return (
                       <label
                         key={s.key}
-                        className="flex items-center gap-3 px-3.5 py-2.5 text-xs cursor-pointer hover:bg-black/[0.03] transition"
+                        className="flex items-center gap-3 px-3.5 py-2.5 text-xs cursor-pointer spark-row-hover transition"
                         style={{
                           background: checked
                             ? "rgba(var(--spark-accent-rgb), 0.08)"

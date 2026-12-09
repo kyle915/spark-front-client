@@ -173,36 +173,36 @@ function statusDisplayForRow(
   if (s === "done") {
     return {
       label: isDrop ? "Delivered" : rawName || "Done",
-      color: "var(--spark-ok-ink, #00795c)",
-      bg: "rgba(0, 121, 92, 0.12)",
+      color: "var(--spark-ok-ink)",
+      bg: "var(--spark-ok-bg)",
     };
   }
   if (s === "scheduled") {
     return {
       label: isDrop ? "Shipped" : rawName || "Scheduled",
-      color: "#1f5fa8",
-      bg: "rgba(31, 95, 168, 0.12)",
+      color: "var(--spark-info-ink)",
+      bg: "var(--spark-info-bg)",
     };
   }
   if (s === "approved") {
     return {
       label: isDrop ? "Ready to ship" : rawName || "Approved",
-      color: "var(--spark-ok-ink, #00795c)",
-      bg: "rgba(0, 121, 92, 0.08)",
+      color: "var(--spark-ok-ink)",
+      bg: "var(--spark-ok-bg)",
     };
   }
   if (s === "pending" || s === "queue") {
     return {
       label: rawName || "Pending",
-      color: "var(--spark-orange, #c8501a)",
-      bg: "rgba(200, 80, 26, 0.12)",
+      color: "var(--spark-flag-ink)",
+      bg: "rgba(239, 90, 42, 0.13)",
     };
   }
   if (s === "declined") {
     return {
       label: rawName || "Declined",
-      color: "#dc2626",
-      bg: "rgba(220, 38, 38, 0.1)",
+      color: "var(--spark-danger-ink)",
+      bg: "var(--spark-danger-bg)",
     };
   }
   return {
@@ -284,24 +284,24 @@ const StatusMixBar: React.FC<{
       counts.set(slug, (counts.get(slug) ?? 0) + 1);
     }
     const defs = [
-      { slug: "pending", label: "Pending", color: "var(--spark-orange, #c8501a)" },
-      { slug: "queue", label: "Queue", color: "#eab308" },
+      { slug: "pending", label: "Pending", color: "var(--spark-orange)" },
+      { slug: "queue", label: "Queue", color: "var(--spark-amber)" },
       {
         slug: "approved",
         label: pureDrop ? "Ready to ship" : "Approved",
-        color: "#0ea5e9",
+        color: "var(--spark-sky)",
       },
       {
         slug: "scheduled",
         label: pureDrop ? "Shipped" : "Scheduled",
-        color: "#1f5fa8",
+        color: "var(--spark-info-ink)",
       },
       {
         slug: "done",
         label: pureDrop ? "Delivered" : "Done",
-        color: "var(--spark-ok-ink, #00795c)",
+        color: "var(--spark-ok-ink)",
       },
-      { slug: "declined", label: "Declined", color: "#dc2626" },
+      { slug: "declined", label: "Declined", color: "var(--spark-danger)" },
     ];
     const list = defs
       .map((d) => ({ ...d, count: counts.get(d.slug) ?? 0 }))
@@ -1071,8 +1071,8 @@ const PlanScheduleSection: React.FC<{
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium mono px-2 py-0.5 rounded-md no-underline hover:underline"
                               style={{
-                                background: "rgba(31, 95, 168, 0.1)",
-                                color: "#1f5fa8",
+                                background: "var(--spark-info-bg)",
+                                color: "var(--spark-info-ink)",
                               }}
                               title="Open carrier tracking"
                             >
@@ -1084,8 +1084,8 @@ const PlanScheduleSection: React.FC<{
                             <span
                               className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium mono px-2 py-0.5 rounded-md"
                               style={{
-                                background: "rgba(31, 95, 168, 0.1)",
-                                color: "#1f5fa8",
+                                background: "var(--spark-info-bg)",
+                                color: "var(--spark-info-ink)",
                               }}
                             >
                               <Truck size={11} aria-hidden="true" />
@@ -2711,7 +2711,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                     to={mapWaveHref}
                     role="menuitem"
                     onClick={() => setMoreMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-black/5 no-underline"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover no-underline"
                     style={{ color: "var(--spark-text)" }}
                   >
                     <MapIcon size={14} aria-hidden="true" />
@@ -2721,7 +2721,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                     to={aiWaveHref}
                     role="menuitem"
                     onClick={() => setMoreMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-black/5 no-underline"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover no-underline"
                     style={{ color: "var(--spark-text)" }}
                   >
                     <Sparkles size={14} aria-hidden="true" />
@@ -2734,7 +2734,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                       setShowAttach((v) => !v);
                       setMoreMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-black/5 cursor-pointer text-left"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover cursor-pointer text-left"
                     style={{ color: "var(--spark-text)" }}
                   >
                     <Link2 size={14} aria-hidden="true" />
@@ -2747,7 +2747,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 to={trackerHref}
                 role="menuitem"
                 onClick={() => setMoreMenuOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-black/5 no-underline"
+                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover no-underline"
                 style={{ color: "var(--spark-text)" }}
               >
                 <ExternalLink size={14} aria-hidden="true" />
@@ -2768,8 +2768,8 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                       setMoreMenuOpen(false);
                       setConfirmDeletePlan(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm hover:bg-black/5 cursor-pointer text-left"
-                    style={{ color: "var(--spark-orange, #c8501a)" }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover cursor-pointer text-left"
+                    style={{ color: "var(--spark-danger)" }}
                   >
                     <Trash2 size={14} aria-hidden="true" />
                     Delete plan

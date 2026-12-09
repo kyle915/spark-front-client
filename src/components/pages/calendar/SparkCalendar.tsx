@@ -26,7 +26,8 @@ import {
   type CalendarShiftSignal,
   type EventPeekDetail,
 } from "@/components/dashboard/eventPeekClient";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import CalendarSubscribeModal from "./CalendarSubscribeModal";
 import { layoutOverlappingShifts } from "./layoutOverlappingShifts";
 import {
   type CalendarViewMode,
@@ -1223,6 +1224,7 @@ const SparkCalendarInner: React.FC<{
 export default function SparkCalendar() {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
+  const tenantId = useAuthStore((s) => s.tenantId);
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const [view, setView] = useState<CalendarViewMode>(() =>
@@ -1231,6 +1233,7 @@ export default function SparkCalendar() {
   const [anchor, setAnchor] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState("");
   const [unstaffedOnly, setUnstaffedOnly] = useState(false);
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
 
   const stepAnchor = (delta: number) => {
     setAnchor((cur) => stepCalendarAnchor(cur, view, delta));
@@ -1294,6 +1297,19 @@ export default function SparkCalendar() {
                 onChange={setView}
                 ariaLabel="Calendar grid view"
               />
+              <button
+                type="button"
+                onClick={() => setSubscribeOpen(true)}
+                className="spark-btn-ghost px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <CalendarPlus size={14} strokeWidth={1.85} />
+                Subscribe / Sync Calendar
+              </button>
               <button
                 type="button"
                 onClick={() => navigate(buildScheduleHref(anchor))}
@@ -1424,6 +1440,12 @@ export default function SparkCalendar() {
           ) : null}
           <span className="chip chip-sm chip-muted">✓ Recap filed</span>
         </div>
+
+        <CalendarSubscribeModal
+          open={subscribeOpen}
+          onClose={() => setSubscribeOpen(false)}
+          tenantId={tenantId ? String(tenantId) : null}
+        />
       </div>
     </Layout>
   );

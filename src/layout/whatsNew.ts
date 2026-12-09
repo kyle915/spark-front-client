@@ -9,6 +9,17 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08s3o",
+    date: "December 8, 2026",
+    title: "Cross-Tenant BA Conflict Guards, Clock-In GPS Geofencing, Bulk Date-Shift Reschedule & Light/Dark Polish",
+    staffOnly: true,
+    items: [
+      "Added cross-tenant BA double-booking and same-day drive-time turnaround conflict checks across Smart BA Matching (`staffing/conflicts.py`), `inviteAmbassadorToShift` (with explicit double-book override confirmation), and self-serve Job Board bookings, plus 1-click `.ics` downloads on confirmed Job Board shifts.",
+      "Added clock-in GPS geofence verification (`>0.5 mi` confirmation prompt on web check-in and mobile clock-in) with live-computed `Out of range (X.X mi)` badges across Live Board, Timesheets, Payroll, and Recap Quick Peek.",
+      "Added multi-event `Shift dates` bulk rescheduling (`bulkRescheduleEvents` — shift by ±N days or move to a target date with one consolidated notice) on Master Tracker, weekly/biweekly recurring series creation (`createRecurringRequestSeries`), wider Walk-ups / Clock Links layout, modernized `DataTableRelay` styling across Users/Events/Goals/Catalogs, and full Light/Dark contrast fixes across `FormDatePicker`, `TodayAttentionStrip`, `ImportConnecteamPdfModal`, `ProgramInsightsPanels`, `PlanDetail`, and `BAProfileModal`.",
+    ],
+  },
+  {
     id: "2026-12-08opo",
     date: "December 8, 2026",
     title: "Security & Cost Hardening, Full Payroll/Margin Close-Out, Multi-Brand Job Boards & Cold-Boot Speed",
@@ -991,6 +1002,8 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-08s3o",
+  "2026-12-08s2",
   "2026-12-08fm",
   "2026-12-08opo",
   "2026-12-08op",

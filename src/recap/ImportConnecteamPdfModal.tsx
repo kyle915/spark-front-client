@@ -687,9 +687,9 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                                   className="chip shrink-0 mono text-[9px]"
                                   style={{
                                     display: "inline-flex",
-                                    color: "var(--spark-lime, #f2f3ee)",
-                                    border:
-                                      "1px solid rgba(242,243,238,0.45)",
+                                    color: "var(--spark-ok-ink)",
+                                    background: "var(--spark-ok-bg)",
+                                    border: "1px solid var(--spark-ok-border)",
                                     letterSpacing: "0.1em",
                                   }}
                                 >
@@ -725,9 +725,9 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                       }}
                       className="mt-2 w-full text-left px-3 py-2 rounded-lg text-sm transition spark-row-hover"
                       style={{
-                        border: "1px dashed rgba(242,243,238,0.4)",
-                        color: "var(--spark-lime, #f2f3ee)",
-                        background: "rgba(242,243,238,0.04)",
+                        border: "1px dashed var(--spark-border)",
+                        color: "var(--spark-text)",
+                        background: "var(--spark-surface-2)",
                       }}
                     >
                       + New event
@@ -742,8 +742,8 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                     <div
                       className="mt-2 rounded-lg p-3 space-y-2"
                       style={{
-                        border: "1px dashed rgba(242,243,238,0.4)",
-                        background: "rgba(242,243,238,0.04)",
+                        border: "1px dashed var(--spark-border)",
+                        background: "var(--spark-surface-2)",
                       }}
                     >
                       <p className="label-mini">New event</p>
@@ -859,7 +859,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                       {eventTypes.length === 0 && (
                         <p
                           className="text-xs"
-                          style={{ color: "rgba(255,200,80,0.85)" }}
+                          style={{ color: "var(--spark-warn-badge-ink)" }}
                         >
                           No event types for this tenant — create one in
                           Catalogs first.
@@ -890,7 +890,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                       {requestTypes.length === 0 && (
                         <p
                           className="text-xs"
-                          style={{ color: "rgba(255,200,80,0.85)" }}
+                          style={{ color: "var(--spark-warn-badge-ink)" }}
                         >
                           No request types for this tenant — create one in
                           Catalogs first.
@@ -948,8 +948,8 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                     borderRadius: 8,
                     background: "rgba(var(--spark-ink-rgb),0.04)",
                     border: templateId
-                      ? "1px solid rgba(242,243,238,0.4)"
-                      : "1px solid rgba(255,200,80,0.5)",
+                      ? "1px solid var(--spark-border)"
+                      : "1px solid var(--spark-warn-border)",
                     color: "var(--spark-text)",
                   }}
                 >
@@ -963,7 +963,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                 {clientName ? (
                   <p
                     className="text-xs mt-1"
-                    style={{ color: "rgba(242,243,238,0.85)" }}
+                    style={{ color: "var(--spark-text)" }}
                   >
                     Recap fields from <b>{clientName}</b>’s template will be
                     used to map this PDF.
@@ -971,7 +971,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                 ) : templates.length > 1 ? (
                   <p
                     className="text-xs mt-1"
-                    style={{ color: "rgba(255,200,80,0.85)" }}
+                    style={{ color: "var(--spark-warn-badge-ink)" }}
                   >
                     This client has multiple templates — pick the one that
                     matches the PDF.
@@ -980,7 +980,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                 {templates.length === 0 && (
                   <p
                     className="text-xs mt-1"
-                    style={{ color: "rgba(255,200,80,0.85)" }}
+                    style={{ color: "var(--spark-warn-badge-ink)" }}
                   >
                     No templates found for this tenant. Create one in
                     Catalogs → Recap templates first.
@@ -1006,7 +1006,7 @@ const Inner: React.FC<Props> = ({ onClose, onImported }) => {
                 {fileName && (
                   <p
                     className="text-xs mt-1"
-                    style={{ color: "rgba(242,243,238,0.85)" }}
+                    style={{ color: "var(--spark-text)" }}
                   >
                     {fileName}
                     {uploadPhase === "uploading"

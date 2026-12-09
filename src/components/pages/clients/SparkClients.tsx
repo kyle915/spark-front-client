@@ -171,7 +171,7 @@ const Inner: React.FC = () => {
             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
             style={{
               background:
-                viewTab === "brands" ? "var(--spark-card)" : "transparent",
+                viewTab === "brands" ? "var(--spark-surface)" : "transparent",
               color:
                 viewTab === "brands"
                   ? "var(--spark-text)"
@@ -189,7 +189,7 @@ const Inner: React.FC = () => {
             style={{
               background:
                 viewTab === "stakeholders"
-                  ? "var(--spark-card)"
+                  ? "var(--spark-surface)"
                   : "transparent",
               color:
                 viewTab === "stakeholders"
@@ -202,8 +202,8 @@ const Inner: React.FC = () => {
               <span
                 className="mono text-[10px] px-1.5 py-0.5 rounded-full"
                 style={{
-                  background: "rgba(255,200,60,0.14)",
-                  color: "var(--spark-amber, #eab308)",
+                  background: "var(--spark-warn-badge-bg)",
+                  color: "var(--spark-warn-badge-ink)",
                 }}
               >
                 {directory.awaitingSignInCount} pending
@@ -219,7 +219,7 @@ const Inner: React.FC = () => {
             style={{
               background:
                 viewTab === "sales_assist"
-                  ? "var(--spark-card)"
+                  ? "var(--spark-surface)"
                   : "transparent",
               color:
                 viewTab === "sales_assist"
@@ -255,8 +255,8 @@ const Inner: React.FC = () => {
             <p
               className="text-xs px-4 py-3 rounded-xl max-w-md"
               style={{
-                background: "rgba(255,200,60,0.08)",
-                border: "1px solid rgba(255,200,60,0.25)",
+                background: "var(--spark-warn-bg)",
+                border: "1px solid var(--spark-warn-border)",
                 color: "var(--spark-text-secondary)",
               }}
               role="status"
@@ -296,7 +296,7 @@ const Inner: React.FC = () => {
                     }
                     className="spark-card hov p-5 text-left flex flex-col justify-between gap-3"
                     style={{
-                      background: "var(--spark-card)",
+                      background: "var(--spark-surface)",
                       cursor: "pointer",
                     }}
                   >
@@ -351,9 +351,9 @@ const Inner: React.FC = () => {
                           <span
                             className="mono text-[10px] px-2 py-0.5 rounded-full"
                             style={{
-                              background: "rgba(255,200,60,0.12)",
-                              border: "1px solid rgba(255,200,60,0.3)",
-                              color: "var(--spark-amber, #eab308)",
+                              background: "var(--spark-warn-bg)",
+                              border: "1px solid var(--spark-warn-border)",
+                              color: "var(--spark-warn-badge-ink)",
                             }}
                           >
                             {awaitingTotal} awaiting sign-in
@@ -428,7 +428,7 @@ const Inner: React.FC = () => {
                   style={{
                     background: active
                       ? "var(--spark-lime)"
-                      : "var(--spark-card)",
+                      : "var(--spark-surface)",
                     color: active
                       ? "var(--spark-on-accent)"
                       : "var(--spark-text-secondary)",

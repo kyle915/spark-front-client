@@ -42,6 +42,7 @@ export type BookedShiftCalendarData = {
   trainingUrl?: string;
   releaseToken?: string;
   releaseUrl?: string;
+  icsDownloadUrl?: string | null;
   skus?: string[];
   brandReadiness?: {
     hasQuiz?: boolean;

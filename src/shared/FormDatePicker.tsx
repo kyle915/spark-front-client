@@ -183,8 +183,8 @@ export default function FormDatePicker<T extends FieldValues>({
               style={
                 {
                   color: "var(--spark-text, #f2f3ee)",
-                  "--color-accent": "#f2f3ee",
-                  "--color-text-on-accent": "#0a0b0d",
+                  "--color-accent": "var(--spark-lime)",
+                  "--color-text-on-accent": "var(--spark-on-accent)",
                 } as React.CSSProperties
               }
               value={
@@ -240,7 +240,8 @@ export default function FormDatePicker<T extends FieldValues>({
 
               <button
                 type="button"
-                className="rounded-lg px-2 py-1 text-sm text-[#ff5470] spark-row-hover"
+                className="rounded-lg px-2 py-1 text-sm spark-row-hover"
+                style={{ color: "var(--spark-danger)" }}
                 onClick={() => {
                   field.onChange("");
                 }}

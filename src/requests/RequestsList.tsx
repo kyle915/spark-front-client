@@ -327,8 +327,8 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
 
           <button
             type="button"
-            className={`btn btn-xs btn-outline btn-info tooltip ${
-              !canCreateEvent ? "disabled:text-info/50 hover:text-white" : ""
+            className={`btn btn-xs btn-outline btn-info tooltip enabled:hover:text-[var(--color-info-content)] ${
+              !canCreateEvent ? "disabled:text-info/50" : ""
             }`}
             data-tip={
               hasEvent
@@ -351,7 +351,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
 
           <button
             type="button"
-            className="btn btn-xs btn-outline btn-success tooltip disabled:text-success/50 hover:text-white"
+            className="btn btn-xs btn-outline btn-success tooltip disabled:text-success/50 enabled:hover:text-[var(--color-success-content)]"
             data-tip={isApproved ? "Already approved" : "Approve Request"}
             onClick={() => handleApproveRequest(request)}
             disabled={isApproved}
@@ -361,7 +361,7 @@ const RequestsListInner = ({ filters }: RequestsListInnerProps) => {
 
           <button
             type="button"
-            className="btn btn-xs btn-outline btn-error tooltip disabled:text-error/50 hover:text-white"
+            className="btn btn-xs btn-outline btn-error tooltip disabled:text-error/50 enabled:hover:text-[var(--color-error-content)]"
             data-tip={isDeclined ? "Already declined" : "Decline Request"}
             onClick={() => handleDeclineClick(request)}
             disabled={isDeclined || isDeclineInFlight}

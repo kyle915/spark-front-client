@@ -27,6 +27,7 @@ export const LiveShiftBoardQuery = graphql`
       onClock
       noShows
       pendingApproval
+      geofenceMismatchMiles
       assigned {
         ambassadorUuid
         name
@@ -44,6 +45,7 @@ export const LiveShiftBoardQuery = graphql`
         phone
         brandCertified
         certStatus
+        geofenceMismatchMiles
       }
     }
   }

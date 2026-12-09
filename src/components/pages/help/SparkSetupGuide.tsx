@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import BrandOnboardingWizard from "./BrandOnboardingWizard";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import {
@@ -457,8 +458,8 @@ export const SparkSetupGuide: React.FC = () => {
           title="Set up your Spark stack"
           support={
             isAdmin
-              ? "Step-by-step walkthroughs for Shelf & Voice, Buyer QBR Decks, Friday Saved-View Digests, Outbound Webhooks, Spark MCP, and the admin Sandbox preview."
-              : "Step-by-step walkthroughs for Shelf & Voice, Buyer QBR Decks, Friday Saved-View Digests, Outbound Webhooks, and Spark MCP."
+              ? "Complete your live brand onboarding steps, then explore walkthroughs for Shelf & Voice, Buyer QBR Decks, Friday Saved-View Digests, Outbound Webhooks, Spark MCP, and the admin Sandbox preview."
+              : "Complete your live brand onboarding steps, then explore walkthroughs for Shelf & Voice, Buyer QBR Decks, Friday Saved-View Digests, Outbound Webhooks, and Spark MCP."
           }
           action={
             <div className="flex flex-wrap items-center gap-2">
@@ -483,6 +484,9 @@ export const SparkSetupGuide: React.FC = () => {
             </div>
           }
         />
+
+        {/* Live 4-step Self-Serve Brand Onboarding Wizard */}
+        <BrandOnboardingWizard />
 
         {/* Progress & Filter Strip */}
         <section className="spark-card p-5 space-y-4">

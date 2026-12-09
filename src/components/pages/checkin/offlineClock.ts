@@ -49,6 +49,7 @@ export type PendingClockIn = {
   queuedAt: number;
   latitude?: number;
   longitude?: number;
+  confirmFar?: boolean;
 };
 
 export type PendingClockOut = {
@@ -114,12 +115,20 @@ export function enqueueClockIn(
     clockedInAt?: string;
     latitude?: number;
     longitude?: number;
+    confirmFar?: boolean;
     nowMs?: number;
   },
   storage: StorageLike = livePunchStorage(),
 ): PendingClockIn {
   const existing = readPendingClock(args.code, storage);
-  if (existing && existing.token === args.token) return existing;
+  if (existing && existing.token === args.token) {
+    if (args.confirmFar && !existing.confirmFar) {
+      const updated: PendingClockIn = { ...existing, confirmFar: true };
+      writePendingClock(updated, storage);
+      return updated;
+    }
+    return existing;
+  }
   const nowMs = args.nowMs ?? Date.now();
   const parsed = parseClientClockedInAt(
     args.clockedInAt ?? new Date(nowMs).toISOString(),
@@ -135,6 +144,7 @@ export function enqueueClockIn(
     queuedAt: nowMs,
     ...(args.latitude != null ? { latitude: args.latitude } : {}),
     ...(args.longitude != null ? { longitude: args.longitude } : {}),
+    ...(args.confirmFar ? { confirmFar: true } : {}),
   };
   writePendingClock(pending, storage);
   return pending;
@@ -337,6 +347,7 @@ async function flushClockInOnce(
       idempotencyKey: pending.id,
       ...(pending.latitude != null ? { latitude: pending.latitude } : {}),
       ...(pending.longitude != null ? { longitude: pending.longitude } : {}),
+      ...(pending.confirmFar ? { confirmFar: true } : {}),
     });
     if (res.ok || res.alreadyIn) {
       clearPendingClock(args.code, storage);

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { PayrollTimesheetShiftsQuery } from "@/api/queries/PayrollTimesheetShiftsQuery";
 import type { PayrollTimesheetShiftsQuery as ShiftsQueryType } from "@api/queries/__generated__/PayrollTimesheetShiftsQuery.graphql";
 import AdminPunchControls from "@/components/staffing/AdminPunchControls";
+import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 import { fmtTimeInZone, zoneShortName } from "@/utils/venueDay";
 import { ShiftFlagChip, ShiftFlagList } from "./HoursCheck";
 import type { HoursShift } from "./hoursCheckData";
@@ -152,7 +153,10 @@ const Body: React.FC<Props> = ({ startDate, endDate, tenantId, ambassadorUuid, h
               </td>
               <td className="px-2 py-2 whitespace-nowrap font-semibold">{money(s.pay)}</td>
               <td className="px-2 py-2">
-                <ShiftFlagChip shift={hs} open={flagsOpen} onToggle={() => toggleFlags(s.eventUuid)} />
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <GeofenceBadge miles={s.geofenceMismatchMiles} compact />
+                  <ShiftFlagChip shift={hs} open={flagsOpen} onToggle={() => toggleFlags(s.eventUuid)} />
+                </div>
               </td>
               <td className="px-2 py-2">
                 <AdminPunchControls

@@ -34,6 +34,7 @@ export const PayrollTimesheetShiftsQuery = graphql`
       estimated
       rate
       pay
+      geofenceMismatchMiles
     }
   }
 `;

@@ -32,6 +32,10 @@ export const SmartBaMatchesQuery = graphql`
       heldKitLabel
       email
       phone
+      hasTimeConflict
+      hasTravelWarning
+      travelBufferMinutes
+      conflictSummary
       reasons
       summaryReason
     }

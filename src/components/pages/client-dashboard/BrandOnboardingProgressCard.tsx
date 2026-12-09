@@ -1,0 +1,177 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
+import { ArrowRight, X } from "lucide-react";
+import { useAuthStore } from "@/store/authStore";
+import { fetchBrandOnboardingSnapshot } from "@/components/pages/help/brandOnboardingClient";
+import {
+  brandOnboardingDismissKey,
+  computeBrandOnboardingSummary,
+  shouldShowClientOnboardingCard,
+  type BrandOnboardingSnapshot,
+} from "@/components/pages/help/brandOnboardingHelpers";
+
+function readDismissed(tenantId: string): boolean {
+  try {
+    return window.localStorage.getItem(brandOnboardingDismissKey(tenantId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export const BrandOnboardingProgressCard: React.FC<{
+  tenantId: string | null;
+  brandName?: string | null;
+}> = ({ tenantId, brandName }) => {
+  const tenantMeta = useAuthStore((s) => s.tenantMeta);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
+  const id = tenantId ? String(tenantId) : "";
+
+  const [dismissed, setDismissed] = useState<boolean>(() =>
+    id ? readDismissed(id) : true,
+  );
+  const [snapshot, setSnapshot] = useState<BrandOnboardingSnapshot | null>(null);
+
+  useEffect(() => {
+    setDismissed(id ? readDismissed(id) : true);
+    setSnapshot(null);
+  }, [id]);
+
+  useEffect(() => {
+    if (!id || dismissed) return;
+    let cancelled = false;
+    fetchBrandOnboardingSnapshot(id, {
+      isIgniteAdmin: false,
+      fallbackLogoUrl: tenantMeta?.logo ?? null,
+      fallbackName: brandName ?? tenantMeta?.requestUrlName ?? tenantSlug ?? null,
+    })
+      .then((res) => {
+        if (!cancelled) setSnapshot(res);
+      })
+      .catch(() => {
+        if (!cancelled) setSnapshot(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, dismissed, brandName, tenantMeta?.logo, tenantMeta?.requestUrlName, tenantSlug]);
+
+  const summary = useMemo(
+    () => (snapshot ? computeBrandOnboardingSummary(snapshot) : null),
+    [snapshot],
+  );
+
+  if (
+    !id ||
+    !snapshot ||
+    !summary ||
+    !shouldShowClientOnboardingCard({
+      isBrandAdmin: snapshot.isBrandAdmin,
+      dismissed,
+      doneCount: summary.doneCount,
+      totalCount: summary.totalCount,
+    })
+  ) {
+    return null;
+  }
+
+  const remaining = summary.steps.filter((s) => !s.done);
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(brandOnboardingDismissKey(id), "1");
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+
+  return (
+    <section
+      aria-label="Brand workspace onboarding progress"
+      className="spark-card p-4 sm:p-5 space-y-3"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <p
+            className="mono text-[10px] uppercase tracking-[0.16em] m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            WORKSPACE SETUP · {summary.doneCount} OF {summary.totalCount} COMPLETE
+          </p>
+          <h2
+            className="display text-base sm:text-lg font-bold m-0"
+            style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+          >
+            {brandName
+              ? `Finish setting up ${brandName}`
+              : "Finish setting up your brand workspace"}
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            to="/setup-guide"
+            className="spark-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 no-underline transition hover:opacity-90"
+          >
+            Finish Setup
+            <ArrowRight size={13} strokeWidth={2} />
+          </Link>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Dismiss setup progress card"
+            title="Dismiss"
+            className="rounded-lg p-1.5 cursor-pointer transition spark-row-hover"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <X size={15} strokeWidth={1.85} />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="h-1.5 w-full rounded-full overflow-hidden"
+        style={{ background: "var(--spark-surface-2)" }}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={summary.totalCount}
+        aria-valuenow={summary.doneCount}
+      >
+        <div
+          className="h-full rounded-full transition-all duration-300"
+          style={{
+            width: `${summary.pct}%`,
+            background: "var(--spark-ok-ink)",
+          }}
+        />
+      </div>
+
+      {remaining.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className="text-xs font-medium mr-1"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Up next:
+          </span>
+          {remaining.map((step) => (
+            <Link
+              key={step.id}
+              to="/setup-guide#brand-onboarding"
+              className="px-2.5 py-0.5 rounded-full text-[11px] font-medium no-underline transition"
+              style={{
+                background: "var(--spark-surface-2)",
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              {step.title}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+};
+
+export default BrandOnboardingProgressCard;

@@ -138,7 +138,7 @@ export const MsrpDispersionPanel: React.FC<{
                 ? "var(--spark-ok-ink)"
                 : variance > 5
                   ? "var(--spark-orange, #c2410c)"
-                  : "#0369a1";
+                  : "var(--spark-info-ink)";
           const hasRange = row.minPrice != null && row.maxPrice != null;
           const leftPct = hasRange ? pct(row.minPrice!) : 0;
           const widthPct = hasRange
@@ -276,26 +276,26 @@ const QUADRANT_META: Record<
 > = {
   workhorse_winner: {
     label: "Workhorse Winners",
-    color: "#3f6212",
-    bg: "rgba(132, 204, 22, 0.16)",
+    color: "var(--spark-ok-ink)",
+    bg: "var(--spark-ok-bg)",
     hint: "High reach + high conversion",
   },
   hidden_gem: {
     label: "Hidden Gems",
-    color: "#0369a1",
-    bg: "rgba(2, 132, 199, 0.13)",
+    color: "var(--spark-info-ink)",
+    bg: "var(--spark-info-bg)",
     hint: "High conversion, ready for more demos",
   },
   traffic_driver: {
     label: "Traffic Drivers",
-    color: "#b45309",
-    bg: "rgba(217, 119, 6, 0.13)",
+    color: "var(--spark-warn-badge-ink)",
+    bg: "var(--spark-warn-badge-bg)",
     hint: "High sampling volume, lower close rate",
   },
   slow_mover: {
     label: "Slow Movers",
-    color: "#57534e",
-    bg: "rgba(120, 113, 108, 0.12)",
+    color: "var(--spark-text-secondary)",
+    bg: "var(--spark-surface-2)",
     hint: "Lower reach & conversion",
   },
 };
@@ -685,26 +685,26 @@ const ACTION_BUCKETS = [
   {
     key: "scale_rebook",
     label: "Scale / Rebook",
-    tone: "#3f6212",
-    bg: "rgba(132, 204, 22, 0.16)",
+    tone: "var(--spark-ok-ink)",
+    bg: "var(--spark-ok-bg)",
   },
   {
     key: "restock_first",
     label: "Restock first",
-    tone: "#c2410c",
-    bg: "rgba(239, 90, 42, 0.14)",
+    tone: "var(--spark-flag-ink)",
+    bg: "var(--spark-danger-bg)",
   },
   {
     key: "fix_placement_price",
     label: "Fix placement / price",
-    tone: "#0369a1",
-    bg: "rgba(2, 132, 199, 0.13)",
+    tone: "var(--spark-info-ink)",
+    bg: "var(--spark-info-bg)",
   },
   {
     key: "deprioritize",
     label: "Deprioritize",
-    tone: "#57534e",
-    bg: "rgba(120, 113, 108, 0.13)",
+    tone: "var(--spark-text-secondary)",
+    bg: "var(--spark-surface-2)",
   },
 ] as const;
 

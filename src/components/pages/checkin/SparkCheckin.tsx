@@ -6,6 +6,7 @@ import { checkinSteps } from "./checkinSteps";
 import { SwipeToConfirm } from "@/motion/ConfirmGestures";
 import { CodeShakeBox } from "@/motion/CopyMorphButton";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { parseClockInGeofencePrompt } from "@/components/staffing/geofenceHelpers";
 import {
   TIMESHEET_CLOCKED_IN_HINT,
   TIMESHEET_DONE_BODY,
@@ -1717,12 +1718,17 @@ function CheckedInFlow({
     }
   };
 
-  const queueOfflineIn = (coords: { latitude?: number; longitude?: number }, tappedAt: string) => {
+  const queueOfflineIn = (
+    coords: { latitude?: number; longitude?: number },
+    tappedAt: string,
+    confirmFar?: boolean,
+  ) => {
     const row = enqueueClockIn({
       code,
       token,
       clockedInAt: tappedAt,
       ...coords,
+      ...(confirmFar ? { confirmFar: true } : {}),
     });
     setQueuedClock(row);
     requestCheckinBackgroundSync();
@@ -2001,8 +2007,28 @@ function CheckedInFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clockState, code, token]);
 
-  const clock = async (kind: "in" | "out") => {
+  const [geofencePrompt, setGeofencePrompt] = useState<{
+    message: string;
+    mismatchMiles: number | null;
+    coords: { latitude?: number; longitude?: number };
+    tappedAt: string;
+  } | null>(null);
+
+  useEscapeClose(Boolean(geofencePrompt), () => setGeofencePrompt(null), {
+    priority: LAYER_PRIORITY.TOP,
+  });
+
+  const clock = async (
+    kind: "in" | "out",
+    opts?: {
+      confirmFar?: boolean;
+      overrideCoords?: { latitude?: number; longitude?: number };
+      tappedAt?: string;
+    },
+  ) => {
+    const confirmFar = Boolean(opts?.confirmFar);
     setMsg(null);
+    if (confirmFar) setGeofencePrompt(null);
     setBusy(kind);
     if (kind === "in") setInPhase("pending");
     if (kind === "out" && !ts) {
@@ -2014,14 +2040,14 @@ function CheckedInFlow({
       });
       setDraftWaiting(computeDraftWaiting());
     }
-    const tappedAt = new Date().toISOString();
+    const tappedAt = opts?.tappedAt ?? new Date().toISOString();
     // Evidence that the button was pressed, sent before anything can fail.
     // If the punch itself never lands, staff can still see the attempt.
     reportFieldIssue({
       origin: apiOrigin(),
       code,
       kind: "punch_tapped",
-      detail: `clock ${kind} ${tappedAt}`,
+      detail: `clock ${kind} ${tappedAt}${confirmFar ? " confirmFar" : ""}`,
       session: token,
     });
     // Second shift (or any new punch after a filed recap): never reuse a
@@ -2055,6 +2081,7 @@ function CheckedInFlow({
             ? {
                 clockedInAt: useQueued ? queuedClock.clockedInAt : tappedAt,
                 ...(useQueued ? { idempotencyKey: queuedClock.id } : {}),
+                ...(confirmFar ? { confirmFar: true } : {}),
               }
             : {
                 clockedOutAt: useQueuedOut ? queuedClockOut.clockedOutAt : tappedAt,
@@ -2062,17 +2089,42 @@ function CheckedInFlow({
                 ...(useQueuedOut ? { idempotencyKey: queuedClockOut.id } : {}),
               }),
         });
-        let json: { message?: string; alreadyIn?: boolean; alreadyOut?: boolean; clock?: Clock } = {};
+        let json: {
+          message?: string;
+          code?: string;
+          error?: string;
+          geofenceMismatchMiles?: number | null;
+          alreadyIn?: boolean;
+          alreadyOut?: boolean;
+          clock?: Clock;
+        } = {};
         try {
           json = (await res.json()) as typeof json;
         } catch {
           json = {};
         }
         if (!res.ok) {
+          if (kind === "in") {
+            const prompt = parseClockInGeofencePrompt(
+              res.status,
+              json,
+              ctx.event?.name || ctx.event?.address,
+            );
+            if (prompt) {
+              setInPhase("idle");
+              setGeofencePrompt({
+                message: prompt.message,
+                mismatchMiles: prompt.mismatchMiles,
+                coords,
+                tappedAt,
+              });
+              return;
+            }
+          }
           if (kind === "in" && isOfflineClockFailure({ status: res.status })) {
             setInPhase("success");
             await holdActionSuccess();
-            queueOfflineIn(coords, tappedAt);
+            queueOfflineIn(coords, tappedAt, confirmFar);
             return;
           }
           if (kind === "out" && isOfflineClockFailure({ status: res.status })) {
@@ -2088,6 +2140,7 @@ function CheckedInFlow({
           // clock-in cannot replay the first shift's idempotency key.
           clearPendingClock(code);
           setQueuedClock(null);
+          setGeofencePrompt(null);
           setInPhase("success");
           await holdActionSuccess();
         }
@@ -2100,7 +2153,7 @@ function CheckedInFlow({
         if (kind === "in" && isOfflineClockFailure({ error })) {
           setInPhase("success");
           await holdActionSuccess();
-          queueOfflineIn(coords, tappedAt);
+          queueOfflineIn(coords, tappedAt, confirmFar);
           return;
         }
         if (kind === "out" && isOfflineClockFailure({ error })) {
@@ -2113,7 +2166,9 @@ function CheckedInFlow({
         setBusy("");
       }
     };
-    if (navigator.geolocation) {
+    if (opts?.overrideCoords) {
+      void withCoords(opts.overrideCoords);
+    } else if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => void withCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
         (geoErr) => {
@@ -3967,6 +4022,135 @@ function CheckedInFlow({
             }}
           >
             {renderShiftActions(true)}
+          </div>
+        </div>
+      ) : null}
+      {geofencePrompt ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="spark-geofence-confirm-title"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 60,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+            background: "rgba(15, 19, 16, 0.56)",
+            backdropFilter: "blur(3px)",
+          }}
+          onClick={() => {
+            if (busy !== "in") setGeofencePrompt(null);
+          }}
+        >
+          <div
+            className="spark-card"
+            style={{
+              width: "100%",
+              maxWidth: 420,
+              borderRadius: 20,
+              padding: "22px 20px",
+              background: "var(--spark-surface, #ffffff)",
+              border: "1px solid var(--spark-border, #dcddd5)",
+              color: "var(--spark-text, #14160f)",
+              boxShadow: "0 20px 44px rgba(15, 19, 16, 0.24)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                marginBottom: 8,
+              }}
+            >
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 30,
+                  height: 30,
+                  borderRadius: 999,
+                  background: "var(--spark-warn-bg)",
+                  color: "var(--spark-warn-badge-ink)",
+                  border: "1px solid var(--spark-warn-border)",
+                  flexShrink: 0,
+                }}
+                aria-hidden="true"
+              >
+                <MapPin size={15} strokeWidth={2} />
+              </span>
+              <span
+                className="mono"
+                style={{
+                  fontSize: 10,
+                  letterSpacing: "0.14em",
+                  textTransform: "uppercase",
+                  color: "var(--spark-warn-badge-ink)",
+                  fontWeight: 700,
+                }}
+              >
+                Location check
+              </span>
+            </div>
+            <h3
+              id="spark-geofence-confirm-title"
+              style={{
+                margin: "0 0 8px",
+                fontSize: 18,
+                fontWeight: 700,
+                color: "var(--spark-text, #14160f)",
+              }}
+            >
+              Confirm your location
+            </h3>
+            <p
+              style={{
+                margin: "0 0 18px",
+                fontSize: 14,
+                lineHeight: 1.5,
+                color: "var(--spark-text-secondary, #44403c)",
+              }}
+            >
+              {geofencePrompt.message}
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <button
+                type="button"
+                disabled={busy === "in"}
+                onClick={() =>
+                  void clock("in", {
+                    confirmFar: true,
+                    overrideCoords: geofencePrompt.coords,
+                    tappedAt: geofencePrompt.tappedAt,
+                  })
+                }
+                style={{
+                  ...primaryBtn(accent),
+                  width: "100%",
+                  minHeight: 46,
+                  opacity: busy === "in" ? 0.65 : 1,
+                }}
+              >
+                {busy === "in" ? "Clocking in…" : "Confirm & Clock In Anyway"}
+              </button>
+              <button
+                type="button"
+                disabled={busy === "in"}
+                onClick={() => setGeofencePrompt(null)}
+                style={{
+                  ...secondaryBtn,
+                  width: "100%",
+                  minHeight: 44,
+                }}
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

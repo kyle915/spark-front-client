@@ -40,16 +40,16 @@ const sevTone = (severity: string): CSSProperties => {
   const s = (severity || "").toLowerCase();
   if (s === "high") {
     return {
-      background: "var(--spark-danger-bg, #fde8e8)",
-      color: "var(--spark-danger-ink, #7a1f1f)",
-      border: "1px solid var(--spark-danger-border, #e8b4b4)",
+      background: "var(--spark-danger-bg)",
+      color: "var(--spark-danger-ink)",
+      border: "1px solid var(--spark-danger-border)",
     };
   }
   if (s === "medium") {
     return {
-      background: "var(--spark-warn-bg, #fff4e0)",
-      color: "var(--spark-warn-ink, #6b3b00)",
-      border: "1px solid var(--spark-warn-border, #e8c98a)",
+      background: "var(--spark-warn-bg)",
+      color: "var(--spark-warn-ink)",
+      border: "1px solid var(--spark-warn-border)",
     };
   }
   return {
@@ -276,7 +276,7 @@ const StripBody: React.FC = () => {
           <Link
             to={viewAll}
             className="text-xs font-medium shrink-0"
-            style={{ color: "var(--spark-link, #1a4d3a)" }}
+            style={{ color: "var(--spark-link)" }}
           >
             View all {activeBucket.count} →
           </Link>

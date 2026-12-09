@@ -15,6 +15,7 @@ import ClientProgramSnapshot from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
 import FieldReorderLeadsCard from "./FieldReorderLeadsCard";
 import ClientWelcomeBanner from "./ClientWelcomeBanner";
+import BrandOnboardingProgressCard from "./BrandOnboardingProgressCard";
 import HappeningTodayBanner from "./HappeningTodayBanner";
 import ProgramPacingBar from "./ProgramPacingBar";
 import SharedDeckEngagementStrip from "./SharedDeckEngagementStrip";
@@ -629,6 +630,13 @@ const ClientInner: React.FC = () => {
       {brandView === "compare" && tenantId ? (
         <BrandComparePanel tenantId={tenantId} canManageAccess={false} />
       ) : (<>
+
+      <ErrorBoundary fallback={null}>
+        <BrandOnboardingProgressCard
+          tenantId={tenantId ? String(tenantId) : null}
+          brandName={brandLabel}
+        />
+      </ErrorBoundary>
 
       <ClientWelcomeBanner
         brandName={brandLabel}

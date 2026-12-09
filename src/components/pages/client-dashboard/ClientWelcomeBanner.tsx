@@ -61,7 +61,7 @@ export const ClientWelcomeBanner: React.FC<{
           onClick={dismiss}
           aria-label="Dismiss welcome guide"
           title="Dismiss"
-          className="rounded-[8px] p-1.5 transition hover:bg-white/5"
+          className="rounded-[8px] p-1.5 transition spark-row-hover"
           style={{ color: "var(--spark-text-meta)" }}
         >
           <X size={16} strokeWidth={1.75} />

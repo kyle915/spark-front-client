@@ -41,6 +41,7 @@ export const PayrollTimesheetQuery = graphql`
         qualifiedReferralsCount
         referralBonus
         highHoursCheckWarnings
+        geofenceMismatchMiles
         totalPayout
       }
     }

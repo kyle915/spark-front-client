@@ -196,9 +196,9 @@ const CreateUser = () => {
   return (
     <Layout>
       <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-        <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
+        <div className="w-full rounded-3xl bg-base-200 text-base-content border border-[var(--spark-border)] shadow-xl">
           <div className="p-8 md:p-10 space-y-8">
-            <div className="flex flex-col gap-5 border-b border-base-100/20">
+            <div className="flex flex-col gap-5 border-b border-[var(--spark-border)]">
               <div className="flex items-center justify-between gap-4">
                 <Link
                   to="/users/list"
@@ -218,7 +218,7 @@ const CreateUser = () => {
               </div>
             </div>
 
-            <section className="space-y-4 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
+            <section className="space-y-4 rounded-2xl bg-base-300/60 border border-[var(--spark-border)] p-6">
               <div className="flex items-center justify-between">
                 <p className="font-semibold text-lg">Basic Information</p>
                 <span className="text-xs text-base-content/60">
@@ -278,7 +278,7 @@ const CreateUser = () => {
               </div>
             </section>
 
-            <section className="space-y-6 rounded-2xl bg-base-300/60 border border-base-100/20 p-6">
+            <section className="space-y-6 rounded-2xl bg-base-300/60 border border-[var(--spark-border)] p-6">
               <div className="flex items-center justify-between">
                 <label className="label">
                   <span className="label-text font-semibold">

@@ -112,6 +112,7 @@ export type ApplyResult = {
   label?: string;
   trainingUrl?: string;
   missingCredentials?: string[];
+  icsDownloadUrl?: string | null;
   shift?: BookedShiftCalendarData;
 };
 
@@ -622,10 +623,12 @@ function smsHrefFromTel(telHref: string, fallbackPhone: string): string {
 
 export function BookedShiftActionsCard({
   shift,
+  icsDownloadUrl,
   accent = FALLBACK_ACCENT,
   onOpenRelease,
 }: {
   shift: BookedShiftCalendarData;
+  icsDownloadUrl?: string | null;
   accent?: string;
   onOpenRelease?: (releaseToken: string) => void;
 }) {
@@ -634,6 +637,7 @@ export function BookedShiftActionsCard({
   const googleUrl = buildGoogleCalendarUrl(shift);
   const appleHref = buildAppleCalendarHref([shift]);
   const icsName = suggestIcsFilename([shift]);
+  const serverIcsUrl = (icsDownloadUrl ?? shift.icsDownloadUrl ?? "").trim();
 
   return (
     <div style={bookedCard}>
@@ -708,18 +712,33 @@ export function BookedShiftActionsCard({
       ) : null}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-        <button
-          type="button"
-          onClick={() => downloadShiftsIcs([shift])}
-          style={{
-            ...calBtn,
-            background: "#1c1917",
-            color: "#ffffff",
-            borderColor: "#1c1917",
-          }}
-        >
-          Download .ics
-        </button>
+        {serverIcsUrl ? (
+          <a
+            href={serverIcsUrl}
+            download={icsName}
+            style={{
+              ...calBtn,
+              background: "#1c1917",
+              color: "#ffffff",
+              borderColor: "#1c1917",
+            }}
+          >
+            Add to Calendar (.ics)
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={() => downloadShiftsIcs([shift])}
+            style={{
+              ...calBtn,
+              background: "#1c1917",
+              color: "#ffffff",
+              borderColor: "#1c1917",
+            }}
+          >
+            Download .ics
+          </button>
+        )}
         <a
           href={googleUrl}
           target="_blank"
@@ -1594,7 +1613,31 @@ export default function PublicJobBoard() {
                         {resultStatusLabel(r.status)}
                       </span>
                       {r.status !== "booked" ? (
-                        <span style={{ flexBasis: "100%", fontSize: 13, color: "#78716c" }}>
+                        <div
+                          role={r.status === "conflict" ? "alert" : undefined}
+                          style={
+                            r.status === "conflict"
+                              ? {
+                                  flexBasis: "100%",
+                                  marginTop: 6,
+                                  padding: "9px 12px",
+                                  borderRadius: 10,
+                                  background: "#fff7ed",
+                                  border: "1px solid #fdba74",
+                                  fontSize: 13,
+                                  fontWeight: 600,
+                                  color: "#9a3412",
+                                  lineHeight: 1.45,
+                                }
+                              : {
+                                  flexBasis: "100%",
+                                  fontSize: 13,
+                                  color: "#57534e",
+                                  marginTop: 2,
+                                  lineHeight: 1.45,
+                                }
+                          }
+                        >
                           {r.message}
                           {(r.status === "training_required" || r.status === "credential_required") &&
                           r.trainingUrl ? (
@@ -1614,15 +1657,35 @@ export default function PublicJobBoard() {
                               </a>
                             </>
                           ) : null}
-                        </span>
+                        </div>
                       ) : null}
                       {r.shift ? (
                         <div style={{ flexBasis: "100%", marginTop: 8 }}>
                           <BookedShiftActionsCard
-                            shift={{ ...r.shift, id: r.shift.id || r.id }}
+                            shift={{
+                              ...r.shift,
+                              id: r.shift.id || r.id,
+                              icsDownloadUrl: r.shift.icsDownloadUrl ?? r.icsDownloadUrl ?? null,
+                            }}
+                            icsDownloadUrl={r.icsDownloadUrl ?? r.shift.icsDownloadUrl ?? null}
                             accent={accent}
                             onOpenRelease={openInlineRelease}
                           />
+                        </div>
+                      ) : r.status === "booked" && r.icsDownloadUrl ? (
+                        <div style={{ flexBasis: "100%", marginTop: 8 }}>
+                          <a
+                            href={r.icsDownloadUrl}
+                            download
+                            style={{
+                              ...calBtn,
+                              background: "#1c1917",
+                              color: "#ffffff",
+                              borderColor: "#1c1917",
+                            }}
+                          >
+                            Add to Calendar (.ics)
+                          </a>
                         </div>
                       ) : null}
                     </li>

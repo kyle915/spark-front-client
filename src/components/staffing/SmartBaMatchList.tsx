@@ -1,3 +1,5 @@
+import { resolveCandidateConflict } from "./conflictHelpers";
+
 export type SmartBaMatchRow = {
   baId: string;
   name: string;
@@ -12,6 +14,10 @@ export type SmartBaMatchRow = {
   brandGigs?: number;
   reliabilityRate?: number | null;
   distanceMiles?: number | null;
+  hasTimeConflict?: boolean;
+  hasTravelWarning?: boolean;
+  travelBufferMinutes?: number | null;
+  conflictSummary?: string | null;
 };
 
 const initials = (name: string): string =>
@@ -30,7 +36,7 @@ export type SmartBaMatchListProps = {
   rankOffset?: number;
   done?: ReadonlySet<string>;
   pendingIds?: ReadonlySet<string>;
-  onSelect?: (baId: string, name: string) => void;
+  onSelect?: (baId: string, name: string, row: SmartBaMatchRow) => void;
   actionVerb?: string;
 };
 
@@ -65,6 +71,7 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
         const invited = done?.has(m.baId) ?? false;
         const busy = pendingIds?.has(m.baId) ?? false;
         const clickable = Boolean(onSelect) && !invited && !busy;
+        const conflict = resolveCandidateConflict(m);
 
         return (
           <div
@@ -73,13 +80,13 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
             tabIndex={clickable ? 0 : undefined}
             onClick={() => {
               if (!clickable || !onSelect) return;
-              onSelect(m.baId, m.name);
+              onSelect(m.baId, m.name, m);
             }}
             onKeyDown={(e) => {
               if (!clickable || !onSelect) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                onSelect(m.baId, m.name);
+                onSelect(m.baId, m.name, m);
               }
             }}
             className="flex items-center gap-3 px-5 py-3"
@@ -151,7 +158,57 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                     Holds kit
                   </span>
                 ) : null}
+                {conflict.kind === "double_booked" && !invited ? (
+                  <span
+                    className="mono text-[9px] font-semibold shrink-0"
+                    title={
+                      conflict.summary ||
+                      "This ambassador has an overlapping shift across tenants."
+                    }
+                    style={{
+                      letterSpacing: "0.06em",
+                      color: "var(--spark-danger-ink)",
+                      background: "var(--spark-danger-bg)",
+                      border: "1px solid var(--spark-danger-border)",
+                      borderRadius: 999,
+                      padding: "1px 7px",
+                    }}
+                  >
+                    {conflict.badgeLabel}
+                  </span>
+                ) : conflict.kind === "tight_travel" && !invited ? (
+                  <span
+                    className="mono text-[9px] font-semibold shrink-0 tab-num"
+                    title={
+                      conflict.summary ||
+                      "Tight travel buffer between shifts."
+                    }
+                    style={{
+                      letterSpacing: "0.06em",
+                      color: "var(--spark-warn-badge-ink)",
+                      background: "var(--spark-warn-bg)",
+                      border: "1px solid var(--spark-warn-border)",
+                      borderRadius: 999,
+                      padding: "1px 7px",
+                    }}
+                  >
+                    {conflict.badgeLabel}
+                  </span>
+                ) : null}
               </p>
+              {conflict.kind !== "none" && conflict.summary && !invited ? (
+                <p
+                  className="text-xs mt-0.5 font-medium"
+                  style={{
+                    color:
+                      conflict.kind === "double_booked"
+                        ? "var(--spark-danger-ink)"
+                        : "var(--spark-warn-badge-ink)",
+                  }}
+                >
+                  {conflict.summary}
+                </p>
+              ) : null}
               {m.summaryReason ? (
                 <p
                   className="text-xs mt-0.5 line-clamp-2"

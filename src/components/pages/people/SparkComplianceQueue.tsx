@@ -191,7 +191,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             key: "expiring" as const,
             label: "Expiring ≤30d",
             value: summary.expiringSoonCount,
-            accent: summary.expiringSoonCount > 0 ? "var(--spark-amber, #d97706)" : "var(--spark-text)",
+            accent: summary.expiringSoonCount > 0 ? "var(--spark-amber)" : "var(--spark-text)",
           },
           {
             key: "expired" as const,

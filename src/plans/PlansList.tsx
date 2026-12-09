@@ -897,7 +897,7 @@ export default function PlansList() {
                               templateKey: preset.key,
                             })
                           }
-                          className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-black/5 transition cursor-pointer"
+                          className="w-full text-left px-3 py-2.5 rounded-lg spark-row-hover transition cursor-pointer"
                         >
                           <span
                             className="block text-sm font-semibold"

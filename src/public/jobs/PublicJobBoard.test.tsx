@@ -132,6 +132,23 @@ describe("PublicJobBoard booked calendar & shift release UI", () => {
     expect(html).toContain("Can&#x27;t make this shift?");
   });
 
+  it("renders a signed Add to Calendar (.ics) download link when icsDownloadUrl is returned", () => {
+    const html = renderToStaticMarkup(
+      <BookedShiftActionsCard
+        shift={{
+          ...SAMPLE_SHIFT,
+          icsDownloadUrl: "https://api.igniteproductions.co/api/calendar/event/abc.ics?sig=1",
+        }}
+        onOpenRelease={() => {}}
+      />,
+    );
+    expect(html).toContain("Add to Calendar (.ics)");
+    expect(html).toContain(
+      'href="https://api.igniteproductions.co/api/calendar/event/abc.ics?sig=1"',
+    );
+    expect(html).toContain("download=");
+  });
+
   it("renders >36h self-serve release form and <=36h staffing escalation guardrail", () => {
     const baseInfo: ShiftReleasePayload = {
       brandLabel: "Torch THC",

@@ -386,7 +386,7 @@ const ApprovalRow: React.FC<{
         {error && (
           <p
             className="text-[12px] mt-1.5"
-            style={{ color: "var(--spark-danger, #ff7a7a)" }}
+            style={{ color: "var(--spark-danger, var(--spark-flag-ink))" }}
             role="alert"
           >
             {error}
@@ -1573,7 +1573,7 @@ const RequestApprovalRow: React.FC<{
           {error && (
             <p
               className="text-[12px] mt-1.5"
-              style={{ color: "var(--spark-danger, #ff7a7a)" }}
+              style={{ color: "var(--spark-danger, var(--spark-flag-ink))" }}
               role="alert"
             >
               {error}
