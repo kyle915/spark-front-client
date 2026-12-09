@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08fm",
+    date: "December 8, 2026",
+    title: "Cleaner, Higher-Contrast Plans & Scorecard Layout",
+    items: [
+      "Redesigned the Field Marketing Plans table, monthly Scorecard cards, Calendar view, and Event Recaps list so status badges, recap pills, targets, and row details stay crisp and legible in both Light and Dark mode.",
+      "Expanded the Plans table to full width with wider Activity and Event Name columns, aligned row actions onto one clean horizontal line without a floating overlay column, and tucked scorecard calculation rules into per-card info icons and an expandable helper.",
+    ],
+  },
+  {
     id: "2026-12-08op",
     date: "December 8, 2026",
     title: "Faster App Loading, Direct Store Dossier Inquiries, Pipeline Tracking, Restock Requests & Workspace Sharing",

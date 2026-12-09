@@ -262,36 +262,56 @@ export default function FieldMarketingScorecard() {
         ))}
       </div>
       {activeManager ? (
-        <p className="text-sm opacity-70">
-          RMM · {activeManager.name} · {activeManager.phone} ·{" "}
-          <a href={`mailto:${activeManager.email}`}>{activeManager.email}</a>
+        <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+          RMM · <span className="font-medium" style={{ color: "var(--spark-text)" }}>{activeManager.name}</span> · {activeManager.phone} ·{" "}
+          <a
+            href={`mailto:${activeManager.email}`}
+            className="underline underline-offset-2"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {activeManager.email}
+          </a>
         </p>
       ) : (
-        <p className="text-xs opacity-55">
+        <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
           Filter by market / RMM to scope projected and logged totals.
         </p>
       )}
 
       {error ? (
-        <p className="text-sm" style={{ color: "var(--spark-orange, #ef5a2a)" }}>
+        <p className="text-sm font-medium" style={{ color: "var(--spark-flag-ink, #a8340f)" }}>
           {error}
         </p>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {kpis.map((kpi) => (
-          <ScorecardKpiCard key={kpi.key} kpi={kpi} loading={loading && !board} />
-        ))}
+      <div className="space-y-2">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {kpis.map((kpi) => (
+            <ScorecardKpiCard key={kpi.key} kpi={kpi} loading={loading && !board} />
+          ))}
+        </div>
+        <details className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+          <summary className="cursor-pointer select-none inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-2">
+            How scorecard numbers work
+          </summary>
+          <p
+            className="mt-2 rounded-lg px-3.5 py-2.5 leading-relaxed max-w-4xl"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-hairline)",
+              color: "var(--spark-text-secondary)",
+            }}
+          >
+            Big number is the actual for {board?.monthLabel || "this month"}: a
+            plan's logged result, else the approved recaps attached to it (Event,
+            Guerilla, Seeding — not retail sampling). Event days count days with an
+            approved recap. Full cans come from recaps that served full cans; cans
+            opened only for 4oz pours aren't converted into pours, so log pours on
+            the plan. Planned is the plan forecast, and Event / Guerilla plans
+            don't forecast cans or pours. A dash means nothing reported yet.
+          </p>
+        </details>
       </div>
-      <p className="text-xs opacity-60">
-        Big number is the actual for {board?.monthLabel || "this month"}: a
-        plan's logged result, else the approved recaps attached to it (Event,
-        Guerilla, Seeding — not retail sampling). Event days count days with an
-        approved recap. Full cans come from recaps that served full cans; cans
-        opened only for 4oz pours aren't converted into pours, so log pours on
-        the plan. Planned is the plan forecast, and Event / Guerilla plans
-        don't forecast cans or pours. A dash means nothing reported yet.
-      </p>
 
       <FieldMarketingEventRecaps
         month={board?.month && board.month !== "all" ? board.month : month}

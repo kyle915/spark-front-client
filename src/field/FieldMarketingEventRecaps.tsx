@@ -164,15 +164,15 @@ export default function FieldMarketingEventRecaps({
     <section className="space-y-3" aria-label="Event recaps">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="spark-title text-lg">Event recaps</p>
-          <p className="text-xs opacity-60">
+          <p className="spark-title text-lg font-semibold">Event recaps</p>
+          <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
             Approved Event, Guerilla and Seeding recaps
             {data ? ` · ${dayLabel(data.start)} – ${dayLabel(data.end)}` : ""}.
             Retail sampling recaps stay on the Recaps tab.
           </p>
         </div>
         {data ? (
-          <p className="mono text-[11px] opacity-60">
+          <p className="mono text-[11px] font-medium" style={{ color: "var(--spark-text-meta)" }}>
             {rows.length} recap{rows.length === 1 ? "" : "s"} · {onPlan} on a
             plan
           </p>
@@ -255,107 +255,190 @@ export default function FieldMarketingEventRecaps({
       </div>
 
       {error ? (
-        <p className="text-sm" style={{ color: "var(--spark-orange, #ef5a2a)" }}>
+        <p className="text-sm font-medium" style={{ color: "var(--spark-flag-ink, #a8340f)" }}>
           {error}
         </p>
       ) : null}
 
-      <div className="rounded-xl border border-white/10 overflow-hidden">
+      <div className="spark-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="table table-sm w-full">
+          <table className="table table-sm w-full border-collapse">
             <thead>
-              <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider opacity-60">
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Type</th>
-                <th className="px-3 py-2">Event / venue</th>
-                <th className="px-3 py-2">Market</th>
-                <th className="px-3 py-2">BA</th>
-                <th className="px-3 py-2 text-right">Consumers sampled</th>
-                <th className="px-3 py-2 text-right">Cans sampled</th>
-                <th className="px-3 py-2 text-right">Emails</th>
-                <th className="px-3 py-2">Plan</th>
-                <th className="px-3 py-2" />
+              <tr
+                className="text-left text-[11px] font-semibold uppercase tracking-[0.08em]"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderBottom: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                <th className="px-3 py-2.5">Date</th>
+                <th className="px-3 py-2.5">Type</th>
+                <th className="px-3 py-2.5">Event / venue</th>
+                <th className="px-3 py-2.5">Market</th>
+                <th className="px-3 py-2.5">BA</th>
+                <th className="px-3 py-2.5 text-right">Consumers sampled</th>
+                <th className="px-3 py-2.5 text-right">Cans sampled</th>
+                <th className="px-3 py-2.5 text-right">Emails</th>
+                <th className="px-3 py-2.5">Plan</th>
+                <th className="px-3 py-2.5 text-right" />
               </tr>
             </thead>
             <tbody>
               {loading && !data ? (
                 <tr>
-                  <td colSpan={10} className="px-3 py-4 text-sm opacity-60">
+                  <td
+                    colSpan={10}
+                    className="px-4 py-6 text-sm"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     Loading…
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-3 py-4 text-sm opacity-60">
+                  <td
+                    colSpan={10}
+                    className="px-4 py-6 text-sm"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
                     No approved event recaps for this filter.
                   </td>
                 </tr>
               ) : (
                 rows.map((row) => (
-                  <tr key={`${row.kind}-${row.id}`} className="border-b border-white/5">
-                    <td className="px-3 py-2 whitespace-nowrap tab-num">
+                  <tr
+                    key={`${row.kind}-${row.id}`}
+                    className="spark-row-hover transition-colors"
+                    style={{ borderBottom: "1px solid var(--spark-hairline)" }}
+                  >
+                    <td
+                      className="px-3 py-2.5 align-top whitespace-nowrap tab-num font-medium"
+                      style={{ color: "var(--spark-text)" }}
+                    >
                       {dayLabel(row.date)}
                     </td>
-                    <td className="px-3 py-2">{row.typeLabel}</td>
-                    <td className="px-3 py-2 min-w-[12rem]">
-                      <p className="font-medium leading-snug">{row.name}</p>
+                    <td
+                      className="px-3 py-2.5 align-top whitespace-nowrap"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {row.typeLabel}
+                    </td>
+                    <td className="px-3 py-2.5 align-top min-w-[12rem]">
+                      <p
+                        className="font-semibold leading-snug"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {row.name}
+                      </p>
                       {row.cityState || row.place ? (
-                        <p className="text-[11px] opacity-55 leading-snug">
+                        <p
+                          className="text-[11px] leading-snug mt-0.5"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
                           {row.cityState || row.place}
                         </p>
                       ) : null}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">{row.marketLabel}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{row.baName || "—"}</td>
-                    <td className="px-3 py-2 text-right tab-num">
+                    <td
+                      className="px-3 py-2.5 align-top whitespace-nowrap"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {row.marketLabel}
+                    </td>
+                    <td
+                      className="px-3 py-2.5 align-top whitespace-nowrap"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {row.baName || "—"}
+                    </td>
+                    <td
+                      className={`px-3 py-2.5 align-top text-right tab-num ${row.consumersSampled != null ? "font-semibold" : ""}`}
+                      style={{
+                        color:
+                          row.consumersSampled != null
+                            ? "var(--spark-text)"
+                            : "var(--spark-faint)",
+                      }}
+                    >
                       {fmtNum(row.consumersSampled)}
                     </td>
                     <td
-                      className="px-3 py-2 text-right tab-num"
+                      className="px-3 py-2.5 align-top text-right tab-num"
                       title={
                         [row.samplesLabel, row.sampleFormat]
                           .filter(Boolean)
                           .join(" · ") || undefined
                       }
                     >
-                      {fmtNum(row.samples)}
+                      <span
+                        className={row.samples != null ? "font-semibold" : ""}
+                        style={{
+                          color:
+                            row.samples != null
+                              ? "var(--spark-text)"
+                              : "var(--spark-faint)",
+                        }}
+                      >
+                        {fmtNum(row.samples)}
+                      </span>
                       {row.sampleFormat ? (
-                        <p className="text-[10px] opacity-50 whitespace-nowrap">
+                        <p
+                          className="text-[10px] whitespace-nowrap"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
                           {row.sampleFormat}
                         </p>
                       ) : null}
                       {row.pours != null ? (
-                        <p className="text-[10px] opacity-70 whitespace-nowrap">
+                        <p
+                          className="text-[10px] font-medium whitespace-nowrap"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
                           + {row.pours.toLocaleString()} 4oz pours
                         </p>
                       ) : null}
                     </td>
-                    <td className="px-3 py-2 text-right tab-num">{fmtNum(row.emails)}</td>
-                    <td className="px-3 py-2 min-w-[9rem]">
+                    <td
+                      className={`px-3 py-2.5 align-top text-right tab-num ${row.emails != null ? "font-semibold" : ""}`}
+                      style={{
+                        color:
+                          row.emails != null
+                            ? "var(--spark-text)"
+                            : "var(--spark-faint)",
+                      }}
+                    >
+                      {fmtNum(row.emails)}
+                    </td>
+                    <td className="px-3 py-2.5 align-top min-w-[9rem]">
                       {row.planId ? (
-                        <span className="text-xs">
+                        <span className="text-xs" style={{ color: "var(--spark-text)" }}>
                           {row.planName}
                           {row.planCode ? (
-                            <span className="opacity-50"> · {row.planCode}</span>
+                            <span style={{ color: "var(--spark-text-meta)" }}>
+                              {" "}
+                              · {row.planCode}
+                            </span>
                           ) : null}
                         </span>
                       ) : data?.canAttach ? (
                         <button
                           type="button"
-                          className="spark-btn-ghost text-xs"
+                          className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
                           onClick={() => setTarget(row)}
                         >
                           Attach
                         </button>
                       ) : (
-                        <span className="text-xs opacity-45">Not on a plan</span>
+                        <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                          Not on a plan
+                        </span>
                       )}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
+                    <td className="px-3 py-2.5 align-top text-right whitespace-nowrap">
                       <a
                         href={recapUrl(row)}
-                        className="text-xs underline-offset-2 hover:underline"
-                        style={{ color: "var(--spark-lime, #f2f3ee)" }}
+                        className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium inline-flex items-center"
                       >
                         Open recap
                       </a>
@@ -368,11 +451,11 @@ export default function FieldMarketingEventRecaps({
         </div>
       </div>
       {data?.truncated ? (
-        <p className="text-xs opacity-55">
+        <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
           Showing the newest 300. Narrow the dates or markets to see the rest.
         </p>
       ) : null}
-      <p className="text-xs opacity-55">
+      <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
         Each BA files their own recap, so one event can show several rows with
         the same event numbers — rows aren't added up. Market comes from the
         recap's own address, else the plan it's on.

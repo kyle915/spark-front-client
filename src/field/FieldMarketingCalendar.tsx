@@ -42,7 +42,7 @@ export default function FieldMarketingCalendar({ month, events, onMonth }: Props
   }
 
   return (
-    <section className="rounded-xl border border-white/10 p-3">
+    <section className="spark-card p-4">
       <div className="flex items-center justify-between gap-2 mb-3">
         <button
           type="button"
@@ -51,7 +51,7 @@ export default function FieldMarketingCalendar({ month, events, onMonth }: Props
         >
           Prev
         </button>
-        <p className="spark-title text-lg">{monthLabel(month)}</p>
+        <p className="spark-title text-lg font-semibold">{monthLabel(month)}</p>
         <button
           type="button"
           className="spark-btn-ghost"
@@ -60,40 +60,69 @@ export default function FieldMarketingCalendar({ month, events, onMonth }: Props
           Next
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-[11px] uppercase tracking-wider opacity-50 mb-1">
+      <div
+        className="grid grid-cols-7 gap-1.5 text-[11px] font-semibold uppercase tracking-wider mb-1.5"
+        style={{ color: "var(--spark-text-meta)" }}
+      >
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (
-          <div key={label} className="px-1 py-1">
+          <div key={label} className="px-1.5 py-1">
             {label}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1.5">
         {cells.map((day, index) => {
           const rows = day ? byDay.get(day) ?? [] : [];
           return (
             <div
               key={`${month}-${index}`}
-              className="min-h-24 rounded-lg border border-white/10 p-1.5"
-              style={{ background: day ? "var(--spark-bg)" : "transparent" }}
+              className="min-h-24 rounded-lg p-2"
+              style={{
+                background: day ? "var(--spark-bg)" : "transparent",
+                border: day
+                  ? "1px solid var(--spark-border)"
+                  : "1px solid var(--spark-hairline)",
+              }}
             >
               {day ? (
                 <>
-                  <p className="text-xs tabular-nums opacity-60">{day}</p>
-                  <ul className="mt-1 space-y-1">
+                  <p
+                    className="text-xs font-semibold tabular-nums"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {day}
+                  </p>
+                  <ul className="mt-1.5 space-y-1">
                     {rows.map((row) => {
                       const booked = isBooked(row);
                       return (
                         <li
                           key={row.id}
-                          className="text-[11px] leading-snug rounded px-1 py-0.5"
-                          style={{
-                            color: booked ? "#f2f3ee" : "rgba(var(--spark-ink-rgb),0.72)",
-                            background: "rgba(var(--spark-ink-rgb),0.04)",
-                          }}
+                          className="text-[11px] leading-snug rounded-md px-1.5 py-1"
+                          style={
+                            booked
+                              ? {
+                                  color: "var(--spark-ok-ink)",
+                                  background: "var(--spark-ok-bg)",
+                                  border: "1px solid var(--spark-ok-border)",
+                                }
+                              : {
+                                  color: "var(--spark-text)",
+                                  background: "var(--spark-surface)",
+                                  border: "1px solid var(--spark-hairline)",
+                                }
+                          }
                           title={`${row.activityLabel} · ${row.marketLabel}`}
                         >
-                          <span className="block truncate">{row.name}</span>
-                          <span className="block opacity-70">
+                          <span className="block truncate font-medium">{row.name}</span>
+                          <span
+                            className="block truncate text-[10px]"
+                            style={{
+                              color: booked
+                                ? "var(--spark-ok-ink)"
+                                : "var(--spark-text-meta)",
+                            }}
+                          >
                             {booked ? "Booked" : rowStatus(row)}
                             {row.marketLabel ? ` · ${row.marketLabel}` : ""}
                           </span>

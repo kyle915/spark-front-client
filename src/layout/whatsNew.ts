@@ -991,6 +991,7 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-08fm",
   "2026-12-08opo",
   "2026-12-08op",
   "2026-12-08uxo",

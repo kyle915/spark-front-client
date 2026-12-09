@@ -37,8 +37,10 @@ export default function FieldMarketingPlanForm({
   const set = (patch: Partial<PlanFormState>) => onChange({ ...form, ...patch });
 
   return (
-    <section className="rounded-xl border border-white/10 p-4 space-y-3">
-      <p className="label-mini">{editing ? `Edit · ${form.name || "plan"}` : "Add to plan"}</p>
+    <section className="spark-card p-5 space-y-4">
+      <p className="label-mini" style={{ color: "var(--spark-text-meta)" }}>
+        {editing ? `Edit · ${form.name || "plan"}` : "Add to plan"}
+      </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <label className="text-sm space-y-1">
           <span className="opacity-70">Market / RMM</span>
@@ -310,7 +312,7 @@ export default function FieldMarketingPlanForm({
         </label>
       </div>
       {error ? (
-        <p className="text-sm" role="alert" style={{ color: "var(--spark-orange, #ef5a2a)" }}>
+        <p className="text-sm font-medium" role="alert" style={{ color: "var(--spark-flag-ink, #a8340f)" }}>
           {error}
         </p>
       ) : null}

@@ -195,8 +195,7 @@ const FALLBACK_MANAGERS: Manager[] = [
 ];
 
 const ORANGE = "var(--spark-orange, #ef5a2a)";
-const STICKY_ACTIONS =
-  "md:sticky md:right-0 bg-base-100 md:shadow-[-12px_0_12px_-12px_rgba(0,0,0,0.35)]";
+const DANGER_INK = "var(--spark-flag-ink, #a8340f)";
 
 function fmtDay(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -671,7 +670,7 @@ export default function FieldMarketing() {
 
   return (
     <Layout>
-      <div className="space-y-5 max-w-[1400px] spark-fade-in">
+      <div className="space-y-5 w-full spark-fade-in">
         <SparkPageHeader
           eyebrow="Torch THC · Plans"
           title="Plans"
@@ -690,23 +689,23 @@ export default function FieldMarketing() {
         ) : null}
 
         {error ? (
-          <p className="text-sm" role="alert" style={{ color: ORANGE }}>
+          <p className="text-sm font-medium" role="alert" style={{ color: DANGER_INK }}>
             {error}
           </p>
         ) : null}
         {notice ? (
-          <p className="text-sm" style={{ color: "var(--spark-lime, #f2f3ee)" }}>
+          <p className="text-sm font-medium" style={{ color: "var(--spark-ok-ink)" }}>
             {notice}
           </p>
         ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="spark-title text-lg">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <p className="spark-title text-lg font-semibold">
               {month ? board?.monthLabel || month : "All plans"}
             </p>
             <label className="text-sm flex items-center gap-2">
-              <span className="opacity-60">Month</span>
+              <span style={{ color: "var(--spark-text-meta)" }}>Month</span>
               <select
                 className="select select-bordered select-sm"
                 value={month}
@@ -732,8 +731,10 @@ export default function FieldMarketing() {
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="spark-support">{loading ? "Loading…" : summaryLine}</p>
-            <div className="flex rounded-full border border-white/10 p-0.5" role="tablist" aria-label="Plan view">
+            <p className="text-xs font-medium" style={{ color: "var(--spark-text-meta)" }}>
+              {loading ? "Loading…" : summaryLine}
+            </p>
+            <div className="pill-group" role="tablist" aria-label="Plan view">
               <button
                 type="button"
                 role="tab"
@@ -757,7 +758,7 @@ export default function FieldMarketing() {
               </button>
             </div>
             <label className="text-sm flex items-center gap-2">
-              <span className="opacity-60">Export</span>
+              <span style={{ color: "var(--spark-text-meta)" }}>Export</span>
               <select
                 className="select select-bordered select-sm"
                 value={exportQuarter}
@@ -792,7 +793,7 @@ export default function FieldMarketing() {
               <button
                 type="button"
                 className="spark-btn-ghost"
-                style={{ color: ORANGE, borderColor: "rgba(239,90,42,0.45)" }}
+                style={{ color: DANGER_INK, borderColor: "rgba(210, 72, 27, 0.35)" }}
                 disabled={deleting}
                 onClick={() => setConfirmBulk(true)}
               >
@@ -830,81 +831,102 @@ export default function FieldMarketing() {
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-2 items-center" role="tablist" aria-label="Market">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!marketFilter}
-            className={`pill-btn ${!marketFilter ? "on" : ""}`}
-            onClick={() => setMarketFilter("")}
-          >
-            All markets
-          </button>
-          {managers.map((manager) => (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap gap-2 items-center" role="tablist" aria-label="Market">
             <button
-              key={manager.market}
               type="button"
               role="tab"
-              aria-selected={marketFilter === manager.market}
-              className={`pill-btn ${marketFilter === manager.market ? "on" : ""}`}
-              onClick={() => setMarketFilter(manager.market)}
-              title={`${manager.name} · ${manager.email}`}
+              aria-selected={!marketFilter}
+              className={`pill-btn ${!marketFilter ? "on" : ""}`}
+              onClick={() => setMarketFilter("")}
             >
-              {manager.marketLabel}
+              All markets
             </button>
-          ))}
+            {managers.map((manager) => (
+              <button
+                key={manager.market}
+                type="button"
+                role="tab"
+                aria-selected={marketFilter === manager.market}
+                className={`pill-btn ${marketFilter === manager.market ? "on" : ""}`}
+                onClick={() => setMarketFilter(manager.market)}
+                title={`${manager.name} · ${manager.email}`}
+              >
+                {manager.marketLabel}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2 items-center" role="tablist" aria-label="Tactic">
+            {TACTICS.map((row) => (
+              <button
+                key={row.id || "all"}
+                type="button"
+                role="tab"
+                aria-selected={tactic === row.id}
+                className={`pill-btn ${tactic === row.id ? "on" : ""}`}
+                onClick={() => setTactic(row.id)}
+              >
+                {row.label}
+              </button>
+            ))}
+          </div>
+          {activeManager ? (
+            <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+              RMM · <span className="font-medium" style={{ color: "var(--spark-text)" }}>{activeManager.name}</span> · {activeManager.phone} ·{" "}
+              <a
+                href={`mailto:${activeManager.email}`}
+                className="underline underline-offset-2"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {activeManager.email}
+              </a>
+            </p>
+          ) : (
+            <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              Filter by market to scope the plan and projected totals to that RMM.
+            </p>
+          )}
         </div>
-        <div className="flex flex-wrap gap-2 items-center" role="tablist" aria-label="Tactic">
-          {TACTICS.map((row) => (
-            <button
-              key={row.id || "all"}
-              type="button"
-              role="tab"
-              aria-selected={tactic === row.id}
-              className={`pill-btn ${tactic === row.id ? "on" : ""}`}
-              onClick={() => setTactic(row.id)}
-            >
-              {row.label}
-            </button>
-          ))}
-        </div>
-        {activeManager ? (
-          <p className="text-sm opacity-70">
-            RMM · {activeManager.name} · {activeManager.phone} ·{" "}
-            <a href={`mailto:${activeManager.email}`}>{activeManager.email}</a>
-          </p>
-        ) : (
-          <p className="text-xs opacity-55">
-            Filter by market to scope the plan and projected totals to that RMM.
-          </p>
-        )}
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          {kpis.map((kpi) => (
-            <ScorecardKpiCard
-              key={kpi.key}
-              kpi={kpi}
-              showTarget={Boolean(month) && !tactic}
-              className="rounded-xl border border-white/10 p-3.5 bg-[var(--spark-bg)]"
-            />
-          ))}
-        </section>
-        <p className="text-xs opacity-55">
-          Big number is the actual for the current filter
-          {marketFilter ? " and market" : ""}
-          {tactic ? " and tactic" : ""}: a plan's logged result, else the
-          approved recaps attached to it. It stays a dash until one of those
-          comes in.
-          {month && !tactic
-            ? " Targets are the monthly scorecard for the selected month."
-            : tactic
-              ? " One tactic isn't scored against the whole monthly target."
-              : " All months isn't scored against one month's targets (1,152 cans / 3,456 pours / …)."}{" "}
-          Planned is the plan forecast (blank = not forecast). Full cans and
-          4oz pours come from each recap's own counts — cans are never
-          converted into pours. Setup / load-in plans aren't event days.
-          Deleted plans never count.
-        </p>
+        <div className="space-y-2">
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            {kpis.map((kpi) => (
+              <ScorecardKpiCard
+                key={kpi.key}
+                kpi={kpi}
+                showTarget={Boolean(month) && !tactic}
+              />
+            ))}
+          </section>
+          <details className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            <summary className="cursor-pointer select-none inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-2">
+              How scorecard numbers work
+            </summary>
+            <p
+              className="mt-2 rounded-lg px-3.5 py-2.5 leading-relaxed max-w-4xl"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-hairline)",
+                color: "var(--spark-text-secondary)",
+              }}
+            >
+              Big number is the actual for the current filter
+              {marketFilter ? " and market" : ""}
+              {tactic ? " and tactic" : ""}: a plan's logged result, else the
+              approved recaps attached to it. It stays a dash until one of those
+              comes in.
+              {month && !tactic
+                ? " Targets are the monthly scorecard for the selected month."
+                : tactic
+                  ? " One tactic isn't scored against the whole monthly target."
+                  : " All months isn't scored against one month's targets (1,152 cans / 3,456 pours / …)."}{" "}
+              Planned is the plan forecast (blank = not forecast). Full cans and
+              4oz pours come from each recap's own counts — cans are never
+              converted into pours. Setup / load-in plans aren't event days.
+              Deleted plans never count.
+            </p>
+          </details>
+        </div>
 
         {view === "calendar" ? (
           <FieldMarketingCalendar
@@ -913,12 +935,19 @@ export default function FieldMarketing() {
             onMonth={setMonth}
           />
         ) : (
-        <section className="rounded-xl border border-white/10 overflow-hidden">
+        <section className="spark-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="table table-sm w-full">
+            <table className="table table-sm w-full border-collapse">
               <thead>
-                <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider opacity-60">
-                  <th className="px-3 py-2 w-10">
+                <tr
+                  className="text-left text-[11px] font-semibold uppercase tracking-[0.08em]"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderBottom: "1px solid var(--spark-border)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  <th className="px-3.5 py-2.5 w-10">
                     <input
                       type="checkbox"
                       className="checkbox checkbox-xs"
@@ -930,24 +959,28 @@ export default function FieldMarketing() {
                       aria-label="Select all drafts"
                     />
                   </th>
-                  <th className="px-2 py-2">Date</th>
-                  <th className="px-2 py-2">Market</th>
-                  <th className="px-2 py-2 hidden 2xl:table-cell">RMM</th>
-                  <th className="px-2 py-2">Activity</th>
-                  <th className="px-2 py-2">Name</th>
-                  <th className="px-2 py-2 text-right">Days</th>
-                  <th className="px-2 py-2 text-right">Cans</th>
-                  <th className="px-2 py-2 text-right">Pours</th>
-                  <th className="px-2 py-2 text-right">Cases</th>
-                  <th className="px-2 py-2 text-right">Emails</th>
-                  <th className="px-2 py-2">Status</th>
-                  <th className={`px-2 py-2 text-right ${STICKY_ACTIONS}`}>Actions</th>
+                  <th className="px-3 py-2.5">Date</th>
+                  <th className="px-3 py-2.5">Market</th>
+                  <th className="px-3 py-2.5 hidden 2xl:table-cell">RMM</th>
+                  <th className="px-3 py-2.5">Activity</th>
+                  <th className="px-3 py-2.5">Name</th>
+                  <th className="px-2.5 py-2.5 text-right">Days</th>
+                  <th className="px-2.5 py-2.5 text-right">Cans</th>
+                  <th className="px-2.5 py-2.5 text-right">Pours</th>
+                  <th className="px-2.5 py-2.5 text-right">Cases</th>
+                  <th className="px-2.5 py-2.5 text-right">Emails</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {events.length === 0 && !loading ? (
                   <tr>
-                    <td colSpan={13} className="px-3 py-8 text-center opacity-55 text-sm">
+                    <td
+                      colSpan={13}
+                      className="px-4 py-10 text-center text-sm"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
                       No plan rows
                       {month ? " for this month" : ""}
                       {marketFilter ? " and market" : ""}
@@ -958,150 +991,264 @@ export default function FieldMarketing() {
                 {events.map((row) => {
                   const isDraft = row.status !== "submitted";
                   const booked = isBooked(row);
+                  const cansVal = row.loggedFullCans ?? (row.plannedFullCans || null);
+                  const poursVal = row.loggedPourSamples ?? (row.plannedPourSamples || null);
+                  const casesVal = row.loggedCases;
+                  const emailsVal = row.loggedEmails ?? (row.plannedEmails || null);
+                  const badgeText = resultsBadge(
+                    row.resultsCounted,
+                    isClient ? 0 : row.resultsPending,
+                  );
                   return (
                     <tr
                       key={row.id}
-                      className="border-b spark-divider-faint spark-row-hover"
+                      className="spark-row-hover transition-colors"
+                      style={{
+                        borderBottom: "1px solid var(--spark-hairline)",
+                        boxShadow: row.setupDay
+                          ? `inset 3px 0 0 ${ORANGE}`
+                          : undefined,
+                      }}
                     >
-                      <td className="px-3 py-2">
+                      <td className="px-3.5 py-3 align-top">
                         {isDraft ? (
                           <input
                             type="checkbox"
-                            className="checkbox checkbox-xs"
+                            className="checkbox checkbox-xs mt-0.5"
                             checked={selected.has(row.id)}
                             onChange={() => toggleRow(row.id)}
                             aria-label={`Select ${row.name}`}
                           />
                         ) : null}
                       </td>
-                      <td className="px-2 py-2 whitespace-nowrap tabular-nums text-sm">
-                        {fmtDay(row.startsOn)}
+                      <td className="px-3 py-3 align-top whitespace-nowrap tabular-nums">
+                        <span
+                          className="block text-[13px] font-semibold leading-snug"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {fmtDay(row.startsOn)}
+                        </span>
                         {row.supportTimes ? (
-                          <span className="block text-[11px] opacity-50">{row.supportTimes}</span>
+                          <span
+                            className="block mt-0.5 text-[11px]"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {row.supportTimes}
+                          </span>
                         ) : null}
                       </td>
-                      <td className="px-2 py-2 whitespace-nowrap text-sm">
+                      <td
+                        className="px-3 py-3 align-top whitespace-nowrap text-[13px] font-medium"
+                        style={{ color: "var(--spark-text)" }}
+                      >
                         {row.marketLabel}
                       </td>
-                      <td className="px-2 py-2 whitespace-nowrap text-sm opacity-70 hidden 2xl:table-cell">
+                      <td
+                        className="px-3 py-3 align-top whitespace-nowrap text-[13px] hidden 2xl:table-cell"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
                         {row.managerName}
                       </td>
-                      <td className="px-2 py-2 text-sm opacity-80 max-w-[130px]">
-                        <span className="block truncate">{row.activityLabel}</span>
+                      <td className="px-3 py-3 align-top min-w-[185px] max-w-[260px]">
+                        <span
+                          className="block text-[13px] font-medium leading-snug"
+                          style={{ color: "var(--spark-text)" }}
+                          title={row.activityLabel}
+                        >
+                          {row.activityLabel}
+                        </span>
                         {row.setupDay ? (
-                          <span className="block text-[11px] truncate" style={{ color: ORANGE }}>
+                          <span
+                            className="block mt-0.5 text-[11px] font-medium"
+                            style={{ color: DANGER_INK }}
+                          >
                             Setup / load-in · not an event day
                           </span>
                         ) : null}
                         {row.supportLabel ? (
-                          <span className="block text-[11px] opacity-50 truncate">
+                          <span
+                            className="block mt-0.5 text-[11px] truncate"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
                             {row.supportOther
                               ? `${row.supportLabel}: ${row.supportOther}`
                               : row.supportLabel}
                           </span>
                         ) : null}
                         {row.samplingLabel ? (
-                          <span className="block text-[11px] opacity-50 truncate">
+                          <span
+                            className="block mt-0.5 text-[11px]"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
                             {row.samplingLabel}
                           </span>
                         ) : null}
                         {row.skuNames?.length ? (
-                          <span className="block text-[11px] opacity-50 truncate">
+                          <span
+                            className="block mt-0.5 text-[11px] truncate"
+                            style={{ color: "var(--spark-text-meta)" }}
+                            title={row.skuNames.join(", ")}
+                          >
                             {row.skuNames.join(", ")}
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-2 py-2 text-sm font-medium max-w-[160px]">
-                        <span className="truncate block" title={row.name}>
+                      <td className="px-3 py-3 align-top min-w-[200px] max-w-[320px]">
+                        <span
+                          className="block text-[13px] font-semibold leading-snug"
+                          style={{ color: "var(--spark-text)" }}
+                          title={row.name}
+                        >
                           {row.name}
                         </span>
                         {row.address ? (
                           <span
-                            className="block text-[11px] opacity-45 truncate"
+                            className="block mt-0.5 text-[11px] truncate"
+                            style={{ color: "var(--spark-text-meta)" }}
                             title={row.address}
                           >
                             {row.address}
                           </span>
                         ) : booksWithIgnite(row) ? (
-                          <span className="block text-[11px]" style={{ color: ORANGE }}>
+                          <span
+                            className="block mt-0.5 text-[11px] font-medium"
+                            style={{ color: DANGER_INK }}
+                          >
                             Needs address
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-sm">
-                        {!showsDays(row.activity) ? "—" : row.setupDay ? "setup" : row.days}
-                      </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-sm">
-                        {fmtNum(row.loggedFullCans ?? (row.plannedFullCans || null))}
-                      </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-sm">
-                        {fmtNum(row.loggedPourSamples ?? (row.plannedPourSamples || null))}
-                      </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-sm">
-                        {fmtNum(row.loggedCases)}
-                      </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-sm">
-                        {fmtNum(row.loggedEmails ?? (row.plannedEmails || null))}
-                      </td>
-                      <td className="px-2 py-2 whitespace-nowrap text-xs">
-                        {booked && row.requestUuid ? (
-                          <Link
-                            to={`/request/view/${row.requestUuid}`}
-                            className="inline-block px-2 py-0.5 rounded border border-white/10 hover:border-white/30"
-                            style={{ color: "#f2f3ee" }}
-                            title="Open the request"
+                      <td className="px-2.5 py-3 align-top text-right tabular-nums text-[13px] whitespace-nowrap">
+                        {!showsDays(row.activity) ? (
+                          <span style={{ color: "var(--spark-faint)" }}>—</span>
+                        ) : row.setupDay ? (
+                          <span
+                            className="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold"
+                            style={{
+                              color: "var(--spark-warn-badge-ink)",
+                              background: "var(--spark-warn-badge-bg)",
+                            }}
                           >
-                            {rowStatus(row)} ↗
-                          </Link>
+                            Setup
+                          </span>
                         ) : (
                           <span
-                            className="inline-block px-2 py-0.5 rounded border border-white/10"
-                            style={{
-                              color: row.requestCancelled
-                                ? ORANGE
-                                : row.status === "submitted"
-                                  ? "#f2f3ee"
-                                  : hasLogged(row)
-                                    ? "rgba(var(--spark-ink-rgb),0.7)"
-                                    : "rgba(var(--spark-ink-rgb),0.55)",
-                            }}
+                            className="font-semibold"
+                            style={{ color: "var(--spark-text)" }}
                           >
-                            {rowStatus(row)}
+                            {row.days}
                           </span>
                         )}
-                        {resultsBadge(
-                          row.resultsCounted,
-                          isClient ? 0 : row.resultsPending,
-                        ) ? (
-                          <button
-                            type="button"
-                            className="block mt-1 mono text-[10px] px-2 py-0.5 rounded-full"
-                            style={{
-                              letterSpacing: "0.08em",
-                              color: row.resultsCounted ? "#f2f3ee" : "#ef5a2a",
-                              background: row.resultsCounted
-                                ? "rgba(var(--spark-accent-rgb),0.10)"
-                                : "rgba(239,90,42,0.10)",
-                              border: row.resultsCounted
-                                ? "1px solid rgba(var(--spark-accent-rgb),0.3)"
-                                : "1px solid rgba(239,90,42,0.3)",
-                            }}
-                            onClick={() => setResultsFor(row)}
-                            title="Planned vs actual from the recaps pushed to this plan"
-                          >
-                            {resultsBadge(
-                              row.resultsCounted,
-                              isClient ? 0 : row.resultsPending,
-                            )}
-                          </button>
-                        ) : null}
                       </td>
-                      <td className={`px-2 py-2 text-right ${STICKY_ACTIONS}`}>
-                        <div className="flex flex-wrap gap-1 justify-end w-[150px] ml-auto">
+                      <td
+                        className={`px-2.5 py-3 align-top text-right tabular-nums text-[13px] whitespace-nowrap ${cansVal != null ? "font-semibold" : ""}`}
+                        style={{
+                          color: cansVal != null ? "var(--spark-text)" : "var(--spark-faint)",
+                        }}
+                      >
+                        {fmtNum(cansVal)}
+                      </td>
+                      <td
+                        className={`px-2.5 py-3 align-top text-right tabular-nums text-[13px] whitespace-nowrap ${poursVal != null ? "font-semibold" : ""}`}
+                        style={{
+                          color: poursVal != null ? "var(--spark-text)" : "var(--spark-faint)",
+                        }}
+                      >
+                        {fmtNum(poursVal)}
+                      </td>
+                      <td
+                        className={`px-2.5 py-3 align-top text-right tabular-nums text-[13px] whitespace-nowrap ${casesVal != null ? "font-semibold" : ""}`}
+                        style={{
+                          color: casesVal != null ? "var(--spark-text)" : "var(--spark-faint)",
+                        }}
+                      >
+                        {fmtNum(casesVal)}
+                      </td>
+                      <td
+                        className={`px-2.5 py-3 align-top text-right tabular-nums text-[13px] whitespace-nowrap ${emailsVal != null ? "font-semibold" : ""}`}
+                        style={{
+                          color: emailsVal != null ? "var(--spark-text)" : "var(--spark-faint)",
+                        }}
+                      >
+                        {fmtNum(emailsVal)}
+                      </td>
+                      <td className="px-3 py-3 align-top whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1.5">
+                          {booked && row.requestUuid ? (
+                            <Link
+                              to={`/request/view/${row.requestUuid}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors no-underline hover:underline underline-offset-2"
+                              style={{
+                                color: "var(--spark-text)",
+                                background: "var(--spark-surface-2)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                              title="Open the request"
+                            >
+                              {rowStatus(row)} ↗
+                            </Link>
+                          ) : (
+                            <span
+                              className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold"
+                              style={
+                                row.requestCancelled
+                                  ? {
+                                      color: DANGER_INK,
+                                      background: "rgba(210, 72, 27, 0.10)",
+                                      border: "1px solid rgba(210, 72, 27, 0.30)",
+                                    }
+                                  : row.status === "submitted"
+                                    ? {
+                                        color: "var(--spark-ok-ink)",
+                                        background: "var(--spark-ok-bg)",
+                                        border: "1px solid var(--spark-ok-border)",
+                                      }
+                                    : hasLogged(row)
+                                      ? {
+                                          color: "var(--spark-text)",
+                                          background: "var(--spark-surface-2)",
+                                          border: "1px solid var(--spark-border)",
+                                        }
+                                      : {
+                                          color: "var(--spark-text-meta)",
+                                          background: "transparent",
+                                          border: "1px solid var(--spark-border)",
+                                        }
+                              }
+                            >
+                              {rowStatus(row)}
+                            </span>
+                          )}
+                          {badgeText ? (
+                            <button
+                              type="button"
+                              className="inline-flex items-center mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full cursor-pointer transition-opacity hover:opacity-85"
+                              style={{
+                                letterSpacing: "0.03em",
+                                color: row.resultsCounted
+                                  ? "var(--spark-ok-ink)"
+                                  : DANGER_INK,
+                                background: row.resultsCounted
+                                  ? "var(--spark-ok-bg)"
+                                  : "rgba(210, 72, 27, 0.10)",
+                                border: row.resultsCounted
+                                  ? "1px solid var(--spark-ok-border)"
+                                  : "1px solid rgba(210, 72, 27, 0.32)",
+                              }}
+                              onClick={() => setResultsFor(row)}
+                              title="Planned vs actual from the recaps pushed to this plan"
+                            >
+                              {badgeText}
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 align-top text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                           {row.canBook ? (
                             <button
                               type="button"
-                              className="spark-btn-ghost !px-2 !py-1 text-xs"
+                              className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
                               disabled={submitting}
                               onClick={() => void pushToIgnite([row.id])}
                               title={
@@ -1119,7 +1266,7 @@ export default function FieldMarketing() {
                           ) : null}
                           {row.canBook && booksWithIgnite(row) ? (
                             <a
-                              className="spark-btn-ghost !px-2 !py-1 text-xs inline-flex items-center"
+                              className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium inline-flex items-center"
                               href={requestFormHref(row)}
                               title="Open the full Event Activation request form, prefilled from this plan row"
                             >
@@ -1129,7 +1276,7 @@ export default function FieldMarketing() {
                           {!booked ? (
                             <button
                               type="button"
-                              className="spark-btn-ghost !px-2 !py-1 text-xs"
+                              className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
                               onClick={() => openEdit(row)}
                             >
                               Edit
@@ -1137,7 +1284,7 @@ export default function FieldMarketing() {
                           ) : (
                             <button
                               type="button"
-                              className="spark-btn-ghost !px-2 !py-1 text-xs"
+                              className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
                               onClick={() => openForecast(row)}
                               title="Planned full cans / 4oz pours / emails for the scorecard"
                             >
@@ -1146,7 +1293,7 @@ export default function FieldMarketing() {
                           )}
                           <button
                             type="button"
-                            className="spark-btn-ghost !px-2 !py-1 text-xs"
+                            className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
                             onClick={() => {
                               setForecastId(null);
                               setLoggingId(loggingId === row.id ? null : row.id);
@@ -1163,8 +1310,11 @@ export default function FieldMarketing() {
                           </button>
                           <button
                             type="button"
-                            className="spark-btn-ghost !px-2 !py-1 text-xs"
-                            style={{ color: ORANGE }}
+                            className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
+                            style={{
+                              color: DANGER_INK,
+                              borderColor: "rgba(210, 72, 27, 0.28)",
+                            }}
                             disabled={deleting}
                             onClick={() => setConfirmRow(row)}
                             aria-label={`Delete ${row.name}`}
@@ -1180,18 +1330,29 @@ export default function FieldMarketing() {
             </table>
           </div>
           {forecastId ? (
-            <div className="border-t border-white/10 p-3 flex flex-wrap gap-2 items-end bg-black/30">
+            <div
+              className="p-4 flex flex-wrap gap-3 items-end"
+              style={{
+                borderTop: "1px solid var(--spark-border)",
+                background: "var(--spark-surface-2)",
+              }}
+            >
               {(() => {
                 const row = events.find((r) => r.id === forecastId);
                 if (!row) return null;
                 return (
                   <>
-                    <p className="text-xs opacity-60 w-full">
+                    <p
+                      className="text-xs font-medium w-full"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
                       Forecast · {row.name} · blank = not forecast
                     </p>
                     {showsCans(row.activity) ? (
                       <label className="text-xs space-y-1">
-                        <span className="opacity-60 block">Planned full cans</span>
+                        <span className="block" style={{ color: "var(--spark-text-meta)" }}>
+                          Planned full cans
+                        </span>
                         <input
                           className="input input-bordered input-sm"
                           inputMode="numeric"
@@ -1204,7 +1365,9 @@ export default function FieldMarketing() {
                     ) : null}
                     {showsPours(row.activity) ? (
                       <label className="text-xs space-y-1">
-                        <span className="opacity-60 block">Planned 4oz pours</span>
+                        <span className="block" style={{ color: "var(--spark-text-meta)" }}>
+                          Planned 4oz pours
+                        </span>
                         <input
                           className="input input-bordered input-sm"
                           inputMode="numeric"
@@ -1216,7 +1379,9 @@ export default function FieldMarketing() {
                       </label>
                     ) : null}
                     <label className="text-xs space-y-1">
-                      <span className="opacity-60 block">Planned emails</span>
+                      <span className="block" style={{ color: "var(--spark-text-meta)" }}>
+                        Planned emails
+                      </span>
                       <input
                         className="input input-bordered input-sm"
                         inputMode="numeric"
@@ -1227,7 +1392,10 @@ export default function FieldMarketing() {
                       />
                     </label>
                     {showsDays(row.activity) ? (
-                      <label className="text-xs inline-flex items-center gap-2 pb-2">
+                      <label
+                        className="text-xs inline-flex items-center gap-2 pb-2"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
                         <input
                           type="checkbox"
                           className="checkbox checkbox-xs"
@@ -1259,13 +1427,22 @@ export default function FieldMarketing() {
             </div>
           ) : null}
           {loggingId ? (
-            <div className="border-t border-white/10 p-3 flex flex-wrap gap-2 items-end bg-black/30">
+            <div
+              className="p-4 flex flex-wrap gap-3 items-end"
+              style={{
+                borderTop: "1px solid var(--spark-border)",
+                background: "var(--spark-surface-2)",
+              }}
+            >
               {(() => {
                 const row = events.find((r) => r.id === loggingId);
                 if (!row) return null;
                 return (
                   <>
-                    <p className="text-xs opacity-60 w-full">
+                    <p
+                      className="text-xs font-medium w-full"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
                       Log results · {row.name}
                     </p>
                     {showsCans(row.activity) ? (
@@ -1346,8 +1523,11 @@ export default function FieldMarketing() {
         )}
 
         {board?.canRestore ? (
-          <div className="space-y-2">
-            <label className="text-xs inline-flex items-center gap-2 opacity-70">
+          <div className="space-y-2.5">
+            <label
+              className="text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
               <input
                 type="checkbox"
                 className="checkbox checkbox-xs"
@@ -1357,46 +1537,89 @@ export default function FieldMarketing() {
               Show deleted plans (Ignite admins)
             </label>
             {showDeleted ? (
-              <section className="rounded-xl border border-white/10 overflow-hidden">
-                <p className="px-3 pt-3 text-xs opacity-60">
+              <section className="spark-card overflow-hidden">
+                <p
+                  className="px-4 pt-3.5 pb-2 text-xs"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
                   Restoring brings the plan back. A request the delete cancelled stays
                   cancelled — book the plan again if it's back on.
                 </p>
                 <div className="overflow-x-auto">
-                  <table className="table table-sm w-full">
+                  <table className="table table-sm w-full border-collapse">
                     <thead>
-                      <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider opacity-60">
-                        <th className="px-3 py-2">Date</th>
-                        <th className="px-2 py-2">Market</th>
-                        <th className="px-2 py-2">Name</th>
-                        <th className="px-2 py-2">Deleted</th>
-                        <th className="px-2 py-2">Request</th>
-                        <th className="px-2 py-2 text-right">Actions</th>
+                      <tr
+                        className="text-left text-[11px] font-semibold uppercase tracking-[0.08em]"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          borderTop: "1px solid var(--spark-hairline)",
+                          borderBottom: "1px solid var(--spark-border)",
+                          color: "var(--spark-text-meta)",
+                        }}
+                      >
+                        <th className="px-3.5 py-2.5">Date</th>
+                        <th className="px-3 py-2.5">Market</th>
+                        <th className="px-3 py-2.5">Name</th>
+                        <th className="px-3 py-2.5">Deleted</th>
+                        <th className="px-3 py-2.5">Request</th>
+                        <th className="px-3 py-2.5 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {deletedEvents.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="px-3 py-6 text-center opacity-55 text-sm">
+                          <td
+                            colSpan={6}
+                            className="px-4 py-8 text-center text-sm"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
                             No deleted plans for this filter.
                           </td>
                         </tr>
                       ) : null}
                       {deletedEvents.map((row) => (
-                        <tr key={row.id} className="border-b border-white/5 opacity-80">
-                          <td className="px-3 py-2 whitespace-nowrap tabular-nums text-sm">
+                        <tr
+                          key={row.id}
+                          className="spark-row-hover"
+                          style={{ borderBottom: "1px solid var(--spark-hairline)" }}
+                        >
+                          <td
+                            className="px-3.5 py-2.5 whitespace-nowrap tabular-nums text-[13px] font-medium"
+                            style={{ color: "var(--spark-text)" }}
+                          >
                             {fmtDay(row.startsOn)}
                           </td>
-                          <td className="px-2 py-2 whitespace-nowrap text-sm">{row.marketLabel}</td>
-                          <td className="px-2 py-2 text-sm">
-                            <span className="block truncate max-w-[240px]">{row.name}</span>
-                            <span className="block text-[11px] opacity-50">{row.activityLabel}</span>
+                          <td
+                            className="px-3 py-2.5 whitespace-nowrap text-[13px]"
+                            style={{ color: "var(--spark-text)" }}
+                          >
+                            {row.marketLabel}
                           </td>
-                          <td className="px-2 py-2 text-xs opacity-70 whitespace-nowrap">
+                          <td className="px-3 py-2.5 text-[13px]">
+                            <span
+                              className="block truncate max-w-[260px] font-medium"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {row.name}
+                            </span>
+                            <span
+                              className="block text-[11px]"
+                              style={{ color: "var(--spark-text-meta)" }}
+                            >
+                              {row.activityLabel}
+                            </span>
+                          </td>
+                          <td
+                            className="px-3 py-2.5 text-xs whitespace-nowrap"
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
                             {row.deletedAt ? new Date(row.deletedAt).toLocaleString() : ""}
                             {row.deletedByName ? ` · ${row.deletedByName}` : ""}
                           </td>
-                          <td className="px-2 py-2 text-xs whitespace-nowrap">
+                          <td
+                            className="px-3 py-2.5 text-xs whitespace-nowrap"
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
                             {row.requestCode
                               ? row.deleteCancelledRequest
                                 ? `${row.requestCode} cancelled`
@@ -1405,10 +1628,10 @@ export default function FieldMarketing() {
                                   : `${row.requestCode} cancelled`
                               : "—"}
                           </td>
-                          <td className="px-2 py-2 text-right">
+                          <td className="px-3 py-2.5 text-right">
                             <button
                               type="button"
-                              className="spark-btn-ghost !px-2 !py-1 text-xs"
+                              className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
                               disabled={restoringId === row.id}
                               onClick={() => void restore(row.id)}
                             >
@@ -1426,15 +1649,32 @@ export default function FieldMarketing() {
         ) : null}
 
         {!marketFilter && managers.length ? (
-          <details className="text-sm opacity-70">
-            <summary className="cursor-pointer label-mini mb-2">RMM directory</summary>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 mt-2">
+          <details className="text-sm">
+            <summary
+              className="cursor-pointer label-mini mb-2 select-none"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              RMM directory
+            </summary>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mt-2">
               {managers.map((manager) => (
-                <div key={manager.market} className="rounded-lg border border-white/10 p-3">
-                  <p className="font-medium">{manager.marketLabel}</p>
-                  <p>{manager.name}</p>
-                  <p className="opacity-60">{manager.phone}</p>
-                  <a href={`mailto:${manager.email}`}>{manager.email}</a>
+                <div key={manager.market} className="spark-card p-3.5 space-y-0.5">
+                  <p className="font-semibold text-sm" style={{ color: "var(--spark-text)" }}>
+                    {manager.marketLabel}
+                  </p>
+                  <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
+                    {manager.name}
+                  </p>
+                  <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                    {manager.phone}
+                  </p>
+                  <a
+                    href={`mailto:${manager.email}`}
+                    className="inline-block text-xs underline underline-offset-2 pt-0.5"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {manager.email}
+                  </a>
                 </div>
               ))}
             </div>

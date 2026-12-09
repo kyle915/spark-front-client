@@ -1,3 +1,5 @@
+import SparkInfoTip from "@/shared/SparkInfoTip";
+
 export type ScorecardKpi = {
   key: string;
   label: string;
@@ -26,13 +28,13 @@ function pctOf(logged: number | null, target: number): number {
 /**
  * One scorecard bucket. Leads with the actual result (manual log, else
  * approved recaps on the plan) against the monthly target; the plan's
- * forecast is secondary and "not forecast" when no plan in scope gave one.
+ * forecast is secondary and "No forecast" when no plan in scope gave one.
  */
 export default function ScorecardKpiCard({
   kpi,
   loading = false,
   showTarget = true,
-  className = "spark-card p-4",
+  className = "spark-card p-4 flex flex-col justify-between",
 }: {
   kpi: ScorecardKpi;
   loading?: boolean;
@@ -43,66 +45,93 @@ export default function ScorecardKpiCard({
   const hasActual = kpi.logged != null;
   return (
     <article className={className}>
-      <p className="label-mini mb-2">{kpi.label}</p>
-      <p className="tab-num text-2xl lg:text-3xl font-bold leading-none">
-        <span
-          style={{
-            color: hasActual
-              ? "var(--spark-lime, #f2f3ee)"
-              : "rgba(var(--spark-ink-rgb),0.35)",
-          }}
-        >
-          {loading ? "…" : fmtNum(kpi.logged)}
-        </span>
-        {showTarget ? (
-          <span className="text-sm font-normal opacity-60 text-white">
-            {" "}
-            / {kpi.target.toLocaleString()}
-          </span>
-        ) : null}
-      </p>
-      <p className="mt-2 text-xs opacity-75">
-        Actual {unitFor(kpi.logged ?? 0, kpi.unit)}
-        {hasActual ? "" : " · nothing reported yet"}
-      </p>
-      <p className="mt-1 text-xs opacity-55">
-        Planned{" "}
-        {kpi.planned == null
-          ? "· not forecast on these plans"
-          : `${kpi.planned.toLocaleString()} ${unitFor(kpi.planned, kpi.unit)}`}
-      </p>
-      {showTarget ? (
-        <div className="mt-3" aria-hidden>
-          <div
-            className="h-1.5 w-full rounded-full overflow-hidden"
-            style={{ background: "rgba(var(--spark-ink-rgb),0.08)" }}
-          >
-            <div
-              className="h-full rounded-full transition-[width] duration-500"
-              style={{
-                width: `${Math.min(100, pct)}%`,
-                background: "var(--spark-lime, #f2f3ee)",
-                minWidth: hasActual && (kpi.logged ?? 0) > 0 ? 4 : 0,
-              }}
-            />
-          </div>
+      <div>
+        <div className="flex items-start justify-between gap-2 mb-3">
           <p
-            className="mt-1.5 mono text-[9px]"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+            className="text-[11px] font-semibold uppercase tracking-[0.11em] leading-snug"
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            ACTUAL {pct}% OF TARGET
+            {kpi.label}
+          </p>
+          {kpi.detail ? (
+            <SparkInfoTip
+              note={kpi.detail}
+              label={kpi.label}
+              className="shrink-0 -mt-0.5"
+            />
+          ) : null}
+        </div>
+        <p className="tab-num text-[28px] lg:text-[32px] font-bold tracking-tight leading-none">
+          <span
+            style={{
+              color: hasActual ? "var(--spark-text)" : "var(--spark-faint)",
+            }}
+          >
+            {loading ? "…" : fmtNum(kpi.logged)}
+          </span>
+          {showTarget ? (
+            <span
+              className="text-sm font-medium ml-1"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              / {kpi.target.toLocaleString()}
+            </span>
+          ) : null}
+        </p>
+        <div className="mt-2.5 space-y-0.5">
+          <p
+            className="text-xs font-medium"
+            style={{
+              color: hasActual
+                ? "var(--spark-text-secondary)"
+                : "var(--spark-text-meta)",
+            }}
+          >
+            Actual {unitFor(kpi.logged ?? 0, kpi.unit)}
+            {hasActual ? "" : " · none yet"}
+          </p>
+          <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            {kpi.planned == null
+              ? "No forecast"
+              : `Planned: ${kpi.planned.toLocaleString()} ${unitFor(kpi.planned, kpi.unit)}`}
           </p>
         </div>
-      ) : null}
+        {showTarget ? (
+          <div className="mt-3" aria-hidden>
+            <div
+              className="h-1.5 w-full rounded-full overflow-hidden"
+              style={{ background: "var(--spark-surface-2)" }}
+            >
+              <div
+                className="h-full rounded-full transition-[width] duration-500"
+                style={{
+                  width: `${Math.min(100, pct)}%`,
+                  background:
+                    pct >= 100 ? "var(--spark-ok-ink)" : "var(--spark-lime)",
+                  minWidth: hasActual && (kpi.logged ?? 0) > 0 ? 4 : 0,
+                }}
+              />
+            </div>
+            <p
+              className="mt-1.5 mono text-[10px] font-medium"
+              style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
+            >
+              {pct}% OF TARGET
+            </p>
+          </div>
+        ) : null}
+      </div>
       {kpi.note ? (
         <p
-          className="mt-2 text-[11px] leading-snug"
-          style={{ color: "var(--spark-text-secondary)" }}
+          className="mt-3 pt-2.5 text-[11px] leading-snug"
+          style={{
+            color: "var(--spark-text-meta)",
+            borderTop: "1px solid var(--spark-hairline)",
+          }}
         >
           {kpi.note}
         </p>
       ) : null}
-      <p className="mt-2 text-xs leading-snug opacity-60">{kpi.detail}</p>
     </article>
   );
 }
