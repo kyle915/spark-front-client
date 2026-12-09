@@ -261,7 +261,7 @@ const WeekAheadPanel: React.FC<{
     <div
       className={
         hasTopRetailers
-          ? "grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch"
+          ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch"
           : undefined
       }
     >
@@ -637,14 +637,6 @@ const ClientInner: React.FC = () => {
 
       {/* Tab content */}
       {activeTab === "overview" && (<>
-        {tenantId ? (
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <HappeningTodayBanner tenantId={tenantId} />
-            </Suspense>
-          </ErrorBoundary>
-        ) : null}
-
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
           <div
             className="flex flex-wrap items-center gap-2.5"
@@ -779,10 +771,10 @@ const ClientInner: React.FC = () => {
             brief, pacing, and 4 approved field photos above the fold. Empty right
             slot expands the unified program card to full width automatically. */}
         <div
-          className={`space-y-4 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
+          className={`space-y-3.5 transition-opacity ${isHorizonPending ? "spark-pending-dim" : ""}`}
         >
-        <div className="grid grid-cols-1 gap-4 xl:gap-5 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
-          <div className="min-w-0 space-y-4">
+        <div className="grid grid-cols-1 gap-4 items-start xl:has-[.client-weekly-slot:not(:empty)]:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
+          <div className="min-w-0 space-y-3.5">
             {tenantId ? (
               <div className="spark-card overflow-hidden">
                 <Suspense fallback={<PanelSkeleton label="Loading your program" />}>
@@ -801,15 +793,17 @@ const ClientInner: React.FC = () => {
               </div>
             ) : null}
             {tenantId ? (
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <ProgramPacingBar tenantId={tenantId} />
-                </Suspense>
-              </ErrorBoundary>
+              <div className="empty:hidden">
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <ProgramPacingBar tenantId={tenantId} />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
             ) : null}
           </div>
           {tenantId ? (
-            <div className="client-weekly-slot min-w-0 xl:sticky xl:top-4 self-start">
+            <div className="client-weekly-slot min-w-0 xl:sticky xl:top-4 self-start empty:hidden">
               <ErrorBoundary fallback={null}>
                 <Suspense fallback={null}>
                   <ClientFieldProofStrip
@@ -834,61 +828,71 @@ const ClientInner: React.FC = () => {
             rangeLabel={horizonWindow.heading}
             sectionTitle="Program performance"
             headerControls={
-              <>
-                <LeafTabs
-                  ariaLabel="Chart date horizon"
-                  value={horizon}
-                  onChange={handleHorizonChange}
-                  options={SNAPSHOT_HORIZON_OPTIONS}
-                />
-                <button
-                  type="button"
-                  onClick={() => switchTab("performance")}
-                  className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
-                  style={{
-                    color: "var(--spark-text-secondary)",
-                    border: "1px solid var(--spark-border)",
-                    background: "transparent",
-                  }}
-                >
-                  <span>Deep dive</span>
-                  <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => switchTab("performance")}
+                className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
+                style={{
+                  color: "var(--spark-text-secondary)",
+                  border: "1px solid var(--spark-border)",
+                  background: "transparent",
+                }}
+              >
+                <span>Deep dive</span>
+                <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
+              </button>
             }
           />
         ) : null}
 
+        {/* Unified live shift, pre-shift low-stock guardrail, shelf OOS radar & reorder alerts band */}
         {tenantId ? (
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <FieldReorderLeadsCard
-                tenantId={tenantId}
-                brandName={brandLabel}
-              />
-            </Suspense>
-          </ErrorBoundary>
+          <section
+            aria-label="Live activity and stock alerts"
+            className="space-y-3.5 has-[.client-alert-slot-live:empty]:has-[.client-alert-slot-oos:empty]:has-[.client-alert-slot-leads:empty]:hidden"
+          >
+            <div className="client-alert-slot-live empty:hidden">
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <HappeningTodayBanner tenantId={tenantId} />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 items-start xl:has-[.client-alert-slot-oos:not(:empty)]:has-[.client-alert-slot-leads:not(:empty)]:grid-cols-2 has-[.client-alert-slot-oos:empty]:has-[.client-alert-slot-leads:empty]:hidden">
+              <div className="client-alert-slot-oos min-w-0 empty:hidden">
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <ShelfOosRadarCard
+                      tenantId={tenantId}
+                      brandName={brandLabel}
+                      startDate={horizonWindow.startDate}
+                      endDate={horizonWindow.endDate}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+              <div className="client-alert-slot-leads min-w-0 empty:hidden">
+                <ErrorBoundary fallback={null}>
+                  <Suspense fallback={null}>
+                    <FieldReorderLeadsCard
+                      tenantId={tenantId}
+                      brandName={brandLabel}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+            </div>
+          </section>
         ) : null}
 
         {tenantId ? (
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <ShelfOosRadarCard
-                tenantId={tenantId}
-                brandName={brandLabel}
-                startDate={horizonWindow.startDate}
-                endDate={horizonWindow.endDate}
-              />
-            </Suspense>
-          </ErrorBoundary>
-        ) : null}
-
-        {tenantId ? (
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <SharedDeckEngagementStrip tenantId={tenantId} />
-            </Suspense>
-          </ErrorBoundary>
+          <div className="empty:hidden">
+            <ErrorBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <SharedDeckEngagementStrip tenantId={tenantId} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
         ) : null}
 
       {program === "field" ? null : (

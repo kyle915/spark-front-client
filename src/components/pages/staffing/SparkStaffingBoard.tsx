@@ -18,8 +18,10 @@ import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import SparkEmptyState from "@/shared/SparkEmptyState";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import IgniteStaffingQueuePanel from "@/components/staffing/IgniteStaffingQueuePanel";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
@@ -145,7 +147,7 @@ const BulkBaPickerResults: React.FC<{
               width: 28,
               height: 28,
               background: "rgba(var(--spark-accent-rgb),0.15)",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             {initials(p.name)}
@@ -382,11 +384,26 @@ const Inner: React.FC<{
       return next;
     });
 
+  const toggleSelectMany = (eventIds: string[]) => {
+    if (eventIds.length === 0) return;
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const allChecked = eventIds.every((id) => next.has(id));
+      for (const id of eventIds) {
+        if (allChecked) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
   const exitBulk = () => {
     setBulkMode(false);
     setSelected(new Set());
     setPickerOpen(false);
   };
+
+  const bulkBarVisible = bulkMode || selected.size > 0;
 
   const runBulkAssign = (ambassadorId: string, name: string) => {
     const eventIds = [...selected];
@@ -457,7 +474,7 @@ const Inner: React.FC<{
           className="mono text-[11px]"
           style={{
             letterSpacing: "0.14em",
-            color: unstaffed > 0 ? "var(--spark-orange)" : "var(--spark-lime)",
+            color: unstaffed > 0 ? "var(--spark-orange)" : "var(--spark-ok-ink)",
             background:
               unstaffed > 0 ? "rgba(239,90,42,0.12)" : "rgba(var(--spark-accent-rgb),0.1)",
             border: `1px solid ${unstaffed > 0 ? "rgba(239,90,42,0.35)" : "rgba(var(--spark-accent-rgb),0.3)"}`,
@@ -478,17 +495,17 @@ const Inner: React.FC<{
         </span>
         <button
           hidden={view === "person"}
-          onClick={() => (bulkMode ? exitBulk() : setBulkMode(true))}
-          className="mono text-[11px] ml-auto rounded-full"
+          onClick={() => (bulkBarVisible ? exitBulk() : setBulkMode(true))}
+          className="mono text-[11px] ml-auto rounded-full cursor-pointer"
           style={{
             letterSpacing: "0.1em",
             padding: "4px 12px",
-            color: bulkMode ? "var(--spark-selected-ink)" : "var(--spark-lime)",
-            background: bulkMode ? "var(--spark-selected-bg)" : "transparent",
-            border: `1px solid ${bulkMode ? "var(--spark-lime)" : "rgba(var(--spark-accent-rgb),0.35)"}`,
+            color: bulkBarVisible ? "var(--spark-selected-ink)" : "var(--spark-ok-ink)",
+            background: bulkBarVisible ? "var(--spark-selected-bg)" : "transparent",
+            border: `1px solid ${bulkBarVisible ? "var(--spark-ok-ink)" : "var(--spark-ok-border, rgba(var(--spark-accent-rgb),0.35))"}`,
           }}
         >
-          {bulkMode ? "Exit bulk assign" : "Bulk assign"}
+          {bulkBarVisible ? "Clear selection" : "Bulk assign"}
         </button>
       </div>
 
@@ -572,7 +589,7 @@ const Inner: React.FC<{
         <div
           className="mb-4 px-4 py-2.5 rounded-xl text-sm"
           style={{
-            color: banner.ok ? "var(--spark-lime)" : "var(--spark-orange)",
+            color: banner.ok ? "var(--spark-ok-ink)" : "var(--spark-orange)",
             background: banner.ok
               ? "rgba(var(--spark-accent-rgb),0.1)"
               : "rgba(239,90,42,0.1)",
@@ -583,22 +600,42 @@ const Inner: React.FC<{
         </div>
       )}
 
-      {bulkMode && (
+      {bulkBarVisible && (
         <p className="text-xs mb-3" style={{ color: "var(--spark-text-meta)" }}>
-          Tap the shifts you want to fill, then choose one BA to book onto all
-          of them.
+          Check any venue row or shift slot, then assign one BA across all selected
+          shifts.
         </p>
       )}
 
       {rows.length === 0 ? (
-        <p
-          className="p-10 text-center text-sm"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          {filtersActive
-            ? "No shifts match these filters."
-            : "No shifts scheduled this week."}
-        </p>
+        <SparkEmptyState
+          title={
+            filtersActive
+              ? "No shifts match these filters"
+              : "No shifts scheduled this week"
+          }
+          body={
+            filtersActive
+              ? "Clear the client, search, or unstaffed filter to see the full week."
+              : "Use Prev or Next above to inspect another week."
+          }
+          action={
+            filtersActive ? (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  color: "var(--spark-text)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                Clear filters
+              </button>
+            ) : undefined
+          }
+        />
       ) : view === "person" ? (
         <StaffingRoster
           days={days}
@@ -614,7 +651,7 @@ const Inner: React.FC<{
         />
       ) : (
         <div className="overflow-x-auto">
-          <div style={{ minWidth: 900, paddingBottom: bulkMode ? 72 : 0 }}>
+          <div style={{ minWidth: 900, paddingBottom: bulkBarVisible ? 80 : 0 }}>
             {/* Header row: venue + 7 days */}
             <div
               className="grid"
@@ -652,7 +689,14 @@ const Inner: React.FC<{
             </div>
 
             {/* Body rows */}
-            {rows.map((row) => (
+            {rows.map((row) => {
+              const rowEventIds = days.flatMap((d) =>
+                (byRowDay.get(`${row.key}|${ymd(d)}`) ?? []).map((s) => s.eventId),
+              );
+              const rowAllSelected =
+                rowEventIds.length > 0 &&
+                rowEventIds.every((id) => selected.has(id));
+              return (
               <div
                 key={row.key}
                 className="grid"
@@ -662,7 +706,7 @@ const Inner: React.FC<{
                 }}
               >
                 <div
-                  className="px-3 py-2 min-w-0"
+                  className="px-3 py-2 min-w-0 flex items-start gap-2"
                   style={{
                     position: "sticky",
                     left: 0,
@@ -671,16 +715,26 @@ const Inner: React.FC<{
                     boxShadow: "1px 0 0 var(--spark-border)",
                   }}
                 >
-                  <p className="text-sm font-medium truncate">{row.label}</p>
-                  <p
-                    className="mono text-[9px] truncate"
-                    style={{
-                      letterSpacing: "0.1em",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    {row.brand}
-                  </p>
+                  <input
+                    type="checkbox"
+                    checked={rowAllSelected}
+                    onChange={() => toggleSelectMany(rowEventIds)}
+                    aria-label={`Select all shifts for ${row.label}`}
+                    title={`Select all shifts for ${row.label} this week`}
+                    className="mt-0.5 w-3.5 h-3.5 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate">{row.label}</p>
+                    <p
+                      className="mono text-[9px] truncate"
+                      style={{
+                        letterSpacing: "0.1em",
+                        color: "var(--spark-text-meta)",
+                      }}
+                    >
+                      {row.brand}
+                    </p>
+                  </div>
                 </div>
                 {days.map((d) => {
                   const cellShifts = byRowDay.get(`${row.key}|${ymd(d)}`) ?? [];
@@ -704,22 +758,33 @@ const Inner: React.FC<{
                                   : "rgba(239,90,42,0.06)",
                               border: `1px solid ${
                                 isSel
-                                  ? "var(--spark-lime)"
+                                  ? "var(--spark-ok-ink)"
                                   : s.isStaffed
                                     ? "rgba(var(--spark-accent-rgb),0.2)"
                                     : "rgba(239,90,42,0.25)"
                               }`,
                             }}
                           >
-                            {s.startTime ? (
-                              <p
-                                className="mono text-[9px] mb-1"
-                                style={{ color: "var(--spark-text-meta)" }}
-                              >
-                                {shiftTime(s.startLocal ?? s.startTime)}
-                                {s.endTime ? `–${shiftTime(s.endLocal ?? s.endTime)}` : ""}
-                              </p>
-                            ) : null}
+                            <div className="flex items-center justify-between gap-1 mb-1">
+                              {s.startTime ? (
+                                <p
+                                  className="mono text-[9px] m-0 truncate"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  {shiftTime(s.startLocal ?? s.startTime)}
+                                  {s.endTime ? `–${shiftTime(s.endLocal ?? s.endTime)}` : ""}
+                                </p>
+                              ) : (
+                                <span />
+                              )}
+                              <input
+                                type="checkbox"
+                                checked={isSel}
+                                onChange={() => toggleSelect(s.eventId)}
+                                aria-label={`Select ${venueLabel(s.store, s.eventName)} shift on ${ymd(d)}`}
+                                className="w-3.5 h-3.5 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+                              />
+                            </div>
                             <div className="flex flex-wrap gap-1 mb-1">
                               {s.assigned.map((a) => {
                                 const certTag =
@@ -767,17 +832,17 @@ const Inner: React.FC<{
                                   ? toggleSelect(s.eventId)
                                   : openAssign(s)
                               }
-                              className="mono text-[9px] w-full rounded"
+                              className="mono text-[9px] w-full rounded cursor-pointer"
                               style={{
                                 letterSpacing: "0.08em",
                                 padding: "3px 0",
                                 color: bulkMode
                                   ? isSel
                                     ? "var(--spark-on-accent)"
-                                    : "var(--spark-lime)"
+                                    : "var(--spark-ok-ink)"
                                   : s.isStaffed
                                     ? "rgba(var(--spark-ink-rgb),0.55)"
-                                    : "var(--spark-lime)",
+                                    : "var(--spark-ok-ink)",
                                 background: bulkMode
                                   ? isSel
                                     ? "var(--spark-lime)"
@@ -806,7 +871,7 @@ const Inner: React.FC<{
                               <button
                                 onClick={() => runRebook(s.eventId)}
                                 disabled={isRebooking}
-                                className="mono text-[9px] w-full rounded mt-1"
+                                className="mono text-[9px] w-full rounded mt-1 cursor-pointer"
                                 style={{
                                   letterSpacing: "0.06em",
                                   padding: "3px 0",
@@ -827,46 +892,43 @@ const Inner: React.FC<{
                   );
                 })}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* Bulk action bar */}
-      {bulkMode && (
+      {/* Floating bulk assignment bar — auto-reveals on first checkbox click */}
+      {bulkBarVisible && (
         <div
-          className="fixed left-0 right-0 bottom-0 z-40 px-5 py-3 flex items-center gap-3 flex-wrap"
-          style={{
-            background: "var(--spark-panel, #14181a)",
-            borderTop: "1px solid var(--spark-border)",
-          }}
+          className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+          role="region"
+          aria-label="Bulk assign selected shifts"
         >
-          <span className="text-sm font-semibold">
-            {selected.size} shift{selected.size === 1 ? "" : "s"} selected
-          </span>
-          {selected.size > 0 && (
+          <div className="spark-floating-bulk-pill">
+            <span className="spark-floating-bulk-count tab-num">
+              {selected.size} shift{selected.size === 1 ? "" : "s"} selected
+            </span>
             <button
-              onClick={() => setSelected(new Set())}
-              className="mono text-[11px]"
-              style={{ color: "var(--spark-text-meta)", letterSpacing: "0.08em" }}
+              type="button"
+              onClick={exitBulk}
+              disabled={isAssigning}
+              aria-label="Clear shift selection"
+              title="Clear selection"
+              className="spark-floating-bulk-clear"
             >
-              CLEAR
+              <X size={13} strokeWidth={2} aria-hidden />
             </button>
-          )}
-          <button
-            onClick={() => setPickerOpen(true)}
-            disabled={selected.size === 0 || isAssigning}
-            className="ml-auto px-4 py-2 rounded-xl text-sm font-semibold"
-            style={{
-              background:
-                selected.size === 0 ? "rgba(var(--spark-ink-rgb),0.08)" : "var(--spark-lime)",
-              color: selected.size === 0 ? "rgba(var(--spark-ink-rgb),0.4)" : "var(--spark-on-accent)",
-              border: "none",
-              cursor: selected.size === 0 ? "default" : "pointer",
-            }}
-          >
-            {isAssigning ? "Assigning…" : "Assign a BA →"}
-          </button>
+            <span className="spark-floating-bulk-divider" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              disabled={selected.size === 0 || isAssigning}
+              className="spark-floating-bulk-primary"
+            >
+              {isAssigning ? "Assigning…" : "Assign a BA →"}
+            </button>
+          </div>
         </div>
       )}
 
@@ -980,16 +1042,7 @@ export default function SparkStaffingBoard() {
 
       <IgniteStaffingQueuePanel tenantId={tenantId} />
 
-      <Suspense
-        fallback={
-          <p
-            className="p-10 text-center text-sm"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading the week…
-          </p>
-        }
-      >
+      <Suspense fallback={<PanelSkeleton label="Loading staffing board" />}>
         <Inner
           key={tenantId ?? "none"}
           weekStart={weekStart}

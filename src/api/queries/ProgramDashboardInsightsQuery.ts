@@ -199,6 +199,37 @@ export const ProgramDashboardInsightsQuery = graphql`
           liftPct
         }
       }
+      visionTelemetry {
+        taggedPhotoCount
+        avgQualityScore
+        issueCounts {
+          blurry
+          dark
+          overexposed
+          obstructed
+          lowResolution
+        }
+        settingLift {
+          setting
+          label
+          photoCount
+          demosCount
+          unitsSold
+          avgUnitsPerDemo
+          conversionPct
+        }
+        crowdSizeBreakdown {
+          bucket
+          label
+          photoCount
+          demosCount
+          avgUnitsPerDemo
+          conversionPct
+        }
+        skuVisualMatchRatePct
+        skuMatchedRecaps
+        skuEvaluatedRecaps
+      }
     }
   }
 `;

@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useState, useTransition } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -32,13 +32,14 @@ import type { PilotMutationsRespondStoreActionMutation as RespondActionType } fr
 import type { PilotMutationsReassignStoreActionMutation as ReassignActionType } from "@/api/mutations/__generated__/PilotMutationsReassignStoreActionMutation.graphql";
 import type { PilotMutationsVerifyRestockMutation as VerifyRestockType } from "@/api/mutations/__generated__/PilotMutationsVerifyRestockMutation.graphql";
 import type { PilotMutationsSetBuyerDigestMutation as SetBuyerDigestType } from "@/api/mutations/__generated__/PilotMutationsSetBuyerDigestMutation.graphql";
-import { Download } from "lucide-react";
+import { CalendarClock, Download } from "lucide-react";
 import { BuyerPitchDeckShareCard } from "./BuyerPitchDeckShareCard";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import SparkSheet from "@/shared/SparkSheet";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import PresentModeControl from "@/shared/PresentModeControl";
 import { REPORTS_HUB_TABS, STORE_BUYER_SUBTABS } from "@/shared/sparkHubNav";
@@ -135,12 +136,22 @@ const BuyerReportBody: React.FC<{
     Record<string, string>
   >({});
   const [banner, setBanner] = useState<string | null>(null);
+  const [digestSheetOpen, setDigestSheetOpen] = useState(false);
+  const wasDigestOpenRef = useRef(false);
   const [digestEnabled, setDigestEnabled] = useState(
     ws?.buyerWeeklyDigestEnabled ?? false,
   );
   const [digestEmails, setDigestEmails] = useState(
     ws?.buyerDigestRecipientEmails || "",
   );
+
+  useEffect(() => {
+    if (digestSheetOpen && !wasDigestOpenRef.current) {
+      setDigestEnabled(ws?.buyerWeeklyDigestEnabled ?? false);
+      setDigestEmails(ws?.buyerDigestRecipientEmails || "");
+    }
+    wasDigestOpenRef.current = digestSheetOpen;
+  }, [digestSheetOpen, ws?.buyerWeeklyDigestEnabled, ws?.buyerDigestRecipientEmails]);
 
   const reportRows = useMemo(() => {
     const raw = report?.rows ?? [];
@@ -185,30 +196,54 @@ const BuyerReportBody: React.FC<{
     return <PanelSkeleton label="Loading buyer report" />;
   }
 
+  const canManageDigest = Boolean(ws.canManagePos || ws.isBrandAdmin);
+  const liveDigestEnabled = ws.buyerWeeklyDigestEnabled ?? digestEnabled;
+
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-5 w-full">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <span className="tab-num" style={META}>
           Period {report.periodStart} → {report.periodEnd} ·{" "}
           <strong style={{ color: "var(--spark-text)" }}>{report.totalVisits}</strong> visits · Supported spend{" "}
           <strong style={{ color: "var(--spark-text)" }}>${report.totalSupportedCost}</strong>
         </span>
-        {ws.providers.length > 0 ? (
-          <select
-            value={providerUuid}
-            onChange={(e) => setProviderUuid(e.target.value)}
-            aria-label="Field provider filter"
-            className="px-3 py-1.5 rounded-lg text-xs"
-            style={FIELD_STYLE}
-          >
-            <option value="">All field providers</option>
-            {ws.providers.map((p) => (
-              <option key={p.uuid} value={p.uuid}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {ws.providers.length > 0 ? (
+            <select
+              value={providerUuid}
+              onChange={(e) => setProviderUuid(e.target.value)}
+              aria-label="Field provider filter"
+              className="px-3 py-1.5 rounded-lg text-xs"
+              style={FIELD_STYLE}
+            >
+              <option value="">All field providers</option>
+              {ws.providers.map((p) => (
+                <option key={p.uuid} value={p.uuid}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {canManageDigest ? (
+            <button
+              type="button"
+              onClick={() => setDigestSheetOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
+              style={FIELD_STYLE}
+            >
+              <CalendarClock size={13.5} strokeWidth={1.9} aria-hidden />
+              <span>Schedule digest</span>
+              {liveDigestEnabled ? (
+                <span
+                  className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                  style={OK_BANNER_STYLE}
+                >
+                  Mon
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {report.planGated ? (
@@ -228,139 +263,7 @@ const BuyerReportBody: React.FC<{
         </div>
       )}
 
-      {tenantId ? (
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <ShelfOosRadarCard
-              tenantId={String(tenantId)}
-              brandName={ws.tenantName}
-              startDate={periodStart ?? report.periodStart}
-              endDate={periodEnd ?? report.periodEnd}
-              retailerFilter={retailerFilter}
-              marketFilter={marketFilter}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      ) : null}
-
-      <BuyerPitchDeckShareCard
-        brandName={ws.tenantName}
-        periodStart={periodStart ?? report.periodStart}
-        periodEnd={periodEnd ?? report.periodEnd}
-        retailerFilter={retailerFilter}
-        onRetailerFilterChange={setRetailerFilter}
-        marketFilter={marketFilter}
-        onMarketFilterChange={setMarketFilter}
-        providerUuid={providerUuid}
-        retailerBanners={retailerBanners}
-        markets={reportMarkets}
-      />
-
-      {(ws.canManagePos || ws.isBrandAdmin) && (
-        <section className="spark-card p-5 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="display text-base font-bold">
-                Monday weekly buyer digest
-              </h2>
-              <p className="text-xs mt-1" style={META}>
-                Opt-in email with this store table attached as CSV. Separate from
-                the field-marketing client weekly digest.
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={digestEnabled}
-              disabled={savingDigest}
-              onClick={() => {
-                const next = !digestEnabled;
-                commitDigest({
-                  variables: {
-                    enabled: next,
-                    recipientEmails: digestEmails.trim() || null,
-                  },
-                  onCompleted: (r) => {
-                    if (r.setBuyerWeeklyDigest.ok) {
-                      setDigestEnabled(next);
-                      setBanner(
-                        next
-                          ? "Weekly buyer digest enabled for Monday mornings."
-                          : "Weekly buyer digest turned off.",
-                      );
-                      bump();
-                    } else {
-                      setBanner(
-                        r.setBuyerWeeklyDigest.error ??
-                          "Could not update buyer digest.",
-                      );
-                    }
-                  },
-                });
-              }}
-              className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors"
-              style={{
-                background: digestEnabled
-                  ? "var(--spark-ok-ink)"
-                  : "var(--spark-border)",
-              }}
-            >
-              <span
-                className="inline-block h-5 w-5 rounded-full bg-white transition-transform"
-                style={{
-                  transform: digestEnabled
-                    ? "translateX(1.4rem)"
-                    : "translateX(0.2rem)",
-                }}
-              />
-            </button>
-          </div>
-          <label className="block text-xs space-y-1">
-            <span style={META}>
-              Recipients (optional override — blank uses brand admins + finance
-              reviewers)
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={digestEmails}
-                onChange={(e) => setDigestEmails(e.target.value)}
-                placeholder="buyer@brand.com, finance@brand.com"
-                className="flex-1 min-w-[16rem] px-3 py-2 rounded-lg"
-                style={FIELD_STYLE}
-              />
-              <button
-                type="button"
-                disabled={savingDigest}
-                onClick={() => {
-                  commitDigest({
-                    variables: {
-                      enabled: digestEnabled,
-                      recipientEmails: digestEmails.trim(),
-                    },
-                    onCompleted: (r) => {
-                      if (r.setBuyerWeeklyDigest.ok) {
-                        setBanner("Saved buyer digest recipients.");
-                        bump();
-                      } else {
-                        setBanner(
-                          r.setBuyerWeeklyDigest.error ??
-                            "Could not save recipients.",
-                        );
-                      }
-                    },
-                  });
-                }}
-                className="px-3 py-2 rounded-lg text-xs font-semibold"
-                style={FIELD_STYLE}
-              >
-                Save recipients
-              </button>
-            </div>
-          </label>
-        </section>
-      )}
-
-      {/* Store Table */}
+      {/* Store Table — sits immediately above the fold */}
       <section className="spark-card p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="display text-lg font-bold tab-num">
@@ -762,6 +665,171 @@ const BuyerReportBody: React.FC<{
           </div>
         )}
       </section>
+
+      {tenantId ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <ShelfOosRadarCard
+              tenantId={String(tenantId)}
+              brandName={ws.tenantName}
+              startDate={periodStart ?? report.periodStart}
+              endDate={periodEnd ?? report.periodEnd}
+              retailerFilter={retailerFilter}
+              marketFilter={marketFilter}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
+
+      <BuyerPitchDeckShareCard
+        brandName={ws.tenantName}
+        periodStart={periodStart ?? report.periodStart}
+        periodEnd={periodEnd ?? report.periodEnd}
+        retailerFilter={retailerFilter}
+        onRetailerFilterChange={setRetailerFilter}
+        marketFilter={marketFilter}
+        onMarketFilterChange={setMarketFilter}
+        providerUuid={providerUuid}
+        retailerBanners={retailerBanners}
+        markets={reportMarkets}
+      />
+
+      {canManageDigest ? (
+        <SparkSheet
+          open={digestSheetOpen}
+          onOpenChange={setDigestSheetOpen}
+          side="right"
+          eyebrow={`Buyer report · ${ws.tenantName}`}
+          title="Monday weekly buyer digest"
+        >
+          <div className="space-y-5">
+            <div
+              className="rounded-xl p-4 flex items-start justify-between gap-3"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div className="space-y-1">
+                <p
+                  className="text-sm font-semibold m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Weekly Monday email with CSV
+                </p>
+                <p className="text-xs m-0" style={META}>
+                  Opt-in email with this store-by-store buyer table attached as
+                  CSV every Monday morning. Separate from the field-marketing
+                  client weekly digest.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={digestEnabled}
+                aria-label="Enable Monday weekly buyer digest"
+                disabled={savingDigest}
+                onClick={() => {
+                  const next = !digestEnabled;
+                  commitDigest({
+                    variables: {
+                      enabled: next,
+                      recipientEmails: digestEmails.trim() || null,
+                    },
+                    onCompleted: (r) => {
+                      if (r.setBuyerWeeklyDigest.ok) {
+                        setDigestEnabled(next);
+                        setBanner(
+                          next
+                            ? "Weekly buyer digest enabled for Monday mornings."
+                            : "Weekly buyer digest turned off.",
+                        );
+                        bump();
+                      } else {
+                        setBanner(
+                          r.setBuyerWeeklyDigest.error ??
+                            "Could not update buyer digest.",
+                        );
+                      }
+                    },
+                  });
+                }}
+                className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+                style={{
+                  background: digestEnabled
+                    ? "var(--spark-ok-ink)"
+                    : "var(--spark-border)",
+                }}
+              >
+                <span
+                  className="inline-block h-5 w-5 rounded-full bg-white transition-transform"
+                  style={{
+                    transform: digestEnabled
+                      ? "translateX(1.4rem)"
+                      : "translateX(0.2rem)",
+                  }}
+                />
+              </button>
+            </div>
+
+            <label className="block text-xs space-y-1.5">
+              <span className="font-medium" style={{ color: "var(--spark-text)" }}>
+                Recipients
+              </span>
+              <p className="text-xs m-0" style={META}>
+                Optional override — leave blank to send to brand admins and
+                finance reviewers.
+              </p>
+              <input
+                value={digestEmails}
+                onChange={(e) => setDigestEmails(e.target.value)}
+                placeholder="buyer@brand.com, finance@brand.com"
+                className="w-full px-3 py-2 rounded-lg text-xs"
+                style={FIELD_STYLE}
+              />
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDigestSheetOpen(false)}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                style={FIELD_STYLE}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={savingDigest}
+                onClick={() => {
+                  commitDigest({
+                    variables: {
+                      enabled: digestEnabled,
+                      recipientEmails: digestEmails.trim(),
+                    },
+                    onCompleted: (r) => {
+                      if (r.setBuyerWeeklyDigest.ok) {
+                        setBanner("Saved buyer digest recipients.");
+                        bump();
+                        setDigestSheetOpen(false);
+                      } else {
+                        setBanner(
+                          r.setBuyerWeeklyDigest.error ??
+                            "Could not save recipients.",
+                        );
+                      }
+                    },
+                  });
+                }}
+                className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                style={PRIMARY_BTN_STYLE}
+              >
+                {savingDigest ? "Saving…" : "Save recipients"}
+              </button>
+            </div>
+          </div>
+        </SparkSheet>
+      ) : null}
     </div>
   );
 };
@@ -826,7 +894,7 @@ export const BuyerReportPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 max-w-7xl spark-scale">
+    <div className="space-y-5 w-full spark-scale">
       <div data-present-hide="true" className="flex flex-wrap items-center gap-2">
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={STORE_BUYER_SUBTABS} ariaLabel="Store & buyer views" />

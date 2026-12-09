@@ -351,7 +351,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     () => buildTodayEvents({ listed, board, now, today }),
     [listed, board, now, today],
   );
-  const pins = useMemo(() => eventPins(events), [events]);
 
   // Brand users never get ambassador phone locations: the markers are an
   // Ignite-ops tool. Their names come through `useBaLabel` ("First L.").
@@ -370,7 +369,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const counts = useMemo(() => todayCounts(events, now), [events, now]);
   const coverage = useMemo(() => mapCoverage(events, bas.length), [events, bas]);
   const scope = `${tenantId ?? "all"}|${today}`;
-  const pinSet = useMemo(() => pinSetKey(scope, pins, bas), [scope, pins, bas]);
 
   const clockSummary = useMemo(() => {
     let clockedOut = 0;
@@ -384,12 +382,81 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return { clockedOut, noShows };
   }, [events]);
 
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "on_clock" | "starting_soon" | "attention"
+  >("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [mobileView, setMobileView] = useState<"map" | "list">("map");
+
+  const filterBuckets = useMemo(() => {
+    let onClock = 0;
+    let startingSoon = 0;
+    let attention = 0;
+    for (const e of events) {
+      if (e.status === "on_clock") onClock += 1;
+      else if (e.status === "not_started") startingSoon += 1;
+      else if (
+        e.status === "no_show" ||
+        e.status === "late" ||
+        e.status === "unstaffed"
+      ) {
+        attention += 1;
+      }
+    }
+    return {
+      all: events.length,
+      on_clock: onClock,
+      starting_soon: startingSoon,
+      attention,
+    };
+  }, [events]);
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return events.filter((e) => {
+      if (statusFilter === "on_clock" && e.status !== "on_clock") return false;
+      if (statusFilter === "starting_soon" && e.status !== "not_started") {
+        return false;
+      }
+      if (
+        statusFilter === "attention" &&
+        e.status !== "no_show" &&
+        e.status !== "late" &&
+        e.status !== "unstaffed"
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const baNames = e.assigned.map((a) => `${a.name} ${nameOf(a.name)}`).join(" ");
+      const haystack = `${e.name} ${e.place} ${e.address} ${e.brandName} ${baNames}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [events, statusFilter, searchQuery, nameOf]);
+
+  const filteredPins = useMemo(
+    () => eventPins(filteredEvents),
+    [filteredEvents],
+  );
+  const filteredEventIds = useMemo(
+    () => new Set(filteredEvents.map((e) => e.uuid)),
+    [filteredEvents],
+  );
+  const filteredBas = useMemo(
+    () => bas.filter((b) => filteredEventIds.has(b.eventUuid)),
+    [bas, filteredEventIds],
+  );
+  const filteredPinSet = useMemo(
+    () => pinSetKey(scope, filteredPins, filteredBas),
+    [scope, filteredPins, filteredBas],
+  );
+
   const [selectedUuid, setSelectedUuid] = useState<string | null>(null);
   const [focus, setFocus] = useState<{ uuid: string; n: number } | null>(null);
   const rowEls = useRef(new Map<string, HTMLLIElement>());
 
-  // List → map: pan to the pin and open its card.
+  // List → map: pan to the pin and open its card (also reveal map on mobile).
   const showOnMap = useCallback((uuid: string) => {
+    setMobileView("map");
     setSelectedUuid(uuid);
     setFocus((f) => ({ uuid, n: (f?.n ?? 0) + 1 }));
   }, []);
@@ -447,6 +514,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   }
 
   const showMap = coverage.layout === "map";
+  const filtersActive = statusFilter !== "all" || searchQuery.trim().length > 0;
 
   return (
     <div className="space-y-4">
@@ -454,6 +522,81 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       {lowStockAlerts.length > 0 ? (
         <LowStockGuardrailBanner alerts={lowStockAlerts} />
       ) : null}
+
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="pill-group flex-wrap" role="group" aria-label="Filter today's shifts by status">
+          {(
+            [
+              { id: "all", label: "All", count: filterBuckets.all },
+              { id: "on_clock", label: "On the clock", count: filterBuckets.on_clock },
+              { id: "starting_soon", label: "Starting soon", count: filterBuckets.starting_soon },
+              { id: "attention", label: "Needs attention", count: filterBuckets.attention },
+            ] as const
+          ).map((pill) => {
+            const isAlert = pill.id === "attention" && pill.count > 0;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setStatusFilter(pill.id)}
+                className={`pill-btn inline-flex items-center gap-1.5 ${statusFilter === pill.id ? "on" : ""}`}
+                style={isAlert ? { color: "var(--spark-orange)" } : undefined}
+              >
+                <span>{pill.label}</span>
+                <span
+                  className="tab-num"
+                  style={{
+                    opacity: isAlert ? 1 : 0.72,
+                    fontWeight: isAlert ? 700 : undefined,
+                  }}
+                >
+                  {pill.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search store, market, or BA…"
+            aria-label="Search today's events by store, market, or BA"
+            className="px-3 py-1.5 rounded-xl text-xs"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              minWidth: 215,
+            }}
+          />
+          {showMap ? (
+            <div
+              className="pill-group lg:hidden"
+              role="group"
+              aria-label="Switch between map and list"
+            >
+              <button
+                type="button"
+                onClick={() => setMobileView("map")}
+                className={`pill-btn ${mobileView === "map" ? "on" : ""}`}
+              >
+                Map
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileView("list")}
+                className={`pill-btn ${mobileView === "list" ? "on" : ""}`}
+              >
+                List
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
       {!showMap && coverage.note ? (
         <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
           {coverage.note}
@@ -467,13 +610,17 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         }
       >
         {showMap ? (
-          <div className="spark-card overflow-hidden order-1 flex flex-col h-[460px] lg:h-[calc(100dvh-250px)] lg:min-h-[580px] lg:max-h-[820px]">
+          <div
+            className={`spark-card overflow-hidden order-1 flex-col h-[460px] lg:h-[calc(100dvh-250px)] lg:min-h-[580px] lg:max-h-[820px] ${
+              mobileView === "map" ? "flex" : "hidden lg:flex"
+            }`}
+          >
             <div className="relative flex-1 min-h-0">
               <TodayMapView
                 apiKey={apiKey}
-                pins={pins}
-                bas={bas}
-                fitKey={pinSet}
+                pins={filteredPins}
+                bas={filteredBas}
+                fitKey={filteredPinSet}
                 scope={scope}
                 selectedUuid={selectedUuid}
                 focus={focus}
@@ -487,7 +634,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5"
               style={{ borderTop: "1px solid var(--spark-border)" }}
             >
-              <MapLegend showPhones={bas.length > 0} />
+              <MapLegend showPhones={filteredBas.length > 0} />
               {coverage.note ? (
                 <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
                   {coverage.note}
@@ -499,10 +646,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
 
         {/* Roster rail */}
         <div
-          className={`spark-card overflow-hidden flex flex-col order-2 ${
+          className={`spark-card overflow-hidden flex-col order-2 ${
             showMap
-              ? "min-h-[280px] max-h-[460px] lg:max-h-[calc(100dvh-250px)] lg:h-[calc(100dvh-250px)] lg:min-h-[580px]"
-              : ""
+              ? `${mobileView === "list" ? "flex" : "hidden lg:flex"} min-h-[280px] max-h-[560px] lg:max-h-[calc(100dvh-250px)] lg:h-[calc(100dvh-250px)] lg:min-h-[580px]`
+              : "flex"
           }`}
         >
           <div
@@ -513,10 +660,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               <h3 className="font-bold">
                 Today
                 <span
-                  className="text-xs font-normal ml-2"
+                  className="text-xs font-normal ml-2 tab-num"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  {events.length} {plural(events.length, "event", "events")}
+                  {filtersActive
+                    ? `${filteredEvents.length} of ${events.length} ${plural(events.length, "event", "events")}`
+                    : `${events.length} ${plural(events.length, "event", "events")}`}
                 </span>
               </h3>
               <p className="text-xs mt-1" style={{ color: "var(--spark-text-meta)" }}>
@@ -541,21 +690,41 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               </Link>
             ) : null}
           </div>
-          <ul className="overflow-y-auto flex-1">
-            {events.map((e) => (
-              <EventRow
-                key={e.uuid}
-                event={e}
-                selected={e.uuid === selectedUuid}
-                people={peopleLines(e, nameOf)}
-                onShowOnMap={showOnMap}
-                rowRef={(el) => {
-                  if (el) rowEls.current.set(e.uuid, el);
-                  else rowEls.current.delete(e.uuid);
+          {filteredEvents.length === 0 ? (
+            <div
+              className="p-6 text-center text-sm space-y-2"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <p>No shifts match this filter.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter("all");
+                  setSearchQuery("");
                 }}
-              />
-            ))}
-          </ul>
+                className="underline font-semibold text-xs cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <ul className="overflow-y-auto flex-1">
+              {filteredEvents.map((e) => (
+                <EventRow
+                  key={e.uuid}
+                  event={e}
+                  selected={e.uuid === selectedUuid}
+                  people={peopleLines(e, nameOf)}
+                  onShowOnMap={showOnMap}
+                  rowRef={(el) => {
+                    if (el) rowEls.current.set(e.uuid, el);
+                    else rowEls.current.delete(e.uuid);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>

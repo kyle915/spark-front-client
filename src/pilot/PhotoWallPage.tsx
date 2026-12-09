@@ -1,11 +1,14 @@
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
+import { ArrowRight, Download, ExternalLink, Pin, Search, X } from "lucide-react";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
+import { LikeBurst } from "@/motion/LikeBurst";
 import { PHOTOS_HUB_TABS } from "@/shared/sparkHubNav";
 import environment from "@/api/relay/environment";
 import { PitchDeckQueriesPhotoWallQuery } from "@/api/queries/PitchDeckQueries";
@@ -37,23 +40,58 @@ import {
 const PAGE_SIZE = 60;
 
 const META = { color: "var(--spark-text-meta)" } as const;
-const FIELD_STYLE = {
+const FIELD_STYLE: React.CSSProperties = {
   border: "1px solid var(--spark-border)",
   background: "var(--spark-field-bg, var(--spark-surface))",
   color: "var(--spark-text)",
-} as const;
-const PRIMARY_BTN_STYLE = {
+};
+const PRIMARY_BTN_STYLE: React.CSSProperties = {
   background: "var(--spark-lime)",
   color: "var(--spark-on-accent)",
   border: "1px solid var(--spark-lime)",
-} as const;
-const PINNED_BTN_STYLE = {
+};
+const GHOST_BTN_STYLE: React.CSSProperties = {
   background: "var(--spark-surface-2, var(--spark-surface))",
   color: "var(--spark-text)",
   border: "1px solid var(--spark-border)",
-} as const;
+};
 
 type PhotoRow = PhotoWallQueryType["response"]["photoWall"]["photos"][number];
+
+type WallFilterOptions = {
+  retailers: string[];
+  markets: string[];
+  skus: string[];
+  categories: string[];
+};
+
+type WallHeaderSummary = {
+  loaded: boolean;
+  visibleCount: number;
+  loadedCount: number;
+  total: number;
+  pinnedCount: number;
+  zipProgress: { done: number; total: number } | null;
+};
+
+const EMPTY_WALL_OPTIONS: WallFilterOptions = {
+  retailers: [],
+  markets: [],
+  skus: [],
+  categories: [],
+};
+
+const mergeUniqueSorted = (
+  a: ReadonlyArray<string>,
+  b: ReadonlyArray<string>,
+): string[] => {
+  const seen = new Set<string>();
+  for (const item of [...a, ...b]) {
+    const cleaned = item.trim();
+    if (cleaned) seen.add(cleaned);
+  }
+  return Array.from(seen).sort((x, y) => x.localeCompare(y));
+};
 
 const photoTitle = (p: PhotoRow): string =>
   cleanEventName(p.store) || cleanEventName(p.retailer) || "Store";
@@ -81,6 +119,10 @@ const PhotoWallBody: React.FC<{
   pinnedOnly: boolean;
   hasActiveFilters: boolean;
   onResetFilters: () => void;
+  onResetToNational: () => void;
+  onSummary: (summary: WallHeaderSummary) => void;
+  onOptions: (opts: WallFilterOptions) => void;
+  zipTriggerRef: React.MutableRefObject<(() => void) | null>;
   fetchKey: number;
   bump: () => void;
 }> = ({
@@ -95,6 +137,10 @@ const PhotoWallBody: React.FC<{
   pinnedOnly,
   hasActiveFilters,
   onResetFilters,
+  onResetToNational,
+  onSummary,
+  onOptions,
+  zipTriggerRef,
   fetchKey,
   bump,
 }) => {
@@ -132,9 +178,52 @@ const PhotoWallBody: React.FC<{
     total: number;
   } | null>(null);
 
-  const downloadWallZip = async () => {
-    if (photos.length === 0 || zipProgress) return;
-    setZipProgress({ done: 0, total: photos.length });
+  useEffect(() => {
+    setPhotos([...wall.photos]);
+    setTotal(wall.total);
+    setPinnedCount(wall.pinnedCount);
+    setLightboxIndex(null);
+  }, [wall, fetchKey]);
+
+  const visiblePhotos = useMemo(
+    () =>
+      scope.active
+        ? photos.filter((p) =>
+            matchesTerritoryScope(scope, {
+              market: p.market,
+              retailer: p.retailer,
+              storeLabel: p.store,
+              text: p.caption,
+            }),
+          )
+        : photos,
+    [photos, scope],
+  );
+
+  // Derive filter suggestions from both server facets and currently loaded photos.
+  useEffect(() => {
+    const retailers = mergeUniqueSorted(
+      wall.retailers ?? [],
+      photos.map((p) => cleanEventName(p.retailer) || cleanEventName(p.store)),
+    );
+    const markets = mergeUniqueSorted(
+      wall.markets ?? [],
+      photos.map((p) => p.market || p.state || ""),
+    );
+    const skus = mergeUniqueSorted(
+      wall.skus ?? [],
+      photos.flatMap((p) => p.skus ?? []),
+    );
+    const categories = mergeUniqueSorted(
+      wall.categories ?? [],
+      photos.map((p) => p.category || ""),
+    );
+    onOptions({ retailers, markets, skus, categories });
+  }, [wall.retailers, wall.markets, wall.skus, wall.categories, photos, onOptions]);
+
+  const downloadWallZip = useCallback(async () => {
+    if (visiblePhotos.length === 0 || zipProgress) return;
+    setZipProgress({ done: 0, total: visiblePhotos.length });
     try {
       const zipName = buildRecapPhotosZipFilename({
         brand: tenantSlug,
@@ -143,7 +232,7 @@ const PhotoWallBody: React.FC<{
         fallback: "photo_wall",
       });
       const added = await downloadRecapPhotosZip(
-        photos.map((p) => ({
+        visiblePhotos.map((p) => ({
           url: p.url,
           prefix: [p.eventDate?.slice(0, 10), photoTitle(p), p.category]
             .filter(Boolean)
@@ -168,29 +257,27 @@ const PhotoWallBody: React.FC<{
     } finally {
       setZipProgress(null);
     }
-  };
+  }, [visiblePhotos, zipProgress, tenantSlug, pinnedOnly, market, retailer, endDate, showAlert]);
 
   useEffect(() => {
-    setPhotos([...wall.photos]);
-    setTotal(wall.total);
-    setPinnedCount(wall.pinnedCount);
-    setLightboxIndex(null);
-  }, [wall, fetchKey]);
+    zipTriggerRef.current = () => {
+      void downloadWallZip();
+    };
+    return () => {
+      zipTriggerRef.current = null;
+    };
+  }, [downloadWallZip, zipTriggerRef]);
 
-  const visiblePhotos = useMemo(
-    () =>
-      scope.active
-        ? photos.filter((p) =>
-            matchesTerritoryScope(scope, {
-              market: p.market,
-              retailer: p.retailer,
-              storeLabel: p.store,
-              text: p.caption,
-            }),
-          )
-        : photos,
-    [photos, scope],
-  );
+  useEffect(() => {
+    onSummary({
+      loaded: true,
+      visibleCount: visiblePhotos.length,
+      loadedCount: photos.length,
+      total,
+      pinnedCount,
+      zipProgress,
+    });
+  }, [visiblePhotos.length, photos.length, total, pinnedCount, zipProgress, onSummary]);
 
   const lightboxPhotos: PhotoLightboxItem[] = useMemo(
     () =>
@@ -249,53 +336,14 @@ const PhotoWallBody: React.FC<{
   };
 
   const hasMore = photos.length < total;
-  const buildDeckHref = useMemo(() => {
-    const qs = new URLSearchParams({ deck: "1" });
-    if (retailer.trim()) qs.set("retailer", retailer.trim());
-    if (market.trim()) qs.set("market", market.trim());
-    return `/buyer-report?${qs.toString()}`;
-  }, [retailer, market]);
+  const territoryFilteredAllOut =
+    scope.active && photos.length > 0 && visiblePhotos.length === 0;
 
   return (
-    <div className="space-y-5 max-w-7xl spark-scale">
-      <SparkPageHeader
-        title="Curate demo proof for buyer decks"
-        support={
-          <>
-            Showing <strong className="mono">{photos.length}</strong> of{" "}
-            <strong className="mono">{total}</strong> photos ·{" "}
-            <strong className="mono">{pinnedCount}</strong> pinned for QBR decks
-          </>
-        }
-        action={
-          <div className="flex items-center gap-2 flex-wrap">
-            {photos.length > 0 ? (
-              <button
-                type="button"
-                disabled={Boolean(zipProgress)}
-                onClick={() => void downloadWallZip()}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
-                style={PINNED_BTN_STYLE}
-              >
-                {zipProgress
-                  ? `Zipping ${zipProgress.done}/${zipProgress.total}…`
-                  : `↓ Photos .zip (${photos.length})`}
-              </button>
-            ) : null}
-            <Link
-              to={buildDeckHref}
-              className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 no-underline"
-              style={PRIMARY_BTN_STYLE}
-            >
-              Build Buyer Deck ({pinnedCount} {pinnedCount === 1 ? "pin" : "pins"}) →
-            </Link>
-          </div>
-        }
-      />
-
+    <div className="space-y-4 w-full">
       {banner && (
         <div
-          className="p-3 rounded-xl text-xs"
+          className="p-3 rounded-xl text-xs font-medium"
           style={{
             background: "var(--spark-ok-bg)",
             color: "var(--spark-ok-ink)",
@@ -306,97 +354,169 @@ const PhotoWallBody: React.FC<{
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-        {visiblePhotos.map((photo, idx) => (
-          <article
-            key={photo.id}
-            className="rounded-xl overflow-hidden flex flex-col group"
-            style={{ border: "1px solid var(--spark-border)" }}
-          >
-            <div className="relative aspect-[4/3] overflow-hidden" style={{ background: "rgba(var(--spark-ink-rgb),0.05)" }}>
-              <button
-                type="button"
-                className="absolute inset-0 w-full h-full block"
-                onClick={() => setLightboxIndex(idx)}
+      {visiblePhotos.length > 0 ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3">
+          {visiblePhotos.map((photo, idx) => (
+            <article
+              key={photo.id}
+              className="rounded-xl overflow-hidden flex flex-col group"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+              }}
+            >
+              <div
+                className="relative aspect-[4/3] overflow-hidden"
+                style={{ background: "rgba(var(--spark-ink-rgb),0.05)" }}
               >
-                <SparkThumb
-                  sources={thumbSources(photo.url, 400)}
-                  alt={photo.caption || photo.store || "In-store photo"}
-                  className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
-                />
-              </button>
-              <button
-                type="button"
-                disabled={pinInFlight}
-                onClick={() => togglePin(photo.id, photo.isPinned)}
-                title={photo.isPinned ? "Unpin from Buyer Pitch Deck" : "Pin to Buyer Pitch Deck"}
-                className={`absolute top-2 right-2 px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
-                  photo.isPinned
-                    ? "opacity-100"
-                    : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
-                }`}
-                style={
-                  photo.isPinned
-                    ? PINNED_BTN_STYLE
-                    : {
-                        background: "rgba(20, 22, 15, 0.78)",
-                        color: "#fff",
-                        backdropFilter: "blur(6px)",
+                <button
+                  type="button"
+                  className="absolute inset-0 w-full h-full block cursor-zoom-in border-0 p-0 bg-transparent"
+                  onClick={() => setLightboxIndex(idx)}
+                  aria-label={`Inspect photo from ${photoTitle(photo)}`}
+                >
+                  <SparkThumb
+                    sources={thumbSources(photo.url, 400)}
+                    alt={photo.caption || photo.store || "In-store photo"}
+                    className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                  />
+                </button>
+                <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+                  <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                    <CopyBrandedCardButton
+                      variant="overlay"
+                      card={{
+                        kind: "field-photo",
+                        photoUrl: photo.url,
+                        fallbackPhotoUrl: directThumbUrl(photo.url, 800) || photo.url,
+                        title: photoTitle(photo),
+                        subtitle: photoSubline(photo) || null,
+                        caption: photo.caption || photo.category || null,
+                        badge: photo.isPinned ? "Pinned for deck" : null,
+                      }}
+                    />
+                  </div>
+                  <LikeBurst active={photo.isPinned} className="rounded-full">
+                    <button
+                      type="button"
+                      disabled={pinInFlight}
+                      aria-pressed={photo.isPinned}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        togglePin(photo.id, photo.isPinned);
+                      }}
+                      title={
+                        photo.isPinned
+                          ? "Unpin from Buyer Pitch Deck"
+                          : "Pin to Buyer Pitch Deck"
                       }
-                }
-              >
-                {photo.isPinned ? "★ Pinned" : "+ Pin"}
-              </button>
-            </div>
-            <div className="p-2.5 space-y-1 flex-1 flex flex-col">
-              {/* Walk-in titles embed the date ("11/23/2026 - 42nd St…"),
-                  and store / retailer / market often repeat each other.
-                  Say each thing once; print the date once. */}
-              <p className="text-xs font-semibold leading-snug line-clamp-2">
-                {photoTitle(photo)}
-              </p>
-              <p className="text-xs line-clamp-1" style={META}>
-                {photoSubline(photo)}
-              </p>
-              <p className="text-xs line-clamp-1" style={META}>
-                {photo.category}
-                {photo.skus.length ? ` · ${photo.skus.slice(0, 2).join(", ")}` : ""}
-              </p>
-            </div>
-          </article>
-        ))}
-      </div>
-
-      {photos.length === 0 && (
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer disabled:opacity-60 active:scale-[0.97] ${
+                        photo.isPinned
+                          ? "opacity-100"
+                          : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
+                      }`}
+                      style={
+                        photo.isPinned
+                          ? PRIMARY_BTN_STYLE
+                          : {
+                              background: "rgba(15, 19, 16, 0.78)",
+                              color: "#f6f6f2",
+                              border: "1px solid rgba(255, 255, 255, 0.24)",
+                              backdropFilter: "blur(6px)",
+                            }
+                      }
+                    >
+                      <Pin size={11.5} strokeWidth={2.1} aria-hidden />
+                      <span>{photo.isPinned ? "Pinned" : "Pin"}</span>
+                    </button>
+                  </LikeBurst>
+                </div>
+              </div>
+              <div className="p-2.5 space-y-1 flex-1 flex flex-col">
+                {/* Walk-in titles embed the date ("11/23/2026 - 42nd St…"),
+                    and store / retailer / market often repeat each other.
+                    Say each thing once; print the date once. */}
+                <p
+                  className="text-xs font-semibold leading-snug line-clamp-2 m-0"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {photoTitle(photo)}
+                </p>
+                {photoSubline(photo) ? (
+                  <p className="text-xs line-clamp-1 m-0" style={META}>
+                    {photoSubline(photo)}
+                  </p>
+                ) : null}
+                <p className="text-xs line-clamp-1 m-0" style={META}>
+                  {photo.category}
+                  {photo.skus.length ? ` · ${photo.skus.slice(0, 2).join(", ")}` : ""}
+                </p>
+                {photo.recapUuid ? (
+                  <div className="pt-1 mt-auto">
+                    <Link
+                      to={`/recap/view-custom/${photo.recapUuid}`}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium no-underline hover:underline"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      <span>Open recap</span>
+                      <ExternalLink size={11} strokeWidth={1.9} aria-hidden />
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
         <SparkEmptyState
-          title="No in-store photos match these filters"
+          title={
+            territoryFilteredAllOut
+              ? `No photos in ${scope.summaryLabel || "My Territory"}`
+              : "No in-store photos match these filters"
+          }
           body={
-            hasActiveFilters
-              ? "Broaden your retailer, market, category, or date range to see approved field photos."
-              : "Approved recap photos appear here automatically once activations are reviewed."
+            territoryFilteredAllOut
+              ? `All ${photos.length} matching photo${photos.length === 1 ? " is" : "s are"} outside your active My Territory scope. Turn off My Territory or widen your filters to see them.`
+              : hasActiveFilters || scope.active
+                ? "Broaden your retailer, market, SKU, category, or date range — or turn off My Territory — to see approved field photos."
+                : "Approved recap photos appear here automatically once activations are reviewed."
           }
           action={
-            hasActiveFilters ? (
-              <button
-                type="button"
-                onClick={onResetFilters}
-                className="spark-press px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                style={PRIMARY_BTN_STYLE}
-              >
-                Reset filters
-              </button>
+            hasActiveFilters || scope.active ? (
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                {scope.active ? (
+                  <button
+                    type="button"
+                    onClick={onResetToNational}
+                    className="spark-press px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={PRIMARY_BTN_STYLE}
+                  >
+                    Turn off My Territory
+                  </button>
+                ) : null}
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    onClick={onResetFilters}
+                    className="spark-press px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={scope.active ? GHOST_BTN_STYLE : PRIMARY_BTN_STYLE}
+                  >
+                    Reset filters
+                  </button>
+                ) : null}
+              </div>
             ) : undefined
           }
         />
       )}
 
       {hasMore && (
-        <div className="flex justify-center">
+        <div className="flex justify-center pt-1">
           <button
             type="button"
             disabled={loadingMore}
             onClick={() => void loadMore()}
-            className="px-4 py-2 rounded-xl text-xs font-bold"
+            className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
             style={PRIMARY_BTN_STYLE}
           >
             {loadingMore
@@ -443,6 +563,26 @@ export const PhotoWallPage: React.FC = () => {
     search: "",
   }));
 
+  const [summary, setSummary] = useState<WallHeaderSummary>({
+    loaded: false,
+    visibleCount: 0,
+    loadedCount: 0,
+    total: 0,
+    pinnedCount: 0,
+    zipProgress: null,
+  });
+  const [filterOptions, setFilterOptions] = useState<WallFilterOptions>(EMPTY_WALL_OPTIONS);
+  const zipTriggerRef = useRef<(() => void) | null>(null);
+
+  const mergeOptions = useCallback((next: WallFilterOptions) => {
+    setFilterOptions((prev) => ({
+      retailers: mergeUniqueSorted(prev.retailers, next.retailers),
+      markets: mergeUniqueSorted(prev.markets, next.markets),
+      skus: mergeUniqueSorted(prev.skus, next.skus),
+      categories: mergeUniqueSorted(prev.categories, next.categories),
+    }));
+  }, []);
+
   useEffect(() => {
     const t = window.setTimeout(() => {
       setDebounced({
@@ -482,7 +622,7 @@ export const PhotoWallPage: React.FC = () => {
       pinnedOnly,
   );
 
-  const resetAllFilters = () => {
+  const resetAllFilters = useCallback(() => {
     setRange("all");
     setRetailerInput("");
     setMarketInput("");
@@ -503,89 +643,239 @@ export const PhotoWallPage: React.FC = () => {
     next.delete("pinned");
     setSearchParams(next, { replace: true });
     setFetchKey((k) => k + 1);
+  }, [searchParams, setSearchParams]);
+
+  const togglePinnedOnly = () => {
+    const nextOn = !pinnedOnly;
+    setPinnedOnly(nextOn);
+    const next = new URLSearchParams(searchParams);
+    if (nextOn) next.set("pinned", "1");
+    else next.delete("pinned");
+    setSearchParams(next, { replace: true });
   };
 
+  const buildDeckHref = useMemo(() => {
+    const qs = new URLSearchParams({ deck: "1" });
+    if (debounced.retailer) qs.set("retailer", debounced.retailer);
+    if (debounced.market) qs.set("market", debounced.market);
+    return `/buyer-report?${qs.toString()}`;
+  }, [debounced.retailer, debounced.market]);
+
   return (
-    <div className="space-y-5 max-w-7xl spark-scale">
+    <div className="space-y-5 w-full max-w-[1600px] spark-scale">
       <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
+
+      <SparkPageHeader
+        eyebrow="Photos · Buyer pitch curation"
+        title="Curate demo proof for buyer decks"
+        support={
+          summary.loaded ? (
+            scope.active ? (
+              <>
+                Showing <strong className="mono tab-num">{summary.visibleCount}</strong> in{" "}
+                {scope.summaryLabel || "My Territory"} (
+                <strong className="mono tab-num">{summary.total}</strong> total) ·{" "}
+                <strong className="mono tab-num">{summary.pinnedCount}</strong> pinned for QBR decks
+              </>
+            ) : (
+              <>
+                Showing <strong className="mono tab-num">{summary.visibleCount}</strong> of{" "}
+                <strong className="mono tab-num">{summary.total}</strong> photos ·{" "}
+                <strong className="mono tab-num">{summary.pinnedCount}</strong> pinned for QBR decks
+              </>
+            )
+          ) : (
+            "Pin top in-store execution photos to include directly in Buyer Pitch Decks."
+          )
+        }
+        action={
+          <div className="flex items-center gap-2 flex-wrap">
+            {summary.visibleCount > 0 ? (
+              <button
+                type="button"
+                disabled={Boolean(summary.zipProgress)}
+                onClick={() => zipTriggerRef.current?.()}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition hover:opacity-85"
+                style={GHOST_BTN_STYLE}
+              >
+                <Download size={13.5} strokeWidth={1.9} aria-hidden />
+                <span>
+                  {summary.zipProgress
+                    ? `Zipping ${summary.zipProgress.done}/${summary.zipProgress.total}…`
+                    : `Photos .zip (${summary.visibleCount})`}
+                </span>
+              </button>
+            ) : null}
+            <Link
+              to={buildDeckHref}
+              className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 no-underline transition hover:opacity-90"
+              style={PRIMARY_BTN_STYLE}
+            >
+              <span>
+                Build Buyer Deck ({summary.pinnedCount}{" "}
+                {summary.pinnedCount === 1 ? "pin" : "pins"})
+              </span>
+              <ArrowRight size={13.5} strokeWidth={2.1} aria-hidden />
+            </Link>
+          </div>
+        }
+      />
+
       <TerritoryScopeBadge
         scope={scope}
         onResetToNational={() => setMode("national")}
       />
-      <div className="spark-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <select
-          aria-label="Date range"
-          value={range}
-          onChange={(e) => setRange(e.target.value as DateRangeKey)}
-          className="px-3 py-2 rounded-xl"
-          style={FIELD_STYLE}
-        >
-          {DATE_RANGES.map((r) => (
-            <option key={r.key} value={r.key}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-        <input
-          value={retailerInput}
-          onChange={(e) => setRetailerInput(e.target.value)}
-          placeholder="Retailer / store…"
-          className="px-3 py-2 rounded-xl"
-          style={FIELD_STYLE}
-        />
-        <input
-          value={marketInput}
-          onChange={(e) => setMarketInput(e.target.value)}
-          placeholder="Market / state…"
-          className="px-3 py-2 rounded-xl"
-          style={FIELD_STYLE}
-        />
-        <input
-          value={skuInput}
-          onChange={(e) => setSkuInput(e.target.value)}
-          placeholder="SKU / product…"
-          className="px-3 py-2 rounded-xl"
-          style={FIELD_STYLE}
-        />
-        <input
-          value={categoryInput}
-          onChange={(e) => setCategoryInput(e.target.value)}
-          placeholder="Photo category…"
-          className="px-3 py-2 rounded-xl"
-          style={FIELD_STYLE}
-        />
-        <input
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search captions / stores…"
-          className="px-3 py-2 rounded-xl lg:col-span-2"
-          style={FIELD_STYLE}
-        />
-        <label className="flex items-center gap-2 px-1 text-xs" style={META}>
+
+      {/* Styled filter toolbar with derived dropdown/datalist options */}
+      <div className="spark-card p-3.5 space-y-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search
+              size={13.5}
+              strokeWidth={1.9}
+              aria-hidden
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+              style={META}
+            />
+            <input
+              type="search"
+              aria-label="Search captions or stores"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search captions, stores, or notes…"
+              className="w-full pl-8 pr-8 py-2 rounded-xl text-xs"
+              style={FIELD_STYLE}
+            />
+            {searchInput ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchInput("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded bg-transparent border-0 cursor-pointer"
+                style={META}
+              >
+                <X size={13} />
+              </button>
+            ) : null}
+          </div>
+
+          <select
+            aria-label="Date range"
+            value={range}
+            onChange={(e) => setRange(e.target.value as DateRangeKey)}
+            className="px-3 py-2 rounded-xl text-xs"
+            style={FIELD_STYLE}
+          >
+            {DATE_RANGES.map((r) => (
+              <option key={r.key} value={r.key}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            aria-pressed={pinnedOnly}
+            onClick={togglePinnedOnly}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition"
+            style={pinnedOnly ? PRIMARY_BTN_STYLE : FIELD_STYLE}
+          >
+            <Pin size={12.5} strokeWidth={2} aria-hidden />
+            <span>Pinned only</span>
+            {summary.loaded ? (
+              <span className="mono text-[10.5px] opacity-80 tab-num">
+                ({summary.pinnedCount})
+              </span>
+            ) : null}
+          </button>
+
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition hover:opacity-80 bg-transparent border-0"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <X size={12.5} strokeWidth={2} aria-hidden />
+              <span>Clear filters</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <input
-            type="checkbox"
-            checked={pinnedOnly}
-            onChange={(e) => {
-              const on = e.target.checked;
-              setPinnedOnly(on);
-              const next = new URLSearchParams(searchParams);
-              if (on) next.set("pinned", "1");
-              else next.delete("pinned");
-              setSearchParams(next, { replace: true });
-            }}
+            aria-label="Filter by retailer or store"
+            list="photo-wall-retailers"
+            value={retailerInput}
+            onChange={(e) => setRetailerInput(e.target.value)}
+            placeholder="All retailers / stores…"
+            className="px-3 py-2 rounded-xl text-xs"
+            style={FIELD_STYLE}
           />
-          Pinned only
-        </label>
+          <datalist id="photo-wall-retailers">
+            {filterOptions.retailers.map((r) => (
+              <option key={r} value={r} />
+            ))}
+          </datalist>
+
+          <input
+            aria-label="Filter by market or state"
+            list="photo-wall-markets"
+            value={marketInput}
+            onChange={(e) => setMarketInput(e.target.value)}
+            placeholder="All markets / states…"
+            className="px-3 py-2 rounded-xl text-xs"
+            style={FIELD_STYLE}
+          />
+          <datalist id="photo-wall-markets">
+            {filterOptions.markets.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+
+          <input
+            aria-label="Filter by SKU or product"
+            list="photo-wall-skus"
+            value={skuInput}
+            onChange={(e) => setSkuInput(e.target.value)}
+            placeholder="All SKUs / products…"
+            className="px-3 py-2 rounded-xl text-xs"
+            style={FIELD_STYLE}
+          />
+          <datalist id="photo-wall-skus">
+            {filterOptions.skus.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+
+          <select
+            aria-label="Filter by photo category"
+            value={categoryInput}
+            onChange={(e) => setCategoryInput(e.target.value)}
+            className="px-3 py-2 rounded-xl text-xs"
+            style={FIELD_STYLE}
+          >
+            <option value="">All photo categories</option>
+            {categoryInput && !filterOptions.categories.includes(categoryInput) ? (
+              <option value={categoryInput}>{categoryInput}</option>
+            ) : null}
+            {filterOptions.categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <Suspense
         fallback={
           <div
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3"
             aria-busy="true"
             aria-label="Loading photo wall"
           >
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
               <div
                 key={i}
                 className="rounded-xl overflow-hidden"
@@ -613,6 +903,10 @@ export const PhotoWallPage: React.FC = () => {
           pinnedOnly={pinnedOnly}
           hasActiveFilters={hasActiveFilters}
           onResetFilters={resetAllFilters}
+          onResetToNational={() => setMode("national")}
+          onSummary={setSummary}
+          onOptions={mergeOptions}
+          zipTriggerRef={zipTriggerRef}
           fetchKey={fetchKey}
           bump={() => setFetchKey((k) => k + 1)}
         />

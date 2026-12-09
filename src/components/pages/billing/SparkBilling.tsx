@@ -3,12 +3,41 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Download } from "lucide-react";
+import {
+  AlertCircle,
+  Ban,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  FileDown,
+  FileText,
+  Link2,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkConfirm from "@/shared/SparkConfirm";
+import SparkOverlay from "@/shared/SparkOverlay";
+import { LeafTabs } from "@/motion/LeafTabs";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { InvoicesQuery } from "@/api/queries/InvoicesQuery";
 import type {
   InvoicesQuery as InvoicesQueryType,
@@ -22,35 +51,27 @@ import { SetInvoiceStatusMutation } from "@/api/mutations/SetInvoiceStatusMutati
 import type { SetInvoiceStatusMutation as SetInvoiceStatusMutationType } from "@api/mutations/__generated__/SetInvoiceStatusMutation.graphql";
 import { DeleteInvoiceMutation } from "@/api/mutations/DeleteInvoiceMutation";
 import type { DeleteInvoiceMutation as DeleteInvoiceMutationType } from "@api/mutations/__generated__/DeleteInvoiceMutation.graphql";
+import { GenerateDraftInvoiceMutation } from "@/api/mutations/GenerateDraftInvoiceMutation";
+import type { GenerateDraftInvoiceMutation as GenerateDraftInvoiceMutationType } from "@api/mutations/__generated__/GenerateDraftInvoiceMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import SparkConfirm from "@/shared/SparkConfirm";
-import SparkOverlay from "@/shared/SparkOverlay";
 import { invoicePublicUrl } from "@/utils/publicHosts";
 
 /**
- * Spark v2 — Billing.
+ * Spark v2 — Billing & Invoices (Stripe + Midday web pattern).
  *
- * The working invoicing tool: list invoices, create/edit one with a
- * line-item editor, transition status (draft → sent → paid / void),
- * delete, copy a client share link, and download a PDF. The public,
- * no-login twin of an invoice lives at /invoice/:token (PublicInvoice).
- *
- * Spark itself never moves money — "Mark paid" just records that a
- * payment landed out-of-band, mirroring how Receipts records PayPal
- * payouts. Visual style mirrors SparkReceipts (spark-card / chip / mono
- * tokens) — dark theme, lime accent.
+ * Full invoicing ledger: 4-card status KPI strip (Open, Overdue, Paid, Draft),
+ * segmented status tabs, instant search, expandable inline line-item preview,
+ * right-aligned overflow action menu, responsive line-item editor, share link,
+ * and PDF download. The public, no-login twin lives at /invoice/:token.
  */
 
 type Invoice = InvoicesQuery$data["invoices"][number];
 type LineItem = Invoice["lineItems"][number];
 
-// Public client share link for an invoice — the no-login invoice page.
 const invoiceShareUrl = (token: string): string => invoicePublicUrl(token);
 
-// Derive the REST API origin from the GraphQL endpoint env var (scheme +
-// host), exactly like the public pages. The PDF is served off this origin.
 function apiOrigin(): string {
   const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
   if (!graphql) return "";
@@ -64,13 +85,13 @@ function apiOrigin(): string {
 const invoicePdfUrl = (token: string): string =>
   `${apiOrigin()}/api/public/invoice/${encodeURIComponent(token)}/pdf`;
 
-// Status filter tabs. "all" drops the status filter entirely.
-type StatusFilter = "all" | "draft" | "sent" | "paid" | "void";
+type StatusFilter = "all" | "draft" | "sent" | "overdue" | "paid" | "void";
 
 const STATUS_TABS: { key: StatusFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "draft", label: "Draft" },
   { key: "sent", label: "Sent" },
+  { key: "overdue", label: "Overdue" },
   { key: "paid", label: "Paid" },
   { key: "void", label: "Void" },
 ];
@@ -78,12 +99,43 @@ const STATUS_TABS: { key: StatusFilter; label: string }[] = [
 const CLIENT_STATUS_TABS: { key: StatusFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "sent", label: "Open" },
+  { key: "overdue", label: "Overdue" },
   { key: "paid", label: "Paid" },
   { key: "void", label: "Void" },
 ];
 
+function todayLocalYmd(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function isInvoiceOverdue(invoice: Pick<Invoice, "status" | "dueDate">): boolean {
+  if (invoice.status !== "sent" || !invoice.dueDate) return false;
+  const dueYmd = invoice.dueDate.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueYmd)) return false;
+  return dueYmd < todayLocalYmd();
+}
+
+function overdueDaysCount(dueDate: string | null | undefined): number {
+  if (!dueDate) return 0;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dueDate);
+  if (!m) return 0;
+  const due = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const diff = Math.floor((now.getTime() - due.getTime()) / 86_400_000);
+  return diff > 0 ? diff : 0;
+}
+
 const formatDate = (raw: string | null | undefined): string => {
   if (!raw) return "—";
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  if (ymd) {
+    return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])).toLocaleDateString(
+      "en-US",
+      { month: "short", day: "numeric", year: "numeric" },
+    );
+  }
   try {
     return new Date(raw).toLocaleDateString("en-US", {
       month: "short",
@@ -110,15 +162,12 @@ const formatDateTime = (raw: string | null | undefined): string => {
   }
 };
 
-// Parse a money-ish string ("12.50", "$12.50") to a finite number, else 0.
 const num = (raw: string | null | undefined): number => {
   if (raw == null) return 0;
   const n = Number(String(raw).trim().replace(/[$,]/g, ""));
   return Number.isFinite(n) ? n : 0;
 };
 
-// Render a numeric amount with the invoice currency (ISO code → symbol via
-// Intl, falling back to the raw code prefix for anything Intl rejects).
 const formatMoney = (amount: number, currency: string): string => {
   const code = (currency || "USD").toUpperCase();
   try {
@@ -131,37 +180,86 @@ const formatMoney = (amount: number, currency: string): string => {
   }
 };
 
-// Map a status string to a chip tone + label.
-const statusChip = (status: string): { cls: string; label: string } => {
+const statusBadgeStyle = (
+  status: string,
+  overdue: boolean,
+): { label: string; style: React.CSSProperties; showAlertIcon?: boolean } => {
+  if (overdue) {
+    return {
+      label: "Overdue",
+      showAlertIcon: true,
+      style: {
+        background: "rgba(225, 29, 72, 0.12)",
+        color: "var(--spark-flag-ink, #be123c)",
+        border: "1px solid rgba(225, 29, 72, 0.32)",
+      },
+    };
+  }
   switch (status) {
     case "paid":
-      return { cls: "chip chip-lime", label: "PAID" };
+      return {
+        label: "Paid",
+        style: {
+          background: "var(--spark-ok-bg)",
+          color: "var(--spark-ok-ink)",
+          border: "1px solid var(--spark-ok-border)",
+        },
+      };
     case "sent":
-      return { cls: "chip chip-sky", label: "SENT" };
+      return {
+        label: "Sent",
+        style: {
+          background: "rgba(31, 127, 192, 0.12)",
+          color: "var(--spark-sky, #0369a1)",
+          border: "1px solid rgba(31, 127, 192, 0.28)",
+        },
+      };
     case "void":
-      return { cls: "chip chip-orange", label: "VOID" };
+      return {
+        label: "Void",
+        style: {
+          background: "var(--spark-surface-2)",
+          color: "var(--spark-text-meta)",
+          border: "1px solid var(--spark-border)",
+        },
+      };
     case "draft":
-      return { cls: "chip chip-gold", label: "DRAFT" };
+      return {
+        label: "Draft",
+        style: {
+          background: "var(--spark-warn-badge-bg)",
+          color: "var(--spark-warn-badge-ink)",
+          border: "1px solid rgba(154, 114, 0, 0.26)",
+        },
+      };
     default:
-      return { cls: "chip chip-gold", label: status.toUpperCase() };
+      return {
+        label: status,
+        style: {
+          background: "var(--spark-surface-2)",
+          color: "var(--spark-text-secondary)",
+          border: "1px solid var(--spark-border)",
+        },
+      };
   }
 };
 
 const inputStyle: React.CSSProperties = {
-  padding: "0.75rem 0.95rem",
-  background: "var(--spark-bg)",
+  padding: "0.625rem 0.85rem",
+  background: "var(--spark-field-bg, var(--spark-bg))",
   border: "1px solid var(--spark-border)",
   color: "var(--spark-text)",
   outline: "none",
 };
 
-const limeButton: React.CSSProperties = {
+const primaryButton: React.CSSProperties = {
   background: "var(--spark-lime)",
   color: "var(--spark-on-accent)",
+  border: "1px solid var(--spark-lime)",
 };
 
 const ghostButton: React.CSSProperties = {
-  background: "transparent",
+  background: "var(--spark-surface)",
   color: "var(--spark-text)",
   border: "1px solid var(--spark-border)",
 };
@@ -171,59 +269,20 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({
   children,
 }) => (
   <div>
-    <label className="label-mini block mb-1.5">{label}</label>
+    <label
+      className="block text-xs font-medium mb-1.5"
+      style={{ color: "var(--spark-text-secondary)" }}
+    >
+      {label}
+    </label>
     {children}
   </div>
 );
 
-// ─── Copyable client share link ────────────────────────────────────────
-const ShareLink: React.FC<{ token: string; readOnly?: boolean }> = ({
-  token,
-  readOnly = false,
-}) => {
-  const showAlert = useAlertStore((s) => s.showAlert);
-  const url = invoiceShareUrl(token);
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      showAlert("Invoice link copied.", "success");
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      showAlert(
-        "Couldn't reach the clipboard — copy the link manually.",
-        "warning",
-      );
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      className="mono text-[11px] disabled:opacity-40"
-      style={{
-        letterSpacing: "0.12em",
-        color: copied ? "var(--spark-sky)" : "rgba(var(--spark-ink-rgb),0.6)",
-      }}
-      title={url}
-    >
-      {copied ? "LINK COPIED" : readOnly ? "COPY LINK" : "COPY CLIENT LINK"}
-    </button>
-  );
-};
-
-// ─── Confirm dialog ────────────────────────────────────────────────────
 const ConfirmDialog = SparkConfirm;
 
-// ─── Line-item editor ──────────────────────────────────────────────────
-// An editable row: description, qty, unit price → live amount. The parent
-// owns the rows; this just renders + reports edits, plus a running
-// subtotal/tax/total summary below.
+// ─── Line-item editor (responsive stacked mobile + 5-col desktop) ──────
 type DraftLine = {
-  // A stable client-side key so React keeps inputs focused across edits.
   key: string;
   description: string;
   quantity: string;
@@ -260,26 +319,32 @@ const LineItemEditor: React.FC<{
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-2">
-        <label className="label-mini">Line items</label>
+      <div className="flex items-center justify-between gap-2 mb-2.5">
+        <span
+          className="text-xs font-semibold"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          Line items
+        </span>
         <button
           type="button"
           onClick={add}
-          className="mono text-[11px]"
-          style={{ letterSpacing: "0.12em", color: "var(--spark-lime)" }}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
+          style={{
+            background: "var(--spark-surface-2)",
+            color: "var(--spark-ok-ink)",
+            border: "1px solid var(--spark-border)",
+          }}
         >
-          + ADD ROW
+          <Plus size={12.5} strokeWidth={2.2} aria-hidden />
+          <span>Add row</span>
         </button>
       </div>
 
-      {/* Header row (hidden on small screens) */}
+      {/* Desktop column headers */}
       <div
-        className="hidden sm:grid gap-2 px-1 pb-1.5 mono text-[10px] uppercase"
-        style={{
-          gridTemplateColumns: "1fr 80px 110px 110px 28px",
-          letterSpacing: "0.12em",
-          color: "var(--spark-text-meta)",
-        }}
+        className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_80px_110px_110px_32px] gap-2 px-1 pb-1.5 text-[11px] font-medium"
+        style={{ color: "var(--spark-text-meta)" }}
       >
         <span>Description</span>
         <span className="text-right">Qty</span>
@@ -288,66 +353,124 @@ const LineItemEditor: React.FC<{
         <span />
       </div>
 
-      <div className="space-y-2">
-        {lines.map((l) => (
+      <div className="space-y-2.5 sm:space-y-2">
+        {lines.map((l, idx) => (
           <div
             key={l.key}
-            className="grid gap-2 items-center"
-            style={{ gridTemplateColumns: "1fr 80px 110px 110px 28px" }}
+            className="rounded-xl p-3 space-y-2.5 sm:rounded-none sm:p-0 sm:space-y-0 sm:grid sm:grid-cols-[minmax(0,1fr)_80px_110px_110px_32px] sm:gap-2 sm:items-center border sm:border-0"
+            style={{
+              background: "var(--spark-surface-2)",
+              borderColor: "var(--spark-border)",
+            }}
           >
-            <input
-              type="text"
-              value={l.description}
-              onChange={(e) => update(l.key, { description: e.target.value })}
-              placeholder="e.g. Field activation — 4 events"
-              className="w-full rounded-xl text-sm col-span-full sm:col-span-1"
-              style={inputStyle}
-            />
-            <input
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0"
-              value={l.quantity}
-              onChange={(e) => update(l.key, { quantity: e.target.value })}
-              placeholder="1"
-              aria-label="Quantity"
-              className="w-full rounded-xl text-sm text-right"
-              style={inputStyle}
-            />
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0"
-              value={l.unitPrice}
-              onChange={(e) => update(l.key, { unitPrice: e.target.value })}
-              placeholder="0.00"
-              aria-label="Unit price"
-              className="w-full rounded-xl text-sm text-right"
-              style={inputStyle}
-            />
-            <span
-              className="mono text-sm text-right tabular-nums px-1"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              {formatMoney(lineAmount(l), currency)}
-            </span>
+            {/* Description (+ mobile header/remove) */}
+            <div className="space-y-1 sm:space-y-0 sm:contents">
+              <div className="flex items-center justify-between sm:hidden">
+                <span
+                  className="text-[11px] font-medium"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Item {idx + 1}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => remove(l.key)}
+                  aria-label="Remove line item"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium bg-transparent border-0 p-0 cursor-pointer"
+                  style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
+                >
+                  <Trash2 size={12} aria-hidden />
+                  <span>Remove</span>
+                </button>
+              </div>
+              <input
+                type="text"
+                value={l.description}
+                onChange={(e) => update(l.key, { description: e.target.value })}
+                placeholder="e.g. Field activation — 4 events"
+                aria-label="Line item description"
+                className="w-full rounded-xl text-sm"
+                style={inputStyle}
+              />
+            </div>
+
+            {/* Qty + Unit Price: 2-col on mobile, transparent grid children on desktop */}
+            <div className="grid grid-cols-2 gap-2 sm:contents">
+              <label className="block space-y-1 sm:space-y-0">
+                <span
+                  className="block text-[11px] font-medium sm:hidden"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Qty
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  value={l.quantity}
+                  onChange={(e) => update(l.key, { quantity: e.target.value })}
+                  placeholder="1"
+                  aria-label="Quantity"
+                  className="w-full rounded-xl text-sm text-right tab-num"
+                  style={inputStyle}
+                />
+              </label>
+
+              <label className="block space-y-1 sm:space-y-0">
+                <span
+                  className="block text-[11px] font-medium sm:hidden"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Unit price
+                </span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
+                  value={l.unitPrice}
+                  onChange={(e) => update(l.key, { unitPrice: e.target.value })}
+                  placeholder="0.00"
+                  aria-label="Unit price"
+                  className="w-full rounded-xl text-sm text-right tab-num"
+                  style={inputStyle}
+                />
+              </label>
+            </div>
+
+            {/* Line amount (stacked right-aligned bar on mobile, column 4 on desktop) */}
+            <div className="flex items-center justify-between pt-1 sm:pt-0 sm:block sm:text-right border-t sm:border-0" style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}>
+              <span
+                className="text-[11px] font-medium sm:hidden"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Line amount
+              </span>
+              <span
+                className="mono text-sm font-medium tabular-nums sm:px-1"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {formatMoney(lineAmount(l), currency)}
+              </span>
+            </div>
+
+            {/* Desktop remove button */}
             <button
               type="button"
               onClick={() => remove(l.key)}
               aria-label="Remove line item"
               title="Remove line"
-              className="text-center"
-              style={{ color: "var(--spark-orange)", fontSize: 16 }}
+              className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-lg bg-transparent border-0 cursor-pointer transition hover:opacity-80"
+              style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
             >
-              ×
+              <Trash2 size={14} strokeWidth={1.9} aria-hidden />
             </button>
           </div>
         ))}
         {lines.length === 0 && (
           <p
-            className="text-xs py-3 text-center rounded-xl"
+            className="text-xs py-4 text-center rounded-xl m-0"
             style={{
               color: "var(--spark-text-meta)",
               border: "1px dashed var(--spark-border)",
@@ -360,7 +483,7 @@ const LineItemEditor: React.FC<{
 
       {/* Running totals */}
       <div
-        className="mt-3 pt-3 space-y-1.5"
+        className="mt-4 pt-3 space-y-1.5"
         style={{ borderTop: "1px solid var(--spark-border)" }}
       >
         <TotalRow label="Subtotal" value={formatMoney(subtotal, currency)} />
@@ -381,14 +504,18 @@ const TotalRow: React.FC<{ label: string; value: string; strong?: boolean }> = (
 }) => (
   <div className="flex items-center justify-between">
     <span
-      className={strong ? "text-sm font-bold" : "text-sm"}
-      style={{ color: strong ? "var(--spark-text)" : "rgba(var(--spark-ink-rgb),0.6)" }}
+      className={strong ? "text-sm font-semibold" : "text-xs font-medium"}
+      style={{
+        color: strong ? "var(--spark-text)" : "var(--spark-text-secondary)",
+      }}
     >
       {label}
     </span>
     <span
       className={`mono tabular-nums ${strong ? "text-base font-bold" : "text-sm"}`}
-      style={{ color: strong ? "var(--spark-lime)" : "rgba(var(--spark-ink-rgb),0.8)" }}
+      style={{
+        color: strong ? "var(--spark-text)" : "var(--spark-text-secondary)",
+      }}
     >
       {value}
     </span>
@@ -437,7 +564,6 @@ const InvoiceFormModal: React.FC<{
   const save = () => {
     if (inFlight) return;
 
-    // Drop fully-empty rows; a description is the one thing a line needs.
     const filled = lines.filter(
       (l) => l.description.trim() || num(l.quantity) || num(l.unitPrice),
     );
@@ -451,9 +577,6 @@ const InvoiceFormModal: React.FC<{
       return;
     }
 
-    // taxRate is an optional Float (percent). Blank → undefined so the
-    // server keeps its default / existing value; a non-numeric value is
-    // rejected.
     const taxTrimmed = taxRate.trim();
     const taxNum = taxTrimmed === "" ? undefined : Number(taxTrimmed);
     if (taxNum !== undefined && !Number.isFinite(taxNum)) {
@@ -526,27 +649,31 @@ const InvoiceFormModal: React.FC<{
       size="lg"
       label={existing ? `Edit invoice ${existing.number}` : "New invoice"}
     >
-      <div className="max-h-[82vh] overflow-y-auto">
+      <div className="max-h-[84dvh] flex flex-col">
         <div
-          className="flex items-center justify-between pb-4"
+          className="flex items-center justify-between px-5 sm:px-6 py-4 shrink-0"
           style={{ borderBottom: "1px solid var(--spark-border)" }}
         >
-          <h2 className="display text-xl font-bold">
+          <h2
+            className="display text-lg font-bold m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
             {existing ? `Edit invoice ${existing.number}` : "New invoice"}
           </h2>
           <button
             type="button"
             disabled={inFlight}
             onClick={onClose}
-            className="mono text-[11px] disabled:opacity-50"
-            style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
+            aria-label="Close modal"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-transparent border-0 cursor-pointer disabled:opacity-50 transition hover:bg-[var(--spark-surface-2)]"
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            ✕ CLOSE
+            <X size={16} strokeWidth={2} aria-hidden />
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
-          <div className="grid sm:grid-cols-3 gap-4">
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <Field label="Issue date">
               <input
                 type="date"
@@ -574,7 +701,7 @@ const InvoiceFormModal: React.FC<{
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-xl text-sm"
+                className="w-full rounded-xl text-sm tab-num"
                 style={inputStyle}
               />
             </Field>
@@ -600,14 +727,14 @@ const InvoiceFormModal: React.FC<{
         </div>
 
         <div
-          className="px-6 py-4 flex justify-end gap-3"
+          className="px-5 sm:px-6 py-3.5 flex justify-end gap-2.5 shrink-0"
           style={{ borderTop: "1px solid var(--spark-border)" }}
         >
           <button
             type="button"
             disabled={inFlight}
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
+            className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
             style={ghostButton}
           >
             Cancel
@@ -616,8 +743,8 @@ const InvoiceFormModal: React.FC<{
             type="button"
             onClick={save}
             disabled={inFlight}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40"
-            style={limeButton}
+            className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-40"
+            style={primaryButton}
           >
             {inFlight
               ? "Saving…"
@@ -631,7 +758,7 @@ const InvoiceFormModal: React.FC<{
   );
 };
 
-// ─── Invoice row ───────────────────────────────────────────────────────
+// ─── Invoice row with inline line-item preview & right-aligned ... menu ─
 const InvoiceRow: React.FC<{
   invoice: Invoice;
   readOnly?: boolean;
@@ -640,164 +767,502 @@ const InvoiceRow: React.FC<{
   onDelete: () => void;
   busy: boolean;
 }> = ({ invoice, readOnly = false, onEdit, onSetStatus, onDelete, busy }) => {
-  const chip = statusChip(invoice.status);
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [expanded, setExpanded] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
+
+  const overdue = isInvoiceOverdue(invoice);
+  const pastDueDays = overdue ? overdueDaysCount(invoice.dueDate) : 0;
+  const badge = statusBadgeStyle(invoice.status, overdue);
   const total = formatMoney(num(invoice.total), invoice.currency);
+  const subtotal = formatMoney(num(invoice.subtotal), invoice.currency);
+  const taxAmount = formatMoney(num(invoice.taxAmount), invoice.currency);
   const status = invoice.status;
 
+  const sortedLineItems = useMemo(
+    () => [...invoice.lineItems].sort((a, b) => a.sortOrder - b.sortOrder),
+    [invoice.lineItems],
+  );
+
+  const handleCopyShareLink = async () => {
+    const url = invoiceShareUrl(invoice.shareToken);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      showAlert("Invoice link copied.", "success");
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      showAlert("Couldn't reach the clipboard — copy the link manually.", "warning");
+    }
+  };
+
   return (
-    <div className="spark-card p-5">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <p className="font-bold text-base">{invoice.number}</p>
-            <span className={chip.cls}>{chip.label}</span>
-          </div>
-          <p
-            className="mono text-[11px] uppercase mt-1"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
-          >
-            {invoice.clientName}
-          </p>
-          <p
-            className="mono text-[10px] mt-1.5"
-            style={{ letterSpacing: "0.08em", color: "var(--spark-text-meta)" }}
-          >
-            Issued {formatDate(invoice.issueDate)} · Due {formatDate(invoice.dueDate)}
-            {status === "paid" && invoice.paidAt
-              ? ` · Paid ${formatDateTime(invoice.paidAt)}`
-              : status === "sent" && invoice.sentAt
-                ? ` · Sent ${formatDateTime(invoice.sentAt)}`
-                : ""}
-          </p>
-        </div>
-        <div className="text-right shrink-0">
-          <p
-            className="display text-2xl font-bold tabular-nums"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            {total}
-          </p>
-          <p
-            className="mono text-[10px] mt-0.5"
-            style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
-          >
-            {invoice.lineItems.length} ITEM
-            {invoice.lineItems.length === 1 ? "" : "S"}
-          </p>
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div
-        className="flex items-center gap-x-4 gap-y-2 mt-4 pt-4 flex-wrap"
-        style={{ borderTop: "1px solid var(--spark-border)" }}
-      >
-        {!readOnly ? (
-          <>
-            <button
-              type="button"
-              onClick={onEdit}
-              className="mono text-[11px]"
-              style={{ letterSpacing: "0.12em", color: "var(--spark-text-secondary)" }}
-            >
-              EDIT
-            </button>
-
-            {/* Status transitions: draft → sent → paid; void from anywhere but
-                paid; un-void back to draft. */}
-            {status === "draft" && (
-              <StatusAction
-                label="MARK SENT"
-                icon="➤"
-                color="var(--spark-sky)"
-                busy={busy}
-                onClick={() => onSetStatus("sent")}
-              />
-            )}
-            {status === "sent" && (
-              <StatusAction
-                label="MARK PAID"
-                icon="✓"
-                color="var(--spark-lime)"
-                busy={busy}
-                onClick={() => onSetStatus("paid")}
-              />
-            )}
-            {(status === "draft" || status === "sent") && (
-              <StatusAction
-                label="VOID"
-                icon="∅"
-                color="var(--spark-orange)"
-                busy={busy}
-                onClick={() => onSetStatus("void")}
-              />
-            )}
-            {status === "void" && (
-              <StatusAction
-                label="REOPEN AS DRAFT"
-                icon="↺"
-                color="rgba(255,255,255,0.6)"
-                busy={busy}
-                onClick={() => onSetStatus("draft")}
-              />
-            )}
-          </>
-        ) : (
-          <a
-            href={invoiceShareUrl(invoice.shareToken)}
-            target="_blank"
-            rel="noreferrer"
-            className="mono text-[11px]"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-lime)" }}
-          >
-            VIEW INVOICE ↗
-          </a>
-        )}
-
-        <ShareLink token={invoice.shareToken} readOnly={readOnly} />
-
-        <a
-          href={invoicePdfUrl(invoice.shareToken)}
-          target="_blank"
-          rel="noreferrer"
-          className="mono text-[11px]"
-          style={{ letterSpacing: "0.12em", color: "var(--spark-text-secondary)" }}
-        >
-          PDF
-        </a>
-
-        {!readOnly ? (
+    <div
+      className="spark-card transition-colors"
+      style={{
+        borderColor: overdue ? "rgba(225, 29, 72, 0.34)" : undefined,
+      }}
+    >
+      <div className="p-4 sm:px-5 sm:py-4 flex items-start sm:items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+        {/* Left: expand toggle + invoice identity & dates */}
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <button
             type="button"
-            onClick={onDelete}
-            className="mono text-[11px] ml-auto"
-            style={{ letterSpacing: "0.12em", color: "var(--spark-orange)" }}
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Collapse" : "Expand"} line items for ${invoice.number}`}
+            className="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-md shrink-0 bg-transparent border-0 cursor-pointer transition hover:bg-[var(--spark-surface-2)]"
+            style={{ color: "var(--spark-text-meta)" }}
           >
-            DELETE
+            {expanded ? (
+              <ChevronDown size={15} strokeWidth={2} aria-hidden />
+            ) : (
+              <ChevronRight size={15} strokeWidth={2} aria-hidden />
+            )}
           </button>
-        ) : null}
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="font-bold text-sm sm:text-base bg-transparent border-0 p-0 cursor-pointer hover:underline text-left"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {invoice.number}
+              </button>
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                style={badge.style}
+              >
+                {badge.showAlertIcon ? (
+                  <AlertCircle size={11} strokeWidth={2.2} aria-hidden />
+                ) : null}
+                <span>
+                  {badge.label}
+                  {overdue && pastDueDays > 0 ? ` · ${pastDueDays}d` : ""}
+                </span>
+              </span>
+              <span
+                className="text-xs font-medium truncate"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {invoice.clientName}
+              </span>
+            </div>
+
+            <div
+              className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-xs tab-num"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <span>Issued {formatDate(invoice.issueDate)}</span>
+              <span aria-hidden>·</span>
+              <span
+                style={
+                  overdue
+                    ? { color: "var(--spark-flag-ink, #be123c)", fontWeight: 600 }
+                    : undefined
+                }
+              >
+                Due {formatDate(invoice.dueDate)}
+              </span>
+              {status === "paid" && invoice.paidAt ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>Paid {formatDateTime(invoice.paidAt)}</span>
+                </>
+              ) : status === "sent" && invoice.sentAt ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>Sent {formatDateTime(invoice.sentAt)}</span>
+                </>
+              ) : null}
+              <span aria-hidden>·</span>
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="bg-transparent border-0 p-0 text-xs font-medium cursor-pointer hover:underline"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {invoice.lineItems.length} item
+                {invoice.lineItems.length === 1 ? "" : "s"}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: amount + contextual action + ... overflow menu */}
+        <div className="flex items-center gap-2.5 sm:gap-3 ml-auto shrink-0">
+          <div className="text-right">
+            <p
+              className="display text-lg sm:text-xl font-bold tabular-nums m-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {total}
+            </p>
+          </div>
+
+          {readOnly ? (
+            <a
+              href={invoiceShareUrl(invoice.shareToken)}
+              target="_blank"
+              rel="noreferrer"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85 whitespace-nowrap"
+              style={{
+                background: "var(--spark-ok-bg)",
+                color: "var(--spark-ok-ink)",
+                border: "1px solid var(--spark-ok-border)",
+              }}
+            >
+              VIEW INVOICE ↗
+            </a>
+          ) : status === "draft" ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onSetStatus("sent")}
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-45 transition hover:opacity-85"
+              style={ghostButton}
+            >
+              <Send size={12.5} strokeWidth={1.9} aria-hidden />
+              <span>{busy ? "Updating…" : "Mark sent"}</span>
+            </button>
+          ) : status === "sent" ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onSetStatus("paid")}
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-45 transition hover:opacity-85"
+              style={{
+                background: "var(--spark-ok-bg)",
+                color: "var(--spark-ok-ink)",
+                border: "1px solid var(--spark-ok-border)",
+              }}
+            >
+              <CheckCircle2 size={12.5} strokeWidth={2} aria-hidden />
+              <span>{busy ? "Updating…" : "Mark paid"}</span>
+            </button>
+          ) : null}
+
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={`More actions for invoice ${invoice.number}`}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg cursor-pointer transition hover:bg-[var(--spark-surface-2)]"
+              style={{
+                background: menuOpen ? "var(--spark-surface-2)" : "transparent",
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <MoreHorizontal size={15} strokeWidth={2} aria-hidden />
+            </button>
+
+            {menuOpen ? (
+              <div
+                role="menu"
+                aria-label={`Actions for ${invoice.number}`}
+                className="absolute right-0 mt-1.5 w-52 rounded-xl p-1.5 z-40 space-y-0.5"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  boxShadow: "var(--spark-elev-2, 0 14px 36px rgba(0,0,0,0.28))",
+                }}
+              >
+                {!readOnly ? (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onEdit();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer transition hover:bg-[var(--spark-surface-2)]"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      <Pencil size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                      <span>Edit invoice</span>
+                    </button>
+
+                    {status === "draft" ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={busy}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onSetStatus("sent");
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer disabled:opacity-45 transition hover:bg-[var(--spark-surface-2)]"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        <Send size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-sky, #0369a1)" }} aria-hidden />
+                        <span>Mark sent</span>
+                      </button>
+                    ) : null}
+
+                    {status === "sent" ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={busy}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onSetStatus("paid");
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer disabled:opacity-45 transition hover:bg-[var(--spark-surface-2)]"
+                        style={{ color: "var(--spark-ok-ink)" }}
+                      >
+                        <CheckCircle2 size={13.5} strokeWidth={1.9} aria-hidden />
+                        <span>Mark paid</span>
+                      </button>
+                    ) : null}
+
+                    {status === "void" ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={busy}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onSetStatus("draft");
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer disabled:opacity-45 transition hover:bg-[var(--spark-surface-2)]"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        <RotateCcw size={13.5} strokeWidth={1.85} aria-hidden />
+                        <span>Reopen as draft</span>
+                      </button>
+                    ) : null}
+
+                    <div
+                      className="my-1 border-t"
+                      style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                    />
+                  </>
+                ) : null}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    void handleCopyShareLink();
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer transition hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {copied ? (
+                    <Check size={13.5} strokeWidth={2.1} style={{ color: "var(--spark-ok-ink)" }} aria-hidden />
+                  ) : (
+                    <Link2 size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                  )}
+                  <span>{copied ? "Link copied" : readOnly ? "Copy link" : "Copy client link"}</span>
+                </button>
+
+                <a
+                  role="menuitem"
+                  href={invoiceShareUrl(invoice.shareToken)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium no-underline transition hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <ExternalLink size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                  <span>Open public view</span>
+                </a>
+
+                <a
+                  role="menuitem"
+                  href={invoicePdfUrl(invoice.shareToken)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium no-underline transition hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <FileDown size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                  <span>Download PDF</span>
+                </a>
+
+                {!readOnly ? (
+                  <>
+                    <div
+                      className="my-1 border-t"
+                      style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+                    />
+                    {(status === "draft" || status === "sent") ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={busy}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onSetStatus("void");
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer disabled:opacity-45 transition hover:bg-[var(--spark-surface-2)]"
+                        style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
+                      >
+                        <Ban size={13.5} strokeWidth={1.85} aria-hidden />
+                        <span>Void invoice</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onDelete();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer transition hover:bg-[var(--spark-surface-2)]"
+                      style={{ color: "var(--spark-flag-ink, var(--spark-orange))" }}
+                    >
+                      <Trash2 size={13.5} strokeWidth={1.85} aria-hidden />
+                      <span>Delete invoice</span>
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
       </div>
+
+      {/* Expandable inline line-item preview */}
+      {expanded ? (
+        <div
+          className="px-4 sm:px-5 pb-4 pt-3 space-y-3 border-t"
+          style={{
+            borderColor: "var(--spark-hairline, var(--spark-border))",
+            background: "var(--spark-surface-2)",
+            borderBottomLeftRadius: "inherit",
+            borderBottomRightRadius: "inherit",
+          }}
+        >
+          {sortedLineItems.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr
+                    style={{
+                      color: "var(--spark-text-meta)",
+                      borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <th className="py-1.5 pr-3 font-medium">Description</th>
+                    <th className="py-1.5 px-2 text-right font-medium">Qty</th>
+                    <th className="py-1.5 px-2 text-right font-medium">Unit price</th>
+                    <th className="py-1.5 pl-2 text-right font-medium">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedLineItems.map((li) => (
+                    <tr
+                      key={li.id}
+                      style={{
+                        borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                      }}
+                    >
+                      <td
+                        className="py-2 pr-3 font-medium"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {li.description}
+                      </td>
+                      <td
+                        className="py-2 px-2 text-right mono tabular-nums"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {li.quantity}
+                      </td>
+                      <td
+                        className="py-2 px-2 text-right mono tabular-nums"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {formatMoney(num(li.unitPrice), invoice.currency)}
+                      </td>
+                      <td
+                        className="py-2 pl-2 text-right mono font-medium tabular-nums"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {formatMoney(num(li.amount), invoice.currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+              No line items recorded on this invoice.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-start justify-between gap-4 pt-1">
+            {invoice.notes ? (
+              <div className="flex items-start gap-2 text-xs max-w-lg min-w-0">
+                <FileText
+                  size={13.5}
+                  strokeWidth={1.85}
+                  className="shrink-0 mt-0.5"
+                  style={{ color: "var(--spark-text-meta)" }}
+                  aria-hidden
+                />
+                <p
+                  className="m-0 leading-relaxed"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  {invoice.notes}
+                </p>
+              </div>
+            ) : (
+              <span />
+            )}
+
+            <div className="ml-auto text-xs space-y-1 min-w-[200px]">
+              <div className="flex items-center justify-between gap-4">
+                <span style={{ color: "var(--spark-text-meta)" }}>Subtotal</span>
+                <span className="mono tabular-nums" style={{ color: "var(--spark-text-secondary)" }}>
+                  {subtotal}
+                </span>
+              </div>
+              {num(invoice.taxRate) > 0 || num(invoice.taxAmount) > 0 ? (
+                <div className="flex items-center justify-between gap-4">
+                  <span style={{ color: "var(--spark-text-meta)" }}>
+                    Tax ({stripPct(invoice.taxRate) || "0"}%)
+                  </span>
+                  <span className="mono tabular-nums" style={{ color: "var(--spark-text-secondary)" }}>
+                    {taxAmount}
+                  </span>
+                </div>
+              ) : null}
+              <div
+                className="flex items-center justify-between gap-4 pt-1 border-t font-semibold"
+                style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+              >
+                <span style={{ color: "var(--spark-text)" }}>Total</span>
+                <span className="mono tabular-nums" style={{ color: "var(--spark-text)" }}>
+                  {total}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };
-
-const StatusAction: React.FC<{
-  label: string;
-  icon: string;
-  color: string;
-  busy: boolean;
-  onClick: () => void;
-}> = ({ label, icon, color, busy, onClick }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={busy}
-    className="mono text-[11px] disabled:opacity-40"
-    style={{ letterSpacing: "0.12em", color }}
-  >
-    {busy ? "…" : `${icon} ${label}`}
-  </button>
-);
 
 function downloadInvoicesCsv(invoices: readonly Invoice[]) {
   const esc = (v: string | number | null | undefined) => {
@@ -820,7 +1285,7 @@ function downloadInvoicesCsv(invoices: readonly Invoice[]) {
   ];
   const rows = invoices.map((inv) => [
     inv.number,
-    inv.status,
+    isInvoiceOverdue(inv) ? "overdue" : inv.status,
     inv.clientName,
     inv.issueDate,
     inv.dueDate,
@@ -841,35 +1306,113 @@ function downloadInvoicesCsv(invoices: readonly Invoice[]) {
   URL.revokeObjectURL(url);
 }
 
-// ─── Invoice list (suspends on the invoices query) ─────────────────────
-const InvoiceList: React.FC<{
+// ─── Billing ledger body (KPI strip + segmented tabs + search + rows) ──
+const BillingLedgerBody: React.FC<{
   tenantId: string | null;
   status: StatusFilter;
+  onStatusChange: (next: StatusFilter) => void;
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
   readOnly: boolean;
   refreshKey: number;
   onEdit: (inv: Invoice) => void;
   onChanged: () => void;
   onMeta: (m: { total: number; outstanding: string; exportCsv?: (() => void) | null }) => void;
-}> = ({ tenantId, status, readOnly, refreshKey, onEdit, onChanged, onMeta }) => {
+}> = ({
+  tenantId,
+  status,
+  onStatusChange,
+  searchQuery,
+  onSearchChange,
+  readOnly,
+  refreshKey,
+  onEdit,
+  onChanged,
+  onMeta,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
-
-  const effectiveStatus = readOnly && status === "draft" ? "all" : status;
 
   const data = useLazyLoadQuery<InvoicesQueryType>(
     InvoicesQuery,
     {
       filters: {
         tenantId,
-        status: effectiveStatus === "all" ? null : effectiveStatus,
+        status: null,
       },
     },
     { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
 
-  const invoices = useMemo(() => {
+  const allInvoices = useMemo(() => {
     const raw = data?.invoices ?? [];
     return readOnly ? raw.filter((inv) => inv.status !== "draft") : raw;
   }, [data, readOnly]);
+
+  const currency = allInvoices[0]?.currency ?? "USD";
+
+  const kpis = useMemo(() => {
+    let openSum = 0;
+    let openCount = 0;
+    let overdueSum = 0;
+    let overdueCount = 0;
+    let paidSum = 0;
+    let paidCount = 0;
+    let draftSum = 0;
+    let draftCount = 0;
+    let voidSum = 0;
+    let voidCount = 0;
+
+    for (const inv of allInvoices) {
+      const amt = num(inv.total);
+      if (inv.status === "sent") {
+        openSum += amt;
+        openCount += 1;
+        if (isInvoiceOverdue(inv)) {
+          overdueSum += amt;
+          overdueCount += 1;
+        }
+      } else if (inv.status === "paid") {
+        paidSum += amt;
+        paidCount += 1;
+      } else if (inv.status === "draft") {
+        draftSum += amt;
+        draftCount += 1;
+      } else if (inv.status === "void") {
+        voidSum += amt;
+        voidCount += 1;
+      }
+    }
+    return {
+      openSum,
+      openCount,
+      overdueSum,
+      overdueCount,
+      paidSum,
+      paidCount,
+      draftSum,
+      draftCount,
+      voidSum,
+      voidCount,
+    };
+  }, [allInvoices]);
+
+  const filteredInvoices = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allInvoices.filter((inv) => {
+      if (status === "overdue") {
+        if (!isInvoiceOverdue(inv)) return false;
+      } else if (status !== "all") {
+        if (inv.status !== status) return false;
+      }
+      if (!q) return true;
+      return (
+        inv.number.toLowerCase().includes(q) ||
+        inv.clientName.toLowerCase().includes(q) ||
+        (inv.notes || "").toLowerCase().includes(q) ||
+        inv.lineItems.some((li) => li.description.toLowerCase().includes(q))
+      );
+    });
+  }, [allInvoices, status, searchQuery]);
 
   const [statusCommit, settingStatus] =
     useMutation<SetInvoiceStatusMutationType>(SetInvoiceStatusMutation);
@@ -880,19 +1423,16 @@ const InvoiceList: React.FC<{
   const [pendingDelete, setPendingDelete] = useState<Invoice | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Publish the count + outstanding (sent + unpaid, in the dominant
-  // currency) up to the header. Outstanding ignores draft/void/paid.
   useEffect(() => {
-    const currency = invoices[0]?.currency ?? "USD";
-    const outstanding = invoices
-      .filter((i) => i.status === "sent")
-      .reduce((sum, i) => sum + num(i.total), 0);
     onMeta({
-      total: invoices.length,
-      outstanding: formatMoney(outstanding, currency),
-      exportCsv: invoices.length > 0 ? () => downloadInvoicesCsv(invoices) : null,
+      total: allInvoices.length,
+      outstanding: formatMoney(kpis.openSum, currency),
+      exportCsv:
+        filteredInvoices.length > 0
+          ? () => downloadInvoicesCsv(filteredInvoices)
+          : null,
     });
-  }, [invoices, onMeta]);
+  }, [allInvoices.length, kpis.openSum, currency, filteredInvoices, onMeta]);
 
   const setStatus = (invoice: Invoice, next: string) => {
     if (busyId) return;
@@ -939,40 +1479,255 @@ const InvoiceList: React.FC<{
     });
   };
 
-  if (invoices.length === 0) {
-    return effectiveStatus === "all" ? (
-      <SparkEmptyState
-        title="No invoices yet."
-        body={
-          readOnly
-            ? "Invoices from Ignite for your campaigns and activations will appear here once issued."
-            : "Create one to bill a client for a campaign or activation."
+  const visibleTabs = readOnly ? CLIENT_STATUS_TABS : STATUS_TABS;
+  const countForTab = (key: StatusFilter): number => {
+    switch (key) {
+      case "all":
+        return allInvoices.length;
+      case "draft":
+        return kpis.draftCount;
+      case "sent":
+        return kpis.openCount;
+      case "overdue":
+        return kpis.overdueCount;
+      case "paid":
+        return kpis.paidCount;
+      case "void":
+        return kpis.voidCount;
+    }
+  };
+
+  const kpiCards: Array<{
+    key: StatusFilter;
+    label: string;
+    total: string;
+    count: number;
+    tone: "neutral" | "overdue" | "paid" | "draft";
+  }> = [
+    {
+      key: "sent",
+      label: "Open",
+      total: formatMoney(kpis.openSum, currency),
+      count: kpis.openCount,
+      tone: "neutral",
+    },
+    {
+      key: "overdue",
+      label: "Overdue",
+      total: formatMoney(kpis.overdueSum, currency),
+      count: kpis.overdueCount,
+      tone: "overdue",
+    },
+    {
+      key: "paid",
+      label: "Paid",
+      total: formatMoney(kpis.paidSum, currency),
+      count: kpis.paidCount,
+      tone: "paid",
+    },
+    readOnly
+      ? {
+          key: "void",
+          label: "Void",
+          total: formatMoney(kpis.voidSum, currency),
+          count: kpis.voidCount,
+          tone: "draft",
         }
-      />
-    ) : (
-      <SparkEmptyState
-        title={`No ${effectiveStatus === "sent" && readOnly ? "open" : effectiveStatus} invoices.`}
-      />
-    );
-  }
+      : {
+          key: "draft",
+          label: "Draft",
+          total: formatMoney(kpis.draftSum, currency),
+          count: kpis.draftCount,
+          tone: "draft",
+        },
+  ];
 
   const busy = settingStatus;
 
   return (
-    <>
-      <div className="space-y-3">
-        {invoices.map((inv) => (
-          <InvoiceRow
-            key={inv.id}
-            invoice={inv}
-            readOnly={readOnly}
-            busy={busy && busyId === inv.id}
-            onEdit={() => onEdit(inv)}
-            onSetStatus={(next) => setStatus(inv, next)}
-            onDelete={() => setPendingDelete(inv)}
-          />
-        ))}
+    <div className="space-y-5">
+      {/* Top 4-card billing status KPI strip (Midday / Stripe pattern) */}
+      <div
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+        role="region"
+        aria-label="Billing status summary"
+      >
+        {kpiCards.map((card) => {
+          const active = status === card.key;
+          const isOverdueAlert = card.tone === "overdue" && card.count > 0;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => onStatusChange(active ? "all" : card.key)}
+              aria-pressed={active}
+              className="spark-card p-4 text-left cursor-pointer transition hover:opacity-95 active:scale-[0.99]"
+              style={{
+                borderColor: active
+                  ? "var(--spark-text)"
+                  : isOverdueAlert
+                    ? "rgba(225, 29, 72, 0.36)"
+                    : undefined,
+                boxShadow: active ? "inset 0 0 0 1px var(--spark-text)" : undefined,
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="text-xs font-medium"
+                  style={{
+                    color: isOverdueAlert
+                      ? "var(--spark-flag-ink, #be123c)"
+                      : "var(--spark-text-secondary)",
+                  }}
+                >
+                  {card.label}
+                </span>
+                <span
+                  className="mono text-[11px] font-semibold tab-num px-1.5 py-0.5 rounded-md"
+                  style={
+                    isOverdueAlert
+                      ? {
+                          background: "rgba(225, 29, 72, 0.12)",
+                          color: "var(--spark-flag-ink, #be123c)",
+                        }
+                      : card.tone === "paid" && card.count > 0
+                        ? {
+                            background: "var(--spark-ok-bg)",
+                            color: "var(--spark-ok-ink)",
+                          }
+                        : {
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text-meta)",
+                          }
+                  }
+                >
+                  {card.count}
+                </span>
+              </div>
+              <p
+                className="display text-2xl font-bold tabular-nums mt-2 mb-0.5"
+                style={{
+                  color: isOverdueAlert
+                    ? "var(--spark-flag-ink, #be123c)"
+                    : "var(--spark-text)",
+                  letterSpacing: "-0.025em",
+                }}
+              >
+                {card.total}
+              </p>
+              <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+                {card.count} {card.count === 1 ? "invoice" : "invoices"}
+              </p>
+            </button>
+          );
+        })}
       </div>
+
+      {/* Segmented status filter tabs + search bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <LeafTabs
+          ariaLabel="Filter invoices by status"
+          className="overflow-x-auto max-w-full spark-scroll-fade"
+          value={status}
+          onChange={onStatusChange}
+          options={visibleTabs.map((t) => {
+            const cnt = countForTab(t.key);
+            return {
+              key: t.key,
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <span>{t.label}</span>
+                  {cnt > 0 ? (
+                    <span className="mono text-[10.5px] opacity-70 tab-num">
+                      {cnt}
+                    </span>
+                  ) : null}
+                </span>
+              ),
+            };
+          })}
+        />
+
+        <div className="relative flex-1 min-w-[210px] max-w-sm">
+          <Search
+            size={14}
+            strokeWidth={1.9}
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--spark-text-meta)" }}
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search invoice #, brand, or note…"
+            aria-label="Search invoices"
+            className="w-full pl-9 pr-8 py-2 rounded-xl text-xs"
+            style={inputStyle}
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => onSearchChange("")}
+              aria-label="Clear invoice search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded bg-transparent border-0 cursor-pointer"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <X size={13} />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Invoice rows */}
+      {filteredInvoices.length === 0 ? (
+        allInvoices.length === 0 ? (
+          <SparkEmptyState
+            title="No invoices yet."
+            body={
+              readOnly
+                ? "Invoices from Ignite for your campaigns and activations will appear here once issued."
+                : "Create one to bill a client for a campaign or activation."
+            }
+          />
+        ) : (
+          <SparkEmptyState
+            title={
+              searchQuery.trim()
+                ? "No invoices match your search."
+                : `No ${status === "sent" && readOnly ? "open" : status} invoices.`
+            }
+            body="Try clearing the search query or switching to All invoices."
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  onStatusChange("all");
+                  onSearchChange("");
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                style={ghostButton}
+              >
+                Show all invoices
+              </button>
+            }
+          />
+        )
+      ) : (
+        <div className="space-y-2.5">
+          {filteredInvoices.map((inv) => (
+            <InvoiceRow
+              key={inv.id}
+              invoice={inv}
+              readOnly={readOnly}
+              busy={busy && busyId === inv.id}
+              onEdit={() => onEdit(inv)}
+              onSetStatus={(next) => setStatus(inv, next)}
+              onDelete={() => setPendingDelete(inv)}
+            />
+          ))}
+        </div>
+      )}
 
       {!readOnly && pendingDelete && (
         <ConfirmDialog
@@ -989,7 +1744,7 @@ const InvoiceList: React.FC<{
               >
                 {pendingDelete.number}
               </span>{" "}
-              for {pendingDelete.clientName} will be removed. This can't be
+              for {pendingDelete.clientName} will be removed. This can&apos;t be
               undone.
             </>
           }
@@ -1000,27 +1755,194 @@ const InvoiceList: React.FC<{
           }}
         />
       )}
-    </>
+    </div>
   );
 };
 
-// Strip a leading "$" / "%" / commas for editing a numeric string in a
-// form input (the server echoes amounts/rates as formatted strings).
 function stripPct(raw: string | null | undefined): string {
   if (raw == null) return "";
   return String(raw).trim().replace(/[$%,]/g, "");
 }
 
+const GenerateFromEventsModal: React.FC<{
+  tenantId: string;
+  onClose: () => void;
+  onGenerated: () => void;
+}> = ({ tenantId, onClose, onGenerated }) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const defaultStart = useMemo(() => {
+    const d = new Date();
+    d.setDate(1);
+    return d.toISOString().slice(0, 10);
+  }, []);
+  const [startDate, setStartDate] = useState(defaultStart);
+  const [endDate, setEndDate] = useState(today);
+  const [dueInDays, setDueInDays] = useState("30");
+  const [notes, setNotes] = useState("");
+  const [commitGenerate, generating] =
+    useMutation<GenerateDraftInvoiceMutationType>(GenerateDraftInvoiceMutation);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!startDate || !endDate || generating) return;
+    commitGenerate({
+      variables: {
+        input: {
+          tenantId,
+          startDate,
+          endDate,
+          dueInDays: Math.max(1, Math.min(180, parseInt(dueInDays || "30", 10) || 30)),
+          notes: notes.trim() || null,
+        },
+      },
+      onCompleted: (res) => {
+        const payload = res.generateDraftInvoiceFromEvents;
+        if (payload?.success) {
+          showAlert(
+            payload.message || "Draft invoice generated from completed events.",
+            "success",
+          );
+          onGenerated();
+          onClose();
+        } else {
+          showAlert(
+            payload?.message ?? "No eligible unbilled events found in that window.",
+            "error",
+          );
+        }
+      },
+      onError: (err) => {
+        showAlert(`Couldn't generate invoice: ${err.message}`, "error");
+      },
+    });
+  };
+
+  return (
+    <SparkOverlay onClose={onClose} saving={generating} size="md">
+      <div
+        className="p-5 space-y-4"
+        style={{
+          color: "var(--spark-text)",
+        }}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold m-0">Generate draft from events</h2>
+            <p className="text-xs mt-1 m-0" style={{ color: "var(--spark-text-meta)" }}>
+              Pulls completed, unbilled shifts in this date range using the brand&apos;s active rate card plus approved pass-through expenses.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="p-1.5 rounded-lg cursor-pointer hover:opacity-80"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block space-y-1 text-xs font-medium">
+              <span style={{ color: "var(--spark-text-secondary)" }}>Start date</span>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+                className="w-full rounded-xl px-3 py-2 text-xs"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+            </label>
+            <label className="block space-y-1 text-xs font-medium">
+              <span style={{ color: "var(--spark-text-secondary)" }}>End date</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                required
+                className="w-full rounded-xl px-3 py-2 text-xs"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+            </label>
+          </div>
+          <label className="block space-y-1 text-xs font-medium">
+            <span style={{ color: "var(--spark-text-secondary)" }}>Payment terms (days)</span>
+            <input
+              type="number"
+              min={1}
+              max={180}
+              value={dueInDays}
+              onChange={(e) => setDueInDays(e.target.value)}
+              className="w-full rounded-xl px-3 py-2 text-xs"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            />
+          </label>
+          <label className="block space-y-1 text-xs font-medium">
+            <span style={{ color: "var(--spark-text-secondary)" }}>Notes (optional)</span>
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Campaign billing notes or PO reference"
+              className="w-full rounded-xl px-3 py-2 text-xs"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            />
+          </label>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+              style={ghostButton}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={generating}
+              className="px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              style={primaryButton}
+            >
+              <Sparkles size={13.5} aria-hidden />
+              <span>{generating ? "Generating…" : "Generate draft"}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </SparkOverlay>
+  );
+};
+
 export default function SparkBilling() {
   const { tenantId } = useAuthStore();
   const { isClient } = useSparkRole();
   const readOnly = isClient;
-  // Bumped to refetch the list after a create/edit/status/delete.
   const [refreshKey, setRefreshKey] = useState(0);
   const [status, setStatus] = useState<StatusFilter>("all");
-  const visibleTabs = readOnly ? CLIENT_STATUS_TABS : STATUS_TABS;
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [generateOpen, setGenerateOpen] = useState(false);
   const [editing, setEditing] = useState<Invoice | null>(null);
 
   const [meta, setMeta] = useState<{
@@ -1052,105 +1974,79 @@ export default function SparkBilling() {
 
   return (
     <Layout>
-      <div className="space-y-6 max-w-5xl">
-        <div className="flex items-end justify-between flex-wrap gap-4">
-          <div>
-            <p
-              className="mono text-[10px]"
-              style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
-            >
-              BILLING · {meta.total} INVOICE{meta.total === 1 ? "" : "S"}
-              {meta.outstanding ? ` · ${meta.outstanding} OUTSTANDING` : ""}
-            </p>
-            <h1
-              className="display text-4xl font-bold mt-2"
-              style={{ letterSpacing: "-0.04em" }}
-            >
-              Invoices.
-            </h1>
-            <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-              {readOnly ? (
-                <>
-                  View issued invoices for your brand&apos;s campaigns &amp;
-                  activations, download PDF copies, and track payment status.
-                </>
-              ) : (
-                <>
-                  Bill clients for campaigns &amp; activations. Build an invoice
-                  with line items, send a share link, and track it through to
-                  paid. Vendor payouts to BAs live in{" "}
-                  <a href="/payments" style={{ color: "var(--spark-sky)" }}>
-                    Payments
-                  </a>
-                  .
-                </>
-              )}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {meta.exportCsv ? (
-              <button
-                type="button"
-                onClick={() => meta.exportCsv?.()}
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                style={ghostButton}
-              >
-                <Download size={14} strokeWidth={1.85} aria-hidden="true" />
-                <span>Export CSV</span>
-              </button>
-            ) : null}
-            {!readOnly ? (
-              <button
-                type="button"
-                onClick={openNew}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                style={limeButton}
-              >
-                + New invoice
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Status filter */}
-        <div className="flex flex-wrap gap-2">
-          {visibleTabs.map((t) => {
-            const on = status === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setStatus(t.key)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-                style={{
-                  background: on ? "var(--spark-selected-bg)" : "transparent",
-                  color: on ? "var(--spark-selected-ink)" : "var(--spark-text)",
-                  border: `1px solid ${
-                    on ? "var(--spark-lime)" : "var(--spark-border)"
-                  }`,
-                }}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* List */}
-        <Suspense
-          fallback={
-            <div
-              className="spark-card p-8 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Loading invoices…
+      <div className="space-y-5 w-full max-w-[1400px] spark-scale">
+        <SparkPageHeader
+          eyebrow={`Billing · ${meta.total} invoice${meta.total === 1 ? "" : "s"}${meta.outstanding ? ` · ${meta.outstanding} open` : ""}`}
+          title="Invoices"
+          support={
+            readOnly ? (
+              <>
+                View issued invoices for your brand&apos;s campaigns &amp;
+                activations, inspect line items, and download PDF copies.
+              </>
+            ) : (
+              <>
+                Bill clients for campaigns &amp; activations, track open and
+                overdue balances, and share invoice links. Vendor payouts to BAs
+                live in{" "}
+                <Link
+                  to="/payments"
+                  className="font-medium underline underline-offset-2"
+                  style={{ color: "var(--spark-sky, var(--spark-text))" }}
+                >
+                  Payments
+                </Link>
+                .
+              </>
+            )
+          }
+          action={
+            <div className="flex items-center gap-2 flex-wrap">
+              {meta.exportCsv ? (
+                <button
+                  type="button"
+                  onClick={() => meta.exportCsv?.()}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85"
+                  style={ghostButton}
+                >
+                  <Download size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Export CSV</span>
+                </button>
+              ) : null}
+              {!readOnly && tenantId ? (
+                <button
+                  type="button"
+                  onClick={() => setGenerateOpen(true)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85"
+                  style={ghostButton}
+                >
+                  <Sparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Generate from events</span>
+                </button>
+              ) : null}
+              {!readOnly ? (
+                <button
+                  type="button"
+                  onClick={openNew}
+                  className="px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
+                  style={primaryButton}
+                >
+                  <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+                  <span>New invoice</span>
+                </button>
+              ) : null}
             </div>
           }
-        >
-          <InvoiceList
-            key={`${status}-${readOnly ? "ro" : "rw"}`}
+        />
+
+        <Suspense fallback={<PanelSkeleton label="Loading invoices" />}>
+          <BillingLedgerBody
+            key={`${tenantId ?? "all"}-${readOnly ? "ro" : "rw"}`}
             tenantId={tenantId}
             status={status}
+            onStatusChange={setStatus}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
             readOnly={readOnly}
             refreshKey={refreshKey}
             onEdit={openEdit}
@@ -1166,6 +2062,13 @@ export default function SparkBilling() {
           existing={editing}
           onClose={() => setModalOpen(false)}
           onSaved={refresh}
+        />
+      )}
+      {!readOnly && generateOpen && tenantId && (
+        <GenerateFromEventsModal
+          tenantId={tenantId}
+          onClose={() => setGenerateOpen(false)}
+          onGenerated={refresh}
         />
       )}
     </Layout>

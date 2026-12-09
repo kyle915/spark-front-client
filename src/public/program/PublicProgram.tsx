@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
-import { Download } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import {
@@ -27,6 +27,23 @@ function apiOrigin(): string {
 const muted = "var(--recap-muted, #5c6154)";
 const text = "var(--recap-text, #14160f)";
 const border = "var(--recap-border, #e2e4d8)";
+const PHOTO_PREVIEW_CAP = 8;
+
+type ProgramSharePayloadWithWindow = ProgramSharePayload & {
+  periodStart?: string | null;
+  periodEnd?: string | null;
+};
+
+function formatMetaDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 /**
  * Public, no-login live program microsite (/program/:token).
@@ -36,7 +53,7 @@ const border = "var(--recap-border, #e2e4d8)";
 const PublicProgram: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const origin = useMemo(apiOrigin, []);
-  const [data, setData] = useState<ProgramSharePayload | null>(null);
+  const [data, setData] = useState<ProgramSharePayloadWithWindow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -178,6 +195,19 @@ const PublicProgram: React.FC = () => {
     thumb: directThumbUrl(p.url, 400) || p.url,
     caption: p.caption || undefined,
   }));
+  const previewPhotos = data.photos.slice(0, PHOTO_PREVIEW_CAP);
+  const overflowPhotoCount = Math.max(0, data.photos.length - PHOTO_PREVIEW_CAP);
+  const updatedDateLabel = formatMetaDate(data.generatedAt);
+  const periodWindowLabel =
+    data.periodStart && data.periodEnd
+      ? `${data.periodStart} → ${data.periodEnd}`
+      : "All-time approved activations";
+  const dateWindowMeta = [
+    periodWindowLabel,
+    updatedDateLabel ? `Updated ${updatedDateLabel}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <>
@@ -186,29 +216,44 @@ const PublicProgram: React.FC = () => {
         brandName={data.brand}
         status="APPROVED"
         actions={
-          <button
-            type="button"
-            onClick={() => {
-              const csv = buildProgramSummaryCsv(data);
-              downloadCsvFile(
-                sanitizeCsvFilename(data.brand, "program-summary"),
-                csv,
-              );
-            }}
-            className="no-print print:hidden inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
-            style={{
-              background: "#ffffff",
-              color: text,
-              border: `1px solid ${border}`,
-            }}
-          >
-            <Download size={13} strokeWidth={1.9} />
-            <span>Download CSV</span>
-          </button>
+          <div className="no-print print:hidden flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const csv = buildProgramSummaryCsv(data);
+                downloadCsvFile(
+                  sanitizeCsvFilename(data.brand, "program-summary"),
+                  csv,
+                );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              style={{
+                background: "#ffffff",
+                color: text,
+                border: `1px solid ${border}`,
+              }}
+            >
+              <Download size={13} strokeWidth={1.9} aria-hidden="true" />
+              <span>Download CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              style={{
+                background: "#14160f",
+                color: "#ffffff",
+                border: "1px solid #14160f",
+              }}
+            >
+              <Printer size={13} strokeWidth={1.9} aria-hidden="true" />
+              <span>Print / Save PDF</span>
+            </button>
+          </div>
         }
       >
         <main className="recap-doc-body space-y-8">
-          <header className="px-1 pt-1">
+          <header className="px-1 pt-1 space-y-1.5">
             <p className="text-xs font-medium m-0" style={{ color: muted }}>
               Live field program summary
             </p>
@@ -224,6 +269,14 @@ const PublicProgram: React.FC = () => {
             >
               {data.brand}
             </h1>
+            {dateWindowMeta ? (
+              <p
+                className="text-xs tab-num m-0"
+                style={{ color: muted }}
+              >
+                {dateWindowMeta}
+              </p>
+            ) : null}
           </header>
 
           {stats.length > 0 ? (
@@ -247,51 +300,89 @@ const PublicProgram: React.FC = () => {
 
           {data.photos.length > 0 ? (
             <section aria-label="From the field">
-              <div className="flex items-baseline justify-between gap-2 mb-3">
-                <h2
-                  className="display text-lg font-semibold m-0"
-                  style={{ letterSpacing: "-0.02em", color: text }}
-                >
-                  From the field
-                </h2>
-                <span className="text-xs tab-num" style={{ color: muted }}>
-                  {data.photos.length} {data.photos.length === 1 ? "photo" : "photos"} · click to zoom
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {data.photos.map((p, idx) => (
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <h2
+                    className="display text-lg font-semibold m-0"
+                    style={{ letterSpacing: "-0.02em", color: text }}
+                  >
+                    From the field
+                  </h2>
+                  <span className="text-xs tab-num" style={{ color: muted }}>
+                    {data.photos.length} {data.photos.length === 1 ? "photo" : "photos"} · click to zoom
+                  </span>
+                </div>
+                {overflowPhotoCount > 0 ? (
                   <button
-                    key={p.url}
                     type="button"
-                    onClick={() => setLightboxIdx(idx)}
-                    className="group relative overflow-hidden text-left p-0 bg-transparent cursor-pointer"
+                    onClick={() => setLightboxIdx(0)}
+                    className="no-print print:hidden rounded-full px-3 py-1 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                     style={{
-                      borderRadius: 10,
+                      background: "#ffffff",
+                      color: text,
                       border: `1px solid ${border}`,
                     }}
-                    title={p.caption || "Inspect field photo"}
                   >
-                    <img
-                      src={directThumbUrl(p.url, 800) || p.url}
-                      onError={(e) => handleThumbError(e.currentTarget, p.url, 800)}
-                      alt={p.caption || "Field photo"}
-                      loading="lazy"
-                      className="w-full aspect-[4/3] object-cover transition-transform duration-200 group-hover:scale-[1.02] block"
-                    />
-                    {p.caption ? (
-                      <span
-                        className="block px-2.5 py-1.5 text-xs truncate"
-                        style={{
-                          background: "#ffffff",
-                          color: muted,
-                          borderTop: `1px solid ${border}`,
-                        }}
-                      >
-                        {p.caption}
-                      </span>
-                    ) : null}
+                    View all {data.photos.length} photos
                   </button>
-                ))}
+                ) : null}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {previewPhotos.map((p, idx) => {
+                  const isOverflowTile =
+                    idx === previewPhotos.length - 1 && overflowPhotoCount > 0;
+                  return (
+                    <button
+                      key={`${p.url}-${idx}`}
+                      type="button"
+                      onClick={() => setLightboxIdx(idx)}
+                      aria-label={
+                        isOverflowTile
+                          ? `View all ${data.photos.length} photos (+${overflowPhotoCount} more)`
+                          : p.caption || "Inspect field photo"
+                      }
+                      className="group relative overflow-hidden text-left p-0 bg-transparent cursor-pointer"
+                      style={{
+                        borderRadius: 10,
+                        border: `1px solid ${border}`,
+                      }}
+                      title={p.caption || "Inspect field photo"}
+                    >
+                      <div className="relative">
+                        <img
+                          src={directThumbUrl(p.url, 800) || p.url}
+                          onError={(e) => handleThumbError(e.currentTarget, p.url, 800)}
+                          alt={p.caption || "Field photo"}
+                          loading="lazy"
+                          className="w-full aspect-[4/3] object-cover transition-transform duration-200 group-hover:scale-[1.02] block"
+                        />
+                        {isOverflowTile ? (
+                          <span
+                            className="no-print print:hidden absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
+                            style={{
+                              background: "rgba(20, 22, 15, 0.62)",
+                              color: "#ffffff",
+                            }}
+                          >
+                            +{overflowPhotoCount} more
+                          </span>
+                        ) : null}
+                      </div>
+                      {p.caption ? (
+                        <span
+                          className="block px-2.5 py-1.5 text-xs truncate"
+                          style={{
+                            background: "#ffffff",
+                            color: muted,
+                            borderTop: `1px solid ${border}`,
+                          }}
+                        >
+                          {p.caption}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
               </div>
             </section>
           ) : null}

@@ -2,6 +2,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -9,7 +10,18 @@ import {
 import { Link, useNavigate, useParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Bar } from "react-chartjs-2";
-import { Camera, Check, Download, Link2, Maximize2, Sparkles } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Download,
+  ExternalLink,
+  Link2,
+  MapPin,
+  Maximize2,
+  MoreHorizontal,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import "@/lib/sparkChartRegister";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -19,6 +31,7 @@ import { PhotoLightbox } from "@/shared/PhotoLightbox";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
 import { StoreFieldSignalsStrip } from "@/components/reports/StoreFieldSignalsStrip";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import useSparkRole from "@/hooks/useSparkRole";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAuthStore } from "@/store/authStore";
@@ -177,6 +190,12 @@ export const StoreProfileContent: React.FC<{
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [visitChartMetric, setVisitChartMetric] = useState<"sampled" | "sold" | "conversion">("sampled");
   const [dossierCopied, setDossierCopied] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const moreActionsRef = useRef<HTMLDivElement | null>(null);
+
+  useDismissableLayer(moreActionsOpen, () => setMoreActionsOpen(false), moreActionsRef, {
+    priority: LAYER_PRIORITY.MENU,
+  });
 
   const data = useLazyLoadQuery<StoreProfileQueryType>(
     StoreProfileQuery,
@@ -327,72 +346,6 @@ export const StoreProfileContent: React.FC<{
         Schedule visit
       </button>
 
-      {!isClient ? (
-        <div className="inline-flex items-center gap-1.5 flex-wrap">
-          {upcomingVisits.length > 1 ? (
-            <select
-              value={selectedUpcomingEventId}
-              onChange={(e) => setSelectedUpcomingEventId(e.target.value)}
-              aria-label="Target upcoming shift for rebook"
-              className="text-xs rounded-lg px-2.5 py-2"
-              style={{
-                background: "rgba(var(--spark-ink-rgb),0.04)",
-                border: RULE,
-                color: "var(--spark-text)",
-              }}
-            >
-              {upcomingVisits.map((u) => (
-                <option key={u.eventId} value={u.eventId}>
-                  {dayLabel(u.date) || u.title}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          <button
-            type="button"
-            disabled={!canRebookCrew || rebooking}
-            onClick={handleRebookLastCrew}
-            title={
-              upcomingVisits.length === 0
-                ? "Schedule an upcoming visit at this store first to rebook the last crew"
-                : !hasPastVisits
-                  ? "Attempt to book prior crew onto the upcoming shift"
-                  : `Book the prior approved crew onto ${
-                      dayLabel(
-                        upcomingVisits.find((u) => u.eventId === selectedUpcomingEventId)?.date,
-                      ) || "the upcoming shift"
-                    }`
-            }
-            className="spark-btn-ghost text-xs px-3 py-2 rounded-lg disabled:opacity-50"
-          >
-            {rebooking ? "Rebooking…" : "Rebook last crew"}
-          </button>
-        </div>
-      ) : null}
-
-      <Link
-        to={mapHref}
-        onClick={onNavigateAway}
-        className="spark-btn-ghost text-xs px-3 py-2 rounded-lg no-underline"
-      >
-        View on map
-      </Link>
-
-      <button
-        type="button"
-        onClick={() => {
-          onNavigateAway?.();
-          dispatchOpenAskSpark({
-            question: `Summarize recent conversion, units sold, and shopper feedback at ${store.name || "this store"}.`,
-            tenantId,
-          });
-        }}
-        className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-      >
-        <Sparkles size={13} strokeWidth={1.85} />
-        Ask Spark
-      </button>
-
       {store.shareToken ? (
         <button
           type="button"
@@ -414,237 +367,531 @@ export const StoreProfileContent: React.FC<{
         </button>
       ) : null}
 
-      <button
-        type="button"
-        onClick={() =>
-          downloadStoreCsv(
-            `store-${(store.name || "profile").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
-            ["Date", "Activation Type", "Status", "Consumers Sampled", "Units Sold", "Conversion %"],
-            store.visits.map((v) => [
-              v.date ?? "",
-              activationLabel(v.activationType) || "",
-              v.status,
-              v.consumers,
-              v.unitsSold,
-              v.conversion,
-            ]),
-          )
-        }
-        className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-      >
-        <Download size={13} strokeWidth={1.85} />
-        <span>Export CSV</span>
-      </button>
+      <div ref={moreActionsRef} className="relative">
+        <button
+          type="button"
+          aria-label="More actions"
+          aria-haspopup="menu"
+          aria-expanded={moreActionsOpen}
+          onClick={() => setMoreActionsOpen((open) => !open)}
+          className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <MoreHorizontal size={14} strokeWidth={1.9} aria-hidden="true" />
+          <span>More actions</span>
+        </button>
 
-      <CopyBrandedCardButton
-        card={{
-          kind: "store-profile",
-          storeName: store.name || "Store",
-          location: where || null,
-          latestDemo: totals.lastVisit ? dayLabel(totals.lastVisit) : null,
-          summary: store.summary ?? null,
-          metrics: [
-            {
-              label: "Visits",
-              value: count(totals.visits),
-              note: totals.upcoming ? `${count(totals.upcoming)} upcoming` : null,
-            },
-            {
-              label: "Consumers sampled",
-              value: count(totals.consumers),
-              note:
-                totals.averageConsumers != null
-                  ? `${count(totals.averageConsumers)} per recap`
-                  : null,
-            },
-            {
-              label: "Units sold",
-              value: count(totals.unitsSold),
-              note:
-                totals.averageUnitsSold != null
-                  ? `${count(totals.averageUnitsSold)} per recap`
-                  : null,
-            },
-            {
-              label: "Conversion",
-              value: percent(totals.conversion),
-              note: `${count(totals.approvedRecaps)} approved ${
-                totals.approvedRecaps === 1 ? "recap" : "recaps"
-              }`,
-            },
-          ],
-        }}
-      />
+        {moreActionsOpen ? (
+          <div
+            role="menu"
+            aria-label="Store actions"
+            className="absolute right-0 mt-1.5 w-64 rounded-xl p-1.5 z-30 space-y-1"
+            style={{
+              background: "var(--spark-surface)",
+              border: RULE,
+              boxShadow: "var(--spark-elev-2, 0 14px 32px rgba(0, 0, 0, 0.24))",
+            }}
+          >
+            {!isClient ? (
+              <div
+                className="px-2 py-1.5 space-y-1.5"
+                style={{ borderBottom: RULE }}
+              >
+                {upcomingVisits.length > 1 ? (
+                  <select
+                    value={selectedUpcomingEventId}
+                    onChange={(e) => setSelectedUpcomingEventId(e.target.value)}
+                    aria-label="Target upcoming shift for rebook"
+                    className="w-full text-xs rounded-lg px-2 py-1.5"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: RULE,
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    {upcomingVisits.map((u) => (
+                      <option key={u.eventId} value={u.eventId}>
+                        {dayLabel(u.date) || u.title}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!canRebookCrew || rebooking}
+                  onClick={() => {
+                    setMoreActionsOpen(false);
+                    handleRebookLastCrew();
+                  }}
+                  title={
+                    upcomingVisits.length === 0
+                      ? "Schedule an upcoming visit at this store first to rebook the last crew"
+                      : !hasPastVisits
+                        ? "Attempt to book prior crew onto the upcoming shift"
+                        : `Book the prior approved crew onto ${
+                            dayLabel(
+                              upcomingVisits.find((u) => u.eventId === selectedUpcomingEventId)?.date,
+                            ) || "the upcoming shift"
+                          }`
+                  }
+                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs font-medium text-left transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
+                  style={INK}
+                >
+                  <RotateCcw size={13} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{rebooking ? "Rebooking…" : "Rebook last crew"}</span>
+                </button>
+              </div>
+            ) : null}
+
+            <Link
+              to={mapHref}
+              role="menuitem"
+              onClick={() => {
+                setMoreActionsOpen(false);
+                onNavigateAway?.();
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium no-underline transition hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
+              style={INK}
+            >
+              <MapPin size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>View on map</span>
+            </Link>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMoreActionsOpen(false);
+                onNavigateAway?.();
+                dispatchOpenAskSpark({
+                  question: `Summarize recent conversion, units sold, and shopper feedback at ${store.name || "this store"}.`,
+                  tenantId,
+                });
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
+              style={INK}
+            >
+              <Sparkles size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Ask Spark</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMoreActionsOpen(false);
+                downloadStoreCsv(
+                  `store-${(store.name || "profile").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
+                  ["Date", "Activation Type", "Status", "Consumers Sampled", "Units Sold", "Conversion %"],
+                  store.visits.map((v) => [
+                    v.date ?? "",
+                    activationLabel(v.activationType) || "",
+                    v.status,
+                    v.consumers,
+                    v.unitsSold,
+                    v.conversion,
+                  ]),
+                );
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
+              style={INK}
+            >
+              <Download size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+
+            <CopyBrandedCardButton
+              label="Copy share card"
+              className="w-full !justify-start !px-2.5 !py-2 !rounded-lg !font-medium hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "var(--spark-text)",
+              }}
+              card={{
+                kind: "store-profile",
+                storeName: store.name || "Store",
+                location: where || null,
+                latestDemo: totals.lastVisit ? dayLabel(totals.lastVisit) : null,
+                summary: store.summary ?? null,
+                metrics: [
+                  {
+                    label: "Visits",
+                    value: count(totals.visits),
+                    note: totals.upcoming ? `${count(totals.upcoming)} upcoming` : null,
+                  },
+                  {
+                    label: "Consumers sampled",
+                    value: count(totals.consumers),
+                    note:
+                      totals.averageConsumers != null
+                        ? `${count(totals.averageConsumers)} per recap`
+                        : null,
+                  },
+                  {
+                    label: "Units sold",
+                    value: count(totals.unitsSold),
+                    note:
+                      totals.averageUnitsSold != null
+                        ? `${count(totals.averageUnitsSold)} per recap`
+                        : null,
+                  },
+                  {
+                    label: "Conversion",
+                    value: percent(totals.conversion),
+                    note: `${count(totals.approvedRecaps)} approved ${
+                      totals.approvedRecaps === 1 ? "recap" : "recaps"
+                    }`,
+                  },
+                ],
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 
-  return (
-    <div className="space-y-4">
-      {inDrawer ? (
-        <div className="space-y-3">
-          {where ? (
-            <p className="text-[13px]" style={SECONDARY}>
-              {where}
-            </p>
-          ) : null}
-          {actionBar}
+  const totalsKpiBar = (
+    <section
+      aria-label="Totals"
+      className="spark-card p-4 sm:p-5 space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <h2 className="text-sm font-semibold m-0" style={INK}>
+            Totals
+          </h2>
+          <span className="text-xs" style={META}>
+            From approved recaps at this store
+          </span>
         </div>
-      ) : (
-        <>
-          <SparkPageHeader
-            eyebrow="Store"
-            title={store.name || "Store"}
-            titleClassName="text-3xl md:text-4xl font-bold"
-            support={where || undefined}
-            action={actionBar}
-          />
-          {where ? (
-            <p className="text-[13px] sm:hidden" style={META}>
-              {where}
-            </p>
-          ) : null}
-        </>
-      )}
-
-      {store.summary ? (
-        <p className="text-sm leading-relaxed max-w-3xl" style={INK}>
-          {store.summary}
-        </p>
-      ) : null}
-
-      {/* Extracted Field Signal Strip (Manager Contact, Reorder, Competitor Promo, Low Stock) */}
-      {store.fieldSignals?.hasSignals ? (
-        <div className="spark-card p-4">
-          <StoreFieldSignalsStrip signals={store.fieldSignals} />
-        </div>
-      ) : null}
-
-      {/* Repeat-Visit Before/After Shelf Slider (2+ audited shelf photo visits) */}
-      {store.shelfBeforeAfter?.beforePhotoUrl &&
-      store.shelfBeforeAfter?.afterPhotoUrl ? (
-        <section
-          aria-label="Repeat-visit before and after shelf progression"
-          className="spark-card p-4 space-y-2.5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold" style={INK}>
-              Before / After shelf progression
-            </span>
-            <span className="text-[11px] tab-num" style={META}>
-              {store.shelfBeforeAfter.beforeDate} →{" "}
-              {store.shelfBeforeAfter.afterDate}
-            </span>
-          </div>
-          <BeforeAfterPhotoSlider
-            beforeUrl={store.shelfBeforeAfter.beforePhotoUrl}
-            afterUrl={store.shelfBeforeAfter.afterPhotoUrl}
-            beforeDate={store.shelfBeforeAfter.beforeDate}
-            afterDate={store.shelfBeforeAfter.afterDate}
-            storeName={store.name || "Store"}
-            firstFacings={store.shelfBeforeAfter.firstFacings}
-            latestFacings={store.shelfBeforeAfter.latestFacings}
-            facingsDelta={store.shelfBeforeAfter.facingsDelta}
-            visitCount={store.shelfBeforeAfter.visitCount}
-          />
-        </section>
-      ) : null}
-
-      {/* Top-of-profile Store Shelf & Setup Contact Sheet */}
-      {contactSheetPhotos.length > 0 ? (
-        <section
-          aria-label="Store shelf and table setup contact sheet"
-          className="spark-card p-4 space-y-2.5"
-        >
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span
-              className="inline-flex items-center gap-1.5 text-xs font-semibold"
-              style={INK}
-            >
-              <Camera size={13.5} strokeWidth={1.9} style={SECONDARY} />
-              Shelf &amp; setup proof
-              <span className="font-normal tab-num" style={META}>
-                · {store.photos.length.toLocaleString("en-US")} approved{" "}
-                {store.photos.length === 1 ? "photo" : "photos"}
-              </span>
-            </span>
-            {store.photos.length > 1 ? (
-              <button
-                type="button"
-                onClick={() => setLightboxIndex(0)}
-                className="text-xs underline cursor-pointer"
-                style={SECONDARY}
+        {store.benchmark &&
+        (store.benchmark.brandAvgConversion != null || store.benchmark.chainAvgConversion != null) ? (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs tab-num">
+            {store.benchmark.chainName && store.benchmark.chainAvgConversion != null ? (
+              <span
+                className="px-2.5 py-0.5 rounded-lg font-medium"
+                style={{
+                  background:
+                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
+                      ? "var(--spark-ok-bg)"
+                      : "var(--spark-surface-2)",
+                  color:
+                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
+                      ? "var(--spark-ok-ink)"
+                      : "var(--spark-text-secondary)",
+                  border:
+                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
+                      ? "1px solid var(--spark-ok-border)"
+                      : RULE,
+                }}
               >
-                Inspect all ({store.photos.length})
-              </button>
+                vs {store.benchmark.chainName} avg ({store.benchmark.chainAvgConversion}%):{" "}
+                {store.benchmark.conversionVsChainPp != null
+                  ? `${store.benchmark.conversionVsChainPp > 0 ? "+" : ""}${store.benchmark.conversionVsChainPp}pp`
+                  : "—"}
+              </span>
+            ) : null}
+            {store.benchmark.brandAvgConversion != null ? (
+              <span
+                className="px-2.5 py-0.5 rounded-lg font-medium"
+                style={{
+                  background:
+                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
+                      ? "var(--spark-ok-bg)"
+                      : "var(--spark-surface-2)",
+                  color:
+                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
+                      ? "var(--spark-ok-ink)"
+                      : "var(--spark-text-secondary)",
+                  border:
+                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
+                      ? "1px solid var(--spark-ok-border)"
+                      : RULE,
+                }}
+              >
+                vs Brand avg ({store.benchmark.brandAvgConversion}%):{" "}
+                {store.benchmark.conversionVsBrandPp != null
+                  ? `${store.benchmark.conversionVsBrandPp > 0 ? "+" : ""}${store.benchmark.conversionVsBrandPp}pp`
+                  : "—"}
+              </span>
             ) : null}
           </div>
-          <div
-            className={`grid gap-2 ${
-              inDrawer ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-4"
-            }`}
-          >
-            {contactSheetPhotos.map((p, idx) => {
-              const isLastWithMore =
-                idx === contactSheetPhotos.length - 1 && extraPhotoCount > 0;
-              const captionText = [p.category, dayLabel(p.eventDate)]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <button
-                  key={`${p.url}-${idx}`}
-                  type="button"
-                  onClick={() => setLightboxIndex(idx)}
-                  aria-label={`Inspect store photo: ${captionText || "Field photo"}`}
-                  className="group relative rounded-xl overflow-hidden text-left cursor-zoom-in block"
-                  style={{
-                    border: RULE,
-                    background: "var(--spark-surface-2)",
-                  }}
-                >
-                  <img
-                    src={directThumbUrl(p.url, 400)}
-                    onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
-                    alt={captionText || "Store field photo"}
-                    loading="lazy"
-                    className="w-full aspect-[4/3] object-cover block transition duration-200 group-hover:scale-[1.03]"
-                  />
-                  {isLastWithMore ? (
-                    <span
-                      className="absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
-                      style={{
-                        background: "rgba(10, 11, 13, 0.64)",
-                        color: "#ffffff",
-                      }}
-                    >
-                      +{extraPhotoCount} more
-                    </span>
-                  ) : (
-                    <span
-                      aria-hidden
-                      className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
-                      style={{
-                        background: "rgba(10, 11, 13, 0.72)",
-                        color: "#ffffff",
-                      }}
-                    >
-                      <Maximize2 size={11.5} strokeWidth={2} />
-                    </span>
-                  )}
-                  {captionText ? (
-                    <span
-                      className="block px-2 py-1 text-[11px] truncate"
-                      style={META}
-                    >
-                      {captionText}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
+        ) : null}
+      </div>
+      <dl className="m-0 grid gap-x-6 gap-y-3 grid-cols-2 sm:grid-cols-4">
+        <Figure
+          label="Visits"
+          value={count(totals.visits)}
+          note={totals.upcoming ? `${count(totals.upcoming)} upcoming` : undefined}
+        />
+        <Figure
+          label="Sampled"
+          value={count(totals.consumers)}
+          note={
+            totals.averageConsumers != null
+              ? `${count(totals.averageConsumers)} per recap`
+              : undefined
+          }
+        />
+        <Figure
+          label="Sold"
+          value={count(totals.unitsSold)}
+          note={
+            totals.averageUnitsSold != null
+              ? `${count(totals.averageUnitsSold)} per recap`
+              : undefined
+          }
+        />
+        <Figure
+          label="Conversion"
+          value={percent(totals.conversion)}
+          note={`${count(totals.approvedRecaps)} approved ${
+            totals.approvedRecaps === 1 ? "recap" : "recaps"
+          }`}
+        />
+      </dl>
+    </section>
+  );
 
+  const visitTrendSection =
+    visitChartPoints.length > 0 || series.values.length > 0 ? (
+      <section className="spark-card p-5 sm:p-6" aria-label="Performance trend">
+        {(() => {
+          const pts =
+            visitChartPoints.length > 0
+              ? visitChartPoints
+              : series.labels.map((label, idx) => ({
+                  label,
+                  sampled: series.values[idx] ?? 0,
+                  sold: 0,
+                  conversion: 0,
+                }));
+          const metricMeta =
+            visitChartMetric === "sold"
+              ? { title: "Units sold per visit", header: "Units sold", isPct: false }
+              : visitChartMetric === "conversion"
+                ? { title: "Conversion % per visit", header: "Conversion %", isPct: true }
+                : { title: "Consumers sampled per visit", header: "Consumers sampled", isPct: false };
+          const vals = pts.map((p) => p[visitChartMetric]);
+          return (
+            <ChartBlock
+              title={metricMeta.title}
+              height={180}
+              categoryHeader="Visit"
+              valueHeader={metricMeta.header}
+              headerAction={
+                <div className="pill-group" role="group" aria-label="Visit chart metric">
+                  {(
+                    [
+                      ["sampled", "Sampled"],
+                      ["sold", "Units sold"],
+                      ["conversion", "Conv %"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setVisitChartMetric(key)}
+                      className={`pill-btn ${visitChartMetric === key ? "on" : ""}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              }
+              tableRows={pts.map((p) => ({
+                label: p.label,
+                value: metricMeta.isPct ? `${p.conversion}%` : p[visitChartMetric],
+              }))}
+            >
+              <Bar
+                data={{
+                  labels: pts.map((p) => p.label),
+                  datasets: [barSeries({ label: metricMeta.header, data: vals })],
+                }}
+                options={chartOptions<"bar">({
+                  format: metricMeta.isPct ? percentLabel : undefined,
+                })}
+              />
+            </ChartBlock>
+          );
+        })()}
+      </section>
+    ) : null;
+
+  const beforeAfterSection =
+    store.shelfBeforeAfter?.beforePhotoUrl &&
+    store.shelfBeforeAfter?.afterPhotoUrl ? (
+      <section
+        aria-label="Repeat-visit before and after shelf progression"
+        className="spark-card p-4 sm:p-5 space-y-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold" style={INK}>
+            Before / After shelf progression
+          </span>
+          <span className="text-[11px] tab-num" style={META}>
+            {store.shelfBeforeAfter.beforeDate} →{" "}
+            {store.shelfBeforeAfter.afterDate}
+          </span>
+        </div>
+        <BeforeAfterPhotoSlider
+          beforeUrl={store.shelfBeforeAfter.beforePhotoUrl}
+          afterUrl={store.shelfBeforeAfter.afterPhotoUrl}
+          beforeDate={store.shelfBeforeAfter.beforeDate}
+          afterDate={store.shelfBeforeAfter.afterDate}
+          storeName={store.name || "Store"}
+          firstFacings={store.shelfBeforeAfter.firstFacings}
+          latestFacings={store.shelfBeforeAfter.latestFacings}
+          facingsDelta={store.shelfBeforeAfter.facingsDelta}
+          visitCount={store.shelfBeforeAfter.visitCount}
+        />
+      </section>
+    ) : null;
+
+  const fieldSignalsSection = store.fieldSignals?.hasSignals ? (
+    <div className="spark-card p-4">
+      <StoreFieldSignalsStrip signals={store.fieldSignals} />
+    </div>
+  ) : null;
+
+  const contactSheetSection =
+    contactSheetPhotos.length > 0 ? (
+      <section
+        aria-label="Store shelf and table setup contact sheet"
+        className="spark-card p-4 space-y-2.5"
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span
+            className="inline-flex items-center gap-1.5 text-xs font-semibold"
+            style={INK}
+          >
+            <Camera size={13.5} strokeWidth={1.9} style={SECONDARY} />
+            Shelf &amp; setup proof
+            <span className="font-normal tab-num" style={META}>
+              · {store.photos.length.toLocaleString("en-US")} approved{" "}
+              {store.photos.length === 1 ? "photo" : "photos"}
+            </span>
+          </span>
+          {store.photos.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(0)}
+              className="text-xs underline cursor-pointer"
+              style={SECONDARY}
+            >
+              Inspect all ({store.photos.length})
+            </button>
+          ) : null}
+        </div>
+        <div
+          className={`grid gap-2 ${
+            inDrawer ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2"
+          }`}
+        >
+          {contactSheetPhotos.map((p, idx) => {
+            const isLastWithMore =
+              idx === contactSheetPhotos.length - 1 && extraPhotoCount > 0;
+            const captionText = [p.category, dayLabel(p.eventDate)]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <button
+                key={`${p.url}-${idx}`}
+                type="button"
+                onClick={() => setLightboxIndex(idx)}
+                aria-label={`Inspect store photo: ${captionText || "Field photo"}`}
+                className="group relative rounded-xl overflow-hidden text-left cursor-zoom-in block"
+                style={{
+                  border: RULE,
+                  background: "var(--spark-surface-2)",
+                }}
+              >
+                <img
+                  src={directThumbUrl(p.url, 400)}
+                  onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                  alt={captionText || "Store field photo"}
+                  loading="lazy"
+                  className="w-full aspect-[4/3] object-cover block transition duration-200 group-hover:scale-[1.03]"
+                />
+                {isLastWithMore ? (
+                  <span
+                    className="absolute inset-0 flex items-center justify-center font-semibold text-sm tab-num"
+                    style={{
+                      background: "rgba(10, 11, 13, 0.64)",
+                      color: "#ffffff",
+                    }}
+                  >
+                    +{extraPhotoCount} more
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden
+                    className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                    style={{
+                      background: "rgba(10, 11, 13, 0.72)",
+                      color: "#ffffff",
+                    }}
+                  >
+                    <Maximize2 size={11.5} strokeWidth={2} />
+                  </span>
+                )}
+                {captionText ? (
+                  <span
+                    className="block px-2 py-1 text-[11px] truncate"
+                    style={META}
+                  >
+                    {captionText}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    ) : null;
+
+  const addressCardSection = where ? (
+    <section className="spark-card p-4 space-y-2" aria-label="Store address">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={INK}>
+          <MapPin size={13.5} strokeWidth={1.9} style={SECONDARY} aria-hidden="true" />
+          Location
+        </span>
+        <Link
+          to={mapHref}
+          onClick={onNavigateAway}
+          className="text-xs underline"
+          style={SECONDARY}
+        >
+          View on map
+        </Link>
+      </div>
+      <p className="text-sm m-0 leading-snug" style={INK}>
+        {where}
+      </p>
+      {market && store.address && !store.address.toLowerCase().includes(market.toLowerCase()) ? (
+        <p className="text-xs m-0" style={META}>
+          {market}
+        </p>
+      ) : null}
+      <a
+        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-xs underline pt-0.5"
+        style={SECONDARY}
+      >
+        <span>Open in Google Maps</span>
+        <ExternalLink size={11} strokeWidth={1.9} aria-hidden="true" />
+      </a>
+    </section>
+  ) : null;
+
+  const logisticsNotesSection = (
+    <>
       {canEditLogistics ? (
         <Section
           title="Store logistics notes"
@@ -713,405 +960,201 @@ export const StoreProfileContent: React.FC<{
           </p>
         </Section>
       ) : null}
+    </>
+  );
 
-      <Section title="Totals" note="From approved recaps at this store.">
-        {store.benchmark &&
-        (store.benchmark.brandAvgConversion != null || store.benchmark.chainAvgConversion != null) ? (
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-xs tab-num">
-            {store.benchmark.chainName && store.benchmark.chainAvgConversion != null ? (
-              <span
-                className="px-2.5 py-1 rounded-lg font-medium"
-                style={{
-                  background:
-                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
-                      ? "var(--spark-ok-bg)"
-                      : "var(--spark-surface-2)",
-                  color:
-                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
-                      ? "var(--spark-ok-ink)"
-                      : "var(--spark-text-secondary)",
-                  border:
-                    (store.benchmark.conversionVsChainPp ?? 0) >= 0
-                      ? "1px solid var(--spark-ok-border)"
-                      : RULE,
-                }}
-              >
-                vs {store.benchmark.chainName} avg ({store.benchmark.chainAvgConversion}%):{" "}
-                {store.benchmark.conversionVsChainPp != null
-                  ? `${store.benchmark.conversionVsChainPp > 0 ? "+" : ""}${store.benchmark.conversionVsChainPp}pp`
-                  : "—"}
-              </span>
-            ) : null}
-            {store.benchmark.brandAvgConversion != null ? (
-              <span
-                className="px-2.5 py-1 rounded-lg font-medium"
-                style={{
-                  background:
-                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
-                      ? "var(--spark-ok-bg)"
-                      : "var(--spark-surface-2)",
-                  color:
-                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
-                      ? "var(--spark-ok-ink)"
-                      : "var(--spark-text-secondary)",
-                  border:
-                    (store.benchmark.conversionVsBrandPp ?? 0) >= 0
-                      ? "1px solid var(--spark-ok-border)"
-                      : RULE,
-                }}
-              >
-                vs Brand avg ({store.benchmark.brandAvgConversion}%):{" "}
-                {store.benchmark.conversionVsBrandPp != null
-                  ? `${store.benchmark.conversionVsBrandPp > 0 ? "+" : ""}${store.benchmark.conversionVsBrandPp}pp`
-                  : "—"}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+  const shelfAuditSection =
+    store.shelfAudit && store.shelfAudit.auditedVisits > 0 ? (
+      <Section
+        title="Shelf audit & MSRP drift history"
+        note={`${store.shelfAudit.auditedVisits} audited shelf visit${store.shelfAudit.auditedVisits === 1 ? "" : "s"} at this door.`}
+      >
         <dl className="m-0 grid gap-x-6 gap-y-4 grid-cols-2 lg:grid-cols-4">
           <Figure
-            label="Visits"
-            value={count(totals.visits)}
-            note={totals.upcoming ? `${count(totals.upcoming)} upcoming` : undefined}
+            label="On-shelf availability"
+            value={store.shelfAudit.osaRatePct != null ? `${store.shelfAudit.osaRatePct}%` : "—"}
+            note={store.shelfAudit.oosGapVisits > 0 ? `${store.shelfAudit.oosGapVisits} OOS gap visit(s)` : "No OOS gaps"}
           />
           <Figure
-            label="Consumers sampled"
-            value={count(totals.consumers)}
+            label="Price tag compliance"
+            value={store.shelfAudit.priceTagRatePct != null ? `${store.shelfAudit.priceTagRatePct}%` : "—"}
+          />
+          <Figure
+            label="Avg facings"
+            value={store.shelfAudit.avgFacings != null ? String(store.shelfAudit.avgFacings) : "—"}
+          />
+          <Figure
+            label="Latest shelf price"
+            value={store.shelfAudit.latestPrice ? `$${store.shelfAudit.latestPrice}` : "—"}
             note={
-              totals.averageConsumers != null
-                ? `${count(totals.averageConsumers)} per recap`
+              store.shelfAudit.priceDriftPct != null
+                ? `${store.shelfAudit.priceDriftPct > 0 ? "+" : ""}${store.shelfAudit.priceDriftPct}% vs target${store.shelfAudit.targetMsrp ? ` ($${store.shelfAudit.targetMsrp})` : ""}`
                 : undefined
             }
-          />
-          <Figure
-            label="Units sold"
-            value={count(totals.unitsSold)}
-            note={
-              totals.averageUnitsSold != null
-                ? `${count(totals.averageUnitsSold)} per recap`
-                : undefined
-            }
-          />
-          <Figure
-            label="Conversion"
-            value={percent(totals.conversion)}
-            note={`${count(totals.approvedRecaps)} approved ${
-              totals.approvedRecaps === 1 ? "recap" : "recaps"
-            }`}
           />
         </dl>
-        {(visitChartPoints.length > 0 || series.values.length > 0) ? (
-          <div className="mt-5">
-            {(() => {
-              const pts =
-                visitChartPoints.length > 0
-                  ? visitChartPoints
-                  : series.labels.map((label, idx) => ({
-                      label,
-                      sampled: series.values[idx] ?? 0,
-                      sold: 0,
-                      conversion: 0,
-                    }));
-              const metricMeta =
-                visitChartMetric === "sold"
-                  ? { title: "Units sold per visit", header: "Units sold", isPct: false }
-                  : visitChartMetric === "conversion"
-                    ? { title: "Conversion % per visit", header: "Conversion %", isPct: true }
-                    : { title: "Consumers sampled per visit", header: "Consumers sampled", isPct: false };
-              const vals = pts.map((p) => p[visitChartMetric]);
-              return (
-                <ChartBlock
-                  title={metricMeta.title}
-                  height={180}
-                  categoryHeader="Visit"
-                  valueHeader={metricMeta.header}
-                  headerAction={
-                    <div className="pill-group" role="group" aria-label="Visit chart metric">
-                      {(
-                        [
-                          ["sampled", "Sampled"],
-                          ["sold", "Units sold"],
-                          ["conversion", "Conv %"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setVisitChartMetric(key)}
-                          className={`pill-btn ${visitChartMetric === key ? "on" : ""}`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  }
-                  tableRows={pts.map((p) => ({
-                    label: p.label,
-                    value: metricMeta.isPct ? `${p.conversion}%` : p[visitChartMetric],
-                  }))}
-                >
-                  <Bar
-                    data={{
-                      labels: pts.map((p) => p.label),
-                      datasets: [barSeries({ label: metricMeta.header, data: vals })],
-                    }}
-                    options={chartOptions<"bar">({
-                      format: metricMeta.isPct ? percentLabel : undefined,
-                    })}
-                  />
-                </ChartBlock>
-              );
-            })()}
-          </div>
-        ) : null}
-      </Section>
-
-      {store.shelfAudit && store.shelfAudit.auditedVisits > 0 ? (
-        <Section
-          title="Shelf audit & MSRP drift history"
-          note={`${store.shelfAudit.auditedVisits} audited shelf visit${store.shelfAudit.auditedVisits === 1 ? "" : "s"} at this door.`}
-        >
-          <dl className="m-0 grid gap-x-6 gap-y-4 grid-cols-2 lg:grid-cols-4">
-            <Figure
-              label="On-shelf availability"
-              value={store.shelfAudit.osaRatePct != null ? `${store.shelfAudit.osaRatePct}%` : "—"}
-              note={store.shelfAudit.oosGapVisits > 0 ? `${store.shelfAudit.oosGapVisits} OOS gap visit(s)` : "No OOS gaps"}
-            />
-            <Figure
-              label="Price tag compliance"
-              value={store.shelfAudit.priceTagRatePct != null ? `${store.shelfAudit.priceTagRatePct}%` : "—"}
-            />
-            <Figure
-              label="Avg facings"
-              value={store.shelfAudit.avgFacings != null ? String(store.shelfAudit.avgFacings) : "—"}
-            />
-            <Figure
-              label="Latest shelf price"
-              value={store.shelfAudit.latestPrice ? `$${store.shelfAudit.latestPrice}` : "—"}
-              note={
-                store.shelfAudit.priceDriftPct != null
-                  ? `${store.shelfAudit.priceDriftPct > 0 ? "+" : ""}${store.shelfAudit.priceDriftPct}% vs target${store.shelfAudit.targetMsrp ? ` ($${store.shelfAudit.targetMsrp})` : ""}`
-                  : undefined
-              }
-            />
-          </dl>
-          {store.shelfAudit.recentChecks.length > 0 ? (
-            <ul className="m-0 mt-4 p-0 list-none text-xs">
-              {store.shelfAudit.recentChecks.slice(0, 6).map((chk, idx) => (
-                <li
-                  key={`${chk.recapUuid || chk.eventDate}-${idx}`}
-                  className="py-2 flex flex-wrap items-center justify-between gap-2 tab-num"
-                  style={idx > 0 ? { borderTop: RULE } : undefined}
-                >
-                  <span className="font-medium" style={INK}>{dayLabel(chk.eventDate) || chk.eventDate}</span>
-                  <span style={SECONDARY}>
-                    {chk.productOnShelf === "yes" ? "On shelf" : chk.productOnShelf === "no" ? "Not found" : chk.productOnShelf}
-                    {chk.facings != null ? ` · ${chk.facings} facings` : ""}
-                    {chk.price ? ` · $${chk.price}` : ""}
-                    {chk.priceTagVisible === "no" ? " · Missing price tag" : ""}
-                    {chk.outOfStockGap === "yes" ? " · OOS gap" : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </Section>
-      ) : null}
-
-      {store.posHalo?.available && store.posHalo.weeks.length > 0 ? (
-        <Section
-          title="Live 2–4 week POS halo"
-          note={store.posHalo.note || "Register unit trajectory around demo weeks at this door."}
-        >
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs tab-num">
-            {store.posHalo.baselineAvgUnits != null ? (
-              <span className="px-2.5 py-1 rounded-lg font-medium" style={{ background: "var(--spark-surface-2)", border: RULE, color: "var(--spark-text-secondary)" }}>
-                Pre-demo baseline: {store.posHalo.baselineAvgUnits} u/wk
-              </span>
-            ) : null}
-            {store.posHalo.demoWeekLiftPct != null ? (
-              <span className="px-2.5 py-1 rounded-lg font-semibold" style={{ background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)", border: "1px solid var(--spark-ok-border)" }}>
-                Demo week: {store.posHalo.demoWeekLiftPct > 0 ? "+" : ""}{store.posHalo.demoWeekLiftPct}%
-              </span>
-            ) : null}
-            {store.posHalo.postDemoHaloPct != null ? (
-              <span className="px-2.5 py-1 rounded-lg font-semibold" style={{ background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)", border: "1px solid var(--spark-ok-border)" }}>
-                Weeks +1–+4 halo: {store.posHalo.postDemoHaloPct > 0 ? "+" : ""}{store.posHalo.postDemoHaloPct}%
-              </span>
-            ) : null}
-          </div>
-          <ChartBlock
-            title="Avg weekly POS units around demo week"
-            height={180}
-            categoryHeader="Period"
-            valueHeader="Avg units"
-            secondaryHeader="Lift %"
-            tableRows={store.posHalo.weeks.map((w) => ({
-              label: w.label,
-              value: w.avgUnits,
-              secondary: w.liftPct != null ? `${w.liftPct > 0 ? "+" : ""}${w.liftPct}%` : "—",
-            }))}
-          >
-            <Bar
-              data={{
-                labels: store.posHalo.weeks.map((w) => w.label),
-                datasets: [
-                  barSeries({
-                    label: "Avg POS units",
-                    data: store.posHalo.weeks.map((w) => w.avgUnits),
-                    emphasis: peakIndex(store.posHalo.weeks.map((w) => w.avgUnits)),
-                  }),
-                ],
-              }}
-              options={chartOptions<"bar">()}
-              plugins={[haloLabels]}
-            />
-          </ChartBlock>
-        </Section>
-      ) : null}
-
-      {store.rebates && store.rebates.submitted > 0 ? (
-        <Section
-          title="Consumer rebates"
-          note="Shopper receipt redemptions matched to this store."
-        >
-          <dl className="m-0 grid gap-x-6 gap-y-4 grid-cols-2 lg:grid-cols-4">
-            <Figure
-              label="Rebate submissions"
-              value={count(store.rebates.submitted)}
-              note={`${count(store.rebates.validated)} validated · ${count(store.rebates.paid)} paid`}
-            />
-            <Figure
-              label="Rebates paid"
-              value={`$${store.rebates.rebatePaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-              note={
-                store.rebates.rebateCommitted > 0
-                  ? `$${store.rebates.rebateCommitted.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} awaiting payout`
-                  : undefined
-              }
-            />
-            <Figure
-              label="Verified receipt spend"
-              value={`$${store.rebates.receiptPurchaseTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-              note="From validated receipts"
-            />
-            <Figure
-              label="Redemption rate"
-              value={
-                store.rebates.redemptionRatePct != null
-                  ? `${store.rebates.redemptionRatePct.toFixed(1)}%`
-                  : "—"
-              }
-              note="Validated vs. sampled shoppers"
-            />
-          </dl>
-        </Section>
-      ) : null}
-
-      <Section
-        title="Visits"
-        note={
-          store.visitTotal > store.visits.length
-            ? `The newest ${count(store.visits.length)} of ${count(store.visitTotal)}.`
-            : undefined
-        }
-      >
-        {store.visits.length === 0 ? (
-          <p className="text-sm" style={META}>
-            No visits yet.
-          </p>
-        ) : (
-          <ul className="m-0 p-0 list-none">
-            {store.visits.map((v, i) => {
-              const figures = [
-                v.consumers != null ? `${count(v.consumers)} sampled` : "",
-                v.unitsSold != null ? `${count(v.unitsSold)} sold` : "",
-                v.conversion != null ? `${v.conversion}% conversion` : "",
-              ].filter(Boolean);
-              return (
-                <li
-                  key={v.eventUuid}
-                  className="py-3 flex flex-wrap gap-x-4 gap-y-1 items-baseline justify-between"
-                  style={i > 0 ? { borderTop: RULE } : undefined}
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold" style={INK}>
-                      {dayLabel(v.date) || "No date"}
-                      <span className="font-normal" style={SECONDARY}>
-                        {activationLabel(v.activationType)
-                          ? ` · ${activationLabel(v.activationType)}`
-                          : ""}
-                      </span>
-                    </p>
-                    {figures.length > 0 ? (
-                      <p className="text-[13px] tab-num" style={SECONDARY}>
-                        {figures.join(" · ")}
-                      </p>
-                    ) : null}
-                  </div>
-                  <p className="text-[13px] flex gap-3 shrink-0" style={META}>
-                    <span>{visitStatusLabel(v.status, isStaff)}</span>
-                    {v.recapUuid && (isStaff || v.status === "recap_approved") ? (
-                      <Link
-                        to={recapHref(v.recapKind, v.recapUuid)}
-                        onClick={onNavigateAway}
-                        className="underline"
-                        style={SECONDARY}
-                      >
-                        Recap
-                      </Link>
-                    ) : null}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
-
-      {store.products.length > 0 ? (
-        <Section
-          title="Products"
-          note="Samples handed out here, and units sold where recaps record sales by product."
-        >
-          <ul className="m-0 p-0 list-none">
-            {store.products.map((p, i) => (
+        {store.shelfAudit.recentChecks.length > 0 ? (
+          <ul className="m-0 mt-4 p-0 list-none text-xs">
+            {store.shelfAudit.recentChecks.slice(0, 6).map((chk, idx) => (
               <li
-                key={p.label}
-                className="py-2 flex gap-4 justify-between text-sm"
-                style={i > 0 ? { borderTop: RULE } : undefined}
+                key={`${chk.recapUuid || chk.eventDate}-${idx}`}
+                className="py-2 flex flex-wrap items-center justify-between gap-2 tab-num"
+                style={idx > 0 ? { borderTop: RULE } : undefined}
               >
-                <span style={INK}>{p.label}</span>
-                <span className="tab-num shrink-0" style={SECONDARY}>
-                  {count(p.samples)} sampled
-                  {p.sold != null ? ` · ${count(p.sold)} sold` : ""}
+                <span className="font-medium" style={INK}>{dayLabel(chk.eventDate) || chk.eventDate}</span>
+                <span style={SECONDARY}>
+                  {chk.productOnShelf === "yes" ? "On shelf" : chk.productOnShelf === "no" ? "Not found" : chk.productOnShelf}
+                  {chk.facings != null ? ` · ${chk.facings} facings` : ""}
+                  {chk.price ? ` · $${chk.price}` : ""}
+                  {chk.priceTagVisible === "no" ? " · Missing price tag" : ""}
+                  {chk.outOfStockGap === "yes" ? " · OOS gap" : ""}
                 </span>
               </li>
             ))}
           </ul>
-        </Section>
-      ) : null}
+        ) : null}
+      </Section>
+    ) : null;
 
-      {store.comments.length > 0 ? (
-        <Section
-          title="What people said here"
-          note="Comments from consumers, as written on approved recaps."
+  const posHaloSection =
+    store.posHalo?.available && store.posHalo.weeks.length > 0 ? (
+      <Section
+        title="Live 2–4 week POS halo"
+        note={store.posHalo.note || "Register unit trajectory around demo weeks at this door."}
+      >
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs tab-num">
+          {store.posHalo.baselineAvgUnits != null ? (
+            <span className="px-2.5 py-1 rounded-lg font-medium" style={{ background: "var(--spark-surface-2)", border: RULE, color: "var(--spark-text-secondary)" }}>
+              Pre-demo baseline: {store.posHalo.baselineAvgUnits} u/wk
+            </span>
+          ) : null}
+          {store.posHalo.demoWeekLiftPct != null ? (
+            <span className="px-2.5 py-1 rounded-lg font-semibold" style={{ background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)", border: "1px solid var(--spark-ok-border)" }}>
+              Demo week: {store.posHalo.demoWeekLiftPct > 0 ? "+" : ""}{store.posHalo.demoWeekLiftPct}%
+            </span>
+          ) : null}
+          {store.posHalo.postDemoHaloPct != null ? (
+            <span className="px-2.5 py-1 rounded-lg font-semibold" style={{ background: "var(--spark-ok-bg)", color: "var(--spark-ok-ink)", border: "1px solid var(--spark-ok-border)" }}>
+              Weeks +1–+4 halo: {store.posHalo.postDemoHaloPct > 0 ? "+" : ""}{store.posHalo.postDemoHaloPct}%
+            </span>
+          ) : null}
+        </div>
+        <ChartBlock
+          title="Avg weekly POS units around demo week"
+          height={180}
+          categoryHeader="Period"
+          valueHeader="Avg units"
+          secondaryHeader="Lift %"
+          tableRows={store.posHalo.weeks.map((w) => ({
+            label: w.label,
+            value: w.avgUnits,
+            secondary: w.liftPct != null ? `${w.liftPct > 0 ? "+" : ""}${w.liftPct}%` : "—",
+          }))}
         >
-          <ul className="m-0 p-0 list-none">
-            {store.comments.map((c, i) => (
+          <Bar
+            data={{
+              labels: store.posHalo.weeks.map((w) => w.label),
+              datasets: [
+                barSeries({
+                  label: "Avg POS units",
+                  data: store.posHalo.weeks.map((w) => w.avgUnits),
+                  emphasis: peakIndex(store.posHalo.weeks.map((w) => w.avgUnits)),
+                }),
+              ],
+            }}
+            options={chartOptions<"bar">()}
+            plugins={[haloLabels]}
+          />
+        </ChartBlock>
+      </Section>
+    ) : null;
+
+  const rebatesSection =
+    store.rebates && store.rebates.submitted > 0 ? (
+      <Section
+        title="Consumer rebates"
+        note="Shopper receipt redemptions matched to this store."
+      >
+        <dl className="m-0 grid gap-x-6 gap-y-4 grid-cols-2 lg:grid-cols-4">
+          <Figure
+            label="Rebate submissions"
+            value={count(store.rebates.submitted)}
+            note={`${count(store.rebates.validated)} validated · ${count(store.rebates.paid)} paid`}
+          />
+          <Figure
+            label="Rebates paid"
+            value={`$${store.rebates.rebatePaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            note={
+              store.rebates.rebateCommitted > 0
+                ? `$${store.rebates.rebateCommitted.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} awaiting payout`
+                : undefined
+            }
+          />
+          <Figure
+            label="Verified receipt spend"
+            value={`$${store.rebates.receiptPurchaseTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            note="From validated receipts"
+          />
+          <Figure
+            label="Redemption rate"
+            value={
+              store.rebates.redemptionRatePct != null
+                ? `${store.rebates.redemptionRatePct.toFixed(1)}%`
+                : "—"
+            }
+            note="Validated vs. sampled shoppers"
+          />
+        </dl>
+      </Section>
+    ) : null;
+
+  const visitHistorySection = (
+    <Section
+      title="Visits"
+      note={
+        store.visitTotal > store.visits.length
+          ? `The newest ${count(store.visits.length)} of ${count(store.visitTotal)}.`
+          : undefined
+      }
+    >
+      {store.visits.length === 0 ? (
+        <p className="text-sm" style={META}>
+          No visits yet.
+        </p>
+      ) : (
+        <ul className="m-0 p-0 list-none">
+          {store.visits.map((v, i) => {
+            const figures = [
+              v.consumers != null ? `${count(v.consumers)} sampled` : "",
+              v.unitsSold != null ? `${count(v.unitsSold)} sold` : "",
+              v.conversion != null ? `${v.conversion}% conversion` : "",
+            ].filter(Boolean);
+            return (
               <li
-                key={`${c.recapUuid ?? ""}-${i}`}
-                className="py-3"
+                key={v.eventUuid}
+                className="py-3 flex flex-wrap gap-x-4 gap-y-1 items-baseline justify-between"
                 style={i > 0 ? { borderTop: RULE } : undefined}
               >
-                <p className="text-sm leading-relaxed max-w-3xl" style={INK}>
-                  {c.text}
-                </p>
-                <p className="text-xs mt-1 flex gap-3" style={META}>
-                  {COMMENT_KIND[c.kind] ? <span>{COMMENT_KIND[c.kind]}</span> : null}
-                  {c.recapUuid ? (
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold" style={INK}>
+                    {dayLabel(v.date) || "No date"}
+                    <span className="font-normal" style={SECONDARY}>
+                      {activationLabel(v.activationType)
+                        ? ` · ${activationLabel(v.activationType)}`
+                        : ""}
+                    </span>
+                  </p>
+                  {figures.length > 0 ? (
+                    <p className="text-[13px] tab-num" style={SECONDARY}>
+                      {figures.join(" · ")}
+                    </p>
+                  ) : null}
+                </div>
+                <p className="text-[13px] flex gap-3 shrink-0" style={META}>
+                  <span>{visitStatusLabel(v.status, isStaff)}</span>
+                  {v.recapUuid && (isStaff || v.status === "recap_approved") ? (
                     <Link
-                      to={recapHref(c.recapKind, c.recapUuid)}
+                      to={recapHref(v.recapKind, v.recapUuid)}
                       onClick={onNavigateAway}
                       className="underline"
                       style={SECONDARY}
@@ -1121,54 +1164,118 @@ export const StoreProfileContent: React.FC<{
                   ) : null}
                 </p>
               </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
+            );
+          })}
+        </ul>
+      )}
+    </Section>
+  );
 
-      {store.photos.length > CONTACT_SHEET_MAX ? (
-        <Section title="All store photos" note="From approved recaps. Receipts are left out.">
-          <ul className="m-0 p-0 list-none grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-            {store.photos.map((p, idx) => (
-              <li key={`${p.url}-${idx}`}>
-                <button
-                  type="button"
-                  onClick={() => setLightboxIndex(idx)}
-                  className="block w-full text-left cursor-zoom-in group"
-                >
-                  <img
-                    src={directThumbUrl(p.url, 400)}
-                    onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
-                    alt={
-                      [p.category, dayLabel(p.eventDate)].filter(Boolean).join(", ") ||
-                      "Recap photo"
-                    }
-                    loading="lazy"
-                    className="w-full aspect-square object-cover rounded-xl transition duration-200 group-hover:scale-[1.02]"
-                    style={{ border: RULE }}
-                  />
-                </button>
-                <p className="text-xs mt-1 flex items-center justify-between gap-2" style={META}>
-                  <span className="truncate">
-                    {[p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · ")}
-                  </span>
-                  {p.recapUuid ? (
-                    <Link
-                      to={recapHref("custom", p.recapUuid)}
-                      onClick={onNavigateAway}
-                      className="underline shrink-0"
-                      style={SECONDARY}
-                    >
-                      Recap
-                    </Link>
-                  ) : null}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
+  const productsSection =
+    store.products.length > 0 ? (
+      <Section
+        title="Products"
+        note="Samples handed out here, and units sold where recaps record sales by product."
+      >
+        <ul className="m-0 p-0 list-none">
+          {store.products.map((p, i) => (
+            <li
+              key={p.label}
+              className="py-2 flex gap-4 justify-between text-sm"
+              style={i > 0 ? { borderTop: RULE } : undefined}
+            >
+              <span style={INK}>{p.label}</span>
+              <span className="tab-num shrink-0" style={SECONDARY}>
+                {count(p.samples)} sampled
+                {p.sold != null ? ` · ${count(p.sold)} sold` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    ) : null;
 
+  const commentsSection =
+    store.comments.length > 0 ? (
+      <Section
+        title="What people said here"
+        note="Comments from consumers, as written on approved recaps."
+      >
+        <ul className="m-0 p-0 list-none">
+          {store.comments.map((c, i) => (
+            <li
+              key={`${c.recapUuid ?? ""}-${i}`}
+              className="py-3"
+              style={i > 0 ? { borderTop: RULE } : undefined}
+            >
+              <p className="text-sm leading-relaxed max-w-3xl" style={INK}>
+                {c.text}
+              </p>
+              <p className="text-xs mt-1 flex gap-3" style={META}>
+                {COMMENT_KIND[c.kind] ? <span>{COMMENT_KIND[c.kind]}</span> : null}
+                {c.recapUuid ? (
+                  <Link
+                    to={recapHref(c.recapKind, c.recapUuid)}
+                    onClick={onNavigateAway}
+                    className="underline"
+                    style={SECONDARY}
+                  >
+                    Recap
+                  </Link>
+                ) : null}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    ) : null;
+
+  const allPhotosSection =
+    store.photos.length > CONTACT_SHEET_MAX ? (
+      <Section title="All store photos" note="From approved recaps. Receipts are left out.">
+        <ul className="m-0 p-0 list-none grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+          {store.photos.map((p, idx) => (
+            <li key={`${p.url}-${idx}`}>
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(idx)}
+                className="block w-full text-left cursor-zoom-in group"
+              >
+                <img
+                  src={directThumbUrl(p.url, 400)}
+                  onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                  alt={
+                    [p.category, dayLabel(p.eventDate)].filter(Boolean).join(", ") ||
+                    "Recap photo"
+                  }
+                  loading="lazy"
+                  className="w-full aspect-square object-cover rounded-xl transition duration-200 group-hover:scale-[1.02]"
+                  style={{ border: RULE }}
+                />
+              </button>
+              <p className="text-xs mt-1 flex items-center justify-between gap-2" style={META}>
+                <span className="truncate">
+                  {[p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · ")}
+                </span>
+                {p.recapUuid ? (
+                  <Link
+                    to={recapHref("custom", p.recapUuid)}
+                    onClick={onNavigateAway}
+                    className="underline shrink-0"
+                    style={SECONDARY}
+                  >
+                    Recap
+                  </Link>
+                ) : null}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    ) : null;
+
+  const staffOnlySection = (
+    <>
       {isStaff && store.staff ? (
         <Section title="Staff only" note="Clients do not see this section.">
           {store.staff.inReview > 0 ? (
@@ -1232,6 +1339,77 @@ export const StoreProfileContent: React.FC<{
           )}
         </Section>
       ) : null}
+    </>
+  );
+
+  return (
+    <div className="space-y-4">
+      {inDrawer ? (
+        <div className="space-y-3">
+          {where ? (
+            <p className="text-[13px] m-0" style={SECONDARY}>
+              {where}
+            </p>
+          ) : null}
+          {actionBar}
+        </div>
+      ) : (
+        <SparkPageHeader
+          eyebrow="Store"
+          title={store.name || "Store"}
+          titleClassName="text-3xl md:text-4xl font-bold"
+          support={where || undefined}
+          action={actionBar}
+        />
+      )}
+
+      {store.summary ? (
+        <p className="text-sm leading-relaxed max-w-3xl m-0" style={INK}>
+          {store.summary}
+        </p>
+      ) : null}
+
+      {/* Compact 4-metric Totals KPI bar lifted immediately below the header */}
+      {totalsKpiBar}
+
+      {inDrawer ? (
+        <div className="space-y-4">
+          {beforeAfterSection}
+          {fieldSignalsSection}
+          {visitTrendSection}
+          {shelfAuditSection}
+          {posHaloSection}
+          {rebatesSection}
+          {visitHistorySection}
+          {productsSection}
+          {commentsSection}
+          {contactSheetSection}
+          {logisticsNotesSection}
+          {allPhotosSection}
+          {staffOnlySection}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
+          <div className="space-y-4 min-w-0">
+            {visitTrendSection}
+            {beforeAfterSection}
+            {shelfAuditSection}
+            {posHaloSection}
+            {rebatesSection}
+            {visitHistorySection}
+            {productsSection}
+            {commentsSection}
+            {allPhotosSection}
+            {staffOnlySection}
+          </div>
+          <aside className="space-y-4 min-w-0 lg:sticky lg:top-4" aria-label="Store details and notes">
+            {contactSheetSection}
+            {addressCardSection}
+            {fieldSignalsSection}
+            {logisticsNotesSection}
+          </aside>
+        </div>
+      )}
 
       {lightboxIndex !== null && store.photos[lightboxIndex] ? (
         <PhotoLightbox
@@ -1282,7 +1460,7 @@ export default function SparkStoreProfile() {
   const tenant = tenantId ? String(tenantId) : "";
   return (
     <Layout>
-      <div className="spark-page spark-fade-in spark-scale max-w-5xl">
+      <div className="spark-page spark-fade-in spark-scale max-w-6xl">
         {!tenant ? (
           <Message>Choose a client to see its stores.</Message>
         ) : !isStoreKey(storeKey) ? (

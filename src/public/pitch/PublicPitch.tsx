@@ -10,6 +10,8 @@ import {
   FileSpreadsheet,
   FileText,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Presentation,
 } from "lucide-react";
@@ -262,11 +264,15 @@ export function PitchSlideFilmstrip({
   activeSlide,
   onSelect,
   accentHex,
+  presenting = false,
+  onTogglePresent,
 }: {
   slides: ReadonlyArray<PitchSlideDescriptor>;
   activeSlide: number;
   onSelect: (index: number) => void;
   accentHex: string;
+  presenting?: boolean;
+  onTogglePresent?: () => void;
 }) {
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const clamped = Math.min(Math.max(0, activeSlide), Math.max(0, slides.length - 1));
@@ -312,12 +318,33 @@ export function PitchSlideFilmstrip({
             </span>
           ) : null}
         </div>
-        <span
-          className="hidden sm:inline mono text-[10px] shrink-0"
-          style={{ color: muted }}
-        >
-          Use ← → keys
-        </span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span
+            className="hidden sm:inline mono text-[10px]"
+            style={{ color: muted }}
+          >
+            Use ← → keys
+          </span>
+          {onTogglePresent ? (
+            <button
+              type="button"
+              onClick={onTogglePresent}
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
+              style={{
+                background: presenting ? "#14160f" : "#f6f6f2",
+                color: presenting ? "#ffffff" : ink,
+                border: `1px solid ${presenting ? "#14160f" : border}`,
+              }}
+            >
+              {presenting ? (
+                <Minimize2 size={12} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={12} strokeWidth={2} aria-hidden="true" />
+              )}
+              <span>{presenting ? "Exit" : "Present"}</span>
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex items-center gap-2">
@@ -440,6 +467,10 @@ const PublicPitch: React.FC = () => {
   const [merchPairIdx, setMerchPairIdx] = useState(0);
   const [exportingPptx, setExportingPptx] = useState(false);
   const [pptxNotice, setPptxNotice] = useState<string | null>(null);
+  const [presenting, setPresenting] = useState(false);
+  const deckStageRef = useRef<HTMLDivElement | null>(null);
+  const deckSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const enteredFullscreenRef = useRef(false);
 
   useDismissableLayer(moreOpen, () => setMoreOpen(false), moreContainerRef, {
     priority: LAYER_PRIORITY.MENU,
@@ -574,11 +605,62 @@ const PublicPitch: React.FC = () => {
       } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
         e.preventDefault();
         setActiveSlide((i) => Math.max(0, i - 1));
+      } else if (e.key === "Escape" && presenting) {
+        e.preventDefault();
+        setPresenting(false);
+        if (typeof document !== "undefined" && document.fullscreenElement) {
+          void document.exitFullscreen?.().catch(() => {});
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [viewMode, slides.length, lightboxIndex, galleryOpen]);
+  }, [viewMode, slides.length, lightboxIndex, galleryOpen, presenting]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement && enteredFullscreenRef.current) {
+        enteredFullscreenRef.current = false;
+        setPresenting(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (viewMode !== "deck" && presenting) {
+      setPresenting(false);
+      if (typeof document !== "undefined" && document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+      }
+    }
+  }, [viewMode, presenting]);
+
+  const handleTogglePresent = useCallback(() => {
+    if (presenting) {
+      enteredFullscreenRef.current = false;
+      setPresenting(false);
+      if (typeof document !== "undefined" && document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+      }
+      return;
+    }
+    setPresenting(true);
+    const stageEl = deckStageRef.current;
+    if (stageEl && typeof stageEl.requestFullscreen === "function") {
+      void stageEl
+        .requestFullscreen()
+        .then(() => {
+          enteredFullscreenRef.current = true;
+        })
+        .catch(() => {
+          // Graceful full-viewport presentation fallback when Fullscreen API is unavailable
+          enteredFullscreenRef.current = false;
+        });
+    }
+  }, [presenting]);
 
   const handleCopyLink = useCallback(async () => {
     const shareUrl =
@@ -844,7 +926,7 @@ const PublicPitch: React.FC = () => {
       value: conversionPctVal != null ? fmtPitchPct(conversionPctVal) : "—",
     },
     {
-      label: "Shoppers sampled",
+      label: "Samples handed out",
       value: fmtPitchNum(kpis.totalSamplesDistributed),
     },
     {
@@ -2289,6 +2371,261 @@ const PublicPitch: React.FC = () => {
                 <RecapKpiStrip items={kpiItems} />
               </section>
 
+              {/* Executive Proof Summary: US Footprint, 2–4 Week POS Halo & Shelf Audit / OSA */}
+              {((data.footprint && (data.footprint.states?.length ?? 0) > 0) ||
+                (data.posHalo?.available && data.posHalo.weeks.length > 0) ||
+                (data.shelfCompliance?.available && data.shelfCompliance.auditedVisits > 0)) ? (
+                <div className="space-y-4">
+                  {data.footprint && (data.footprint.states?.length ?? 0) > 0 ? (
+                    <section
+                      aria-label="US activation footprint summary"
+                      className="rounded-xl p-4 sm:p-5 space-y-3 break-inside-avoid"
+                      style={{
+                        background: "#fafaf6",
+                        border: `1px solid ${border}`,
+                      }}
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h2
+                          className="display text-base sm:text-lg font-semibold m-0"
+                          style={{ color: ink, letterSpacing: "-0.02em" }}
+                        >
+                          US Footprint
+                        </h2>
+                        <span className="text-xs tab-num" style={{ color: muted }}>
+                          {data.footprint.statesCount}{" "}
+                          {data.footprint.statesCount === 1 ? "state" : "states"} ·{" "}
+                          {data.footprint.marketsCount}{" "}
+                          {data.footprint.marketsCount === 1 ? "market" : "markets"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                        <div
+                          className="lg:col-span-6 rounded-lg p-2.5"
+                          style={{ background: "#ffffff", border: `1px solid ${border}` }}
+                        >
+                          <PitchFootprintMap
+                            states={data.footprint.states || []}
+                            accentHex={accentHex}
+                          />
+                        </div>
+                        <div className="lg:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {(data.footprint.states || []).slice(0, 6).map((st) => (
+                            <div
+                              key={st.state}
+                              className="rounded-lg px-3 py-2"
+                              style={{ background: "#ffffff", border: `1px solid ${border}` }}
+                            >
+                              <div className="flex items-baseline justify-between gap-1">
+                                <span className="text-xs font-bold" style={{ color: ink }}>
+                                  {st.state}
+                                </span>
+                                <span className="text-[11px] tab-num" style={{ color: muted }}>
+                                  {fmtPitchNum(st.stores)} {st.stores === 1 ? "door" : "doors"}
+                                </span>
+                              </div>
+                              <p className="text-[11px] tab-num m-0 mt-0.5" style={{ color: muted }}>
+                                {fmtPitchNum(st.visits)} demos · {fmtPitchNum(st.registerUnits ?? st.repUnits)} u
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </section>
+                  ) : null}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    {data.posHalo?.available && data.posHalo.weeks.length > 0 ? (
+                      <section
+                        aria-label="2 to 4 week POS halo summary"
+                        className={`rounded-xl p-4 sm:p-5 space-y-3 break-inside-avoid ${
+                          !(data.shelfCompliance?.available && data.shelfCompliance.auditedVisits > 0)
+                            ? "lg:col-span-2"
+                            : ""
+                        }`}
+                        style={{
+                          background: "#fafaf6",
+                          border: `1px solid ${border}`,
+                        }}
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h2
+                            className="display text-base sm:text-lg font-semibold m-0"
+                            style={{ color: ink, letterSpacing: "-0.02em" }}
+                          >
+                            2–4 Week POS Halo
+                          </h2>
+                          <span className="text-xs tab-num" style={{ color: muted }}>
+                            {fmtPitchNum(data.posHalo.matchedStores)} matched POS doors
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          {[
+                            {
+                              label: "Baseline",
+                              value:
+                                data.posHalo.baselineAvgUnits != null
+                                  ? `${data.posHalo.baselineAvgUnits} u/wk`
+                                  : "—",
+                              accent: false,
+                            },
+                            {
+                              label: "Demo wk",
+                              value: fmtPitchPct(data.posHalo.demoWeekLiftPct, true),
+                              accent: true,
+                            },
+                            {
+                              label: "Wk +1–+4",
+                              value: fmtPitchPct(data.posHalo.postDemoHaloPct, true),
+                              accent: true,
+                            },
+                          ].map((cell) => (
+                            <div
+                              key={cell.label}
+                              className="rounded-lg p-2.5"
+                              style={{
+                                background: cell.accent ? okBg : "#ffffff",
+                                border: `1px solid ${cell.accent ? okBorder : border}`,
+                              }}
+                            >
+                              <p
+                                className="mono text-[10px] font-semibold uppercase tracking-wider m-0"
+                                style={{ color: cell.accent ? okInk : muted }}
+                              >
+                                {cell.label}
+                              </p>
+                              <p
+                                className="display text-lg font-bold mt-0.5 m-0 tab-num"
+                                style={{ color: cell.accent ? okInk : ink }}
+                              >
+                                {cell.value}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px] tab-num">
+                          {data.posHalo.weeks.slice(0, 6).map((w) => (
+                            <div
+                              key={w.offset}
+                              className="rounded-md px-2 py-1.5 text-center"
+                              style={{ background: "#ffffff", border: `1px solid ${border}` }}
+                            >
+                              <div className="truncate" style={{ color: muted }}>{w.label}</div>
+                              <div className="font-bold mt-0.5" style={{ color: ink }}>{w.avgUnits} u</div>
+                              {w.offset >= 0 && w.liftPct != null ? (
+                                <div style={{ color: w.liftPct >= 0 ? okInk : warnInk }}>
+                                  {fmtPitchPct(w.liftPct, true)}
+                                </div>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ) : null}
+
+                    {data.shelfCompliance?.available && data.shelfCompliance.auditedVisits > 0 ? (
+                      <section
+                        aria-label="Shelf audit and OSA summary"
+                        className={`rounded-xl p-4 sm:p-5 space-y-3 break-inside-avoid ${
+                          !(data.posHalo?.available && data.posHalo.weeks.length > 0)
+                            ? "lg:col-span-2"
+                            : ""
+                        }`}
+                        style={{
+                          background: "#fafaf6",
+                          border: `1px solid ${border}`,
+                        }}
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h2
+                            className="display text-base sm:text-lg font-semibold m-0"
+                            style={{ color: ink, letterSpacing: "-0.02em" }}
+                          >
+                            Shelf Audit &amp; OSA
+                          </h2>
+                          <span className="text-xs tab-num" style={{ color: muted }}>
+                            {fmtPitchNum(data.shelfCompliance.auditedVisits)} audited visits
+                          </span>
+                        </div>
+                        <div className="space-y-2.5">
+                          {[
+                            {
+                              label: "On-Shelf Availability (OSA)",
+                              value: fmtPitchPct(data.shelfCompliance.osaRatePct),
+                              pct: data.shelfCompliance.osaRatePct ?? 0,
+                              ok: (data.shelfCompliance.osaRatePct ?? 0) >= 85,
+                            },
+                            {
+                              label: "Price Tag Compliance",
+                              value: fmtPitchPct(data.shelfCompliance.priceTagRatePct),
+                              pct: data.shelfCompliance.priceTagRatePct ?? 0,
+                              ok: (data.shelfCompliance.priceTagRatePct ?? 0) >= 80,
+                            },
+                          ].map((m) => (
+                            <div key={m.label} className="space-y-1">
+                              <div className="flex items-baseline justify-between gap-2 text-xs">
+                                <span className="font-medium" style={{ color: ink }}>{m.label}</span>
+                                <span
+                                  className="font-bold tab-num"
+                                  style={{ color: m.ok ? okInk : warnInk }}
+                                >
+                                  {m.value}
+                                </span>
+                              </div>
+                              <div
+                                className="h-2 rounded-full overflow-hidden"
+                                style={{ background: "#e5e7dd" }}
+                              >
+                                <div
+                                  className="h-full rounded-full"
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, m.pct))}%`,
+                                    background: m.ok ? okInk : warnInk,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 pt-1 text-xs tab-num">
+                          <div
+                            className="rounded-lg px-2.5 py-2"
+                            style={{ background: "#ffffff", border: `1px solid ${border}` }}
+                          >
+                            <div className="text-[10px] uppercase" style={{ color: muted }}>Facings</div>
+                            <div className="font-bold mt-0.5" style={{ color: ink }}>
+                              {data.shelfCompliance.avgFacings != null
+                                ? String(data.shelfCompliance.avgFacings)
+                                : "—"}
+                            </div>
+                          </div>
+                          <div
+                            className="rounded-lg px-2.5 py-2"
+                            style={{ background: "#ffffff", border: `1px solid ${border}` }}
+                          >
+                            <div className="text-[10px] uppercase" style={{ color: muted }}>Median price</div>
+                            <div className="font-bold mt-0.5" style={{ color: ink }}>
+                              {data.shelfCompliance.medianPrice
+                                ? `$${data.shelfCompliance.medianPrice}`
+                                : "—"}
+                            </div>
+                          </div>
+                          <div
+                            className="rounded-lg px-2.5 py-2"
+                            style={{ background: "#ffffff", border: `1px solid ${border}` }}
+                          >
+                            <div className="text-[10px] uppercase" style={{ color: muted }}>OOS gaps</div>
+                            <div className="font-bold mt-0.5" style={{ color: ink }}>
+                              {fmtPitchNum(data.shelfCompliance.oosGapsFlagged)}
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
               {/* Merchandising & Promo Lift Readout Strip */}
               {data.merchandisingLift?.available ? (
                 <section
@@ -2695,18 +3032,175 @@ const PublicPitch: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="space-y-6">
-              {slides.map((slide, idx) => renderSlideCard(slide, idx))}
-            </div>
+            <div
+              ref={deckStageRef}
+              onTouchStart={
+                viewMode === "deck" && slides.length > 1
+                  ? (e) => {
+                      const target = e.target as HTMLElement | null;
+                      if (
+                        target?.closest(
+                          'input, textarea, select, button, a, [role="slider"]',
+                        )
+                      ) {
+                        deckSwipeStartRef.current = null;
+                        return;
+                      }
+                      const touch = e.touches[0];
+                      if (touch) {
+                        deckSwipeStartRef.current = {
+                          x: touch.clientX,
+                          y: touch.clientY,
+                        };
+                      }
+                    }
+                  : undefined
+              }
+              onTouchEnd={
+                viewMode === "deck" && slides.length > 1
+                  ? (e) => {
+                      const start = deckSwipeStartRef.current;
+                      deckSwipeStartRef.current = null;
+                      if (!start) return;
+                      const touch = e.changedTouches[0];
+                      if (!touch) return;
+                      const dx = touch.clientX - start.x;
+                      const dy = touch.clientY - start.y;
+                      if (
+                        Math.abs(dx) >= 48 &&
+                        Math.abs(dx) > Math.abs(dy) * 1.25
+                      ) {
+                        if (dx < 0) {
+                          setActiveSlide((i) =>
+                            Math.min(slides.length - 1, i + 1),
+                          );
+                        } else {
+                          setActiveSlide((i) => Math.max(0, i - 1));
+                        }
+                      }
+                    }
+                  : undefined
+              }
+              className={
+                presenting
+                  ? "fixed inset-0 z-50 overflow-y-auto p-4 sm:p-8 flex flex-col justify-between gap-4"
+                  : "space-y-4"
+              }
+              style={
+                presenting
+                  ? { background: "var(--spark-bg, #f6f6f2)" }
+                  : undefined
+              }
+            >
+              {presenting ? (
+                <div className="no-print print:hidden w-full max-w-5xl mx-auto flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="mono text-xs font-semibold tab-num"
+                      style={{ color: ink }}
+                    >
+                      {clampedSlide + 1} / {slides.length}
+                    </span>
+                    <span
+                      className="text-xs font-medium truncate"
+                      style={{ color: muted }}
+                    >
+                      {slides[clampedSlide]?.title || data.title || "Buyer Pitch Deck"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {slides.length > 1 ? (
+                      <>
+                        <button
+                          type="button"
+                          aria-label="Previous slide"
+                          disabled={clampedSlide <= 0}
+                          onClick={() => setActiveSlide((i) => Math.max(0, i - 1))}
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-full disabled:opacity-35 cursor-pointer"
+                          style={{
+                            background: "#ffffff",
+                            border: `1px solid ${border}`,
+                            color: ink,
+                          }}
+                        >
+                          <ChevronLeft size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Next slide"
+                          disabled={clampedSlide >= slides.length - 1}
+                          onClick={() =>
+                            setActiveSlide((i) => Math.min(slides.length - 1, i + 1))
+                          }
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-full disabled:opacity-35 cursor-pointer"
+                          style={{
+                            background: "#ffffff",
+                            border: `1px solid ${border}`,
+                            color: ink,
+                          }}
+                        >
+                          <ChevronRight size={15} />
+                        </button>
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={handleTogglePresent}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      style={{
+                        background: "#14160f",
+                        color: "#ffffff",
+                        border: "1px solid #14160f",
+                      }}
+                    >
+                      <Minimize2 size={12.5} strokeWidth={2} aria-hidden="true" />
+                      <span>Exit fullscreen</span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
-            {viewMode === "deck" && slides.length > 1 ? (
-              <PitchSlideFilmstrip
-                slides={slides}
-                activeSlide={clampedSlide}
-                onSelect={setActiveSlide}
-                accentHex={accentHex}
-              />
-            ) : null}
+              <div
+                className={
+                  presenting
+                    ? "w-full max-w-5xl mx-auto my-auto space-y-6"
+                    : "space-y-6"
+                }
+              >
+                {slides.map((slide, idx) => renderSlideCard(slide, idx))}
+              </div>
+
+              {viewMode === "deck" && slides.length === 1 && !presenting ? (
+                <div className="no-print print:hidden flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleTogglePresent}
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                    style={{
+                      background: "#ffffff",
+                      color: ink,
+                      border: `1px solid ${border}`,
+                    }}
+                  >
+                    <Maximize2 size={12.5} strokeWidth={2} aria-hidden="true" />
+                    <span>Present</span>
+                  </button>
+                </div>
+              ) : null}
+
+              {viewMode === "deck" && slides.length > 1 ? (
+                <div className={presenting ? "w-full max-w-5xl mx-auto" : undefined}>
+                  <PitchSlideFilmstrip
+                    slides={slides}
+                    activeSlide={clampedSlide}
+                    onSelect={setActiveSlide}
+                    accentHex={accentHex}
+                    presenting={presenting}
+                    onTogglePresent={handleTogglePresent}
+                  />
+                </div>
+              ) : null}
+            </div>
 
             {token ? (
               <BuyerNextStepCard

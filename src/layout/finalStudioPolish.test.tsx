@@ -128,9 +128,21 @@ describe("final 5-part studio & UX finishing touches", () => {
   it("wires StoreSheet, studio widths, PublicPitch co-branding, public form summary rail, and collision-free walkups helpers", () => {
     for (const rel of [
       "../pilot/BuyerReportPage.tsx",
+      "../pilot/RoiPacingPage.tsx",
+    ]) {
+      const src = readFileSync(resolve(__dirname, rel), "utf8");
+      expect(src, `${rel} should align full-width with Program Reports`).toContain("w-full");
+      expect(src, `${rel} should not shrink body to max-w-6xl`).not.toContain(
+        "max-w-6xl",
+      );
+      expect(src, `${rel} should use store-and-network`).toContain(
+        'fetchPolicy: "store-and-network"',
+      );
+    }
+
+    for (const rel of [
       "../pilot/RetailerPosPage.tsx",
       "../pilot/DemoCostsPage.tsx",
-      "../pilot/RoiPacingPage.tsx",
     ]) {
       const src = readFileSync(resolve(__dirname, rel), "utf8");
       expect(src, `${rel} should align to max-w-7xl`).toContain("max-w-7xl");

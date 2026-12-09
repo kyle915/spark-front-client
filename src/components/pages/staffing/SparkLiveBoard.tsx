@@ -1,17 +1,23 @@
 import { Link } from "react-router";
 import { shiftTime } from "@/components/dashboard/todayAttention";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { LiveShiftBoardQuery } from "@/api/queries/LiveShiftBoardQuery";
 import type { LiveShiftBoardQuery as LiveShiftBoardQueryType } from "@api/queries/__generated__/LiveShiftBoardQuery.graphql";
 import { NoShowCascadeAlertsQuery } from "@/api/queries/NoShowCascadeAlertsQuery";
 import type { NoShowCascadeAlertsQuery as NoShowCascadeAlertsQueryType } from "@api/queries/__generated__/NoShowCascadeAlertsQuery.graphql";
+import { UpcomingLowStockShiftsQuery } from "@/api/queries/UpcomingLowStockShiftsQuery";
+import type { UpcomingLowStockShiftsQuery as UpcomingLowStockShiftsQueryType } from "@api/queries/__generated__/UpcomingLowStockShiftsQuery.graphql";
 import { TriggerNoShowCascadeMutation } from "@/api/mutations/TriggerNoShowCascadeMutation";
 import type { TriggerNoShowCascadeMutation as TriggerNoShowCascadeMutationType } from "@api/mutations/__generated__/TriggerNoShowCascadeMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { LowStockGuardrailBanner } from "@/components/pages/today/LowStockGuardrailBanner";
+import type { LowStockShiftItem } from "@/components/pages/today/lowStockGuardrail";
 import { MessageCircle, MessageSquare, MoreHorizontal, Phone, RotateCw } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -50,7 +56,7 @@ const STATUS: Record<
   // `fg` is drawn straight on the page surface (status dot + label), so it
   // has to be the accent itself, which flips with the appearance, not the
   // on-accent ink.
-  clocked_in: { label: "On the clock", fg: "var(--spark-lime)" },
+  clocked_in: { label: "On the clock", fg: "var(--spark-ok-ink)" },
   clocked_out: { label: "Done", fg: "var(--spark-sky, #6db3f2)" },
   no_show: { label: "No-show", fg: "var(--spark-orange)" },
   missed: { label: "Missed", fg: "var(--spark-orange)" },
@@ -189,8 +195,8 @@ const BARow: React.FC<{
             className="mono text-[9px] whitespace-nowrap"
             style={{
               letterSpacing: "0.08em",
-              color: "var(--spark-lime)",
-              border: "1px solid rgba(197,245,70,0.4)",
+              color: "var(--spark-ok-ink)",
+              border: "1px solid var(--spark-ok-border, rgba(197,245,70,0.4))",
               borderRadius: 999,
               padding: "1px 6px",
             }}
@@ -268,7 +274,7 @@ const BARow: React.FC<{
             target="_blank"
             rel="noopener noreferrer"
             className="mono text-[11px] whitespace-nowrap"
-            style={{ color: "var(--spark-lime)", textDecoration: "underline" }}
+            style={{ color: "var(--spark-ok-ink)", textDecoration: "underline" }}
             title={`${ba.lat}, ${ba.lng}${
               ba.locationSource ? ` · ${ba.locationSource}` : ""
             }`}
@@ -566,9 +572,13 @@ const Inner: React.FC<{
             >
               <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold truncate">
+                  <Link
+                    to={`/event/view/${s.eventUuid}`}
+                    className="text-sm font-semibold truncate block hover:underline"
+                    style={{ color: "var(--spark-text)" }}
+                  >
                     {s.store || s.eventName}
-                  </p>
+                  </Link>
                   <p
                     className="mono text-[10px]"
                     style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
@@ -655,14 +665,58 @@ const Inner: React.FC<{
   );
 };
 
+const LiveBoardLowStockSlot: React.FC<{
+  tenantId: string;
+  refreshKey: number;
+}> = ({ tenantId, refreshKey }) => {
+  const lowStockData = useLazyLoadQuery<UpcomingLowStockShiftsQueryType>(
+    UpcomingLowStockShiftsQuery,
+    { tenantId, hours: 72 },
+    { fetchPolicy: "store-or-network", fetchKey: refreshKey },
+  );
+  const alerts = useMemo<LowStockShiftItem[]>(
+    () =>
+      (lowStockData?.upcomingLowStockShifts ?? []).map((a) => ({
+        eventUuid: a.eventUuid,
+        brandName: a.brandName,
+        storeKey: a.storeKey,
+        store: a.store,
+        retailerName: a.retailerName,
+        address: a.address,
+        city: a.city,
+        state: a.state,
+        startTime: a.startTime,
+        startLocal: a.startLocal,
+        localDate: a.localDate,
+        hoursUntilStart: a.hoursUntilStart,
+        riskSource: a.riskSource,
+        riskDetail: a.riskDetail,
+        lastAuditDate: a.lastAuditDate,
+        latestFacings: a.latestFacings,
+        distributorName: a.distributorName,
+      })),
+    [lowStockData?.upcomingLowStockShifts],
+  );
+  if (alerts.length === 0) return null;
+  return <LowStockGuardrailBanner alerts={alerts} />;
+};
+
 export default function SparkLiveBoard() {
   const [refreshKey, setRefreshKey] = useState(0);
   const { tenantId } = useAuthStore();
   const { canToggleRole } = useSparkRole();
 
-  // Live board: auto-refresh every 60s so it stays current without a reload.
+  const triggerRefresh = () => {
+    startTransition(() => setRefreshKey((k) => k + 1));
+  };
+
+  // Live board: auto-refresh every 60s inside startTransition so the live list
+  // and open contact menus stay mounted without flashing a loading fallback.
   useEffect(() => {
-    const id = window.setInterval(() => setRefreshKey((k) => k + 1), 60_000);
+    const id = window.setInterval(
+      () => startTransition(() => setRefreshKey((k) => k + 1)),
+      60_000,
+    );
     return () => window.clearInterval(id);
   }, []);
 
@@ -685,7 +739,7 @@ export default function SparkLiveBoard() {
         action={
           <button
             type="button"
-            onClick={() => setRefreshKey((k) => k + 1)}
+            onClick={triggerRefresh}
             className="px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5"
             style={{
               background: "transparent",
@@ -707,23 +761,24 @@ export default function SparkLiveBoard() {
           Pick a client to see who's on the clock.
         </p>
       ) : (
-        <Suspense
-          fallback={
-            <p
-              className="p-10 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Loading today…
-            </p>
-          }
-        >
-          <Inner
-            refreshKey={refreshKey}
-            tenantId={tenantId}
-            bump={() => setRefreshKey((k) => k + 1)}
-            staffTools={canToggleRole}
-          />
-        </Suspense>
+        <>
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <LiveBoardLowStockSlot
+                tenantId={tenantId}
+                refreshKey={refreshKey}
+              />
+            </Suspense>
+          </ErrorBoundary>
+          <Suspense fallback={<PanelSkeleton label="Loading today's shifts" />}>
+            <Inner
+              refreshKey={refreshKey}
+              tenantId={tenantId}
+              bump={triggerRefresh}
+              staffTools={canToggleRole}
+            />
+          </Suspense>
+        </>
       )}
     </div>
   );

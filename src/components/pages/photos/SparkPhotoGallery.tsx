@@ -26,6 +26,7 @@ import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabili
 import type { DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation as CreateAlbumType } from "@api/mutations/__generated__/DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation.graphql";
 import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMutations";
 import type { PitchDeckMutationsTogglePinMutation as TogglePinType } from "@api/mutations/__generated__/PitchDeckMutationsTogglePinMutation.graphql";
+import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import CalmImg from "@/shared/CalmImg";
 import {
@@ -83,6 +84,16 @@ import useSparkRole from "@/hooks/useSparkRole";
 
 const PAGE_SIZE = 60;
 
+const GALLERY_PINNED_IDS_QUERY = `
+  query GalleryPinnedPhotoIds {
+    photoWall(pinnedOnly: true, first: 200, offset: 0) {
+      photos {
+        id
+      }
+    }
+  }
+`;
+
 const GALLERY_VIEW_TABS: readonly { key: GalleryView; label: string }[] = [
   { key: "best", label: "Best photos" },
   { key: "all", label: "All photos" },
@@ -138,6 +149,9 @@ const Grid: React.FC<{
   onToggle: (p: GalleryPhoto) => void;
   onSelectMany: (photos: readonly GalleryPhoto[], on: boolean) => void;
   onPreview: (photos: readonly GalleryPhoto[], index: number) => void;
+  pinnedIds: ReadonlySet<string>;
+  pinningPhotoIds: ReadonlySet<string>;
+  onTogglePin: (p: GalleryPhoto) => void;
 }> = ({
   tenantId,
   filters,
@@ -150,6 +164,9 @@ const Grid: React.FC<{
   onToggle,
   onSelectMany,
   onPreview,
+  pinnedIds,
+  pinningPhotoIds,
+  onTogglePin,
 }) => {
   const dates = useMemo(() => rangeDates(filters.range), [filters.range]);
   const data = useLazyLoadQuery<QueryType>(
@@ -220,6 +237,8 @@ const Grid: React.FC<{
       <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 list-none p-0 m-0">
         {g.photos.map((p, idx) => {
           const on = selected.has(p.id);
+          const isPinned = pinnedIds.has(p.id);
+          const isPinning = pinningPhotoIds.has(p.id);
           return (
             <li key={p.id} className={idx >= 10 ? "spark-cv-card" : undefined}>
               <div
@@ -256,19 +275,59 @@ const Grid: React.FC<{
                     <Maximize2 size={13} strokeWidth={2} />
                   </span>
                 </button>
-                <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 absolute top-2 right-2 z-10 transition-opacity">
-                  <CopyBrandedCardButton
-                    variant="overlay"
-                    card={{
-                      kind: "field-photo",
-                      photoUrl: p.url,
-                      fallbackPhotoUrl: directThumbUrl(p.url, 800),
-                      title: photoCaption(p) || p.category || "Field activation",
-                      subtitle: p.category || null,
-                      caption: p.caption || null,
-                      badge: p.isPick ? "Best photo" : null,
-                    }}
-                  />
+                <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+                  <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                    <CopyBrandedCardButton
+                      variant="overlay"
+                      card={{
+                        kind: "field-photo",
+                        photoUrl: p.url,
+                        fallbackPhotoUrl: directThumbUrl(p.url, 800),
+                        title: photoCaption(p) || p.category || "Field activation",
+                        subtitle: p.category || null,
+                        caption: p.caption || null,
+                        badge: p.isPick ? "Best photo" : null,
+                      }}
+                    />
+                  </div>
+                  <LikeBurst active={isPinned} className="rounded-full">
+                    <button
+                      type="button"
+                      disabled={isPinning}
+                      aria-pressed={isPinned}
+                      aria-label={
+                        isPinned
+                          ? `Unpin photo from Buyer Pitch Deck: ${photoCaption(p) || p.category || "field photo"}`
+                          : `Pin photo for Buyer Pitch Deck: ${photoCaption(p) || p.category || "field photo"}`
+                      }
+                      title={isPinned ? "Pinned for Buyer Deck (click to unpin)" : "Pin for Deck"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTogglePin(p);
+                      }}
+                      className={`w-7 h-7 rounded-full inline-flex items-center justify-center cursor-pointer transition disabled:opacity-60 active:scale-[0.96] ${
+                        isPinned
+                          ? "opacity-100"
+                          : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
+                      }`}
+                      style={
+                        isPinned
+                          ? {
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                              border: "1px solid var(--spark-lime)",
+                            }
+                          : {
+                              background: "rgba(15, 19, 16, 0.76)",
+                              color: "#f6f6f2",
+                              border: "1px solid rgba(255, 255, 255, 0.24)",
+                              backdropFilter: "blur(6px)",
+                            }
+                      }
+                    >
+                      <Pin size={12.5} strokeWidth={2.1} aria-hidden />
+                    </button>
+                  </LikeBurst>
                 </div>
                 <LikeBurst
                   active={on}
@@ -377,6 +436,9 @@ const TerritoryPhotoGrid: React.FC<{
   onToggle: (p: GalleryPhoto) => void;
   onSelectMany: (photos: readonly GalleryPhoto[], on: boolean) => void;
   onPreview: (photos: readonly GalleryPhoto[], index: number) => void;
+  pinnedIds: ReadonlySet<string>;
+  pinningPhotoIds: ReadonlySet<string>;
+  onTogglePin: (p: GalleryPhoto) => void;
 }> = ({
   tenantId,
   filters,
@@ -391,6 +453,9 @@ const TerritoryPhotoGrid: React.FC<{
   onToggle,
   onSelectMany,
   onPreview,
+  pinnedIds,
+  pinningPhotoIds,
+  onTogglePin,
 }) => {
   const dates = useMemo(() => rangeDates(filters.range), [filters.range]);
   const data = useLazyLoadQuery<LibraryQueryType>(
@@ -500,6 +565,8 @@ const TerritoryPhotoGrid: React.FC<{
       <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 list-none p-0 m-0">
         {visiblePhotos.map((p, idx) => {
           const on = selected.has(p.id);
+          const isPinned = pinnedIds.has(p.id);
+          const isPinning = pinningPhotoIds.has(p.id);
           return (
             <li key={p.id} className={idx >= 10 ? "spark-cv-card" : undefined}>
               <div
@@ -536,19 +603,59 @@ const TerritoryPhotoGrid: React.FC<{
                     <Maximize2 size={13} strokeWidth={2} />
                   </span>
                 </button>
-                <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 absolute top-2 right-2 z-10 transition-opacity">
-                  <CopyBrandedCardButton
-                    variant="overlay"
-                    card={{
-                      kind: "field-photo",
-                      photoUrl: p.url,
-                      fallbackPhotoUrl: directThumbUrl(p.url, 800),
-                      title: photoCaption(p) || p.category || "Field activation",
-                      subtitle: p.category || null,
-                      caption: p.caption || null,
-                      badge: p.isPick ? "Best photo" : null,
-                    }}
-                  />
+                <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+                  <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                    <CopyBrandedCardButton
+                      variant="overlay"
+                      card={{
+                        kind: "field-photo",
+                        photoUrl: p.url,
+                        fallbackPhotoUrl: directThumbUrl(p.url, 800),
+                        title: photoCaption(p) || p.category || "Field activation",
+                        subtitle: p.category || null,
+                        caption: p.caption || null,
+                        badge: p.isPick ? "Best photo" : null,
+                      }}
+                    />
+                  </div>
+                  <LikeBurst active={isPinned} className="rounded-full">
+                    <button
+                      type="button"
+                      disabled={isPinning}
+                      aria-pressed={isPinned}
+                      aria-label={
+                        isPinned
+                          ? `Unpin photo from Buyer Pitch Deck: ${photoCaption(p) || p.category || "field photo"}`
+                          : `Pin photo for Buyer Pitch Deck: ${photoCaption(p) || p.category || "field photo"}`
+                      }
+                      title={isPinned ? "Pinned for Buyer Deck (click to unpin)" : "Pin for Deck"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTogglePin(p);
+                      }}
+                      className={`w-7 h-7 rounded-full inline-flex items-center justify-center cursor-pointer transition disabled:opacity-60 active:scale-[0.96] ${
+                        isPinned
+                          ? "opacity-100"
+                          : "opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100"
+                      }`}
+                      style={
+                        isPinned
+                          ? {
+                              background: "var(--spark-lime)",
+                              color: "var(--spark-on-accent)",
+                              border: "1px solid var(--spark-lime)",
+                            }
+                          : {
+                              background: "rgba(15, 19, 16, 0.76)",
+                              color: "#f6f6f2",
+                              border: "1px solid rgba(255, 255, 255, 0.24)",
+                              backdropFilter: "blur(6px)",
+                            }
+                      }
+                    >
+                      <Pin size={12.5} strokeWidth={2.1} aria-hidden />
+                    </button>
+                  </LikeBurst>
                 </div>
                 <LikeBurst
                   active={on}
@@ -816,11 +923,104 @@ const SparkPhotoGallery: React.FC = () => {
   const [zipping, setZipping] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [pinningDeck, setPinningDeck] = useState(false);
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
+  const [pinningPhotoIds, setPinningPhotoIds] = useState<Set<string>>(() => new Set());
   const [commitAlbumShare, sharingAlbum] = useMutation<CreateAlbumType>(
     CreatePhotoAlbumShareLinkMutation,
   );
   const [commitPin] = useMutation<TogglePinType>(
     PitchDeckMutationsTogglePinMutation,
+  );
+
+  useEffect(() => {
+    if (!tenantId) {
+      setPinnedIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    executeAuthenticatedGraphQL<{
+      photoWall?: { photos?: ReadonlyArray<{ id: string }> } | null;
+    }>(GALLERY_PINNED_IDS_QUERY, {}, { operationKind: "query" })
+      .then((res) => {
+        if (cancelled) return;
+        const ids = (res.data?.photoWall?.photos ?? []).map((p) => p.id);
+        setPinnedIds(new Set(ids));
+      })
+      .catch(() => {
+        /* non-blocking: local toggle still works */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId]);
+
+  const handleTogglePinPhoto = useCallback(
+    (photo: GalleryPhoto) => {
+      if (pinningPhotoIds.has(photo.id)) return;
+      const nextPinned = !pinnedIds.has(photo.id);
+      setPinnedIds((prev) => {
+        const next = new Set(prev);
+        if (nextPinned) next.add(photo.id);
+        else next.delete(photo.id);
+        return next;
+      });
+      setPinningPhotoIds((prev) => {
+        const next = new Set(prev);
+        next.add(photo.id);
+        return next;
+      });
+      commitPin({
+        variables: { photoId: photo.id, pinned: nextPinned },
+        onCompleted: (res) => {
+          setPinningPhotoIds((prev) => {
+            const next = new Set(prev);
+            next.delete(photo.id);
+            return next;
+          });
+          const out = res.togglePhotoWallPin;
+          if (!out?.ok) {
+            setPinnedIds((prev) => {
+              const next = new Set(prev);
+              if (nextPinned) next.delete(photo.id);
+              else next.add(photo.id);
+              return next;
+            });
+            showAlert(
+              out?.error || "Only store recap photos can be pinned for Buyer Pitch Decks.",
+              "warning",
+            );
+            return;
+          }
+          setPinnedIds((prev) => {
+            const next = new Set(prev);
+            if (out.isPinned) next.add(photo.id);
+            else next.delete(photo.id);
+            return next;
+          });
+          showAlert(
+            out.isPinned
+              ? "Pinned for Buyer Pitch Decks."
+              : "Removed from pitch-deck pins.",
+            "success",
+          );
+        },
+        onError: () => {
+          setPinningPhotoIds((prev) => {
+            const next = new Set(prev);
+            next.delete(photo.id);
+            return next;
+          });
+          setPinnedIds((prev) => {
+            const next = new Set(prev);
+            if (nextPinned) next.delete(photo.id);
+            else next.add(photo.id);
+            return next;
+          });
+          showAlert("Could not update deck pin.", "error");
+        },
+      });
+    },
+    [commitPin, pinnedIds, pinningPhotoIds, showAlert],
   );
 
   const update = (patch: Partial<Filters>) => {
@@ -915,7 +1115,7 @@ const SparkPhotoGallery: React.FC = () => {
   const handlePinSelectedForDeck = async () => {
     if (pinningDeck || chosen.length === 0) return;
     setPinningDeck(true);
-    let pinnedOk = 0;
+    const newlyPinned: string[] = [];
     try {
       await Promise.all(
         chosen.slice(0, 24).map(
@@ -924,7 +1124,7 @@ const SparkPhotoGallery: React.FC = () => {
               commitPin({
                 variables: { photoId: p.id, pinned: true },
                 onCompleted: (r) => {
-                  if (r.togglePhotoWallPin?.ok) pinnedOk += 1;
+                  if (r.togglePhotoWallPin?.ok) newlyPinned.push(p.id);
                   resolve();
                 },
                 onError: () => resolve(),
@@ -932,6 +1132,14 @@ const SparkPhotoGallery: React.FC = () => {
             }),
         ),
       );
+      if (newlyPinned.length > 0) {
+        setPinnedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of newlyPinned) next.add(id);
+          return next;
+        });
+      }
+      const pinnedOk = newlyPinned.length;
       showAlert(
         pinnedOk > 0
           ? `Pinned ${pinnedOk} photo${pinnedOk === 1 ? "" : "s"} for Buyer Pitch Decks.`
@@ -978,7 +1186,7 @@ const SparkPhotoGallery: React.FC = () => {
     <Layout>
       <div
         className={`space-y-5 w-full max-w-[1600px] spark-scale ${
-          chosen.length > 0 ? "pb-44" : ""
+          chosen.length > 0 ? "pb-56 md:pb-44" : ""
         }`.trim()}
       >
         <SparkHubTabs tabs={PHOTOS_HUB_TABS} ariaLabel="Photo views" />
@@ -1155,6 +1363,9 @@ const SparkPhotoGallery: React.FC = () => {
                 onToggle={toggle}
                 onSelectMany={selectMany}
                 onPreview={(photos, index) => setPreview({ photos, index })}
+                pinnedIds={pinnedIds}
+                pinningPhotoIds={pinningPhotoIds}
+                onTogglePin={handleTogglePinPhoto}
               />
             ) : (
               <Grid
@@ -1169,6 +1380,9 @@ const SparkPhotoGallery: React.FC = () => {
                 onToggle={toggle}
                 onSelectMany={selectMany}
                 onPreview={(photos, index) => setPreview({ photos, index })}
+                pinnedIds={pinnedIds}
+                pinningPhotoIds={pinningPhotoIds}
+                onTogglePin={handleTogglePinPhoto}
               />
             )}
             </div>
@@ -1184,7 +1398,7 @@ const SparkPhotoGallery: React.FC = () => {
           <div
             role="region"
             aria-label="Actions for selected photos"
-            className="fixed bottom-4 left-4 right-4 md:left-72 md:right-6 z-30 mx-auto max-w-5xl rounded-2xl p-3 space-y-2.5 spark-fade-in"
+            className="fixed bottom-[4.5rem] md:bottom-4 left-4 right-4 md:left-72 md:right-6 z-40 mx-auto max-w-5xl rounded-2xl p-3 space-y-2.5 spark-fade-in"
             style={{
               background: "rgba(var(--spark-bg-rgb), 0.94)",
               border: "1px solid var(--spark-border)",

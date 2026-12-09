@@ -1294,15 +1294,50 @@ const ApprovalsInner: React.FC = () => {
     </div>
   );
 
+  const hasActiveFilters = Boolean(
+    search.trim() || slaOnly || horizonTab !== "all",
+  );
+  const resetFilters = () => {
+    setSearch("");
+    setSlaOnly(false);
+    setHorizonTab("all");
+  };
+
   if (rows.length === 0) {
+    const showFilteredEmpty =
+      activePendingRows.length > 0 || (pendingRows.length > 0 && hasActiveFilters);
+    const filteredTitle = search.trim()
+      ? `No pending requests match "${search.trim()}".`
+      : slaOnly
+        ? "No pending requests breach the 72h SLA in this view."
+        : horizonTab === "past_due"
+          ? "No past-due pending requests."
+          : horizonTab === "upcoming"
+            ? "No upcoming pending requests."
+            : "No pending requests match your current filters.";
     return (
       <div className="space-y-6">
         {StatsGrid}
-        {pendingRows.length > 0 && search ? (
-          <>
-            {SearchBar}
-            <SparkEmptyState title={`No pending requests match "${search}".`} />
-          </>
+        {pendingRows.length > 0 && SearchBar}
+        {showFilteredEmpty ? (
+          <SparkEmptyState
+            title={filteredTitle}
+            body="Adjust your search, horizon, or SLA filter — or reset filters to see the full pending queue."
+            action={
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  color: "var(--spark-text)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                Reset filters
+              </button>
+            }
+          />
         ) : (
           <SparkEmptyState
             done
@@ -1405,9 +1440,8 @@ const ApprovalsInner: React.FC = () => {
   return (
     <div className="space-y-6">
       {StatsGrid}
-      {/* Show SearchBar when there's enough to search, OR when there
-          are any SLA breaches (so the toggle is always reachable). */}
-      {(pendingRows.length > 4 || slaBreachCount > 0) && SearchBar}
+      {/* Always show the filter/search toolbar whenever pending rows exist. */}
+      {pendingRows.length > 0 && SearchBar}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
         <div className="spark-card overflow-hidden">
           <div className="spark-queue-header">

@@ -45,6 +45,7 @@ import {
   FileSpreadsheet,
   FileText,
   Layers,
+  List,
   Printer,
   Share2,
   X,
@@ -61,6 +62,7 @@ import {
   REPORT_LENSES,
   type ReportLens,
   type ReportPhotosMode,
+  type ReportSectionBand,
 } from "./reportsUrlState";
 import { DayPicker, type DateRange } from "react-day-picker";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
@@ -919,15 +921,27 @@ const HERO_OVERLAY_OPTIONS: ReadonlyArray<{
   { key: "avg", label: "Avg / demo" },
 ];
 
-const REPORT_SECTIONS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "report-kpis", label: "Headline KPIs" },
-  { id: "program-brief", label: "Brief" },
-  { id: "report-velocity", label: "Breakdowns" },
-  { id: "report-efficiency", label: "Hourly ROI" },
-  { id: "report-markets", label: "Markets" },
-  { id: "report-themes", label: "Shopper voice" },
-  { id: "report-photos", label: "Photos & shelf" },
+const REPORT_SECTIONS: ReadonlyArray<{
+  id: string;
+  label: string;
+  band: ReportSectionBand | null;
+}> = [
+  { id: "report-kpis", label: "Headline KPIs", band: null },
+  { id: "program-brief", label: "Brief", band: "overview" },
+  { id: "report-velocity", label: "Breakdowns", band: "stores" },
+  { id: "report-efficiency", label: "Hourly ROI", band: "stores" },
+  { id: "report-markets", label: "Markets", band: "stores" },
+  { id: "report-themes", label: "Shopper voice", band: "shelf" },
+  { id: "report-shelf", label: "On-shelf audit", band: "shelf" },
+  { id: "report-photos", label: "Photos & proof", band: "photos" },
 ];
+
+const LENS_LABEL_BY_BAND: Record<ReportSectionBand, string> = {
+  overview: "Overview",
+  stores: "Stores",
+  shelf: "Shelf",
+  photos: "Photos",
+};
 
 function parseYmdLocal(ymd: string): Date | undefined {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
@@ -994,6 +1008,7 @@ export function ProgramReportBody({
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
+  const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState<"csv" | "brief" | null>(null);
   const urlHydratedRef = useRef(false);
   const autoExportFiredRef = useRef(false);
@@ -1073,6 +1088,7 @@ export function ProgramReportBody({
 
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const rangePopoverRef = useRef<HTMLDivElement | null>(null);
+  const sectionMenuRef = useRef<HTMLDivElement | null>(null);
 
   useDismissableLayer(
     exportMenuOpen,
@@ -1085,6 +1101,44 @@ export function ProgramReportBody({
     () => setRangePopoverOpen(false),
     rangePopoverRef,
     { priority: LAYER_PRIORITY.POPOVER },
+  );
+  useDismissableLayer(
+    sectionMenuOpen,
+    () => setSectionMenuOpen(false),
+    sectionMenuRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+
+  const activeSection = useMemo(() => {
+    const match = REPORT_SECTIONS.find((s) => s.id === activeSectionId);
+    if (match && (match.band === null || isBandVisibleInLens(match.band, lens))) {
+      return match;
+    }
+    return REPORT_SECTIONS[0];
+  }, [activeSectionId, lens]);
+
+  const handleJumpToSection = useCallback(
+    (sec: (typeof REPORT_SECTIONS)[number]) => {
+      setSectionMenuOpen(false);
+      setActiveSectionId(sec.id);
+      const hiddenByLens = sec.band !== null && !isBandVisibleInLens(sec.band, lens);
+      if (hiddenByLens && sec.band) {
+        startTransition(() => setLens(sec.band!));
+      }
+      const scrollToTarget = () => {
+        document
+          .getElementById(sec.id)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+      if (hiddenByLens) {
+        window.requestAnimationFrame(() => {
+          window.setTimeout(scrollToTarget, 60);
+        });
+      } else {
+        scrollToTarget();
+      }
+    },
+    [lens, startTransition],
   );
 
   const range = useMemo(
@@ -1486,98 +1540,58 @@ export function ProgramReportBody({
             )}
           </div>
 
-          {/* Two-row unified report header (Move 3): Row 1 underline focus lens tabs + section jump links; Row 2 compact filter chips */}
-          <div className="spark-insights-range sticky z-20 overflow-visible print:hidden">
+          {/* Slim sticky report control bar: Row 1 focus lens tabs; Row 2 compact single-row filter bar + section jump menu */}
+          <div className="spark-insights-range sticky z-20 overflow-visible print:hidden !py-2 space-y-2">
             {isPending ? (
               <div className="spark-transition-hairline" aria-hidden="true" />
             ) : null}
 
-            {/* Row 1: Underline focus lens tabs + scroll-spy section jump links */}
+            {/* Row 1: Crisp underline focus lens tab bar */}
             <div
-              className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap pb-2 mb-2 border-b"
+              className="flex items-center gap-4 overflow-x-auto spark-scroll-fade pb-1.5 border-b"
               style={{ borderColor: "var(--spark-hairline, var(--spark-border))" }}
+              role="tablist"
+              aria-label="Report focus lens"
             >
-              <div
-                className="flex items-center gap-3 overflow-x-auto spark-scroll-fade"
-                role="tablist"
-                aria-label="Report focus lens"
-              >
-                {REPORT_LENSES.map((item) => {
-                  const active = lens === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => startTransition(() => setLens(item.value))}
-                      className="whitespace-nowrap px-0.5 py-1 text-xs font-semibold cursor-pointer transition bg-transparent border-0 border-b-2"
-                      style={{
-                        color: active
-                          ? "var(--spark-text)"
-                          : "var(--spark-text-secondary)",
-                        borderBottomColor: active
-                          ? "var(--spark-text)"
-                          : "transparent",
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <nav
-                aria-label="Report sections"
-                className="flex items-center gap-1 overflow-x-auto spark-scroll-fade text-xs min-w-0"
-              >
-                {REPORT_SECTIONS.map((sec) => {
-                  const isActiveSection = activeSectionId === sec.id;
-                  return (
-                    <a
-                      key={sec.id}
-                      href={`#${sec.id}`}
-                      aria-current={isActiveSection ? "location" : undefined}
-                      onClick={(e) => {
-                        if (lens !== "all") {
-                          setLens("all");
-                        }
-                        setActiveSectionId(sec.id);
-                        if (embedded) {
-                          e.preventDefault();
-                          document
-                            .getElementById(sec.id)
-                            ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }
-                      }}
-                      className="whitespace-nowrap font-medium px-2.5 py-1 rounded-[7px] no-underline transition hover:bg-[var(--spark-surface-2)] hover:text-[var(--spark-text)]"
-                      style={{
-                        color: isActiveSection
-                          ? "var(--spark-text)"
-                          : "var(--spark-text-secondary)",
-                        background: isActiveSection
-                          ? "var(--spark-surface-2)"
-                          : "transparent",
-                      }}
-                    >
-                      {sec.label}
-                    </a>
-                  );
-                })}
-              </nav>
+              {REPORT_LENSES.map((item) => {
+                const active = lens === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => startTransition(() => setLens(item.value))}
+                    className="whitespace-nowrap px-0.5 pb-1.5 -mb-[7px] text-xs font-semibold cursor-pointer transition bg-transparent border-0 border-b-2"
+                    style={{
+                      color: active
+                        ? "var(--spark-text)"
+                        : "var(--spark-text-secondary)",
+                      borderBottomColor: active
+                        ? "var(--spark-text)"
+                        : "transparent",
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Row 2: Compact filter chips (Date range + Compare prior, Saved views toggle, Active cross-filters) */}
+            {/* Row 2: Compact single-row filter bar (Date range, Saved views, Section jump menu, Active cross-filters) */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
                 <div ref={rangePopoverRef} className="relative shrink-0">
                   <button
                     type="button"
-                    onClick={() => setRangePopoverOpen((open) => !open)}
+                    onClick={() => {
+                      setSectionMenuOpen(false);
+                      setRangePopoverOpen((open) => !open);
+                    }}
                     aria-haspopup="dialog"
                     aria-expanded={rangePopoverOpen}
                     aria-label="Date range and compare prior window"
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer transition whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold cursor-pointer transition whitespace-nowrap"
                     style={{
                       background: "var(--spark-surface)",
                       color: "var(--spark-text)",
@@ -1585,7 +1599,7 @@ export function ProgramReportBody({
                     }}
                   >
                     <Calendar
-                      size={13.5}
+                      size={13}
                       strokeWidth={1.9}
                       style={{ color: "var(--spark-text-meta)" }}
                       aria-hidden
@@ -1593,7 +1607,7 @@ export function ProgramReportBody({
                     <span className="tab-num">{range.label}</span>
                     {comparePrior ? (
                       <span
-                        className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
+                        className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
                         style={{
                           background: "var(--spark-lime)",
                           color: "var(--spark-on-accent)",
@@ -1603,7 +1617,7 @@ export function ProgramReportBody({
                       </span>
                     ) : null}
                     <ChevronDown
-                      size={13}
+                      size={12.5}
                       strokeWidth={2}
                       style={{ color: "var(--spark-text-meta)" }}
                       className={`transition-transform duration-150 ${rangePopoverOpen ? "rotate-180" : ""}`}
@@ -1851,7 +1865,7 @@ export function ProgramReportBody({
                     type="button"
                     aria-expanded={savedViewsOpen}
                     onClick={() => setSavedViewsOpen((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
                     style={
                       savedViewsOpen
                         ? {
@@ -1866,10 +1880,109 @@ export function ProgramReportBody({
                           }
                     }
                   >
-                    <Bookmark size={13} strokeWidth={1.9} aria-hidden />
+                    <Bookmark size={12.5} strokeWidth={1.9} aria-hidden />
                     <span>Saved views</span>
                   </button>
                 ) : null}
+
+                <div ref={sectionMenuRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRangePopoverOpen(false);
+                      setSectionMenuOpen((open) => !open);
+                    }}
+                    aria-haspopup="menu"
+                    aria-expanded={sectionMenuOpen}
+                    aria-label="Jump to report section"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium cursor-pointer transition whitespace-nowrap"
+                    style={
+                      sectionMenuOpen
+                        ? {
+                            background: "var(--spark-surface-2)",
+                            color: "var(--spark-text)",
+                            border: "1px solid var(--spark-text)",
+                          }
+                        : {
+                            background: "var(--spark-surface)",
+                            color: "var(--spark-text-secondary)",
+                            border: "1px solid var(--spark-border)",
+                          }
+                    }
+                  >
+                    <List
+                      size={12.5}
+                      strokeWidth={1.9}
+                      style={{ color: "var(--spark-text-meta)" }}
+                      aria-hidden
+                    />
+                    <span className="max-w-[140px] truncate">{activeSection.label}</span>
+                    <ChevronDown
+                      size={12.5}
+                      strokeWidth={2}
+                      style={{ color: "var(--spark-text-meta)" }}
+                      className={`transition-transform duration-150 ${sectionMenuOpen ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+
+                  {sectionMenuOpen ? (
+                    <div
+                      role="menu"
+                      aria-label="Report sections"
+                      className="absolute left-0 mt-1.5 w-56 rounded-[12px] p-1.5 z-40 space-y-0.5"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        boxShadow: "var(--spark-elev-2)",
+                      }}
+                    >
+                      {REPORT_SECTIONS.map((sec) => {
+                        const isActiveSection = activeSection.id === sec.id;
+                        const hiddenByLens =
+                          sec.band !== null && !isBandVisibleInLens(sec.band, lens);
+                        return (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            role="menuitem"
+                            aria-current={isActiveSection ? "location" : undefined}
+                            onClick={() => handleJumpToSection(sec)}
+                            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-left cursor-pointer border-0 transition hover:bg-[var(--spark-surface-2)]"
+                            style={{
+                              background: isActiveSection
+                                ? "var(--spark-surface-2)"
+                                : "transparent",
+                              color: isActiveSection
+                                ? "var(--spark-text)"
+                                : "var(--spark-text-secondary)",
+                            }}
+                          >
+                            <span className="truncate">{sec.label}</span>
+                            {isActiveSection ? (
+                              <Check
+                                size={12.5}
+                                strokeWidth={2.2}
+                                style={{ color: "var(--spark-text)" }}
+                                aria-hidden
+                              />
+                            ) : hiddenByLens && sec.band ? (
+                              <span
+                                className="text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0"
+                                style={{
+                                  background: "var(--spark-surface-2)",
+                                  color: "var(--spark-text-meta)",
+                                }}
+                              >
+                                {LENS_LABEL_BY_BAND[sec.band]}
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
               {crossChain || crossState ? (

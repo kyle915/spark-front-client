@@ -1,9 +1,11 @@
 import React, { Suspense, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle, Download, Package, Truck } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Download, Package, Search, Truck, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import SparkSheet from "@/shared/SparkSheet";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { InventoryWorkspaceQuery } from "@/api/queries/InventoryQueries";
 import type { InventoryQueriesWorkspaceQuery as WorkspaceQueryType } from "@api/queries/__generated__/InventoryQueriesWorkspaceQuery.graphql";
@@ -63,6 +65,7 @@ const SampleStockBody: React.FC<{
   const [commitShipment, loggingShipment] = useMutation<LogShipmentType>(
     LogClientReplenishmentShipmentMutation,
   );
+  const [shipmentSheetOpen, setShipmentSheetOpen] = useState(false);
   const [selectedUuid, setSelectedUuid] = useState<string>(
     () => stockItems[0]?.uuid ?? "",
   );
@@ -70,6 +73,16 @@ const SampleStockBody: React.FC<{
   const [trackingNumber, setTrackingNumber] = useState("");
   const [note, setNote] = useState("");
   const [marketFilter, setMarketFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+
+  const openShipmentDrawer = (stockUuid?: string) => {
+    setSelectedUuid(stockUuid || stockItems[0]?.uuid || "");
+    setQtyDelta("10");
+    setTrackingNumber("");
+    setNote("");
+    setShipmentSheetOpen(true);
+  };
 
   const markets = useMemo(
     () =>
@@ -79,13 +92,26 @@ const SampleStockBody: React.FC<{
     [stockItems],
   );
 
-  const visibleItems = useMemo(
-    () =>
-      marketFilter === "all"
-        ? stockItems
-        : stockItems.filter((i) => i.market === marketFilter),
-    [stockItems, marketFilter],
+  const visibleItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return stockItems.filter((i) => {
+      if (marketFilter !== "all" && i.market !== marketFilter) return false;
+      if (lowStockOnly && !i.isLowStock) return false;
+      if (q) {
+        const hay = `${i.market} ${i.skuLabel ?? ""} ${i.productName ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [stockItems, marketFilter, lowStockOnly, searchQuery]);
+
+  const selectedItem = useMemo(
+    () => stockItems.find((i) => i.uuid === selectedUuid) ?? stockItems[0] ?? null,
+    [stockItems, selectedUuid],
   );
+
+  const filtersActive =
+    marketFilter !== "all" || lowStockOnly || searchQuery.trim().length > 0;
 
   const totalUpcomingDemos = useMemo(
     () => stockItems.reduce((sum, i) => sum + (i.upcomingDemosInMarket || 0), 0),
@@ -114,6 +140,7 @@ const SampleStockBody: React.FC<{
           showAlert(out.message || "Inbound replenishment logged.", "success");
           setTrackingNumber("");
           setNote("");
+          setShipmentSheetOpen(false);
           bump();
         } else {
           showAlert(out?.message || "Could not log replenishment shipment.", "error");
@@ -201,6 +228,53 @@ const SampleStockBody: React.FC<{
             </h2>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <div
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 min-w-[185px]"
+              style={FIELD_STYLE}
+            >
+              <Search size={12.5} style={META} aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search market or SKU…"
+                aria-label="Search sample stock by market or SKU"
+                className="w-full bg-transparent text-xs outline-none"
+                style={{ color: "var(--spark-text)" }}
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear stock search"
+                  className="cursor-pointer"
+                  style={{ background: "transparent", border: 0, padding: 0, ...META }}
+                >
+                  <X size={12} />
+                </button>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLowStockOnly((v) => !v)}
+              aria-pressed={lowStockOnly}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer transition inline-flex items-center gap-1"
+              style={
+                lowStockOnly
+                  ? {
+                      background: "var(--spark-orange)",
+                      color: "#ffffff",
+                      border: "1px solid var(--spark-orange)",
+                    }
+                  : FIELD_STYLE
+              }
+            >
+              <AlertTriangle size={11.5} aria-hidden="true" />
+              <span>Low stock only</span>
+              {ws.lowStockCount > 0 ? (
+                <span className="tab-num opacity-85">({ws.lowStockCount})</span>
+              ) : null}
+            </button>
             {markets.length > 1 ? (
               <select
                 aria-label="Filter stock by market"
@@ -217,6 +291,15 @@ const SampleStockBody: React.FC<{
                 ))}
               </select>
             ) : null}
+            <button
+              type="button"
+              onClick={() => openShipmentDrawer()}
+              className="rounded-lg px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              style={PRIMARY_BTN}
+            >
+              <Truck size={12.5} aria-hidden="true" />
+              <span>Log shipment</span>
+            </button>
             <button
               type="button"
               onClick={() =>
@@ -256,6 +339,24 @@ const SampleStockBody: React.FC<{
           </div>
         </div>
 
+        {visibleItems.length === 0 ? (
+          <div className="py-8 text-center text-xs space-y-2" style={META}>
+            <p className="m-0">No sample stock rows match your current filters.</p>
+            {filtersActive ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setMarketFilter("all");
+                  setLowStockOnly(false);
+                }}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer"
+              >
+                Reset filters
+              </button>
+            ) : null}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
@@ -321,102 +422,137 @@ const SampleStockBody: React.FC<{
                     {item.projectedRunoutDate || "—"}
                   </td>
                   <td className="py-2.5 pl-2 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedUuid(item.uuid);
-                        document
-                          .getElementById("log-replenishment-form")
-                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                      }}
-                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] cursor-pointer"
-                    >
-                      Log shipment
-                    </button>
+                    <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                      {item.isLowStock ? (
+                        <Link
+                          to="/today"
+                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold underline underline-offset-2 whitespace-nowrap"
+                          style={{ color: "var(--spark-flag-ink, #a8340f)" }}
+                        >
+                          <span>View upcoming shifts</span>
+                          <ArrowUpRight size={11} aria-hidden="true" />
+                        </Link>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => openShipmentDrawer(item.uuid)}
+                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+                      >
+                        Log shipment
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        )}
       </section>
 
-      {/* Self-Serve Inbound Replenishment Form */}
-      <section id="log-replenishment-form" className="spark-card p-5 space-y-3">
-        <div className="flex items-center gap-2">
-          <Truck size={16} style={META} />
-          <div>
-            <h2 className="display text-base font-bold m-0">
-              Log Inbound Replenishment Shipment
-            </h2>
-            <p className="text-xs mt-0.5 m-0" style={META}>
-              Shipping fresh sample cases to a regional market? Log your inbound shipment and carrier tracking number so inventory updates immediately.
-            </p>
-          </div>
-        </div>
-        <form
-          onSubmit={handleLogShipment}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs items-end"
-        >
-          <label className="space-y-1 lg:col-span-2">
-            <span style={META}>Market &amp; SKU</span>
-            <select
-              value={selectedUuid || stockItems[0]?.uuid || ""}
-              onChange={(e) => setSelectedUuid(e.target.value)}
-              className="w-full rounded-lg px-3 py-2"
+      {/* Inbound Replenishment Shipment Drawer */}
+      <SparkSheet
+        open={shipmentSheetOpen}
+        onOpenChange={(open) => {
+          if (!open && !loggingShipment) setShipmentSheetOpen(false);
+        }}
+        side="right"
+        title={
+          selectedItem
+            ? `Log shipment · ${selectedItem.market}`
+            : "Log Inbound Replenishment Shipment"
+        }
+        eyebrow={
+          selectedItem
+            ? selectedItem.skuLabel || selectedItem.productName || "Sample stock"
+            : "Sample Stock"
+        }
+        dismissDisabled={loggingShipment}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={loggingShipment}
+              onClick={() => setShipmentSheetOpen(false)}
+              className="rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer"
               style={FIELD_STYLE}
             >
-              {stockItems.map((item) => (
-                <option key={item.uuid} value={item.uuid}>
-                  {item.market} · {item.skuLabel || item.productName} ({item.quantityOnHand} {item.unitType} on hand)
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span style={META}>Cases / Qty shipped</span>
-            <input
-              type="number"
-              min={1}
-              required
-              value={qtyDelta}
-              onChange={(e) => setQtyDelta(e.target.value)}
-              className="w-full rounded-lg px-3 py-2 tab-num"
-              style={FIELD_STYLE}
-            />
-          </label>
-          <label className="space-y-1">
-            <span style={META}>Tracking # (optional)</span>
-            <input
-              type="text"
-              value={trackingNumber}
-              onChange={(e) => setTrackingNumber(e.target.value)}
-              placeholder="1Z999AA10123456784"
-              className="w-full rounded-lg px-3 py-2"
-              style={FIELD_STYLE}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={loggingShipment}
-            className="rounded-lg px-4 py-2 text-xs font-bold cursor-pointer"
-            style={PRIMARY_BTN}
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="client-log-shipment-form"
+              disabled={loggingShipment}
+              className="rounded-lg px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+              style={PRIMARY_BTN}
+            >
+              {loggingShipment ? "Logging…" : "Log Shipment"}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-xs m-0 leading-relaxed" style={META}>
+            Shipping fresh sample cases to a regional market? Log your inbound
+            shipment and carrier tracking number so inventory updates immediately.
+          </p>
+          <form
+            id="client-log-shipment-form"
+            onSubmit={handleLogShipment}
+            className="space-y-3 text-xs"
           >
-            {loggingShipment ? "Logging…" : "Log Shipment"}
-          </button>
-          <label className="space-y-1 sm:col-span-2 lg:col-span-5">
-            <span style={META}>Shipment note (optional)</span>
-            <input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Pallet ETA Thursday via UPS Ground — Q2 West Coast wave"
-              className="w-full rounded-lg px-3 py-2"
-              style={FIELD_STYLE}
-            />
-          </label>
-        </form>
-      </section>
+            <label className="block space-y-1">
+              <span style={META}>Market &amp; SKU</span>
+              <select
+                value={selectedUuid || stockItems[0]?.uuid || ""}
+                onChange={(e) => setSelectedUuid(e.target.value)}
+                className="w-full rounded-lg px-3 py-2"
+                style={FIELD_STYLE}
+              >
+                {stockItems.map((item) => (
+                  <option key={item.uuid} value={item.uuid}>
+                    {item.market} · {item.skuLabel || item.productName} ({item.quantityOnHand} {item.unitType} on hand)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span style={META}>Cases / Qty shipped</span>
+              <input
+                type="number"
+                min={1}
+                required
+                value={qtyDelta}
+                onChange={(e) => setQtyDelta(e.target.value)}
+                className="w-full rounded-lg px-3 py-2 tab-num"
+                style={FIELD_STYLE}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span style={META}>Tracking # (optional)</span>
+              <input
+                type="text"
+                value={trackingNumber}
+                onChange={(e) => setTrackingNumber(e.target.value)}
+                placeholder="1Z999AA10123456784"
+                className="w-full rounded-lg px-3 py-2 mono"
+                style={FIELD_STYLE}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span style={META}>Shipment note (optional)</span>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. Pallet ETA Thursday via UPS Ground — Q2 West Coast wave"
+                className="w-full rounded-lg px-3 py-2"
+                style={FIELD_STYLE}
+              />
+            </label>
+          </form>
+        </div>
+      </SparkSheet>
 
       {/* Recent Stock Movements */}
       {movements.length > 0 ? (

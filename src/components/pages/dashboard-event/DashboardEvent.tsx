@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLazyLoadQuery } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAuthStore } from "@/store/authStore";
@@ -11,6 +12,10 @@ import TodayAttentionPanels, {
 import TodayAttentionStrip from "@/components/dashboard/TodayAttentionStrip";
 import StaffingGlanceCard from "@/components/dashboard/StaffingGlanceCard";
 import SetupChecklistCard from "@/components/dashboard/SetupChecklistCard";
+import { UpcomingLowStockShiftsQuery } from "@/api/queries/UpcomingLowStockShiftsQuery";
+import type { UpcomingLowStockShiftsQuery as UpcomingLowStockShiftsQueryType } from "@api/queries/__generated__/UpcomingLowStockShiftsQuery.graphql";
+import { LowStockGuardrailBanner } from "@/components/pages/today/LowStockGuardrailBanner";
+import type { LowStockShiftItem } from "@/components/pages/today/lowStockGuardrail";
 
 const loadInsightsBody = () =>
   import("@/components/pages/insights/SparkInsights").then((m) => ({
@@ -21,7 +26,7 @@ import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import { useDashboardProgram } from "@/field/useDashboardProgram";
-import { DashboardSkeleton } from "@/layout/PageSkeletons";
+import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
 import { SparkKpiLockup } from "@/shared/SparkStatBlocks";
 import { attentionSnapshotKpis } from "@/shared/sparkStat";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -128,6 +133,59 @@ const TodaysSnapshot: React.FC = () => {
       </div>
     </div>
   );
+};
+
+const CompactSkeletonStrip: React.FC<{ height: number; label: string }> = ({
+  height,
+  label,
+}) => (
+  <div
+    className="spark-card p-3.5 space-y-2"
+    style={{ minHeight: height }}
+    aria-busy="true"
+    aria-label={label}
+  >
+    <div className="skeleton-block" style={{ height: 10, width: 112 }} />
+    <div
+      className="skeleton-block"
+      style={{ height: Math.max(24, height - 48), width: "100%" }}
+    />
+  </div>
+);
+
+const OpsLowStockGuardrailSlot: React.FC<{ tenantId: string | null }> = ({
+  tenantId,
+}) => {
+  const lowStockData = useLazyLoadQuery<UpcomingLowStockShiftsQueryType>(
+    UpcomingLowStockShiftsQuery,
+    { tenantId: tenantId || null, hours: 72 },
+    { fetchPolicy: "store-or-network" },
+  );
+  const alerts = useMemo<LowStockShiftItem[]>(
+    () =>
+      (lowStockData?.upcomingLowStockShifts ?? []).map((a) => ({
+        eventUuid: a.eventUuid,
+        brandName: a.brandName,
+        storeKey: a.storeKey,
+        store: a.store,
+        retailerName: a.retailerName,
+        address: a.address,
+        city: a.city,
+        state: a.state,
+        startTime: a.startTime,
+        startLocal: a.startLocal,
+        localDate: a.localDate,
+        hoursUntilStart: a.hoursUntilStart,
+        riskSource: a.riskSource,
+        riskDetail: a.riskDetail,
+        lastAuditDate: a.lastAuditDate,
+        latestFacings: a.latestFacings,
+        distributorName: a.distributorName,
+      })),
+    [lowStockData?.upcomingLowStockShifts],
+  );
+  if (alerts.length === 0) return null;
+  return <LowStockGuardrailBanner alerts={alerts} />;
 };
 
 /**
@@ -295,7 +353,14 @@ function DashboardInner() {
         ) : (
           <>
             {isAdmin ? (
-              <Suspense fallback={null}>
+              <Suspense
+                fallback={
+                  <CompactSkeletonStrip
+                    height={56}
+                    label="Loading workspace setup status"
+                  />
+                }
+              >
                 <SetupChecklistCard key={String(tenantId ?? "")} />
               </Suspense>
             ) : null}
@@ -306,13 +371,30 @@ function DashboardInner() {
                 className="space-y-5 lg:space-y-6"
                 style={{ scrollMarginTop: 84 }}
               >
-                <Suspense fallback={null}>
+                <Suspense
+                  fallback={
+                    <CompactSkeletonStrip
+                      height={92}
+                      label="Loading priority counts"
+                    />
+                  }
+                >
                   <TodaysSnapshot />
                 </Suspense>
 
                 {!isClient ? <TodayAttentionStrip /> : null}
 
-                <Suspense fallback={null}>
+                {!isClient ? (
+                  <ErrorBoundary fallback={null}>
+                    <Suspense fallback={null}>
+                      <OpsLowStockGuardrailSlot tenantId={tenantId || null} />
+                    </Suspense>
+                  </ErrorBoundary>
+                ) : null}
+
+                <Suspense
+                  fallback={<PanelSkeleton label="Loading today's attention" />}
+                >
                   <TodayAttentionPanels staff={!isClient} />
                 </Suspense>
               </div>
@@ -332,15 +414,33 @@ function DashboardInner() {
         >
           {isAdmin ? (
             <ErrorBoundary fallback={null}>
-              <Suspense fallback={null}>
+              <Suspense
+                fallback={
+                  <CompactSkeletonStrip
+                    height={110}
+                    label="Loading live sheet status"
+                  />
+                }
+              >
                 <OnTheSheets tenantId={tenantId || null} />
               </Suspense>
             </ErrorBoundary>
           ) : null}
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <CompactSkeletonStrip
+                height={140}
+                label="Loading staffing coverage"
+              />
+            }
+          >
             <StaffingGlanceCard />
           </Suspense>
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <CompactSkeletonStrip height={132} label="Loading time clock" />
+            }
+          >
             <ClockSummaryCard />
           </Suspense>
         </div>

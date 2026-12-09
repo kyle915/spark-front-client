@@ -14,6 +14,7 @@ import {
   ShelfBeforeAfterPanel,
   ShelfPlacementAndPromoLiftPanel,
   StoreActionMatrixPanel,
+  VisionTelemetryPanel,
 } from "./ProgramInsightsPanels";
 import {
   alignWeeklyOverlayValues,
@@ -505,5 +506,52 @@ describe("copyBrandedCard new visualization slide card kinds", () => {
       expect(canvas.height).toBe(1440);
       expect((ctx.fillText as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(5);
     }
+  });
+
+  it("renders VisionTelemetryPanel with setting lift, crowd breakdown, and SKU match rate", () => {
+    const html = renderToStaticMarkup(
+      <VisionTelemetryPanel
+        data={{
+          taggedPhotoCount: 42,
+          avgQualityScore: 86,
+          issueCounts: {
+            blurry: 2,
+            dark: 1,
+            overexposed: 0,
+            obstructed: 0,
+            lowResolution: 0,
+          },
+          settingLift: [
+            {
+              setting: "endcap",
+              label: "Endcap",
+              photoCount: 18,
+              demosCount: 9,
+              unitsSold: 270,
+              avgUnitsPerDemo: 30.0,
+              conversionPct: 41.2,
+            },
+          ],
+          crowdSizeBreakdown: [
+            {
+              bucket: "large",
+              label: "Large crowd",
+              photoCount: 14,
+              demosCount: 7,
+              avgUnitsPerDemo: 34.5,
+              conversionPct: 44.0,
+            },
+          ],
+          skuVisualMatchRatePct: 91,
+          skuMatchedRecaps: 20,
+          skuEvaluatedRecaps: 22,
+        }}
+      />,
+    );
+    expect(html).toContain("Field photo vision intelligence");
+    expect(html).toContain("86/100 avg photo quality");
+    expect(html).toContain("91% SKU visual table match");
+    expect(html).toContain("Endcap");
+    expect(html).toContain("Large crowd");
   });
 });

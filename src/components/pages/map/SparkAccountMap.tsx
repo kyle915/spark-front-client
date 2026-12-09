@@ -10,14 +10,17 @@ import {
   useState,
 } from "react";
 import {
+  ChevronDown,
   Compass,
   Download,
   List as ListIcon,
   Map as MapIcon,
   MapPin,
   Route as RouteIcon,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
@@ -177,6 +180,83 @@ function downloadAccountMapCsv(stores: readonly Store[]) {
   URL.revokeObjectURL(url);
 }
 
+type MapViewportBounds = {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+};
+
+function computeMercatorBounds(
+  centerLat: number,
+  centerLng: number,
+  zoom: number,
+  widthPx: number,
+  heightPx: number,
+): MapViewportBounds | null {
+  if (
+    !Number.isFinite(centerLat) ||
+    !Number.isFinite(centerLng) ||
+    !Number.isFinite(zoom) ||
+    widthPx <= 0 ||
+    heightPx <= 0
+  ) {
+    return null;
+  }
+  const clampedLat = Math.max(-85, Math.min(85, centerLat));
+  const worldSize = 256 * Math.pow(2, zoom);
+  const halfLngSpan = ((widthPx / 2) / worldSize) * 360;
+  const west = centerLng - halfLngSpan;
+  const east = centerLng + halfLngSpan;
+
+  const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+  const mercY =
+    (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * worldSize;
+  const yToLat = (y: number) => {
+    const clampedY = Math.max(0, Math.min(worldSize, y));
+    const n = Math.PI - (2 * Math.PI * clampedY) / worldSize;
+    return (180 / Math.PI) * Math.atan(Math.sinh(n));
+  };
+  return {
+    north: yToLat(mercY - heightPx / 2),
+    south: yToLat(mercY + heightPx / 2),
+    east,
+    west,
+  };
+}
+
+function readGoogleMapViewportBounds(
+  container: HTMLElement | null,
+): MapViewportBounds | null {
+  if (!container) return null;
+  const anchor = container.querySelector<HTMLAnchorElement>('a[href*="ll="]');
+  if (!anchor) return null;
+  try {
+    const parsed = new URL(anchor.href);
+    const ll = parsed.searchParams.get("ll");
+    const zRaw = parsed.searchParams.get("z");
+    if (!ll || !zRaw) return null;
+    const [latStr, lngStr] = ll.split(",");
+    const lat = Number(latStr);
+    const lng = Number(lngStr);
+    const zoom = Number(zRaw);
+    const rect = container.getBoundingClientRect();
+    return computeMercatorBounds(lat, lng, zoom, rect.width, rect.height);
+  } catch {
+    return null;
+  }
+}
+
+function storeInsideBounds(store: Store, bounds: MapViewportBounds): boolean {
+  if (!store.position) return false;
+  const { lat, lng } = store.position;
+  if (lat < bounds.south || lat > bounds.north) return false;
+  if (bounds.west <= bounds.east) {
+    return lng >= bounds.west && lng <= bounds.east;
+  }
+  return lng >= bounds.west || lng <= bounds.east;
+}
+
 function StoreRow({
   store,
   selected,
@@ -201,15 +281,16 @@ function StoreRow({
   rowRef: (el: HTMLLIElement | null) => void;
 }) {
   const onMap = store.position !== null;
+  const bannerName = !store.unnamed ? extractRetailerBannerName(store.name) : "";
   const body = (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5">
+    <div className="flex items-start gap-2.5 min-w-0">
+      <span className="mt-0.5 shrink-0">
         <CoverageMark coverage={store.coverage} size={18} />
       </span>
       <div className="flex-1 min-w-0">
-        <p className="font-semibold text-sm truncate">{store.name}</p>
+        <p className="font-semibold text-sm truncate m-0">{store.name}</p>
         <p
-          className="text-xs mt-0.5 truncate"
+          className="text-xs mt-0.5 truncate m-0"
           style={{ color: "var(--spark-text-secondary)" }}
         >
           {COVERAGE_MARK[store.coverage].label}
@@ -219,15 +300,20 @@ function StoreRow({
           ) : null}
         </p>
         {store.address ? (
-          <p className="text-xs mt-1 truncate" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="text-xs mt-1 truncate m-0" style={{ color: "var(--spark-text-meta)" }}>
             {store.address}
           </p>
         ) : null}
         {store.source === "requests" ? (
-          <p className="text-xs mt-1" style={{ color: "var(--spark-text-secondary)" }}>
+          <p className="text-xs mt-1 m-0" style={{ color: "var(--spark-text-secondary)" }}>
             {shortDay(store.lastVisitDate)
               ? `Last demo ${shortDay(store.lastVisitDate)}`
               : "No demo filed yet"}
+          </p>
+        ) : null}
+        {!onMap ? (
+          <p className="text-[11px] mt-1 m-0" style={{ color: "var(--spark-text-meta)" }}>
+            {noPositionWords(store.positionStatus)}
           </p>
         ) : null}
       </div>
@@ -271,88 +357,68 @@ function StoreRow({
             className="cursor-pointer"
           />
         </label>
-        <div className="flex-1 min-w-0">
-          {onMap ? (
-            <button
-              type="button"
-              onClick={() => onShowOnMap(store.key)}
-              title="Show on the map"
-              className="spark-row-hover block w-full text-left pl-2 pr-4 pt-3 pb-1.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2"
-              style={{ color: "var(--spark-text)", outlineColor: "var(--spark-text)" }}
-            >
-              {body}
-            </button>
-          ) : (
-            <div className="pl-2 pr-4 pt-3 pb-1.5">{body}</div>
-          )}
-          <div
-            className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pr-4 pb-3 pl-[38px] text-xs"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            {onMap ? null : <span>{noPositionWords(store.positionStatus)}</span>}
-            {selected ? (
+        <div className="flex-1 min-w-0 pr-3.5">
+          <div className="flex items-start justify-between gap-2">
+            {onMap ? (
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenProfile(store);
-                }}
-                className="spark-btn-ghost !py-1 !px-2.5 !text-xs cursor-pointer"
+                onClick={() => onShowOnMap(store.key)}
+                title="Show on the map"
+                className="spark-row-hover block flex-1 min-w-0 text-left pl-2 pr-1 pt-3 pb-1.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2"
+                style={{ color: "var(--spark-text)", outlineColor: "var(--spark-text)" }}
               >
-                Store details
+                {body}
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => onOpenProfile(store)}
-                className="underline"
-                style={{
-                  color: "var(--spark-text-secondary)",
-                  background: "none",
-                  border: 0,
-                  padding: 0,
-                  cursor: "pointer",
-                }}
-              >
-                Store profile
-              </button>
+              <div className="flex-1 min-w-0 pl-2 pr-1 pt-3 pb-1.5">{body}</div>
             )}
             <button
               type="button"
-              onClick={() => onSchedule(store)}
-              className="underline"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenProfile(store);
+              }}
+              className="mt-3 shrink-0 px-2 py-1 rounded-md text-[11.5px] font-medium transition cursor-pointer hover:underline"
               style={{
                 color: "var(--spark-text-secondary)",
-                background: "none",
-                border: 0,
-                padding: 0,
-                cursor: "pointer",
+                background: "rgba(var(--spark-ink-rgb), 0.04)",
+                border: "1px solid var(--spark-border)",
               }}
             >
-              Schedule a visit
+              Store details
             </button>
-            {!store.unnamed && extractRetailerBannerName(store.name) ? (
+          </div>
+          <div
+            className="flex items-center gap-2 pb-3 pl-[36px] pt-1 text-xs"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            <button
+              type="button"
+              onClick={() => onSchedule(store)}
+              className="spark-btn-ghost !py-1 !px-2.5 !text-[11.5px] font-semibold cursor-pointer"
+            >
+              Schedule visit
+            </button>
+            {bannerName ? (
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   useBuyerPackStore.getState().openBuyerPack({
-                    retailer: extractRetailerBannerName(store.name),
+                    retailer: bannerName,
                     market: store.state || "",
                     autoGenerate: true,
                   });
                 }}
-                className="underline"
+                className="px-2 py-1 rounded-md text-[11.5px] font-medium transition cursor-pointer hover:underline"
                 style={{
                   color: "var(--spark-text-secondary)",
-                  background: "none",
-                  border: 0,
-                  padding: 0,
-                  cursor: "pointer",
+                  background: "transparent",
+                  border: "1px solid var(--spark-border)",
                 }}
-                title={`Build Buyer Pitch Pack for ${extractRetailerBannerName(store.name)}`}
+                title={`Build Buyer Pitch Pack for ${bannerName}`}
               >
-                Build Buyer Pack
+                Buyer Pack
               </button>
             ) : null}
           </div>
@@ -785,12 +851,90 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
   const [pinColorMode, setPinColorMode] = useState<"status" | "health">("status");
   const [visibleListCount, setVisibleListCount] = useState(LIST_ROWS);
+  const [filtersPopoverOpen, setFiltersPopoverOpen] = useState(false);
+  const filtersPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [bannerOpen, setBannerOpen] = useState(false);
+  const mapStageRef = useRef<HTMLDivElement | null>(null);
+  const mapInteractedRef = useRef(false);
+  const mapDragOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const mapBoundsTimerRef = useRef<number | null>(null);
+  const [mapMoved, setMapMoved] = useState(false);
+  const [pendingMapBounds, setPendingMapBounds] = useState<MapViewportBounds | null>(null);
+  const [activeMapBounds, setActiveMapBounds] = useState<MapViewportBounds | null>(null);
   const rowEls = useRef(new Map<string, HTMLLIElement>());
   const hasOpenStoreSheet = useStoreSheetStore((s) => Boolean(s.target));
 
+  useDismissableLayer(
+    filtersPopoverOpen,
+    () => setFiltersPopoverOpen(false),
+    filtersPopoverRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
+
   useEffect(() => {
     setVisibleListCount(LIST_ROWS);
+    setActiveMapBounds(null);
+    setPendingMapBounds(null);
+    setMapMoved(false);
+    mapInteractedRef.current = false;
   }, [scope]);
+
+  useEffect(() => {
+    if (!mapsReady) return;
+    const container = mapStageRef.current;
+    if (!container || typeof MutationObserver === "undefined") return;
+    const syncViewportBounds = () => {
+      if (!mapInteractedRef.current) return;
+      const next = readGoogleMapViewportBounds(container);
+      if (next) {
+        setPendingMapBounds(next);
+        setMapMoved(true);
+      }
+    };
+    const observer = new MutationObserver(() => {
+      syncViewportBounds();
+    });
+    observer.observe(container, {
+      attributes: true,
+      attributeFilter: ["href"],
+      subtree: true,
+      childList: true,
+    });
+    return () => {
+      observer.disconnect();
+      if (mapBoundsTimerRef.current != null) {
+        window.clearTimeout(mapBoundsTimerRef.current);
+      }
+    };
+  }, [mapsReady]);
+
+  const scheduleBoundsRead = useCallback(() => {
+    if (mapBoundsTimerRef.current != null) {
+      window.clearTimeout(mapBoundsTimerRef.current);
+    }
+    mapBoundsTimerRef.current = window.setTimeout(() => {
+      mapBoundsTimerRef.current = null;
+      const next = readGoogleMapViewportBounds(mapStageRef.current);
+      if (next) {
+        setPendingMapBounds(next);
+        setMapMoved(true);
+      }
+    }, 280);
+  }, []);
+
+  const applyMapAreaFilter = useCallback(() => {
+    const live = readGoogleMapViewportBounds(mapStageRef.current) ?? pendingMapBounds;
+    if (live) {
+      setActiveMapBounds(live);
+      setPendingMapBounds(live);
+    }
+    setMapMoved(false);
+  }, [pendingMapBounds]);
+
+  const clearMapAreaFilter = useCallback(() => {
+    setActiveMapBounds(null);
+    setMapMoved(false);
+  }, []);
 
   const bannerCoverage = useMemo(() => {
     const byChain = new Map<
@@ -828,6 +972,21 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }
     return set;
   }, [filtered, overdue60CutoffMs]);
+
+  const listStores = useMemo(
+    () =>
+      activeMapBounds
+        ? filtered.filter((s) => storeInsideBounds(s, activeMapBounds))
+        : filtered,
+    [filtered, activeMapBounds],
+  );
+  const listShown = useMemo(() => storeCounts(listStores), [listStores]);
+  const secondaryFilterCount =
+    (overdueOnly ? 1 : 0) +
+    (signalsOnly ? 1 : 0) +
+    (stateFilter !== "all" || aiStates.length > 0 ? 1 : 0) +
+    (marketFilter !== "all" ? 1 : 0) +
+    (retailerFilter !== "all" ? 1 : 0);
 
   const placedFiltered = useMemo(
     () => filtered.filter((s) => s.position !== null),
@@ -1275,6 +1434,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setMarketFilter("all");
     setRetailerFilter("all");
     setSearch("");
+    setActiveMapBounds(null);
+    setMapMoved(false);
     const params = writeAccountMapSearchParams(searchParams, {
       q: "",
       coverage: "all",
@@ -1405,7 +1566,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               placeholder="Search store, city, or ask AI (e.g. 'unvisited WI & MN')…"
               aria-label="Search stores by name, city, address, or natural language"
               className="spark-filter-search"
-              style={{ minWidth: 250, maxWidth: 340 }}
+              style={{ minWidth: 230, maxWidth: 320 }}
             />
             {search.trim().length >= 3 ? (
               <button
@@ -1421,6 +1582,256 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             ) : null}
           </div>
         }
+        trailing={
+          <div className="inline-flex items-center gap-2 shrink-0">
+            {filtering && filtered.length > 0 && filtered.length <= 50 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new Map(selectedWaveMap);
+                  for (const s of filtered) next.set(s.key, toWaveStore(s));
+                  setSelectedWaveMap(next);
+                  setWaveSheetOpen(true);
+                }}
+                className="chip chip-sm font-semibold cursor-pointer whitespace-nowrap"
+                style={{
+                  background: "var(--spark-text)",
+                  color: "var(--spark-surface)",
+                  border: "none",
+                }}
+              >
+                Book wave ({filtered.length}) →
+              </button>
+            ) : null}
+
+            <div ref={filtersPopoverRef} className="relative">
+              <button
+                type="button"
+                aria-label="More map filters"
+                aria-haspopup="dialog"
+                aria-expanded={filtersPopoverOpen}
+                onClick={() => setFiltersPopoverOpen((open) => !open)}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                style={
+                  secondaryFilterCount > 0
+                    ? {
+                        color: "var(--spark-text)",
+                        borderColor: "var(--spark-text)",
+                      }
+                    : undefined
+                }
+              >
+                <SlidersHorizontal size={13} strokeWidth={1.9} aria-hidden="true" />
+                <span>Filters</span>
+                {secondaryFilterCount > 0 ? (
+                  <span
+                    className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-bold tab-num"
+                    style={{
+                      background: "var(--spark-text)",
+                      color: "var(--spark-surface)",
+                    }}
+                  >
+                    {secondaryFilterCount}
+                  </span>
+                ) : null}
+              </button>
+
+              {filtersPopoverOpen ? (
+                <div
+                  role="dialog"
+                  aria-label="Store filters"
+                  className="absolute right-0 mt-2 w-[320px] sm:w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl p-4 z-30 space-y-3.5"
+                  style={{
+                    background: "var(--spark-surface)",
+                    border: "1px solid var(--spark-border)",
+                    boxShadow: "var(--spark-elev-2, 0 18px 40px rgba(0,0,0,0.28))",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold" style={{ color: "var(--spark-text)" }}>
+                      Filters &amp; views
+                    </span>
+                    {filtering || activeMapBounds ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearFilters();
+                          setFiltersPopoverOpen(false);
+                        }}
+                        className="text-xs underline cursor-pointer bg-transparent border-0 p-0"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        Clear filters
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {overdueCount > 0 || signalCount > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {overdueCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOverdueDaysWindow(60);
+                            setOverdueOnly((v) => !v);
+                          }}
+                          aria-pressed={overdueOnly}
+                          className="chip chip-muted cursor-pointer"
+                          title="Stores whose last filed demo was 60+ days ago with no upcoming visit planned"
+                          style={
+                            overdueOnly
+                              ? {
+                                  color: "var(--spark-flag-ink)",
+                                  outline: "1.5px solid var(--spark-orange)",
+                                }
+                              : undefined
+                          }
+                        >
+                          Overdue {overdueDaysWindow}d+ · {overdueCount.toLocaleString("en-US")}
+                        </button>
+                      ) : null}
+                      {signalCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setSignalsOnly((v) => !v)}
+                          aria-pressed={signalsOnly}
+                          className="chip chip-muted cursor-pointer"
+                          title="Stores with out-of-stock alerts, buyer reorder leads, or promo intel from recent recaps"
+                          style={
+                            signalsOnly
+                              ? {
+                                  color: "var(--spark-flag-ink)",
+                                  outline: "1.5px solid var(--spark-orange)",
+                                }
+                              : undefined
+                          }
+                        >
+                          {oosReorderCount > 0
+                            ? `OOS & Reorder Leads · ${oosReorderCount.toLocaleString("en-US")}`
+                            : `Store signals · ${signalCount.toLocaleString("en-US")}`}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <div className="grid grid-cols-1 gap-2.5">
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-medium" style={{ color: "var(--spark-text-meta)" }}>
+                        State
+                      </span>
+                      <select
+                        value={stateFilter}
+                        onChange={(e) => {
+                          setStateFilter(e.target.value);
+                          setAiStates([]);
+                          setMarketFilter("all");
+                        }}
+                        aria-label="Filter by state"
+                        className="w-full"
+                        style={{ ...selectStyle, maxWidth: "100%" }}
+                      >
+                        <option value="all">All states</option>
+                        {stateFilter !== "all" && !states.includes(stateFilter) ? (
+                          <option value={stateFilter}>{stateFilter}</option>
+                        ) : null}
+                        {states.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-medium" style={{ color: "var(--spark-text-meta)" }}>
+                        Market
+                      </span>
+                      <select
+                        value={marketFilter}
+                        onChange={(e) => setMarketFilter(e.target.value)}
+                        aria-label="Filter by market"
+                        className="w-full"
+                        style={{ ...selectStyle, maxWidth: "100%" }}
+                      >
+                        <option value="all">All markets</option>
+                        {marketFilter !== "all" &&
+                        !markets.some((m) => m.key === marketFilter) ? (
+                          <option value={marketFilter}>{marketFilter.replace("|", ", ")}</option>
+                        ) : null}
+                        {markets.map((m) => (
+                          <option key={m.key} value={m.key}>
+                            {m.name} · {m.count}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-medium" style={{ color: "var(--spark-text-meta)" }}>
+                        Retailer
+                      </span>
+                      <select
+                        value={retailerFilter}
+                        onChange={(e) => setRetailerFilter(e.target.value)}
+                        aria-label="Filter by retailer"
+                        className="w-full"
+                        style={{ ...selectStyle, maxWidth: "100%" }}
+                      >
+                        <option value="all">All retailers</option>
+                        {retailerFilter !== "all" &&
+                        !retailers.some((r) => r.key === retailerFilter) ? (
+                          <option value={retailerFilter}>{retailerFilter}</option>
+                        ) : null}
+                        {retailers.map((r) => (
+                          <option key={r.key} value={r.key}>
+                            {r.name} · {r.count}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div
+                    className="pt-2.5 space-y-2.5"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
+                    <SavedFilterViews
+                      prefsKey="accountMapViews"
+                      snapshot={mapViewSnapshot}
+                      onApply={(snap) => {
+                        applyMapViewSnapshot(snap);
+                        setFiltersPopoverOpen(false);
+                      }}
+                      buildShareUrl={buildMapShareUrl}
+                      placeholder="e.g. TX H-E-B Unvisited Doors"
+                    />
+                    {filtered.length > 0 && filtering ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleSelectAllFiltered();
+                          setFiltersPopoverOpen(false);
+                        }}
+                        className="spark-btn-ghost text-xs w-full justify-center cursor-pointer"
+                      >
+                        {allFilteredSelected
+                          ? `Deselect ${filtered.length.toLocaleString("en-US")} filtered`
+                          : `Select all ${filtered.length.toLocaleString("en-US")} filtered stores`}
+                      </button>
+                    ) : null}
+                    {roster && roster.rosterTotal > 0 ? (
+                      <p className="text-[11.5px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+                        Account roster: {roster.rosterTotal.toLocaleString("en-US")}{" "}
+                        {roster.rosterTotal === 1 ? "account" : "accounts"},{" "}
+                        {roster.neverVisited.toLocaleString("en-US")} with no filed visit.
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        }
       >
         {chips.map((c) => {
           const on = coverage === c.key && !overdueOnly;
@@ -1433,7 +1844,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 setCoverageFilter(c.key);
               }}
               aria-pressed={on}
-              className="chip chip-muted"
+              className="chip chip-muted cursor-pointer"
               style={
                 on
                   ? {
@@ -1447,163 +1858,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             </button>
           );
         })}
-        {overdueCount > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setOverdueDaysWindow(60);
-              setOverdueOnly((v) => !v);
-            }}
-            aria-pressed={overdueOnly}
-            className="chip chip-muted"
-            title="Stores whose last filed demo was 60+ days ago with no upcoming visit planned"
-            style={
-              overdueOnly
-                ? {
-                    color: "var(--spark-flag-ink)",
-                    outline: "1.5px solid var(--spark-orange)",
-                  }
-                : undefined
-            }
-          >
-            Overdue {overdueDaysWindow}d+ · {overdueCount.toLocaleString("en-US")}
-          </button>
-        )}
-        {signalCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setSignalsOnly((v) => !v)}
-            aria-pressed={signalsOnly}
-            className="chip chip-muted"
-            title="Stores with out-of-stock alerts, buyer reorder leads, or promo intel from recent recaps"
-            style={
-              signalsOnly
-                ? {
-                    color: "var(--spark-flag-ink)",
-                    outline: "1.5px solid var(--spark-orange)",
-                  }
-                : undefined
-            }
-          >
-            {oosReorderCount > 0
-              ? `OOS & Reorder Leads · ${oosReorderCount.toLocaleString("en-US")}`
-              : `Store signals · ${signalCount.toLocaleString("en-US")}`}
-          </button>
-        )}
-        {filtering && filtered.length > 0 && filtered.length <= 50 && (
-          <button
-            type="button"
-            onClick={() => {
-              const next = new Map(selectedWaveMap);
-              for (const s of filtered) next.set(s.key, toWaveStore(s));
-              setSelectedWaveMap(next);
-              setWaveSheetOpen(true);
-            }}
-            className="chip chip-sm font-semibold"
-            style={{
-              background: "var(--spark-text)",
-              color: "var(--spark-surface)",
-              border: "none",
-            }}
-          >
-            Book wave ({filtered.length}) →
-          </button>
-        )}
-        {roster && roster.rosterTotal > 0 ? (
-          <span className="text-xs whitespace-nowrap" style={{ color: "var(--spark-text-secondary)" }}>
-            Account roster: {roster.rosterTotal.toLocaleString("en-US")}{" "}
-            {roster.rosterTotal === 1 ? "account" : "accounts"},{" "}
-            {roster.neverVisited.toLocaleString("en-US")} with no filed visit.
-          </span>
-        ) : null}
-        <span className="flex-1" />
-        <select
-          value={stateFilter}
-          onChange={(e) => {
-            setStateFilter(e.target.value);
-            setAiStates([]);
-            setMarketFilter("all");
-          }}
-          aria-label="Filter by state"
-          style={selectStyle}
-        >
-          <option value="all">All states</option>
-          {stateFilter !== "all" && !states.includes(stateFilter) ? (
-            <option value={stateFilter}>{stateFilter}</option>
-          ) : null}
-          {states.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select
-          value={marketFilter}
-          onChange={(e) => setMarketFilter(e.target.value)}
-          aria-label="Filter by market"
-          style={selectStyle}
-        >
-          <option value="all">All markets</option>
-          {marketFilter !== "all" &&
-          !markets.some((m) => m.key === marketFilter) ? (
-            <option value={marketFilter}>{marketFilter.replace("|", ", ")}</option>
-          ) : null}
-          {markets.map((m) => (
-            <option key={m.key} value={m.key}>
-              {m.name} · {m.count}
-            </option>
-          ))}
-        </select>
-        <select
-          value={retailerFilter}
-          onChange={(e) => setRetailerFilter(e.target.value)}
-          aria-label="Filter by retailer"
-          style={selectStyle}
-        >
-          <option value="all">All retailers</option>
-          {retailerFilter !== "all" &&
-          !retailers.some((r) => r.key === retailerFilter) ? (
-            <option value={retailerFilter}>{retailerFilter}</option>
-          ) : null}
-          {retailers.map((r) => (
-            <option key={r.key} value={r.key}>
-              {r.name} · {r.count}
-            </option>
-          ))}
-        </select>
-        <SavedFilterViews
-          prefsKey="accountMapViews"
-          snapshot={mapViewSnapshot}
-          onApply={applyMapViewSnapshot}
-          buildShareUrl={buildMapShareUrl}
-          placeholder="e.g. TX H-E-B Unvisited Doors"
-        />
-        {filtering ? (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="text-xs underline px-1"
-            style={{
-              color: "var(--spark-text-secondary)",
-              background: "none",
-              border: 0,
-              cursor: "pointer",
-            }}
-          >
-            Clear filters
-          </button>
-        ) : null}
-        {filtered.length > 0 && filtering ? (
-          <button
-            type="button"
-            onClick={toggleSelectAllFiltered}
-            className="spark-btn-ghost text-xs"
-          >
-            {allFilteredSelected
-              ? `Deselect ${filtered.length.toLocaleString("en-US")} filtered`
-              : `Select all ${filtered.length.toLocaleString("en-US")} filtered stores`}
-          </button>
-        ) : null}
       </SparkFilterBar>
 
       {planWaveBanner ? (
@@ -1808,7 +2062,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             }`}
           >
             <ListIcon size={13} strokeWidth={1.9} />
-            List · {shown.all.toLocaleString("en-US")}
+            List · {listShown.all.toLocaleString("en-US")}
           </button>
         </div>
         {placedFiltered.length > 1 ? (
@@ -1821,80 +2075,53 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         ) : null}
       </div>
 
-      {/* Banner Coverage & Whitespace Strip */}
-      {bannerCoverage.length > 0 ? (
-        <section
-          aria-label="Retailer banner coverage and whitespace"
-          className="spark-card p-3.5 space-y-2"
-        >
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-semibold" style={{ color: "var(--spark-text)" }}>
-              Banner coverage &amp; whitespace
-            </span>
-            <span className="text-[11px]" style={{ color: "var(--spark-text-meta)" }}>
-              Click any banner to filter map &amp; unvisited doors
-            </span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-            {bannerCoverage.map((b) => {
-              const pct = b.total > 0 ? Math.round((b.activated / b.total) * 100) : 0;
-              const active = retailerFilter === b.key;
-              return (
-                <button
-                  key={b.key}
-                  type="button"
-                  onClick={() =>
-                    setRetailerFilter((cur) => (cur === b.key ? "all" : b.key))
-                  }
-                  className="text-left rounded-xl p-2.5 transition cursor-pointer"
-                  style={{
-                    background: active ? "var(--spark-surface-2)" : "transparent",
-                    border: active
-                      ? "1.5px solid var(--spark-text)"
-                      : "1px solid var(--spark-border)",
-                  }}
-                >
-                  <p
-                    className="text-xs font-semibold truncate m-0"
-                    style={{ color: "var(--spark-text)" }}
-                    title={b.label}
-                  >
-                    {b.label}
-                  </p>
-                  <p
-                    className="text-[11px] tab-num mt-0.5 m-0"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {b.activated}/{b.total} doors · {pct}%
-                  </p>
-                  <div
-                    className="mt-1.5 h-1.5 rounded-full overflow-hidden"
-                    style={{ background: "rgba(var(--spark-ink-rgb), 0.1)" }}
-                  >
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${pct}%`,
-                        background: "var(--spark-ok-ink, var(--spark-lime))",
-                      }}
-                    />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
       <div className="grid gap-5 grid-cols-1 lg:grid-cols-[1fr_380px]">
         <div
           className={`spark-card overflow-hidden order-1 flex-col h-[62dvh] min-h-[420px] max-h-[580px] lg:h-[640px] lg:max-h-none ${
             mobilePane === "map" ? "flex" : "hidden lg:flex"
           }`}
         >
-          <div className="relative flex-1 min-h-0">
+          <div
+            ref={mapStageRef}
+            className="relative flex-1 min-h-0"
+            onPointerDown={(e) => {
+              const target = e.target as HTMLElement | null;
+              if (target?.closest('[data-map-overlay="true"]')) return;
+              const btn = target?.closest("button");
+              if (btn && btn.textContent?.trim() === "Show all stores") {
+                mapInteractedRef.current = false;
+                setActiveMapBounds(null);
+                setPendingMapBounds(null);
+                setMapMoved(false);
+                return;
+              }
+              mapDragOriginRef.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerUp={(e) => {
+              const target = e.target as HTMLElement | null;
+              const origin = mapDragOriginRef.current;
+              mapDragOriginRef.current = null;
+              if (target?.closest('[data-map-overlay="true"]')) return;
+              const btn = target?.closest("button");
+              const isZoomBtn = Boolean(btn?.getAttribute("aria-label")?.toLowerCase().includes("zoom"));
+              const movedFar =
+                origin != null &&
+                Math.hypot(e.clientX - origin.x, e.clientY - origin.y) >= 6;
+              if (movedFar || isZoomBtn) {
+                mapInteractedRef.current = true;
+                scheduleBoundsRead();
+              }
+            }}
+            onWheel={(e) => {
+              const target = e.target as HTMLElement | null;
+              if (target?.closest('[data-testid="spark-map-pin-card"]')) return;
+              mapInteractedRef.current = true;
+              scheduleBoundsRead();
+            }}
+          >
             {prospectAnchor ? (
               <div
+                data-map-overlay="true"
                 className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-2 py-1 rounded-full max-w-[calc(100%-1.5rem)]"
                 style={{
                   background: "var(--spark-surface)",
@@ -1943,6 +2170,66 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     <option value="convenience">C-stores</option>
                     <option value="bar">Bars &amp; on-premise</option>
                   </select>
+                ) : null}
+              </div>
+            ) : null}
+
+            {mapMoved || activeMapBounds ? (
+              <div
+                data-map-overlay="true"
+                data-testid="map-area-filter-pill"
+                className={`absolute ${
+                  prospectAnchor ? "top-[52px]" : "top-3"
+                } left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1 px-1.5 py-1 rounded-full`}
+                style={{
+                  background: "var(--spark-surface)",
+                  border: activeMapBounds
+                    ? "1.5px solid var(--spark-text)"
+                    : "1px solid var(--spark-border)",
+                  boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0,0,0,0.18))",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeMapBounds && !mapMoved) {
+                      clearMapAreaFilter();
+                    } else {
+                      applyMapAreaFilter();
+                    }
+                  }}
+                  aria-pressed={Boolean(activeMapBounds)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                  style={{
+                    background: activeMapBounds && !mapMoved ? "var(--spark-text)" : "transparent",
+                    color: activeMapBounds && !mapMoved ? "var(--spark-surface)" : "var(--spark-text)",
+                    border: "none",
+                  }}
+                >
+                  <MapPin size={12} strokeWidth={2} aria-hidden="true" />
+                  <span>
+                    {activeMapBounds
+                      ? mapMoved
+                        ? "Search this area"
+                        : `Map area · ${listShown.all.toLocaleString("en-US")}`
+                      : "Filter to map area"}
+                  </span>
+                </button>
+                {activeMapBounds ? (
+                  <button
+                    type="button"
+                    onClick={clearMapAreaFilter}
+                    aria-label="Clear map area filter"
+                    title="Show all filtered stores"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded-full cursor-pointer transition hover:opacity-80"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-secondary)",
+                      border: "none",
+                    }}
+                  >
+                    <X size={12} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
                 ) : null}
               </div>
             ) : null}
@@ -2029,13 +2316,27 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   className="text-xs font-normal ml-2 tab-num"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  {filtering
-                    ? `${shown.all.toLocaleString("en-US")} of ${counts.all.toLocaleString("en-US")}`
+                  {filtering || activeMapBounds
+                    ? `${listShown.all.toLocaleString("en-US")} of ${counts.all.toLocaleString("en-US")}`
                     : counts.all.toLocaleString("en-US")}
                 </span>
               </h3>
               <div className="flex items-center gap-2">
-                {coverageSummary.totalStores > 0 ? (
+                {activeMapBounds ? (
+                  <button
+                    type="button"
+                    onClick={clearMapAreaFilter}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <span>Map area</span>
+                    <X size={10.5} aria-hidden="true" />
+                  </button>
+                ) : coverageSummary.totalStores > 0 ? (
                   <span
                     className="text-xs font-semibold tab-num"
                     style={{ color: "var(--spark-text-secondary)" }}
@@ -2043,11 +2344,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     {coverageSummary.visitedPct}% sampled
                   </span>
                 ) : null}
-                {filtered.length > 0 ? (
+                {listStores.length > 0 ? (
                   <button
                     type="button"
-                    onClick={() => downloadAccountMapCsv(filtered)}
-                    title={`Export ${filtered.length.toLocaleString("en-US")} filtered stores as CSV`}
+                    onClick={() => downloadAccountMapCsv(listStores)}
+                    title={`Export ${listStores.length.toLocaleString("en-US")} filtered stores as CSV`}
                     className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Download size={11.5} aria-hidden="true" />
@@ -2066,19 +2367,29 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   ariaLabel={`Account list coverage: ${coverageSummary.headline}`}
                 />
                 <p className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
-                  {shown.neverVisited.toLocaleString("en-US")} never visited ·{" "}
-                  {shown.sampled.toLocaleString("en-US")} sampled ·{" "}
-                  {shown.repeat.toLocaleString("en-US")} repeat
+                  {listShown.neverVisited.toLocaleString("en-US")} never visited ·{" "}
+                  {listShown.sampled.toLocaleString("en-US")} sampled ·{" "}
+                  {listShown.repeat.toLocaleString("en-US")} repeat
                 </p>
               </div>
             ) : null}
           </div>
-          {filtered.length === 0 ? (
-            <div className="p-6">
-              <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-                {emptyList}
+          {listStores.length === 0 ? (
+            <div className="p-6 space-y-2.5">
+              <p className="text-sm m-0" style={{ color: "var(--spark-text-meta)" }}>
+                {activeMapBounds
+                  ? "No stores in this map area. Pan/zoom out or clear the map area filter."
+                  : emptyList}
               </p>
-              {!filtering ? (
+              {activeMapBounds ? (
+                <button
+                  type="button"
+                  onClick={clearMapAreaFilter}
+                  className="spark-btn-ghost text-xs cursor-pointer"
+                >
+                  Clear map area filter
+                </button>
+              ) : !filtering ? (
                 <div className="mt-3">
                   <AccountUploader list={list} quiet />
                 </div>
@@ -2086,7 +2397,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             </div>
           ) : (
             <ul className="overflow-y-auto flex-1">
-              {filtered.slice(0, visibleListCount).map((s) => (
+              {listStores.slice(0, visibleListCount).map((s) => (
                 <StoreRow
                   key={s.key}
                   store={s}
@@ -2104,11 +2415,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   }}
                 />
               ))}
-              {filtered.length > visibleListCount ? (
+              {listStores.length > visibleListCount ? (
                 <li className="px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2" style={{ color: "var(--spark-text-meta)" }}>
                   <span>
                     Showing {visibleListCount.toLocaleString("en-US")} of{" "}
-                    {filtered.length.toLocaleString("en-US")} stores.
+                    {listStores.length.toLocaleString("en-US")} stores.
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -2116,11 +2427,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                       onClick={() => setVisibleListCount((c) => c + LIST_ROWS)}
                       className="spark-btn-ghost !py-1 !px-2 !text-xs cursor-pointer"
                     >
-                      Show {Math.min(LIST_ROWS, filtered.length - visibleListCount)} more
+                      Show {Math.min(LIST_ROWS, listStores.length - visibleListCount)} more
                     </button>
                     <button
                       type="button"
-                      onClick={() => setVisibleListCount(filtered.length)}
+                      onClick={() => setVisibleListCount(listStores.length)}
                       className="underline cursor-pointer bg-transparent border-0 p-0 text-xs"
                       style={{ color: "var(--spark-text-secondary)" }}
                     >
@@ -2133,6 +2444,100 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           )}
         </div>
       </div>
+
+      {/* Collapsible Banner Coverage & Whitespace Accordion below the Map / List split */}
+      {bannerCoverage.length > 0 ? (
+        <section
+          aria-label="Retailer banner coverage and whitespace"
+          className="spark-card overflow-hidden"
+        >
+          <button
+            type="button"
+            aria-expanded={bannerOpen}
+            onClick={() => setBannerOpen((open) => !open)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer bg-transparent border-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-xs font-semibold">
+                Banner coverage &amp; whitespace
+              </span>
+              <span className="text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                · {bannerCoverage.length} top {bannerCoverage.length === 1 ? "banner" : "banners"}
+                {selectedRetailerLabel ? ` · Filtering ${selectedRetailerLabel}` : ""}
+              </span>
+            </div>
+            <ChevronDown
+              size={15}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="shrink-0 transition-transform"
+              style={{
+                color: "var(--spark-text-meta)",
+                transform: bannerOpen ? "rotate(180deg)" : "rotate(0deg)",
+              }}
+            />
+          </button>
+          {bannerOpen ? (
+            <div
+              className="px-4 pb-4 pt-2 space-y-2.5"
+              style={{ borderTop: "1px solid var(--spark-border)" }}
+            >
+              <p className="text-[11px] m-0" style={{ color: "var(--spark-text-meta)" }}>
+                Click any banner to filter map &amp; unvisited doors
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                {bannerCoverage.map((b) => {
+                  const pct = b.total > 0 ? Math.round((b.activated / b.total) * 100) : 0;
+                  const active = retailerFilter === b.key;
+                  return (
+                    <button
+                      key={b.key}
+                      type="button"
+                      onClick={() =>
+                        setRetailerFilter((cur) => (cur === b.key ? "all" : b.key))
+                      }
+                      className="text-left rounded-xl p-2.5 transition cursor-pointer"
+                      style={{
+                        background: active ? "var(--spark-surface-2)" : "transparent",
+                        border: active
+                          ? "1.5px solid var(--spark-text)"
+                          : "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <p
+                        className="text-xs font-semibold truncate m-0"
+                        style={{ color: "var(--spark-text)" }}
+                        title={b.label}
+                      >
+                        {b.label}
+                      </p>
+                      <p
+                        className="text-[11px] tab-num mt-0.5 m-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {b.activated}/{b.total} doors · {pct}%
+                      </p>
+                      <div
+                        className="mt-1.5 h-1.5 rounded-full overflow-hidden"
+                        style={{ background: "rgba(var(--spark-ink-rgb), 0.1)" }}
+                      >
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${pct}%`,
+                            background: "var(--spark-ok-ink, var(--spark-lime))",
+                          }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <StoreSignalsCard
         signals={scopedStoreSignals}

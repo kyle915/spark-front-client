@@ -112,6 +112,7 @@ type NavSection = {
   items: NavItem[];
   pinned?: boolean;
   adminOnly?: boolean;
+  clientOnly?: boolean;
   clientTitle?: string;
 };
 
@@ -224,6 +225,34 @@ const SECTIONS: NavSection[] = [
     ],
   },
   {
+    title: "Brand & Account",
+    pinned: true,
+    clientOnly: true,
+    items: [
+      {
+        label: "Sample Stock",
+        Icon: Package,
+        to: "/sample-stock",
+        clientLabel: "Sample Stock",
+        clientOnly: true,
+      },
+      {
+        label: "Billing & Invoices",
+        Icon: DollarSign,
+        to: "/billing",
+        clientLabel: "Billing & Invoices",
+        clientOnly: true,
+      },
+      {
+        label: "Brand Kit",
+        Icon: Palette,
+        to: "/brand-kit",
+        clientLabel: "Brand Kit",
+        clientOnly: true,
+      },
+    ],
+  },
+  {
     title: "Workspace",
     clientTitle: "Workspace & setup",
     items: [
@@ -237,7 +266,7 @@ const SECTIONS: NavSection[] = [
         label: "Brand Kit",
         Icon: Palette,
         to: "/brand-kit",
-        clientLabel: "Brand Kit",
+        adminOnly: true,
       },
       {
         label: "AI connector",
@@ -261,26 +290,6 @@ const SECTIONS: NavSection[] = [
         Icon: ShieldCheck,
         to: "/finance-queue",
         clientLabel: "Finance Queue",
-      },
-      {
-        label: "Plans & Billing",
-        Icon: CreditCard,
-        to: "/plans-billing",
-        adminOnly: true,
-      },
-      {
-        label: "Sample Stock",
-        Icon: Package,
-        to: "/sample-stock",
-        clientLabel: "Sample Stock",
-        clientOnly: true,
-      },
-      {
-        label: "Billing & Invoices",
-        Icon: DollarSign,
-        to: "/billing",
-        clientLabel: "Billing & Invoices",
-        clientOnly: true,
       },
       {
         label: "Setup Guide",
@@ -854,7 +863,7 @@ export const SparkSidebar: React.FC = () => {
     tenantMeta?.requestUrlName,
   );
   const visibleSections: NavSection[] = SECTIONS.filter(
-    (s) => !s.adminOnly || !isClient,
+    (s) => (!s.adminOnly || !isClient) && (!s.clientOnly || isClient),
   ).map((s) => {
     let items = s.items.filter(
       (it) => (!it.adminOnly || !isClient) && (!it.clientOnly || isClient),
@@ -1032,27 +1041,27 @@ export const SparkSidebar: React.FC = () => {
         </ErrorBoundary>
       </div>
 
-      {isClient ? (
-        <div
-          className={
-            collapsed
-              ? "px-2 pt-2.5 pb-1 flex justify-center"
-              : "px-3 pt-2.5 pb-1"
-          }
+      <div
+        className={
+          collapsed
+            ? "px-2 pt-2.5 pb-1 flex justify-center"
+            : "px-3 pt-2.5 pb-1"
+        }
+      >
+        <Link
+          to="/requests/create"
+          title={isClient ? "New Request" : "Create Request"}
+          aria-label={isClient ? "New Request" : "Create Request"}
+          onClick={() => setOpen(false)}
+          onPointerEnter={() => prefetchRouteChunk("/requests/create")}
+          className="spark-sidebar-cta"
         >
-          <Link
-            to="/requests/create"
-            title="New Request"
-            aria-label="New Request"
-            onClick={() => setOpen(false)}
-            onPointerEnter={() => prefetchRouteChunk("/requests/create")}
-            className="spark-sidebar-cta"
-          >
-            <Plus size={16} strokeWidth={2.2} className="shrink-0" />
-            <span className="spark-sidebar-label truncate">New Request</span>
-          </Link>
-        </div>
-      ) : null}
+          <Plus size={16} strokeWidth={2.2} className="shrink-0" />
+          <span className="spark-sidebar-label truncate">
+            {isClient ? "New Request" : "Create Request"}
+          </span>
+        </Link>
+      </div>
 
       {/* Nav — collapsed by default except Workspace and the section
           containing the active route. Counts on chip badges come from

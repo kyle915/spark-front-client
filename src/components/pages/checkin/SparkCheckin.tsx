@@ -32,7 +32,7 @@ import {
   type ReactNode,
 } from "react";
 import { useParams } from "react-router";
-import { MapPin } from "lucide-react";
+import { ChevronDown, MapPin } from "lucide-react";
 import {
   FALLBACK_ACCENT,
   apiOrigin,
@@ -184,6 +184,10 @@ import { ActionMorphButton } from "@/motion/ActionMorphButton";
 import { holdActionSuccess, type ActionPhase } from "@/motion/opsMotion";
 import { TenantLogo } from "@/layout/TenantLogo.tsx";
 import { shouldShowSamplingStopCard } from "./samplingStops";
+import {
+  storePrepKitHasContent,
+  storePrepKitShouldStartOpen,
+} from "./storePrepKit";
 import { RecapPreviewButton, RecapPreviewSheet } from "./RecapPreview";
 import { previewFromContext } from "./recapPreviewModel";
 import IdentifyStep from "./IdentifyStep";
@@ -770,6 +774,13 @@ export default function SparkCheckin() {
   // clocks in, or creates anything.
   const [previewOpen, setPreviewOpen] = useState<false | { programId: string | null }>(false);
   const closePreview = useCallback(() => setPreviewOpen(false), []);
+  // Collapsible "Shift prep & resources" drawer below the active shift action.
+  const [prepOpen, setPrepOpen] = useState(false);
+  const [prepViewed, setPrepViewed] = useState(false);
+  useEffect(() => {
+    setPrepOpen(false);
+    setPrepViewed(false);
+  }, [code]);
   useEffect(() => {
     if (!priorDaySession) setPriorRecapOpen(false);
   }, [priorDaySession]);
@@ -800,48 +811,105 @@ export default function SparkCheckin() {
   if (!ctx) {
     return (
       <Shell framed>
-        <p className="text-sm text-stone-500">Loading check-in…</p>
+        <div
+          aria-busy="true"
+          aria-label="Loading check-in"
+          data-testid="checkin-loading-skeleton"
+          style={{ display: "flex", flexDirection: "column", gap: 16 }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="skeleton-block" style={{ height: 26, width: "62%", borderRadius: 8 }} />
+            <div className="skeleton-block" style={{ height: 14, width: "84%", borderRadius: 6 }} />
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="skeleton-block"
+                style={{ height: 28, borderRadius: 999 }}
+              />
+            ))}
+          </div>
+          <div
+            style={{
+              borderRadius: 16,
+              border: "1px solid rgba(28, 25, 23, 0.08)",
+              padding: 16,
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+              background: "#fafaf8",
+            }}
+          >
+            <div className="skeleton-block" style={{ height: 12, width: "34%", borderRadius: 6 }} />
+            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 10 }} />
+            <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 10 }} />
+            <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: 12, marginTop: 4 }} />
+          </div>
+        </div>
       </Shell>
     );
   }
 
   const hidePriorEvent = Boolean(priorDaySession && !priorRecapOpen);
+  const resources = ctx.photosOnly ? [] : checkinResources(ctx);
+  const hasPrepKit =
+    !hidePriorEvent &&
+    !ctx.photosOnly &&
+    Boolean(ctx.storePrepKit && storePrepKitHasContent(ctx.storePrepKit));
+  const hasPrepStockRisk =
+    hasPrepKit && storePrepKitShouldStartOpen(ctx.storePrepKit);
+  const hasBrandReadiness =
+    !hidePriorEvent &&
+    !ctx.photosOnly &&
+    Boolean(
+      ctx.brandReadiness &&
+        ctx.brandReadiness.hasHub &&
+        ((ctx.brandReadiness.hasQuiz && !ctx.brandReadiness.certified) ||
+          (ctx.brandReadiness.missingCredentials?.length ?? 0) > 0 ||
+          ctx.brandReadiness.certified),
+    );
+  const hasProgramSwitch =
+    identified &&
+    !ctx.photosOnly &&
+    showProgramSwitch({
+      programs: ctx.eventTypes,
+      currentId: ctx.event?.eventType?.id,
+      hasRecap,
+      timesheetOnly: Boolean(ctx.timesheetOnly),
+      recapQueued: Boolean(readPendingRecap(code)),
+      leftover: Boolean(priorDaySession),
+    });
+  const hasStoreFix =
+    identified &&
+    !ctx.photosOnly &&
+    showStoreFix({
+      state: ctx.session?.storeChange,
+      clockState,
+      hasRecap,
+      recapOnly: Boolean(ctx.recapOnly),
+      recapQueued: Boolean(readPendingRecap(code)),
+      leftover: Boolean(priorDaySession),
+    });
+  const hasRecapPreview =
+    identified &&
+    !ctx.photosOnly &&
+    clockState === "not_started" &&
+    !ctx.recapOnly &&
+    !hasRecap &&
+    Boolean(previewFromContext(ctx));
+  const prepItemCount =
+    resources.length +
+    (hasPrepKit ? 1 : 0) +
+    (hasBrandReadiness ? 1 : 0) +
+    (hasProgramSwitch ? 1 : 0) +
+    (hasStoreFix ? 1 : 0) +
+    (hasRecapPreview ? 1 : 0);
 
   return (
     <Shell brand={ctx.brand}>
       <div style={{ width: "100%", maxWidth: 560 }}>
         {hidePriorEvent ? null : <Header ctx={ctx} />}
-        {hidePriorEvent ? null : <CheckinInstallBanner accent={accent} />}
-        {/* Sits directly under the header so it's present on the landing
-            screen AND after clock-in — the BA asks "how do I pitch this?"
-            at the table, not before they leave the house, and the
-            photo-release QR is only ever needed with a consumer
-            standing in front of them. On a new-day gate the clock-in
-            button leads; guides sit under it. */}
-        {hidePriorEvent || ctx.photosOnly ? null : (
-          <ResourceButtons resources={checkinResources(ctx)} accent={accent} />
-        )}
-        {hidePriorEvent || ctx.photosOnly || !ctx.storePrepKit ? null : (
-          <Suspense fallback={null}>
-            <StorePrepKitCard
-              kit={ctx.storePrepKit}
-              accent={accent}
-              origin={apiOrigin()}
-              code={code}
-              session={token}
-            />
-          </Suspense>
-        )}
-        {hidePriorEvent || ctx.photosOnly || !ctx.brandReadiness ? null : (
-          <Suspense fallback={null}>
-            <BrandReadinessCard
-              code={code}
-              sessionToken={token}
-              readiness={ctx.brandReadiness}
-              onUploaded={() => void refresh()}
-            />
-          </Suspense>
-        )}
         {hidePriorEvent ? null : (
           <CheckinStepBar
             accent={accent}
@@ -888,81 +956,200 @@ export default function SparkCheckin() {
             }
           />
         ) : (
-          <>
-            {showProgramSwitch({
-              programs: ctx.eventTypes,
-              currentId: ctx.event?.eventType?.id,
-              hasRecap,
-              timesheetOnly: Boolean(ctx.timesheetOnly),
-              recapQueued: Boolean(readPendingRecap(code)),
-              leftover: Boolean(priorDaySession),
-            }) ? (
-              <div style={{ marginBottom: 12 }}>
-                <Suspense fallback={null}>
-                  <ProgramSwitch
-                    code={code}
-                    token={token as string}
-                    ctx={ctx}
-                    accent={accent}
-                    onSwitchStart={() => setProgramSwitching(true)}
-                    onSwitchEnd={async (changed) => {
-                      if (changed) {
-                        await refresh();
-                        setProgramEpoch((n) => n + 1);
-                      }
-                      setProgramSwitching(false);
-                    }}
-                  />
-                </Suspense>
-              </div>
-            ) : null}
-            {showStoreFix({
-              state: ctx.session?.storeChange,
-              clockState,
-              hasRecap,
-              recapOnly: Boolean(ctx.recapOnly),
-              recapQueued: Boolean(readPendingRecap(code)),
-              leftover: Boolean(priorDaySession),
-            }) ? (
-              <div style={{ marginBottom: 12 }}>
-                <Suspense fallback={null}>
-                  <StoreFix
-                    code={code}
-                    token={token as string}
-                    ctx={ctx}
-                    accent={accent}
-                    onMoved={refresh}
-                  />
-                </Suspense>
-              </div>
-            ) : null}
-            {!ctx.photosOnly &&
-            clockState === "not_started" &&
-            !ctx.recapOnly &&
-            !hasRecap &&
-            previewFromContext(ctx) ? (
-              <div style={{ marginBottom: 12 }}>
-                <RecapPreviewButton onClick={() => setPreviewOpen({ programId: null })} />
-              </div>
-            ) : null}
-            <CheckedInFlow
-              code={code}
-              token={token as string}
-              ctx={ctx}
-              accent={accent}
-              clockState={clockState}
-              hasRecap={hasRecap}
-              onRefresh={refresh}
-              onStartAnother={startAnother}
-              onPriorRecapOpen={setPriorRecapOpen}
-              programSwitching={programSwitching}
-              programEpoch={programEpoch}
-            />
-          </>
+          <CheckedInFlow
+            code={code}
+            token={token as string}
+            ctx={ctx}
+            accent={accent}
+            clockState={clockState}
+            hasRecap={hasRecap}
+            onRefresh={refresh}
+            onStartAnother={startAnother}
+            onPriorRecapOpen={setPriorRecapOpen}
+            programSwitching={programSwitching}
+            programEpoch={programEpoch}
+          />
         )}
-        {hidePriorEvent && !ctx.photosOnly ? (
-          <ResourceButtons resources={checkinResources(ctx)} accent={accent} />
+
+        {/* Secondary pre-shift guides, store prep kit, readiness, and shift adjustments
+            sit cleanly below the primary Clock In / active shift action in a 1-tap drawer. */}
+        {!ctx.photosOnly && prepItemCount > 0 ? (
+          <section
+            aria-label="Shift prep and resources"
+            style={{
+              ...card,
+              marginTop: 12,
+              padding: 0,
+              overflow: "hidden",
+            }}
+          >
+            <button
+              type="button"
+              data-testid="checkin-shift-prep-toggle"
+              aria-expanded={prepOpen}
+              onClick={() => {
+                setPrepViewed(true);
+                setPrepOpen((prev) => !prev);
+              }}
+              style={{
+                width: "100%",
+                minHeight: 54,
+                padding: "12px 16px",
+                background: "transparent",
+                border: "none",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                textAlign: "left",
+                cursor: "pointer",
+                color: "#1c1917",
+                font: "inherit",
+              }}
+            >
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 14.5, fontWeight: 700, color: "#1c1917" }}>
+                    Shift prep &amp; resources
+                  </span>
+                  {hasPrepStockRisk ? (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: "2px 8px",
+                        borderRadius: 999,
+                        background: "#fffbeb",
+                        color: "#92400e",
+                        border: "1px solid rgba(180, 83, 9, 0.35)",
+                      }}
+                    >
+                      Stock alert
+                    </span>
+                  ) : null}
+                </div>
+                <div style={{ fontSize: 12.5, color: "#57534e", marginTop: 2 }}>
+                  {prepOpen
+                    ? "Tap to collapse shift materials"
+                    : "Guides, store notes & shift options"}
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                <span
+                  data-testid="checkin-shift-prep-badge"
+                  aria-label={`${prepItemCount} ${prepViewed ? "" : "unread "}prep ${prepItemCount === 1 ? "item" : "items"}`}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    minWidth: 24,
+                    height: 24,
+                    padding: "0 8px",
+                    borderRadius: 999,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    fontVariantNumeric: "tabular-nums",
+                    background: !prepViewed
+                      ? hasPrepStockRisk
+                        ? "#b45309"
+                        : "#1c1917"
+                      : "rgba(28, 25, 23, 0.08)",
+                    color: !prepViewed ? "#ffffff" : "#44403c",
+                  }}
+                >
+                  {prepItemCount}
+                </span>
+                <ChevronDown
+                  size={18}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  style={{
+                    color: "#57534e",
+                    transition: "transform 180ms ease",
+                    transform: prepOpen ? "rotate(180deg)" : "rotate(0deg)",
+                  }}
+                />
+              </div>
+            </button>
+            {prepOpen ? (
+              <div
+                data-testid="checkin-shift-prep-body"
+                style={{
+                  padding: "4px 16px 16px",
+                  borderTop: "1px solid rgba(28, 25, 23, 0.08)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                {resources.length > 0 ? (
+                  <div style={{ marginTop: 10 }}>
+                    <ResourceButtons resources={resources} accent={accent} />
+                  </div>
+                ) : null}
+                {hasPrepKit && ctx.storePrepKit ? (
+                  <Suspense fallback={null}>
+                    <StorePrepKitCard
+                      kit={ctx.storePrepKit}
+                      accent={accent}
+                      origin={apiOrigin()}
+                      code={code}
+                      session={token}
+                    />
+                  </Suspense>
+                ) : null}
+                {hasBrandReadiness && ctx.brandReadiness ? (
+                  <Suspense fallback={null}>
+                    <BrandReadinessCard
+                      code={code}
+                      sessionToken={token}
+                      readiness={ctx.brandReadiness}
+                      onUploaded={() => void refresh()}
+                    />
+                  </Suspense>
+                ) : null}
+                {hasProgramSwitch ? (
+                  <Suspense fallback={null}>
+                    <ProgramSwitch
+                      code={code}
+                      token={token as string}
+                      ctx={ctx}
+                      accent={accent}
+                      onSwitchStart={() => setProgramSwitching(true)}
+                      onSwitchEnd={async (changed) => {
+                        if (changed) {
+                          await refresh();
+                          setProgramEpoch((n) => n + 1);
+                        }
+                        setProgramSwitching(false);
+                      }}
+                    />
+                  </Suspense>
+                ) : null}
+                {hasStoreFix ? (
+                  <Suspense fallback={null}>
+                    <StoreFix
+                      code={code}
+                      token={token as string}
+                      ctx={ctx}
+                      accent={accent}
+                      onMoved={refresh}
+                    />
+                  </Suspense>
+                ) : null}
+                {hasRecapPreview ? (
+                  <RecapPreviewButton onClick={() => setPreviewOpen({ programId: null })} />
+                ) : null}
+              </div>
+            ) : null}
+          </section>
         ) : null}
+
+        {hidePriorEvent ? null : (
+          <div style={{ marginTop: 12 }}>
+            <CheckinInstallBanner accent={accent} />
+          </div>
+        )}
         <p style={{ fontSize: 11, opacity: 0.4, marginTop: 22, textAlign: "center" }}>
           Spark by Ignite
         </p>
@@ -991,8 +1178,8 @@ function Header({ ctx }: { ctx: Context }) {
   if (!ev) {
     if (ctx.recapOnly) {
       return (
-        <div style={{ marginBottom: 18 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 800, margin: "4px 0 2px", lineHeight: 1.15 }}>File a recap</h1>
+        <div style={{ marginBottom: 12 }}>
+          <h1 style={{ fontSize: 22, fontWeight: 800, margin: "2px 0 2px", lineHeight: 1.15 }}>File a recap</h1>
           <div style={{ color: "#44403c", fontSize: 13, opacity: 1 }}>
             {recapOnlyIntro({ hasPrograms: (ctx.eventTypes?.length ?? 0) > 1 })}
           </div>
@@ -1000,8 +1187,8 @@ function Header({ ctx }: { ctx: Context }) {
       );
     }
     return (
-      <div style={{ marginBottom: 18 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800, margin: "4px 0 2px", lineHeight: 1.15 }}>Start your shift</h1>
+      <div style={{ marginBottom: 12 }}>
+        <h1 style={{ fontSize: 22, fontWeight: 800, margin: "2px 0 2px", lineHeight: 1.15 }}>Start your shift</h1>
         <div style={{ color: "#44403c", fontSize: 13, opacity: 1 }}>
           {ctx.timesheetOnly
             ? TIMESHEET_INTRO
@@ -1030,8 +1217,8 @@ function Header({ ctx }: { ctx: Context }) {
     ? `${fmtTime(ev.startTime)}${ev.endTime ? `–${fmtTime(ev.endTime)}` : ""}`
     : "";
   return (
-    <div style={{ marginBottom: 18 }}>
-      <h1 style={{ fontSize: 24, fontWeight: 800, margin: "4px 0 2px", lineHeight: 1.15 }}>{ev.name}</h1>
+    <div style={{ marginBottom: 12 }}>
+      <h1 style={{ fontSize: 22, fontWeight: 800, margin: "2px 0 2px", lineHeight: 1.15 }}>{ev.name}</h1>
       <div style={{ color: "#44403c", fontSize: 13, opacity: 1 }}>
         {when}
         {when && window_ ? " · " : ""}
@@ -3825,7 +4012,7 @@ function Shell({
             alignItems: "center",
             justifyContent: "space-between",
             gap: 12,
-            marginBottom: 28,
+            marginBottom: 16,
           }}
         >
           <a

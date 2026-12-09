@@ -732,15 +732,6 @@ export const RecapCard: React.FC<{
       >
         <StatusMorph value={statusText} />
       </span>
-      {recap.isThirdParty ? (
-        <span className="absolute bottom-2 left-2">
-          <ThirdPartyRecapBadge onPhoto notInTotals={recap.excludeFromAggregates} />
-        </span>
-      ) : recap.sourceLabel ? (
-        <span className="absolute bottom-2 left-2">
-          <RecapSourceBadge label={recap.sourceLabel} />
-        </span>
-      ) : null}
     </div>
 
     <div className="p-4">
@@ -4256,6 +4247,20 @@ export default function SparkRecapsList() {
                 ) : null}
               </div>
             )}
+          {!isClient &&
+            pipelineKey === "needs_review" &&
+            flagsEnabled &&
+            triage.failed &&
+            triage.settled && (
+              <button
+                type="button"
+                onClick={triage.retry}
+                className="rounded-xl px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer"
+                style={ghostBtn}
+              >
+                Scoring unavailable · Retry
+              </button>
+            )}
 
           {/* Type filter popover (replaces separate stacked type-chip row) */}
           <div className="relative shrink-0" ref={typeMenuRef}>
@@ -4610,83 +4615,6 @@ export default function SparkRecapsList() {
                     />
                   )}
                 </div>
-
-                {!isClient && flagsEnabled && (
-                  <div
-                    className="pt-2.5 flex flex-wrap items-center gap-2"
-                    style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
-                  >
-                    <div
-                      className="pill-group shrink-0"
-                      role="group"
-                      aria-label="Clean versus Needs Eyes triage"
-                    >
-                      {(
-                        [
-                          ["all", "All", triageCounts.clean + triageCounts.needsEyes],
-                          ["clean", "Clean", triageCounts.clean],
-                          ["needs_eyes", "Needs Eyes", triageCounts.needsEyes],
-                        ] as const
-                      ).map(([key, label, count]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setTriageFilter(key)}
-                          className={`pill-btn whitespace-nowrap ${triageFilter === key ? "on" : ""}`}
-                          style={
-                            triageFilter === key && key === "needs_eyes"
-                              ? { color: "var(--spark-orange)" }
-                              : undefined
-                          }
-                        >
-                          {label}
-                          {count > 0 ? (
-                            <span className="mono ml-1 text-[10px] opacity-75">
-                              {count}
-                            </span>
-                          ) : null}
-                        </button>
-                      ))}
-                    </div>
-                    {triage.failed && triage.settled ? (
-                      <button
-                        type="button"
-                        onClick={triage.retry}
-                        className="rounded-xl px-2.5 py-1.5 text-xs font-bold shrink-0 cursor-pointer"
-                        style={ghostBtn}
-                      >
-                        Scoring unavailable · Retry
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={
-                          !triageReady ||
-                          triageCounts.clean === 0 ||
-                          isBulkApproving ||
-                          approvePhase !== "idle"
-                        }
-                        onClick={() => {
-                          setMoreFiltersOpen(false);
-                          void approveAllClean();
-                        }}
-                        className="rounded-xl px-2.5 py-1.5 text-xs font-bold shrink-0 disabled:opacity-40 cursor-pointer"
-                        style={ghostBtn}
-                        title={
-                          !triageReady
-                            ? "Waiting for Clean / Needs Eyes labels…"
-                            : "Approve every Clean recap on this page — Needs Eyes stays for review"
-                        }
-                      >
-                        {isBulkApproving && approvePhase !== "idle"
-                          ? "Approving…"
-                          : flagsEnabled && flagTargets.length > 0 && !triage.settled
-                            ? "Scoring Clean…"
-                            : `Approve all Clean · ${triageCounts.clean}`}
-                      </button>
-                    )}
-                  </div>
-                )}
 
                 <div
                   className="pt-2.5 flex flex-wrap gap-1.5 items-center"

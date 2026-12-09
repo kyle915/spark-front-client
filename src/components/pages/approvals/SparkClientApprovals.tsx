@@ -259,7 +259,7 @@ const ApprovalRow: React.FC<{
   return (
     <li
       onClick={() => onSelect?.()}
-      className="spark-card p-4 flex items-center justify-between gap-4 flex-wrap transition cursor-pointer"
+      className="spark-card p-4 flex flex-col gap-3 transition cursor-pointer"
       style={{
         background: focused
           ? "rgba(var(--spark-ink-rgb),0.035)"
@@ -267,18 +267,19 @@ const ApprovalRow: React.FC<{
         borderRadius: 14,
         ...(focused
           ? {
-              boxShadow: "0 0 0 1.5px var(--spark-lime)",
+              boxShadow: "0 0 0 1.5px var(--spark-ok-ink)",
             }
           : {}),
       }}
     >
+      <div className="flex items-start gap-3 min-w-0">
       <input
         type="checkbox"
         checked={selected}
         onClick={(e) => e.stopPropagation()}
         onChange={() => onToggleSelected(`${row.kind}:${row.id}`)}
         aria-label={`Select ${row.name} for sign-off`}
-        className="w-4 h-4 shrink-0"
+        className="w-4 h-4 shrink-0 mt-1"
         style={{ accentColor: "var(--spark-lime)" }}
       />
       {row.heroImage ? (
@@ -393,14 +394,17 @@ const ApprovalRow: React.FC<{
         )}
       </div>
 
+      </div>
+
       <div
-        className="flex items-center gap-2 shrink-0 flex-wrap"
+        className="flex items-center justify-end gap-2 flex-wrap pt-2"
+        style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onQuickPeek}
-          className="px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer"
+          className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer"
           style={{
             background: "transparent",
             color: "var(--spark-text-secondary)",
@@ -412,7 +416,7 @@ const ApprovalRow: React.FC<{
         </button>
         <Link
           to={reviewTo}
-          className="px-3.5 py-2 rounded-lg text-sm font-semibold transition"
+          className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition"
           style={{
             background: "rgba(var(--spark-ink-rgb),0.06)",
             color: "var(--spark-text)",
@@ -430,7 +434,7 @@ const ApprovalRow: React.FC<{
               type="button"
               onClick={approve}
               disabled={inFlight}
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+              className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
               style={{
                 background: "var(--spark-lime)",
                 color: "var(--spark-on-accent)",
@@ -446,7 +450,7 @@ const ApprovalRow: React.FC<{
               type="button"
               onClick={() => setConfirming(false)}
               disabled={inFlight}
-              className="px-3 py-2 rounded-xl text-sm font-semibold transition"
+              className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
               style={{
                 background: "transparent",
                 color: "var(--spark-text-secondary)",
@@ -467,7 +471,7 @@ const ApprovalRow: React.FC<{
                 setFeedbackOpen((v) => !v);
               }}
               disabled={inFlight}
-              className="px-3.5 py-2 rounded-xl text-sm font-semibold transition"
+              className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
               style={{
                 background: feedbackOpen ? "rgba(239, 90, 42, 0.1)" : "transparent",
                 color: feedbackOpen ? "var(--spark-orange)" : "var(--spark-text-secondary)",
@@ -486,11 +490,11 @@ const ApprovalRow: React.FC<{
                   setFeedbackOpen(false);
                   setConfirming(true);
                 }}
-                className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
                 style={{
-                  background: "transparent",
-                  color: "var(--spark-lime)",
-                  border: "1px solid var(--spark-lime)",
+                  background: "var(--spark-ok-bg, transparent)",
+                  color: "var(--spark-ok-ink)",
+                  border: "1px solid var(--spark-ok-ink)",
                   cursor: "pointer",
                 }}
                 title="Review the photos on this row, then confirm"
@@ -500,12 +504,12 @@ const ApprovalRow: React.FC<{
             ) : (
               <Link
                 to={reviewTo}
-                className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
                 style={{
-                  background: "transparent",
-                  color: "var(--spark-lime)",
+                  background: "var(--spark-ok-bg, transparent)",
+                  color: "var(--spark-ok-ink)",
                   textDecoration: "none",
-                  border: "1px solid var(--spark-lime)",
+                  border: "1px solid var(--spark-ok-ink)",
                 }}
                 title="Open the recap — there are no photos on this row"
               >
@@ -1476,7 +1480,7 @@ const RequestApprovalRow: React.FC<{
         borderRadius: 14,
         ...(focused
           ? {
-              boxShadow: "0 0 0 1.5px var(--spark-lime)",
+              boxShadow: "0 0 0 1.5px var(--spark-ok-ink)",
             }
           : {}),
       }}
@@ -1578,7 +1582,7 @@ const RequestApprovalRow: React.FC<{
         </div>
 
         <div
-          className="flex items-center gap-2 shrink-0 flex-wrap"
+          className="flex items-center gap-2 shrink-0 flex-wrap justify-end w-full sm:w-auto"
           onClick={(e) => e.stopPropagation()}
         >
           {mode === null && (
@@ -1586,7 +1590,7 @@ const RequestApprovalRow: React.FC<{
               <button
                 type="button"
                 onClick={() => setMode("approve")}
-                className="px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
@@ -1598,7 +1602,7 @@ const RequestApprovalRow: React.FC<{
               <button
                 type="button"
                 onClick={() => setMode("decline")}
-                className="px-3.5 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer"
                 style={{
                   background: "transparent",
                   color: "var(--spark-text-secondary)",
@@ -1609,7 +1613,7 @@ const RequestApprovalRow: React.FC<{
               </button>
               <Link
                 to={`/request/view/${row.uuid}`}
-                className="px-3.5 py-2 rounded-lg text-sm font-medium transition"
+                className="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition"
                 style={{
                   background: "rgba(var(--spark-ink-rgb),0.05)",
                   color: "var(--spark-text)",

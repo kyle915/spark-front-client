@@ -4,6 +4,7 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   ArrowRight,
   Briefcase,
+  Camera,
   MoveHorizontal,
   Sparkles,
   Tag,
@@ -1776,8 +1777,144 @@ const ProgramInsightsBandInner: React.FC<{
         <PriceElasticityPanel data={insights.priceElasticity} />
       </div>
       <ShelfPlacementAndPromoLiftPanel data={insights.shelfPlacementLift} />
+      <VisionTelemetryPanel data={insights.visionTelemetry} />
       <ShelfBeforeAfterPanel stores={insights.shelfBeforeAfter} />
     </div>
+  );
+};
+
+// ── 7. Photo Vision Telemetry (RecapPhotoTag setting, crowd & SKU checks) ──
+
+export const VisionTelemetryPanel: React.FC<{
+  data: InsightsData["visionTelemetry"];
+}> = ({ data }) => {
+  if (!data || data.taggedPhotoCount <= 0) return null;
+  const settings = data.settingLift ?? [];
+  const crowds = data.crowdSizeBreakdown ?? [];
+  const issues = data.issueCounts;
+  const totalIssues =
+    (issues?.blurry ?? 0) +
+    (issues?.dark ?? 0) +
+    (issues?.overexposed ?? 0) +
+    (issues?.obstructed ?? 0) +
+    (issues?.lowResolution ?? 0);
+
+  return (
+    <section
+      className="pt-5 space-y-4"
+      style={hairlineBorder}
+      aria-label="Photo vision insights"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider m-0 flex items-center gap-1.5" style={metaStyle}>
+            <Camera size={12} aria-hidden />
+            Field photo vision intelligence
+          </p>
+          <h3 className="text-[15px] font-bold mt-1 m-0" style={{ color: "var(--spark-text)" }}>
+            Setup placement, crowd energy &amp; SKU visual verification
+          </h3>
+          <p className="text-xs mt-0.5 m-0" style={metaStyle}>
+            Computed from {fmtInt(data.taggedPhotoCount)} AI-tagged approved field photos
+            {data.avgQualityScore != null ? ` · ${data.avgQualityScore.toFixed(0)}/100 avg photo quality` : ""}
+            {data.skuVisualMatchRatePct != null && data.skuEvaluatedRecaps > 0
+              ? ` · ${data.skuVisualMatchRatePct.toFixed(0)}% SKU visual table match (${data.skuMatchedRecaps}/${data.skuEvaluatedRecaps} demos)`
+              : ""}
+          </p>
+        </div>
+        {totalIssues > 0 ? (
+          <span
+            className="text-[11px] font-medium px-2.5 py-1 rounded-full tab-num"
+            style={{
+              background: "var(--spark-warn-bg, rgba(245, 158, 11, 0.12))",
+              color: "var(--spark-warn-ink, #b45309)",
+            }}
+          >
+            {fmtInt(totalIssues)} photo quality flag{totalIssues === 1 ? "" : "s"}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {settings.length > 0 ? (
+          <div
+            className="rounded-xl p-3.5 space-y-2.5"
+            style={{
+              border: "1px solid var(--spark-hairline, var(--spark-border))",
+              background: "var(--spark-surface)",
+            }}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={metaStyle}>
+              Velocity by display setting
+            </p>
+            <div className="space-y-2">
+              {settings.map((row) => (
+                <div
+                  key={row.setting}
+                  className="flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                      {row.label}
+                    </span>
+                    <span className="ml-2 text-[11px] tab-num" style={metaStyle}>
+                      {fmtInt(row.demosCount)} demo{row.demosCount === 1 ? "" : "s"} · {fmtInt(row.photoCount)} photos
+                    </span>
+                  </div>
+                  <div className="shrink-0 text-right tab-num font-semibold" style={{ color: "var(--spark-text)" }}>
+                    {row.avgUnitsPerDemo != null ? `${row.avgUnitsPerDemo.toFixed(1)} u/demo` : "—"}
+                    {row.conversionPct != null ? (
+                      <span className="ml-2 text-[11px] font-normal" style={metaStyle}>
+                        {row.conversionPct.toFixed(1)}% conv
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {crowds.length > 0 ? (
+          <div
+            className="rounded-xl p-3.5 space-y-2.5"
+            style={{
+              border: "1px solid var(--spark-hairline, var(--spark-border))",
+              background: "var(--spark-surface)",
+            }}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wider m-0" style={metaStyle}>
+              Crowd energy vs conversion
+            </p>
+            <div className="space-y-2">
+              {crowds.map((row) => (
+                <div
+                  key={row.bucket}
+                  className="flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+                      {row.label}
+                    </span>
+                    <span className="ml-2 text-[11px] tab-num" style={metaStyle}>
+                      {fmtInt(row.demosCount)} demo{row.demosCount === 1 ? "" : "s"} · {fmtInt(row.photoCount)} photos
+                    </span>
+                  </div>
+                  <div className="shrink-0 text-right tab-num font-semibold" style={{ color: "var(--spark-text)" }}>
+                    {row.avgUnitsPerDemo != null ? `${row.avgUnitsPerDemo.toFixed(1)} u/demo` : "—"}
+                    {row.conversionPct != null ? (
+                      <span className="ml-2 text-[11px] font-normal" style={metaStyle}>
+                        {row.conversionPct.toFixed(1)}% conv
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 };
 

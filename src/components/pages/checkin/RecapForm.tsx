@@ -354,6 +354,16 @@ export default function RecapForm({
   const [savedAt, setSavedAt] = useState<number | null>(
     () => restored.current?.savedAt ?? null,
   );
+  const [draftSavedFlash, setDraftSavedFlash] = useState(false);
+  const draftFlashTimerRef = useRef<number | null>(null);
+  const [activeSectionTarget, setActiveSectionTarget] = useState<string | null>(null);
+  useEffect(() => {
+    return () => {
+      if (draftFlashTimerRef.current != null) {
+        window.clearTimeout(draftFlashTimerRef.current);
+      }
+    };
+  }, []);
   const coBrand = useCoBrandRecap(coBrands, restored.current?.coBrands ?? null);
   const perBrandSections = useMemo(
     () => new Set((template?.coBrandSections ?? []).map((n) => n.trim().toLowerCase())),
@@ -714,8 +724,8 @@ export default function RecapForm({
   const leaveBehindArmed = useRef(false);
 
   const persistDraft = useCallback(
-    (keepalive = false) => {
-      if (submittedRef.current) return;
+    (keepalive = false): boolean => {
+      if (submittedRef.current) return false;
       const snapshot: Omit<RecapDraft, "v" | "savedAt"> = {
         values,
         samples,
@@ -742,7 +752,7 @@ export default function RecapForm({
       const at = writeDraft(code, token, snapshot, draftScope);
       if (at) setSavedAt(at);
       const saved = readDraft(code, token, draftScope);
-      if (!saved) return;
+      if (!saved) return Boolean(at);
       const req = buildRecapDraftRequest({
         code,
         session: token,
@@ -761,6 +771,7 @@ export default function RecapForm({
       }).catch(() => {
         /* the device copy already landed */
       });
+      return true;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- photos triggers debounced draft sync via persistDraft
     [
@@ -2058,23 +2069,38 @@ export default function RecapForm({
               items={completenessItems}
             />
             {(() => {
-              const hasDetails = template.sections.some(
+              const visibleTemplateSections = template.sections.filter(
                 (s) =>
                   s.fields.filter(
                     (f) => !isMileageCustomFieldName(f.name) && isFieldShown(f, values),
                   ).length > 0,
               );
+              const hasProductSamplesGrid =
+                template.productSamples &&
+                template.products.length > 0 &&
+                !hasProductsSampledMultiselect &&
+                !hasDropOffLocations;
               const hasSamples =
-                (template.productSamples &&
-                  template.products.length > 0 &&
-                  !hasProductsSampledMultiselect &&
-                  !hasDropOffLocations) ||
+                hasProductSamplesGrid ||
                 (template.productSales && template.products.length > 0);
               const hasPhotosSection =
                 buckets.length > 0 || (buckets.length === 0 && !hasPhotoField);
+              const hasMileageSection = template.sections.some((s) =>
+                s.fields.some((f) => isMileageCustomFieldName(f.name)),
+              );
               const navItems: Array<{ label: string; target: string }> = [
-                ...(hasDetails ? [{ label: "Details", target: "section-details" }] : []),
-                ...(hasSamples ? [{ label: "Samples", target: "section-samples" }] : []),
+                ...visibleTemplateSections.map((s) => ({
+                  label: s.name.trim() || "Details",
+                  target: `section-${s.id}`,
+                })),
+                ...(hasSamples
+                  ? [
+                      {
+                        label: hasProductSamplesGrid ? "Samples" : "Sales",
+                        target: "section-samples",
+                      },
+                    ]
+                  : []),
                 ...(hasPhotosSection
                   ? [
                       {
@@ -2083,45 +2109,75 @@ export default function RecapForm({
                       },
                     ]
                   : []),
+                ...(hasMileageSection
+                  ? [{ label: "Mileage", target: "section-mileage" }]
+                  : []),
               ];
+              if (template.sections.length < 2 && navItems.length < 2) {
+                return null;
+              }
               const remainingCount = completenessItems.length;
+              const completedRequired = Math.max(0, totalCheckpoints - remainingCount);
               return (
                 <nav
                   aria-label="Recap sections"
+                  data-testid="recap-section-jump-bar"
                   style={{
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    gap: 6,
-                    marginTop: 6,
-                    flexWrap: "wrap",
+                    gap: 8,
+                    marginTop: 2,
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    {navItems.map((item) => (
-                      <button
-                        key={item.target}
-                        type="button"
-                        onClick={() => scrollToCompletenessTarget(item.target)}
-                        style={{
-                          padding: "4px 10px",
-                          minHeight: 30,
-                          borderRadius: 999,
-                          border: "1px solid rgba(28, 25, 23, 0.14)",
-                          background: "#ffffff",
-                          color: "#44403c",
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          touchAction: "manipulation",
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      overflowX: "auto",
+                      flex: 1,
+                      minWidth: 0,
+                      paddingBottom: 2,
+                      WebkitOverflowScrolling: "touch",
+                      scrollbarWidth: "none",
+                    }}
+                  >
+                    {navItems.map((item) => {
+                      const active = activeSectionTarget === item.target;
+                      return (
+                        <button
+                          key={item.target}
+                          type="button"
+                          onClick={() => {
+                            setActiveSectionTarget(item.target);
+                            scrollToCompletenessTarget(item.target);
+                          }}
+                          style={{
+                            padding: "4px 11px",
+                            minHeight: 30,
+                            borderRadius: 999,
+                            border: active
+                              ? "1px solid #1c1917"
+                              : "1px solid rgba(28, 25, 23, 0.14)",
+                            background: active ? "#1c1917" : "#ffffff",
+                            color: active ? "#ffffff" : "#44403c",
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            whiteSpace: "nowrap",
+                            flexShrink: 0,
+                            touchAction: "manipulation",
+                          }}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
                   </div>
                   <button
                     type="button"
+                    data-testid="recap-required-progress"
                     onClick={() =>
                       scrollToCompletenessTarget(
                         remainingCount > 0 ? completenessItems[0].target : "section-submit",
@@ -2142,10 +2198,13 @@ export default function RecapForm({
                       fontVariantNumeric: "tabular-nums",
                       cursor: "pointer",
                       whiteSpace: "nowrap",
+                      flexShrink: 0,
                       touchAction: "manipulation",
                     }}
                   >
-                    {remainingCount > 0 ? `${remainingCount} left ↓` : "Ready ✓"}
+                    {remainingCount > 0
+                      ? `${completedRequired} / ${totalCheckpoints} required`
+                      : `${totalCheckpoints} / ${totalCheckpoints} required ✓`}
                   </button>
                 </nav>
               );
@@ -2387,7 +2446,7 @@ export default function RecapForm({
         </div>
       ) : null}
       {!isPhotosOnly
-        ? template.sections.map((section, sectionIdx) => {
+        ? template.sections.map((section) => {
         // Mileage moves to the end of the recap (after photos). Skip empty
         // sections that only held mileage fields.
         const fields = section.fields.filter(
@@ -2401,7 +2460,7 @@ export default function RecapForm({
         <div
           key={section.id}
           style={card}
-          data-completeness-target={sectionIdx === 0 ? "section-details" : undefined}
+          data-completeness-target={`section-${section.id}`}
         >
           <h2 style={h2}>{labelBrand ? `${brandName} · ${section.name}` : section.name}</h2>
           {fields.some((f) => isSignatureType(f.type)) ? (
@@ -2826,7 +2885,7 @@ export default function RecapForm({
         );
         if (mileageFields.length === 0) return null;
         return (
-          <div style={card}>
+          <div style={card} data-completeness-target="section-mileage">
             <h2 style={h2}>Mileage</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 4 }}>
               {mileageFields.map((f) =>
@@ -3022,22 +3081,38 @@ export default function RecapForm({
           >
             <button
               type="button"
-              onClick={() => persistDraft(false)}
+              data-testid="recap-save-draft-btn"
+              aria-live="polite"
+              onClick={() => {
+                const ok = persistDraft(false);
+                if (!ok) return;
+                setDraftSavedFlash(true);
+                if (draftFlashTimerRef.current != null) {
+                  window.clearTimeout(draftFlashTimerRef.current);
+                }
+                draftFlashTimerRef.current = window.setTimeout(() => {
+                  setDraftSavedFlash(false);
+                  draftFlashTimerRef.current = null;
+                }, 2500);
+              }}
               disabled={busy}
               style={{
                 width: "100%",
                 minHeight: 48,
                 padding: "12px 14px",
                 borderRadius: 12,
-                border: "1px solid rgba(28, 25, 23, 0.18)",
-                background: "#efeae0",
-                color: "#1c1917",
+                border: draftSavedFlash
+                  ? "1px solid rgba(22, 101, 52, 0.36)"
+                  : "1px solid rgba(28, 25, 23, 0.18)",
+                background: draftSavedFlash ? "#f0fdf4" : "#efeae0",
+                color: draftSavedFlash ? "#166534" : "#1c1917",
                 fontSize: 15,
                 fontWeight: 700,
                 cursor: busy ? "not-allowed" : "pointer",
+                transition: "background-color 150ms ease, color 150ms ease, border-color 150ms ease",
               }}
             >
-              Save draft
+              {draftSavedFlash ? "Saved ✓" : "Save draft"}
             </button>
             <ActionMorphButton
               style={{

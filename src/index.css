@@ -3734,6 +3734,12 @@ main table th {
   max-width: calc(100vw - 1.5rem);
   animation: spark-floating-pill-in 160ms var(--spark-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
+@media (max-width: 767px) {
+  .spark-floating-bulk-bar {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+  }
+}
 .spark-floating-bulk-pill {
   display: inline-flex;
   flex-wrap: wrap;

@@ -225,7 +225,7 @@ const PacingBody: React.FC<{
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6 w-full">
       {banner ? (
         <p
           className="text-xs font-medium rounded-lg px-3 py-2"
@@ -835,7 +835,7 @@ export const RoiPacingPage: React.FC = () => {
   }, [setMode]);
 
   return (
-    <div className="space-y-5 max-w-7xl spark-scale">
+    <div className="space-y-5 w-full spark-scale">
       <div className="flex flex-wrap items-center gap-2">
         <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
         <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />

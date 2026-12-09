@@ -58,7 +58,7 @@ const BAProfileModal = lazy(
 type ShiftKind = "retail" | "onprem" | "event";
 
 const KIND_COLOR: Record<ShiftKind, string> = {
-  retail: "var(--spark-lime)",
+  retail: "var(--spark-ok-ink)",
   onprem: "var(--spark-purple)",
   event: "var(--spark-sky)",
 };
@@ -184,7 +184,7 @@ const OpsStateBadge: React.FC<{ state: ShiftOpsState }> = ({ state }) => {
         className="inline-flex items-center gap-1 px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
         style={{
           background: "var(--spark-ok-bg, rgba(var(--spark-accent-rgb), 0.14))",
-          color: "var(--spark-ok-ink, var(--spark-lime))",
+          color: "var(--spark-ok-ink)",
         }}
       >
         <span className="spark-live-clock-dot" aria-hidden />
@@ -295,7 +295,7 @@ const TimeGrid: React.FC<{
                       fontSize: 10,
                       letterSpacing: "0.18em",
                       color: isToday
-                        ? "var(--spark-lime)"
+                        ? "var(--spark-ok-ink)"
                         : "rgba(var(--spark-ink-rgb),0.45)",
                     }}
                   >
@@ -307,7 +307,7 @@ const TimeGrid: React.FC<{
                       fontSize: 22,
                       letterSpacing: "-0.03em",
                       color: isToday
-                        ? "var(--spark-lime)"
+                        ? "var(--spark-ok-ink)"
                         : "var(--spark-text)",
                     }}
                   >
@@ -319,7 +319,7 @@ const TimeGrid: React.FC<{
                       style={{
                         fontSize: 9,
                         letterSpacing: "0.18em",
-                        color: "var(--spark-lime)",
+                        color: "var(--spark-ok-ink)",
                       }}
                     >
                       TODAY
@@ -426,7 +426,7 @@ const TimeGrid: React.FC<{
                             ? "rgba(var(--spark-accent-rgb), 0.14)"
                             : "transparent",
                           outline: isDropOver
-                            ? "2px dashed var(--spark-lime)"
+                            ? "2px dashed var(--spark-ok-ink)"
                             : undefined,
                           outlineOffset: -2,
                           cursor: "pointer",
@@ -459,7 +459,7 @@ const TimeGrid: React.FC<{
                           width: 8,
                           height: 8,
                           borderRadius: 4,
-                          background: "var(--spark-lime)",
+                          background: "var(--spark-ok-ink)",
                           zIndex: 4,
                         }}
                       />
@@ -469,7 +469,7 @@ const TimeGrid: React.FC<{
                           left: 0,
                           right: 0,
                           top: nowTop,
-                          borderTop: "1.5px solid var(--spark-lime)",
+                          borderTop: "1.5px solid var(--spark-ok-ink)",
                           zIndex: 3,
                         }}
                       />
@@ -713,7 +713,7 @@ const MonthGrid: React.FC<{
                         ? "rgba(var(--spark-accent-rgb), 0.04)"
                         : "transparent",
                     outline: isDropOver
-                      ? "2px dashed var(--spark-lime)"
+                      ? "2px dashed var(--spark-ok-ink)"
                       : undefined,
                     outlineOffset: -2,
                   }}
@@ -724,7 +724,7 @@ const MonthGrid: React.FC<{
                       onClick={() => onSelectDay(day)}
                       className="display tab-num text-sm font-bold hover:underline cursor-pointer"
                       style={{
-                        color: isToday ? "var(--spark-lime)" : "var(--spark-text)",
+                        color: isToday ? "var(--spark-ok-ink)" : "var(--spark-text)",
                       }}
                     >
                       {day.getDate()}
@@ -818,8 +818,10 @@ const MonthGrid: React.FC<{
 const SparkCalendarInner: React.FC<{
   anchor: Date;
   view: CalendarViewMode;
+  searchQuery: string;
+  unstaffedOnly: boolean;
   onSelectDay: (d: Date) => void;
-}> = ({ anchor, view, onSelectDay }) => {
+}> = ({ anchor, view, searchQuery, unstaffedOnly, onSelectDay }) => {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
   const scope = useActiveTerritoryScope();
@@ -871,7 +873,7 @@ const SparkCalendarInner: React.FC<{
     };
   }, [tenantId, startDate, endDate, dayKeys, todayKey, isClient, refreshKey]);
 
-  const shifts: Shift[] = useMemo(() => {
+  const allShifts: Shift[] = useMemo(() => {
     return events
       .filter((n) => !isClient || !scope.active || matchesTerritoryEvent(n, scope))
       .map((n) => {
@@ -912,6 +914,18 @@ const SparkCalendarInner: React.FC<{
       })
       .filter((s): s is Shift => s !== null);
   }, [events, dayKeys, signals, isClient, todayKey, scope]);
+
+  const shifts: Shift[] = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allShifts.filter((s) => {
+      if (unstaffedOnly && s.opsState !== "unstaffed") return false;
+      if (q) {
+        const hay = `${s.title} ${s.market}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allShifts, searchQuery, unstaffedOnly]);
 
   // Chronological order for j / k quick-peek stepping.
   const orderedShifts = useMemo(
@@ -1211,8 +1225,12 @@ export default function SparkCalendar() {
   const { isClient } = useSparkRole();
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
-  const [view, setView] = useState<CalendarViewMode>("week");
+  const [view, setView] = useState<CalendarViewMode>(() =>
+    typeof window !== "undefined" && window.innerWidth < 640 ? "day" : "week",
+  );
   const [anchor, setAnchor] = useState(new Date());
+  const [searchQuery, setSearchQuery] = useState("");
+  const [unstaffedOnly, setUnstaffedOnly] = useState(false);
 
   const stepAnchor = (delta: number) => {
     setAnchor((cur) => stepCalendarAnchor(cur, view, delta));
@@ -1220,6 +1238,7 @@ export default function SparkCalendar() {
 
   const rangeHeading =
     view === "day" ? dayHeaderLabel(anchor) : monthLabel(anchor);
+  const filtersActive = Boolean(searchQuery.trim() || unstaffedOnly);
 
   return (
     <Layout>
@@ -1291,6 +1310,56 @@ export default function SparkCalendar() {
           }
         />
 
+        {/* Compact search + unstaffed filter toolbar */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search store or event…"
+            aria-label="Search calendar by store or event"
+            className="px-3 py-1.5 rounded-xl text-xs"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              minWidth: 210,
+            }}
+          />
+          {!isClient ? (
+            <button
+              type="button"
+              onClick={() => setUnstaffedOnly((v) => !v)}
+              aria-pressed={unstaffedOnly}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition"
+              style={{
+                background: unstaffedOnly
+                  ? "var(--spark-orange)"
+                  : "var(--spark-surface)",
+                color: unstaffedOnly
+                  ? "var(--spark-on-accent)"
+                  : "var(--spark-text-secondary)",
+                border: `1px solid ${unstaffedOnly ? "var(--spark-orange)" : "var(--spark-border)"}`,
+              }}
+            >
+              Unstaffed only
+            </button>
+          ) : null}
+          {filtersActive ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setUnstaffedOnly(false);
+              }}
+              className="text-xs underline px-1.5 py-1 cursor-pointer"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Reset
+            </button>
+          ) : null}
+        </div>
+
         {/* Grid */}
         <TerritoryScopeBadge
           scope={scope}
@@ -1300,6 +1369,8 @@ export default function SparkCalendar() {
           <SparkCalendarInner
             anchor={anchor}
             view={view}
+            searchQuery={searchQuery}
+            unstaffedOnly={!isClient && unstaffedOnly}
             onSelectDay={(d) => {
               setAnchor(d);
               setView("day");

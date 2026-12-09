@@ -14,6 +14,27 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08uxo",
+    date: "December 8, 2026",
+    title: "Ops AI Copilot Rescue, POS Auto-De-Inflation, Billing/Payroll Engine & Mobbin UX Polish",
+    staffOnly: true,
+    items: [
+      "Fixed all 4 Admin Ops AI tools (`admin_ops_tools.py` `deleted_at` FieldErrors), `brand_chat/service.py` tenant/source/recap link bugs, `get_rebates_summary` (`amount`/`ocr_amount`), daily ops digest `CustomRecap` blindspot, weekly digest cancelled-event exclusions, cache invalidation (`AuditLogEntry` + high-churn ignores + 5s stamp memo), saved-view filter forwarding, Cloud Scheduler sync parity, and DB-mirrored AI spend caps.",
+      "Added `.xlsx` POS email ingestion (`openpyxl`) with automatic high-confidence AI alias resolution, automatic OCR `CrewPurchaseAdjustment` staging from brand receipt line items, 1-click `generateDraftInvoiceFromEvents` + PDF invoice emails + overdue AR reminders, two-way staffing/brand-kit handoff alerts, 6 new webhook events with Slack/Teams CTA buttons, GPS `far_override` `hours_check` rules, web check-in referral completion, expanded payroll close-out, `AmbassadorRating` + photo quality scoring in Smart BA Matching, and `BaProductQuestion` FAQ + pilot lifecycle crons.",
+      "Eliminated the 60s `SparkLiveBoard` Suspense flash, cleared mobile floating bulk bars above `SparkMobileDock`, gated `SparkInventory` deletes behind `SparkConfirm`, fixed `SparkApprovals` filter dead-ends and `ClientFieldProofStrip` `recapShareOrigin()`, lifted Clock In above the fold on `SparkCheckin`, unified `/today` and `/live-board` triage controls, and added `VisionTelemetry` (`RecapPhotoTag` setting/crowd/SKU verification) plus `get_voice_intelligence` and `get_activation_plan_pacing` MCP tools.",
+    ],
+  },
+  {
+    id: "2026-12-08ux",
+    date: "December 8, 2026",
+    title: "Faster Store Profiles & Account Map, Upgraded Store Dossiers, Cleaner Reports & Billing, and Vision & POS Intelligence",
+    items: [
+      "Streamlined Store Profiles and Account Map so store KPIs and the interactive map open right at the top, with a single More actions menu on Store Profiles, a Search this area filter on Account Map, per-card Pin for Deck buttons in Photo Gallery, and cleaner 2×2 proof cards on Client Home.",
+      "Upgraded Public Store Dossiers onto the same editorial paper layout as Buyer Proof Packs — complete with your brand logo, SKU performance breakdown, full photo lightbox, CSV export, and buyer inquiry follow-up — plus mobile swipe gestures, fullscreen Present mode, and expanded Executive Readout visuals on Buyer Proof Packs.",
+      "Aligned Program Reports, Buyer Reports, and Budget Pacing to full width with a slimmer sticky filter bar, moved Buyer Digest scheduling into a slide-over drawer, redesigned Billing & Invoices with Open/Overdue/Paid summary cards and search, promoted Sample Stock, Billing, and Brand Kit into your main sidebar, and added Photo Vision Insights (setting lift, crowd size, and SKU visual verification) plus automatic Excel (.xlsx) POS email imports.",
+    ],
+  },
+  {
     id: "2026-12-08wdo",
     date: "December 8, 2026",
     title: "Weekly Brand Intelligence Detector Payload Hardening",

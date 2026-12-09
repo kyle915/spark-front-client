@@ -489,7 +489,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                       color:
                         r.distanceFromVenueMi > 0.5
                           ? "var(--spark-orange)"
-                          : "var(--spark-lime)",
+                          : "var(--spark-ok-ink)",
                     }}
                   >
                     {r.distanceFromVenueMi.toFixed(2)} mi from venue
@@ -502,7 +502,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                       <Link
                         to={recapHref}
                         className="inline-flex items-center gap-0.5 underline underline-offset-2 font-semibold hover:opacity-80"
-                        style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}
+                        style={{ color: "var(--spark-ok-ink)" }}
                       >
                         <span>✓ recap filed</span>
                         <ArrowUpRight size={11} strokeWidth={2} aria-hidden />
@@ -678,7 +678,7 @@ export default function SparkWalkups() {
               border: "none",
               borderBottom:
                 tab === id
-                  ? "2px solid var(--spark-lime)"
+                  ? "2px solid var(--spark-ok-ink)"
                   : "2px solid transparent",
               color: tab === id ? "var(--spark-text)" : "rgba(var(--spark-ink-rgb),0.45)",
               fontWeight: tab === id ? 600 : 500,

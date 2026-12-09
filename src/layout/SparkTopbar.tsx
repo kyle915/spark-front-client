@@ -277,7 +277,7 @@ export const SparkTopbar: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate("/requests/create")}
-          className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition hover:opacity-90 active:scale-[0.99]"
+          className="flex md:hidden items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition hover:opacity-90 active:scale-[0.99]"
           aria-label="Create Request"
           style={{
             background: "var(--spark-lime)",
@@ -290,8 +290,7 @@ export const SparkTopbar: React.FC = () => {
           }
         >
           <span aria-hidden>+</span>
-          <span className="hidden lg:inline">Create Request</span>
-          <span className="lg:hidden">New</span>
+          <span>New</span>
         </button>
 
         <button
