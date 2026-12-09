@@ -6,7 +6,7 @@ import {
   recapLabelsMatch,
 } from "./recapFieldLabel";
 import { isCompactRecapMetricRow } from "./recapFieldLayout";
-import { DropOffLocationsReadout } from "./DropOffLocationsField";
+import { DropOffLocationsReadout } from "./DropOffLocationsReadout";
 import { isDropOffLocationsField } from "./dropOffLocations";
 
 const rowBorder = "1px solid var(--recap-border, var(--spark-border, #e2e4d8))";

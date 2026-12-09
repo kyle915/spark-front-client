@@ -1,10 +1,11 @@
-import { useEffect, useState, type CSSProperties } from "react";
-import PushToPlanSheet from "./PushToPlanSheet";
+import { Suspense, lazy, useEffect, useState, type CSSProperties } from "react";
 import {
   fetchRecapPlanPicker,
   type PlanSummary,
   type RecapKind,
 } from "./planResultsApi";
+
+const PushToPlanSheet = lazy(() => import("./PushToPlanSheet"));
 
 /** Ops-only "Push to plan" for a recap whose brand plans field marketing. */
 export default function PushToPlanButton({
@@ -23,6 +24,7 @@ export default function PushToPlanButton({
   const [available, setAvailable] = useState(false);
   const [plan, setPlan] = useState<PlanSummary | null>(null);
   const [open, setOpen] = useState(false);
+  const [sheetMounted, setSheetMounted] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -45,7 +47,10 @@ export default function PushToPlanButton({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setSheetMounted(true);
+          setOpen(true);
+        }}
         className={className}
         style={style}
         title={
@@ -56,14 +61,18 @@ export default function PushToPlanButton({
       >
         {plan ? `On plan · ${plan.name}` : "→ Push to plan"}
       </button>
-      <PushToPlanSheet
-        open={open}
-        onOpenChange={setOpen}
-        recapId={recapId}
-        kind={kind}
-        recapName={recapName}
-        onChanged={setPlan}
-      />
+      {open || sheetMounted ? (
+        <Suspense fallback={null}>
+          <PushToPlanSheet
+            open={open}
+            onOpenChange={setOpen}
+            recapId={recapId}
+            kind={kind}
+            recapName={recapName}
+            onChanged={setPlan}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

@@ -1,34 +1,18 @@
-import TenantGeoHeatmap from "@/components/ai/TenantGeoHeatmap";
 import useStickyState from "@/hooks/useStickyState";
 import { pickFieldPhoto } from "@/utils/fieldPhoto";
-import ExecutiveSnapshotCard from "./ExecutiveSnapshotCard";
-import RecapFieldTotalsSection, { SampledQuestionNote } from "./RecapFieldTotalsSection";
-import FieldEfficiencySection from "./FieldEfficiencySection";
-import CohortAndRepeatSection, {
-  SalesConversionVelocityPanel,
-} from "./CohortAndRepeatSection";
-import { SavedViewsDigestBar } from "@/pilot/SavedViewsDigestBar";
-import ProgramShareControl from "./ProgramShareControl";
-import VoiceIntelligencePanel from "./VoiceIntelligencePanel";
 import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import { ReportsBestPhotosQuery } from "@/api/queries/ReportsBestPhotosQuery";
 import type { ReportsBestPhotosQuery as ReportsBestPhotosQueryType } from "@api/queries/__generated__/ReportsBestPhotosQuery.graphql";
 import { bestPhotoCaption, onePhotoPerStop, type FieldPhotoView } from "./fieldPhotos";
 import { conversionFigure } from "./conversionTile";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
-import CampaignPhotoHighlights from "@/reports/CampaignPhotoHighlights";
-import OnShelfSummary from "@/components/charts/OnShelfSummary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { thumbUrl } from "@/utils/thumb";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import PresentModeControl from "@/shared/PresentModeControl";
-import SparkSheet from "@/shared/SparkSheet";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
-import MonthHighlight from "@/components/explain/MonthHighlight";
-import ProgramBriefCard from "./ProgramBriefCard";
-import ReportEvidenceStrip from "./ReportEvidenceStrip";
 import { monthOfDate } from "@/lib/storeProfile";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
@@ -52,10 +36,6 @@ import {
 } from "lucide-react";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import {
-  ProgramInsightsBand,
-  WeeklyUnitsOverlayBridge,
-} from "./ProgramInsightsPanels";
-import {
   buildReportsUrlParams,
   isBandVisibleInLens,
   parseReportsUrlParams,
@@ -64,7 +44,7 @@ import {
   type ReportPhotosMode,
   type ReportSectionBand,
 } from "./reportsUrlState";
-import { DayPicker, type DateRange } from "react-day-picker";
+import type { DateRange } from "react-day-picker";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { InkSwitch } from "@/motion/InkSwitch";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
@@ -120,7 +100,6 @@ import { computeWeeklyScrubReadout } from "@/components/charts/weeklyScrubMath";
 import { mergeSameLabel, rankRows, sharePercent } from "@/lib/chartRows";
 import { foldToOther } from "@/lib/sparkChart";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import RecapDecksCard from "@/components/pages/client-recap/RecapDecksCard";
 import useSparkRole from "@/hooks/useSparkRole";
 import { SparkMark } from "@/recap/SparkMark";
 import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
@@ -144,6 +123,50 @@ import {
 } from "./programReportHelpers";
 
 const BuyerProofPackSheet = lazy(() => import("./BuyerProofPackSheet"));
+const TenantGeoHeatmap = lazy(() => import("@/components/ai/TenantGeoHeatmap"));
+const DayPicker = lazy(() => import("./LazyDayPicker"));
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
+const ExecutiveSnapshotCard = lazy(() => import("./ExecutiveSnapshotCard"));
+const ProgramShareControl = lazy(() => import("./ProgramShareControl"));
+const RecapFieldTotalsSection = lazy(() => import("./RecapFieldTotalsSection"));
+const SampledQuestionNote = lazy(() =>
+  import("./RecapFieldTotalsSection").then((m) => ({
+    default: m.SampledQuestionNote,
+  })),
+);
+const FieldEfficiencySection = lazy(() => import("./FieldEfficiencySection"));
+const CohortAndRepeatSection = lazy(() => import("./CohortAndRepeatSection"));
+const SalesConversionVelocityPanel = lazy(() =>
+  import("./CohortAndRepeatSection").then((m) => ({
+    default: m.SalesConversionVelocityPanel,
+  })),
+);
+const ProgramInsightsBand = lazy(() =>
+  import("./ProgramInsightsPanels").then((m) => ({
+    default: m.ProgramInsightsBand,
+  })),
+);
+const WeeklyUnitsOverlayBridge = lazy(() =>
+  import("./ProgramInsightsPanels").then((m) => ({
+    default: m.WeeklyUnitsOverlayBridge,
+  })),
+);
+const SavedViewsDigestBar = lazy(() =>
+  import("@/pilot/SavedViewsDigestBar").then((m) => ({
+    default: m.SavedViewsDigestBar,
+  })),
+);
+const VoiceIntelligencePanel = lazy(() => import("./VoiceIntelligencePanel"));
+const CampaignPhotoHighlights = lazy(
+  () => import("@/reports/CampaignPhotoHighlights"),
+);
+const OnShelfSummary = lazy(() => import("@/components/charts/OnShelfSummary"));
+const MonthHighlight = lazy(() => import("@/components/explain/MonthHighlight"));
+const ProgramBriefCard = lazy(() => import("./ProgramBriefCard"));
+const ReportEvidenceStrip = lazy(() => import("./ReportEvidenceStrip"));
+const RecapDecksCard = lazy(
+  () => import("@/components/pages/client-recap/RecapDecksCard"),
+);
 const LazyRankedBars = lazy(() =>
   import("@/components/charts/LazyReportBars").then((m) => ({
     default: m.LazyRankedBars,
@@ -567,7 +590,17 @@ const FieldPhotos: React.FC<{
           ))}
         </div>
       ) : null}
-      <CampaignPhotoHighlights photos={shown} />
+      <Suspense
+        fallback={
+          <div
+            className="min-h-[220px] rounded-lg animate-pulse"
+            style={{ background: "var(--spark-surface-2)" }}
+            aria-hidden="true"
+          />
+        }
+      >
+        <CampaignPhotoHighlights photos={shown} />
+      </Suspense>
     </div>
   );
 };
@@ -1005,6 +1038,11 @@ export function ProgramReportBody({
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [shareSheetMounted, setShareSheetMounted] = useState(false);
+  const openShareSheet = useCallback((open: boolean) => {
+    if (open) setShareSheetMounted(true);
+    setShareSheetOpen(open);
+  }, []);
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [rangePopoverOpen, setRangePopoverOpen] = useState(false);
@@ -1444,7 +1482,7 @@ export function ProgramReportBody({
             role="menuitem"
             onClick={() => {
               setExportMenuOpen(false);
-              setShareSheetOpen(true);
+              openShareSheet(true);
             }}
             disabled={!tenantId}
             title="Share a live public link or manage monthly report emails"
@@ -1738,86 +1776,96 @@ export function ProgramReportBody({
                                 "var(--spark-hairline, var(--spark-border))",
                             }}
                           >
-                            <DayPicker
-                              mode="range"
-                              numberOfMonths={2}
-                              showOutsideDays
-                              selected={selectedDayRange}
-                              defaultMonth={defaultCalendarMonth}
-                              onSelect={(next) => {
-                                startTransition(() => {
-                                  setCustomFrom(next?.from ? ymdLocal(next.from) : "");
-                                  setCustomTo(next?.to ? ymdLocal(next.to) : "");
-                                });
-                              }}
-                              className="text-xs tab-num select-none"
-                              classNames={{
-                                root: "w-full",
-                                months: "grid grid-cols-1 sm:grid-cols-2 gap-4 relative",
-                                month: "space-y-2",
-                                month_caption:
-                                  "flex items-center justify-center h-7 font-semibold text-xs",
-                                caption_label: "text-xs font-semibold",
-                                nav: "flex items-center justify-between absolute top-0 inset-x-0 z-10 pointer-events-none",
-                                button_previous:
-                                  "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
-                                button_next:
-                                  "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
-                                month_grid: "w-full border-collapse",
-                                weekdays: "grid grid-cols-7 mb-1",
-                                weekday:
-                                  "text-center text-[10.5px] font-medium py-0.5 opacity-60",
-                                week: "grid grid-cols-7",
-                                day: "p-0 text-center",
-                                day_button:
-                                  "w-full h-7 rounded-md text-xs font-medium cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]",
-                                today: "font-bold underline underline-offset-2",
-                                outside: "opacity-35",
-                                disabled: "opacity-25 cursor-not-allowed",
-                              }}
-                              styles={{
-                                root: { color: "var(--spark-text)" },
-                                range_start: {
-                                  backgroundColor: "var(--spark-lime)",
-                                  color: "var(--spark-on-accent)",
-                                  borderRadius: "6px 0 0 6px",
-                                  fontWeight: 700,
-                                },
-                                range_end: {
-                                  backgroundColor: "var(--spark-lime)",
-                                  color: "var(--spark-on-accent)",
-                                  borderRadius: "0 6px 6px 0",
-                                  fontWeight: 700,
-                                },
-                                range_middle: {
-                                  backgroundColor: "var(--spark-surface-2)",
-                                  color: "var(--spark-text)",
-                                  borderRadius: 0,
-                                },
-                                selected: {
-                                  backgroundColor: "var(--spark-lime)",
-                                  color: "var(--spark-on-accent)",
-                                  borderRadius: 6,
-                                  fontWeight: 700,
-                                },
-                              }}
-                              components={{
-                                Chevron: ({ orientation }) =>
-                                  orientation === "left" ? (
-                                    <ChevronLeft
-                                      size={14}
-                                      strokeWidth={2}
-                                      style={{ color: "var(--spark-text-secondary)" }}
-                                    />
-                                  ) : (
-                                    <ChevronRight
-                                      size={14}
-                                      strokeWidth={2}
-                                      style={{ color: "var(--spark-text-secondary)" }}
-                                    />
-                                  ),
-                              }}
-                            />
+                            <Suspense
+                              fallback={
+                                <div
+                                  className="spark-card min-h-[268px] sm:min-w-[460px] w-full animate-pulse"
+                                  aria-busy="true"
+                                  aria-label="Loading date picker"
+                                />
+                              }
+                            >
+                              <DayPicker
+                                mode="range"
+                                numberOfMonths={2}
+                                showOutsideDays
+                                selected={selectedDayRange}
+                                defaultMonth={defaultCalendarMonth}
+                                onSelect={(next) => {
+                                  startTransition(() => {
+                                    setCustomFrom(next?.from ? ymdLocal(next.from) : "");
+                                    setCustomTo(next?.to ? ymdLocal(next.to) : "");
+                                  });
+                                }}
+                                className="text-xs tab-num select-none"
+                                classNames={{
+                                  root: "w-full",
+                                  months: "grid grid-cols-1 sm:grid-cols-2 gap-4 relative",
+                                  month: "space-y-2",
+                                  month_caption:
+                                    "flex items-center justify-center h-7 font-semibold text-xs",
+                                  caption_label: "text-xs font-semibold",
+                                  nav: "flex items-center justify-between absolute top-0 inset-x-0 z-10 pointer-events-none",
+                                  button_previous:
+                                    "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
+                                  button_next:
+                                    "pointer-events-auto inline-flex items-center justify-center w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent hover:bg-[var(--spark-surface-2)]",
+                                  month_grid: "w-full border-collapse",
+                                  weekdays: "grid grid-cols-7 mb-1",
+                                  weekday:
+                                    "text-center text-[10.5px] font-medium py-0.5 opacity-60",
+                                  week: "grid grid-cols-7",
+                                  day: "p-0 text-center",
+                                  day_button:
+                                    "w-full h-7 rounded-md text-xs font-medium cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]",
+                                  today: "font-bold underline underline-offset-2",
+                                  outside: "opacity-35",
+                                  disabled: "opacity-25 cursor-not-allowed",
+                                }}
+                                styles={{
+                                  root: { color: "var(--spark-text)" },
+                                  range_start: {
+                                    backgroundColor: "var(--spark-lime)",
+                                    color: "var(--spark-on-accent)",
+                                    borderRadius: "6px 0 0 6px",
+                                    fontWeight: 700,
+                                  },
+                                  range_end: {
+                                    backgroundColor: "var(--spark-lime)",
+                                    color: "var(--spark-on-accent)",
+                                    borderRadius: "0 6px 6px 0",
+                                    fontWeight: 700,
+                                  },
+                                  range_middle: {
+                                    backgroundColor: "var(--spark-surface-2)",
+                                    color: "var(--spark-text)",
+                                    borderRadius: 0,
+                                  },
+                                  selected: {
+                                    backgroundColor: "var(--spark-lime)",
+                                    color: "var(--spark-on-accent)",
+                                    borderRadius: 6,
+                                    fontWeight: 700,
+                                  },
+                                }}
+                                components={{
+                                  Chevron: ({ orientation }) =>
+                                    orientation === "left" ? (
+                                      <ChevronLeft
+                                        size={14}
+                                        strokeWidth={2}
+                                        style={{ color: "var(--spark-text-secondary)" }}
+                                      />
+                                    ) : (
+                                      <ChevronRight
+                                        size={14}
+                                        strokeWidth={2}
+                                        style={{ color: "var(--spark-text-secondary)" }}
+                                      />
+                                    ),
+                                }}
+                              />
+                            </Suspense>
                             <div
                               className="flex items-center justify-between gap-2 pt-2 border-t text-[11px] tab-num"
                               style={{
@@ -2036,7 +2084,8 @@ export function ProgramReportBody({
 
           {tenantId && savedViewsOpen ? (
             <div className="print:hidden">
-              <SavedViewsDigestBar
+              <Suspense fallback={<PanelSkeleton label="Loading saved views" />}>
+                <SavedViewsDigestBar
                 surface="program_report"
                 currentFilters={{
                   range: rangeKey === "custom" ? "custom" : `${rangeKey}d`,
@@ -2079,6 +2128,7 @@ export function ProgramReportBody({
                 }}
                 defaultPlaceholder="e.g. Executive Weekly Program Summary"
               />
+              </Suspense>
             </div>
           ) : null}
 
@@ -2523,36 +2573,49 @@ export function ProgramReportBody({
                     key={`hero-wk|${tenantId}|${startYmd}|${endYmd}`}
                     fallback={null}
                   >
-                    <WeeklyUnitsOverlayBridge
-                      tenantId={tenantId}
-                      startDate={startYmd}
-                      endDate={endYmd}
-                      states={territoryArgs.states}
-                      chains={territoryArgs.chains}
-                      enabled={
-                        overlayMetric === "sold" || overlayMetric === "conversion"
+                    <Suspense
+                      fallback={
+                        <div className="min-h-[248px]" aria-hidden="true" />
                       }
                     >
-                      {(weeklyUnits) => (
-                        <Suspense
-                          fallback={
-                            <div className="min-h-[240px]" aria-hidden="true" />
-                          }
+                      {overlayMetric === "sold" ||
+                      overlayMetric === "conversion" ? (
+                        <WeeklyUnitsOverlayBridge
+                          tenantId={tenantId}
+                          startDate={startYmd}
+                          endDate={endYmd}
+                          states={territoryArgs.states}
+                          chains={territoryArgs.chains}
+                          enabled
                         >
-                          <ConsumersPerWeek
-                            tenantId={tenantId}
-                            startDate={startYmd}
-                            endDate={endYmd}
-                            metric={chartMetric}
-                            comparePrior={comparePrior}
-                            overlayMetric={overlayMetric}
-                            weeklyUnitsSeries={weeklyUnits}
-                            hideRestingHeadline
-                            height={248}
-                          />
-                        </Suspense>
+                          {(weeklyUnits) => (
+                            <ConsumersPerWeek
+                              tenantId={tenantId}
+                              startDate={startYmd}
+                              endDate={endYmd}
+                              metric={chartMetric}
+                              comparePrior={comparePrior}
+                              overlayMetric={overlayMetric}
+                              weeklyUnitsSeries={weeklyUnits}
+                              hideRestingHeadline
+                              height={248}
+                            />
+                          )}
+                        </WeeklyUnitsOverlayBridge>
+                      ) : (
+                        <ConsumersPerWeek
+                          tenantId={tenantId}
+                          startDate={startYmd}
+                          endDate={endYmd}
+                          metric={chartMetric}
+                          comparePrior={comparePrior}
+                          overlayMetric={overlayMetric}
+                          weeklyUnitsSeries={[]}
+                          hideRestingHeadline
+                          height={248}
+                        />
                       )}
-                    </WeeklyUnitsOverlayBridge>
+                    </Suspense>
                   </ErrorBoundary>
                 )}
               </div>
@@ -2561,10 +2624,12 @@ export function ProgramReportBody({
 
           {/* Shared Recap Decks (renders nothing when none are published) */}
           <div className="print:hidden">
-            <RecapDecksCard
-              tenantId={tenantId ? String(tenantId) : null}
-              staffView={isStaffView}
-            />
+            <Suspense fallback={null}>
+              <RecapDecksCard
+                tenantId={tenantId ? String(tenantId) : null}
+                staffView={isStaffView}
+              />
+            </Suspense>
           </div>
 
           {isBandVisibleInLens("overview", lens) && tenantId ? (
@@ -2590,15 +2655,19 @@ export function ProgramReportBody({
           ) : null}
 
           {isBandVisibleInLens("overview", lens) && tenantId ? (
-            <ReportEvidenceStrip tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+            <Suspense fallback={<PanelSkeleton label="Loading field evidence" />}>
+              <ReportEvidenceStrip tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+            </Suspense>
           ) : null}
 
           {isBandVisibleInLens("overview", lens) && tenantId ? (
-            <MonthHighlight
-              tenantId={tenantId}
-              month={monthOfDate(endYmd)}
-              className="spark-card p-5 sm:p-6 spark-print-keep"
-            />
+            <Suspense fallback={<PanelSkeleton label="Loading month highlight" />}>
+              <MonthHighlight
+                tenantId={tenantId}
+                month={monthOfDate(endYmd)}
+                className="spark-card p-5 sm:p-6 spark-print-keep"
+              />
+            </Suspense>
           ) : null}
 
           {isBandVisibleInLens("overview", lens) ? (
@@ -2760,16 +2829,26 @@ export function ProgramReportBody({
                       key={`funnel-tab|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
                       fallback={null}
                     >
-                      <ProgramInsightsBand
-                        tenantId={tenantId}
-                        startDate={startYmd}
-                        endDate={endYmd}
-                        states={territoryArgs.states}
-                        chains={territoryArgs.chains}
-                        periodLabel={range.label}
-                        band="funnel_only"
-                        onCrossFilterChain={toggleCrossChain}
-                      />
+                      <Suspense
+                        fallback={
+                          <div
+                            className="min-h-[240px] rounded-lg animate-pulse"
+                            style={{ background: "var(--spark-surface-2)" }}
+                            aria-hidden="true"
+                          />
+                        }
+                      >
+                        <ProgramInsightsBand
+                          tenantId={tenantId}
+                          startDate={startYmd}
+                          endDate={endYmd}
+                          states={territoryArgs.states}
+                          chains={territoryArgs.chains}
+                          periodLabel={range.label}
+                          band="funnel_only"
+                          onCrossFilterChain={toggleCrossChain}
+                        />
+                      </Suspense>
                     </ErrorBoundary>
                   )}
                 </div>
@@ -2787,50 +2866,58 @@ export function ProgramReportBody({
           ) : null}
 
           {isBandVisibleInLens("stores", lens) && tenantId ? (
-            <RecapFieldTotalsSection
-              tenantId={tenantId}
-              startDate={startYmd}
-              endDate={endYmd}
-            />
+            <Suspense fallback={<PanelSkeleton label="Loading recap totals" />}>
+              <RecapFieldTotalsSection
+                tenantId={tenantId}
+                startDate={startYmd}
+                endDate={endYmd}
+              />
+            </Suspense>
           ) : null}
 
           {isBandVisibleInLens("stores", lens) && tenantId ? (
             <div id="report-efficiency" className="spark-print-keep">
-              <FieldEfficiencySection
-                tenantId={tenantId}
-                startDate={startYmd}
-                endDate={endYmd}
-                extraChains={territoryArgs.chains}
-                extraStates={territoryArgs.states}
-                periodLabel={range.label}
-              />
+              <Suspense fallback={<PanelSkeleton label="Loading field efficiency" />}>
+                <FieldEfficiencySection
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  extraChains={territoryArgs.chains}
+                  extraStates={territoryArgs.states}
+                  periodLabel={range.label}
+                />
+              </Suspense>
               <ErrorBoundary
                 key={`insights-stores|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
                 fallback={null}
               >
-                <ProgramInsightsBand
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  states={territoryArgs.states}
-                  chains={territoryArgs.chains}
-                  periodLabel={range.label}
-                  band="stores"
-                  onCrossFilterChain={toggleCrossChain}
-                />
+                <Suspense fallback={<PanelSkeleton label="Loading store insights" />}>
+                  <ProgramInsightsBand
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    states={territoryArgs.states}
+                    chains={territoryArgs.chains}
+                    periodLabel={range.label}
+                    band="stores"
+                    onCrossFilterChain={toggleCrossChain}
+                  />
+                </Suspense>
               </ErrorBoundary>
             </div>
           ) : null}
 
           {isBandVisibleInLens("stores", lens) && tenantId ? (
-            <CohortAndRepeatSection
-              tenantId={tenantId}
-              startDate={startYmd}
-              endDate={endYmd}
-              extraChains={territoryArgs.chains}
-              extraStates={territoryArgs.states}
-              onCrossFilterChain={toggleCrossChain}
-            />
+            <Suspense fallback={<PanelSkeleton label="Loading repeat-store analysis" />}>
+              <CohortAndRepeatSection
+                tenantId={tenantId}
+                startDate={startYmd}
+                endDate={endYmd}
+                extraChains={territoryArgs.chains}
+                extraStates={territoryArgs.states}
+                onCrossFilterChain={toggleCrossChain}
+              />
+            </Suspense>
           ) : null}
 
           {isBandVisibleInLens("stores", lens) && tenantId ? (
@@ -2860,13 +2947,23 @@ export function ProgramReportBody({
                   borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
                 }}
               >
-                <VoiceIntelligencePanel
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  scope={territoryScope}
-                  compact
-                />
+                <Suspense
+                  fallback={
+                    <div
+                      className="min-h-[220px] rounded-lg animate-pulse"
+                      style={{ background: "var(--spark-surface-2)" }}
+                      aria-hidden="true"
+                    />
+                  }
+                >
+                  <VoiceIntelligencePanel
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    scope={territoryScope}
+                    compact
+                  />
+                </Suspense>
               </div>
             </section>
           ) : null}
@@ -2898,21 +2995,25 @@ export function ProgramReportBody({
           ) : null}
           {isBandVisibleInLens("shelf", lens) && tenantId ? (
             <div id="report-shelf" className="spark-print-keep">
-              <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              <Suspense fallback={<PanelSkeleton label="Loading shelf summary" />}>
+                <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+              </Suspense>
               <ErrorBoundary
                 key={`insights-shelf|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
                 fallback={null}
               >
-                <ProgramInsightsBand
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  states={territoryArgs.states}
-                  chains={territoryArgs.chains}
-                  periodLabel={range.label}
-                  band="shelf"
-                  onCrossFilterChain={toggleCrossChain}
-                />
+                <Suspense fallback={<PanelSkeleton label="Loading shelf insights" />}>
+                  <ProgramInsightsBand
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    states={territoryArgs.states}
+                    chains={territoryArgs.chains}
+                    periodLabel={range.label}
+                    band="shelf"
+                    onCrossFilterChain={toggleCrossChain}
+                  />
+                </Suspense>
               </ErrorBoundary>
             </div>
           ) : null}
@@ -2920,52 +3021,58 @@ export function ProgramReportBody({
         </div>
 
         {/* Docked Share & Schedule studio drawer */}
-        <SparkSheet
-          open={shareSheetOpen}
-          onOpenChange={setShareSheetOpen}
-          side="right"
-          eyebrow={`Reports · ${brandTitle}`}
-          title="Share & monthly schedule"
-        >
-          <div className="space-y-5">
-            <ProgramShareControl tenantId={tenantId || null} />
-
-            {tenantId ? (
-              <ErrorBoundary
-                key={`exec-snapshot|${tenantId}`}
-                fallback={null}
-              >
-                <Suspense fallback={null}>
-                  <ExecutiveSnapshotCard tenantId={tenantId} embeddedInSheet />
-                </Suspense>
-              </ErrorBoundary>
-            ) : null}
-
-            <div
-              className="rounded-xl p-4 space-y-2"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px solid var(--spark-border)",
-              }}
+        {shareSheetOpen || shareSheetMounted ? (
+          <Suspense fallback={null}>
+            <SparkSheet
+              open={shareSheetOpen}
+              onOpenChange={openShareSheet}
+              side="right"
+              eyebrow={`Reports · ${brandTitle}`}
+              title="Share & monthly schedule"
             >
-              <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
-                Live Google Sheets sync &amp; Excel Data Pack
-              </p>
-              <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
-                Push all 8 client-safe tables straight to Google Sheets, download a formatted .xlsx workbook, or connect Looker Studio / Power BI via CSV feeds.
-              </p>
-              <Link
-                to="/ai-connector#data-sync"
-                onClick={() => setShareSheetOpen(false)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold no-underline hover:underline"
-                style={{ color: "var(--spark-ok-ink)" }}
-              >
-                <span>Open Data Sync &amp; BI Feeds</span>
-                <ArrowRight size={12.5} aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-        </SparkSheet>
+              <div className="space-y-5">
+                <Suspense fallback={<PanelSkeleton label="Loading share link" />}>
+                  <ProgramShareControl tenantId={tenantId || null} />
+                </Suspense>
+
+                {tenantId ? (
+                  <ErrorBoundary
+                    key={`exec-snapshot|${tenantId}`}
+                    fallback={null}
+                  >
+                    <Suspense fallback={<PanelSkeleton label="Loading monthly snapshot" />}>
+                      <ExecutiveSnapshotCard tenantId={tenantId} embeddedInSheet />
+                    </Suspense>
+                  </ErrorBoundary>
+                ) : null}
+
+                <div
+                  className="rounded-xl p-4 space-y-2"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <p className="text-xs font-semibold m-0" style={{ color: "var(--spark-text)" }}>
+                    Live Google Sheets sync &amp; Excel Data Pack
+                  </p>
+                  <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+                    Push all 8 client-safe tables straight to Google Sheets, download a formatted .xlsx workbook, or connect Looker Studio / Power BI via CSV feeds.
+                  </p>
+                  <Link
+                    to="/ai-connector#data-sync"
+                    onClick={() => openShareSheet(false)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold no-underline hover:underline"
+                    style={{ color: "var(--spark-ok-ink)" }}
+                  >
+                    <span>Open Data Sync &amp; BI Feeds</span>
+                    <ArrowRight size={12.5} aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </SparkSheet>
+          </Suspense>
+        ) : null}
 
         {buyerPackOpen ? (
           <Suspense fallback={null}>

@@ -65,6 +65,24 @@ import {
   rollupWindowDates,
   type RollupWindowPreset,
 } from "./unbilledRollupWindow";
+import {
+  buildInvoicesCsv,
+  CLIENT_STATUS_TABS,
+  computeDraftInvoiceTotals,
+  computeDraftLineAmount,
+  computeInvoiceKpis,
+  countForInvoiceTab,
+  filterBillingInvoices,
+  formatBillingDate as formatDate,
+  formatMoney,
+  isInvoiceOverdue,
+  overdueDaysCount,
+  parseBillingNumber as num,
+  STATUS_TABS,
+  stripPct,
+  visibleBillingInvoices,
+  type InvoiceStatusFilter as StatusFilter,
+} from "./billingHelpers";
 
 /**
  * Spark v2 — Billing & Invoices (Stripe + Midday web pattern).
@@ -93,68 +111,6 @@ function apiOrigin(): string {
 const invoicePdfUrl = (token: string): string =>
   `${apiOrigin()}/api/public/invoice/${encodeURIComponent(token)}/pdf`;
 
-type StatusFilter = "all" | "draft" | "sent" | "overdue" | "paid" | "void";
-
-const STATUS_TABS: { key: StatusFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "draft", label: "Draft" },
-  { key: "sent", label: "Sent" },
-  { key: "overdue", label: "Overdue" },
-  { key: "paid", label: "Paid" },
-  { key: "void", label: "Void" },
-];
-
-const CLIENT_STATUS_TABS: { key: StatusFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "sent", label: "Open" },
-  { key: "overdue", label: "Overdue" },
-  { key: "paid", label: "Paid" },
-  { key: "void", label: "Void" },
-];
-
-function todayLocalYmd(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
-function isInvoiceOverdue(invoice: Pick<Invoice, "status" | "dueDate">): boolean {
-  if (invoice.status !== "sent" || !invoice.dueDate) return false;
-  const dueYmd = invoice.dueDate.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueYmd)) return false;
-  return dueYmd < todayLocalYmd();
-}
-
-function overdueDaysCount(dueDate: string | null | undefined): number {
-  if (!dueDate) return 0;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dueDate);
-  if (!m) return 0;
-  const due = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const diff = Math.floor((now.getTime() - due.getTime()) / 86_400_000);
-  return diff > 0 ? diff : 0;
-}
-
-const formatDate = (raw: string | null | undefined): string => {
-  if (!raw) return "—";
-  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
-  if (ymd) {
-    return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])).toLocaleDateString(
-      "en-US",
-      { month: "short", day: "numeric", year: "numeric" },
-    );
-  }
-  try {
-    return new Date(raw).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return raw;
-  }
-};
-
 const formatDateTime = (raw: string | null | undefined): string => {
   if (!raw) return "";
   try {
@@ -167,24 +123,6 @@ const formatDateTime = (raw: string | null | undefined): string => {
     });
   } catch {
     return raw;
-  }
-};
-
-const num = (raw: string | null | undefined): number => {
-  if (raw == null) return 0;
-  const n = Number(String(raw).trim().replace(/[$,]/g, ""));
-  return Number.isFinite(n) ? n : 0;
-};
-
-const formatMoney = (amount: number, currency: string): string => {
-  const code = (currency || "USD").toUpperCase();
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: code,
-    }).format(amount);
-  } catch {
-    return `${code} ${amount.toFixed(2)}`;
   }
 };
 
@@ -307,7 +245,7 @@ const newLine = (): DraftLine => ({
   eventId: null,
 });
 
-const lineAmount = (l: DraftLine): number => num(l.quantity) * num(l.unitPrice);
+const lineAmount = (l: DraftLine): number => computeDraftLineAmount(l);
 
 const LineItemEditor: React.FC<{
   lines: DraftLine[];
@@ -320,10 +258,10 @@ const LineItemEditor: React.FC<{
   const remove = (key: string) => onChange(lines.filter((l) => l.key !== key));
   const add = () => onChange([...lines, newLine()]);
 
-  const subtotal = lines.reduce((sum, l) => sum + lineAmount(l), 0);
-  const taxPct = num(taxRate);
-  const taxAmount = subtotal * (taxPct / 100);
-  const total = subtotal + taxAmount;
+  const { subtotal, taxPct, taxAmount, total } = computeDraftInvoiceTotals(
+    lines,
+    taxRate,
+  );
 
   return (
     <div>
@@ -1273,38 +1211,7 @@ const InvoiceRow: React.FC<{
 };
 
 function downloadInvoicesCsv(invoices: readonly Invoice[]) {
-  const esc = (v: string | number | null | undefined) => {
-    const s = v == null ? "" : String(v);
-    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  const headers = [
-    "Invoice #",
-    "Status",
-    "Client",
-    "Issued",
-    "Due Date",
-    "Paid At",
-    "Subtotal",
-    "Tax Rate (%)",
-    "Total",
-    "Currency",
-    "Notes",
-  ];
-  const rows = invoices.map((inv) => [
-    inv.number,
-    isInvoiceOverdue(inv) ? "overdue" : inv.status,
-    inv.clientName,
-    inv.issueDate,
-    inv.dueDate,
-    inv.paidAt,
-    inv.subtotal,
-    inv.taxRate,
-    inv.total,
-    inv.currency,
-    inv.notes,
-  ]);
-  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const csv = buildInvoicesCsv(invoices);
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1351,76 +1258,19 @@ const BillingLedgerBody: React.FC<{
     { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
 
-  const allInvoices = useMemo(() => {
-    const raw = data?.invoices ?? [];
-    return readOnly ? raw.filter((inv) => inv.status !== "draft") : raw;
-  }, [data, readOnly]);
+  const allInvoices = useMemo(
+    () => visibleBillingInvoices(data?.invoices ?? [], readOnly),
+    [data, readOnly],
+  );
 
   const currency = allInvoices[0]?.currency ?? "USD";
 
-  const kpis = useMemo(() => {
-    let openSum = 0;
-    let openCount = 0;
-    let overdueSum = 0;
-    let overdueCount = 0;
-    let paidSum = 0;
-    let paidCount = 0;
-    let draftSum = 0;
-    let draftCount = 0;
-    let voidSum = 0;
-    let voidCount = 0;
+  const kpis = useMemo(() => computeInvoiceKpis(allInvoices), [allInvoices]);
 
-    for (const inv of allInvoices) {
-      const amt = num(inv.total);
-      if (inv.status === "sent") {
-        openSum += amt;
-        openCount += 1;
-        if (isInvoiceOverdue(inv)) {
-          overdueSum += amt;
-          overdueCount += 1;
-        }
-      } else if (inv.status === "paid") {
-        paidSum += amt;
-        paidCount += 1;
-      } else if (inv.status === "draft") {
-        draftSum += amt;
-        draftCount += 1;
-      } else if (inv.status === "void") {
-        voidSum += amt;
-        voidCount += 1;
-      }
-    }
-    return {
-      openSum,
-      openCount,
-      overdueSum,
-      overdueCount,
-      paidSum,
-      paidCount,
-      draftSum,
-      draftCount,
-      voidSum,
-      voidCount,
-    };
-  }, [allInvoices]);
-
-  const filteredInvoices = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return allInvoices.filter((inv) => {
-      if (status === "overdue") {
-        if (!isInvoiceOverdue(inv)) return false;
-      } else if (status !== "all") {
-        if (inv.status !== status) return false;
-      }
-      if (!q) return true;
-      return (
-        inv.number.toLowerCase().includes(q) ||
-        inv.clientName.toLowerCase().includes(q) ||
-        (inv.notes || "").toLowerCase().includes(q) ||
-        inv.lineItems.some((li) => li.description.toLowerCase().includes(q))
-      );
-    });
-  }, [allInvoices, status, searchQuery]);
+  const filteredInvoices = useMemo(
+    () => filterBillingInvoices(allInvoices, status, searchQuery),
+    [allInvoices, status, searchQuery],
+  );
 
   const [statusCommit, settingStatus] =
     useMutation<SetInvoiceStatusMutationType>(SetInvoiceStatusMutation);
@@ -1488,22 +1338,8 @@ const BillingLedgerBody: React.FC<{
   };
 
   const visibleTabs = readOnly ? CLIENT_STATUS_TABS : STATUS_TABS;
-  const countForTab = (key: StatusFilter): number => {
-    switch (key) {
-      case "all":
-        return allInvoices.length;
-      case "draft":
-        return kpis.draftCount;
-      case "sent":
-        return kpis.openCount;
-      case "overdue":
-        return kpis.overdueCount;
-      case "paid":
-        return kpis.paidCount;
-      case "void":
-        return kpis.voidCount;
-    }
-  };
+  const countForTab = (key: StatusFilter): number =>
+    countForInvoiceTab(key, allInvoices.length, kpis);
 
   const kpiCards: Array<{
     key: StatusFilter;
@@ -1766,11 +1602,6 @@ const BillingLedgerBody: React.FC<{
     </div>
   );
 };
-
-function stripPct(raw: string | null | undefined): string {
-  if (raw == null) return "";
-  return String(raw).trim().replace(/[$%,]/g, "");
-}
 
 type GenerateTarget = {
   tenantId: string;

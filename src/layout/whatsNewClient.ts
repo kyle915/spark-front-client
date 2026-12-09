@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08s4",
+    date: "December 8, 2026",
+    title: "Faster Reports, Activation Plans & Recap Page Loads",
+    items: [
+      "Cut initial download weight by more than half across Program Reports, Activation Plans, and Recap detail pages so headline metrics and tables open immediately while maps, charts, calendars, and secondary drawers stream in on demand.",
+      "Reduced background downloads on sign-in and sped up large Recap list queries for snappier workspace navigation.",
+    ],
+  },
+  {
     id: "2026-12-08s2",
     date: "December 8, 2026",
     title: "Live Calendar Feeds, Brand Setup Wizard, Portfolio Portal, Slack/Teams Alerts & Light/Dark Polish",

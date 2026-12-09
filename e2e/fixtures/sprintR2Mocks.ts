@@ -1089,6 +1089,7 @@ export async function installSprintR2Mocks(
           suggestions: ["Which stores converted best this month?"],
           questionsPerHour: 20,
           questionsLeftThisHour: 19,
+          sessions: [],
           turns: [],
         },
       });
@@ -1850,6 +1851,7 @@ export async function installSprintR2Mocks(
             states: [],
             activations: [],
             photos: [],
+            lowStockAlerts: [],
           },
         });
         return;
@@ -1916,6 +1918,7 @@ export async function installSprintR2Mocks(
                   },
                 ]
               : [],
+          lowStockAlerts: [],
         },
       });
       return;
@@ -2453,11 +2456,82 @@ export async function installSprintR2Mocks(
       return;
     }
 
+    if (
+      operationName === "VoiceIntelligenceQueriesTenantQuery" ||
+      queryText.includes("tenantVoiceIntelligence")
+    ) {
+      await fulfill({
+        tenantVoiceIntelligence: {
+          tenantId:
+            typeof variables.tenantId === "string"
+              ? variables.tenantId
+              : TENANT_A.id,
+          startDate:
+            typeof variables.startDate === "string" ? variables.startDate : null,
+          endDate:
+            typeof variables.endDate === "string" ? variables.endDate : null,
+          recapsAnalyzed: 0,
+          purchaseIntent: {
+            likely: 0,
+            mixed: 0,
+            unlikely: 0,
+            unknown: 0,
+            likelyPct: null,
+          },
+          topObjections: [],
+          topCompetitors: [],
+          topThemes: [],
+          bySku: [],
+          byRetailer: [],
+          byMarket: [],
+          verbatimQuotes: [],
+          quoteClusters: [],
+        },
+      });
+      return;
+    }
+
+    if (
+      operationName === "VoiceIntelligenceQueriesSentimentQuery" ||
+      queryText.includes("tenantSentiment")
+    ) {
+      await fulfill({
+        tenantSentiment: {
+          overallSentiment: "positive",
+          positivePct: 86,
+          summary: "Shoppers highlighted the crisp citrus finish and zero-sugar profile.",
+          sampleSize: 42,
+          themes: [{ label: "Citrus flavor", tone: "positive" }],
+        },
+      });
+      return;
+    }
+
+    if (
+      operationName === "VoiceIntelligenceQueriesWeeklyNarrationQuery" ||
+      queryText.includes("tenantWeeklyNarration")
+    ) {
+      await fulfill({ tenantWeeklyNarration: null });
+      return;
+    }
+
+    if (
+      operationName === "OpsCleanRecapQueueQuery" ||
+      queryText.includes("opsCleanRecapQueue")
+    ) {
+      await fulfill({ opsCleanRecapQueue: [] });
+      return;
+    }
+
     await route.fallback();
   };
 
   await page.route("**/graphql", handleR2Graphql);
   await page.route("**/undefined", handleR2Graphql);
+  // Gracefully decline SSE streaming so AskAiModal falls back to mocked TenantAiAnswerQuery with zero 404 noise.
+  await page.route("**/api/brand-chat/stream", async (route) => {
+    await route.fulfill({ status: 204, body: "" });
+  });
 
   return {
     mutations,

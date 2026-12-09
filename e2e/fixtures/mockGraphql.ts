@@ -574,10 +574,18 @@ function buildGraphqlData(
         sold: 312,
         engagements: 810,
         pct: 38.5,
+        previousSold: 260,
+        previousEngagements: 760,
         previousPct: 34.1,
         previousLabel: "prior 30d",
+        currentLabel: "This period",
         sparseNote: null,
+        drySold: 0,
+        dryEngagements: 0,
         dryRecaps: 0,
+        unpairedDryRecaps: 0,
+        recaps: 18,
+        previousRecaps: 14,
         retailSold: 312,
         retailEngagements: 810,
         onPremSold: 0,
@@ -640,6 +648,20 @@ function buildGraphqlData(
           { product: "Berry Reserve 12oz", samples: 380 },
         ],
       },
+    };
+  }
+
+  if (op === "OnboardingTenantIdentityQuery") {
+    return {
+      tenant: null,
+      darkTheme: null,
+      lightTheme: null,
+    };
+  }
+
+  if (op === "OnboardingWorkspaceOverviewQuery") {
+    return {
+      workspaceOverview: null,
     };
   }
 
@@ -1200,8 +1222,8 @@ function buildGraphqlData(
     };
   }
 
-  // SPA-35 Buyer Pitch Decks — share card on /buyer-report loads this query
-  // alongside the main buyer report. Missing mock → undefined → .length crash.
+  // SPA-35 Buyer Pitch Decks — share card on /buyer-report & Client Home
+  // SharedDeckEngagementStrip load this query alongside buyerInquiries.
   if (
     op === "PitchDeckQueriesBuyerPitchDecksQuery" ||
     queryText.includes("buyerPitchDecks")
@@ -1224,10 +1246,91 @@ function buildGraphqlData(
           revokedAt: null,
           photoCount: 2,
           viewCount: 0,
+          lastViewedAt: null,
+          inquiryCount: 0,
+          lastInquiryAt: null,
           createdAt: "2026-11-20T18:00:00Z",
           createdByEmail: "admin@sparkdemo.example",
         },
       ],
+      buyerInquiries: [],
+    };
+  }
+  if (
+    op === "ProgramShareLinkQuery" ||
+    queryText.includes("programShareLink(")
+  ) {
+    return {
+      programShareLink: {
+        enabled: false,
+        token: null,
+        expiresAt: null,
+        expired: false,
+        views: 0,
+        lastViewedAt: null,
+      },
+    };
+  }
+  if (
+    op === "ShelfOosRadarQuery" ||
+    queryText.includes("shelfVoiceHub(")
+  ) {
+    return {
+      shelfVoiceHub: {
+        status: "empty",
+        startDate: "2026-10-24",
+        endDate: "2026-11-22",
+        notFoundCount: 0,
+        oosGapsCount: 0,
+        stores: [],
+        shelfPhotos: [],
+      },
+    };
+  }
+  if (
+    op === "UpcomingLowStockShiftsQuery" ||
+    queryText.includes("upcomingLowStockShifts(")
+  ) {
+    return {
+      upcomingLowStockShifts: [],
+    };
+  }
+  if (
+    op === "ConsumerBreakdownQuery" ||
+    op === "ConsumersPerEventQuery" ||
+    queryText.includes("tenantConsumerBreakdown")
+  ) {
+    return {
+      tenantConsumerBreakdown: {
+        total: 810,
+        recaps: 18,
+        events: 18,
+        storeCount: 2,
+        stateCount: 2,
+        byWeek: [
+          { weekStart: "2026-11-02", consumers: 240, recaps: 5 },
+          { weekStart: "2026-11-09", consumers: 270, recaps: 6 },
+          { weekStart: "2026-11-16", consumers: 300, recaps: 7 },
+        ],
+        byStore: [
+          {
+            label: "Whole Foods #104 — Austin, TX",
+            kind: "named",
+            consumers: 420,
+            recaps: 9,
+          },
+          {
+            label: "Sprouts #218 — Denver, CO",
+            kind: "named",
+            consumers: 390,
+            recaps: 9,
+          },
+        ],
+        byState: [
+          { label: "TX", kind: "named", consumers: 420, recaps: 9 },
+          { label: "CO", kind: "named", consumers: 390, recaps: 9 },
+        ],
+      },
     };
   }
   if (
@@ -1295,23 +1398,6 @@ function buildGraphqlData(
         tenants: [],
       },
     };
-  }
-  if (queryText.includes("tenantActivationBreakdown")) {
-    return {
-      tenantActivationBreakdown: {
-        buckets: [
-          { key: "retail", label: "Retail", count: 4 },
-          { key: "onprem", label: "On-Premise", count: 1 },
-          { key: "event", label: "Event", count: 2 },
-        ],
-      },
-    };
-  }
-  if (queryText.includes("tenantConversionKpis")) {
-    return { tenantConversionKpis: null };
-  }
-  if (queryText.includes("tenantSkuPulse")) {
-    return { tenantSkuPulse: null };
   }
   if (queryText.includes("executiveSummary") || op.includes("ExecutiveSummary")) {
     return { executiveSummary: null };
@@ -1905,6 +1991,7 @@ function buildGraphqlData(
         states: Array.from(new Set(activations.map((a) => a.state))),
         activations,
         photos: [],
+        lowStockAlerts: [],
       },
     };
   }
@@ -2144,6 +2231,69 @@ function buildGraphqlData(
         lookupAvailable: false,
       },
     };
+  }
+
+  if (
+    op === "VoiceIntelligenceQueriesTenantQuery" ||
+    queryText.includes("tenantVoiceIntelligence")
+  ) {
+    return {
+      tenantVoiceIntelligence: {
+        tenantId:
+          typeof variables.tenantId === "string"
+            ? variables.tenantId
+            : TENANT_A.id,
+        startDate:
+          typeof variables.startDate === "string" ? variables.startDate : null,
+        endDate:
+          typeof variables.endDate === "string" ? variables.endDate : null,
+        recapsAnalyzed: 0,
+        purchaseIntent: {
+          likely: 0,
+          mixed: 0,
+          unlikely: 0,
+          unknown: 0,
+          likelyPct: null,
+        },
+        topObjections: [],
+        topCompetitors: [],
+        topThemes: [],
+        bySku: [],
+        byRetailer: [],
+        byMarket: [],
+        verbatimQuotes: [],
+        quoteClusters: [],
+      },
+    };
+  }
+
+  if (
+    op === "VoiceIntelligenceQueriesSentimentQuery" ||
+    queryText.includes("tenantSentiment")
+  ) {
+    return {
+      tenantSentiment: {
+        overallSentiment: "positive",
+        positivePct: 86,
+        summary: "Shoppers highlighted the crisp citrus finish and zero-sugar profile.",
+        sampleSize: 42,
+        themes: [{ label: "Citrus flavor", tone: "positive" }],
+      },
+    };
+  }
+
+  if (
+    op === "VoiceIntelligenceQueriesWeeklyNarrationQuery" ||
+    queryText.includes("tenantWeeklyNarration")
+  ) {
+    return { tenantWeeklyNarration: null };
+  }
+
+  if (
+    op === "OpsCleanRecapQueueQuery" ||
+    queryText.includes("opsCleanRecapQueue")
+  ) {
+    return { opsCleanRecapQueue: [] };
   }
 
   if (queryText.includes("attention") || queryText.includes("Attention")) {

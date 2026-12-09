@@ -30,25 +30,16 @@ import {
   type UpcomingAttentionFilter,
   type UpcomingHorizonDays,
 } from "./upcomingFilters";
+import {
+  formatUpcomingLocation as locationOf,
+  isDayInUpcomingWindow,
+  shouldIncludeUpcomingRequest,
+  sortUpcomingRows,
+} from "./upcomingHelpers";
 
 type UpcomingRequestRow = NonNullable<
   NonNullable<RequestsQueryType["response"]["requests"]["edges"][number]>["node"]
 >;
-
-function locationOf(
-  name: string,
-  retailer: string | null | undefined,
-  address: string | null | undefined,
-): string {
-  const same = (a: string, b: string) =>
-    a.trim().toLowerCase() === b.trim().toLowerCase();
-  const parts: string[] = [];
-  const r = (retailer ?? "").trim();
-  const a = (address ?? "").trim();
-  if (r && !same(r, name)) parts.push(r);
-  if (a && !same(a, name) && !(r && same(a, r))) parts.push(a);
-  return parts.join(" · ");
-}
 
 function UpcomingHeader({
   horizonDays,
@@ -124,12 +115,12 @@ const Inner: React.FC<{
     for (const n of events) {
       if (isClient && scope.active && !matchesTerritoryEvent(n, scope)) continue;
       const day = venueDayOf(n);
-      if (!day || day < today || day > end) continue;
+      if (!isDayInUpcomingWindow(day, today, end)) continue;
       const name = n.name ?? "Untitled";
       out.push({
         uuid: String(n.uuid),
         name,
-        date: day,
+        date: day!,
         sortAt: n.startTime ?? n.date ?? "",
         startRaw: n.startTime ?? null,
         endRaw: n.endTime ?? null,
@@ -148,17 +139,23 @@ const Inner: React.FC<{
     const seenEventUuids = new Set(out.map((r) => r.uuid));
     for (const r of requests) {
       const day = venueDayOf(r);
-      if (!day || day < today || day > end) continue;
+      if (!isDayInUpcomingWindow(day, today, end)) continue;
       const slug = (r.status?.slug ?? r.status?.name ?? "")
         .toString()
         .toLowerCase();
-      if (r.event?.uuid && seenEventUuids.has(String(r.event.uuid))) continue;
-      if (slug === "done" || slug === "completed" || slug === "declined") continue;
+      if (
+        !shouldIncludeUpcomingRequest(
+          { statusSlug: slug, eventUuid: r.event?.uuid },
+          seenEventUuids,
+        )
+      ) {
+        continue;
+      }
       const name = r.retailer?.name ?? r.name ?? "Untitled";
       out.push({
         uuid: String(r.uuid),
         name,
-        date: day,
+        date: day!,
         sortAt: r.startTime ?? r.date ?? "",
         startRaw: r.startTime ?? null,
         endRaw: r.endTime ?? null,
@@ -171,9 +168,7 @@ const Inner: React.FC<{
       });
     }
 
-    return out.sort(
-      (a, b) => a.date.localeCompare(b.date) || a.sortAt.localeCompare(b.sortAt),
-    );
+    return sortUpcomingRows(out);
   }, [events, requests, today, end, isClient, scope]);
 
   const attentionCount = useMemo(

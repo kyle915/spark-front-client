@@ -46,10 +46,8 @@ import {
   Truck,
   Users,
 } from "lucide-react";
-import { QRCodeCanvas } from "qrcode.react";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
-import SparkSheet from "@/shared/SparkSheet";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { caseDropPublicUrl } from "@/utils/publicHosts";
 import { useAlertStore } from "@/store/alertStore";
@@ -76,14 +74,7 @@ import type { ApproveRequestMutation as ApproveRequestMutationType } from "@api/
 import { UpdatePlanStopMutation } from "@/api/mutations/UpdatePlanStopMutation";
 import type { UpdatePlanStopMutation as UpdatePlanStopMutationType } from "@api/mutations/__generated__/UpdatePlanStopMutation.graphql";
 import ActivationPlanPipelineStrip from "@/plans/ActivationPlanPipelineStrip";
-import AddPlanActivationSheet from "@/plans/AddPlanActivationSheet";
-import PlanFormSheet from "@/plans/PlanFormSheet";
-import {
-  PlanCalendarView,
-  PlanCoverageMapView,
-  type PlanScheduleRow,
-} from "@/plans/PlanCalendarAndMap";
-import PlanResultsTab from "@/plans/PlanResultsTab";
+import type { PlanScheduleRow } from "@/plans/PlanCalendarAndMap";
 import {
   PLAN_CHANNELS,
   PLAN_CHANNEL_ORDER,
@@ -111,7 +102,6 @@ import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { requestDateKey } from "@/lib/requestDateKey";
-import RequestQuickPeekSheet from "@/requests/RequestQuickPeekSheet";
 import {
   stepQuickPeekIndex,
   type QuickPeekItem,
@@ -126,6 +116,26 @@ import "@/plans/plans.css";
 
 const BuyerProofPackSheet = lazy(
   () => import("@/components/pages/reports/BuyerProofPackSheet"),
+);
+const SparkSheet = lazy(() => import("@/shared/SparkSheet"));
+const LazyQrCodeCanvas = lazy(() => import("@/shared/LazyQrCodeCanvas"));
+const AddPlanActivationSheet = lazy(
+  () => import("@/plans/AddPlanActivationSheet"),
+);
+const PlanFormSheet = lazy(() => import("@/plans/PlanFormSheet"));
+const PlanCalendarView = lazy(() =>
+  import("@/plans/PlanCalendarAndMap").then((m) => ({
+    default: m.PlanCalendarView,
+  })),
+);
+const PlanCoverageMapView = lazy(() =>
+  import("@/plans/PlanCalendarAndMap").then((m) => ({
+    default: m.PlanCoverageMapView,
+  })),
+);
+const PlanResultsTab = lazy(() => import("@/plans/PlanResultsTab"));
+const RequestQuickPeekSheet = lazy(
+  () => import("@/requests/RequestQuickPeekSheet"),
 );
 
 type PlanRequestNode = NonNullable<
@@ -388,6 +398,7 @@ const PlanScheduleSection: React.FC<{
     label?: string;
   } | null>(null);
   const [peekIndex, setPeekIndex] = useState<number>(-1);
+  const [peekSheetMounted, setPeekSheetMounted] = useState(false);
   const [shippingRowId, setShippingRowId] = useState<string | null>(null);
   const [trackingDraft, setTrackingDraft] = useState("");
   const [trackingOnlyEdit, setTrackingOnlyEdit] = useState(false);
@@ -401,11 +412,13 @@ const PlanScheduleSection: React.FC<{
     tracking: string | null;
     trackingUrl: string | null;
   } | null>(null);
+  const [qrSheetMounted, setQrSheetMounted] = useState(false);
   const qrWrapRef = useRef<HTMLDivElement | null>(null);
 
   const [staffingEditRow, setStaffingEditRow] = useState<NonNullable<PlanRequestNode> | null>(
     null,
   );
+  const [staffingSheetMounted, setStaffingSheetMounted] = useState(false);
   const [editNeedsBas, setEditNeedsBas] = useState(true);
   const [editBaCount, setEditBaCount] = useState("1");
   const [editDate, setEditDate] = useState("");
@@ -549,6 +562,7 @@ const PlanScheduleSection: React.FC<{
     );
     const hasBas =
       row.baCount != null ? row.baCount > 0 : ch !== "product_seeding";
+    setStaffingSheetMounted(true);
     setStaffingEditRow(row);
     setEditNeedsBas(hasBas);
     setEditBaCount(
@@ -621,7 +635,10 @@ const PlanScheduleSection: React.FC<{
 
   const openPeekForRow = (row: PlanScheduleRow) => {
     const idx = filteredRows.findIndex((r) => r.id === row.id);
-    if (idx >= 0) setPeekIndex(idx);
+    if (idx >= 0) {
+      setPeekSheetMounted(true);
+      setPeekIndex(idx);
+    }
   };
 
   const handleApprovePeekItem = (item: QuickPeekItem) => {
@@ -865,20 +882,40 @@ const PlanScheduleSection: React.FC<{
       </div>
 
       {viewMode === "calendar" ? (
-        <PlanCalendarView
-          rows={filteredRows}
-          startDate={startDate}
-          endDate={endDate}
-          canEdit={canEdit}
-          onSelectRow={openPeekForRow}
-          onAddForWeek={(weekMondayIso) => onOpenAdd(weekMondayIso)}
-        />
+        <Suspense
+          fallback={
+            <div
+              className="spark-card min-h-[360px] p-6 animate-pulse"
+              aria-busy="true"
+              aria-label="Loading calendar view"
+            />
+          }
+        >
+          <PlanCalendarView
+            rows={filteredRows}
+            startDate={startDate}
+            endDate={endDate}
+            canEdit={canEdit}
+            onSelectRow={openPeekForRow}
+            onAddForWeek={(weekMondayIso) => onOpenAdd(weekMondayIso)}
+          />
+        </Suspense>
       ) : viewMode === "map" ? (
-        <PlanCoverageMapView
-          rows={filteredRows}
-          scopeKey={`${planUuid}|${channelFilter}|${statusFilter}`}
-          onSelectRow={openPeekForRow}
-        />
+        <Suspense
+          fallback={
+            <div
+              className="spark-card min-h-[420px] p-6 animate-pulse"
+              aria-busy="true"
+              aria-label="Loading map view"
+            />
+          }
+        >
+          <PlanCoverageMapView
+            rows={filteredRows}
+            scopeKey={`${planUuid}|${channelFilter}|${statusFilter}`}
+            onSelectRow={openPeekForRow}
+          />
+        </Suspense>
       ) : filteredRows.length === 0 ? (
         <div className="text-center py-10 px-4 space-y-3">
           <p className="spark-support mx-auto">
@@ -1023,7 +1060,10 @@ const PlanScheduleSection: React.FC<{
                       <td className="px-2 py-3 text-sm align-top">
                         <button
                           type="button"
-                          onClick={() => setPeekIndex(rowIdx)}
+                          onClick={() => {
+                            setPeekSheetMounted(true);
+                            setPeekIndex(rowIdx);
+                          }}
                           className="text-left hover:underline font-medium cursor-pointer"
                         >
                           {venue}
@@ -1366,7 +1406,8 @@ const PlanScheduleSection: React.FC<{
                             {isDrop && r.caseDropProofToken ? (
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                  setQrSheetMounted(true);
                                   setQrTarget({
                                     venue,
                                     address: r.address || "",
@@ -1374,8 +1415,8 @@ const PlanScheduleSection: React.FC<{
                                     token: r.caseDropProofToken!,
                                     tracking,
                                     trackingUrl: r.carrierTrackingUrl ?? null,
-                                  })
-                                }
+                                  });
+                                }}
                                 className="plans-chip text-[11px]"
                                 style={{ padding: "0.22rem 0.6rem" }}
                                 title="Open no-login 1-tap QR Box Received + Photo link"
@@ -1430,16 +1471,18 @@ const PlanScheduleSection: React.FC<{
         </div>
       )}
 
-      <SparkSheet
-        open={staffingEditRow !== null}
-        onOpenChange={(open) => {
-          if (!open && !savingStaffingEdit) setStaffingEditRow(null);
-        }}
-        dismissDisabled={savingStaffingEdit}
-        side="right"
-        size="md"
-        eyebrow="Stop BA Staffing & Logistics"
-        title={staffingEditRow ? venueLabel(staffingEditRow) : "Edit BA details"}
+      {staffingEditRow !== null || staffingSheetMounted ? (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={staffingEditRow !== null}
+            onOpenChange={(open) => {
+              if (!open && !savingStaffingEdit) setStaffingEditRow(null);
+            }}
+            dismissDisabled={savingStaffingEdit}
+            side="right"
+            size="md"
+            eyebrow="Stop BA Staffing & Logistics"
+            title={staffingEditRow ? venueLabel(staffingEditRow) : "Edit BA details"}
         footer={
           <div className="flex items-center justify-end gap-2">
             <SparkGhostButton
@@ -1645,40 +1688,58 @@ const PlanScheduleSection: React.FC<{
             </label>
           </form>
         ) : null}
-      </SparkSheet>
+          </SparkSheet>
+        </Suspense>
+      ) : null}
 
-      <SparkSheet
-        open={qrTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setQrTarget(null);
-        }}
-        side="right"
-        size="md"
-        eyebrow="Case Drop Delivery Proof"
-        title={qrTarget?.venue || "QR Delivery Card"}
-      >
-        {qrTarget ? (
-          <div className="space-y-4">
-            <p className="text-xs leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
-              Print on the box slip or text this link to the store buyer or
-              receiver. One tap confirms <strong>Box Received + Photo</strong>{" "}
-              with no login or BA shift required.
-            </p>
-            <div
-              ref={qrWrapRef}
-              className="rounded-2xl p-5 flex flex-col items-center gap-3 text-center"
-              style={{
-                background: "#ffffff",
-                border: "1px solid var(--spark-border)",
-                color: "#14160f",
-              }}
-            >
-              <QRCodeCanvas
-                value={caseDropPublicUrl(qrTarget.token)}
-                size={210}
-                level="M"
-                includeMargin
-              />
+      {qrTarget !== null || qrSheetMounted ? (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={qrTarget !== null}
+            onOpenChange={(open) => {
+              if (!open) setQrTarget(null);
+            }}
+            side="right"
+            size="md"
+            eyebrow="Case Drop Delivery Proof"
+            title={qrTarget?.venue || "QR Delivery Card"}
+          >
+            {qrTarget ? (
+              <div className="space-y-4">
+                <p className="text-xs leading-relaxed" style={{ color: "var(--spark-text-secondary)" }}>
+                  Print on the box slip or text this link to the store buyer or
+                  receiver. One tap confirms <strong>Box Received + Photo</strong>{" "}
+                  with no login or BA shift required.
+                </p>
+                <div
+                  ref={qrWrapRef}
+                  className="rounded-2xl p-5 flex flex-col items-center gap-3 text-center"
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid var(--spark-border)",
+                    color: "#14160f",
+                  }}
+                >
+                  <Suspense
+                    fallback={
+                      <div
+                        className="rounded-xl animate-pulse"
+                        style={{
+                          width: 210,
+                          height: 210,
+                          background: "var(--spark-surface-2)",
+                        }}
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    <LazyQrCodeCanvas
+                      value={caseDropPublicUrl(qrTarget.token)}
+                      size={210}
+                      level="M"
+                      includeMargin
+                    />
+                  </Suspense>
               <div>
                 <p className="text-sm font-bold m-0">{qrTarget.venue}</p>
                 {qrTarget.cases > 0 ? (
@@ -1764,27 +1825,33 @@ const PlanScheduleSection: React.FC<{
             </div>
           </div>
         ) : null}
-      </SparkSheet>
+          </SparkSheet>
+        </Suspense>
+      ) : null}
 
-      <RequestQuickPeekSheet
-        open={activePeekItem !== null}
-        onOpenChange={(open) => {
-          if (!open) setPeekIndex(-1);
-        }}
-        item={activePeekItem}
-        nextItem={nextPeekItem}
-        index={peekIndex}
-        total={peekItems.length}
-        onStep={(delta) =>
-          setPeekIndex((cur) => stepQuickPeekIndex(cur, peekItems.length, delta))
-        }
-        onOpenFull={(item) => {
-          setPeekIndex(-1);
-          navigate(item.fullHref);
-        }}
-        onApprove={canEdit ? handleApprovePeekItem : undefined}
-        approving={approvingOne}
-      />
+      {activePeekItem !== null || peekSheetMounted ? (
+        <Suspense fallback={null}>
+          <RequestQuickPeekSheet
+            open={activePeekItem !== null}
+            onOpenChange={(open) => {
+              if (!open) setPeekIndex(-1);
+            }}
+            item={activePeekItem}
+            nextItem={nextPeekItem}
+            index={peekIndex}
+            total={peekItems.length}
+            onStep={(delta) =>
+              setPeekIndex((cur) => stepQuickPeekIndex(cur, peekItems.length, delta))
+            }
+            onOpenFull={(item) => {
+              setPeekIndex(-1);
+              navigate(item.fullHref);
+            }}
+            onApprove={canEdit ? handleApprovePeekItem : undefined}
+            approving={approvingOne}
+          />
+        </Suspense>
+      ) : null}
 
       {pendingDetach ? (
         <SparkConfirm
@@ -1987,8 +2054,14 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
     [],
   );
   const [editSheetOpen, setEditSheetOpen] = useState(false);
+  const [editSheetMounted, setEditSheetMounted] = useState(false);
+  const openEditDrawer = () => {
+    setEditSheetMounted(true);
+    setEditSheetOpen(true);
+  };
   const [showAttach, setShowAttach] = useState(false);
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [addSheetMounted, setAddSheetMounted] = useState(false);
   const [addSheetDate, setAddSheetDate] = useState<string | null>(null);
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -2346,6 +2419,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
 
   const openAddDrawer = (seededDate?: string) => {
     setAddSheetDate(seededDate ?? plan.startDate ?? null);
+    setAddSheetMounted(true);
     setAddSheetOpen(true);
   };
 
@@ -2517,7 +2591,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
               {canEditPlan ? (
                 <button
                   type="button"
-                  onClick={() => setEditSheetOpen(true)}
+                  onClick={openEditDrawer}
                   className="text-xs font-medium hover:underline cursor-pointer"
                   style={{
                     background: "transparent",
@@ -2593,7 +2667,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
             </span>
             <button
               type="button"
-              onClick={() => setEditSheetOpen(true)}
+              onClick={openEditDrawer}
               className="font-semibold hover:underline cursor-pointer"
               style={{
                 background: "transparent",
@@ -2668,7 +2742,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
         ) : null}
 
         {canEditPlan ? (
-          <SparkGhostButton onClick={() => setEditSheetOpen(true)}>
+          <SparkGhostButton onClick={openEditDrawer}>
             <span className="inline-flex items-center gap-1.5">
               <Pencil size={13} aria-hidden="true" />
               Edit plan
@@ -2966,34 +3040,42 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
       )}
 
       {/* 6. Drawers & Confirm Dialogs */}
-      <PlanFormSheet
-        open={editSheetOpen}
-        onOpenChange={setEditSheetOpen}
-        mode="edit"
-        planId={plan.id}
-        tenantId={tenantId}
-        isAdmin={isAdmin}
-        ownerOptions={ownerOptions}
-        initialValues={editInitialValues}
-        onSaved={() => bump()}
-      />
+      {editSheetOpen || editSheetMounted ? (
+        <Suspense fallback={null}>
+          <PlanFormSheet
+            open={editSheetOpen}
+            onOpenChange={setEditSheetOpen}
+            mode="edit"
+            planId={plan.id}
+            tenantId={tenantId}
+            isAdmin={isAdmin}
+            ownerOptions={ownerOptions}
+            initialValues={editInitialValues}
+            onSaved={() => bump()}
+          />
+        </Suspense>
+      ) : null}
 
-      <AddPlanActivationSheet
-        open={addSheetOpen}
-        onOpenChange={setAddSheetOpen}
-        planId={plan.id}
-        planName={plan.name}
-        tenantId={tenantId}
-        planChannels={planChannels}
-        planMarkets={plan.markets}
-        planStartDate={plan.startDate}
-        planEndDate={plan.endDate}
-        defaultDate={addSheetDate}
-        defaultStateCode={defaultState}
-        defaultStaffing={planStaffing}
-        focusSkus={plan.focusSkus}
-        onAdded={bump}
-      />
+      {addSheetOpen || addSheetMounted ? (
+        <Suspense fallback={null}>
+          <AddPlanActivationSheet
+            open={addSheetOpen}
+            onOpenChange={setAddSheetOpen}
+            planId={plan.id}
+            planName={plan.name}
+            tenantId={tenantId}
+            planChannels={planChannels}
+            planMarkets={plan.markets}
+            planStartDate={plan.startDate}
+            planEndDate={plan.endDate}
+            defaultDate={addSheetDate}
+            defaultStateCode={defaultState}
+            defaultStaffing={planStaffing}
+            focusSkus={plan.focusSkus}
+            onAdded={bump}
+          />
+        </Suspense>
+      ) : null}
 
       {buyerPackOpen ? (
         <Suspense fallback={null}>

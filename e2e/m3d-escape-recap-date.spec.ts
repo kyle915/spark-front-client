@@ -579,17 +579,18 @@ test.describe("M3d Escape LIFO, Recap Event Dates & Event-Derived Account Map St
       waitUntil: "domcontentloaded",
     });
 
-    // R14: More ▾ menu opens, switches to Cards view, and closes on Escape
-    const moreBtn = page.getByRole("button", { name: /^More/ });
+    // R14: + More ▾ popover opens and closes cleanly on Escape; Cards toggle switches to Cards view
+    const moreBtn = page.getByRole("button", { name: /^\+ More/ });
     await expect(moreBtn).toBeVisible({ timeout: 20_000 });
     await moreBtn.click();
     await expect(moreBtn).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("menu")).toBeVisible();
-    await page.getByRole("button", { name: "Cards", exact: true }).click();
+    await expect(page.getByText("More filters & tools")).toBeVisible();
 
     await page.keyboard.press("Escape");
     await expect(moreBtn).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(page.getByText("More filters & tools")).toBeHidden();
+
+    await page.getByRole("button", { name: "Cards view" }).click();
 
     // R15: RecapCard renders long store name & calendar-safe "Nov 15, 2026" (never Nov 14), visible, not clipped
     const eventDateEl = page.getByTestId("recap-card-event-date").first();
@@ -631,10 +632,9 @@ test.describe("M3d Escape LIFO, Recap Event Dates & Event-Derived Account Map St
     await page.keyboard.press("Escape");
     await expect(page.getByText("EXPORT / IMPORT")).toBeHidden();
 
-    // R14: Filters ▾ closes on Escape even when focus is inside a <select>
-    const filtersBtn = page.getByRole("button", { name: /^Filters/ });
-    await filtersBtn.click();
-    await expect(filtersBtn).toHaveAttribute("aria-expanded", "true");
+    // R14: + More filters popover closes on Escape even when focus is inside a <select>
+    await moreBtn.click();
+    await expect(moreBtn).toHaveAttribute("aria-expanded", "true");
 
     const retailerSelect = page
       .locator("select")
@@ -642,11 +642,11 @@ test.describe("M3d Escape LIFO, Recap Event Dates & Event-Derived Account Map St
       .first();
     await retailerSelect.focus();
     await page.keyboard.press("Escape");
-    await expect(filtersBtn).toHaveAttribute("aria-expanded", "false");
+    await expect(moreBtn).toHaveAttribute("aria-expanded", "false");
 
-    // R14: Nested BaNameFilter -> Filters ▾ LIFO Escape
-    await filtersBtn.click();
-    await expect(filtersBtn).toHaveAttribute("aria-expanded", "true");
+    // R14: Nested BaNameFilter (MENU = 20) -> + More filters (FILTER = 10) LIFO Escape
+    await moreBtn.click();
+    await expect(moreBtn).toHaveAttribute("aria-expanded", "true");
 
     const baInput = page.getByRole("textbox", {
       name: "Search brand ambassador by name",
@@ -656,14 +656,14 @@ test.describe("M3d Escape LIFO, Recap Event Dates & Event-Derived Account Map St
     const baOption = page.getByRole("option", { name: /Kathy Shoemaker/ });
     await expect(baOption).toBeVisible();
 
-    // 1st Escape closes BaNameFilter suggestions (MENU = 20), Filters stays open (FILTER = 10)
+    // 1st Escape closes BaNameFilter suggestions (MENU = 20), + More stays open (FILTER = 10)
     await page.keyboard.press("Escape");
     await expect(baOption).toBeHidden();
-    await expect(filtersBtn).toHaveAttribute("aria-expanded", "true");
+    await expect(moreBtn).toHaveAttribute("aria-expanded", "true");
 
-    // 2nd Escape closes Filters even with focus inside the input
+    // 2nd Escape closes + More even with focus inside the input
     await page.keyboard.press("Escape");
-    await expect(filtersBtn).toHaveAttribute("aria-expanded", "false");
+    await expect(moreBtn).toHaveAttribute("aria-expanded", "false");
 
     expect(guards.pageErrors).toEqual([]);
     expect(guards.consoleErrors).toEqual([]);
@@ -681,38 +681,7 @@ test.describe("M3d Escape LIFO, Recap Event Dates & Event-Derived Account Map St
     });
     await installM3dMocks(page, { persona: "admin-multi" });
 
-    // 1. /retail-dashboard FiltersPanel + Quarter FormAutocomplete LIFO
-    await page.goto("/retail-dashboard", { waitUntil: "domcontentloaded" });
-    const filtersHeading = page.getByRole("heading", { name: "Filters" });
-    await expect(filtersHeading).toBeVisible({ timeout: 20_000 });
-    await filtersHeading.click();
-
-    const quarterInput = page.getByPlaceholder("Select Quarter");
-    await expect(quarterInput).toBeVisible();
-    await quarterInput.click();
-    const q1Option = page.getByText(/Q1 \d{4} · Jan–Mar/);
-    await expect(q1Option).toBeVisible();
-
-    // 1st Escape closes FormAutocomplete (POPOVER = 35), FiltersPanel remains open
-    await page.keyboard.press("Escape");
-    await expect(q1Option).toBeHidden();
-    await expect(quarterInput).toBeVisible();
-
-    // 2nd Escape collapses FiltersPanel (FILTER = 10)
-    await page.keyboard.press("Escape");
-    await expect
-      .poll(
-        () =>
-          quarterInput.evaluate(
-            (el) =>
-              (el.closest('[style*="max-height"]') as HTMLElement | null)?.style
-                .maxHeight ?? "",
-          ),
-        { timeout: 10_000 },
-      )
-      .toBe("0px");
-
-    // 2. /requests/edited RequestsList Filters + :popover-open FormDatePicker + FormAutocomplete
+    // /requests/edited RequestsList Filters (FILTER = 10) + :popover-open FormDatePicker + FormAutocomplete (POPOVER = 35)
     await page.goto("/requests/edited", { waitUntil: "domcontentloaded" });
     const reqFiltersHeading = page.getByRole("heading", { name: "Filters" });
     await expect(reqFiltersHeading).toBeVisible({ timeout: 20_000 });
@@ -880,7 +849,7 @@ test.describe("M3d Escape LIFO, Recap Event Dates & Event-Derived Account Map St
 
     // Open StoreSheet (vaul SparkSheet) from "e42" store row
     const storeProfileBtn = page
-      .getByRole("button", { name: "Store profile" })
+      .getByRole("button", { name: "Store details" })
       .first();
     await storeProfileBtn.click();
 

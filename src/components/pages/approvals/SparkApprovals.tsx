@@ -2314,9 +2314,10 @@ const OpsCleanQueueInner: React.FC = () => {
     },
   );
 
+  const cleanQueue = data?.opsCleanRecapQueue;
   const brands = useMemo<OpsCleanQueueBrand[]>(
     () =>
-      (data.opsCleanRecapQueue ?? [])
+      (cleanQueue ?? [])
         .filter((g) => g.totalPendingCount > 0)
         .map((g) => ({
           tenantId: g.tenantId,
@@ -2326,7 +2327,7 @@ const OpsCleanQueueInner: React.FC = () => {
           totalPendingCount: g.totalPendingCount,
           oldestPendingDays: g.oldestPendingDays,
         })),
-    [data.opsCleanRecapQueue],
+    [cleanQueue],
   );
 
   const totals = useMemo(() => {

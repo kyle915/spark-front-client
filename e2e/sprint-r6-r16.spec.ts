@@ -558,7 +558,7 @@ test.describe("F23: R11 Brand Kit proposal workflow & admin-only review queue", 
       page.getByRole("region", { name: "Pending Brand Kit reviews" }),
     ).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Propose update" }).click();
+    await page.getByRole("button", { name: "Propose kit update" }).click();
     const sheet = page.getByRole("dialog", {
       name: /Propose Brand Kit update/i,
     });
@@ -589,7 +589,7 @@ test.describe("F23: R11 Brand Kit proposal workflow & admin-only review queue", 
     });
 
     // Submit proposal #1 -> Decline
-    await page.getByRole("button", { name: "Propose update" }).click();
+    await page.getByRole("button", { name: "Propose kit update" }).click();
     await page.locator("#brand-kit-msrp").fill("5.49");
     await page.locator("#brand-kit-summary-note").fill("Proposal to decline");
     await page.getByRole("button", { name: "Submit for Ignite review" }).click();
@@ -606,7 +606,7 @@ test.describe("F23: R11 Brand Kit proposal workflow & admin-only review queue", 
     await expect(page.getByText("$4.99")).toBeVisible();
 
     // Submit proposal #2 -> Approve & publish to BAs
-    await page.getByRole("button", { name: "Propose update" }).click();
+    await page.getByRole("button", { name: "Propose kit update" }).click();
     await page.locator("#brand-kit-msrp").fill("5.99");
     await page
       .locator("#brand-kit-talking-points")
@@ -787,7 +787,15 @@ test.describe("F25: R13 Co-branded 2x canvas card copy, CORS fallback & PNG down
       mocks: { accountMapMode: "e42" },
     });
 
-    const copyBtn = page.getByRole("button", { name: /Copy card/i }).first();
+    const moreActionsBtn = page
+      .getByRole("button", { name: "More actions" })
+      .first();
+    await expect(moreActionsBtn).toBeVisible();
+    await moreActionsBtn.click();
+
+    const copyBtn = page
+      .getByRole("button", { name: /Copy share card/i })
+      .first();
     await expect(copyBtn).toBeVisible();
     const downloadPromise = page.waitForEvent("download", { timeout: 10_000 });
     await copyBtn.click();
@@ -816,7 +824,11 @@ test.describe("F27–F29: R14 LIFO Escape/!saving, R15 US-TZ Calendar Date & R16
     const firstRow = page
       .locator("tbody tr:not(.spark-tracker-group-row)")
       .first();
-    await firstRow.getByRole("button", { name: /Quick edit/i }).click();
+    await firstRow
+      .getByRole("button", { name: /More actions for/i })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "Quick edit" }).click();
     const popover = page
       .locator('[role="dialog"]')
       .filter({ has: page.locator('input[type="date"]') })
@@ -864,15 +876,13 @@ test.describe("F27–F29: R14 LIFO Escape/!saving, R15 US-TZ Calendar Date & R16
       // Desktop 1440x900 /recaps/list
       await openR6Route(page, {
         path: "/recaps/list?status=approved&range=all",
-        readyText: /^More/,
+        readyText: /^\+ More/,
         persona: "admin-multi",
         width: 1440,
         height: 900,
         mocks: { recapMode: "long-store" },
       });
-      await page.getByRole("button", { name: /^More/ }).click();
-      await page.getByRole("button", { name: "Cards", exact: true }).click();
-      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Cards view" }).click();
 
       const dateEl = page.getByTestId("recap-card-event-date").first();
       await expect(dateEl).toBeVisible({ timeout: 20_000 });
@@ -915,7 +925,7 @@ test.describe("F27–F29: R14 LIFO Escape/!saving, R15 US-TZ Calendar Date & R16
       const clientGuards = attachCrashGuards(clientPage);
       await openR6Route(clientPage, {
         path: "/my-approvals",
-        readyText: "Awaiting your approval.",
+        readyText: "Awaiting your approval",
         persona: "client-single",
         width: 1440,
         height: 900,
@@ -963,7 +973,7 @@ test.describe("F27–F29: R14 LIFO Escape/!saving, R15 US-TZ Calendar Date & R16
     ).toBeVisible();
 
     const storeBtn = page
-      .getByRole("button", { name: "Store profile" })
+      .getByRole("button", { name: "Store details" })
       .first();
     await storeBtn.click();
     const dialog = page.getByRole("dialog");
@@ -1008,7 +1018,7 @@ test.describe("Cross-Feature Workflows & Mobile/Desktop Integrity (S9–S19)", (
         { path: "/client-dashboard", readyText: "Home" },
         { path: "/brand-kit", readyText: "Live field talking points" },
         { path: "/reports/sku-scorecard", readyText: "Flavor & SKU Scorecard" },
-        { path: "/account-map", readyText: "Total Wine Event Store" },
+        { path: "/account-map", readyText: "Coverage pins" },
       ]) {
         await openR6Route(page, {
           path: route.path,

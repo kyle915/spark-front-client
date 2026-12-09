@@ -1,6 +1,12 @@
 import { Link } from "react-router";
 import { Store } from "lucide-react";
-import { dayToDate } from "@/utils/venueDay";
+import {
+  formatUpcomingDayHeading as fmtDay,
+  formatUpcomingTimeRange as fmtTimeRange,
+  groupUpcomingRowsByDay,
+  isQuietUpcomingStatus,
+  isUpcomingRowReschedulable,
+} from "./upcomingHelpers";
 
 /**
  * The Upcoming schedule: one list per day, a row per event. Time first in a
@@ -32,51 +38,9 @@ export type UpcomingRow = {
   address?: string | null;
 };
 
-const fmtDay = (iso: string) =>
-  dayToDate(iso).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-  });
-
-/** Hour/minute of a venue wall-clock string ("2026-05-29T07:00:00" or "07:00"). */
-function clock(raw: string | null | undefined): { h: number; m: string } | null {
-  if (!raw) return null;
-  const match = String(raw).match(/(?:T|\s|^)(\d{1,2}):(\d{2})/);
-  if (!match) return null;
-  return { h: parseInt(match[1], 10), m: match[2] };
-}
-
-function fmtClock(c: { h: number; m: string }, withMeridiem: boolean): string {
-  const h12 = ((c.h + 11) % 12) + 1;
-  const base = c.m === "00" ? `${h12}` : `${h12}:${c.m}`;
-  return withMeridiem ? `${base} ${c.h >= 12 ? "PM" : "AM"}` : base;
-}
-
-/**
- * "6:30 – 9 AM", "10:30 AM – 2 PM"; the start alone when there is no end.
- * `startFull` always carries AM/PM, for the phone layout where start and end
- * stack on two lines and a bare "7" would not read as a time.
- */
-function fmtTimeRange(
-  startRaw: string | null | undefined,
-  endRaw: string | null | undefined,
-): { start: string; startFull: string; end: string } {
-  const s = clock(startRaw);
-  const e = clock(endRaw);
-  if (!s) return { start: "Time TBD", startFull: "Time TBD", end: "" };
-  const full = fmtClock(s, true);
-  if (!e) return { start: full, startFull: full, end: "" };
-  const sameHalf = s.h >= 12 === e.h >= 12;
-  return { start: fmtClock(s, !sameHalf), startFull: full, end: fmtClock(e, true) };
-}
-
-/** Statuses that are the normal state of a scheduled event: no pill. */
-const QUIET = new Set(["", "approved", "scheduled", "confirmed", "booked"]);
-
 function StatusPill({ row }: { row: UpcomingRow }) {
   const slug = row.statusSlug;
-  const showStatus = !QUIET.has(slug);
+  const showStatus = !isQuietUpcomingStatus(slug);
   const pending = slug === "pending" || slug === "queue";
   const missingAddress = row.hasAddress === false;
   if (!showStatus && !missingAddress) return null;
@@ -94,8 +58,6 @@ function StatusPill({ row }: { row: UpcomingRow }) {
   );
 }
 
-const NON_RESCHEDULABLE = new Set(["cancelled", "canceled", "declined", "done", "completed"]);
-
 function Row({
   row,
   onReschedule,
@@ -109,10 +71,7 @@ function Row({
   const to =
     row.source === "event" ? `/event/view/${row.uuid}` : `/request/view/${row.uuid}`;
   const name = row.name.trim() || "Untitled";
-  const canReschedule =
-    Boolean(onReschedule) &&
-    row.source === "event" &&
-    !NON_RESCHEDULABLE.has(row.statusSlug);
+  const canReschedule = Boolean(onReschedule) && isUpcomingRowReschedulable(row);
   return (
     <li className="flex items-center justify-between gap-2">
       <Link
@@ -196,13 +155,7 @@ export function UpcomingList({
   onReschedule?: (row: UpcomingRow) => void;
   onPeekStore?: (row: UpcomingRow) => void;
 }) {
-  const groups = new Map<string, UpcomingRow[]>();
-  for (const r of rows) {
-    const key = r.date.slice(0, 10);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(r);
-  }
-  const days = Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
+  const days = groupUpcomingRowsByDay(rows);
 
   return (
     <div className="space-y-6">

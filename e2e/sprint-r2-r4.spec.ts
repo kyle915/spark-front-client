@@ -184,18 +184,18 @@ function parseCspDirectives(csp: string): Map<string, string[]> {
 
 /* ───────────────────────── F1: R2-Charts ───────────────────────── */
 
-test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta snap-back", () => {
-  test("hovering across weekly buckets updates CountReel & delta badge and snaps back on mouseleave", async ({
+test.describe("R2-Charts: Weekly consumer chart hover/scrub readout & prior-window comparison", () => {
+  test("hovering across weekly buckets updates hover readout and clears on mouseleave", async ({
     page,
   }) => {
     const guards = attachCrashGuards(page);
     await openR2Route(page, {
       path: "/reports",
-      readyText: "Sampling velocity & account breakdown",
+      readyText: "Consumers sampled per week",
       mocks: { chartMode: "multi" },
     });
 
-    const weeklySection = page.locator("#report-velocity");
+    const weeklySection = page.locator("#report-kpis");
     await expect(weeklySection).toBeVisible({ timeout: 15_000 });
     await expect(weeklySection).toContainText("Consumers sampled per week");
 
@@ -209,22 +209,24 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
     expect(box).not.toBeNull();
     if (!box) throw new Error("Missing weekly chart canvas bounding box");
 
-    // Scope CountReel strictly inside #report-velocity (never outer DOM / #report-kpis).
-    const reel = weeklySection
-      .locator(".spark-ops-reel, number-flow-react")
+    // Headline Consumers sampled KPI inside #report-kpis displays the full window consumer total.
+    const headlineConsumers = weeklySection
+      .locator("dt", { hasText: /^Consumers sampled$/ })
+      .locator("xpath=following-sibling::dd[1]")
       .first();
-    await expect(reel).toBeVisible();
+    await expect(headlineConsumers).toBeVisible();
 
     const expectedTotal = R2_WEEKLY_BUCKETS.reduce(
       (sum, b) => sum + b.consumers,
       0,
     );
     await expect
-      .poll(async () => parseDigits(await readReelText(reel)), {
+      .poll(async () => parseDigits(await readReelText(headlineConsumers)), {
         timeout: 4_000,
       })
       .toBe(expectedTotal);
 
+    const hoverCard = weeklySection.locator('[data-chart-hover-card="true"]');
     const bucketValues = new Set<number>(
       R2_WEEKLY_BUCKETS.map((b) => b.consumers),
     );
@@ -238,7 +240,12 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
       await expect
         .poll(
           async () => {
-            const hoveredVal = parseDigits(await readReelText(reel));
+            if ((await hoverCard.count()) === 0) return false;
+            const currentValText = await hoverCard
+              .locator("div.font-bold")
+              .first()
+              .innerText();
+            const hoveredVal = parseDigits(currentValText);
             if (bucketValues.has(hoveredVal) && hoveredVal !== expectedTotal) {
               observedHoveredValues.add(hoveredVal);
               return true;
@@ -252,14 +259,15 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
 
     expect(
       observedHoveredValues.size,
-      "Expected hovering across multiple buckets to update CountReel to distinct bucket values",
+      "Expected hovering across multiple buckets to update ChartHoverCard to distinct bucket values",
     ).toBeGreaterThanOrEqual(2);
 
-    // Move pointer off the chart and verify snap-back to baseline total.
+    // Move pointer off the chart and verify hover card dismisses cleanly while baseline total holds.
     await page.mouse.move(Math.max(0, box.x - 30), Math.max(0, box.y - 30));
     await canvas.dispatchEvent("mouseleave");
+    await expect(hoverCard).toHaveCount(0, { timeout: 4_000 });
     await expect
-      .poll(async () => parseDigits(await readReelText(reel)), {
+      .poll(async () => parseDigits(await readReelText(headlineConsumers)), {
         timeout: 4_000,
       })
       .toBe(expectedTotal);
@@ -267,22 +275,27 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
     assertNoCrashes(guards);
   });
 
-  test("hovering weekly chart also updates delta badge during scrub and restores on mouseleave", async ({
+  test("hovering weekly chart also shows prior-window comparison readout and clears on mouseleave", async ({
     page,
   }) => {
     const guards = attachCrashGuards(page);
     await openR2Route(page, {
       path: "/reports",
-      readyText: "Sampling velocity & account breakdown",
+      readyText: "Consumers sampled per week",
       mocks: { chartMode: "multi" },
     });
 
     await page
-      .getByRole("button", { name: /Compare prior window/i })
+      .getByRole("button", { name: /Date range and compare prior window/i })
       .click();
+    await page
+      .getByRole("switch", { name: /Compare prior window/i })
+      .click();
+    await page.keyboard.press("Escape");
 
-    const deltaRegion = page.locator("#report-velocity");
+    const deltaRegion = page.locator("#report-kpis");
     await expect(deltaRegion).toBeVisible({ timeout: 15_000 });
+    await expect(deltaRegion).toContainText("compared to prior window");
 
     const canvas = deltaRegion
       .locator('canvas[aria-label*="Consumers sampled per week"]')
@@ -293,34 +306,15 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
     expect(box).not.toBeNull();
     if (!box) throw new Error("Missing weekly chart canvas bounding box for delta test");
 
-    const weeklyCard = deltaRegion
-      .locator(".spark-ops-reel, number-flow-react")
-      .first();
-    await expect(weeklyCard).toBeVisible();
-    const expectedTotal = R2_WEEKLY_BUCKETS.reduce(
-      (sum, b) => sum + b.consumers,
-      0,
-    );
-    await expect
-      .poll(async () => parseDigits(await readReelText(weeklyCard)), {
-        timeout: 4_000,
-      })
-      .toBe(expectedTotal);
-
-    const initialVelocityText = await deltaRegion.innerText();
-
+    const hoverCard = deltaRegion.locator('[data-chart-hover-card="true"]');
     await page.mouse.move(box.x + box.width * 0.76, box.y + box.height * 0.45);
-    await expect
-      .poll(async () => await deltaRegion.innerText(), { timeout: 2_000 })
-      .not.toBe(initialVelocityText);
+    await expect(hoverCard).toBeVisible({ timeout: 2_000 });
+    await expect(hoverCard).toContainText("Prior");
+    await expect(hoverCard).toContainText("Variance");
 
     await page.mouse.move(Math.max(0, box.x - 24), Math.max(0, box.y - 24));
     await canvas.dispatchEvent("mouseleave");
-    await expect
-      .poll(async () => parseDigits(await readReelText(weeklyCard)), {
-        timeout: 4_000,
-      })
-      .toBe(expectedTotal);
+    await expect(hoverCard).toHaveCount(0, { timeout: 4_000 });
 
     assertNoCrashes(guards);
   });
@@ -331,17 +325,18 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
     const guards = attachCrashGuards(page);
     await openR2Route(page, {
       path: "/reports",
-      readyText: "Sampling velocity & account breakdown",
+      readyText: "Consumers sampled per week",
       mocks: { chartMode: "multi" },
     });
 
-    const weeklySection = page.locator("#report-velocity");
+    const weeklySection = page.locator("#report-kpis");
     await expect(weeklySection).toBeVisible({ timeout: 15_000 });
 
-    const reel = weeklySection
-      .locator(".spark-ops-reel, number-flow-react")
+    const headlineConsumers = weeklySection
+      .locator("dt", { hasText: /^Consumers sampled$/ })
+      .locator("xpath=following-sibling::dd[1]")
       .first();
-    await expect(reel).toBeVisible();
+    await expect(headlineConsumers).toBeVisible();
 
     const expectedTotal = R2_WEEKLY_BUCKETS.reduce(
       (sum, b) => sum + b.consumers,
@@ -351,7 +346,7 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
       R2_WEEKLY_BUCKETS.map((b) => b.consumers),
     );
     await expect
-      .poll(async () => parseDigits(await readReelText(reel)), {
+      .poll(async () => parseDigits(await readReelText(headlineConsumers)), {
         timeout: 4_000,
       })
       .toBe(expectedTotal);
@@ -381,6 +376,7 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
       throw new Error("Missing weekly canvas bounding box after Chart toggle");
     }
 
+    const hoverCard = weeklySection.locator('[data-chart-hover-card="true"]');
     const observedHoveredValues = new Set<number>();
     for (const frac of [0.18, 0.48, 0.78]) {
       await page.mouse.move(
@@ -390,7 +386,12 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
       await expect
         .poll(
           async () => {
-            const val = parseDigits(await readReelText(reel));
+            if ((await hoverCard.count()) === 0) return false;
+            const currentValText = await hoverCard
+              .locator("div.font-bold")
+              .first()
+              .innerText();
+            const val = parseDigits(currentValText);
             if (bucketValues.has(val) && val !== expectedTotal) {
               observedHoveredValues.add(val);
               return true;
@@ -404,16 +405,12 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
 
     expect(
       observedHoveredValues.size,
-      "Expected post-toggle chart scrubbing to update CountReel across >=2 distinct buckets",
+      "Expected post-toggle chart scrubbing to update ChartHoverCard across >=2 distinct buckets",
     ).toBeGreaterThanOrEqual(2);
 
     await page.mouse.move(Math.max(0, box.x - 24), Math.max(0, box.y - 24));
     await canvas.dispatchEvent("mouseleave");
-    await expect
-      .poll(async () => parseDigits(await readReelText(reel)), {
-        timeout: 4_000,
-      })
-      .toBe(expectedTotal);
+    await expect(hoverCard).toHaveCount(0, { timeout: 4_000 });
 
     assertNoCrashes(guards);
   });
@@ -424,7 +421,7 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
     const guards = attachCrashGuards(page);
     await openR2Route(page, {
       path: "/reports",
-      readyText: "Sampling velocity & account breakdown",
+      readyText: "No approved recaps in these weeks yet.",
       mocks: { chartMode: "empty" },
     });
 
@@ -444,11 +441,11 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub CountReel & delta sn
     const guards = attachCrashGuards(page);
     await openR2Route(page, {
       path: "/reports",
-      readyText: "Sampling velocity & account breakdown",
+      readyText: "Consumers sampled per week",
       mocks: { chartMode: "single" },
     });
 
-    const weeklySection = page.locator("#report-velocity");
+    const weeklySection = page.locator("#report-kpis");
     await expect(weeklySection).toBeVisible({ timeout: 15_000 });
     const canvas = weeklySection
       .locator('canvas[aria-label*="Consumers sampled per week"]')
@@ -713,8 +710,11 @@ test.describe("R2-Tracker: MasterTracker keyboard navigation, guards & inline qu
     await page.keyboard.type("jkx");
 
     await expect(searchInput).toHaveValue("jkx");
-    await expect(rows.nth(0).locator('input[type="checkbox"]')).not.toBeChecked();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    // Clear search so the 4 mocked rows return, proving `x` never selected row 0
+    await searchInput.fill("");
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(0).locator('input[type="checkbox"]')).not.toBeChecked();
 
     assertNoCrashes(guards);
   });
@@ -734,11 +734,13 @@ test.describe("R2-Tracker: MasterTracker keyboard navigation, guards & inline qu
       .first();
     await expect(firstRow).toBeVisible();
 
-    const quickEditTrigger = firstRow
-      .locator(
-        'button[aria-label*="Quick edit" i], button[title*="Quick edit" i], button:has-text("Quick edit"), button:has-text("Edit")',
-      )
+    const rowMoreActions = firstRow
+      .getByRole("button", { name: /More actions for/i })
       .first();
+    await expect(rowMoreActions).toBeVisible();
+    await rowMoreActions.click();
+
+    const quickEditTrigger = page.getByRole("menuitem", { name: "Quick edit" });
     await expect(quickEditTrigger).toBeVisible();
     await quickEditTrigger.click();
 
@@ -997,7 +999,7 @@ test.describe("R2-CmdK: CommandPalette (⌘K) executable action verbs & boundari
       .toBe(TENANT_B.uuid);
     await expect(page).toHaveURL(/\/reports\b/);
     await expect(
-      page.getByText("Sampling velocity & account breakdown"),
+      page.getByText("Consumers sampled per week"),
     ).toBeVisible({ timeout: 15_000 });
 
     assertNoCrashes(guards);

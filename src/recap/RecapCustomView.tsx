@@ -1,7 +1,6 @@
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
-import { RecapAiQaCard } from "@/recap/RecapAiQaCard";
 import { DeclineCustomRecapMutation } from "@/api/mutations/RecapOpsQaMutations";
 import type { RecapOpsQaMutationsDeclineCustomMutation as DeclineCustomRecapMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsDeclineCustomMutation.graphql";
 import CalmImg from "@/shared/CalmImg";
@@ -34,13 +33,10 @@ import { SetCustomRecapFileCategoryMutation } from "@/api/mutations/SetCustomRec
 import type { SetCustomRecapFileCategoryMutation as SetCustomRecapFileCategoryMutationType } from "@/api/mutations/__generated__/SetCustomRecapFileCategoryMutation.graphql";
 import { GenerateCustomRecapPdfMutation } from "@/api/mutations/GenerateCustomRecapPdfMutation";
 import type { GenerateCustomRecapPdfMutation as GenerateCustomRecapPdfMutationType } from "@/api/mutations/__generated__/GenerateCustomRecapPdfMutation.graphql";
-import { RecapUploader } from "./RecapUploader";
 import { RecapSourceBadge } from "./RecapSourceBadge";
 import { coActivationLabel } from "./coActivationLabel";
 import { ThirdPartyRecapBadge } from "./ThirdPartyRecapBadge";
-import { ThirdPartyStoreMap } from "./ThirdPartyStoreMap";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { AmbassadorPicker } from "./AmbassadorPicker";
 import { RecapDetailSkeleton } from "@/layout/PageSkeletons";
 import {
   buildCustomFieldValuesPayload,
@@ -48,11 +44,7 @@ import {
   totalEngagementsToSend,
 } from "./customRecapSave";
 import { editedNote } from "./recapEditHistory";
-import { RecapEditHistorySheet } from "./RecapEditHistorySheet";
-import {
-  DropOffLocationsField,
-  DropOffLocationsReadout,
-} from "./DropOffLocationsField";
+import { DropOffLocationsReadout } from "./DropOffLocationsReadout";
 import {
   isDropOffLocationsField,
   locationHasPin,
@@ -125,18 +117,13 @@ import {
   Video,
   X as XIcon,
 } from "lucide-react";
-import { ImagePreviewModal } from "./components/ImagePreviewModal";
-import { RecapVideoPlayer } from "@/shared/RecapVideoPlayer";
 import { useAlertStore } from "@/store/alertStore";
 import { recapDisplayUrl, recapFileUrl, recapGallerySlot, recapVideoPlayUrl } from "@/utils/recapFileUrl";
 import { useRecapPageCrumb } from "@/layout/pageCrumb";
-import ShareRecapModal from "@/recap/components/ShareRecapModal";
 import RecapStickyOpsBar from "@/recap/RecapStickyOpsBar";
 import useSparkRole from "@/hooks/useSparkRole";
-import { RetailerSuggestion } from "./RetailerSuggestion";
 import { tickedByDefault } from "./retailerSuggestionCopy";
 import useBaLabel from "@/hooks/useBaLabel";
-import { RecapClientSignoff } from "@/recap/RecapClientSignoff";
 import { ClientTenantRecapBrand } from "@/recap/TenantBrandedRecap";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { clientRecapKpis } from "@/recap/clientRecapKpis";
@@ -173,18 +160,73 @@ import { RecapClientSignoffMutation } from "@/api/mutations/RecapClientSignoffMu
 import type { RecapClientSignoffMutation as RecapClientSignoffMutationType } from "@/api/mutations/__generated__/RecapClientSignoffMutation.graphql";
 import { ResolveRecapClientFeedbackMutation } from "@/api/mutations/ResolveRecapClientFeedbackMutation";
 import type { ResolveRecapClientFeedbackMutation as ResolveRecapClientFeedbackMutationType } from "@/api/mutations/__generated__/ResolveRecapClientFeedbackMutation.graphql";
-import PushToPlanButton from "@/field/PushToPlanButton";
 import { recapTypeForRow } from "@/lib/activationBucket";
-import { SignaturePad } from "./SignaturePad";
 import { isLetterType, isSignatureType, letterValue, signatureSrc } from "./retailerSignoff";
-import { RecapPhotoReusePanel } from "./RecapPhotoReusePanel";
-import { RecapBestPhotosPanel } from "./RecapBestPhotosPanel";
-import { RecapShelfPanel } from "./RecapShelfPanel";
 
 const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
 const RecapPhotoTrust = lazy(() => import("./RecapPhotoTrust"));
 const RecapReceiptsPanel = lazy(() => import("./RecapReceiptsPanel"));
+const RecapAiQaCard = lazy(() =>
+  import("@/recap/RecapAiQaCard").then((m) => ({ default: m.RecapAiQaCard })),
+);
+const RecapPhotoReusePanel = lazy(() =>
+  import("./RecapPhotoReusePanel").then((m) => ({
+    default: m.RecapPhotoReusePanel,
+  })),
+);
+const RecapBestPhotosPanel = lazy(() =>
+  import("./RecapBestPhotosPanel").then((m) => ({
+    default: m.RecapBestPhotosPanel,
+  })),
+);
+const RecapShelfPanel = lazy(() =>
+  import("./RecapShelfPanel").then((m) => ({ default: m.RecapShelfPanel })),
+);
+const RetailerSuggestion = lazy(() =>
+  import("./RetailerSuggestion").then((m) => ({
+    default: m.RetailerSuggestion,
+  })),
+);
+const ThirdPartyStoreMap = lazy(() =>
+  import("./ThirdPartyStoreMap").then((m) => ({
+    default: m.ThirdPartyStoreMap,
+  })),
+);
+const AmbassadorPicker = lazy(() =>
+  import("./AmbassadorPicker").then((m) => ({ default: m.AmbassadorPicker })),
+);
+const RecapUploader = lazy(() =>
+  import("./RecapUploader").then((m) => ({ default: m.RecapUploader })),
+);
+const DropOffLocationsField = lazy(() =>
+  import("./DropOffLocationsField").then((m) => ({
+    default: m.DropOffLocationsField,
+  })),
+);
+const SignaturePad = lazy(() =>
+  import("./SignaturePad").then((m) => ({ default: m.SignaturePad })),
+);
+const RecapVideoPlayer = lazy(() =>
+  import("@/shared/RecapVideoPlayer").then((m) => ({
+    default: m.RecapVideoPlayer,
+  })),
+);
+const ImagePreviewModal = lazy(() =>
+  import("./components/ImagePreviewModal").then((m) => ({
+    default: m.ImagePreviewModal,
+  })),
+);
+const ShareRecapModal = lazy(
+  () => import("@/recap/components/ShareRecapModal"),
+);
+const RecapEditHistorySheet = lazy(() => import("./RecapEditHistorySheet"));
+const RecapClientSignoff = lazy(() =>
+  import("@/recap/RecapClientSignoff").then((m) => ({
+    default: m.RecapClientSignoff,
+  })),
+);
+const PushToPlanButton = lazy(() => import("@/field/PushToPlanButton"));
 
 /**
  * Isolated non-blocking loader for tenant FileRecapCategoriesQuery so initial
@@ -705,6 +747,7 @@ const RecapCustomViewInner = ({
   // Optional note stored on the edit-history rows for this save.
   const [editReason, setEditReason] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyMounted, setHistoryMounted] = useState(false);
   // ----- Ambassador / "filling for BA" inline edit -----
   // Mirrors SparkRecapCreate's filling-for flow. editedAmbassadorId holds
   // the picked/inline-created Ambassador's Relay global id (sent as
@@ -1720,12 +1763,14 @@ const RecapCustomViewInner = ({
   const place = placeParts.join(" · ");
 
   const videoModal = playingVideo ? (
-    <RecapVideoPlayer
-      src={playingVideo.playSrc}
-      fileUrl={playingVideo.fileUrl}
-      name={playingVideo.name}
-      onClose={() => setPlayingVideo(null)}
-    />
+    <Suspense fallback={null}>
+      <RecapVideoPlayer
+        src={playingVideo.playSrc}
+        fileUrl={playingVideo.fileUrl}
+        name={playingVideo.name}
+        onClose={() => setPlayingVideo(null)}
+      />
+    </Suspense>
   ) : null;
 
   const inner = (
@@ -1867,13 +1912,15 @@ const RecapCustomViewInner = ({
                   </button>
                 )}
                 {!isClient && (
-                  <PushToPlanButton
-                    recapId={recap.id}
-                    kind="custom"
-                    recapName={recap.name}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                    style={ghostBtn}
-                  />
+                  <Suspense fallback={null}>
+                    <PushToPlanButton
+                      recapId={recap.id}
+                      kind="custom"
+                      recapName={recap.name}
+                      className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
+                      style={ghostBtn}
+                    />
+                  </Suspense>
                 )}
               </div>
             ) : (
@@ -1968,7 +2015,10 @@ const RecapCustomViewInner = ({
                   {!isClient && lastEditedNote ? (
                     <button
                       type="button"
-                      onClick={() => setHistoryOpen(true)}
+                      onClick={() => {
+                        setHistoryMounted(true);
+                        setHistoryOpen(true);
+                      }}
                       className="chip recap-edited-chip"
                       title="Admin only — see every staff correction and the BA's original values"
                       data-no-print=""
@@ -2132,22 +2182,40 @@ const RecapCustomViewInner = ({
             <RecapQualityPanel recapId={recap.id} isCustom={true} />
           </Suspense>
           )}
-          {!isClient && <RecapPhotoReusePanel recapId={recap.id} isCustom />}
-          {!isClient && <RecapAiQaCard recapId={recap.id} isCustom={true} />}
+          {!isClient && (
+            <Suspense fallback={null}>
+              <RecapPhotoReusePanel recapId={recap.id} isCustom />
+            </Suspense>
+          )}
+          {!isClient && (
+            <Suspense fallback={null}>
+              <RecapAiQaCard recapId={recap.id} isCustom={true} />
+            </Suspense>
+          )}
           {/* Which photos lead client-facing views. Staff only (the server
               refuses anyone else); approved recaps are the ones scored. */}
-          {!isClient && <RecapBestPhotosPanel recapId={recap.id} />}
-          {!isClient && <RecapShelfPanel recapId={recap.id} />}
+          {!isClient && (
+            <Suspense fallback={null}>
+              <RecapBestPhotosPanel recapId={recap.id} />
+            </Suspense>
+          )}
+          {!isClient && (
+            <Suspense fallback={null}>
+              <RecapShelfPanel recapId={recap.id} />
+            </Suspense>
+          )}
 
           {!isClient && retailerProposal && !recap.isThirdParty ? (
-            <RetailerSuggestion
-              key={retailerProposal.id}
-              recapId={recap.id}
-              proposal={retailerProposal}
-              acceptOnApprove={acceptStoreOnApprove}
-              onAcceptOnApproveChange={setAcceptStoreChoice}
-              approved={Boolean(recap.approved)}
-            />
+            <Suspense fallback={null}>
+              <RetailerSuggestion
+                key={retailerProposal.id}
+                recapId={recap.id}
+                proposal={retailerProposal}
+                acceptOnApprove={acceptStoreOnApprove}
+                onAcceptOnApproveChange={setAcceptStoreChoice}
+                approved={Boolean(recap.approved)}
+              />
+            </Suspense>
           ) : null}
 
           {!isClient && recap.isThirdParty ? (
@@ -2706,16 +2774,26 @@ const RecapCustomViewInner = ({
                             <RecapFieldBlockLabel label={field.name} />
                           )}
                           {isEditingValues ? (
-                            <SignaturePad
-                              value={src ?? ""}
-                              onChange={(v) =>
-                                setEditedValues((prev) => ({
-                                  ...prev,
-                                  [fieldId]: v,
-                                }))
+                            <Suspense
+                              fallback={
+                                <div
+                                  className="min-h-[140px] rounded-lg animate-pulse"
+                                  style={{ background: "var(--spark-surface-2)" }}
+                                  aria-hidden="true"
+                                />
                               }
-                              helperColor="var(--recap-text, #14160f)"
-                            />
+                            >
+                              <SignaturePad
+                                value={src ?? ""}
+                                onChange={(v) =>
+                                  setEditedValues((prev) => ({
+                                    ...prev,
+                                    [fieldId]: v,
+                                  }))
+                                }
+                                helperColor="var(--recap-text, #14160f)"
+                              />
+                            </Suspense>
                           ) : src ? (
                             <img
                               src={src}
@@ -2821,17 +2899,19 @@ const RecapCustomViewInner = ({
                                   "Sampling pictures (photos)", …) so every
                                   image field no longer reads "Upload
                                   receipt". */}
-                              <RecapUploader
-                                recapUuid={recap.uuid}
-                                category="photo"
-                                label={`Upload ${field.name ?? "photo"}`}
-                                onUploaded={(blobName) =>
-                                  setEditedValues((prev) => ({
-                                    ...prev,
-                                    [fieldId]: blobName,
-                                  }))
-                                }
-                              />
+                              <Suspense fallback={null}>
+                                <RecapUploader
+                                  recapUuid={recap.uuid}
+                                  category="photo"
+                                  label={`Upload ${field.name ?? "photo"}`}
+                                  onUploaded={(blobName) =>
+                                    setEditedValues((prev) => ({
+                                      ...prev,
+                                      [fieldId]: blobName,
+                                    }))
+                                  }
+                                />
+                              </Suspense>
                               {displayValue && (
                                 <button
                                   type="button"
@@ -3099,15 +3179,17 @@ const RecapCustomViewInner = ({
                     ))}
                     <option value="">Uncategorized</option>
                   </select>
-                  <RecapUploader
-                    recapUuid={recap.uuid}
-                    category={
-                      isReceiptLikeCategory(uploadCategory)
-                        ? "receipt"
-                        : "photo"
-                    }
-                    onUploaded={handlePhotoUploaded}
-                  />
+                  <Suspense fallback={null}>
+                    <RecapUploader
+                      recapUuid={recap.uuid}
+                      category={
+                        isReceiptLikeCategory(uploadCategory)
+                          ? "receipt"
+                          : "photo"
+                      }
+                      onUploaded={handlePhotoUploaded}
+                    />
+                  </Suspense>
                 </div>
               )}
             </div>
@@ -3378,89 +3460,107 @@ const RecapCustomViewInner = ({
 
           <RecapDetailPanel active={isRecapBodyTab(detailTab)}>
           {!isClient && recap.clientSignoffStatus ? (
-            <RecapClientSignoff
-              existingStatus={recap.clientSignoffStatus}
-              existingComment={recap.clientSignoffComment}
-              existingAt={recap.clientSignoffAt}
-              resolutionNote={recap.clientSignoffResolutionNote}
-              resolvedAt={recap.clientSignoffResolvedAt}
-              resolvedBy={recap.clientSignoffResolvedBy}
-              readOnly
-              canResolve={isAdmin}
-              resolving={isResolvingFeedback}
-              onResolve={(note, reopen) => {
-                commitResolveFeedback({
-                  variables: {
-                    input: {
-                      customRecapId: recap.id,
-                      resolutionNote: note,
-                      reopen: Boolean(reopen),
+            <Suspense
+              fallback={
+                <div
+                  className="spark-card min-h-[120px] p-5 animate-pulse"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <RecapClientSignoff
+                existingStatus={recap.clientSignoffStatus}
+                existingComment={recap.clientSignoffComment}
+                existingAt={recap.clientSignoffAt}
+                resolutionNote={recap.clientSignoffResolutionNote}
+                resolvedAt={recap.clientSignoffResolvedAt}
+                resolvedBy={recap.clientSignoffResolvedBy}
+                readOnly
+                canResolve={isAdmin}
+                resolving={isResolvingFeedback}
+                onResolve={(note, reopen) => {
+                  commitResolveFeedback({
+                    variables: {
+                      input: {
+                        customRecapId: recap.id,
+                        resolutionNote: note,
+                        reopen: Boolean(reopen),
+                      },
                     },
-                  },
-                  onCompleted: (res) => {
-                    if (res.resolveRecapClientFeedback?.success) {
-                      showAlert(
-                        reopen
-                          ? "Client feedback reopened."
-                          : "Marked client feedback resolved.",
-                        "success",
-                      );
-                      onRefresh();
-                    } else {
-                      showAlert(
-                        res.resolveRecapClientFeedback?.message ??
-                          "Couldn't update feedback resolution.",
-                        "error",
-                      );
-                    }
-                  },
-                  onError: (err) => showAlert(err.message, "error"),
-                });
-              }}
-              onSubmit={() => {}}
-            />
+                    onCompleted: (res) => {
+                      if (res.resolveRecapClientFeedback?.success) {
+                        showAlert(
+                          reopen
+                            ? "Client feedback reopened."
+                            : "Marked client feedback resolved.",
+                          "success",
+                        );
+                        onRefresh();
+                      } else {
+                        showAlert(
+                          res.resolveRecapClientFeedback?.message ??
+                            "Couldn't update feedback resolution.",
+                          "error",
+                        );
+                      }
+                    },
+                    onError: (err) => showAlert(err.message, "error"),
+                  });
+                }}
+                onSubmit={() => {}}
+              />
+            </Suspense>
           ) : null}
           {isClient && (
-            <RecapClientSignoff
-              existingStatus={recap.clientSignoffStatus}
-              existingComment={recap.clientSignoffComment}
-              existingAt={recap.clientSignoffAt}
-              resolutionNote={recap.clientSignoffResolutionNote}
-              resolvedAt={recap.clientSignoffResolvedAt}
-              resolvedBy={recap.clientSignoffResolvedBy}
-              busy={isSigningOff}
-              approved={recap.approved}
-              onApprove={() => handleApprove(false)}
-              approving={isApproving || approvePhase !== "idle"}
-              onSubmit={(status, comment) => {
-                commitSignoff({
-                  variables: {
-                    input: {
-                      customRecapId: recap.id,
-                      status,
-                      comment,
+            <Suspense
+              fallback={
+                <div
+                  className="spark-card min-h-[120px] p-5 animate-pulse"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <RecapClientSignoff
+                existingStatus={recap.clientSignoffStatus}
+                existingComment={recap.clientSignoffComment}
+                existingAt={recap.clientSignoffAt}
+                resolutionNote={recap.clientSignoffResolutionNote}
+                resolvedAt={recap.clientSignoffResolvedAt}
+                resolvedBy={recap.clientSignoffResolvedBy}
+                busy={isSigningOff}
+                approved={recap.approved}
+                onApprove={() => handleApprove(false)}
+                approving={isApproving || approvePhase !== "idle"}
+                onSubmit={(status, comment) => {
+                  commitSignoff({
+                    variables: {
+                      input: {
+                        customRecapId: recap.id,
+                        status,
+                        comment,
+                      },
                     },
-                  },
-                  onCompleted: (res) => {
-                    if (res.submitRecapClientSignoff?.success) {
-                      showAlert(
-                        status === "has_feedback"
-                          ? "Feedback sent to the Ignite team."
-                          : "Marked as looking great!",
-                        "success",
-                      );
-                      onRefresh();
-                    } else {
-                      showAlert(
-                        res.submitRecapClientSignoff?.message ?? "Couldn't save sign-off.",
-                        "error",
-                      );
-                    }
-                  },
-                  onError: (err) => showAlert(err.message, "error"),
-                });
-              }}
-            />
+                    onCompleted: (res) => {
+                      if (res.submitRecapClientSignoff?.success) {
+                        showAlert(
+                          status === "has_feedback"
+                            ? "Feedback sent to the Ignite team."
+                            : "Marked as looking great!",
+                          "success",
+                        );
+                        onRefresh();
+                      } else {
+                        showAlert(
+                          res.submitRecapClientSignoff?.message ?? "Couldn't save sign-off.",
+                          "error",
+                        );
+                      }
+                    },
+                    onError: (err) => showAlert(err.message, "error"),
+                  });
+                }}
+              />
+            </Suspense>
           )}
           </RecapDetailPanel>
           </div>
@@ -3687,37 +3787,43 @@ const RecapCustomViewInner = ({
       ) : null}
 
       {currentPreview && (
-        <ImagePreviewModal
-          image={{
-            name: currentPreview.name ?? "Evidence",
-            file: currentPreviewSrc,
-          }}
-          images={flatImages.map((file) => ({
-            name: file.name ?? "Evidence",
-            file: displaySrc(file),
-          }))}
-          index={previewIndex ?? 0}
-          onClose={closePreview}
-          onIndex={setPreviewIndex}
-        />
+        <Suspense fallback={null}>
+          <ImagePreviewModal
+            image={{
+              name: currentPreview.name ?? "Evidence",
+              file: currentPreviewSrc,
+            }}
+            images={flatImages.map((file) => ({
+              name: file.name ?? "Evidence",
+              file: displaySrc(file),
+            }))}
+            index={previewIndex ?? 0}
+            onClose={closePreview}
+            onIndex={setPreviewIndex}
+          />
+        </Suspense>
       )}
       {videoModal}
 
       {shareOpen && recap.shareToken && (
-        <ShareRecapModal
-          recapId={recap.id}
-          kind="custom"
-          shareToken={recap.shareToken}
-          recapName={recap.name}
-          onClose={() => setShareOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <ShareRecapModal
+            recapId={recap.id}
+            kind="custom"
+            shareToken={recap.shareToken}
+            recapName={recap.name}
+            onClose={() => setShareOpen(false)}
+          />
+        </Suspense>
       )}
-      {(recap.metricEdits?.length ?? 0) > 0 && (
-        <RecapEditHistorySheet
-          open={historyOpen}
-          onOpenChange={setHistoryOpen}
-          edits={recap.metricEdits ?? []}
-        />
+      {(recap.metricEdits?.length ?? 0) > 0 && (historyOpen || historyMounted) && (
+        <Suspense fallback={null}>
+          <RecapEditHistorySheet
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            edits={recap.metricEdits ?? []}
+          />
+        </Suspense>
       )}
       {confirmDeleteRecap ? (
         <SparkConfirm
@@ -3925,47 +4031,56 @@ const RecapCustomViewInner = ({
               />
 
               <div className="lg:col-span-2">
-                <RecapClientSignoff
-                  existingStatus={recap.clientSignoffStatus}
-                  existingComment={recap.clientSignoffComment}
-                  existingAt={recap.clientSignoffAt}
-                  resolutionNote={recap.clientSignoffResolutionNote}
-                  resolvedAt={recap.clientSignoffResolvedAt}
-                  resolvedBy={recap.clientSignoffResolvedBy}
-                  busy={isSigningOff}
-                  approved={recap.approved}
-                  onApprove={() => handleApprove(false)}
-                  approving={isApproving || approvePhase !== "idle"}
-                  onSubmit={(status, comment) => {
-                    commitSignoff({
-                      variables: {
-                        input: {
-                          customRecapId: recap.id,
-                          status,
-                          comment,
+                <Suspense
+                  fallback={
+                    <div
+                      className="spark-card min-h-[120px] p-5 animate-pulse"
+                      aria-hidden="true"
+                    />
+                  }
+                >
+                  <RecapClientSignoff
+                    existingStatus={recap.clientSignoffStatus}
+                    existingComment={recap.clientSignoffComment}
+                    existingAt={recap.clientSignoffAt}
+                    resolutionNote={recap.clientSignoffResolutionNote}
+                    resolvedAt={recap.clientSignoffResolvedAt}
+                    resolvedBy={recap.clientSignoffResolvedBy}
+                    busy={isSigningOff}
+                    approved={recap.approved}
+                    onApprove={() => handleApprove(false)}
+                    approving={isApproving || approvePhase !== "idle"}
+                    onSubmit={(status, comment) => {
+                      commitSignoff({
+                        variables: {
+                          input: {
+                            customRecapId: recap.id,
+                            status,
+                            comment,
+                          },
                         },
-                      },
-                      onCompleted: (res) => {
-                        if (res.submitRecapClientSignoff?.success) {
-                          showAlert(
-                            status === "has_feedback"
-                              ? "Feedback sent to the Ignite team."
-                              : "Marked as looking great!",
-                            "success",
-                          );
-                          onRefresh();
-                        } else {
-                          showAlert(
-                            res.submitRecapClientSignoff?.message ??
-                              "Couldn't save sign-off.",
-                            "error",
-                          );
-                        }
-                      },
-                      onError: (err) => showAlert(err.message, "error"),
-                    });
-                  }}
-                />
+                        onCompleted: (res) => {
+                          if (res.submitRecapClientSignoff?.success) {
+                            showAlert(
+                              status === "has_feedback"
+                                ? "Feedback sent to the Ignite team."
+                                : "Marked as looking great!",
+                              "success",
+                            );
+                            onRefresh();
+                          } else {
+                            showAlert(
+                              res.submitRecapClientSignoff?.message ??
+                                "Couldn't save sign-off.",
+                              "error",
+                            );
+                          }
+                        },
+                        onError: (err) => showAlert(err.message, "error"),
+                      });
+                    }}
+                  />
+                </Suspense>
               </div>
             </div>
           </div>
@@ -3974,30 +4089,34 @@ const RecapCustomViewInner = ({
         </div>
 
         {currentPreview && (
-          <ImagePreviewModal
-            image={{
-              name: currentPreview.name ?? "Evidence",
-              file: currentPreviewSrc,
-            }}
-            images={flatImages.map((file) => ({
-              name: file.name ?? "Evidence",
-              file: displaySrc(file),
-            }))}
-            index={previewIndex ?? 0}
-            onClose={closePreview}
-            onIndex={setPreviewIndex}
-          />
+          <Suspense fallback={null}>
+            <ImagePreviewModal
+              image={{
+                name: currentPreview.name ?? "Evidence",
+                file: currentPreviewSrc,
+              }}
+              images={flatImages.map((file) => ({
+                name: file.name ?? "Evidence",
+                file: displaySrc(file),
+              }))}
+              index={previewIndex ?? 0}
+              onClose={closePreview}
+              onIndex={setPreviewIndex}
+            />
+          </Suspense>
         )}
         {videoModal}
 
         {shareOpen && recap.shareToken && (
-          <ShareRecapModal
-            recapId={recap.id}
-            kind="custom"
-            shareToken={recap.shareToken}
-            recapName={recap.name}
-            onClose={() => setShareOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <ShareRecapModal
+              recapId={recap.id}
+              kind="custom"
+              shareToken={recap.shareToken}
+              recapName={recap.name}
+              onClose={() => setShareOpen(false)}
+            />
+          </Suspense>
         )}
       </>
     );

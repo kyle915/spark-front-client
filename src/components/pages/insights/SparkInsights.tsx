@@ -29,9 +29,13 @@ import { ProgramPerformanceStage } from "@/components/charts/ProgramPerformanceS
 import { formatFriendlyDateRange } from "@/components/charts/programPerformanceHelpers";
 import { cleanEventName, formatTimelineDay, timelineKind } from "@/utils/eventLabel";
 import {
-  buildProgramPulseCopy,
-  buildProgramPulseOneLiner,
-} from "@/components/insights/programPulseCopy";
+  computeInsightsDateWindow,
+  filterTimelineEventsByState,
+  formatInsightsSummaryCopy,
+  INSIGHTS_RANGES as RANGES,
+  resolveInsightsRedirectTarget,
+  type InsightsRangeKey as RangeKey,
+} from "./insightsHelpers";
 import MarketConcentrationStrip from "@/components/insights/MarketConcentrationStrip";
 import { TenantActivationBreakdownQuery } from "@/api/queries/TenantActivationBreakdownQuery";
 import type { TenantActivationBreakdownQuery as TenantActivationBreakdownQueryType } from "@api/queries/__generated__/TenantActivationBreakdownQuery.graphql";
@@ -70,15 +74,6 @@ const MetroBreakdownCard = lazy(
   () => import("@/components/pages/dashboard-event/MetroBreakdownCard"),
 );
 
-type RangeKey = "7d" | "30d" | "qtd" | "ytd";
-
-const RANGES: { key: RangeKey; label: string }[] = [
-  { key: "7d", label: "7d" },
-  { key: "30d", label: "30d" },
-  { key: "qtd", label: "90d" },
-  { key: "ytd", label: "YTD" },
-];
-
 const BUCKET_COLORS: Record<string, string> = {
   retail: "var(--spark-lime)",
   onprem: "var(--spark-orange)",
@@ -87,25 +82,6 @@ const BUCKET_COLORS: Record<string, string> = {
 };
 
 const MUTED_BUCKET = "rgba(var(--spark-ink-rgb),0.35)";
-
-/** Map page range → comparison period the year/month API can express. */
-const comparisonPeriodForRange = (
-  range: RangeKey,
-): "month" | "quarter" | "year" => {
-  switch (range) {
-    case "7d":
-    case "30d":
-      return "month";
-    case "qtd":
-      return "quarter";
-    case "ytd":
-      return "year";
-    default: {
-      const _exhaustive: never = range;
-      return _exhaustive;
-    }
-  }
-};
 
 export const ActivationBreakdownView: React.FC<{
   buckets: ReadonlyArray<{ key: string; label: string; count: number }>;
@@ -299,82 +275,18 @@ async function buildInsightsSummaryCopy(opts: {
       .catch(() => null),
   ]);
 
-  const summary = pace?.executiveSummary;
-  const goalItems = goals?.tenantGoals?.items ?? [];
-  const lines: string[] = [
-    `*Insights summary — ${rangeLabel.toUpperCase()} (${startDate} → ${endDate})*`,
-    "",
-  ];
-
-  const sold = conv?.tenantConversionKpis?.sold ?? 0;
-  const sampled = conv?.tenantConversionKpis?.engagements ?? 0;
-  const convPct =
-    conv?.tenantConversionKpis?.pct != null && sold > 0 && sampled > 0
-      ? conv.tenantConversionKpis.pct
-      : null;
-  const mixBuckets = (["retail", "onprem", "event"] as const).map((key) => {
-    const row = (mix?.tenantActivationBreakdown?.buckets ?? []).find(
-      (b) => b.key === key,
-    );
-    const label =
-      key === "retail"
-        ? "Retail demos"
-        : key === "onprem"
-          ? "On-prem samplings"
-          : "Events";
-    return { key, label, count: row?.count ?? 0 };
-  });
-  const topSkus = (sku?.tenantSkuPulse?.items ?? []).map((i) => ({
-    product: i.product,
-    samples: i.samples,
-  }));
-  const oneLiner = buildProgramPulseOneLiner({
+  return formatInsightsSummaryCopy({
     rangeLabel,
-    convPct,
-    sold,
-    sampled,
-    mix: mixBuckets,
-    topSkus,
-    totalSamples: sku?.tenantSkuPulse?.totalSamples ?? 0,
+    startDate,
+    endDate,
+    conversion: conv?.tenantConversionKpis,
+    activationBuckets: mix?.tenantActivationBreakdown?.buckets,
+    skuItems: sku?.tenantSkuPulse?.items,
+    totalSamples: sku?.tenantSkuPulse?.totalSamples,
+    executiveSummary: pace?.executiveSummary,
+    goalYear: goals?.tenantGoals?.year,
+    goalItems: goals?.tenantGoals?.items,
   });
-  lines.push(
-    buildProgramPulseCopy({
-      rangeLabel,
-      startDate,
-      endDate,
-      convPct,
-      sold,
-      sampled,
-      mix: mixBuckets,
-      topSkus,
-      totalSamples: sku?.tenantSkuPulse?.totalSamples ?? 0,
-      oneLiner,
-    }),
-    "",
-  );
-
-  if (summary) {
-    lines.push(
-      `*Last 7 days* (${summary.periodLabel})`,
-      `• Recaps: ${summary.recapCount}${summary.recapCountDeltaChip ? ` · ${summary.recapCountDeltaChip}` : ""}`,
-      `• Consumers: ${(summary.consumerReach || summary.samplesDistributed).toLocaleString()}${summary.consumerReachDeltaChip ? ` · ${summary.consumerReachDeltaChip}` : ""}`,
-      "",
-    );
-  }
-
-  const withTargets = goalItems.filter((i) => i.target > 0);
-  if (withTargets.length > 0) {
-    lines.push(`*Pace to goal · ${goals?.tenantGoals?.year ?? ""}*`);
-    for (const item of withTargets) {
-      lines.push(
-        `• ${item.label}: ${item.current.toLocaleString()} / ${item.target.toLocaleString()} (${Math.round(item.pacePct)}%)`,
-      );
-    }
-    lines.push("");
-  }
-
-  lines.push("Open Dashboard or /reports for the full view.");
-  return lines.join("\n");
 }
 
 /** Heavy eventDashboard fetch isolated so above-fold KPIs paint first. */
@@ -408,13 +320,10 @@ function InsightsTimeline({
     [data.eventDashboard?.recentEvents],
   );
 
-  const timelineRows = useMemo(() => {
-    if (!selectedState) return recent;
-    const needle = selectedState.toUpperCase();
-    return recent.filter((e) =>
-      (e.location ?? "").toUpperCase().includes(needle),
-    );
-  }, [recent, selectedState]);
+  const timelineRows = useMemo(
+    () => filterTimelineEventsByState(recent, selectedState),
+    [recent, selectedState],
+  );
 
   return (
     <div className="spark-card p-6 lg:p-8">
@@ -583,34 +492,8 @@ export function InsightsBody({
     return () => window.clearTimeout(t);
   }, []);
 
-  const { startDate, endDate, filters } = useMemo(() => {
-    const today = new Date();
-    const start = new Date(today);
-    if (range === "ytd") {
-      start.setMonth(0, 1);
-      start.setHours(0, 0, 0, 0);
-    } else {
-      const daysBack = range === "7d" ? 7 : range === "30d" ? 30 : 90;
-      start.setDate(today.getDate() - daysBack);
-    }
-    // Local calendar date, not the UTC one: toISOString() rolls to tomorrow
-    // after 5 PM Pacific, which asked for a range ending a day late.
-    const fmt = (d: Date) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const startDate = fmt(start);
-    const endDate = fmt(today);
-    const filters: DashboardFilters = {
-      distributorIds: [],
-      rmmAsignedId: null,
-      quarter: null,
-      startDate,
-      endDate,
-    };
-    return { startDate, endDate, filters };
-  }, [range]);
-
-  const rangeLabel = RANGES.find((r) => r.key === range)?.label ?? range;
-  const comparisonPeriod = comparisonPeriodForRange(range);
+  const { startDate, endDate, filters, rangeLabel, comparisonPeriod, stageRange } =
+    useMemo(() => computeInsightsDateWindow(range), [range]);
   const kpiYear = new Date().getFullYear();
 
   const onCopySummary = async () => {
@@ -770,7 +653,7 @@ export function InsightsBody({
             tenantId={tenantId}
             startDate={startDate}
             endDate={endDate}
-            range={range === "qtd" ? "90d" : range}
+            range={stageRange}
             rangeLabel={rangeLabel}
           />
 
@@ -1000,14 +883,5 @@ export function InsightsBody({
 /** Legacy `/insights` bookmarks → Dashboard (admin home / client home). */
 export default function SparkInsights() {
   const { isClient } = useSparkRole();
-  return (
-    <Navigate
-      to={
-        isClient
-          ? { pathname: "/client-dashboard", hash: "performance" }
-          : { pathname: "/", hash: "performance" }
-      }
-      replace
-    />
-  );
+  return <Navigate to={resolveInsightsRedirectTarget(isClient)} replace />;
 }

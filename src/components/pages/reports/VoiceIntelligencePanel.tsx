@@ -25,8 +25,9 @@ const SentimentStripInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     { tenantId },
     { fetchPolicy: "store-or-network" },
   );
-  const s = data.tenantSentiment;
+  const s = data?.tenantSentiment;
   if (!s || (!s.summary && s.sampleSize <= 0)) return null;
+  const themes = s.themes ?? [];
 
   return (
     <div
@@ -57,9 +58,9 @@ const SentimentStripInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           </p>
         ) : null}
       </div>
-      {s.themes.length > 0 ? (
+      {themes.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 shrink-0">
-          {s.themes.slice(0, 4).map((t) => (
+          {themes.slice(0, 4).map((t) => (
             <span key={t.label} className="chip chip-sm chip-muted">
               {t.label}
             </span>
@@ -94,8 +95,35 @@ const VoiceIntelligenceInner: React.FC<{
     { fetchPolicy: "store-or-network" },
   );
 
-  const vi = data.tenantVoiceIntelligence;
-  const intent = vi.purchaseIntent;
+  const vi = data?.tenantVoiceIntelligence;
+  if (!vi) {
+    if (compact) {
+      return (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <SentimentStripInner tenantId={tenantId} />
+          </Suspense>
+        </ErrorBoundary>
+      );
+    }
+    return null;
+  }
+
+  const intent = vi.purchaseIntent ?? {
+    likely: 0,
+    mixed: 0,
+    unlikely: 0,
+    unknown: 0,
+    likelyPct: null,
+  };
+  const topObjections = vi.topObjections ?? [];
+  const topCompetitors = vi.topCompetitors ?? [];
+  const verbatimQuotes = vi.verbatimQuotes ?? [];
+  const bySku = vi.bySku ?? [];
+  const byRetailer = vi.byRetailer ?? [];
+  const byMarket = vi.byMarket ?? [];
+  const quoteClusters = vi.quoteClusters ?? [];
+
   const totalKnownIntent = intent.likely + intent.mixed + intent.unlikely;
   const likelyShare =
     totalKnownIntent > 0 ? Math.round((intent.likely / totalKnownIntent) * 100) : 0;
@@ -105,17 +133,17 @@ const VoiceIntelligenceInner: React.FC<{
     totalKnownIntent > 0 ? Math.max(0, 100 - likelyShare - mixedShare) : 0;
 
   const hasSignals =
-    vi.recapsAnalyzed > 0 ||
-    vi.topObjections.length > 0 ||
-    vi.topCompetitors.length > 0 ||
-    vi.verbatimQuotes.length > 0;
+    (vi.recapsAnalyzed ?? 0) > 0 ||
+    topObjections.length > 0 ||
+    topCompetitors.length > 0 ||
+    verbatimQuotes.length > 0;
 
   const sliceRows =
     sliceTab === "sku"
-      ? vi.bySku
+      ? bySku
       : sliceTab === "retailer"
-        ? vi.byRetailer
-        : vi.byMarket;
+        ? byRetailer
+        : byMarket;
 
   if (!hasSignals && compact) {
     return (
@@ -234,13 +262,13 @@ const VoiceIntelligenceInner: React.FC<{
                 <AlertCircle size={14} style={{ color: "var(--spark-orange)" }} />
                 <span>Top Shopper Objections</span>
               </div>
-              {vi.topObjections.length === 0 ? (
+              {topObjections.length === 0 ? (
                 <p className="text-xs m-0" style={META}>
                   No recurring objections logged in this period.
                 </p>
               ) : (
                 <ul className="space-y-2.5 m-0 p-0 list-none">
-                  {vi.topObjections.slice(0, compact ? 4 : 8).map((obj) => (
+                  {topObjections.slice(0, compact ? 4 : 8).map((obj) => (
                     <li
                       key={obj.label}
                       className="rounded-lg p-2.5 space-y-1"
@@ -290,13 +318,13 @@ const VoiceIntelligenceInner: React.FC<{
                 <Swords size={14} style={{ color: "var(--spark-text-secondary)" }} />
                 <span>Competitors Named at the Shelf</span>
               </div>
-              {vi.topCompetitors.length === 0 ? (
+              {topCompetitors.length === 0 ? (
                 <p className="text-xs m-0" style={META}>
                   No competitor brands named in reviewed recaps yet.
                 </p>
               ) : (
                 <ul className="space-y-2.5 m-0 p-0 list-none">
-                  {vi.topCompetitors.slice(0, compact ? 4 : 8).map((comp) => (
+                  {topCompetitors.slice(0, compact ? 4 : 8).map((comp) => (
                     <li
                       key={comp.label}
                       className="rounded-lg p-2.5 space-y-1"
@@ -330,7 +358,7 @@ const VoiceIntelligenceInner: React.FC<{
 
           {/* Slice Breakdown Table (Full View) */}
           {!compact &&
-          (vi.bySku.length > 0 || vi.byRetailer.length > 0 || vi.byMarket.length > 0) ? (
+          (bySku.length > 0 || byRetailer.length > 0 || byMarket.length > 0) ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-xs font-semibold" style={TEXT}>
@@ -410,7 +438,7 @@ const VoiceIntelligenceInner: React.FC<{
           ) : null}
 
           {/* Semantic Shopper Quote Clusters */}
-          {!compact && (vi.quoteClusters?.length ?? 0) > 0 ? (
+          {!compact && quoteClusters.length > 0 ? (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
@@ -422,7 +450,7 @@ const VoiceIntelligenceInner: React.FC<{
                 </span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {vi.quoteClusters.slice(0, 4).map((cl, idx) => (
+                {quoteClusters.slice(0, 4).map((cl, idx) => (
                   <div
                     key={`${cl.theme}-${idx}`}
                     className="rounded-xl p-3 space-y-1.5 text-xs"
@@ -454,14 +482,14 @@ const VoiceIntelligenceInner: React.FC<{
           ) : null}
 
           {/* Verbatim Shopper Quotes */}
-          {!compact && vi.verbatimQuotes.length > 0 ? (
+          {!compact && verbatimQuotes.length > 0 ? (
             <div className="space-y-2.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold" style={TEXT}>
                 <MessageSquareQuote size={14} style={{ color: "var(--spark-lime)" }} />
                 <span>Verbatim Field Quotes</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {vi.verbatimQuotes.slice(0, 6).map((q, idx) => (
+                {verbatimQuotes.slice(0, 6).map((q, idx) => (
                   <blockquote
                     key={`${q.eventDate}-${idx}`}
                     className="m-0 rounded-xl p-3 space-y-1.5 text-xs"

@@ -120,10 +120,12 @@ const SparkRequestEdit = lazyDefault(loadSparkRequestEdit);
 const SparkApprovals = lazyDefault(loadSparkApprovals);
 const SparkRequestCreate = lazyDefault(loadSparkRequestCreate);
 
-/** Warm role-appropriate dashboard and tracker chunks during browser idle
- * inside the signed-in shell so the first click hits a cached module instead
- * of the network. Public routes (/checkin, /pitch, /recaps/share, /spark-form,
- * /login) never invoke this. */
+/** Warm role-appropriate Home and lightweight navigation chunks during browser
+ * idle inside the signed-in shell so the first click hits a cached module
+ * instead of the network. Public routes (/checkin, /pitch, /recaps/share,
+ * /spark-form, /login) never invoke this. Heavy secondary routes (Reports,
+ * Recaps list/view, Photo Gallery, Request Create w/ Google Maps) stay out of
+ * idle prefetch and warm on hover/focus via routeChunkPrefetch.ts instead. */
 export function prefetchHotRoutes(opts?: { isClient?: boolean }): void {
   if (typeof navigator !== "undefined") {
     const conn = (
@@ -136,12 +138,8 @@ export function prefetchHotRoutes(opts?: { isClient?: boolean }): void {
     if (isClient === true) {
       loadSparkClientDashboard().catch(() => {});
       loadSparkClientApprovals().catch(() => {});
-      loadSparkRecapsList().catch(() => {});
-      loadRecapCustomView().catch(() => {});
       loadSparkCalendar().catch(() => {});
-      loadSparkReports().catch(() => {});
       loadSparkInbox().catch(() => {});
-      loadSparkPhotoGallery().catch(() => {});
       return;
     }
     if (isClient === false) {
@@ -149,13 +147,8 @@ export function prefetchHotRoutes(opts?: { isClient?: boolean }): void {
       loadMasterTracker().catch(() => {});
       loadSparkRequestEdit().catch(() => {});
       loadSparkApprovals().catch(() => {});
-      loadSparkRequestCreate().catch(() => {});
-      loadSparkRecapsList().catch(() => {});
-      loadRecapCustomView().catch(() => {});
       loadSparkCalendar().catch(() => {});
-      loadSparkReports().catch(() => {});
       loadSparkInbox().catch(() => {});
-      loadSparkPhotoGallery().catch(() => {});
       return;
     }
     loadDashboardEvents().catch(() => {});
@@ -164,13 +157,8 @@ export function prefetchHotRoutes(opts?: { isClient?: boolean }): void {
     loadSparkRequestEdit().catch(() => {});
     loadSparkApprovals().catch(() => {});
     loadSparkClientApprovals().catch(() => {});
-    loadSparkRequestCreate().catch(() => {});
-    loadSparkRecapsList().catch(() => {});
-    loadRecapCustomView().catch(() => {});
     loadSparkCalendar().catch(() => {});
-    loadSparkReports().catch(() => {});
     loadSparkInbox().catch(() => {});
-    loadSparkPhotoGallery().catch(() => {});
   };
   if (typeof window !== "undefined" && "requestIdleCallback" in window) {
     window.requestIdleCallback(warm, { timeout: 4000 });

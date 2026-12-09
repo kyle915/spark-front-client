@@ -9,6 +9,17 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-08s4o",
+    date: "December 8, 2026",
+    title: "Lazy Route Splitting, Recap DataLoader Batching, Resend Bounce Auto-Suppression & Playwright CI",
+    staffOnly: true,
+    items: [
+      "Lazy-split `SparkReports` (292 kB → 72 kB), `PlanDetail` (140 kB → 78 kB), and `RecapCustomView` (125 kB → 92 kB) — deferring `d3-geo`/`us-atlas`, Google Maps, `qrcode.react`, `DayPicker`, and heavy drawers — and trimmed oversized non-home chunks from idle login prefetch (`AppRoutes.tsx`).",
+      "Added request-scoped Strawberry DataLoader batching for `_retailer_proposal_for_admin` and `_metric_edits_for_admin` plus `_prefetched_objects_cache` reuse on `CustomRecap.custom_field` in `recaps/types.py` (zero DB migrations), and added Svix-verified `POST /api/webhooks/resend` bounce/complaint auto-suppression wired into `utils/mailer.py`.",
+      "Wired all 5 Playwright E2E specs into frontend `.github/workflows/ci.yml`, added 41 unit tests across `billing`, `insights`, `pnl`, and `upcoming`, and tightened backend Ruff CI checks to enforce `E7,E9,F402,F403,F541,F601,F63,F7,F811,F82,B006,B011,B015,B018` with zero violations.",
+    ],
+  },
+  {
     id: "2026-12-08s3o",
     date: "December 8, 2026",
     title: "Cross-Tenant BA Conflict Guards, Clock-In GPS Geofencing, Bulk Date-Shift Reschedule & Light/Dark Polish",
@@ -1002,6 +1013,8 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-08s4o",
+  "2026-12-08s4",
   "2026-12-08s3o",
   "2026-12-08s2",
   "2026-12-08fm",
