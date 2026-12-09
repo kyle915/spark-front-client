@@ -510,8 +510,13 @@ body {
   }
 
   .chrome-btn {
-    padding: 8px 13px;
+    padding: 8px 12px;
     font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .chrome-btn--hide-xs {
+    display: none;
   }
 
   .cover-title-wrap {

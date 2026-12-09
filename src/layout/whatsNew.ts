@@ -9,6 +9,17 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s10o",
+    date: "December 9, 2026",
+    title: "Public /sandbox Demo Route, Live Nano Banana Brand Kit Studio APIs & Playwright Workbench E2E Suite",
+    staffOnly: true,
+    items: [
+      "Opened `GET /api/public/sandbox-brand` (zero DB queries, IP rate-limited, 5-minute public CDN caching) and `/sandbox` (`isPublic: true`) with Explore Live Demo CTAs on `/showcase/`, leaving `src/auth/*` untouched.",
+      "Shipped zero-migration Gemini Nano Banana (`gemini-nano-banana-2.1` via Interactions API `/v1/interactions`, gated behind `GEMINI_API_KEY`, tenant JWT auth, hourly per-tenant rate limits, and Spark's shared daily AI spend cap) endpoints at `/api/brand-kit/studio/*` for 1-click transparent 640×640 SKU packshots (`Product.image`) and multimodal 4:3 Ideal Tasting Table Setup cards (`Tenant.checkin_resources` → `/brand-kit`, `/checkin/:code`, and `/training/:code`).",
+      "Added `e2e/ops-workbenches-and-showcase.spec.ts` locking in Playwright WCAG AA contrast, mobile fit, and interactive checks across `/calendar` (By BA + Coverage rail), `/talent` (Table/Cards + compliance pills + Bulk Actions), `/inbox` (split-pane triage + mobile slide-over), `/brand-kit?tab=studio`, `/showcase/` → `/sandbox` (all 8 `/sandbox-media/*.jpg` photos), and transparent `/illustrations/*.webp` assets in Light & Dark mode.",
+    ],
+  },
+  {
     id: "2026-12-09s9o",
     date: "December 9, 2026",
     title: "Zero Open Dependabot Security Alerts Across Both Spark Repositories",
@@ -1054,6 +1065,8 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s10o",
+  "2026-12-09s10",
   "2026-12-09s9o",
   "2026-12-09s8o",
   "2026-12-09s7",

@@ -377,10 +377,10 @@ code, kbd, samp, pre, .mono-code {
   --spark-lime: #14160f;
   --spark-accent: var(--spark-lime);
   --spark-lime-dim: #3a3d33;
-  --spark-orange: #d2481b;
+  --spark-orange: #b3350d;
   --spark-badge-alert-bg: #c2410c;
   --spark-badge-alert-ink: #ffffff;
-  --spark-sky: #1f7fc0;
+  --spark-sky: #0e5c94;
   --spark-purple: #6b55b5;
   --spark-bg: #f6f6f2;
   --spark-surface: #ffffff;
@@ -494,9 +494,9 @@ code, kbd, samp, pre, .mono-code {
 [data-spark-mode="light"] .chip-purple,
 [data-theme="spark-v2"][data-spark-mode="light"] .chip-purple { color: #5b46a3; background: rgba(107, 85, 181, 0.1); }
 [data-spark-mode="light"] .chip-orange,
-[data-theme="spark-v2"][data-spark-mode="light"] .chip-orange { background: rgba(210, 72, 27, 0.1); }
+[data-theme="spark-v2"][data-spark-mode="light"] .chip-orange { color: #b3350d; background: rgba(179, 53, 13, 0.1); }
 [data-spark-mode="light"] .chip-sky,
-[data-theme="spark-v2"][data-spark-mode="light"] .chip-sky { background: rgba(31, 127, 192, 0.1); }
+[data-theme="spark-v2"][data-spark-mode="light"] .chip-sky { color: #0e5c94; background: rgba(14, 92, 148, 0.11); }
 /* Muted chips: 0.55 ink on cream is ~3.9:1 — bump for WCAG AA on interactive chips. */
 [data-spark-mode="light"] .chip-muted,
 [data-theme="spark-v2"][data-spark-mode="light"] .chip-muted {

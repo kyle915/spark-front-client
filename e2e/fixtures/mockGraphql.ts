@@ -186,6 +186,126 @@ interface MockGraphqlState {
   activeTenantUuid: string;
   prefs: Record<string, unknown>;
   brandKit: MockBrandKitState;
+  requestStatuses: Record<string, { slug: string; name: string }>;
+}
+
+function isoDateOffset(daysFromToday: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function buildMockCalendarStaffingWeek() {
+  const d0 = isoDateOffset(0);
+  const d1 = isoDateOffset(1);
+  const d2 = isoDateOffset(2);
+  const openShift = {
+    eventId: "RXZlbnQ6OTAwMQ==",
+    eventUuid: "ev-open-9001",
+    eventName: "Whole Foods #104 — Austin, TX",
+    brandName: TENANT_A.name,
+    store: "Whole Foods #104",
+    date: d1,
+    startTime: "11:00:00",
+    endTime: "15:00:00",
+    startLocal: "11:00",
+    endLocal: "15:00",
+    hours: 4,
+    estimatedPay: 120,
+    status: "open",
+    neededCount: 1,
+    assignedCount: 0,
+    isLiveNow: false,
+  };
+  const liveShift = {
+    eventId: "RXZlbnQ6OTAwMg==",
+    eventUuid: "ev-live-9002",
+    eventName: "Central Market #208 — Austin, TX",
+    brandName: TENANT_A.name,
+    store: "Central Market #208",
+    date: d0,
+    startTime: "12:00:00",
+    endTime: "16:00:00",
+    startLocal: "12:00",
+    endLocal: "16:00",
+    hours: 4,
+    estimatedPay: 128,
+    status: "clocked_in",
+    neededCount: 1,
+    assignedCount: 1,
+    isLiveNow: true,
+  };
+  const confirmedShift = {
+    eventId: "RXZlbnQ6OTAwMw==",
+    eventUuid: "ev-conf-9003",
+    eventName: "Sprouts #311 — Dallas, TX",
+    brandName: TENANT_A.name,
+    store: "Sprouts #311",
+    date: d2,
+    startTime: "13:00:00",
+    endTime: "17:00:00",
+    startLocal: "13:00",
+    endLocal: "17:00",
+    hours: 4,
+    estimatedPay: 112,
+    status: "unconfirmed",
+    neededCount: 1,
+    assignedCount: 1,
+    isLiveNow: false,
+  };
+  return {
+    startDate: d0,
+    endDate: isoDateOffset(6),
+    openShifts: [openShift],
+    baRows: [
+      {
+        ambassadorId: "QW1iYXNzYWRvcjoxMDE=",
+        ambassadorUuid: "ba-101",
+        name: "Maya Lin",
+        phone: "(512) 555-0142",
+        hourlyRate: 32,
+        totalHours: 4,
+        estimatedPay: 128,
+        isComplianceReady: true,
+        readinessMissing: [],
+        shifts: [liveShift],
+      },
+      {
+        ambassadorId: "QW1iYXNzYWRvcjoxMDI=",
+        ambassadorUuid: "ba-102",
+        name: "Devon Carter",
+        phone: "(214) 555-0198",
+        hourlyRate: 28,
+        totalHours: 4,
+        estimatedPay: 112,
+        isComplianceReady: false,
+        readinessMissing: ["ICA", "Wingspan"],
+        shifts: [confirmedShift],
+      },
+    ],
+    dailyTotals: [
+      { date: d0, shiftCount: 1, openCount: 0, totalHours: 4, estimatedPay: 128 },
+      { date: d1, shiftCount: 1, openCount: 1, totalHours: 4, estimatedPay: 120 },
+      { date: d2, shiftCount: 1, openCount: 0, totalHours: 4, estimatedPay: 112 },
+    ],
+    activeShiftsNow: [liveShift],
+    openCoverRequests: [
+      {
+        eventId: "RXZlbnQ6OTAwMQ==",
+        eventUuid: "ev-open-9001",
+        eventName: "Whole Foods #104 — Austin, TX",
+        brandName: TENANT_A.name,
+        date: d1,
+        startTime: "11:00:00",
+        reason: "BA requested cover — travel delay",
+        hourlyRate: 30,
+        isUrgent: true,
+      },
+    ],
+  };
 }
 
 function buildGraphqlData(
@@ -1996,10 +2116,7 @@ function buildGraphqlData(
     };
   }
 
-  if (
-    op === "ClientLiveEventCoordsQuery" ||
-    /\bevents\s*\(/.test(queryText)
-  ) {
+  if (op === "ClientLiveEventCoordsQuery") {
     return {
       events: {
         edges: [
@@ -2296,6 +2413,526 @@ function buildGraphqlData(
     return { opsCleanRecapQueue: [] };
   }
 
+  if (
+    op === "CalendarStaffingWeek" ||
+    queryText.includes("calendarStaffingWeek(")
+  ) {
+    return { calendarStaffingWeek: buildMockCalendarStaffingWeek() };
+  }
+
+  if (
+    op === "CalendarShiftSignals" ||
+    queryText.includes("calendarShiftSignals(")
+  ) {
+    return { calendarShiftSignals: [] };
+  }
+
+  if (op === "EventsQuery") {
+    const d0 = isoDateOffset(0);
+    const d1 = isoDateOffset(1);
+    const mkEvent = (
+      id: string,
+      uuid: string,
+      name: string,
+      date: string,
+      startTime: string,
+      endTime: string,
+      address: string,
+      retailerName: string,
+    ) => ({
+      __typename: "EventType",
+      id,
+      uuid,
+      name,
+      date,
+      localDate: date,
+      timezone: {
+        __typename: "TimezoneType",
+        id: "VHox",
+        uuid: "tz-1",
+        name: "America/Chicago",
+        code: "CST",
+        offset: -6,
+      },
+      startTime,
+      endTime,
+      address,
+      coordinates: "30.2672,-97.7431",
+      isNational: false,
+      notes: "",
+      retailer: { id: "UmV0OjE=", name: retailerName },
+      request: {
+        __typename: "RequestType",
+        id: "UmVxOjkx",
+        uuid: "req-91",
+        name,
+        date,
+        retailerName,
+        state: { id: "U3Q6VFg=", code: "TX" },
+        retailer: {
+          __typename: "RetailerType",
+          id: "UmV0OjE=",
+          uuid: "ret-1",
+          name: retailerName,
+        },
+      },
+      tenantId: TENANT_A.id,
+      eventType: {
+        __typename: "EventTypeType",
+        id: "RXZUOjE=",
+        uuid: "et-1",
+        name: "Retail Demo",
+      },
+      location: { id: "TG9jOjE=", state: { id: "U3Q6VFg=", code: "TX" } },
+      state: { id: "U3Q6VFg=", code: "TX" },
+      status: {
+        __typename: "EventStatusType",
+        id: "RXZTOjE=",
+        uuid: "es-1",
+        name: "Scheduled",
+        slug: "scheduled",
+      },
+    });
+    const edges = [
+      {
+        cursor: "ev-c1",
+        node: mkEvent(
+          "RXZlbnQ6OTAwMg==",
+          "ev-live-9002",
+          "Central Market #208 — Austin, TX",
+          d0,
+          "12:00:00",
+          "16:00:00",
+          "4001 N Lamar Blvd, Austin, TX",
+          "Central Market",
+        ),
+      },
+      {
+        cursor: "ev-c2",
+        node: mkEvent(
+          "RXZlbnQ6OTAwMQ==",
+          "ev-open-9001",
+          "Whole Foods #104 — Austin, TX",
+          d1,
+          "11:00:00",
+          "15:00:00",
+          "525 N Lamar Blvd, Austin, TX",
+          "Whole Foods Market",
+        ),
+      },
+    ];
+    return {
+      events: {
+        totalCount: edges.length,
+        pageInfo: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          startCursor: "ev-c1",
+          endCursor: "ev-c2",
+        },
+        edges,
+      },
+    };
+  }
+
+  if (op === "TalentRosterQuery" || op === "AmbassadorsListQuery") {
+    const baNodes = [
+      {
+        id: "QW1iYXNzYWRvcjoxMDE=",
+        uuid: "ba-101",
+        rating: 4.92,
+        address: "Austin, TX",
+        isActive: true,
+        college: null,
+        inCollege: false,
+        headshotUrl: null,
+        phone: "(512) 555-0142",
+        lastWorkedMarket: "Austin, TX",
+        lastWorkedTenant: TENANT_A.name,
+        user: {
+          firstName: "Maya",
+          lastName: "Lin",
+          email: "maya.lin@talent.example",
+        },
+      },
+      {
+        id: "QW1iYXNzYWRvcjoxMDI=",
+        uuid: "ba-102",
+        rating: 4.68,
+        address: "Dallas, TX",
+        isActive: true,
+        college: null,
+        inCollege: false,
+        headshotUrl: null,
+        phone: "(214) 555-0198",
+        lastWorkedMarket: "Dallas, TX",
+        lastWorkedTenant: TENANT_A.name,
+        user: {
+          firstName: "Devon",
+          lastName: "Carter",
+          email: "devon.carter@talent.example",
+        },
+      },
+      {
+        id: "QW1iYXNzYWRvcjoxMDM=",
+        uuid: "ba-103",
+        rating: 4.55,
+        address: "Los Angeles, CA",
+        isActive: true,
+        college: "UCLA",
+        inCollege: true,
+        headshotUrl: null,
+        phone: "(310) 555-0174",
+        lastWorkedMarket: "Los Angeles, CA",
+        lastWorkedTenant: TENANT_A.name,
+        user: {
+          firstName: "Sofia",
+          lastName: "Patel",
+          email: "sofia.patel@talent.example",
+        },
+      },
+    ];
+    return {
+      ambassadors: {
+        totalCount: baNodes.length,
+        pageInfo: { hasNextPage: false, endCursor: null },
+        edges: baNodes.map((node) => ({ node })),
+      },
+    };
+  }
+
+  if (
+    op === "AmbassadorsReadiness" ||
+    queryText.includes("ambassadorsReadiness(")
+  ) {
+    return {
+      ambassadorsReadiness: [
+        {
+          ambassadorId: "QW1iYXNzYWRvcjoxMDE=",
+          ambassadorNumericId: 101,
+          isComplianceReady: true,
+          missingIca: false,
+          missingWingspan: false,
+          missingBrandCert: false,
+          readinessMissing: [],
+        },
+        {
+          ambassadorId: "QW1iYXNzYWRvcjoxMDI=",
+          ambassadorNumericId: 102,
+          isComplianceReady: false,
+          missingIca: true,
+          missingWingspan: true,
+          missingBrandCert: false,
+          readinessMissing: ["ICA", "Wingspan"],
+        },
+        {
+          ambassadorId: "QW1iYXNzYWRvcjoxMDM=",
+          ambassadorNumericId: 103,
+          isComplianceReady: false,
+          missingIca: false,
+          missingWingspan: false,
+          missingBrandCert: true,
+          readinessMissing: ["Brand Cert"],
+        },
+      ],
+    };
+  }
+
+  if (
+    op === "SendBulkReadinessNudge" ||
+    queryText.includes("sendBulkReadinessNudge(")
+  ) {
+    const ids = Array.isArray(variables.ambassadorIds)
+      ? variables.ambassadorIds
+      : [];
+    return {
+      sendBulkReadinessNudge: {
+        success: true,
+        message: `Sent ${ids.length} readiness reminder${ids.length === 1 ? "" : "s"}.`,
+        sentCount: ids.length,
+        skippedCount: 0,
+      },
+    };
+  }
+
+  if (
+    op === "TalentPoolsAndNotesQueriesPoolsQuery" ||
+    queryText.includes("ambassadorGroups(")
+  ) {
+    return {
+      ambassadorGroups: {
+        edges: [
+          {
+            node: {
+              id: "R3JvdXA6MQ==",
+              name: "Austin VIP Captains",
+              members: [{ id: "QW1iYXNzYWRvcjoxMDE=" }],
+            },
+          },
+          {
+            node: {
+              id: "R3JvdXA6Mg==",
+              name: "West Coast Retail Pros",
+              members: [],
+            },
+          },
+        ],
+      },
+    };
+  }
+
+  if (
+    op === "TalentPoolsAndNotesMutationsAddMembersMutation" ||
+    queryText.includes("addAmbassadorsToGroup(")
+  ) {
+    return {
+      addAmbassadorsToGroup: {
+        success: true,
+        message: "Added selected ambassadors to pool.",
+      },
+    };
+  }
+
+  if (op === "RequestsQuery") {
+    const d1 = isoDateOffset(1);
+    const d2 = isoDateOffset(2);
+    const d3 = isoDateOffset(3);
+    const rows = [
+      {
+        id: "UmVxdWVzdDo5MDE=",
+        uuid: "req-inbox-901",
+        name: "Whole Foods #104 — Austin, TX",
+        date: d1,
+        startTime: "11:00:00",
+        endTime: "15:00:00",
+        address: "525 N Lamar Blvd, Austin, TX 78703",
+        market: "Austin, TX",
+        stateCode: "TX",
+        retailerName: "Whole Foods Market",
+        statusKey: "req-inbox-901",
+        defaultSlug: "pending",
+        defaultName: "Pending",
+        eventId: "RXZlbnQ6OTAx",
+        eventUuid: "ev-inbox-901",
+        assigned: 1,
+        confirmed: 1,
+      },
+      {
+        id: "UmVxdWVzdDo5MDI=",
+        uuid: "req-inbox-902",
+        name: "Central Market #208 — Dallas, TX",
+        date: d2,
+        startTime: "12:00:00",
+        endTime: "16:00:00",
+        address: "5750 E Lovers Ln, Dallas, TX 75206",
+        market: "Dallas, TX",
+        stateCode: "TX",
+        retailerName: "Central Market",
+        statusKey: "req-inbox-902",
+        defaultSlug: "pending",
+        defaultName: "Pending",
+        eventId: "RXZlbnQ6OTAy",
+        eventUuid: "ev-inbox-902",
+        assigned: 0,
+        confirmed: 0,
+      },
+      {
+        id: "UmVxdWVzdDo5MDM=",
+        uuid: "req-inbox-903",
+        name: "Sprouts #311 — Denver, CO",
+        date: d3,
+        startTime: "13:00:00",
+        endTime: "17:00:00",
+        address: "3625 E Colfax Ave, Denver, CO 80206",
+        market: "Denver, CO",
+        stateCode: "CO",
+        retailerName: "Sprouts Farmers Market",
+        statusKey: "req-inbox-903",
+        defaultSlug: "approved",
+        defaultName: "Approved",
+        eventId: "RXZlbnQ6OTAz",
+        eventUuid: "ev-inbox-903",
+        assigned: 1,
+        confirmed: 1,
+      },
+    ];
+    const edges = rows.map((r, idx) => {
+      const st = state.requestStatuses[r.statusKey] ?? {
+        slug: r.defaultSlug,
+        name: r.defaultName,
+      };
+      return {
+        cursor: `req-c-${idx + 1}`,
+        node: {
+          __typename: "RequestType",
+          id: r.id,
+          uuid: r.uuid,
+          name: r.name,
+          date: r.date,
+          startTime: r.startTime,
+          endTime: r.endTime,
+          address: r.address,
+          market: r.market,
+          coordinates: "30.2672,-97.7431",
+          schedulingStatus: "scheduled",
+          isNonActiveProductRequired: false,
+          location: { id: `TG9jOjk0${idx}`, name: r.market },
+          state: { id: `U3Q6${r.stateCode}`, name: r.stateCode, code: r.stateCode },
+          client: {
+            __typename: "TenantType",
+            id: TENANT_A.id,
+            uuid: TENANT_A.uuid,
+            name: TENANT_A.name,
+          },
+          distributor: null,
+          retailer: {
+            __typename: "RetailerType",
+            id: `UmV0Ojk0${idx}`,
+            uuid: `ret-90${idx}`,
+            name: r.retailerName,
+            location: {
+              id: `TG9jOjk0${idx}`,
+              name: r.market,
+              state: { id: `U3Q6${r.stateCode}`, name: r.stateCode, code: r.stateCode },
+            },
+          },
+          requestType: {
+            __typename: "RequestTypeType",
+            id: "UlQ6MQ==",
+            uuid: "rt-1",
+            name: "In-Store Demo",
+          },
+          products: [
+            { id: "UHJvZHVjdDo1MDE=", name: "Citrus Spark 12oz" },
+            { id: "UHJvZHVjdDo1MDI=", name: "Berry Reserve 12oz" },
+          ],
+          openShifts: [],
+          status: {
+            __typename: "RequestStatusType",
+            id: `U3RhdHVzOjk0${idx}`,
+            uuid: `st-${st.slug}`,
+            name: st.name,
+            slug: st.slug,
+          },
+          event: {
+            __typename: "EventType",
+            id: r.eventId,
+            uuid: r.eventUuid,
+            name: r.name,
+            assignedAmbassadorsCount: r.assigned,
+            confirmedAmbassadorsCount: r.confirmed,
+          },
+          recapsFiledCount: 0,
+          recapEventUuid: null,
+          eventsCount: 1,
+          tenantId: TENANT_A.id,
+          createdAt: new Date(Date.now() - (idx + 1) * 3600_000).toISOString(),
+          updatedAt: new Date(Date.now() - idx * 1800_000).toISOString(),
+        },
+      };
+    });
+    return {
+      requests: {
+        totalCount: edges.length,
+        pageInfo: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          startCursor: "req-c-1",
+          endCursor: "req-c-3",
+        },
+        edges,
+      },
+    };
+  }
+
+  if (op === "InboxWorkbenchDetail") {
+    const reqUuid = String(variables.uuid ?? "req-inbox-901");
+    return {
+      request: {
+        id: reqUuid === "req-inbox-902" ? "UmVxdWVzdDo5MDI=" : "UmVxdWVzdDo5MDE=",
+        uuid: reqUuid,
+        notes: "Focus on chilled grab-and-go endcap and sample Citrus Spark first.",
+        declineReason: null,
+        onsitePoc: "Alex Rivera (Grocery TL)",
+        storeManagerName: "Alex Rivera",
+        storeManagerPhone: "(512) 555-0190",
+        casesToBeShipped: "4",
+        baCount: 1,
+        requestorEmail: "brand@sparkdemo.example",
+        events: [{ id: "RXZlbnQ6OTAx", uuid: "ev-inbox-901" }],
+        activityLog: [
+          {
+            uuid: "act-1",
+            kind: "request_submitted",
+            summary: "Activation requested by Spark Demo Beverage",
+            actorName: "Maya Brand",
+            createdAt: new Date(Date.now() - 7200_000).toISOString(),
+          },
+        ],
+      },
+    };
+  }
+
+  if (op === "InboxWorkbenchRoster") {
+    return {
+      ambassadorEvents: {
+        edges: [
+          {
+            node: {
+              id: "QUU6MQ==",
+              isApproved: true,
+              confirmedAt: new Date().toISOString(),
+              ambassador: {
+                uuid: "ba-101",
+                rating: 4.92,
+                headshotUrl: null,
+                user: { firstName: "Maya", lastName: "Lin" },
+              },
+            },
+          },
+        ],
+      },
+    };
+  }
+
+  if (
+    op === "ApproveRequestMutation" ||
+    queryText.includes("approveRequest(")
+  ) {
+    const inp = (variables.input ?? {}) as { id?: string };
+    if (inp.id === "UmVxdWVzdDo5MDE=") {
+      state.requestStatuses["req-inbox-901"] = { slug: "approved", name: "Approved" };
+    } else if (inp.id === "UmVxdWVzdDo5MDI=") {
+      state.requestStatuses["req-inbox-902"] = { slug: "approved", name: "Approved" };
+    }
+    return {
+      approveRequest: {
+        success: true,
+        message: "Request approved.",
+        request: { id: inp.id ?? "UmVxdWVzdDo5MDE=", status: { slug: "approved", name: "Approved" } },
+      },
+    };
+  }
+
+  if (
+    op === "DeclineRequestMutation" ||
+    queryText.includes("declineRequest(")
+  ) {
+    const inp = (variables.input ?? {}) as { id?: string };
+    if (inp.id === "UmVxdWVzdDo5MDE=") {
+      state.requestStatuses["req-inbox-901"] = { slug: "declined", name: "Declined" };
+    } else if (inp.id === "UmVxdWVzdDo5MDI=") {
+      state.requestStatuses["req-inbox-902"] = { slug: "declined", name: "Declined" };
+    }
+    return {
+      declineRequest: {
+        success: true,
+        message: "Request declined.",
+        request: { id: inp.id ?? "UmVxdWVzdDo5MDI=", status: { slug: "declined", name: "Declined" } },
+      },
+    };
+  }
+
   if (queryText.includes("attention") || queryText.includes("Attention")) {
     return {
       homeAttention: null,
@@ -2409,6 +3046,7 @@ export async function installMockGraphql(
       pendingProposals: [],
       recentProposals: [],
     },
+    requestStatuses: {},
   };
   const persistedQueries = new Map<string, string>();
 
@@ -2490,6 +3128,22 @@ export async function installMockGraphql(
 
   await page.route("**/graphql", handleGraphql);
   await page.route("**/undefined", handleGraphql);
+  await page.route("**/api/brand-kit/studio/status*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        available: true,
+        configured: true,
+        dailyCapExceeded: false,
+        model: "gemini-nano-banana-2.1",
+        idealSetupImageUrl: null,
+        idealSetupNote: "",
+        reason: null,
+      }),
+    });
+  });
 
   // Stub Google GSI script so Login page never stalls waiting on external CDN
   await page.route("https://accounts.google.com/**", async (route) => {

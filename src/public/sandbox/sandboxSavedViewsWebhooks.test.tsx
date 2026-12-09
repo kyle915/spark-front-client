@@ -187,11 +187,18 @@ describe("Interactive Sample Brand Sandbox, Saved Views & Webhooks", () => {
     expect(zip.file("ppt/slides/slide1.xml")).not.toBeNull();
   });
 
-  it("locks /sandbox to AdminOnly (non-public), removes public CTAs, and keeps SavedViews/Webhooks wired", () => {
+  it("exposes /sandbox publicly from /showcase/, keeps Login untouched, and keeps SavedViews/Webhooks wired", () => {
     const routes = readFileSync(resolve(__dirname, "../../routes/AppRoutes.tsx"), "utf8");
     expect(routes).toMatch(
-      /path:\s*"\/sandbox",\s*component:\s*\(\s*<AdminOnly>\s*<SandboxBrandPage \/>\s*<\/AdminOnly>\s*\),\s*isPublic:\s*false/,
+      /path:\s*"\/sandbox",\s*component:\s*<SandboxBrandPage \/>,\s*isPublic:\s*true/,
     );
+
+    const showcaseHtml = readFileSync(
+      resolve(__dirname, "../../../public/showcase/index.html"),
+      "utf8",
+    );
+    expect(showcaseHtml).toContain('href="/sandbox"');
+    expect(showcaseHtml).toContain("Explore Live Demo");
 
     const login = readFileSync(resolve(__dirname, "../../auth/Login.tsx"), "utf8");
     expect(login).not.toContain('to="/sandbox"');

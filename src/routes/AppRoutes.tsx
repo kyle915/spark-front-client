@@ -1807,12 +1807,8 @@ const PilotLinks = {
     },
     {
       path: "/sandbox",
-      component: (
-        <AdminOnly>
-          <SandboxBrandPage />
-        </AdminOnly>
-      ),
-      isPublic: false,
+      component: <SandboxBrandPage />,
+      isPublic: true,
     },
     {
       path: "/help-knowledge",

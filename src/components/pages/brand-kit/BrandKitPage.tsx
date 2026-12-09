@@ -12,6 +12,7 @@ import {
   Link2,
   Package,
   PencilLine,
+  Sparkles,
   Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -29,6 +30,7 @@ const BrandKitReviewQueue = lazy(() => import("./BrandKitReviewQueue"));
 const TrainingStudioTab = lazy(() => import("./TrainingStudioTab"));
 const BrandQaFlywheelTab = lazy(() => import("./BrandQaFlywheelTab"));
 const ReadinessRosterTab = lazy(() => import("./ReadinessRosterTab"));
+const BrandKitStudioPanel = lazy(() => import("./BrandKitStudioPanel"));
 import {
   formatMsrpDisplay,
   formatPrepKindLabel,
@@ -89,18 +91,30 @@ function PrepKindIcon({ kind }: { kind: string }) {
   return <Link2 size={15} strokeWidth={1.85} />;
 }
 
-type BrandKitTab = "kit" | "training" | "qa" | "roster";
+type BrandKitTab = "kit" | "studio" | "training" | "qa" | "roster";
 
 const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const { isAdmin } = useSparkRole();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = (searchParams.get("tab") || "kit").toLowerCase();
   const activeTab: BrandKitTab =
-    rawTab === "training" || rawTab === "qa" || rawTab === "roster"
+    rawTab === "studio" ||
+    rawTab === "training" ||
+    rawTab === "qa" ||
+    rawTab === "roster"
       ? rawTab
       : "kit";
-  const setTab = (next: BrandKitTab) => {
-    setSearchParams(next === "kit" ? {} : { tab: next }, { replace: true });
+  const initialStudioSkuId = searchParams.get("sku");
+  const setTab = (next: BrandKitTab, extraSkuId?: string | null) => {
+    if (next === "kit") {
+      setSearchParams({}, { replace: true });
+      return;
+    }
+    const nextParams: Record<string, string> = { tab: next };
+    if (next === "studio" && extraSkuId) {
+      nextParams.sku = extraSkuId;
+    }
+    setSearchParams(nextParams, { replace: true });
   };
   const [fetchKey, setFetchKey] = useState(0);
   const [proposeOpen, setProposeOpen] = useState(false);
@@ -118,10 +132,18 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
   const tabs: Array<{ id: BrandKitTab; label: string; icon: React.ReactNode }> = [
     { id: "kit", label: "Pitch, SKUs & FAQs", icon: <BookOpen size={14} /> },
+    { id: "studio", label: "Visual Studio", icon: <Sparkles size={14} /> },
     { id: "training", label: "Training & Quiz", icon: <GraduationCap size={14} /> },
     { id: "qa", label: "BA Q&A & Gaps", icon: <HelpCircle size={14} /> },
     { id: "roster", label: "Readiness Roster", icon: <Users size={14} /> },
   ];
+
+  const idealSetupResource = kit.prepLinks.find(
+    (link) =>
+      link.kind.trim().toLowerCase() === "image" &&
+      (link.label.trim().toLowerCase() === "ideal tasting table setup" ||
+        link.label.trim().toLowerCase().includes("tasting table")),
+  );
 
   return (
     <>
@@ -173,7 +195,19 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         })}
       </div>
 
-      {activeTab === "training" ? (
+      {activeTab === "studio" ? (
+        <Suspense fallback={<BrandKitSkeleton />}>
+          <BrandKitStudioPanel
+            tenantId={tenantId}
+            tenantName={kit.tenantName}
+            targetMsrp={kit.targetMsrp}
+            trainingUrl={kit.trainingUrl}
+            activeSkus={kit.activeSkus}
+            initialSkuId={initialStudioSkuId}
+            onAssetUpdated={() => setFetchKey((k) => k + 1)}
+          />
+        </Suspense>
+      ) : activeTab === "training" ? (
         <Suspense fallback={<BrandKitSkeleton />}>
           <TrainingStudioTab tenantId={tenantId} />
         </Suspense>
@@ -407,6 +441,15 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                             {sku.description}
                           </p>
                         ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setTab("studio", sku.id)}
+                          className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                          style={{ color: "var(--spark-text-secondary)" }}
+                        >
+                          <Sparkles size={11} />
+                          {sku.imageUrl ? "Refresh studio packshot" : "Create studio packshot"}
+                        </button>
                       </div>
                     </div>
                   );
@@ -418,6 +461,64 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
         {/* Secondary Column */}
         <div className="lg:col-span-5 space-y-6">
+          {/* Ideal Tasting Table Setup Visual Card */}
+          <section className="spark-card p-6 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles
+                  size={16}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-secondary)" }}
+                />
+                <h2 className="text-base font-semibold">
+                  Ideal Tasting Table Setup
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab("studio")}
+                className="text-xs font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {idealSetupResource ? "Regenerate" : "Generate"}
+              </button>
+            </div>
+            {idealSetupResource ? (
+              <div className="space-y-2">
+                <a
+                  href={idealSetupResource.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl overflow-hidden border"
+                  style={{ borderColor: "var(--spark-border)" }}
+                >
+                  <img
+                    src={idealSetupResource.url}
+                    alt="Ideal Tasting Table Setup"
+                    className="w-full aspect-[4/3] object-cover block"
+                  />
+                </a>
+                {idealSetupResource.note ? (
+                  <p
+                    className="text-xs m-0 leading-relaxed"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {idealSetupResource.note}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p
+                className="text-xs m-0 leading-relaxed"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Generate a visual tasting table reference card in Visual Studio
+                so ambassadors match your ideal ice, cup, and SKU layout on
+                every shift.
+              </p>
+            )}
+          </section>
+
           {/* BA Prep PDFs & Materials */}
           <section className="spark-card p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">

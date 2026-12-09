@@ -58,6 +58,8 @@ type BrandKitPayload = {
   targetMsrp: string | null;
   shopperFaqs: BrandKitFaq[];
   activeSkus: BrandKitSku[];
+  idealSetupImageUrl?: string | null;
+  idealSetupNote?: string;
 };
 type QuizQuestion = {
   id: number;
@@ -1008,6 +1010,82 @@ export default function TrainingHub() {
                   }}
                 >
                   {kit.talkingPoints}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          {kit?.idealSetupImageUrl ? (
+            <section style={cardSurface} aria-label="Ideal tasting table setup">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  marginBottom: 10,
+                }}
+              >
+                <h2
+                  style={{
+                    fontFamily: theme.displayFont,
+                    fontSize: 18,
+                    margin: 0,
+                  }}
+                >
+                  Ideal Tasting Table Setup
+                </h2>
+                <span
+                  style={{
+                    fontFamily: MONO,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    padding: "4px 10px",
+                    borderRadius: 999,
+                    border: `1px solid ${theme.cardBorder}`,
+                    color: theme.accent,
+                  }}
+                >
+                  Visual Blueprint
+                </span>
+              </div>
+              <a
+                href={kit.idealSetupImageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open full-size Ideal Tasting Table Setup photo"
+                style={{
+                  display: "block",
+                  borderRadius: theme.isLiquidDeath ? 0 : 12,
+                  overflow: "hidden",
+                  border: `1px solid ${theme.cardBorder}`,
+                  textDecoration: "none",
+                }}
+              >
+                <img
+                  src={kit.idealSetupImageUrl}
+                  alt={`Ideal tasting table setup for ${hub.brandName || "brand"}`}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    aspectRatio: "4 / 3",
+                    objectFit: "cover",
+                  }}
+                />
+              </a>
+              {kit.idealSetupNote ? (
+                <p
+                  style={{
+                    margin: "10px 0 0",
+                    fontSize: 13.5,
+                    lineHeight: 1.55,
+                    color: theme.description,
+                  }}
+                >
+                  {kit.idealSetupNote}
                 </p>
               ) : null}
             </section>

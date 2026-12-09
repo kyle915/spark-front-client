@@ -513,23 +513,13 @@ export function buildSandboxPitchPayload(
 export async function fetchSandboxBrand(): Promise<SandboxPayload> {
   const origin = pitchApiOrigin();
   const url = `${origin}/api/public/sandbox-brand`;
-  let token: string | null = null;
-  try {
-    token = typeof localStorage !== "undefined" ? localStorage.getItem("@token") : null;
-  } catch {
-    token = null;
-  }
   const resp = await fetch(url, {
     method: "GET",
     headers: {
       Accept: "application/json",
-      ...(token ? { Authorization: `JWT ${token}` } : {}),
     },
   });
   if (!resp.ok) {
-    if (resp.status === 401 || resp.status === 403) {
-      throw new Error("Admin access required to preview the Sample Brand Sandbox.");
-    }
     throw new Error(`Could not load sample brand (${resp.status}).`);
   }
   return (await resp.json()) as SandboxPayload;

@@ -1,12 +1,12 @@
 /**
- * Admin-Only Interactive Sample Brand Sandbox (`/sandbox`).
+ * Public Interactive Sample Brand Sandbox (`/sandbox`).
  *
- * Internal read-only CPG beverage brand workspace ("Meadowlark Botanicals")
- * using 100% fictional retailer banners, stores, addresses, and competitor
- * brands so Ignite admins can preview Program Reports, StoreSheet, Shelf &
- * Voice (with live MSRP drift), Photo Wall (with PhotoLightbox), Buyer QBR
- * Decks (with live 16:9 `.pptx` download), Saved Views, and grounded Ask
- * Spark Q&A ahead of a future public launch.
+ * Read-only CPG beverage brand workspace ("Meadowlark Botanicals") using
+ * 100% fictional retailer banners, stores, addresses, and competitor brands
+ * so prospective CPG brands and Ignite staff can explore Program Reports,
+ * StoreSheet, Shelf & Voice (with live MSRP drift), Photo Wall (with
+ * PhotoLightbox & Before/After slider), Buyer QBR Decks (with live 16:9
+ * `.pptx` download), Saved Views, and grounded Ask Spark Q&A with no login.
  */
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -247,7 +247,7 @@ export const SandboxBrandPage: React.FC = () => {
       >
         <div className="text-center space-y-2">
           <p className="mono text-xs uppercase tracking-widest" style={META}>
-            Loading Admin Sandbox Preview…
+            Loading Interactive Live Demo…
           </p>
           <p className="display text-lg font-semibold">
             Meadowlark Botanicals
@@ -264,17 +264,24 @@ export const SandboxBrandPage: React.FC = () => {
         style={{ background: "#f6f6f2", color: "#14160f" }}
       >
         <div className="rounded-xl p-6 max-w-md w-full space-y-3" style={CARD}>
-          <p className="display text-lg font-bold">Admin Sandbox unavailable</p>
+          <p className="display text-lg font-bold">Live Demo temporarily unavailable</p>
           <p className="text-sm" style={META}>
             {loadError || "Unable to load sample brand data right now."}
           </p>
-          <div className="flex items-center gap-3 pt-1">
-            <Link
-              to="/"
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              href="/showcase/"
               className="px-4 py-2 rounded-lg text-xs font-semibold no-underline"
               style={{ background: "#14160f", color: "#ffffff" }}
             >
-              ← Back to Spark
+              ← Back to Showcase
+            </a>
+            <Link
+              to="/onboarding"
+              className="px-4 py-2 rounded-lg text-xs font-semibold no-underline"
+              style={{ background: "#f1f2ec", color: "#14160f", border: "1px solid #dcddd5" }}
+            >
+              Start Workspace
             </Link>
           </div>
         </div>
@@ -296,15 +303,15 @@ export const SandboxBrandPage: React.FC = () => {
               className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mono shrink-0"
               style={{ background: "#2b4c08", color: "#eef6e3" }}
             >
-              Admin Preview · Sandbox
+              Live Demo · Sandbox
             </span>
             <span className="text-xs truncate" style={{ color: "#d4d6cc" }}>
-              Fictional sample brand{" "}
+              Interactive sample workspace:{" "}
               <strong style={{ color: "#ffffff" }}>{payload.brand.name}</strong>{" "}
-              · Internal preview only (not public yet)
+              · Fictional stores &amp; field data
             </span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setAskOpen(true)}
@@ -318,12 +325,24 @@ export const SandboxBrandPage: React.FC = () => {
               <Sparkles size={13} />
               Ask Spark
             </button>
+            <a
+              href="/showcase/"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 no-underline"
+              style={{
+                background: "#26291f",
+                color: "#f6f6f2",
+                border: "1px solid #3c4033",
+              }}
+            >
+              Showcase
+            </a>
             <Link
-              to="/"
+              to="/onboarding"
               className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 no-underline"
               style={{ background: "#f6f6f2", color: "#14160f" }}
             >
-              ← Back to Spark
+              Start Workspace
+              <ArrowRight size={13} />
             </Link>
           </div>
         </div>

@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s10",
+    date: "December 9, 2026",
+    title: "Brand Kit Visual Studio (SKU Packshots & Ideal Tasting Table Setup) & Public Live Demo",
+    items: [
+      "Added a new Visual Studio tab inside Brand Kit (plus quick links on every SKU card and the Brand Setup Wizard) — upload a phone photo of any bottle or can to generate a clean transparent studio packshot that immediately upgrades your Brand Kit, SKU Launch Scorecards, Store Dossiers, Buyer QBR Decks, and ambassador training guides.",
+      "Generate a brand-specific Ideal Tasting Table Setup visual reference card directly from your active SKUs, target MSRP, and setup notes so field teams replicate your exact table, ice, cup, and product layout on every shift.",
+      "Opened the interactive Meadowlark Botanicals live demo workspace directly from the Spark Showcase (Explore Live Demo) so prospective brands and partners can explore Program Reports, Store Profiles, Photo Wall, and Buyer QBR Decks with no sign-in required.",
+    ],
+  },
+  {
     id: "2026-12-09s7",
     date: "December 9, 2026",
     title: "Editorial Empty-State & 404 Illustrations Across Spark",

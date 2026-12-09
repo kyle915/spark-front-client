@@ -532,14 +532,24 @@ export const BrandOnboardingWizard: React.FC = () => {
                       >
                         {savingSku ? "Adding…" : "Add SKU"}
                       </button>
-                      <Link
-                        to="/brand-kit"
-                        className="text-xs font-semibold inline-flex items-center gap-1 underline"
-                        style={SECONDARY}
-                      >
-                        View full Brand Kit
-                        <ArrowUpRight size={11} />
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Link
+                          to="/brand-kit?tab=studio"
+                          className="text-xs font-semibold inline-flex items-center gap-1 underline"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          Clean SKU packshots
+                          <ArrowUpRight size={11} />
+                        </Link>
+                        <Link
+                          to="/brand-kit"
+                          className="text-xs font-semibold inline-flex items-center gap-1 underline"
+                          style={SECONDARY}
+                        >
+                          View full Brand Kit
+                          <ArrowUpRight size={11} />
+                        </Link>
+                      </div>
                     </div>
                   </form>
                 ) : null}
