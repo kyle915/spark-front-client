@@ -1,4 +1,9 @@
 import type { ReactNode } from "react";
+import { SparkIllustration } from "./SparkIllustration";
+import type {
+  SparkIllustrationKind,
+  SparkIllustrationSize,
+} from "./sparkIllustrationRegistry";
 
 export interface SparkEmptyPreset {
   label: string;
@@ -7,7 +12,8 @@ export interface SparkEmptyPreset {
 }
 
 /**
- * Centered empty card — message + optional 1-click starter presets + primary CTA.
+ * Centered empty card — optional transparent editorial illustration, message,
+ * 1-click starter presets, and primary CTA.
  */
 export function SparkEmptyState({
   title,
@@ -16,18 +22,30 @@ export function SparkEmptyState({
   presets,
   className = "",
   done = false,
+  illustration,
+  illustrationSize = "md",
 }: {
   /** The list is empty because the work is finished: draws a check once. */
   done?: boolean;
+  /** Optional transparent Nano Banana spot illustration for this surface. */
+  illustration?: SparkIllustrationKind | "none";
+  illustrationSize?: SparkIllustrationSize;
   title: ReactNode;
   body?: ReactNode;
   action?: ReactNode;
   presets?: readonly SparkEmptyPreset[];
   className?: string;
 }) {
+  const showIllustration = illustration != null && illustration !== "none";
   return (
     <div className={`spark-empty ${className}`.trim()}>
-      {done ? (
+      {showIllustration ? (
+        <SparkIllustration
+          kind={illustration}
+          size={illustrationSize}
+          className="mx-auto mb-4"
+        />
+      ) : done ? (
         <svg
           className="spark-done-mark mx-auto mb-4"
           width="44"

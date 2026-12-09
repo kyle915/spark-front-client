@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 
 /**
  * Catch-all for signed-in users who land on a URL that isn't a Spark page
@@ -9,6 +10,7 @@ export const SparkNotFound: React.FC = () => {
   const { pathname } = useLocation();
   return (
     <div className="spark-card p-10 text-center max-w-2xl mx-auto">
+        <SparkIllustration kind="dead-link" size="lg" className="mx-auto mb-5" />
         <p
           className="mono text-[10px]"
           style={{ letterSpacing: "0.18em", color: "var(--spark-orange)" }}

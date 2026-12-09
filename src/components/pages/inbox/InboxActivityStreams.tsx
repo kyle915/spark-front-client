@@ -256,6 +256,7 @@ export const RecentActivityStream: React.FC<{
       {visibleRows.length === 0 ? (
         <SparkEmptyState
           done
+          illustration="inbox-zero"
           title={
             filterMode === "unread"
               ? "All caught up on activity."
@@ -606,6 +607,7 @@ export const ClientFeedbackStream: React.FC<{
       {visible.length === 0 ? (
         <SparkEmptyState
           done={filter === "open"}
+          illustration="inbox-zero"
           title={
             filter === "open"
               ? "No open client feedback."

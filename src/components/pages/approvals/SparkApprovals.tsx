@@ -1327,6 +1327,7 @@ const ApprovalsInner: React.FC = () => {
         {pendingRows.length > 0 && SearchBar}
         {showFilteredEmpty ? (
           <SparkEmptyState
+            illustration="inbox-zero"
             title={filteredTitle}
             body="Adjust your search, horizon, or SLA filter — or reset filters to see the full pending queue."
             action={
@@ -1347,6 +1348,7 @@ const ApprovalsInner: React.FC = () => {
         ) : (
           <SparkEmptyState
             done
+            illustration="inbox-zero"
             title="Nothing in the approval queue."
             body="Nice work."
           />

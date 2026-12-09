@@ -26,6 +26,7 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import { TideProgress } from "@/motion/PlanAndTideMoments";
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import type { AccountMapQuery as AccountMapQueryType } from "@api/queries/__generated__/AccountMapQuery.graphql";
@@ -2183,7 +2184,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             ) : null}
           </div>
           {listStores.length === 0 ? (
-            <div className="p-6 space-y-2.5">
+            <div className="p-6 text-center space-y-2.5">
+              <SparkIllustration kind="map" size="sm" className="mx-auto mb-1" />
               <p className="text-sm m-0" style={{ color: "var(--spark-text-meta)" }}>
                 {activeMapBounds
                   ? "No stores in this map area. Pan/zoom out or clear the map area filter."

@@ -469,6 +469,7 @@ const PhotoWallBody: React.FC<{
         </div>
       ) : (
         <SparkEmptyState
+          illustration="photos"
           title={
             territoryFilteredAllOut
               ? `No photos in ${scope.summaryLabel || "My Territory"}`

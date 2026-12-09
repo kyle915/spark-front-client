@@ -22,6 +22,7 @@ import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkGhostButton from "@/shared/SparkGhostButton";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import { ActionMorphButton } from "@/motion/ActionMorphButton";
 import type { ActionPhase } from "@/motion/opsMotion";
@@ -1387,7 +1388,7 @@ const Inner: React.FC = () => {
               className="spark-card p-10 text-center"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              <DoneMarkSvg />
+              <SparkIllustration kind="inbox-zero" size="md" className="mx-auto mb-3" />
               <p
                 className="text-xs font-semibold mb-1.5"
                 style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}

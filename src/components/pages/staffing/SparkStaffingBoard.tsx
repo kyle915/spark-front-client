@@ -609,6 +609,7 @@ const Inner: React.FC<{
 
       {rows.length === 0 ? (
         <SparkEmptyState
+          illustration="calendar"
           title={
             filtersActive
               ? "No shifts match these filters"

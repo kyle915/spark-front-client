@@ -218,6 +218,7 @@ const Inner: React.FC = () => {
 
       {rows.length === 0 ? (
         <SparkEmptyState
+          illustration="inbox-zero"
           title="Quiet on the wire."
           body="Nothing new in the last 48 hours."
         />

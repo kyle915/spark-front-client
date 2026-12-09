@@ -125,7 +125,7 @@ const CustomRecapsTableContent = ({
           </div>
         ),
       }}
-      emptyState={<SparkEmptyState title={emptyMessage} />}
+      emptyState={<SparkEmptyState illustration="photos" title={emptyMessage} />}
     />
   );
 };

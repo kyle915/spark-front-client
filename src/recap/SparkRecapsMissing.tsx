@@ -470,6 +470,7 @@ const Inner: React.FC<{
     return (
       <SparkEmptyState
         done
+        illustration="inbox-zero"
         title="All clear"
         body={`No shift in the last ${lookbackDays} day${lookbackDays === 1 ? "" : "s"} is owing a recap.`}
       />

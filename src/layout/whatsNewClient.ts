@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s7",
+    date: "December 9, 2026",
+    title: "Editorial Empty-State & 404 Illustrations Across Spark",
+    items: [
+      "Added a cohesive set of lightweight transparent illustrations across Inbox Zero, Approvals, Upcoming & Schedule empty states, Photo Wall & Recaps, Account Map empty lists, and 404 / expired link pages — tuned to look crisp in both Light and Dark mode with zero layout shift.",
+    ],
+  },
+  {
     id: "2026-12-09s6",
     date: "December 9, 2026",
     title: "Split-Pane Inbox Triage & Faster Home and Account Map Loads",

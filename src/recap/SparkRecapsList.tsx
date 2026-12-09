@@ -1,4 +1,5 @@
 import SparkGhostButton from "@/shared/SparkGhostButton";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
   Suspense,
@@ -2257,6 +2258,7 @@ const RecapsListFetched: React.FC<{
       >
         {emptyKind === "queue" ? (
           <>
+            <SparkIllustration kind="inbox-zero" size="md" className="mx-auto mb-3" />
             <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
               You’re caught up.
             </p>
@@ -2267,7 +2269,8 @@ const RecapsListFetched: React.FC<{
             </p>
           </>
         ) : emptyKind === "window" ? (
-          <div className="text-left max-w-lg mx-auto">
+          <div className="text-center max-w-lg mx-auto">
+            <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
             <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
               No approved recaps in this window.
             </p>
@@ -2276,7 +2279,8 @@ const RecapsListFetched: React.FC<{
             </p>
           </div>
         ) : (
-          <div className="text-left max-w-lg mx-auto">
+          <div className="text-center max-w-lg mx-auto">
+            <SparkIllustration kind="photos" size="sm" className="mx-auto mb-3" />
             <p className="display text-2xl font-bold" style={{ color: "var(--spark-text)" }}>
               Nothing in this view.
             </p>

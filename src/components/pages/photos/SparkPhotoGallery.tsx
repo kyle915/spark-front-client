@@ -13,6 +13,7 @@ import { Check, ChevronLeft, ChevronRight, Columns2, FileDown, Layers, Link2, Ma
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { LikeBurst } from "@/motion/LikeBurst";
@@ -202,6 +203,7 @@ const Grid: React.FC<{
   if (g.total === 0) {
     return (
       <div className="spark-empty">
+        <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
         <h2 className="spark-title text-2xl font-semibold">
           {view.view === "best" ? "No best photos match." : "No photos match."}
         </h2>
@@ -519,6 +521,7 @@ const TerritoryPhotoGrid: React.FC<{
   if (lib.total === 0 || visiblePhotos.length === 0) {
     return (
       <div className="spark-empty">
+        <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
         <h2 className="spark-title text-2xl font-semibold">
           {view.view === "best"
             ? `No best photos in ${scope.summaryLabel || "My Territory"}.`

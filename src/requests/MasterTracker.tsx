@@ -1152,6 +1152,7 @@ const TrackerTable: React.FC<{
       <div className="md:hidden">
         {rows.length === 0 ? (
           <SparkEmptyState
+            illustration="calendar"
             className="border-0 rounded-none"
             title="No events match"
             body="Try clearing status, when, or market filters."
@@ -1343,6 +1344,7 @@ const TrackerTable: React.FC<{
               <tr>
                 <td colSpan={colCount} className="p-0">
                   <SparkEmptyState
+                    illustration="calendar"
                     className="border-0 rounded-none"
                     title="No events match"
                     body="Try clearing status, when, or market filters."

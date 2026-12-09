@@ -475,6 +475,7 @@ const PortfolioInner: React.FC<{
   if (plans.length === 0) {
     return (
       <SparkEmptyState
+        illustration="calendar"
         title="No campaign plans yet"
         body="Plan retail demos, event activations, field sampling, and product seeding / case drops in one shared campaign hub."
         presets={

@@ -13,6 +13,7 @@ import type { ClientRecapDraftQueryListQuery as DraftsQueryType } from "@api/que
 import { UpdateClientRecapDraftMutation } from "@/api/mutations/ClientRecapDraftMutations";
 import type { ClientRecapDraftMutationsUpdateMutation as UpdateType } from "@api/mutations/__generated__/ClientRecapDraftMutationsUpdateMutation.graphql";
 import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import { photoCaption, type GalleryPhoto } from "./photoGallery";
 import {
   EMPTY_LIBRARY_FILTERS,
@@ -298,6 +299,7 @@ export const LibraryGrid: React.FC<{
   if (lib.total === 0) {
     return (
       <div className="spark-empty">
+        <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
         <h2 className="spark-title text-2xl font-semibold">No photos match.</h2>
         <p className="spark-support mt-2 mx-auto">
           Try fewer words, remove a filter or widen the date range.

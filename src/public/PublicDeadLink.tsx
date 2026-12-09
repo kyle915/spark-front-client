@@ -2,6 +2,7 @@
  * Light studio paper chrome for a dead public token — matches /spark-form,
  * /report, /program, /pitch, and /invoice. Never sends recipients to /login.
  */
+import { SparkIllustration } from "@/shared/SparkIllustration";
 
 const IGNITE_HOME = "https://www.igniteproductions.co/";
 const IGNITE_SUPPORT = "staffing@igniteproductions.co";
@@ -45,6 +46,7 @@ export default function PublicDeadLink({
             border: "1px solid var(--spark-border, #dcddd5)",
           }}
         >
+          <SparkIllustration kind="dead-link" size="md" className="mb-5" />
           <p
             className="mono text-[10px] font-semibold uppercase mb-2"
             style={{

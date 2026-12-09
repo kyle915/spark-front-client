@@ -977,6 +977,7 @@ const ClientApprovalsMerged: React.FC<{
     return (
       <SparkEmptyState
         done={!scope.active}
+        illustration="inbox-zero"
         title={
           scope.active && scope.summaryLabel
             ? `No pending recaps in ${scope.summaryLabel}`
@@ -1970,6 +1971,7 @@ const ClientRequestApprovalsInner: React.FC<{
     return (
       <SparkEmptyState
         done={!scope.active}
+        illustration="inbox-zero"
         title={
           scope.active && scope.summaryLabel
             ? `No pending requests in ${scope.summaryLabel}`

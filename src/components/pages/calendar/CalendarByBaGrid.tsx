@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { AlertTriangle, Clock, Plus, RefreshCw, UserPlus } from "lucide-react";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import { cleanCalendarShiftTitle, ymdOf } from "./calendarGridUtils";
 import type {
   CalendarDayLaborTotal,
@@ -566,6 +567,11 @@ export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
                     color: "var(--spark-text-meta)",
                   }}
                 >
+                  <SparkIllustration
+                    kind="calendar"
+                    size="sm"
+                    className="mx-auto mb-2.5"
+                  />
                   {filtersActive
                     ? "No team members match the current filter for this week."
                     : "No ambassadors scheduled for this week yet. Click an open shift above to assign a BA."}

@@ -237,6 +237,7 @@ const Inner: React.FC<{
 
       {rows.length === 0 ? (
         <SparkEmptyState
+          illustration="calendar"
           title={
             isClient && scope.active && scope.summaryLabel
               ? `Nothing scheduled in ${scope.summaryLabel} in the next ${horizonDays} days`
