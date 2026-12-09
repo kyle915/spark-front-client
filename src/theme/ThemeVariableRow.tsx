@@ -1,13 +1,32 @@
 import { useState, useRef, useEffect } from "react";
-import { SketchPicker, type ColorResult } from "react-color";
 import type { TenantThemeVariableKey } from "@utils/tenantThemeConfig";
 import { TENANT_THEME_LABELS } from "@utils/tenantThemeConfig";
 
+const QUICK_SWATCHES = [
+  "#0A0B0D",
+  "#141416",
+  "#F2F3EE",
+  "#C5F546",
+  "#EF5A2A",
+  "#2563EB",
+  "#16A34A",
+  "#D97706",
+  "#DC2626",
+  "#7C3AED",
+] as const;
+
 function cssToHex(value: string, fallback = "#000000"): string {
   if (!value) return fallback;
+  const trimmed = value.trim();
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  if (typeof document === "undefined") return fallback;
 
   const el = document.createElement("div");
-  el.style.background = value;
+  el.style.background = trimmed;
   el.style.position = "absolute";
   el.style.left = "-9999px";
   document.body.appendChild(el);
@@ -43,14 +62,14 @@ export function ThemeVariableRow({
 
   const isDirty = value.trim() !== defaultValue.trim();
 
-  // 👉 COLOR REAL PARA LA UI (OKLCH / HSL / RGB)
+  // Real CSS color (supports OKLCH / HSL / RGB / HEX)
   const cssColor = value?.trim() || defaultValue;
 
-  // 👉 COLOR SOLO PARA SketchPicker
+  // Normalized 6-digit hex for the native <input type="color">
   const hexColor = cssToHex(cssColor);
 
-  // Cerrar picker al hacer click afuera
   useEffect(() => {
+    if (!open) return;
     const onClickOutside = (e: MouseEvent) => {
       if (
         popoverRef.current &&
@@ -59,14 +78,16 @@ export function ThemeVariableRow({
         setOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", onClickOutside);
-    return () => document.removeEventListener("mousedown", onClickOutside);
-  }, []);
-
-  const handleColorChange = (color: ColorResult) => {
-    // SketchPicker devuelve HEX → guardamos HEX
-    onChange(variableKey, color.hex);
-  };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onClickOutside);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   const handleReset = () => {
     onReset(variableKey);
@@ -96,12 +117,14 @@ export function ThemeVariableRow({
 
       {/* Controls */}
       <div className="flex items-center gap-3">
-        {/* Color swatch */}
+        {/* Color swatch button */}
         <button
           type="button"
-          className="w-10 h-10 rounded-lg border border-base-300"
+          className="w-10 h-10 shrink-0 rounded-lg border border-base-300 cursor-pointer"
           style={{ background: cssColor }}
           onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label={`Choose color for ${TENANT_THEME_LABELS[variableKey]}`}
           title="Open color picker"
         />
 
@@ -114,14 +137,49 @@ export function ThemeVariableRow({
         />
       </div>
 
-      {/* Color picker */}
+      {/* Lightweight native color + hex popover */}
       {open && (
-        <div ref={popoverRef} className="relative z-50 mt-2 inline-block">
-          <SketchPicker
-            color={hexColor}
-            onChange={handleColorChange}
-            disableAlpha
-          />
+        <div
+          ref={popoverRef}
+          className="relative z-50 mt-2 rounded-xl border border-base-300 bg-base-200 p-3 space-y-3 shadow-lg max-w-xs"
+        >
+          <div className="flex items-center gap-3">
+            <label className="relative inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input
+                type="color"
+                value={hexColor}
+                onChange={(e) => onChange(variableKey, e.target.value)}
+                aria-label={`Pick hex color for ${TENANT_THEME_LABELS[variableKey]}`}
+                className="w-10 h-9 rounded-lg border border-base-300 bg-transparent cursor-pointer p-0.5"
+              />
+              <span className="font-mono text-xs opacity-80">{hexColor}</span>
+            </label>
+            <input
+              type="text"
+              value={hexColor}
+              onChange={(e) => {
+                const next = e.target.value.trim();
+                onChange(variableKey, next);
+              }}
+              aria-label={`Hex value for ${TENANT_THEME_LABELS[variableKey]}`}
+              className="input input-bordered input-sm flex-1 font-mono text-xs"
+              placeholder="#000000"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick swatches">
+            {QUICK_SWATCHES.map((swatch) => (
+              <button
+                key={swatch}
+                type="button"
+                onClick={() => onChange(variableKey, swatch)}
+                title={swatch}
+                aria-label={`Set color to ${swatch}`}
+                className="w-6 h-6 rounded-md border border-base-300 cursor-pointer transition-transform hover:scale-110"
+                style={{ background: swatch }}
+              />
+            ))}
+          </div>
         </div>
       )}
 

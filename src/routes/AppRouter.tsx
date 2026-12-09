@@ -1,4 +1,3 @@
-import SparkNotFound from "@/layout/SparkNotFound";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -44,6 +43,7 @@ const LazyGoogleCalendarCallback = lazy(
   () => import("@/auth/GoogleCalendarCallback"),
 );
 const LazyVerifyAccount = lazy(() => import("@/auth/VerifyAccount"));
+const LazySparkNotFound = lazy(() => import("@/layout/SparkNotFound"));
 
 const rootPath = "/";
 
@@ -232,7 +232,7 @@ const AppRouter = () => {
                 element={props.component}
               />
             ))}
-            <Route path="*" element={<SparkNotFound />} />
+            <Route path="*" element={<LazySparkNotFound />} />
           </Route>
         </HubViewTransitionRoutes>
       </Suspense>

@@ -20,6 +20,10 @@ export const PayrollTimesheetExportQuery = graphql`
       onTheClock
       hours
       estimated
+      mileageMiles
+      mileageReimbursement
+      extensionMinutes
+      extensionPay
     }
   }
 `;

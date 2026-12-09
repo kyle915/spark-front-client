@@ -1,12 +1,6 @@
 import type { ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
-import {
-  SPARK_SPRING_DURATION_S,
-  SPARK_SPRING_EASE,
-  jumpOriginCss,
-  type JumpOrigin,
-} from "@/motion/opsMotion";
+import { jumpOriginCss, type JumpOrigin } from "@/motion/opsMotion";
 
 export type SparkOverlaySize = "sm" | "md" | "lg";
 
@@ -46,41 +40,28 @@ export function SparkOverlay({
 }) {
   useEscapeClose(open, onClose, { priority, saving });
 
+  if (!open) return null;
+
   return (
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          className="spark-overlay-scrim"
-          onClick={() => {
-            if (closeOnScrim && !saving) onClose();
-          }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18, ease: SPARK_SPRING_EASE }}
-        >
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={labelledBy}
-            aria-label={label}
-            tabIndex={-1}
-            onClick={(e) => e.stopPropagation()}
-            className={`spark-overlay-panel ${SIZE[size]}`.trim()}
-            style={{ transformOrigin: jumpOriginCss(origin) }}
-            initial={{ opacity: 0, scale: 0.94, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 6 }}
-            transition={{
-              duration: SPARK_SPRING_DURATION_S,
-              ease: SPARK_SPRING_EASE,
-            }}
-          >
-            {children}
-          </motion.div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+    <div
+      className="spark-overlay-scrim spark-overlay-scrim-enter"
+      onClick={() => {
+        if (closeOnScrim && !saving) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        aria-label={label}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className={`spark-overlay-panel spark-overlay-panel-enter ${SIZE[size]}`.trim()}
+        style={{ transformOrigin: jumpOriginCss(origin) }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 

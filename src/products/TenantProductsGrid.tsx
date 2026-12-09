@@ -1,8 +1,6 @@
 import SparkOverlay from "@/shared/SparkOverlay";
 import { useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { motion } from "framer-motion";
-import type { Variants } from "framer-motion";
 import { fetchQuery, graphql } from "react-relay";
 import { useForm } from "react-hook-form";
 import { ProductsQuery } from "@api/queries/ProductsQuery";
@@ -836,29 +834,6 @@ const TenantProductsGrid = ({
     setCurrentPage(1);
   };
 
-  const gridVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.06,
-        delayChildren: 0.03,
-      },
-    },
-  };
-
-  const cardVariants: Variants = {
-    hidden: { opacity: 0, y: 14 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: 0.2,
-        ease: [0.16, 1, 0.3, 1],
-      },
-    },
-  };
-
   return (
     <div className="mt-4">
       {(!hideTypeFilter || !hideStatusFilter) && (
@@ -1011,22 +986,17 @@ const TenantProductsGrid = ({
           ) : null}
         </div>
       ) : (
-        <motion.div
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-2"
-          variants={gridVariants}
-          initial="hidden"
-          animate="visible"
-        >
-          {products.map((product) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-2">
+          {products.map((product, idx) => {
             const archived = Boolean(product.isArchived);
             return (
-              <motion.div
+              <div
                 key={product.id}
-                variants={cardVariants}
-                className="spark-card p-4 flex flex-col transition-all duration-150"
+                className="spark-card spark-stagger-card p-4 flex flex-col transition-all duration-150"
                 style={{
                   borderRadius: "var(--spark-radius-card, 12px)",
                   opacity: archived ? 0.78 : 1,
+                  animationDelay: `${Math.min(idx, 11) * 35}ms`,
                 }}
               >
                 <div
@@ -1136,10 +1106,10 @@ const TenantProductsGrid = ({
                     />
                   </div>
                 </div>
-              </motion.div>
+              </div>
             );
           })}
-        </motion.div>
+        </div>
       )}
 
       {totalPages > 1 || pageInfo?.hasNextPage || pageInfo?.hasPreviousPage ? (

@@ -59,7 +59,14 @@ export const CalmImg: React.FC<CalmImgProps> = ({
         onLoad?.(e);
       }}
       onError={(e) => {
+        const before = e.currentTarget.src;
         onError?.(e);
+        if (
+          e.currentTarget.src === before ||
+          e.currentTarget.dataset.sparkThumbStep === "done"
+        ) {
+          setLoaded(true);
+        }
       }}
       className={`${fadeClass} ${className}`.trim()}
     />

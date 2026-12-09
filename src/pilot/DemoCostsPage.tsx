@@ -8,7 +8,7 @@ import {
   type CostEvidenceKind,
   type CostSettlementKind,
 } from "./pilotHelpers";
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight, Download, Plus, Split, Trash2 } from "lucide-react";
 import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -31,10 +31,12 @@ import {
   PilotMutationsUpsertCostLineMutation,
 } from "@/api/mutations/PilotDemoCostsMutations";
 import { PilotMutationsLinkCostEvidenceMutation } from "@/api/mutations/PilotMutationsLinkCostEvidenceMutation";
+import { PilotMutationsAllocateSharedCostMutation } from "@/api/mutations/PilotMutationsAllocateSharedCostMutation";
 import type { PilotQueriesDemoCostsPageQuery as CostsQueryType } from "@/api/queries/__generated__/PilotQueriesDemoCostsPageQuery.graphql";
 import type { PilotMutationsUpsertAgreementMutation as AgreementMutationType } from "@/api/mutations/__generated__/PilotMutationsUpsertAgreementMutation.graphql";
 import type { PilotMutationsUpsertCostLineMutation as CostLineMutationType } from "@/api/mutations/__generated__/PilotMutationsUpsertCostLineMutation.graphql";
 import type { PilotMutationsLinkCostEvidenceMutation as LinkEvidenceMutationType } from "@/api/mutations/__generated__/PilotMutationsLinkCostEvidenceMutation.graphql";
+import type { PilotMutationsAllocateSharedCostMutation as AllocateSharedCostType } from "@/api/mutations/__generated__/PilotMutationsAllocateSharedCostMutation.graphql";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
@@ -137,9 +139,29 @@ const DemoCostsBody: React.FC<{
   );
   const [commitLinkEvidence, linkingEvidence] =
     useMutation<LinkEvidenceMutationType>(PilotMutationsLinkCostEvidenceMutation);
+  const [commitAllocateShared, allocatingShared] =
+    useMutation<AllocateSharedCostType>(
+      PilotMutationsAllocateSharedCostMutation,
+    );
   const [linkingLineUuid, setLinkingLineUuid] = useState<string | null>(null);
   const [evidenceUrl, setEvidenceUrl] = useState("");
   const [evidenceLabel, setEvidenceLabel] = useState("Receipt proof");
+
+  // Co-activation shared cost allocation state
+  const [splitTotal, setSplitTotal] = useState("");
+  const [splitCategory, setSplitCategory] = useState("demo_fee");
+  const [splitMode, setSplitMode] = useState<"percentage" | "amount">(
+    "percentage",
+  );
+  const [splitProviderUuid, setSplitProviderUuid] = useState("");
+  const [splitDescription, setSplitDescription] = useState("");
+  const [splitRows, setSplitRows] = useState<
+    Array<{ id: string; visitUuid: string; value: string; customUuid?: boolean }>
+  >(() => [
+    { id: "row-1", visitUuid: visits[0]?.uuid ?? "", value: "50" },
+    { id: "row-2", visitUuid: visits[1]?.uuid ?? "", value: "50" },
+  ]);
+  const [splitError, setSplitError] = useState<string | null>(null);
 
   const [agProviderUuid, setAgProviderUuid] = useState(
     ws?.providers[0]?.uuid ?? "",
@@ -534,6 +556,355 @@ const DemoCostsBody: React.FC<{
             </button>
           </form>
         </div>
+      )}
+
+      {/* Multi-brand / Co-Activation Shared Cost Allocation */}
+      {(ws.canEditFinance || ws.isBrandAdmin) && (
+        <section className="spark-card p-5 space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="display text-base font-bold flex items-center gap-2">
+                <Split size={15} aria-hidden="true" />
+                <span>Allocate Shared Co-Activation Cost</span>
+              </h2>
+              <p className="text-xs mt-0.5" style={META}>
+                Split a shared demo fee, travel expense, or supply invoice across multiple visits by percentage or exact dollar share. Each brand only ever sees its own allocated cost line.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const count = Math.max(1, splitRows.length);
+                if (splitMode === "percentage") {
+                  const base = Math.floor((10000 / count)) / 100;
+                  const remainder = Number((100 - base * count).toFixed(2));
+                  setSplitRows((prev) =>
+                    prev.map((row, idx) => ({
+                      ...row,
+                      value: (idx === 0 ? base + remainder : base).toFixed(2),
+                    })),
+                  );
+                } else {
+                  const total = Number.parseFloat(splitTotal);
+                  if (!Number.isFinite(total) || total <= 0) return;
+                  const cents = Math.round(total * 100);
+                  const each = Math.floor(cents / count);
+                  const rem = cents - each * count;
+                  setSplitRows((prev) =>
+                    prev.map((row, idx) => ({
+                      ...row,
+                      value: ((each + (idx === 0 ? rem : 0)) / 100).toFixed(2),
+                    })),
+                  );
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              style={FIELD_STYLE}
+            >
+              Split evenly
+            </button>
+          </div>
+
+          <form
+            className="space-y-3 text-xs"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSplitError(null);
+              const totalNum = Number.parseFloat(splitTotal);
+              if (!Number.isFinite(totalNum) || totalNum <= 0) {
+                setSplitError("Enter a positive total shared cost amount.");
+                return;
+              }
+              const cleaned = splitRows
+                .map((r) => ({
+                  visitUuid: r.visitUuid.trim(),
+                  num: Number.parseFloat(r.value),
+                }))
+                .filter((r) => r.visitUuid.length > 0);
+              if (cleaned.length < 1) {
+                setSplitError("Select or enter at least one target visit UUID.");
+                return;
+              }
+              if (cleaned.some((r) => !Number.isFinite(r.num) || r.num <= 0)) {
+                setSplitError(
+                  splitMode === "percentage"
+                    ? "Every row needs a positive percentage share."
+                    : "Every row needs a positive dollar share.",
+                );
+                return;
+              }
+              const sum = cleaned.reduce((acc, r) => acc + r.num, 0);
+              if (
+                splitMode === "percentage" &&
+                Math.abs(sum - 100) > 0.02
+              ) {
+                setSplitError(
+                  `Percentages sum to ${sum.toFixed(2)}% — adjust so they total 100.00%.`,
+                );
+                return;
+              }
+              if (
+                splitMode === "amount" &&
+                Math.abs(sum - totalNum) > 0.01
+              ) {
+                setSplitError(
+                  `Allocated amounts sum to $${sum.toFixed(2)} — adjust so they equal $${totalNum.toFixed(2)}.`,
+                );
+                return;
+              }
+
+              const payload = cleaned.map((r) =>
+                splitMode === "percentage"
+                  ? { visit_uuid: r.visitUuid, percentage: r.num.toFixed(2) }
+                  : { visit_uuid: r.visitUuid, amount: r.num.toFixed(2) },
+              );
+
+              commitAllocateShared({
+                variables: {
+                  totalAmount: totalNum.toFixed(2),
+                  category: splitCategory,
+                  allocationsJson: JSON.stringify(payload),
+                  allocationMode: splitMode,
+                  description: splitDescription.trim(),
+                  providerUuid: splitProviderUuid || null,
+                },
+                onCompleted: (res, errors) => {
+                  const out = res?.allocateSharedVisitCost;
+                  if (errors?.length || !out?.ok) {
+                    const msg =
+                      out?.error ||
+                      errors?.[0]?.message ||
+                      "Could not allocate shared cost.";
+                    setSplitError(msg);
+                    return;
+                  }
+                  setSplitTotal("");
+                  setSplitDescription("");
+                  setBanner(
+                    `Allocated $${totalNum.toFixed(2)} across ${cleaned.length} ${cleaned.length === 1 ? "visit" : "visits"}.`,
+                  );
+                  bump();
+                },
+                onError: (err) => {
+                  setSplitError(
+                    err.message || "Could not allocate shared cost.",
+                  );
+                },
+              });
+            }}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={splitTotal}
+                onChange={(e) => setSplitTotal(e.target.value)}
+                placeholder="Total shared $ (e.g. 450.00)"
+                className="px-3 py-2 rounded-lg tab-num"
+                style={FIELD_STYLE}
+              />
+              <select
+                aria-label="Shared cost category"
+                value={splitCategory}
+                onChange={(e) => setSplitCategory(e.target.value)}
+                className="px-3 py-2 rounded-lg"
+                style={FIELD_STYLE}
+              >
+                <option value="demo_fee">Demo fee</option>
+                <option value="product">Product purchases</option>
+                <option value="supplies">Supplies</option>
+                <option value="travel_parking_tolls">Travel / parking</option>
+                <option value="admin_fee">Admin fee</option>
+                <option value="other">Other</option>
+              </select>
+              <select
+                aria-label="Allocation mode"
+                value={splitMode}
+                onChange={(e) =>
+                  setSplitMode(
+                    e.target.value === "amount" ? "amount" : "percentage",
+                  )
+                }
+                className="px-3 py-2 rounded-lg"
+                style={FIELD_STYLE}
+              >
+                <option value="percentage">Split by percentage (%)</option>
+                <option value="amount">Split by dollar amount ($)</option>
+              </select>
+              <select
+                aria-label="Provider for shared cost"
+                value={splitProviderUuid}
+                onChange={(e) => setSplitProviderUuid(e.target.value)}
+                className="px-3 py-2 rounded-lg"
+                style={FIELD_STYLE}
+              >
+                <option value="">Provider (optional)</option>
+                {ws.providers.map((p) => (
+                  <option key={p.uuid} value={p.uuid}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <input
+              type="text"
+              value={splitDescription}
+              onChange={(e) => setSplitDescription(e.target.value)}
+              placeholder="Shared invoice / co-activation note (e.g. Co-demo split at Whole Foods Austin)"
+              className="w-full px-3 py-2 rounded-lg"
+              style={FIELD_STYLE}
+            />
+
+            <div className="space-y-2">
+              {splitRows.map((row, idx) => (
+                <div
+                  key={row.id}
+                  className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_140px_auto] gap-2 items-center"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {visits.length > 0 ? (
+                      <select
+                        aria-label={`Target visit ${idx + 1}`}
+                        value={
+                          row.customUuid
+                            ? "__custom__"
+                            : visits.some((v) => v.uuid === row.visitUuid)
+                              ? row.visitUuid
+                              : row.visitUuid
+                                ? "__custom__"
+                                : ""
+                        }
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSplitRows((prev) =>
+                            prev.map((item) =>
+                              item.id === row.id
+                                ? val === "__custom__"
+                                  ? { ...item, customUuid: true, visitUuid: "" }
+                                  : { ...item, customUuid: false, visitUuid: val }
+                                : item,
+                            ),
+                          );
+                        }}
+                        className="flex-1 min-w-0 px-3 py-2 rounded-lg"
+                        style={FIELD_STYLE}
+                      >
+                        <option value="">Select visit…</option>
+                        {visits.map((v) => (
+                          <option key={v.uuid} value={v.uuid}>
+                            {v.storeLabel} · {v.visitDate}
+                          </option>
+                        ))}
+                        <option value="__custom__">Enter visit UUID manually…</option>
+                      </select>
+                    ) : null}
+                    {visits.length === 0 ||
+                    row.customUuid ||
+                    (row.visitUuid &&
+                      !visits.some((v) => v.uuid === row.visitUuid)) ? (
+                      <input
+                        type="text"
+                        value={row.visitUuid}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSplitRows((prev) =>
+                            prev.map((item) =>
+                              item.id === row.id
+                                ? { ...item, visitUuid: val }
+                                : item,
+                            ),
+                          );
+                        }}
+                        placeholder="Canonical visit UUID"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-lg mono"
+                        style={FIELD_STYLE}
+                      />
+                    ) : null}
+                  </div>
+
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={row.value}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSplitRows((prev) =>
+                        prev.map((item) =>
+                          item.id === row.id ? { ...item, value: val } : item,
+                        ),
+                      );
+                    }}
+                    placeholder={splitMode === "percentage" ? "%" : "$"}
+                    className="px-3 py-2 rounded-lg tab-num"
+                    style={FIELD_STYLE}
+                  />
+
+                  <button
+                    type="button"
+                    disabled={splitRows.length <= 1}
+                    onClick={() =>
+                      setSplitRows((prev) =>
+                        prev.length > 1
+                          ? prev.filter((item) => item.id !== row.id)
+                          : prev,
+                      )
+                    }
+                    aria-label={`Remove split row ${idx + 1}`}
+                    className="p-2 rounded-lg cursor-pointer disabled:opacity-35"
+                    style={FIELD_STYLE}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {splitError ? (
+              <p
+                role="alert"
+                className="text-xs font-semibold m-0"
+                style={{ color: "var(--spark-orange)" }}
+              >
+                {splitError}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  setSplitRows((prev) => [
+                    ...prev,
+                    {
+                      id: `row-${Date.now()}-${prev.length + 1}`,
+                      visitUuid: "",
+                      value: "",
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={FIELD_STYLE}
+              >
+                <Plus size={13} aria-hidden="true" />
+                <span>Add visit split</span>
+              </button>
+
+              <button
+                type="submit"
+                disabled={allocatingShared}
+                className="px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                style={PRIMARY_BTN_STYLE}
+              >
+                {allocatingShared ? "Allocating…" : "Allocate Shared Cost"}
+              </button>
+            </div>
+          </form>
+        </section>
       )}
 
       {/* Per-Visit Breakdown */}

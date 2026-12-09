@@ -10,7 +10,7 @@
  * 2–4 week POS lift halo chart, and curated in-store shelf/demo photos.
  */
 
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { buildFootprintSvgMarkup } from "./pitchFootprintGeometry";
 import {
   buildPitchSlidePlan,
@@ -1747,6 +1747,7 @@ export async function buildBuyerDeckPptxZip(
     );
   }
 
+  const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
 
   const slideOverrides = builtSlides

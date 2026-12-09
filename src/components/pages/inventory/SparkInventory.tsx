@@ -14,6 +14,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Send,
   Trash2,
   Truck,
   X,
@@ -47,6 +48,7 @@ import type { InventoryMutationsDeleteDemoKitMutation } from "@/api/mutations/__
 import type { InventoryMutationsNudgeOverdueDemoKitMutation } from "@/api/mutations/__generated__/InventoryMutationsNudgeOverdueDemoKitMutation.graphql";
 import { AmbassadorsListQuery } from "@/api/queries/AmbassadorsListQuery";
 import type { AmbassadorsListQuery as AmbassadorsListQueryType } from "@/api/queries/__generated__/AmbassadorsListQuery.graphql";
+import { RequestRestockSheet } from "./RequestRestockSheet";
 
 type InventoryTab = "stock" | "kits" | "movements";
 type StockItemRow = NonNullable<
@@ -200,6 +202,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [nudgingKitUuid, setNudgingKitUuid] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
   const [deletePrompt, setDeletePrompt] = useState<DeletePrompt | null>(null);
+  const [restockItem, setRestockItem] = useState<StockItemRow | null>(null);
 
   // Edit stock drawer
   const [editingStock, setEditingStock] = useState<StockItemRow | null>(null);
@@ -1180,7 +1183,26 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                           </td>
                           {ws.canManage ? (
                             <td className="p-3 text-right">
-                              <div className="inline-flex items-center gap-1.5">
+                              <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setRestockItem(item)}
+                                  className="rounded-lg px-2.5 py-1 font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-90"
+                                  style={
+                                    item.isLowStock ||
+                                    (item.estimatedWeeksOfSupply != null &&
+                                      item.estimatedWeeksOfSupply <= 2)
+                                      ? {
+                                          background: "rgba(239, 90, 42, 0.16)",
+                                          color: "var(--spark-orange)",
+                                          border: "1px solid rgba(239, 90, 42, 0.42)",
+                                        }
+                                      : FIELD_STYLE
+                                  }
+                                >
+                                  <Send size={11} aria-hidden="true" />
+                                  Request Restock
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -2051,6 +2073,16 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           </label>
         </form>
       </SparkSheet>
+
+      <RequestRestockSheet
+        item={restockItem}
+        tenantId={tenantId}
+        onClose={() => setRestockItem(null)}
+        onSuccess={(msg) => {
+          setBanner({ ok: true, text: msg });
+          refresh();
+        }}
+      />
 
       {/* Delete confirmation guardrail */}
       {deletePrompt ? (

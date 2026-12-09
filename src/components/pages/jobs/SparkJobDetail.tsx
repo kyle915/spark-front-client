@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useNavigate, useParams } from "react-router";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPromptOverlay from "@/shared/SparkPromptOverlay";
@@ -31,7 +32,11 @@ import { SaveJobBriefingAsTemplateMutation } from "@/api/mutations/SaveJobBriefi
 import type { SaveJobBriefingAsTemplateMutation as SaveJobBriefingAsTemplateMutationType } from "@api/mutations/__generated__/SaveJobBriefingAsTemplateMutation.graphql";
 import { InvitedGroupsByJobQuery } from "@/api/queries/TalentPoolsAndNotesQueries";
 import type { TalentPoolsAndNotesQueriesInvitedGroupsQuery as InvitedGroupsQueryType } from "@api/queries/__generated__/TalentPoolsAndNotesQueriesInvitedGroupsQuery.graphql";
-import { AssignGroupToJobMutation } from "@/api/mutations/TalentPoolsAndNotesMutations";
+import {
+  ApplyBriefingTemplateMutation,
+  AssignGroupToJobMutation,
+} from "@/api/mutations/TalentPoolsAndNotesMutations";
+import type { TalentPoolsAndNotesMutationsApplyBriefingTemplateMutation as ApplyBriefingTemplateType } from "@api/mutations/__generated__/TalentPoolsAndNotesMutationsApplyBriefingTemplateMutation.graphql";
 import type { TalentPoolsAndNotesMutationsAssignGroupToJobMutation as AssignGroupToJobType } from "@api/mutations/__generated__/TalentPoolsAndNotesMutationsAssignGroupToJobMutation.graphql";
 import { GigTemplatesQuery } from "@/api/queries/GigTemplatesQuery";
 import type { GigTemplatesQuery as GigTemplatesQueryType } from "@api/queries/__generated__/GigTemplatesQuery.graphql";
@@ -562,11 +567,21 @@ const InviteTalentPoolCard: React.FC<{
  * up so the editor prefills them — the admin can then tweak + save.
  * Matches the Post Job modal's template-picker pattern.
  */
+interface PickedBriefingTemplate {
+  uuid: string;
+  name: string;
+  title: string;
+  body: string;
+}
+
 const BriefingTemplatePicker: React.FC<{
   tenantId: string | null;
   refreshKey: number;
-  onPick: (title: string, body: string) => void;
-}> = ({ tenantId, refreshKey, onPick }) => {
+  onPick?: (title: string, body: string) => void;
+  onApply?: (template: PickedBriefingTemplate) => void;
+  applying?: boolean;
+}> = ({ tenantId, refreshKey, onPick, onApply, applying = false }) => {
+  const [selectedUuid, setSelectedUuid] = useState("");
   const data = useLazyLoadQuery<BriefingTemplatesQueryType>(
     BriefingTemplatesQuery,
     { tenantId, includeArchived: false },
@@ -575,6 +590,10 @@ const BriefingTemplatePicker: React.FC<{
   const templates = useMemo(
     () => (data.briefingTemplates ?? []).filter((t) => !t.isArchived),
     [data],
+  );
+  const selected = useMemo(
+    () => templates.find((t) => t.uuid === selectedUuid) ?? null,
+    [templates, selectedUuid],
   );
 
   if (templates.length === 0) {
@@ -589,30 +608,72 @@ const BriefingTemplatePicker: React.FC<{
   }
 
   return (
-    <select
-      onChange={(e) => {
-        const t = templates.find((x) => x.uuid === e.target.value);
-        if (t) onPick(t.title, t.body);
-        e.target.value = "";
-      }}
-      defaultValue=""
-      className="rounded-xl text-xs"
-      style={{
-        padding: "0.45rem 0.9rem",
-        background: "var(--spark-bg)",
-        border: "1px solid var(--spark-border)",
-        color: "var(--spark-text)",
-        maxWidth: 240,
-        outline: "none",
-      }}
-    >
-      <option value="">Use a template…</option>
-      {templates.map((t) => (
-        <option key={t.uuid} value={t.uuid}>
-          {t.name}
-        </option>
-      ))}
-    </select>
+    <div className="flex items-center gap-2 flex-wrap">
+      <select
+        aria-label="Choose saved briefing template"
+        value={selectedUuid}
+        onChange={(e) => setSelectedUuid(e.target.value)}
+        disabled={applying}
+        className="rounded-xl text-xs"
+        style={{
+          padding: "0.45rem 0.9rem",
+          background: "var(--spark-bg)",
+          border: "1px solid var(--spark-border)",
+          color: "var(--spark-text)",
+          maxWidth: 240,
+          outline: "none",
+        }}
+      >
+        <option value="">Choose saved template…</option>
+        {templates.map((t) => (
+          <option key={t.uuid} value={t.uuid}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+      {onApply ? (
+        <button
+          type="button"
+          disabled={!selected || applying}
+          onClick={() => {
+            if (!selected) return;
+            onApply({
+              uuid: selected.uuid,
+              name: selected.name,
+              title: selected.title,
+              body: selected.body,
+            });
+            setSelectedUuid("");
+          }}
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-45"
+          style={{
+            background: "var(--spark-lime)",
+            color: "var(--spark-on-accent)",
+          }}
+        >
+          {applying ? "Applying…" : "Apply to job"}
+        </button>
+      ) : null}
+      {onPick ? (
+        <button
+          type="button"
+          disabled={!selected || applying}
+          onClick={() => {
+            if (!selected) return;
+            onPick(selected.title, selected.body);
+            setSelectedUuid("");
+          }}
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-45"
+          style={{
+            background: "transparent",
+            color: "var(--spark-text)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          Prefill editor
+        </button>
+      ) : null}
+    </div>
   );
 };
 
@@ -660,17 +721,80 @@ const BABriefingCard: React.FC<{
     useMutation<SaveJobBriefingAsTemplateMutationType>(
       SaveJobBriefingAsTemplateMutation,
     );
+  const [commitApplyTemplate, applyingTemplate] =
+    useMutation<ApplyBriefingTemplateType>(ApplyBriefingTemplateMutation);
+  const [appliedOverride, setAppliedOverride] = useState<{
+    title: string;
+    body: string;
+  } | null>(null);
 
   // Keep local draft in sync if the loaded job changes underneath us.
   useEffect(() => {
     setTitle(initialTitle);
     setBody(initialBody);
+    setAppliedOverride(null);
   }, [initialTitle, initialBody]);
 
   useEscapeClose(open, () => setOpen(false), {
     priority: LAYER_PRIORITY.FILTER,
-    saving: inFlight || savingTemplate,
+    saving: inFlight || savingTemplate || applyingTemplate,
   });
+
+  const applyTemplateToJob = (tpl: PickedBriefingTemplate) => {
+    if (applyingTemplate || inFlight) return;
+    commitApplyTemplate({
+      variables: { input: { jobId, templateId: tpl.uuid } },
+      onCompleted: (res, errors) => {
+        const out = res?.applyBriefingTemplate;
+        if (!errors?.length && out?.success) {
+          const resolvedTitle = out.title ?? tpl.title;
+          setTitle(resolvedTitle);
+          setBody(tpl.body);
+          setAppliedOverride({ title: resolvedTitle, body: tpl.body });
+          setOpen(false);
+          showAlert(
+            out.message || `Applied briefing template “${tpl.name}”.`,
+            "success",
+          );
+          return;
+        }
+        // Fallback if backend still requires integer template PK while BriefingTemplate exposes uuid
+        if (out?.message === "Invalid id.") {
+          commit({
+            variables: { input: { jobId, title: tpl.title, body: tpl.body } },
+            onCompleted: (fallbackRes) => {
+              if (fallbackRes.setJobBriefing?.success) {
+                setTitle(tpl.title);
+                setBody(tpl.body);
+                setAppliedOverride({ title: tpl.title, body: tpl.body });
+                setOpen(false);
+                showAlert(
+                  `Applied briefing template “${tpl.name}” to job.`,
+                  "success",
+                );
+              } else {
+                showAlert(
+                  fallbackRes.setJobBriefing?.message ??
+                    "Couldn't apply briefing template.",
+                  "error",
+                );
+              }
+            },
+            onError: (e) =>
+              showAlert(`Apply template failed: ${e.message}`, "error"),
+          });
+          return;
+        }
+        showAlert(
+          out?.message ||
+            errors?.[0]?.message ||
+            "Couldn't apply briefing template.",
+          "error",
+        );
+      },
+      onError: (e) => showAlert(`Apply template failed: ${e.message}`, "error"),
+    });
+  };
 
   const dirty = title !== initialTitle || body !== initialBody;
   const hasContent = title.trim() !== "" || body.trim() !== "";
@@ -782,32 +906,36 @@ const BABriefingCard: React.FC<{
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <label className="label-mini block">START FROM A TEMPLATE</label>
-            <Suspense
-              fallback={
-                <span
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-text-meta)",
+            <ErrorBoundary fallback={null}>
+              <Suspense
+                fallback={
+                  <span
+                    className="mono text-[10px]"
+                    style={{
+                      letterSpacing: "0.14em",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    LOADING TEMPLATES…
+                  </span>
+                }
+              >
+                <BriefingTemplatePicker
+                  tenantId={tenantId}
+                  refreshKey={templatesRefreshKey}
+                  applying={applyingTemplate || inFlight}
+                  onApply={applyTemplateToJob}
+                  onPick={(t, b) => {
+                    setTitle(t);
+                    setBody(b);
+                    showAlert(
+                      "Template loaded — edit as needed, then save.",
+                      "success",
+                    );
                   }}
-                >
-                  LOADING TEMPLATES…
-                </span>
-              }
-            >
-              <BriefingTemplatePicker
-                tenantId={tenantId}
-                refreshKey={templatesRefreshKey}
-                onPick={(t, b) => {
-                  setTitle(t);
-                  setBody(b);
-                  showAlert(
-                    "Template loaded — edit as needed, then save.",
-                    "success",
-                  );
-                }}
-              />
-            </Suspense>
+                />
+              </Suspense>
+            </ErrorBoundary>
           </div>
           <div>
             <label className="label-mini block mb-1.5">TITLE</label>
@@ -896,15 +1024,35 @@ const BABriefingCard: React.FC<{
         </div>
       ) : (
         <div className="space-y-3">
-          {initialTitle ? (
-            <p className="font-semibold text-base">{initialTitle}</p>
+          {isAdmin ? (
+            <div
+              className="flex items-center justify-between flex-wrap gap-2 pb-3"
+              style={{ borderBottom: "1px solid var(--spark-border)" }}
+            >
+              <span className="label-mini">QUICK APPLY SAVED TEMPLATE</span>
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={null}>
+                  <BriefingTemplatePicker
+                    tenantId={tenantId}
+                    refreshKey={templatesRefreshKey}
+                    applying={applyingTemplate || inFlight}
+                    onApply={applyTemplateToJob}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
           ) : null}
-          {initialBody ? (
+          {appliedOverride?.title || initialTitle ? (
+            <p className="font-semibold text-base">
+              {appliedOverride?.title ?? initialTitle}
+            </p>
+          ) : null}
+          {appliedOverride?.body || initialBody ? (
             <p
               className="text-sm leading-relaxed whitespace-pre-wrap"
               style={{ color: "var(--spark-text)" }}
             >
-              {initialBody}
+              {appliedOverride?.body ?? initialBody}
             </p>
           ) : (
             <p

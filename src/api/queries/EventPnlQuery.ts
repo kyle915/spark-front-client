@@ -20,6 +20,11 @@ export const EventPnlQuery = graphql`
       totalCost
       estimated
       missingRates
+      billableRevenue
+      invoicedRevenue
+      grossMargin
+      grossMarginPct
+      isBilled
     }
   }
 `;

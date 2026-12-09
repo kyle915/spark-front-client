@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, FileDown } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkSheet from "@/shared/SparkSheet";
 import QuickPeekQueueStepper from "@/shared/QuickPeekQueueStepper";
 import useBaLabel from "@/hooks/useBaLabel";
@@ -32,6 +33,8 @@ import { resolveRecapQuickPeekKey } from "./recapQuickPeek";
 import { prefetchQuickPeekPhotos, useQuickPeekPhotos } from "./useQuickPeekPhotos";
 import { formatEventDateLong } from "@/utils/eventLabel";
 import { handleThumbError } from "@/utils/thumb";
+
+const RecapReceiptsPanel = lazy(() => import("./RecapReceiptsPanel"));
 
 const QUICK_PEEK_PDF_MUTATION = `
   mutation QuickPeekRecapPdf($input: GenerateCampaignReportPdfInput!) {
@@ -459,6 +462,14 @@ export function RecapQuickPeekSheet({
               isCustom={recap.kind === "custom"}
               compact
             />
+          ) : null}
+
+          {!isClient && !emptyShell && recap.kind === "custom" && recap.id && open ? (
+            <ErrorBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <RecapReceiptsPanel recapId={recap.id} />
+              </Suspense>
+            </ErrorBoundary>
           ) : null}
 
           {displayHeroUrl && !heroFailed ? (

@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import {
   CalendarIcon,
   UserIcon,
@@ -94,10 +93,8 @@ export default function SideSummary({
   if (!values.request_type) warnings.push("Request type is required.");
 
   return (
-    <motion.aside
-      initial={{ opacity: 0, x: 20 }}
-      animate={{ opacity: 1, x: 0 }}
-      className="hidden sm:block w-full md:w-80 p-4 sm:p-6 rounded-2xl bg-base-100/80 backdrop-blur-xl shadow-lg border border-base-300/40 md:sticky md:top-4 space-y-6 sm:space-y-8"
+    <aside
+      className="spark-wizard-step-enter hidden sm:block w-full md:w-80 p-4 sm:p-6 rounded-2xl bg-base-100/80 backdrop-blur-xl shadow-lg border border-base-300/40 md:sticky md:top-4 space-y-6 sm:space-y-8"
     >
       {/* HEADER */}
       <div className="space-y-1">
@@ -258,10 +255,9 @@ export default function SideSummary({
         </h3>
 
         <div className="w-full h-2 bg-base-300 rounded-full mt-2 overflow-hidden">
-          <motion.div
-            className={`h-full ${isComplete ? "bg-green-500" : "bg-primary"}`}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.4 }}
+          <div
+            className={`h-full transition-[width] duration-300 ease-out ${isComplete ? "bg-green-500" : "bg-primary"}`}
+            style={{ width: `${progress}%` }}
           />
         </div>
 
@@ -298,6 +294,6 @@ export default function SideSummary({
           </ul>
         </section>
       )}
-    </motion.aside>
+    </aside>
   );
 }

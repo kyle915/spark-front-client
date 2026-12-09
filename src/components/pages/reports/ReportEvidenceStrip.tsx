@@ -1,6 +1,10 @@
-import { Suspense, useMemo, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, type ReactNode } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import {
+  usePreloadedQuery,
+  useQueryLoader,
+  type PreloadedQuery,
+} from "react-relay/hooks";
 import { TenantFeedbackThemesQuery } from "@/api/queries/TenantFeedbackThemesQuery";
 import type { TenantFeedbackThemesQuery as ThemesQuery } from "@api/queries/__generated__/TenantFeedbackThemesQuery.graphql";
 import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
@@ -26,24 +30,25 @@ const Jump: React.FC<{ href: string; children: string }> = ({ href, children }) 
 
 /**
  * Themes, the top competitor, and shelf summary already computed for this
- * range. No new model call: each block reads the same query the sections
- * further down the report use.
+ * range. Preloaded in parallel by VoiceCardPreloader so all 3 queries fly
+ * out together instead of waterfalling through Suspense.
  */
-const VoiceCard: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
-  const themesData = useLazyLoadQuery<ThemesQuery>(
+const VoiceCard: React.FC<{
+  themesRef: PreloadedQuery<ThemesQuery>;
+  mentionsRef: PreloadedQuery<MentionsQuery>;
+  shelfRef: PreloadedQuery<ShelfQuery>;
+}> = ({ themesRef, mentionsRef, shelfRef }) => {
+  const themesData = usePreloadedQuery<ThemesQuery>(
     TenantFeedbackThemesQuery,
-    { tenantId, startDate, endDate },
-    { fetchPolicy: "store-or-network" },
+    themesRef,
   );
-  const mentionsData = useLazyLoadQuery<MentionsQuery>(
+  const mentionsData = usePreloadedQuery<MentionsQuery>(
     TenantCompetitorMentionsQuery,
-    { tenantId, startDate, endDate },
-    { fetchPolicy: "store-or-network" },
+    mentionsRef,
   );
-  const shelfData = useLazyLoadQuery<ShelfQuery>(
+  const shelfData = usePreloadedQuery<ShelfQuery>(
     ShelfSummaryQuery,
-    { tenantId, startDate, endDate },
-    { fetchPolicy: "store-or-network" },
+    shelfRef,
   );
 
   const themes = themesData.tenantFeedbackThemes;
@@ -108,6 +113,32 @@ const VoiceCard: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
   );
 };
 
+const VoiceCardPreloader: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const [themesRef, loadThemes] = useQueryLoader<ThemesQuery>(
+    TenantFeedbackThemesQuery,
+  );
+  const [mentionsRef, loadMentions] = useQueryLoader<MentionsQuery>(
+    TenantCompetitorMentionsQuery,
+  );
+  const [shelfRef, loadShelf] = useQueryLoader<ShelfQuery>(ShelfSummaryQuery);
+
+  useEffect(() => {
+    const vars = { tenantId, startDate, endDate };
+    loadThemes(vars, { fetchPolicy: "store-or-network" });
+    loadMentions(vars, { fetchPolicy: "store-or-network" });
+    loadShelf(vars, { fetchPolicy: "store-or-network" });
+  }, [tenantId, startDate, endDate, loadThemes, loadMentions, loadShelf]);
+
+  if (!themesRef || !mentionsRef || !shelfRef) return null;
+  return (
+    <VoiceCard
+      themesRef={themesRef}
+      mentionsRef={mentionsRef}
+      shelfRef={shelfRef}
+    />
+  );
+};
+
 const Guard: React.FC<{ children: ReactNode }> = ({ children }) => (
   <ErrorBoundary fallback={null}>
     <Suspense fallback={null}>{children}</Suspense>
@@ -117,7 +148,7 @@ const Guard: React.FC<{ children: ReactNode }> = ({ children }) => (
 /** Shopper voice, top competitor, and shelf pulse for this range. Hides itself when empty. */
 const ReportEvidenceStrip: React.FC<Window> = (props) => (
   <Guard>
-    <VoiceCard {...props} />
+    <VoiceCardPreloader {...props} />
   </Guard>
 );
 

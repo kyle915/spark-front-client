@@ -13,6 +13,10 @@ export type TimesheetShift = {
   readonly onTheClock?: boolean | null;
   readonly hours?: number | null;
   readonly estimated?: boolean | null;
+  readonly mileageMiles?: number | null;
+  readonly mileageReimbursement?: number | null;
+  readonly extensionMinutes?: number | null;
+  readonly extensionPay?: number | null;
 };
 
 export const TIMESHEET_CSV_HEADER = [
@@ -25,6 +29,10 @@ export const TIMESHEET_CSV_HEADER = [
   "Hours",
   "Time zone",
   "Client",
+  "mileage_miles",
+  "mileage_reimbursement",
+  "extension_minutes",
+  "extension_pay",
 ];
 
 const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
@@ -46,6 +54,12 @@ export function timesheetCsv(rows: readonly TimesheetShift[]): string {
         typeof r.hours === "number" ? r.hours.toFixed(2) : "",
         esc(r.timeZone || ""),
         esc(r.tenantName || ""),
+        typeof r.mileageMiles === "number" ? r.mileageMiles.toFixed(2) : "0.00",
+        typeof r.mileageReimbursement === "number"
+          ? r.mileageReimbursement.toFixed(2)
+          : "0.00",
+        typeof r.extensionMinutes === "number" ? String(r.extensionMinutes) : "0",
+        typeof r.extensionPay === "number" ? r.extensionPay.toFixed(2) : "0.00",
       ].join(","),
     );
   }

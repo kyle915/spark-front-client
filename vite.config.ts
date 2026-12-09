@@ -136,10 +136,16 @@ export default defineConfig({
             return "vendor-react";
           }
           if (
+            id.includes("/node_modules/react-relay/") ||
+            id.includes("/node_modules/relay-runtime/")
+          ) {
+            return "vendor-relay";
+          }
+          if (
             id.includes("/@vis.gl/") ||
             id.includes("/@googlemaps/markerclusterer/")
           ) {
-            return "vendor-maps";
+            return "vendor-gmaps";
           }
           // Geo-heatmap leaf libs: d3-geo (+ its d3-array transitive) /
           // topojson-client / us-atlas are self-contained and don't import
@@ -153,10 +159,13 @@ export default defineConfig({
             id.includes("/topojson-client/") ||
             id.includes("/us-atlas/")
           ) {
-            return "vendor-maps";
+            return "vendor-geo";
           }
-          if (id.includes("/xlsx/") || id.includes("/papaparse/")) {
-            return "vendor-parsers";
+          if (id.includes("/papaparse/")) {
+            return "vendor-csv";
+          }
+          if (id.includes("/xlsx/")) {
+            return "vendor-xlsx";
           }
           // Chart.js + @kurkle/color are React-free leaf libraries (~170 kB);
           // pinning them into vendor-charts keeps Chart.js out of route chunks

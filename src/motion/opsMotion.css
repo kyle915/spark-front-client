@@ -827,6 +827,139 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
   font-size: 0.75rem;
 }
 
+/* 17. Zero-dep GPU-safe overlay, toast, popover, and stagger entrances (replaced framer-motion) */
+@keyframes spark-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spark-overlay-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes spark-palette-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes spark-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes spark-alert-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes spark-stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spark-thinking-bounce {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes spark-ask-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes spark-wizard-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.spark-overlay-scrim-enter {
+  animation: spark-scrim-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spark-overlay-panel-enter {
+  animation: spark-overlay-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spark-palette-panel-enter {
+  animation: spark-palette-panel-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spark-alert-enter {
+  animation: spark-alert-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spark-alert-countdown {
+  animation: spark-alert-countdown var(--spark-alert-duration, 6s) linear forwards;
+}
+
+.spark-stagger-card {
+  animation: spark-stagger-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.spark-thinking-dot {
+  animation: spark-thinking-bounce 1.05s ease-in-out infinite;
+}
+
+.spark-ask-popover-enter {
+  animation: spark-ask-popover-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spark-wizard-step-enter {
+  animation: spark-wizard-step-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spark-ops-spinner,
   .spark-ops-check-path,
@@ -854,7 +987,16 @@ html[data-spark-present="true"] .spark-studio-frame > main .max-w-6xl {
   .spark-live-clock-dot,
   .spark-working-pill,
   .spark-working-bar,
-  .spark-working-copy {
+  .spark-working-copy,
+  .spark-overlay-scrim-enter,
+  .spark-overlay-panel-enter,
+  .spark-palette-panel-enter,
+  .spark-alert-enter,
+  .spark-alert-countdown,
+  .spark-stagger-card,
+  .spark-thinking-dot,
+  .spark-ask-popover-enter,
+  .spark-wizard-step-enter {
     animation: none !important;
   }
   .spark-ink-switch,

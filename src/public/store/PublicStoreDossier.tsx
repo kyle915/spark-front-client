@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router";
-import { Check, Copy, Download, Mail, Printer } from "lucide-react";
+import { Check, CheckCircle2, Copy, Download, Printer, Send } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import {
   downloadCsvFile,
@@ -110,7 +110,6 @@ const warnBg = "#fff1f2";
 const warnBorder = "rgba(159, 18, 57, 0.24)";
 
 const GALLERY_PREVIEW_CAP = 8;
-const IGNITE_INQUIRY_EMAIL = "staffing@igniteproductions.co";
 
 function apiOrigin(): string {
   const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
@@ -198,7 +197,7 @@ function buildStoreDossierCsv(
     .join("\r\n");
 }
 
-type StoreBuyerIntent = "rebook_store" | "sample_cases" | "expand_chain";
+type StoreBuyerIntent = "sample_cases" | "expansion_doors" | "buyer_call";
 
 const STORE_INTENT_OPTIONS: ReadonlyArray<{
   value: StoreBuyerIntent;
@@ -207,36 +206,49 @@ const STORE_INTENT_OPTIONS: ReadonlyArray<{
   bodyHint: string;
 }> = [
   {
-    value: "rebook_store",
-    label: "Schedule next demo at this door",
-    subjectPrefix: "Schedule follow-up demo",
-    bodyHint: "We'd like to schedule an upcoming in-store demo at this location.",
-  },
-  {
     value: "sample_cases",
-    label: "Request buyer sample cases",
+    label: "Request sample cases",
     subjectPrefix: "Buyer sample case request",
-    bodyHint: "Please send buyer review sample cases for this account.",
+    bodyHint: "Which flavors, pack sizes, or distribution centers should we send samples to?",
   },
   {
-    value: "expand_chain",
-    label: "Expand to additional doors",
-    subjectPrefix: "Chain expansion inquiry",
-    bodyHint: "We'd like to discuss expanding demos across additional doors in this banner.",
+    value: "expansion_doors",
+    label: "Expand to more doors",
+    subjectPrefix: "Door expansion inquiry",
+    bodyHint: "Share target regions, reset timing, or additional stores in this banner…",
+  },
+  {
+    value: "buyer_call",
+    label: "Schedule buyer call",
+    subjectPrefix: "Buyer call request",
+    bodyHint: "Share a couple of times that work this week or next to review this door…",
   },
 ];
 
 function StoreBuyerNextStepCard({
+  token,
   brandName,
   store,
   location,
+  accentHex = "#14160f",
 }: {
+  token: string;
   brandName: string;
   store: StoreDossierStoreData;
   location: string;
+  accentHex?: string;
 }) {
-  const [intent, setIntent] = useState<StoreBuyerIntent>("rebook_store");
+  const [intent, setIntent] = useState<StoreBuyerIntent>("sample_cases");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [company, setCompany] = useState(
+    () => store.benchmark?.chainName || store.name || "",
+  );
+  const [storesCount, setStoresCount] = useState("");
   const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sentMessage, setSentMessage] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
   const activeIntent =
@@ -253,9 +265,6 @@ function StoreBuyerNextStepCard({
     shareUrl ? `Store dossier: ${shareUrl}` : null,
   ].filter(Boolean);
   const fullBody = summaryLines.join("\n");
-  const mailtoHref = `mailto:${IGNITE_INQUIRY_EMAIL}?subject=${encodeURIComponent(
-    `${activeIntent.subjectPrefix} — ${brandName} (${store.name})`,
-  )}&body=${encodeURIComponent(fullBody)}`;
 
   const handleCopySummary = async () => {
     try {
@@ -266,6 +275,59 @@ function StoreBuyerNextStepCard({
       }
     } catch {
       /* clipboard blocked */
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    if (!cleanName) {
+      setError("Please enter your name.");
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      setError("Please enter a valid work email.");
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      const origin = apiOrigin();
+      const endpoint = `${origin}/api/public/store-dossier/${encodeURIComponent(token)}/inquiry`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          company: company.trim(),
+          intent,
+          storesCount: storesCount.trim(),
+          note: note.trim(),
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { ok?: boolean; message?: string }
+        | null;
+      if (res.ok && json?.ok) {
+        setSentMessage(
+          json.message ||
+            `Request sent — the ${brandName} team will follow up shortly.`,
+        );
+        setNote("");
+        return;
+      }
+      setError(
+        json?.message ||
+          "We couldn't submit your request right now. Please try again in a moment.",
+      );
+    } catch {
+      setError("Network error — please check your connection and try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -301,87 +363,232 @@ function StoreBuyerNextStepCard({
             Follow up on {brandName} at {store.name}
           </h2>
           <p className="text-xs sm:text-sm m-0" style={{ color: muted }}>
-            Choose a next step to email the {brandName} &amp; Ignite field team with this store&apos;s verified performance attached.
+            Send a direct request to the {brandName} team with this store&apos;s verified performance attached — replies go straight to your inbox.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Store inquiry topic">
-          {STORE_INTENT_OPTIONS.map((opt) => {
-            const selected = intent === opt.value;
-            return (
+        {sentMessage ? (
+          <div
+            role="status"
+            className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+            style={{
+              background: okBg,
+              border: `1px solid ${okBorder}`,
+              color: okInk,
+            }}
+          >
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 size={18} strokeWidth={2} className="shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold m-0">{sentMessage}</p>
+                <p className="text-xs m-0 opacity-85">
+                  They can reply directly to {email}.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
               <button
-                key={opt.value}
                 type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => setIntent(opt.value)}
-                className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer"
+                onClick={() => void handleCopySummary()}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                 style={{
-                  background: selected ? "#14160f" : "#f6f6f2",
-                  color: selected ? "#ffffff" : ink,
-                  border: `1px solid ${selected ? "#14160f" : border}`,
+                  background: "#ffffff",
+                  color: ink,
+                  border: `1px solid ${border}`,
                 }}
               >
-                {opt.label}
+                {copiedSummary ? (
+                  <Check size={12.5} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
+                ) : (
+                  <Copy size={12.5} strokeWidth={1.85} aria-hidden="true" />
+                )}
+                <span>{copiedSummary ? "Summary copied" : "Copy inquiry summary"}</span>
               </button>
-            );
-          })}
-        </div>
+              <button
+                type="button"
+                onClick={() => setSentMessage(null)}
+                className="text-xs font-semibold underline underline-offset-2 cursor-pointer"
+                style={{ color: okInk, background: "transparent", border: "none" }}
+              >
+                Send another request
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5" noValidate>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Store inquiry topic">
+              {STORE_INTENT_OPTIONS.map((opt) => {
+                const selected = intent === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setIntent(opt.value)}
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer"
+                    style={{
+                      background: selected ? accentHex : "#f6f6f2",
+                      color: selected ? "#ffffff" : ink,
+                      border: `1px solid ${selected ? accentHex : border}`,
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
 
-        <label className="block space-y-1">
-          <span className="text-xs font-medium" style={{ color: ink }}>
-            Note for the brand team{" "}
-            <span className="font-normal" style={{ color: muted }}>
-              (optional)
-            </span>
-          </span>
-          <textarea
-            rows={2}
-            maxLength={600}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={activeIntent.bodyHint}
-            className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-y"
-            style={{
-              background: "#fafaf7",
-              border: `1px solid ${border}`,
-              color: ink,
-            }}
-          />
-        </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: ink }}>
+                  Your name <span style={{ color: "#a8340f" }}>*</span>
+                </span>
+                <input
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Jordan Rivera"
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "#fafaf7",
+                    border: `1px solid ${border}`,
+                    color: ink,
+                  }}
+                />
+              </label>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => void handleCopySummary()}
-            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
-            style={{
-              background: "#ffffff",
-              color: ink,
-              border: `1px solid ${border}`,
-            }}
-          >
-            {copiedSummary ? (
-              <Check size={13} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
-            ) : (
-              <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
-            )}
-            <span>{copiedSummary ? "Summary copied ✓" : "Copy inquiry summary"}</span>
-          </button>
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: ink }}>
+                  Work email <span style={{ color: "#a8340f" }}>*</span>
+                </span>
+                <input
+                  type="email"
+                  required
+                  maxLength={160}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="jordan@retailer.com"
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "#fafaf7",
+                    border: `1px solid ${border}`,
+                    color: ink,
+                  }}
+                />
+              </label>
 
-          <a
-            href={mailtoHref}
-            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold no-underline transition hover:opacity-90 active:scale-[0.98]"
-            style={{
-              background: "#14160f",
-              color: "#ffffff",
-              border: "1px solid #14160f",
-            }}
-          >
-            <Mail size={13} strokeWidth={2} aria-hidden="true" />
-            <span>Email brand team</span>
-          </a>
-        </div>
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: ink }}>
+                  Retailer / Company
+                </span>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  placeholder={store.name}
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "#fafaf7",
+                    border: `1px solid ${border}`,
+                    color: ink,
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: ink }}>
+                  Estimated door count{" "}
+                  <span className="font-normal" style={{ color: muted }}>
+                    (optional)
+                  </span>
+                </span>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={storesCount}
+                  onChange={(e) => setStoresCount(e.target.value)}
+                  placeholder="e.g. 25 stores / Midwest region"
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "#fafaf7",
+                    border: `1px solid ${border}`,
+                    color: ink,
+                  }}
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-medium" style={{ color: ink }}>
+                Notes{" "}
+                <span className="font-normal" style={{ color: muted }}>
+                  (optional)
+                </span>
+              </span>
+              <textarea
+                rows={2}
+                maxLength={1000}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={activeIntent.bodyHint}
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-y"
+                style={{
+                  background: "#fafaf7",
+                  border: `1px solid ${border}`,
+                  color: ink,
+                }}
+              />
+            </label>
+
+            {error ? (
+              <p
+                role="alert"
+                className="text-xs font-medium m-0"
+                style={{ color: "#a8340f" }}
+              >
+                {error}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => void handleCopySummary()}
+                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+                style={{
+                  background: "#ffffff",
+                  color: ink,
+                  border: `1px solid ${border}`,
+                }}
+              >
+                {copiedSummary ? (
+                  <Check size={13} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
+                ) : (
+                  <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
+                )}
+                <span>{copiedSummary ? "Summary copied" : "Copy inquiry summary"}</span>
+              </button>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                style={{
+                  background: "#14160f",
+                  color: "#ffffff",
+                  border: "1px solid #14160f",
+                }}
+              >
+                <Send size={13} strokeWidth={2} aria-hidden="true" />
+                <span>{submitting ? "Sending…" : activeIntent.label}</span>
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </section>
   );
@@ -992,11 +1199,15 @@ export const PublicStoreDossier: React.FC = () => {
             </section>
           ) : null}
 
-          <StoreBuyerNextStepCard
-            brandName={brandName}
-            store={store}
-            location={location}
-          />
+          {token ? (
+            <StoreBuyerNextStepCard
+              token={token}
+              brandName={brandName}
+              store={store}
+              location={location}
+              accentHex={data.brand?.primary || "#14160f"}
+            />
+          ) : null}
 
           <p className="text-xs pt-2" style={{ color: muted }}>
             Compiled from approved activations on Spark by Ignite Productions. Figures update automatically as recaps are approved.

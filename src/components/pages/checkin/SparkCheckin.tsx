@@ -193,7 +193,9 @@ import { previewFromContext } from "./recapPreviewModel";
 import IdentifyStep from "./IdentifyStep";
 import FieldLangToggle from "./FieldLangToggle";
 import CheckinInstallBanner from "./CheckinInstallBanner";
-import type { OfflineQueueInspectorItem } from "./OfflineQueueDrawer";
+import OfflineQueueDrawer, {
+  type OfflineQueueInspectorItem,
+} from "./OfflineQueueDrawer";
 
 const TimesheetIdentify = lazy(() => import("./TimesheetIdentify"));
 const StorePrepKitCard = lazy(() =>
@@ -204,12 +206,14 @@ const BrandReadinessCard = lazy(() =>
 );
 const ProductQuestionsBox = lazy(() => import("./ProductQuestionsBox"));
 const MyShiftsCard = lazy(() => import("./MyShiftsCard"));
-const PayableMileageStep = lazy(() => import("./PayableMileageStep"));
-const LiveShiftCounterCard = lazy(() => import("./LiveShiftCounterCard"));
+const loadPayableMileageStep = () => import("./PayableMileageStep");
+const loadLiveShiftCounterCard = () => import("./LiveShiftCounterCard");
+const loadShiftStatusActionCard = () => import("./ShiftStatusActionCard");
+const PayableMileageStep = lazy(loadPayableMileageStep);
+const LiveShiftCounterCard = lazy(loadLiveShiftCounterCard);
 const ProgramSwitch = lazy(() => import("./ProgramSwitch"));
 const StoreFix = lazy(() => import("./StoreFix"));
-const OfflineQueueDrawer = lazy(() => import("./OfflineQueueDrawer"));
-const ShiftStatusActionCard = lazy(() => import("./ShiftStatusActionCard"));
+const ShiftStatusActionCard = lazy(loadShiftStatusActionCard);
 
 const loadRecapFormChunk = () => import("./RecapForm");
 const LazyRecapForm = lazy(loadRecapFormChunk);
@@ -564,13 +568,17 @@ export default function SparkCheckin() {
     void refresh();
   }, [refresh]);
 
-  // Pre-warm the split RecapForm chunk during idle *after* the check-in shell
-  // has loaded its context so Step 1 (Identify / Clock In) gets 100% of 1-bar
-  // store LTE bandwidth first, while RecapForm is ready before "File recap".
+  // Pre-warm split field chunks during idle *after* the check-in shell loads
+  // its context so Step 1 (Identify / Clock In) gets 100% of 1-bar store LTE
+  // bandwidth first, while RecapForm and shift action cards are cached before
+  // entering an offline dead zone.
   useEffect(() => {
     if (!ctx) return;
     const warm = () => {
       void loadRecapFormChunk().catch(() => {});
+      void loadPayableMileageStep().catch(() => {});
+      void loadLiveShiftCounterCard().catch(() => {});
+      void loadShiftStatusActionCard().catch(() => {});
     };
     if (typeof window !== "undefined" && "requestIdleCallback" in window) {
       const id = window.requestIdleCallback(warm, { timeout: 2500 });
@@ -2395,16 +2403,14 @@ function CheckedInFlow({
         onInspectQueue={() => setQueueDrawerOpen(true)}
       />
       {queueDrawerOpen ? (
-        <Suspense fallback={null}>
-          <OfflineQueueDrawer
-            open={queueDrawerOpen}
-            isOnline={isOnline}
-            retrying={retryingQueue || sendingQueuedRecap || busy !== ""}
-            items={queueInspectorItems}
-            onClose={() => setQueueDrawerOpen(false)}
-            onRetryAll={handleRetryQueue}
-          />
-        </Suspense>
+        <OfflineQueueDrawer
+          open={queueDrawerOpen}
+          isOnline={isOnline}
+          retrying={retryingQueue || sendingQueuedRecap || busy !== ""}
+          items={queueInspectorItems}
+          onClose={() => setQueueDrawerOpen(false)}
+          onRetryAll={handleRetryQueue}
+        />
       ) : null}
     </>
   );

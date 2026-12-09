@@ -21,8 +21,16 @@ describe("Root shell bundle discipline (lazy overlays)", () => {
     expect(hostSrc).not.toMatch(/^import\s+BrandChatPanel\s+from/m);
     expect(hostSrc).not.toMatch(/^import\s+\{\s*AskAiModal\s*\}\s+from/m);
     expect(hostSrc).toContain('import("./BrandChatPanel")');
-    expect(hostSrc).toContain('import("./AskAiButton")');
+    expect(hostSrc).toContain('import("./AskAiModal")');
     expect(hostSrc).toContain("onMouseEnter={warmPopup}");
     expect(hostSrc).toContain("onFocus={warmPopup}");
+
+    const buttonSrc = readFileSync(
+      resolve(__dirname, "../components/ai/AskAiButton.tsx"),
+      "utf8",
+    );
+    expect(buttonSrc).not.toContain("AiMarkdown");
+    expect(buttonSrc).not.toContain("AiChartView");
+    expect(buttonSrc).toContain('import("./AskAiModal")');
   });
 });

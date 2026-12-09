@@ -178,7 +178,7 @@ describe("Wave 2 UI Moments & BoardUI-inspired enhancements (Relay-free)", () =>
     expect(read("shared/SparkHubTabs.tsx")).toContain("spark-hub-indicator");
 
     // 7. Ask Spark Grounding Bar
-    expect(read("components/ai/AskAiButton.tsx")).toContain(
+    expect(read("components/ai/AskAiModal.tsx")).toContain(
       "<AskSparkEvidenceBar",
     );
     expect(read("components/ai/BrandChatPanel.tsx")).toContain(

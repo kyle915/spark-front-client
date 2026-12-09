@@ -12,6 +12,12 @@ export const PayrollTimesheetQuery = graphql`
       totalHours
       totalEstimatedPay
       flaggedRows
+      totalMileageReimbursement
+      totalExtensionPay
+      totalExpenseReimbursement
+      totalReferralBonus
+      totalPayout
+      totalHighHoursCheckWarnings
       rows {
         ambassadorUuid
         name
@@ -27,6 +33,15 @@ export const PayrollTimesheetQuery = graphql`
         approved
         approvedAt
         paidAt
+        mileageMiles
+        mileageReimbursement
+        extensionMinutes
+        extensionPay
+        expenseReimbursement
+        qualifiedReferralsCount
+        referralBonus
+        highHoursCheckWarnings
+        totalPayout
       }
     }
   }

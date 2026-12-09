@@ -7,7 +7,7 @@
  * charts, and embedded field photos.
  */
 
-import JSZip from "jszip";
+import type JSZip from "jszip";
 
 export interface ClientRecapDeckPhotoInput {
   url: string;
@@ -1394,6 +1394,7 @@ export async function buildClientRecapDeckPptxZip(
     },
   );
 
+  const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
 
   const slideOverrides = builtSlides

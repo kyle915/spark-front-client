@@ -16,8 +16,13 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  BUYER_INQUIRY_STATUS_OPTIONS,
   buildBuyerInquiryExpansionWaveUrl,
+  buyerInquiryStatusLabel,
+  buyerInquiryStatusStyle,
+  normalizeBuyerInquiryStatus,
   type BuyerInquiryRow,
+  type BuyerInquiryStatus,
 } from "@/components/pages/client-dashboard/buyerInquiryHelpers";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkSheet from "@/shared/SparkSheet";
@@ -90,6 +95,9 @@ const BUYER_PACK_BOOTSTRAP_QUERY = `
       storesCount
       note
       createdAt
+      status
+      statusUpdatedAt
+      statusNote
     }
   }
 `;
@@ -245,6 +253,31 @@ const REVOKE_BUYER_PACK_MUTATION = `
   }
 `;
 
+const UPDATE_BUYER_INQUIRY_STATUS_MUTATION = `
+  mutation UpdateBuyerInquiryStatusInline(
+    $inquiryUuid: String!
+    $status: String!
+    $note: String
+    $tenantId: ID
+  ) {
+    updateBuyerInquiryStatus(
+      inquiryUuid: $inquiryUuid
+      status: $status
+      note: $note
+      tenantId: $tenantId
+    ) {
+      ok
+      error
+      inquiry {
+        uuid
+        status
+        statusUpdatedAt
+        statusNote
+      }
+    }
+  }
+`;
+
 interface BuyerDeckSummaryItem {
   uuid: string;
   token: string;
@@ -303,6 +336,19 @@ type RevokeResponse = {
   revokeBuyerPitchDeck?: {
     ok?: boolean | null;
     error?: string | null;
+  } | null;
+};
+
+type UpdateInquiryStatusResponse = {
+  updateBuyerInquiryStatus?: {
+    ok?: boolean | null;
+    error?: string | null;
+    inquiry?: {
+      uuid: string;
+      status: string;
+      statusUpdatedAt?: string | null;
+      statusNote?: string | null;
+    } | null;
   } | null;
 };
 
@@ -398,6 +444,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const [loadingBootstrap, setLoadingBootstrap] = useState(false);
   const [creating, setCreating] = useState(false);
   const [revokingUuid, setRevokingUuid] = useState<string | null>(null);
+  const [updatingInquiryUuid, setUpdatingInquiryUuid] = useState<string | null>(null);
   const [createdDeck, setCreatedDeck] = useState<BuyerDeckSummaryItem | null>(
     null,
   );
@@ -879,6 +926,59 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       showAlert("Could not generate post-wave follow-up deck.", "error");
     } finally {
       setCreatingFollowup(false);
+    }
+  };
+
+  const handleUpdateInquiryStatus = async (
+    inquiryUuid: string,
+    nextStatus: BuyerInquiryStatus,
+    existingNote?: string | null,
+  ) => {
+    setUpdatingInquiryUuid(inquiryUuid);
+    try {
+      const res = await executeAuthenticatedGraphQL<UpdateInquiryStatusResponse>(
+        UPDATE_BUYER_INQUIRY_STATUS_MUTATION,
+        {
+          inquiryUuid,
+          status: nextStatus,
+          note: existingNote ?? null,
+          tenantId,
+        },
+      );
+      const out = res.data?.updateBuyerInquiryStatus;
+      if (res.errors?.length || !out?.ok) {
+        showAlert(
+          out?.error ||
+            res.errors?.[0]?.message ||
+            "Could not update inquiry status.",
+          "error",
+        );
+        return;
+      }
+      const resolvedStatus = normalizeBuyerInquiryStatus(
+        out.inquiry?.status ?? nextStatus,
+      );
+      setInquiries((prev) =>
+        prev.map((row) =>
+          row.uuid === inquiryUuid
+            ? {
+                ...row,
+                status: resolvedStatus,
+                statusUpdatedAt:
+                  out.inquiry?.statusUpdatedAt ?? new Date().toISOString(),
+                statusNote: out.inquiry?.statusNote ?? row.statusNote ?? "",
+              }
+            : row,
+        ),
+      );
+      showAlert(
+        `Inquiry marked ${buyerInquiryStatusLabel(resolvedStatus)}.`,
+        "success",
+      );
+    } catch {
+      showAlert("Could not update inquiry status.", "error");
+    } finally {
+      setUpdatingInquiryUuid((curr) => (curr === inquiryUuid ? null : curr));
     }
   };
 
@@ -1393,6 +1493,9 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
               {inquiries.slice(0, 5).map((inq) => {
                 const scopeLabel = inq.retailer || inq.company || "";
                 const waveUrl = buildBuyerInquiryExpansionWaveUrl(inq);
+                const statusVal = normalizeBuyerInquiryStatus(inq.status);
+                const statusStyle = buyerInquiryStatusStyle(statusVal);
+                const statusSaving = updatingInquiryUuid === inq.uuid;
                 return (
                   <li
                     key={inq.uuid}
@@ -1404,6 +1507,12 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                          style={statusStyle}
+                        >
+                          {buyerInquiryStatusLabel(statusVal)}
+                        </span>
                         <span
                           className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
                           style={{
@@ -1444,22 +1553,48 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                           .join(" · ")}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenChange(false);
-                        navigate(waveUrl);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer shrink-0 transition hover:opacity-90"
-                      style={{
-                        background: "var(--spark-text)",
-                        color: "var(--spark-surface)",
-                        border: "1px solid var(--spark-text)",
-                      }}
-                    >
-                      <CalendarPlus size={12} />
-                      <span>Plan Expansion Wave</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <select
+                        aria-label={`Pipeline status for ${inq.buyerName || "buyer inquiry"}`}
+                        value={statusVal}
+                        disabled={statusSaving}
+                        onChange={(e) =>
+                          void handleUpdateInquiryStatus(
+                            inq.uuid,
+                            normalizeBuyerInquiryStatus(e.target.value),
+                            inq.statusNote,
+                          )
+                        }
+                        className="rounded-lg px-2 py-1 text-[11px] font-medium cursor-pointer disabled:opacity-60"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text)",
+                        }}
+                      >
+                        {BUYER_INQUIRY_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenChange(false);
+                          navigate(waveUrl);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer shrink-0 transition hover:opacity-90"
+                        style={{
+                          background: "var(--spark-text)",
+                          color: "var(--spark-surface)",
+                          border: "1px solid var(--spark-text)",
+                        }}
+                      >
+                        <CalendarPlus size={12} />
+                        <span>Plan Expansion Wave</span>
+                      </button>
+                    </div>
                   </li>
                 );
               })}

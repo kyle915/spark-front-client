@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { Controller } from "react-hook-form";
 import { useEffect, useState } from "react";
 import type { Control } from "react-hook-form";
@@ -170,15 +169,13 @@ export default function ProductSelector({
                     const active = selected.includes(p.id);
 
                     return (
-                      <motion.div
+                      <div
                         key={p.id}
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
                         onClick={() => toggle(p.id)}
                         className={`
                           cursor-pointer rounded-2xl border 
                           p-5 flex flex-col items-center space-y-3
-                          transition-all shadow-sm hover:shadow-xl
+                          transition-all duration-150 shadow-sm hover:shadow-xl hover:scale-[1.02] active:scale-[0.98]
                           ${
                             active
                               ? "border-primary bg-primary/10"
@@ -187,11 +184,10 @@ export default function ProductSelector({
                         `}
                       >
                         {p.image ? (
-                          <motion.img
+                          <img
                             src={p.image}
                             alt={p.name}
-                            className="h-24 object-contain"
-                            whileHover={{ scale: 1.1 }}
+                            className="h-24 object-contain transition-transform duration-150 hover:scale-110"
                           />
                         ) : (
                           <div className="h-24 w-24 flex items-center justify-center rounded-xl bg-base-200 text-xs opacity-60">
@@ -218,7 +214,7 @@ export default function ProductSelector({
                             {error.message}
                           </p>
                         )}
-                      </motion.div>
+                      </div>
                     );
                   })}
 

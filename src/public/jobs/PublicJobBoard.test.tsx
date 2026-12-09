@@ -1,8 +1,18 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CLIENT_ORIGIN, isPublicFieldPath } from "@/utils/publicHosts";
-import { BookedShiftActionsCard, ShiftReleaseCard } from "./PublicJobBoard";
-import type { ShiftReleasePayload } from "./PublicJobBoard";
+import {
+  BookedShiftActionsCard,
+  PublicGigCard,
+  ShiftReleaseCard,
+} from "./PublicJobBoard";
+import type { PublicGig, ShiftReleasePayload } from "./PublicJobBoard";
+import {
+  formatEstimatedPayout,
+  formatHourlyRate,
+  formatShiftKindLabel,
+  parseReferralCodeParam,
+} from "./jobBoardFormatters";
 import {
   buildAppleCalendarHref,
   buildGoogleCalendarUrl,
@@ -174,5 +184,100 @@ describe("PublicJobBoard booked calendar & shift release UI", () => {
     expect(under36Html).toContain("sms:+17754060435");
     expect(under36Html).toContain("tel:+17754060435");
     expect(under36Html).toContain("mailto:staffing@igniteproductions.co");
+  });
+
+  it("parses ?ref=CODE referrals and formats pay rates, payouts, and shift kinds", () => {
+    expect(parseReferralCodeParam(new URLSearchParams("?ref=ignite25"))).toBe("IGNITE25");
+    expect(parseReferralCodeParam(new URLSearchParams("?referralCode= ba_99 "))).toBe("BA_99");
+    expect(parseReferralCodeParam(new URLSearchParams(""))).toBe("");
+
+    expect(formatShiftKindLabel("retail_sampling")).toBe("Retail Sampling");
+    expect(formatShiftKindLabel("plan")).toBe("Field Event");
+    expect(formatShiftKindLabel(null)).toBe("");
+
+    expect(formatHourlyRate(30)).toBe("$30/hr");
+    expect(formatHourlyRate(27.5)).toBe("$27.50/hr");
+    expect(formatHourlyRate(null)).toBe("");
+
+    expect(formatEstimatedPayout(120)).toBe("Est. $120");
+    expect(formatEstimatedPayout(112.5)).toBe("Est. $112.50");
+    expect(formatEstimatedPayout(null)).toBe("");
+  });
+
+  it("renders pay rate, estimated payout, shift kind, and full-gig backup waitlist states", () => {
+    const baseGig: PublicGig = {
+      id: "gig-1",
+      startsAt: "2026-12-10T16:00:00-05:00",
+      dateLabel: "Thu, Dec 10",
+      timeLabel: "4:00 PM – 8:00 PM EST",
+      market: "Austin, TX",
+      venue: "Total Wine Domain",
+      typeLabel: "Retail Demo",
+      shiftKind: "retail_sampling",
+      sampling: "In-store",
+      skus: ["Classic", "Peach"],
+      brief: "Check in with store manager.",
+      openShifts: 2,
+      spotsLeft: 1,
+      full: false,
+      hourlyRate: 30,
+      durationHours: 4,
+      estimatedPayout: 120,
+      waitlistCount: 0,
+    };
+
+    const openHtml = renderToStaticMarkup(
+      <PublicGigCard gig={baseGig} selected={false} onToggle={() => {}} />,
+    );
+    expect(openHtml).toContain("$30/hr");
+    expect(openHtml).toContain("Est. $120");
+    expect(openHtml).toContain("Retail Sampling");
+    expect(openHtml).toContain("1 of 2 open");
+    expect(openHtml).not.toContain("Join Backup Waitlist");
+
+    const fullGig: PublicGig = {
+      ...baseGig,
+      spotsLeft: 0,
+      full: true,
+      shiftKind: "plan",
+      waitlistCount: 2,
+    };
+    const fullClosedHtml = renderToStaticMarkup(
+      <PublicGigCard gig={fullGig} selected={false} onToggle={() => {}} />,
+    );
+    expect(fullClosedHtml).toContain("Field Event");
+    expect(fullClosedHtml).toContain("2 on backup waitlist");
+    expect(fullClosedHtml).toContain("Join Backup Waitlist");
+
+    const fullFormHtml = renderToStaticMarkup(
+      <PublicGigCard
+        gig={fullGig}
+        selected={false}
+        onToggle={() => {}}
+        waitlistOpen
+        waitlistName="Alex Rivera"
+        waitlistPhone="(512) 555-0199"
+        waitlistEmail="alex@example.com"
+      />,
+    );
+    expect(fullFormHtml).toContain("Join backup waitlist");
+    expect(fullFormHtml).toContain("Full name");
+    expect(fullFormHtml).toContain("Cell");
+    expect(fullFormHtml).toContain("Email");
+
+    const joinedHtml = renderToStaticMarkup(
+      <PublicGigCard
+        gig={fullGig}
+        selected={false}
+        onToggle={() => {}}
+        waitlistConfirmation={{
+          status: "waitlisted",
+          message: "You're on the backup waitlist. We'll reach out first if a spot opens.",
+          waitlistCount: 3,
+        }}
+      />,
+    );
+    expect(joinedHtml).toContain("You&#x27;re on the backup waitlist");
+    expect(joinedHtml).toContain("3 on waitlist");
   });
 });

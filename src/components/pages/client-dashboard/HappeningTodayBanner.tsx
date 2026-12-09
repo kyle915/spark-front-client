@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { ArrowRight, Camera, Clock, MapPin } from "lucide-react";
@@ -10,7 +10,7 @@ import type { ClientLiveEventCoordsQuery as ClientLiveEventCoordsQueryType } fro
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import type { AccountMapQuery as AccountMapQueryType } from "@api/queries/__generated__/AccountMapQuery.graphql";
 import { isPlottable, type LatLng } from "@/shared/map/mapFit";
-import { getGoogleMapsApiKey } from "@/shared/map/SparkMapProvider";
+import { getGoogleMapsApiKey } from "@/shared/map/mapsApiKey";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import SparkSheet from "@/shared/SparkSheet";
 import SparkThumb from "@/shared/SparkThumb";
@@ -28,10 +28,11 @@ import {
   formatScheduledWindow,
   sanitizeLiveFeedItem,
 } from "./clientLiveHelpers";
-import {
-  ClientLiveMapView,
-  type ClientLiveMapPin,
-} from "./ClientLiveMapView";
+import type { ClientLiveMapPin } from "./ClientLiveMapView";
+
+const LazyClientLiveMapView = lazy(() =>
+  import("./ClientLiveMapView").then((m) => ({ default: m.ClientLiveMapView })),
+);
 import { LowStockGuardrailBanner } from "@/components/pages/today/LowStockGuardrailBanner";
 import type { LowStockShiftItem } from "@/components/pages/today/lowStockGuardrail";
 
@@ -355,16 +356,28 @@ export const HappeningTodayBanner: React.FC<{ tenantId: string }> = ({
             <LowStockGuardrailBanner alerts={lowStockAlerts} />
           ) : null}
 
-          <ClientLiveMapView
-            apiKey={apiKey}
-            pins={mappedPins}
-            fitKey={fitKey}
-            scope={mapScope}
-            selectedUuid={selectedUuid}
-            focus={focus}
-            onSelectPin={(uuid) => setSelectedUuid(uuid)}
-            onCloseCard={() => setSelectedUuid(null)}
-          />
+          {sheetOpen ? (
+            <Suspense
+              fallback={
+                <div
+                  className="rounded-xl h-[240px] skeleton-block"
+                  aria-busy="true"
+                  aria-label="Loading live map"
+                />
+              }
+            >
+              <LazyClientLiveMapView
+                apiKey={apiKey}
+                pins={mappedPins}
+                fitKey={fitKey}
+                scope={mapScope}
+                selectedUuid={selectedUuid}
+                focus={focus}
+                onSelectPin={(uuid) => setSelectedUuid(uuid)}
+                onCloseCard={() => setSelectedUuid(null)}
+              />
+            </Suspense>
+          ) : null}
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">

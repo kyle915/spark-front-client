@@ -91,6 +91,9 @@ export const PitchDeckQueriesBuyerPitchDecksQuery = graphql`
       storesCount
       note
       createdAt
+      status
+      statusUpdatedAt
+      statusNote
     }
   }
 `;

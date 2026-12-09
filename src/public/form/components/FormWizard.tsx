@@ -1,4 +1,3 @@
-import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
 import WizardProgressBar from "./WizardProgressBar";
 
@@ -70,19 +69,12 @@ export default function FormWizard({
       </div>
 
       <div className="relative min-h-60 sm:min-h-[300px]">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={current}
-            layout
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.28, layout: { duration: 0.25 } }}
-            className="card bg-base-100 p-5 sm:p-6 md:p-8 shadow-xl rounded-2xl border border-base-300/50"
-          >
-            {steps[current].content}
-          </motion.div>
-        </AnimatePresence>
+        <div
+          key={current}
+          className="spark-wizard-step-enter card bg-base-100 p-5 sm:p-6 md:p-8 shadow-xl rounded-2xl border border-base-300/50"
+        >
+          {steps[current].content}
+        </div>
       </div>
 
       <div className="flex justify-between">

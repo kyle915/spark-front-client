@@ -51,6 +51,17 @@ export const BUDGET_PNL_SUBTABS: readonly HubTabItem[] = [
   { label: "Campaign Cost", to: "/campaign-cost", adminOnly: true },
 ];
 
+export const BILLING_HUB_TABS: readonly HubTabItem[] = [
+  { label: "Invoices & Billing", to: "/billing", exact: true },
+  { label: "Plans & Billing", to: "/plans-billing", adminOnly: true },
+];
+
+export const COMMUNICATION_HUB_TABS: readonly HubTabItem[] = [
+  { label: "Team Chat", to: "/chat", exact: true, adminOnly: true },
+  { label: "Announcements", to: "/announcements", adminOnly: true },
+  { label: "AI Knowledge Base", to: "/help-knowledge", adminOnly: true },
+];
+
 /** Canonical hub entry path for sibling sub-tab routes so the sidebar highlights its hub. */
 export const HUB_PARENT_BY_PREFIX: ReadonlyArray<{
   hubPath: string;
@@ -88,5 +99,13 @@ export const HUB_PARENT_BY_PREFIX: ReadonlyArray<{
   {
     hubPath: "/inbox",
     prefixes: ["/inbox", "/alerts"],
+  },
+  {
+    hubPath: "/billing",
+    prefixes: ["/billing", "/plans-billing"],
+  },
+  {
+    hubPath: "/chat",
+    prefixes: ["/chat", "/help-knowledge"],
   },
 ];

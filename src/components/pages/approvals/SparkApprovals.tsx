@@ -1,14 +1,19 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
-import { fetchQuery, useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
+import { fetchQuery, useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate, type IEnvironment } from "relay-runtime";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { ApprovalsListQuery } from "@/api/queries/ApprovalsListQuery";
 import type {
   ApprovalsListQuery as ApprovalsListQueryType,
   ApprovalsListQuery$variables,
 } from "@api/queries/__generated__/ApprovalsListQuery.graphql";
+import { OpsCleanRecapQueueQuery } from "@/api/queries/OpsCleanRecapQueueQuery";
+import type { OpsCleanRecapQueueQuery as OpsCleanRecapQueueQueryType } from "@api/queries/__generated__/OpsCleanRecapQueueQuery.graphql";
+import { BulkApproveCleanRecapsMutation } from "@/api/mutations/RecapOpsQaMutations";
+import type { RecapOpsQaMutationsBulkApproveCleanMutation as BulkApproveCleanMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsBulkApproveCleanMutation.graphql";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
@@ -20,11 +25,12 @@ import {
   notifyRequestApprovalChanged,
   subscribeRequestApprovalChanged,
 } from "@/requests/requestApprovalSync";
+import { SparkConfirm } from "@/shared/SparkConfirm";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
-import { AlertTriangle, ArrowUpRight, Check, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, CheckCircle2, RefreshCw, ShieldCheck, X } from "lucide-react";
 import RequestQuickPeekSheet from "@/requests/RequestQuickPeekSheet";
 import { type QuickPeekItem } from "@/requests/quickPeekNav";
 import { CountReel } from "@/motion/CountReel";
@@ -2273,6 +2279,346 @@ const LinkedSheetChip: React.FC = () => {
   );
 };
 
+/* ─────────────────── cross-brand ops clean recap queue ─────────────────── */
+
+interface OpsCleanQueueBrand {
+  tenantId: string;
+  tenantName: string;
+  cleanCount: number;
+  needsEyesCount: number;
+  totalPendingCount: number;
+  oldestPendingDays: number;
+}
+
+const OpsCleanQueueInner: React.FC = () => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const environment = useRelayEnvironment();
+  const { tenantId: activeTenantId } = useAuthStore();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [confirmBrand, setConfirmBrand] = useState<OpsCleanQueueBrand | null>(
+    null,
+  );
+  const [approvingTenantId, setApprovingTenantId] = useState<string | null>(
+    null,
+  );
+  const [commitBulkApproveClean] = useMutation<BulkApproveCleanMutationType>(
+    BulkApproveCleanRecapsMutation,
+  );
+
+  const data = useLazyLoadQuery<OpsCleanRecapQueueQueryType>(
+    OpsCleanRecapQueueQuery,
+    { perTenantLimit: 50, maxTenants: 50 },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: `ops-clean-queue:${refreshKey}`,
+    },
+  );
+
+  const brands = useMemo<OpsCleanQueueBrand[]>(
+    () =>
+      (data.opsCleanRecapQueue ?? [])
+        .filter((g) => g.totalPendingCount > 0)
+        .map((g) => ({
+          tenantId: g.tenantId,
+          tenantName: g.tenantName,
+          cleanCount: g.cleanCount,
+          needsEyesCount: g.needsEyesCount,
+          totalPendingCount: g.totalPendingCount,
+          oldestPendingDays: g.oldestPendingDays,
+        })),
+    [data.opsCleanRecapQueue],
+  );
+
+  const totals = useMemo(() => {
+    let clean = 0;
+    let needsEyes = 0;
+    for (const b of brands) {
+      clean += b.cleanCount;
+      needsEyes += b.needsEyesCount;
+    }
+    return { clean, needsEyes };
+  }, [brands]);
+
+  if (brands.length === 0) return null;
+
+  const executeBrandBulkApprove = (brand: OpsCleanQueueBrand) => {
+    setApprovingTenantId(brand.tenantId);
+    commitBulkApproveClean({
+      variables: {
+        input: {
+          tenantId: brand.tenantId,
+          limit: 50,
+        },
+      },
+      onCompleted: (res, errors) => {
+        setApprovingTenantId(null);
+        setConfirmBrand(null);
+        const payload = res?.bulkApproveCleanRecaps;
+        if (errors?.length || !payload?.success) {
+          showAlert(
+            payload?.message ||
+              errors?.[0]?.message ||
+              `Could not approve clean recaps for ${brand.tenantName}.`,
+            "error",
+          );
+          return;
+        }
+        const updated = payload.updatedCount ?? 0;
+        const skipped = payload.skippedCount ?? 0;
+        showAlert(
+          `${brand.tenantName}: approved ${updated} clean ${updated === 1 ? "recap" : "recaps"}${skipped > 0 ? ` (${skipped} left for manual review)` : ""}.`,
+          "success",
+        );
+        setRefreshKey((k) => k + 1);
+        void refreshSidebarCounts(environment, activeTenantId);
+      },
+      onError: (err) => {
+        setApprovingTenantId(null);
+        setConfirmBrand(null);
+        showAlert(
+          err.message ||
+            `Could not approve clean recaps for ${brand.tenantName}.`,
+          "error",
+        );
+      },
+    });
+  };
+
+  return (
+    <section
+      aria-label="Ops Clean Queue across all brands"
+      className="spark-card p-4 sm:p-5 space-y-3.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className="inline-flex items-center justify-center w-8 h-8 rounded-xl shrink-0"
+            style={{
+              background: "rgba(var(--spark-accent-rgb), 0.12)",
+              border: "1px solid rgba(var(--spark-accent-rgb), 0.35)",
+              color: "var(--spark-lime)",
+            }}
+            aria-hidden="true"
+          >
+            <ShieldCheck size={16} strokeWidth={1.9} />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="display text-sm sm:text-base font-bold m-0">
+                Ops Clean Queue (All Brands)
+              </h2>
+              <span
+                className="mono text-[10px] px-2 py-0.5 rounded-md tab-num"
+                style={{
+                  letterSpacing: "0.1em",
+                  background: "rgba(var(--spark-accent-rgb), 0.14)",
+                  color: "var(--spark-lime)",
+                  border: "1px solid rgba(var(--spark-accent-rgb), 0.35)",
+                }}
+              >
+                {totals.clean} CLEAN
+              </span>
+              {totals.needsEyes > 0 ? (
+                <span
+                  className="mono text-[10px] px-2 py-0.5 rounded-md tab-num"
+                  style={{
+                    letterSpacing: "0.1em",
+                    background: "rgba(239,90,42,0.14)",
+                    color: "var(--spark-orange)",
+                    border: "1px solid rgba(239,90,42,0.35)",
+                  }}
+                >
+                  {totals.needsEyes} NEEDS EYES
+                </span>
+              ) : null}
+            </div>
+            <p
+              className="text-xs m-0 mt-0.5"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Cross-brand pending recaps grouped by brand. Per-brand Approve Clean only releases zero-flag recaps for that single brand.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setRefreshKey((k) => k + 1)}
+          disabled={approvingTenantId !== null}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85 disabled:opacity-50"
+          style={{
+            background: "transparent",
+            color: "var(--spark-text-secondary)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <RefreshCw size={12.5} strokeWidth={1.85} aria-hidden="true" />
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      <div
+        className="rounded-xl overflow-hidden"
+        style={{ border: "1px solid var(--spark-border)" }}
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr
+                className="mono text-[10px] uppercase"
+                style={{
+                  letterSpacing: "0.12em",
+                  color: "var(--spark-text-meta)",
+                  background: "var(--spark-surface-2)",
+                  borderBottom: "1px solid var(--spark-border)",
+                }}
+              >
+                <th className="text-left py-2 px-3 font-semibold">Brand</th>
+                <th className="text-right py-2 px-3 font-semibold">Clean</th>
+                <th className="text-right py-2 px-3 font-semibold">Needs Eyes</th>
+                <th className="text-right py-2 px-3 font-semibold">Oldest Pending</th>
+                <th className="text-right py-2 px-3 font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {brands.map((brand, idx) => {
+                const isBusy = approvingTenantId === brand.tenantId;
+                const ageTone =
+                  brand.oldestPendingDays >= 3
+                    ? {
+                        color: "var(--spark-orange)",
+                        bg: "rgba(239,90,42,0.14)",
+                        border: "rgba(239,90,42,0.38)",
+                      }
+                    : brand.oldestPendingDays >= 1
+                      ? {
+                          color: "var(--spark-gold)",
+                          bg: "rgba(214,196,95,0.12)",
+                          border: "rgba(214,196,95,0.34)",
+                        }
+                      : {
+                          color: "var(--spark-text-meta)",
+                          bg: "transparent",
+                          border: "var(--spark-border)",
+                        };
+                return (
+                  <tr
+                    key={brand.tenantId}
+                    className={idx % 2 === 1 ? "spark-zebra" : undefined}
+                    style={
+                      idx > 0
+                        ? { borderTop: "1px solid var(--spark-border)" }
+                        : undefined
+                    }
+                  >
+                    <td className="py-2.5 px-3 font-semibold">
+                      {brand.tenantName}
+                      <span
+                        className="ml-2 mono text-[10.5px] font-normal tab-num"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        ({brand.totalPendingCount} pending)
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right mono tab-num font-semibold">
+                      <span
+                        style={{
+                          color:
+                            brand.cleanCount > 0
+                              ? "var(--spark-lime)"
+                              : "var(--spark-text-meta)",
+                        }}
+                      >
+                        {brand.cleanCount}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right mono tab-num font-semibold">
+                      <span
+                        style={{
+                          color:
+                            brand.needsEyesCount > 0
+                              ? "var(--spark-orange)"
+                              : "var(--spark-text-meta)",
+                        }}
+                      >
+                        {brand.needsEyesCount}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right mono tab-num">
+                      <span
+                        className="inline-block px-2 py-0.5 rounded-md text-[11px]"
+                        style={{
+                          color: ageTone.color,
+                          background: ageTone.bg,
+                          border: `1px solid ${ageTone.border}`,
+                        }}
+                      >
+                        {brand.oldestPendingDays === 0
+                          ? "Today"
+                          : `${brand.oldestPendingDays}d`}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      {brand.cleanCount > 0 ? (
+                        <button
+                          type="button"
+                          disabled={approvingTenantId !== null}
+                          onClick={() => setConfirmBrand(brand)}
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
+                          style={{
+                            background: "rgba(var(--spark-accent-rgb), 0.14)",
+                            color: "var(--spark-lime)",
+                            border: "1px solid rgba(var(--spark-accent-rgb), 0.45)",
+                          }}
+                        >
+                          <CheckCircle2 size={13} strokeWidth={1.9} aria-hidden="true" />
+                          <span className="tab-num">
+                            {isBusy
+                              ? "Approving…"
+                              : `Approve Clean (${brand.cleanCount})`}
+                          </span>
+                        </button>
+                      ) : (
+                        <span
+                          className="mono text-[11px]"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          Needs review only
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {confirmBrand ? (
+        <SparkConfirm
+          kicker="Confidence-gated recap approval"
+          title={`Approve ${confirmBrand.cleanCount} clean ${confirmBrand.cleanCount === 1 ? "recap" : "recaps"} for ${confirmBrand.tenantName}?`}
+          body={
+            <p className="m-0">
+              Only zero-flag clean recaps belonging to{" "}
+              <strong>{confirmBrand.tenantName}</strong> will be approved and
+              released per this brand&apos;s client notification rules.
+              {confirmBrand.needsEyesCount > 0
+                ? ` ${confirmBrand.needsEyesCount} recap${confirmBrand.needsEyesCount === 1 ? "" : "s"} needing eyes will stay unapproved for manual QA.`
+                : ""}
+            </p>
+          }
+          confirmLabel={`Approve Clean (${confirmBrand.cleanCount})`}
+          busy={approvingTenantId === confirmBrand.tenantId}
+          onConfirm={() => executeBrandBulkApprove(confirmBrand)}
+          onCancel={() => setConfirmBrand(null)}
+        />
+      ) : null}
+    </section>
+  );
+};
+
 /* ─────────────────── page ─────────────────── */
 
 /**
@@ -2284,6 +2630,7 @@ const LinkedSheetChip: React.FC = () => {
  * standalone `/approvals` route.
  */
 export const ApprovalsBody: React.FC = () => {
+  const { isAdmin } = useSparkRole();
   return (
     <div className="space-y-6 w-full max-w-[1600px] spark-fade-in spark-scale">
         <SparkPageHeader
@@ -2297,6 +2644,14 @@ export const ApprovalsBody: React.FC = () => {
             </>
           }
         />
+
+        {isAdmin ? (
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <OpsCleanQueueInner />
+            </Suspense>
+          </ErrorBoundary>
+        ) : null}
 
         {/* Queue (stats live inside ApprovalsInner so they share the data fetch).
             ApprovalsErrorBoundary catches the case where ApprovalsInner's

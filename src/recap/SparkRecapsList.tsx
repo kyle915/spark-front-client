@@ -12,7 +12,14 @@ import {
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
 import { formatRecapDisplayDate } from "@/utils/eventLabel";
-import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
+import {
+  useLazyLoadQuery,
+  useMutation,
+  usePreloadedQuery,
+  useQueryLoader,
+  useRelayEnvironment,
+  type PreloadedQuery,
+} from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
@@ -1588,6 +1595,70 @@ const RecapsListInner: React.FC<{
   );
 };
 
+const RecapsBothContent: React.FC<{
+  legacyRef: PreloadedQuery<RecapsListQueryType>;
+  customRef: PreloadedQuery<CustomRecapsListQueryType>;
+  search: string;
+  retailerFilter: string;
+  stateFilter: string;
+  rmmFilter: string;
+  baName: string;
+  baNameQuery: string;
+  statusFilter: StatusKey;
+  activationFilter: RecapActivationFilter;
+  dateFrom: string;
+  dateTo: string;
+  sortKey: SortKey;
+  onMeta: (m: Meta) => void;
+  onVisibleRecapsChange?: (recaps: Recap[]) => void;
+  onTriageBaseRecapsChange?: (recaps: Recap[]) => void;
+  selectedIds: Set<string>;
+  onToggleSelected: (id: string) => void;
+  selectMode: boolean;
+  queueEmpty: boolean;
+  filterChips: { key: string; label: string }[];
+  onClearFilters: () => void;
+  justApprovedIds: Set<string>;
+  refreshKey: number;
+  density: "cards" | "compact";
+  focusedId: string | null;
+  needsStoreMap: boolean;
+  searchQ: string | null;
+  listFilters: RecapsListQueryType["variables"]["filters"];
+  customListFilters: CustomRecapsListQueryType["variables"]["filters"];
+  pipeline: StatusKey;
+  isClient: boolean;
+  tenantId: string | null | undefined;
+  environment: ReturnType<typeof useRelayEnvironment>;
+  shareTarget: Recap | null;
+  setShareTarget: Dispatch<SetStateAction<Recap | null>>;
+  targetPage: number;
+  onPageChange: (page: number) => void;
+  returnFilters?: RecapListReturnFilters | null;
+  onOpenRecap?: ((recap: Recap, e?: React.MouseEvent) => void) | null;
+  reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
+  triageFilter?: RecapTriageFilter;
+  triageById?: Map<string, RecapTriageSummary>;
+}> = ({ legacyRef, customRef, ...rest }) => {
+  const data = usePreloadedQuery<RecapsListQueryType>(
+    RecapsListQuery,
+    legacyRef,
+  );
+  const customData = usePreloadedQuery<CustomRecapsListQueryType>(
+    CustomRecapsListQuery,
+    customRef,
+  );
+  return (
+    <RecapsListFetched
+      data={data}
+      customData={customData}
+      enableLegacy
+      enableCustom
+      {...rest}
+    />
+  );
+};
+
 const RecapsBothLive: React.FC<{
   legacyVariables: RecapsListQueryType["variables"];
   customVariables: CustomRecapsListQueryType["variables"];
@@ -1635,23 +1706,29 @@ const RecapsBothLive: React.FC<{
   triageFilter?: RecapTriageFilter;
   triageById?: Map<string, RecapTriageSummary>;
 }> = ({ legacyVariables, customVariables, fetchPolicy, fetchKey, ...rest }) => {
-  // triageFilter / triageById / onTriageBaseRecapsChange ride through ...rest.
-  const data = useLazyLoadQuery<RecapsListQueryType>(
-    RecapsListQuery,
-    legacyVariables,
-    { fetchPolicy, fetchKey },
-  );
-  const customData = useLazyLoadQuery<CustomRecapsListQueryType>(
-    CustomRecapsListQuery,
-    customVariables,
-    { fetchPolicy, fetchKey },
-  );
+  // Fire both legacy + custom page queries in parallel via useQueryLoader so
+  // the first query suspending never blocks the second request from starting.
+  const [legacyRef, loadLegacy] =
+    useQueryLoader<RecapsListQueryType>(RecapsListQuery);
+  const [customRef, loadCustom] =
+    useQueryLoader<CustomRecapsListQueryType>(CustomRecapsListQuery);
+  const legacyKey = JSON.stringify(legacyVariables);
+  const customKey = JSON.stringify(customVariables);
+
+  useEffect(() => {
+    loadLegacy(legacyVariables, { fetchPolicy });
+    loadCustom(customVariables, { fetchPolicy });
+    // legacyKey / customKey cover deep variable equality cleanly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legacyKey, customKey, fetchPolicy, fetchKey, loadLegacy, loadCustom]);
+
+  if (!legacyRef || !customRef) {
+    return <RecapsCardGridSkeleton />;
+  }
   return (
-    <RecapsListFetched
-      data={data}
-      customData={customData}
-      enableLegacy
-      enableCustom
+    <RecapsBothContent
+      legacyRef={legacyRef}
+      customRef={customRef}
       {...rest}
     />
   );

@@ -327,6 +327,24 @@ export default function RecapForm({
   const [photos, setPhotos] = useState<Photo[]>([]);
   const photosRef = useRef<Photo[]>([]);
   photosRef.current = photos;
+  const createdObjectUrlsRef = useRef<Set<string>>(new Set());
+  const createTrackedObjectUrl = useCallback((blob: Blob): string => {
+    const url = URL.createObjectURL(blob);
+    createdObjectUrlsRef.current.add(url);
+    return url;
+  }, []);
+  const revokeTrackedObjectUrl = useCallback((url: string | null | undefined) => {
+    if (!url) return;
+    URL.revokeObjectURL(url);
+    createdObjectUrlsRef.current.delete(url);
+  }, []);
+  useEffect(() => {
+    const urls = createdObjectUrlsRef.current;
+    return () => {
+      for (const url of urls) URL.revokeObjectURL(url);
+      urls.clear();
+    };
+  }, []);
   const [samples, setSamples] = useState<Record<string, string>>(
     () => restored.current?.samples ?? {},
   );
@@ -1037,8 +1055,8 @@ export default function RecapForm({
       setPhotos((p) =>
         p.map((ph) => {
           if (ph.id !== id) return ph;
-          if (ph.previewUrl) URL.revokeObjectURL(ph.previewUrl);
-          return { ...ph, previewUrl: URL.createObjectURL(thumb) };
+          if (ph.previewUrl) revokeTrackedObjectUrl(ph.previewUrl);
+          return { ...ph, previewUrl: createTrackedObjectUrl(thumb) };
         }),
       );
       if (!submittedRef.current) void saveDraftPhotoFile(code, token, id, thumb);
@@ -1248,7 +1266,7 @@ export default function RecapForm({
       id: `${Date.now()}-${photoSeq.current++}`,
       file,
       blobName: null,
-      previewUrl: URL.createObjectURL(file),
+      previewUrl: createTrackedObjectUrl(file),
       state: "uploading" as const,
       uploadStartedAt: Date.now(),
       category,
@@ -1281,7 +1299,7 @@ export default function RecapForm({
           id: photo.id,
           file: file ?? new File([], photo.name || "photo.jpg", { type: photo.type || "image/jpeg" }),
           blobName: photo.blobName,
-          previewUrl: file ? URL.createObjectURL(file) : "",
+          previewUrl: file ? createTrackedObjectUrl(file) : "",
           state: photo.blobName ? "done" : "uploading",
           category: photo.category,
           ...(photo.sha256 ? { sha256: photo.sha256 } : {}),
@@ -1375,7 +1393,10 @@ export default function RecapForm({
   const removeFailed = () => {
     const failed = photosRef.current.filter((p) => p.state === "failed");
     if (!failed.length) return;
-    for (const ph of failed) cancelAutoRetry(ph.id);
+    for (const ph of failed) {
+      cancelAutoRetry(ph.id);
+      revokeTrackedObjectUrl(ph.previewUrl);
+    }
     const failedIds = new Set(failed.map((p) => p.id));
     const next = photosRef.current.filter((p) => p.state !== "failed");
     photosRef.current = next;
@@ -1399,6 +1420,8 @@ export default function RecapForm({
   // position 0 of a bucket is some arbitrary position in `photos` — the same
   // index-vs-id confusion that once wrote every upload result into one slot.
   const removePhoto = (id: string) => {
+    const removed = photosRef.current.find((ph) => ph.id === id);
+    if (removed) revokeTrackedObjectUrl(removed.previewUrl);
     const next = photosRef.current.filter((ph) => ph.id !== id);
     photosRef.current = next;
     setPhotos(next);

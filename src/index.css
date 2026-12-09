@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @plugin "daisyui";
+@custom-variant dark (&:where([color-scheme="dark"], [color-scheme="dark"] *, .dark, .dark *));
 
 /* One corner scale. Tailwind's larger radii line up with the Spark tokens
    (card 12px, control 8px) so hand-rolled containers match .spark-card. */

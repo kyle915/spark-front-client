@@ -18,6 +18,7 @@ import {
   PilotQueriesExportBuyerReportQuery,
 } from "@/api/queries/PilotQueries";
 import {
+  PilotMutationsCompleteRebookMutation,
   PilotMutationsReassignStoreActionMutation,
   PilotMutationsRespondStoreActionMutation,
   PilotMutationsSetBuyerDigestMutation,
@@ -31,6 +32,7 @@ import type { PilotQueriesExportBuyerReportQuery as ExportQueryType } from "@/ap
 import type { PilotMutationsRespondStoreActionMutation as RespondActionType } from "@/api/mutations/__generated__/PilotMutationsRespondStoreActionMutation.graphql";
 import type { PilotMutationsReassignStoreActionMutation as ReassignActionType } from "@/api/mutations/__generated__/PilotMutationsReassignStoreActionMutation.graphql";
 import type { PilotMutationsVerifyRestockMutation as VerifyRestockType } from "@/api/mutations/__generated__/PilotMutationsVerifyRestockMutation.graphql";
+import type { PilotMutationsCompleteRebookMutation as CompleteRebookType } from "@/api/mutations/__generated__/PilotMutationsCompleteRebookMutation.graphql";
 import type { PilotMutationsSetBuyerDigestMutation as SetBuyerDigestType } from "@/api/mutations/__generated__/PilotMutationsSetBuyerDigestMutation.graphql";
 import { CalendarClock, Download } from "lucide-react";
 import { BuyerPitchDeckShareCard } from "./BuyerPitchDeckShareCard";
@@ -122,6 +124,8 @@ const BuyerReportBody: React.FC<{
   const [commitVerify] = useMutation<VerifyRestockType>(
     PilotMutationsVerifyRestockMutation,
   );
+  const [commitCompleteRebook, completingRebook] =
+    useMutation<CompleteRebookType>(PilotMutationsCompleteRebookMutation);
   const [commitDigest, savingDigest] = useMutation<SetBuyerDigestType>(
     PilotMutationsSetBuyerDigestMutation,
   );
@@ -134,6 +138,20 @@ const BuyerReportBody: React.FC<{
   >({});
   const [reassignProvByUuid, setReassignProvByUuid] = useState<
     Record<string, string>
+  >({});
+  const [completingRebookUuid, setCompletingRebookUuid] = useState<
+    string | null
+  >(null);
+  const [rebookFormByUuid, setRebookFormByUuid] = useState<
+    Record<
+      string,
+      {
+        samplesDistributed: string;
+        consumersSampled: string;
+        repObservedUnits: string;
+        notes: string;
+      }
+    >
   >({});
   const [banner, setBanner] = useState<string | null>(null);
   const [digestSheetOpen, setDigestSheetOpen] = useState(false);
@@ -615,6 +633,179 @@ const BuyerReportBody: React.FC<{
                       </button>
                     </div>
                   )}
+
+                {/* Complete Rebook Return Visit (close ROI loop) */}
+                {act.actionType === "rebook" &&
+                  act.status !== "completed" &&
+                  (ws.canEditBrandOps ||
+                    (ws.viewerProviderUuid &&
+                      ws.viewerProviderUuid === act.providerUuid)) && (() => {
+                    const isOpen = completingRebookUuid === act.uuid;
+                    const form = rebookFormByUuid[act.uuid] ?? {
+                      samplesDistributed: "",
+                      consumersSampled: "",
+                      repObservedUnits: "",
+                      notes: "",
+                    };
+                    const updateField = (
+                      field: keyof typeof form,
+                      val: string,
+                    ) => {
+                      setRebookFormByUuid((prev) => ({
+                        ...prev,
+                        [act.uuid]: {
+                          ...(prev[act.uuid] ?? {
+                            samplesDistributed: "",
+                            consumersSampled: "",
+                            repObservedUnits: "",
+                            notes: "",
+                          }),
+                          [field]: val,
+                        },
+                      }));
+                    };
+                    const parseOptInt = (raw: string): number | null => {
+                      const trimmed = raw.trim();
+                      if (!trimmed) return null;
+                      const n = Number.parseInt(trimmed, 10);
+                      return Number.isFinite(n) && n >= 0 ? n : null;
+                    };
+                    return (
+                      <div className="pt-1 space-y-2">
+                        {!isOpen ? (
+                          <button
+                            type="button"
+                            onClick={() => setCompletingRebookUuid(act.uuid)}
+                            className="px-3 py-1 rounded-lg font-bold cursor-pointer"
+                            style={PRIMARY_BTN_STYLE}
+                          >
+                            Complete Rebook Outcome
+                          </button>
+                        ) : (
+                          <form
+                            className="rounded-lg p-3 space-y-2.5"
+                            style={{
+                              background: "var(--spark-surface-2)",
+                              ...BORDER,
+                            }}
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              commitCompleteRebook({
+                                variables: {
+                                  actionUuid: act.uuid,
+                                  samplesDistributed: parseOptInt(
+                                    form.samplesDistributed,
+                                  ),
+                                  consumersSampled: parseOptInt(
+                                    form.consumersSampled,
+                                  ),
+                                  repObservedUnits: parseOptInt(
+                                    form.repObservedUnits,
+                                  ),
+                                  customRecapId: null,
+                                  notes: form.notes.trim(),
+                                },
+                                onCompleted: (resp, errors) => {
+                                  const out = resp?.completeRebookStoreAction;
+                                  if (errors?.length || !out?.ok) {
+                                    setBanner(
+                                      out?.error ||
+                                        errors?.[0]?.message ||
+                                        "Could not complete rebook outcome.",
+                                    );
+                                    return;
+                                  }
+                                  setCompletingRebookUuid(null);
+                                  setBanner(
+                                    `Completed rebook return visit for ${act.storeLabel} and closed ROI loop.`,
+                                  );
+                                  bump();
+                                },
+                                onError: (err) => {
+                                  setBanner(
+                                    err.message ||
+                                      "Could not complete rebook outcome.",
+                                  );
+                                },
+                              });
+                            }}
+                          >
+                            <p className="font-semibold m-0">
+                              Record return visit outcome ({act.storeLabel})
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <input
+                                type="number"
+                                min={0}
+                                value={form.consumersSampled}
+                                onChange={(e) =>
+                                  updateField("consumersSampled", e.target.value)
+                                }
+                                placeholder="Consumers sampled"
+                                className="px-2.5 py-1.5 rounded-lg tab-num"
+                                style={FIELD_STYLE}
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                value={form.samplesDistributed}
+                                onChange={(e) =>
+                                  updateField(
+                                    "samplesDistributed",
+                                    e.target.value,
+                                  )
+                                }
+                                placeholder="Samples handed out"
+                                className="px-2.5 py-1.5 rounded-lg tab-num"
+                                style={FIELD_STYLE}
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                value={form.repObservedUnits}
+                                onChange={(e) =>
+                                  updateField("repObservedUnits", e.target.value)
+                                }
+                                placeholder="Units sold"
+                                className="px-2.5 py-1.5 rounded-lg tab-num"
+                                style={FIELD_STYLE}
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={form.notes}
+                              onChange={(e) =>
+                                updateField("notes", e.target.value)
+                              }
+                              placeholder="Return visit outcome notes (e.g. endcap secured, strong reorder pull-through)…"
+                              className="w-full px-2.5 py-1.5 rounded-lg"
+                              style={FIELD_STYLE}
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="submit"
+                                disabled={completingRebook}
+                                className="px-3 py-1.5 rounded-lg font-bold cursor-pointer disabled:opacity-50"
+                                style={PRIMARY_BTN_STYLE}
+                              >
+                                {completingRebook
+                                  ? "Completing…"
+                                  : "Mark Rebook Completed"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCompletingRebookUuid(null)}
+                                className="px-2.5 py-1.5 rounded-lg cursor-pointer"
+                                style={FIELD_STYLE}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                 {/* Restock Verification */}
                 {act.actionType === "restock" &&

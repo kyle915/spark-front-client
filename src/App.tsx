@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import Alert from "@/shared/Alert";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import AppRouter from "@routes/AppRouter";
 import { GoogleAuthProvider } from "@auth/GoogleAuthProvider";
 import { useAuthStore } from '@store/authStore';
@@ -18,7 +19,9 @@ export default function App() {
   return (
     <RelayEnvironmentProvider environment={environment}>
       <GoogleAuthProvider>
-        <AppRouter />
+        <ErrorBoundary>
+          <AppRouter />
+        </ErrorBoundary>
         <Alert />
       </GoogleAuthProvider>
     </RelayEnvironmentProvider>

@@ -163,4 +163,48 @@ describe("check-in service worker: recap preview", () => {
       },
     ]);
   });
+
+  it("prunes stale shell caches on activate while retaining active v5, preview, and training caches", async () => {
+    const src = readFileSync(resolve(__dirname, "../../../../public/checkin/sw.js"), "utf8");
+    const keys = [
+      "spark-checkin-shell-v3",
+      "spark-checkin-shell-v4",
+      "spark-checkin-shell-v5",
+      "spark-checkin-preview-v1",
+      "spark-checkin-training-v1",
+    ];
+    const deleted: string[] = [];
+    const handlers: Record<string, (ev: { waitUntil: (p: Promise<unknown>) => void }) => void> = {};
+    const selfObj = {
+      location: { origin: "https://client.example.test" },
+      addEventListener: (
+        type: string,
+        fn: (ev: { waitUntil: (p: Promise<unknown>) => void }) => void,
+      ) => {
+        handlers[type] = fn;
+      },
+      skipWaiting: () => Promise.resolve(),
+      clients: { claim: () => Promise.resolve() },
+    };
+    const cachesStub = {
+      open: async () => ({ put: async () => {}, match: async () => undefined, addAll: async () => {} }),
+      match: async () => undefined,
+      keys: async () => keys,
+      delete: async (k: string) => {
+        deleted.push(k);
+        return true;
+      },
+    };
+    new Function("self", "caches", "fetch", src)(selfObj, cachesStub, async () => new Response(""));
+
+    let pending: Promise<unknown> | undefined;
+    handlers.activate({
+      waitUntil: (p) => {
+        pending = p;
+      },
+    });
+    await pending;
+
+    expect(deleted).toEqual(["spark-checkin-shell-v3", "spark-checkin-shell-v4"]);
+  });
 });

@@ -182,6 +182,20 @@ export const COMMAND_PALETTE_ROUTES: readonly CommandPaletteRouteTarget[] = [
     adminOnly: true,
     aliases: ["inventory", "kits", "demo kits", "stock", "storage", "samples", "custody"],
   },
+  {
+    id: "plans-billing",
+    label: "Plans & Billing",
+    to: "/plans-billing",
+    adminOnly: true,
+    aliases: ["plans & billing", "plans billing", "subscription", "tier", "upgrade"],
+  },
+  {
+    id: "help-knowledge",
+    label: "AI Knowledge Base",
+    to: "/help-knowledge",
+    adminOnly: true,
+    aliases: ["ai knowledge base", "help knowledge", "knowledge base", "knowledge gaps", "kb"],
+  },
 ];
 
 export interface BrandRouteSwitchCommand {

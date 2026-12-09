@@ -1,5 +1,5 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Navigate } from "react-router";
+import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
+import { Navigate, useInRouterContext } from "react-router";
 import { isGuardrailError } from "@/api/relay/guardrailErrors";
 import { isAuthErrorMessage } from "@/api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
@@ -28,6 +28,20 @@ interface State {
  * per route via `key={pathname}`, so navigating to a working page clears
  * a stuck error automatically.
  */
+function SafeLoginRedirect() {
+  const inRouter = useInRouterContext();
+  useEffect(() => {
+    if (
+      !inRouter &&
+      typeof window !== "undefined" &&
+      window.location.pathname !== "/login"
+    ) {
+      window.location.replace("/login");
+    }
+  }, [inRouter]);
+  return inRouter ? <Navigate to="/login" replace /> : null;
+}
+
 class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
 
@@ -52,7 +66,7 @@ class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
 
     if (isAuthErrorMessage(error.message)) {
-      return <Navigate to="/login" replace />;
+      return <SafeLoginRedirect />;
     }
 
     // Caller-supplied degraded UI (e.g. sidebar nav without counts).

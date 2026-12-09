@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link } from "react-router";
 import {
   ArrowRight,
@@ -15,12 +15,20 @@ import {
 } from "lucide-react";
 import { PitchDeckQueriesBuyerPitchDecksQuery } from "@/api/queries/PitchDeckQueries";
 import type { PitchDeckQueriesBuyerPitchDecksQuery as BuyerPitchDecksQueryType } from "@api/queries/__generated__/PitchDeckQueriesBuyerPitchDecksQuery.graphql";
+import { UpdateBuyerInquiryStatusMutation } from "@/api/mutations/UpdateBuyerInquiryStatusMutation";
+import type { UpdateBuyerInquiryStatusMutation as UpdateBuyerInquiryStatusMutationType } from "@api/mutations/__generated__/UpdateBuyerInquiryStatusMutation.graphql";
 import { ProgramShareLinkQuery } from "@/api/queries/ProgramShareLinkQuery";
 import type { ProgramShareLinkQuery as ProgramShareLinkQueryType } from "@api/queries/__generated__/ProgramShareLinkQuery.graphql";
+import { useAlertStore } from "@/store/alertStore";
 import { pitchPublicUrl, programPublicUrl } from "@/utils/publicHosts";
 import {
+  BUYER_INQUIRY_STATUS_OPTIONS,
   buildBuyerInquiryExpansionWaveUrl,
+  buyerInquiryStatusLabel,
+  buyerInquiryStatusStyle,
+  normalizeBuyerInquiryStatus,
   type BuyerInquiryRow,
+  type BuyerInquiryStatus,
 } from "./buyerInquiryHelpers";
 
 interface ViewedSharedItem {
@@ -73,30 +81,87 @@ export function SharedDeckEngagementStrip({
     { fetchPolicy: "store-or-network" },
   );
 
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [commitStatusUpdate] = useMutation<UpdateBuyerInquiryStatusMutationType>(
+    UpdateBuyerInquiryStatusMutation,
+  );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [inquiriesOpen, setInquiriesOpen] = useState<boolean>(false);
+  const [statusOverrides, setStatusOverrides] = useState<
+    Record<string, { status: BuyerInquiryStatus; statusUpdatedAt?: string | null; statusNote?: string }>
+  >({});
+  const [savingInquiryUuid, setSavingInquiryUuid] = useState<string | null>(null);
 
   const inquiries = useMemo<BuyerInquiryRow[]>(
     () =>
-      (decksData.buyerInquiries ?? []).map((q) => ({
-        uuid: q.uuid,
-        sourceKind: q.sourceKind,
-        deckUuid: q.deckUuid,
-        deckTitle: q.deckTitle,
-        token: q.token,
-        retailer: q.retailer,
-        market: q.market,
-        buyerName: q.buyerName,
-        buyerEmail: q.buyerEmail,
-        company: q.company,
-        intent: q.intent,
-        intentLabel: q.intentLabel,
-        storesCount: q.storesCount,
-        note: q.note,
-        createdAt: q.createdAt,
-      })),
-    [decksData.buyerInquiries],
+      (decksData.buyerInquiries ?? []).map((q) => {
+        const override = statusOverrides[q.uuid];
+        return {
+          uuid: q.uuid,
+          sourceKind: q.sourceKind,
+          deckUuid: q.deckUuid,
+          deckTitle: q.deckTitle,
+          token: q.token,
+          retailer: q.retailer,
+          market: q.market,
+          buyerName: q.buyerName,
+          buyerEmail: q.buyerEmail,
+          company: q.company,
+          intent: q.intent,
+          intentLabel: q.intentLabel,
+          storesCount: q.storesCount,
+          note: q.note,
+          createdAt: q.createdAt,
+          status: override?.status ?? q.status,
+          statusUpdatedAt: override?.statusUpdatedAt ?? q.statusUpdatedAt,
+          statusNote: override?.statusNote ?? q.statusNote,
+        };
+      }),
+    [decksData.buyerInquiries, statusOverrides],
   );
+
+  const handleInquiryStatusChange = (
+    inquiryUuid: string,
+    nextStatus: BuyerInquiryStatus,
+    existingNote?: string | null,
+  ) => {
+    setSavingInquiryUuid(inquiryUuid);
+    commitStatusUpdate({
+      variables: {
+        inquiryUuid,
+        status: nextStatus,
+        note: existingNote ?? null,
+        tenantId,
+      },
+      onCompleted: (res, errors) => {
+        setSavingInquiryUuid((curr) => (curr === inquiryUuid ? null : curr));
+        const out = res?.updateBuyerInquiryStatus;
+        if (errors?.length || !out?.ok) {
+          showAlert(
+            out?.error || errors?.[0]?.message || "Could not update inquiry status.",
+            "error",
+          );
+          return;
+        }
+        setStatusOverrides((prev) => ({
+          ...prev,
+          [inquiryUuid]: {
+            status: normalizeBuyerInquiryStatus(out.inquiry?.status ?? nextStatus),
+            statusUpdatedAt: out.inquiry?.statusUpdatedAt ?? new Date().toISOString(),
+            statusNote: out.inquiry?.statusNote ?? existingNote ?? "",
+          },
+        }));
+        showAlert(
+          `Inquiry marked ${buyerInquiryStatusLabel(out.inquiry?.status ?? nextStatus)}.`,
+          "success",
+        );
+      },
+      onError: () => {
+        setSavingInquiryUuid((curr) => (curr === inquiryUuid ? null : curr));
+        showAlert("Could not update inquiry status.", "error");
+      },
+    });
+  };
 
   const items = useMemo<ViewedSharedItem[]>(() => {
     const now = Date.now();
@@ -276,6 +341,9 @@ export function SharedDeckEngagementStrip({
               const rel = formatRelativeViewed(inq.createdAt);
               const waveUrl = buildBuyerInquiryExpansionWaveUrl(inq);
               const scopeName = inq.retailer || inq.company || "";
+              const statusVal = normalizeBuyerInquiryStatus(inq.status);
+              const statusStyle = buyerInquiryStatusStyle(statusVal);
+              const statusSaving = savingInquiryUuid === inq.uuid;
               return (
                 <li
                   key={inq.uuid}
@@ -287,6 +355,12 @@ export function SharedDeckEngagementStrip({
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                        style={statusStyle}
+                      >
+                        {buyerInquiryStatusLabel(statusVal)}
+                      </span>
                       <span
                         className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
                         style={{
@@ -337,7 +411,31 @@ export function SharedDeckEngagementStrip({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <select
+                      aria-label={`Pipeline status for ${inq.buyerName || "buyer inquiry"}`}
+                      value={statusVal}
+                      disabled={statusSaving}
+                      onChange={(e) =>
+                        handleInquiryStatusChange(
+                          inq.uuid,
+                          normalizeBuyerInquiryStatus(e.target.value),
+                          inq.statusNote,
+                        )
+                      }
+                      className="rounded-lg px-2 py-1 text-[11.5px] font-medium cursor-pointer disabled:opacity-60"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    >
+                      {BUYER_INQUIRY_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                     {inq.buyerEmail ? (
                       <a
                         href={`mailto:${encodeURIComponent(inq.buyerEmail)}?subject=${encodeURIComponent(`Re: ${inq.deckTitle || "Sampling Expansion"}`)}`}

@@ -1,5 +1,4 @@
 import React, { memo, useState, type ReactNode } from "react";
-import { motion } from "framer-motion";
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { SparkEmblem } from "./SparkEmblem";
@@ -24,16 +23,12 @@ export const SparkThinkingDots: React.FC<{ label: string }> = memo(
       >
         <span className="inline-flex items-center gap-1" aria-hidden="true">
           {[0, 1, 2].map((idx) => (
-            <motion.span
+            <span
               key={idx}
-              className="block h-1.5 w-1.5 rounded-full"
-              style={{ background: "var(--spark-text-meta)" }}
-              animate={{ opacity: [0.3, 1, 0.3], y: [0, -2.5, 0] }}
-              transition={{
-                duration: 1.05,
-                repeat: Infinity,
-                delay: idx * 0.16,
-                ease: "easeInOut",
+              className="spark-thinking-dot block h-1.5 w-1.5 rounded-full"
+              style={{
+                background: "var(--spark-text-meta)",
+                animationDelay: `${idx * 160}ms`,
               }}
             />
           ))}
@@ -77,14 +72,10 @@ export default function AskSparkPopoverFrame({
     : "md:w-[424px] md:h-[min(600px,calc(100dvh-5.5rem))]";
 
   return (
-    <motion.section
+    <section
       role="dialog"
       aria-label={title}
       aria-modal="false"
-      initial={{ opacity: 0, y: 18, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 14, scale: 0.96 }}
-      transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8 }}
       style={{
         transformOrigin: "bottom right",
         background: "var(--spark-surface)",
@@ -93,7 +84,7 @@ export default function AskSparkPopoverFrame({
         boxShadow:
           "0 26px 68px -18px rgba(15,18,12,0.28), 0 6px 20px -6px rgba(15,18,12,0.12), inset 0 1px 0 rgba(255,255,255,0.14)",
       }}
-      className={`fixed z-40 print:hidden left-3 right-3 bottom-[70px] h-[min(74dvh,580px)] md:left-auto md:right-6 md:bottom-6 ${widthClass} max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2.5rem)] rounded-2xl overflow-hidden flex flex-col`}
+      className={`spark-ask-popover-enter fixed z-40 print:hidden left-3 right-3 bottom-[70px] h-[min(74dvh,580px)] md:left-auto md:right-6 md:bottom-6 ${widthClass} max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2.5rem)] rounded-2xl overflow-hidden flex flex-col`}
     >
       {/* Header strip */}
       <header
@@ -201,6 +192,6 @@ export default function AskSparkPopoverFrame({
 
       {/* Body + Sticky Composer supplied by children */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">{children}</div>
-    </motion.section>
+    </section>
   );
 }

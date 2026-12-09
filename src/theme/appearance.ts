@@ -34,8 +34,13 @@ export const applyAppearance = (mode: Appearance): void => {
   if (root.getAttribute("data-theme") !== "spark-v2") {
     root.setAttribute("data-theme", "spark-v2");
   }
-  if (mode === "light") root.setAttribute(APPEARANCE_ATTR, "light");
-  else root.removeAttribute(APPEARANCE_ATTR);
+  if (mode === "light") {
+    root.setAttribute(APPEARANCE_ATTR, "light");
+    root.setAttribute("color-scheme", "light");
+  } else {
+    root.removeAttribute(APPEARANCE_ATTR);
+    root.setAttribute("color-scheme", "dark");
+  }
 };
 
 let shells = 0;

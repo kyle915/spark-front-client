@@ -1,7 +1,7 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle, ArrowUpRight, Download, Package, Search, Truck, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Download, Package, Search, Send, Truck, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -14,6 +14,10 @@ import type { InventoryMutationsLogClientReplenishmentShipmentMutation as LogShi
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import {
+  RequestRestockSheet,
+  type RestockTargetStockItem,
+} from "./RequestRestockSheet";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const FIELD_STYLE = {
@@ -66,6 +70,9 @@ const SampleStockBody: React.FC<{
     LogClientReplenishmentShipmentMutation,
   );
   const [shipmentSheetOpen, setShipmentSheetOpen] = useState(false);
+  const [restockItem, setRestockItem] = useState<RestockTargetStockItem | null>(
+    null,
+  );
   const [selectedUuid, setSelectedUuid] = useState<string>(
     () => stockItems[0]?.uuid ?? "",
   );
@@ -435,6 +442,25 @@ const SampleStockBody: React.FC<{
                       ) : null}
                       <button
                         type="button"
+                        onClick={() => setRestockItem(item)}
+                        className="rounded-lg px-2 py-1 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition hover:opacity-90"
+                        style={
+                          item.isLowStock ||
+                          (item.estimatedWeeksOfSupply != null &&
+                            item.estimatedWeeksOfSupply <= 2)
+                            ? {
+                                background: "rgba(239, 90, 42, 0.14)",
+                                color: "var(--spark-flag-ink, #a8340f)",
+                                border: "1px solid rgba(239, 90, 42, 0.38)",
+                              }
+                            : FIELD_STYLE
+                        }
+                      >
+                        <Send size={10.5} aria-hidden="true" />
+                        <span>Request Restock</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => openShipmentDrawer(item.uuid)}
                         className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
                       >
@@ -553,6 +579,13 @@ const SampleStockBody: React.FC<{
           </form>
         </div>
       </SparkSheet>
+
+      <RequestRestockSheet
+        item={restockItem}
+        tenantId={tenantId}
+        onClose={() => setRestockItem(null)}
+        onSuccess={() => bump()}
+      />
 
       {/* Recent Stock Movements */}
       {movements.length > 0 ? (

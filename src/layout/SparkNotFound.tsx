@@ -1,5 +1,4 @@
 import { Link, useLocation } from "react-router";
-import Layout from "./Layout";
 
 /**
  * Catch-all for signed-in users who land on a URL that isn't a Spark page
@@ -9,8 +8,7 @@ import Layout from "./Layout";
 export const SparkNotFound: React.FC = () => {
   const { pathname } = useLocation();
   return (
-    <Layout>
-      <div className="spark-card p-10 text-center max-w-2xl">
+    <div className="spark-card p-10 text-center max-w-2xl mx-auto">
         <p
           className="mono text-[10px]"
           style={{ letterSpacing: "0.18em", color: "var(--spark-orange)" }}
@@ -59,8 +57,7 @@ export const SparkNotFound: React.FC = () => {
             Master Tracker
           </Link>
         </div>
-      </div>
-    </Layout>
+    </div>
   );
 };
 

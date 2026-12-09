@@ -8,20 +8,16 @@ import {
 import { APIProvider, APIProviderContext } from "@vis.gl/react-google-maps";
 import { MapPin } from "lucide-react";
 import { directionsUrl, isPlottable, type LatLng } from "./mapFit";
+import { getGoogleMapsApiKey } from "./mapsApiKey";
+
+// eslint-disable-next-line react-refresh/only-export-components
+export { getGoogleMapsApiKey };
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS = ["gmp_git_agentskills_v1"];
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const SPARK_GOOGLE_MAPS_LIBRARIES: ("marker")[] = ["marker"];
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function getGoogleMapsApiKey(): string | undefined {
-  const raw = (import.meta as { env?: { VITE_GOOGLE_MAPS_API_KEY?: string } })
-    .env?.VITE_GOOGLE_MAPS_API_KEY;
-  const trimmed = typeof raw === "string" ? raw.trim() : "";
-  return trimmed.length > 0 ? trimmed : undefined;
-}
 
 type AuthFailureWindow = Window & { gm_authFailure?: () => void };
 

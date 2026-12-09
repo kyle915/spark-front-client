@@ -30,7 +30,6 @@ import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import {
   TerritoryControl,
   TerritoryMobileMenuSection,
-  TerritoryMobileSheet,
 } from "./TerritoryControl";
 import DistributorScopeBadge from "./DistributorScopeBadge";
 
@@ -115,6 +114,7 @@ function PublicLinkMenuItem({ onDone }: { onDone: () => void }) {
 
 const loadTopbarInfoModal = () => import("./TopbarInfoModal");
 const LazyTopbarInfoModal = lazy(loadTopbarInfoModal);
+const LazyTerritoryMobileSheet = lazy(() => import("./TerritoryMobileSheet"));
 
 const ROLE_TAB_OPTIONS = [
   { key: "admin" as const, label: "Admin", title: "Ignite admin workspace view" },
@@ -523,11 +523,13 @@ export const SparkTopbar: React.FC = () => {
           />
         </Suspense>
       ) : null}
-      {isClient ? (
-        <TerritoryMobileSheet
-          open={territorySheetOpen}
-          onOpenChange={setTerritorySheetOpen}
-        />
+      {isClient && territorySheetOpen ? (
+        <Suspense fallback={null}>
+          <LazyTerritoryMobileSheet
+            open={territorySheetOpen}
+            onOpenChange={setTerritorySheetOpen}
+          />
+        </Suspense>
       ) : null}
     </header>
   );

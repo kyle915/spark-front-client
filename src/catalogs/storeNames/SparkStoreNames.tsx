@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { GitMerge } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import useSparkRole from "@/hooks/useSparkRole";
+import { MergeRetailersSheet } from "@/catalogs/components/MergeRetailersSheet";
 import {
   acceptBlocker,
   acceptSummary,
@@ -199,7 +202,9 @@ function AcceptedList({
 
 export function SparkStoreNamesContent() {
   const { tenantId } = useAuthStore();
+  const { isAdmin } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const [mergeOpen, setMergeOpen] = useState(false);
   const [data, setData] = useState<StoreNameSuggestions | null>(null);
   const [status, setStatus] = useState<"off" | "loading" | "ready" | "error">("off");
   const [busy, setBusy] = useState(false);
@@ -311,14 +316,27 @@ export function SparkStoreNamesContent() {
         support="The same store typed different ways is counted as different stores in reports. Combine the spellings here."
         action={
           tenantId ? (
-            <button
-              type="button"
-              className="spark-btn-ghost"
-              onClick={check}
-              disabled={checking || busy}
-            >
-              {checking ? "Checking…" : "Check store names"}
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {isAdmin ? (
+                <button
+                  type="button"
+                  className="spark-btn-ghost inline-flex items-center gap-1.5"
+                  onClick={() => setMergeOpen(true)}
+                  disabled={busy}
+                >
+                  <GitMerge size={14} strokeWidth={1.85} aria-hidden="true" />
+                  Merge Duplicate Retailers
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="spark-btn-ghost"
+                onClick={check}
+                disabled={checking || busy}
+              >
+                {checking ? "Checking…" : "Check store names"}
+              </button>
+            </div>
           ) : null
         }
       />
@@ -390,6 +408,17 @@ export function SparkStoreNamesContent() {
           <AcceptedList rows={data?.accepted ?? []} busy={busy} onUndo={(row) => void undo(row)} />
         </>
       )}
+
+      {isAdmin ? (
+        <MergeRetailersSheet
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
+          tenantId={tenantId}
+          onMerged={() => {
+            if (tenantId) void load(tenantId);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

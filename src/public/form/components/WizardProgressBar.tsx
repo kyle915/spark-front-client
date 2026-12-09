@@ -1,5 +1,3 @@
-import { motion } from "framer-motion";
-
 interface Props {
   step: number;
   total: number;
@@ -14,11 +12,9 @@ export default function WizardProgressBar({ step, total }: Props) {
         className="bg-base-300 rounded-full overflow-hidden"
         style={{ height: 12 }}
       >
-        <motion.div
-          className="h-full bg-primary"
-          initial={{ width: 0 }}
-          animate={{ width: `${percentage}%` }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
+        <div
+          className="h-full bg-primary transition-[width] duration-300 ease-out"
+          style={{ width: `${percentage}%` }}
         />
       </div>
       <p className="text-xs opacity-70 mt-2">

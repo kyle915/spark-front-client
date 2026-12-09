@@ -33,9 +33,9 @@ export function formatDate({
   }
 }
 
-// Add a hook to make all links open a new tab and to have a class with tailwindcss.
-// Also add styling to list elements.
-export function sanitizeHtml(html: string) {
+// Register the DOMPurify attribute hook once at module initialization so
+// repeated sanitizeHtml() calls never stack duplicate listeners.
+if (typeof DOMPurify?.addHook === "function") {
   DOMPurify.addHook("afterSanitizeAttributes", (node) => {
     if ("target" in node) {
       node.setAttribute("target", "_blank")
@@ -53,7 +53,9 @@ export function sanitizeHtml(html: string) {
       node.setAttribute("class", "list-decimal list-inside space-y-2 pl-4 py-2")
     }
   })
+}
 
+export function sanitizeHtml(html: string) {
   return DOMPurify.sanitize(html)
 }
 

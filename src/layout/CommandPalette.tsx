@@ -1,9 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import {
-  SPARK_SPRING_EASE,
   jumpOriginCss,
   jumpOriginFromEvent,
   type JumpOrigin,
@@ -135,6 +133,8 @@ const ENTRIES: CommandEntry[] = [
   { id: "chat", label: "Chat", hint: "Team chat", to: "/chat", Icon: Mail, keywords: "chat messages", adminOnly: true },
   { id: "clients", label: "Clients", hint: "Brand workspaces", to: "/clients", Icon: Building2, keywords: "clients brands tenants workspaces", adminOnly: true },
   { id: "plans", label: "Plans", hint: "Program plans", to: "/plans", Icon: ListChecks, keywords: "plans programs" },
+  { id: "plans-billing", label: "Plans & Billing", hint: "Workspace plan tiers & subscription billing", to: "/plans-billing", Icon: Briefcase, keywords: "plans billing subscription tier upgrade seats", adminOnly: true },
+  { id: "help-knowledge", label: "AI Knowledge Base", hint: "Help articles, knowledge gaps & embeddings", to: "/help-knowledge", Icon: BookOpen, keywords: "ai knowledge base help articles gaps embeddings kb", adminOnly: true },
   { id: "create", label: "Create Request", hint: "Submit a new request for the current tenant", to: "/requests/create", Icon: Plus, keywords: "new request submit" },
 ];
 
@@ -1040,36 +1040,25 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (query) setGhostQuery("");
   }, [query]);
 
+  if (!open) return null;
+
   return (
-    <AnimatePresence>
-      {open ? (
-    <motion.div
+    <div
       onClick={() => setOpen(false)}
-      className="spark-overlay-scrim"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.18, ease: SPARK_SPRING_EASE }}
+      className="spark-overlay-scrim spark-overlay-scrim-enter"
     >
-      <motion.div
+      <div
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
         data-spark-command-palette-open="true"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl overflow-hidden relative spark-overlay-panel"
+        className="w-full max-w-xl overflow-hidden relative spark-overlay-panel spark-palette-panel-enter"
         style={{
           maxWidth: "36rem",
           padding: 0,
           borderRadius: 12,
           transformOrigin: jumpOriginCss(origin),
-        }}
-        initial={{ opacity: 0, scale: 0.97, y: 4 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.98, y: 2 }}
-        transition={{
-          duration: 0.14,
-          ease: SPARK_SPRING_EASE,
         }}
       >
         <input
@@ -1245,10 +1234,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             ⌘K
           </kbd>
         </div>
-      </motion.div>
-    </motion.div>
-      ) : null}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 };
 

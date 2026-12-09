@@ -9,11 +9,10 @@ import { routeAskSparkPrompts } from "./routeAskSparkPrompts";
 import { SparkEmblem } from "./SparkEmblem";
 
 // Lazy-load the heavy Ask Spark chat panels (react-markdown, remark/rehype,
-// framer-motion pop-up frame, Chart.js via AiChartView) so they stay out of
-// the root shell bundle until the user hovers or opens Ask Spark.
+// Chart.js via AiChartView) so they stay out of the root shell bundle until
+// the user hovers or opens Ask Spark.
 const loadBrandChatPanel = () => import("./BrandChatPanel");
-const loadAskAiModal = () =>
-  import("./AskAiButton").then((mod) => ({ default: mod.AskAiModal }));
+const loadAskAiModal = () => import("./AskAiModal");
 
 const BrandChatPanel = lazy(loadBrandChatPanel);
 const AskAiModal = lazy(loadAskAiModal);

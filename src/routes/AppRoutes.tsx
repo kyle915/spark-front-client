@@ -1,22 +1,3 @@
-import {
-  ChartBarIcon,
-  QueueListIcon,
-  ChartPieIcon,
-  ClipboardDocumentListIcon,
-  CalendarDaysIcon,
-  Bars4Icon,
-  CameraIcon,
-  BuildingStorefrontIcon,
-  PlusCircleIcon,
-  CalendarIcon,
-  MapIcon,
-  MapPinIcon,
-  UserGroupIcon,
-  AdjustmentsHorizontalIcon,
-  FlagIcon,
-} from "@heroicons/react/24/solid";
-import { Palette, PencilIcon, TagIcon, Archive } from "lucide-react";
-
 // Route-level code-splitting.
 //
 // EVERY route loads with `lazy(() => import(...))` — fetched when the
@@ -738,11 +719,6 @@ const PublicRoutes = {
    DASHBOARD
 ----------------------------------------------------------- */
 const DashboardLinks = {
-  menu: [
-    { path: "/", name: "Events", Icon: ChartBarIcon },
-    { path: "/retail-dashboard", name: "Retail", Icon: QueueListIcon },
-  ],
-
   routes: [
     { path: "/", component: <DashboardEvents />, isPublic: false },
     {
@@ -757,12 +733,6 @@ const DashboardLinks = {
    REQUESTS
 ----------------------------------------------------------- */
 const RequestsLinks = {
-  menu: [
-    { path: "/requests/create", name: "Create", Icon: PlusCircleIcon },
-    { path: "/requests/list", name: "List", Icon: Bars4Icon },
-    { path: "/requests/edited", name: "Edited Requests", Icon: PencilIcon },
-  ],
-
   routes: [
     {
       path: "/requests/list",
@@ -1314,20 +1284,6 @@ const RequestsLinks = {
    EVENTS
 ----------------------------------------------------------- */
 const EventsLinks = {
-  menu: [
-    {
-      path: "/event/create",
-      name: "Create",
-      component: <CreateEventWithoutRequest />,
-      Icon: PlusCircleIcon,
-    },
-    { path: "/events/list", name: "List", Icon: Bars4Icon },
-    { path: "/events/edited", name: "Edited Events", Icon: PencilIcon },
-    { path: "/events/today", name: "Today", Icon: CalendarIcon },
-    { path: "/events/map", name: "Map", Icon: MapIcon },
-    { path: "/events/archived", name: "Archived", Icon: Archive },
-  ],
-
   routes: [
     { path: "/events/list", component: <EventsList />, isPublic: false },
     {
@@ -1363,28 +1319,6 @@ const EventsLinks = {
  USERS
 ----------------------------------------------------------- */
 const UsersLinks = {
-  menu: [
-    {
-      path: "/users/list",
-      name: "List",
-      component: (
-        <AdminOnly>
-          <UsersList />
-        </AdminOnly>
-      ),
-      Icon: Bars4Icon,
-    },
-    {
-      path: "/users/create",
-      name: "Create",
-      component: (
-        <AdminOnly>
-          <CreateUser />
-        </AdminOnly>
-      ),
-      Icon: PlusCircleIcon,
-    },
-  ],
   routes: [
     {
       path: "/users/list",
@@ -1411,11 +1345,6 @@ const UsersLinks = {
    PRODUCTS
 ----------------------------------------------------------- */
 const ProductLinks = {
-  menu: [
-    { path: "/products/products-list", name: "List", Icon: Bars4Icon },
-    { path: "/products/create-product", name: "Create", Icon: PlusCircleIcon },
-  ],
-
   routes: [
     {
       path: "/products/create-product",
@@ -1442,12 +1371,6 @@ const ProductLinks = {
    RECAPS
 ----------------------------------------------------------- */
 const RecapLinks = {
-  menu: [
-    { path: "/recap/list", name: "List", Icon: Bars4Icon },
-    { path: "/recap/create", name: "New Recap", Icon: PlusCircleIcon },
-    { path: "/recaps/custom-list", name: "Custom List", Icon: QueueListIcon },
-  ],
-
   routes: [
     { path: "/recap/create", component: <SparkRecapCreate />, isPublic: false },
     { path: "/recap/list", component: <SparkRecapsList />, isPublic: false },
@@ -1524,179 +1447,6 @@ const RecapLinks = {
    Catalogs
 ----------------------------------------------------------- */
 const CatalogsLinks = {
-  menu: [
-    {
-      name: "Product Types",
-      Icon: TagIcon,
-      links: [
-        {
-          path: "/catalogs/product-types/list",
-          name: "List",
-          component: (
-          <AdminOnly>
-            <ProductTypesList />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: Bars4Icon,
-        },
-        {
-          path: "/catalogs/product-types/create",
-          name: "Create",
-          component: (
-          <AdminOnly>
-            <CreateProductType />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: PlusCircleIcon,
-        },
-      ],
-    },
-    {
-      name: "Event Types",
-      Icon: CalendarDaysIcon,
-      links: [
-        {
-          path: "/catalogs/event-types/list",
-          name: "List",
-          component: (
-          <AdminOnly>
-            <EventTypesList />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: Bars4Icon,
-        },
-        {
-          path: "/catalogs/event-types/create",
-          name: "Create",
-          component: (
-          <AdminOnly>
-            <CreateEventType />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: PlusCircleIcon,
-        },
-      ],
-    },
-    {
-      name: "Locations",
-      Icon: MapPinIcon,
-      links: [
-        {
-          path: "/catalogs/locations/list",
-          name: "List",
-          component: (
-          <AdminOnly>
-            <LocationsList />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: Bars4Icon,
-        },
-        {
-          path: "/catalogs/locations/create",
-          name: "Create",
-          component: (
-          <AdminOnly>
-            <CreateLocation />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: PlusCircleIcon,
-        },
-      ],
-    },
-
-    {
-      name: "Request Types",
-      Icon: ClipboardDocumentListIcon,
-      links: [
-        {
-          path: "/catalogs/request-types/list",
-          name: "List",
-          component: (
-          <AdminOnly>
-            <RequestTypesList />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: Bars4Icon,
-        },
-        {
-          path: "/catalogs/request-types/create",
-          name: "Create",
-          component: (
-          <AdminOnly>
-            <CreateRequestType />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: PlusCircleIcon,
-        },
-      ],
-    },
-
-    {
-      name: "Distributors",
-      Icon: UserGroupIcon,
-      links: [
-        {
-          path: "/catalogs/distributors/list",
-          name: "List",
-          component: (
-          <AdminOnly>
-            <DistributorsList />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: Bars4Icon,
-        },
-        {
-          path: "/catalogs/distributors/create",
-          name: "Create",
-          component: (
-          <AdminOnly>
-            <CreateDistributor />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: PlusCircleIcon,
-        },
-      ],
-    },
-
-    {
-      name: "Retailers",
-      Icon: BuildingStorefrontIcon,
-      links: [
-        {
-          path: "/catalogs/retailers/list",
-          name: "List",
-          component: (
-          <AdminOnly>
-            <RetailersList />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: Bars4Icon,
-        },
-        {
-          path: "/catalogs/retailers/create",
-          name: "Create",
-          component: (
-          <AdminOnly>
-            <CreateRetailer />
-          </AdminOnly>
-        ),
-          isPublic: false,
-          Icon: PlusCircleIcon,
-        },
-      ],
-    },
-  ],
   routes: [
     // products types
     {
@@ -1891,24 +1641,12 @@ const CatalogsLinks = {
   ],
 };
 
-const CatalogsRoutes = [
-  // Flattened leaf routes for router consumption
-  ...CatalogsLinks.menu.flatMap((group) => group.links ?? []),
-  ...CatalogsLinks.routes,
-];
+const CatalogsRoutes = [...CatalogsLinks.routes];
 
 /* -----------------------------------------------------------
     CALENDAR
 ----------------------------------------------------------- */
 const CalendarLinks = {
-  menu: [
-    {
-      path: "/calendar",
-      name: "Calendar",
-      component: <SparkCalendar />,
-      Icon: CalendarIcon,
-    },
-  ],
   routes: [
     // One route per job: /calendar is the Shifts Board; the Google
     // Calendar integration (connect / reconnect / disconnect) lives only at
@@ -1940,24 +1678,6 @@ const CalendarLinks = {
   SETTINGS
 ----------------------------------------------------------- */
 const SettingsLinks = {
-  menu: [
-    {
-      path: "/settings",
-      name: "Workspace",
-      component: <SparkSettings />,
-      Icon: Palette,
-    },
-    {
-      path: "/customize-theme",
-      name: "Customize Theme",
-      component: (
-        <AdminOnly>
-          <ThemePage />
-        </AdminOnly>
-      ),
-      Icon: Palette,
-    },
-  ],
   routes: [
     {
       path: "/settings",
@@ -1984,20 +1704,6 @@ const SettingsLinks = {
   GOALS
 ----------------------------------------------------------- */
 const GoalsLinks = {
-  menu: [
-    {
-      path: "/goals/list",
-      name: "List",
-      component: <GoalsList />,
-      Icon: Bars4Icon,
-    },
-    {
-      path: "/goals/create",
-      name: "Create",
-      component: <CreateGoals />,
-      Icon: PlusCircleIcon,
-    },
-  ],
   routes: [
     {
       path: "/goals/list",
@@ -2052,6 +1758,9 @@ const PlansAndBillingPage = lazyDefault(
 const WorkspaceSharePublicPage = lazyDefault(
   () => import("@/pilot/WorkspaceSharePublicPage"),
 );
+const WorkspaceInviteAcceptPage = lazyDefault(
+  () => import("@/pilot/WorkspaceInviteAcceptPage"),
+);
 const RoiPacingPage = lazyDefault(() => import("@/pilot/RoiPacingPage"));
 const PhotoWallPage = lazyDefault(() => import("@/pilot/PhotoWallPage"));
 const ShelfVoicePage = lazyDefault(
@@ -2086,6 +1795,11 @@ const PilotLinks = {
     {
       path: "/workspace-share/:token",
       component: <WorkspaceSharePublicPage />,
+      isPublic: true,
+    },
+    {
+      path: "/workspace-invite/:token",
+      component: <WorkspaceInviteAcceptPage />,
       isPublic: true,
     },
     {
@@ -2196,63 +1910,6 @@ const PilotLinks = {
     },
   ],
 };
-
-/* -----------------------------------------------------------
-   EXPORT: SIDEBAR MENU
------------------------------------------------------------ */
-export const navigationMenuRoutes = [
-  {
-    path: "/",
-    title: "Dashboards",
-    Icon: ChartPieIcon,
-    links: DashboardLinks.menu,
-  },
-  {
-    title: "Requests",
-    Icon: ClipboardDocumentListIcon,
-    links: RequestsLinks.menu,
-  },
-  {
-    title: "Events",
-    Icon: CalendarDaysIcon,
-    links: EventsLinks.menu,
-  },
-  {
-    title: "Users",
-    Icon: UserGroupIcon,
-    links: UsersLinks.menu,
-  },
-  {
-    title: "Recaps",
-    Icon: CameraIcon,
-    links: RecapLinks.menu,
-  },
-  {
-    title: "Product",
-    Icon: BuildingStorefrontIcon,
-    links: ProductLinks.menu,
-  },
-  {
-    title: "Catalogs",
-    Icon: TagIcon,
-    links: CatalogsLinks.menu,
-  },
-  {
-    title: "Calendar",
-    path: "/calendar", // Solo link, no submenu
-    Icon: CalendarIcon,
-  },
-  {
-    title: "Settings",
-    Icon: AdjustmentsHorizontalIcon,
-    links: SettingsLinks.menu,
-  },
-  {
-    title: "Goals",
-    Icon: FlagIcon,
-    links: GoalsLinks.menu,
-  },
-];
 
 /* -----------------------------------------------------------
    EXPORT: APP ROUTES (SOLO ROUTES REALES)

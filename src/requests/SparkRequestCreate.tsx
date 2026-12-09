@@ -1,5 +1,10 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import {
+  useMutation,
+  usePreloadedQuery,
+  useQueryLoader,
+  type PreloadedQuery,
+} from "react-relay/hooks";
 import { useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 // GooglePlacesInput powers the Address field's autocomplete and, via
@@ -134,26 +139,19 @@ const inputStyle: React.CSSProperties = {
  *   2. `AccountListQuery` uploaded roster doors (`Never visited` CSV accounts)
  *   3. `CreateFormVenueIndexQuery` prior requests (carrying distributor & type defaults)
  */
-const VenueIndexLoader: React.FC<{
+const VenueIndexReader: React.FC<{
   tenantId: string | null;
+  reqQueryRef: PreloadedQuery<CreateFormVenueIndexQueryType>;
+  mapQueryRef: PreloadedQuery<AccountMapQueryType>;
   onLoaded: (index: UnifiedVenueSuggestion[]) => void;
-}> = ({ tenantId, onLoaded }) => {
-  const reqData = useLazyLoadQuery<CreateFormVenueIndexQueryType>(
+}> = ({ tenantId, reqQueryRef, mapQueryRef, onLoaded }) => {
+  const reqData = usePreloadedQuery<CreateFormVenueIndexQueryType>(
     CreateFormVenueIndexQuery,
-    {
-      first: 200,
-      filters: tenantId ? { tenantId } : null,
-    },
-    { fetchPolicy: "store-or-network" },
+    reqQueryRef,
   );
-  const mapData = useLazyLoadQuery<AccountMapQueryType>(
+  const mapData = usePreloadedQuery<AccountMapQueryType>(
     AccountMapQuery,
-    {
-      tenantId: tenantId || null,
-      first: 2000,
-      offset: 0,
-    },
-    { fetchPolicy: "store-or-network" },
+    mapQueryRef,
   );
   const [accountList, setAccountList] = useState<ListEntry[]>([]);
 
@@ -216,7 +214,54 @@ const VenueIndexLoader: React.FC<{
   return null;
 };
 
-const SparkRequestInner: React.FC = () => {
+const VenueIndexLoader: React.FC<{
+  tenantId: string | null;
+  onLoaded: (index: UnifiedVenueSuggestion[]) => void;
+}> = ({ tenantId, onLoaded }) => {
+  const [reqQueryRef, loadReq] = useQueryLoader<CreateFormVenueIndexQueryType>(
+    CreateFormVenueIndexQuery,
+  );
+  const [mapQueryRef, loadMap] = useQueryLoader<AccountMapQueryType>(
+    AccountMapQuery,
+  );
+
+  useEffect(() => {
+    loadReq(
+      { first: 200, filters: tenantId ? { tenantId } : null },
+      { fetchPolicy: "store-or-network" },
+    );
+    loadMap(
+      { tenantId: tenantId || null, first: 2000, offset: 0 },
+      { fetchPolicy: "store-or-network" },
+    );
+  }, [tenantId, loadReq, loadMap]);
+
+  if (!reqQueryRef || !mapQueryRef) return null;
+  return (
+    <VenueIndexReader
+      tenantId={tenantId}
+      reqQueryRef={reqQueryRef}
+      mapQueryRef={mapQueryRef}
+      onLoaded={onLoaded}
+    />
+  );
+};
+
+interface SparkRequestInnerProps {
+  requestTypesRef: PreloadedQuery<RequestTypesQueryType>;
+  timezonesRef: PreloadedQuery<TimezonesQueryType>;
+  rmmRef: PreloadedQuery<RmmClientsQueryType>;
+  productsRef: PreloadedQuery<ProductsQueryType>;
+  distributorsRef: PreloadedQuery<DistributorsQueryType>;
+}
+
+const SparkRequestInner: React.FC<SparkRequestInnerProps> = ({
+  requestTypesRef,
+  timezonesRef,
+  rmmRef,
+  productsRef,
+  distributorsRef,
+}) => {
   const { user, tenantId, tenantMeta, tenantSlug } = useAuthStore();
   const isTorch = isTorchRequestForm(tenantMeta?.requestUrlName);
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -236,34 +281,27 @@ const SparkRequestInner: React.FC = () => {
   const [commitDistributor, isCreatingDistributor] =
     useMutation<CreateDistributorMutationType>(CreateDistributorMutation);
 
-  // Catalog queries — minimal set to satisfy the required mutation fields.
-  const requestTypesData = useLazyLoadQuery<RequestTypesQueryType>(
+  // Catalog queries — preloaded in parallel by SparkRequestPreloader so all 5
+  // network requests fly out simultaneously instead of serial Suspense hops.
+  const requestTypesData = usePreloadedQuery<RequestTypesQueryType>(
     RequestTypesQuery,
-    { filters: { tenantId: tenantId ?? "" } },
-    { fetchPolicy: "store-or-network" },
+    requestTypesRef,
   );
-  const timezonesData = useLazyLoadQuery<TimezonesQueryType>(
+  const timezonesData = usePreloadedQuery<TimezonesQueryType>(
     TimezonesQuery,
-    {},
-    { fetchPolicy: "store-or-network" },
+    timezonesRef,
   );
-  const rmmData = useLazyLoadQuery<RmmClientsQueryType>(
+  const rmmData = usePreloadedQuery<RmmClientsQueryType>(
     RmmClientsQuery,
-    { tenantId: tenantId ?? "" },
-    { fetchPolicy: "store-or-network" },
+    rmmRef,
   );
-  const productsData = useLazyLoadQuery<ProductsQueryType>(
+  const productsData = usePreloadedQuery<ProductsQueryType>(
     ProductsQuery,
-    {
-      first: 60,
-      filters: { tenantId: tenantId ?? "" },
-    },
-    { fetchPolicy: "store-or-network" },
+    productsRef,
   );
-  const distributorsData = useLazyLoadQuery<DistributorsQueryType>(
+  const distributorsData = usePreloadedQuery<DistributorsQueryType>(
     DistributorsQuery,
-    { filters: { tenantId: tenantId ?? "" }, first: 50 },
-    { fetchPolicy: "store-or-network" },
+    distributorsRef,
   );
   const distributors = useMemo(
     () =>
@@ -2582,20 +2620,77 @@ const SparkRequestInner: React.FC = () => {
   );
 };
 
+const LOADING_FORM_FALLBACK = (
+  <div
+    className="spark-card p-8 text-center text-sm max-w-5xl mx-auto"
+    style={{ color: "var(--spark-text-meta)" }}
+  >
+    Loading form…
+  </div>
+);
+
+const SparkRequestPreloader: React.FC = () => {
+  const tenantId = useAuthStore((s) => s.tenantId) ?? "";
+  const [requestTypesRef, loadRequestTypes] =
+    useQueryLoader<RequestTypesQueryType>(RequestTypesQuery);
+  const [timezonesRef, loadTimezones] =
+    useQueryLoader<TimezonesQueryType>(TimezonesQuery);
+  const [rmmRef, loadRmm] = useQueryLoader<RmmClientsQueryType>(RmmClientsQuery);
+  const [productsRef, loadProducts] =
+    useQueryLoader<ProductsQueryType>(ProductsQuery);
+  const [distributorsRef, loadDistributors] =
+    useQueryLoader<DistributorsQueryType>(DistributorsQuery);
+
+  useEffect(() => {
+    loadRequestTypes(
+      { filters: { tenantId } },
+      { fetchPolicy: "store-or-network" },
+    );
+    loadTimezones({}, { fetchPolicy: "store-or-network" });
+    loadRmm({ tenantId }, { fetchPolicy: "store-or-network" });
+    loadProducts(
+      { first: 60, filters: { tenantId } },
+      { fetchPolicy: "store-or-network" },
+    );
+    loadDistributors(
+      { filters: { tenantId }, first: 50 },
+      { fetchPolicy: "store-or-network" },
+    );
+  }, [
+    tenantId,
+    loadRequestTypes,
+    loadTimezones,
+    loadRmm,
+    loadProducts,
+    loadDistributors,
+  ]);
+
+  if (
+    !requestTypesRef ||
+    !timezonesRef ||
+    !rmmRef ||
+    !productsRef ||
+    !distributorsRef
+  ) {
+    return LOADING_FORM_FALLBACK;
+  }
+
+  return (
+    <SparkRequestInner
+      requestTypesRef={requestTypesRef}
+      timezonesRef={timezonesRef}
+      rmmRef={rmmRef}
+      productsRef={productsRef}
+      distributorsRef={distributorsRef}
+    />
+  );
+};
+
 export default function SparkRequestCreate() {
   return (
     <Layout>
-      <Suspense
-        fallback={
-          <div
-            className="spark-card p-8 text-center text-sm max-w-5xl mx-auto"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Loading form…
-          </div>
-        }
-      >
-        <SparkRequestInner />
+      <Suspense fallback={LOADING_FORM_FALLBACK}>
+        <SparkRequestPreloader />
       </Suspense>
     </Layout>
   );

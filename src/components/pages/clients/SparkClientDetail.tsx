@@ -31,6 +31,7 @@ import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/Us
 import InviteUserModal from "@/components/pages/people/InviteUserModal";
 import CloseSalesAssistCard from "./CloseSalesAssistCard";
 import DistributorAssignmentsPanel from "./DistributorAssignmentsPanel";
+import BillingEntitiesPanel from "./BillingEntitiesPanel";
 import {
   describeUserActivation,
   resendUserInviteLink,
@@ -362,6 +363,8 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           onOpenInvite={() => setInviteOpen(true)}
         />
       </Suspense>
+
+      <BillingEntitiesPanel tenantId={tenantId} />
 
       <Suspense fallback={<CardFallback label="Loading Close CRM Sales Assist…" />}>
         <CloseSalesAssistCard

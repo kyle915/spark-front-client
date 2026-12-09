@@ -118,7 +118,7 @@ describe("UI Moments primitives (Relay-free)", () => {
     expect(read("recap/components/ShareRecapModal.tsx")).toContain(
       "<PaperPlaneSendButton",
     );
-    expect(read("components/ai/AskAiButton.tsx")).toContain(
+    expect(read("components/ai/AskAiModal.tsx")).toContain(
       "<PaperPlaneSendButton",
     );
     expect(read("components/ai/BrandChatPanel.tsx")).toContain(
@@ -126,7 +126,7 @@ describe("UI Moments primitives (Relay-free)", () => {
     );
 
     // 3. Copy Morph & Code Shake
-    expect(read("components/ai/AskAiButton.tsx")).toContain("<CopyMorphButton");
+    expect(read("components/ai/AskAiModal.tsx")).toContain("<CopyMorphButton");
     expect(read("components/ai/BrandChatPanel.tsx")).toContain("<CopyMorphButton");
     expect(read("recap/components/ShareRecapModal.tsx")).toContain(
       "<CopyMorphButton",

@@ -1,3 +1,74 @@
+export type BuyerInquiryStatus = "new" | "contacted" | "wave_booked" | "won";
+
+export const BUYER_INQUIRY_STATUS_OPTIONS: ReadonlyArray<{
+  value: BuyerInquiryStatus;
+  label: string;
+}> = [
+  { value: "new", label: "New" },
+  { value: "contacted", label: "Contacted" },
+  { value: "wave_booked", label: "Wave Booked" },
+  { value: "won", label: "Won" },
+];
+
+export function normalizeBuyerInquiryStatus(
+  raw: string | null | undefined,
+): BuyerInquiryStatus {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (
+    clean === "new" ||
+    clean === "contacted" ||
+    clean === "wave_booked" ||
+    clean === "won"
+  ) {
+    return clean;
+  }
+  return "new";
+}
+
+export function buyerInquiryStatusLabel(
+  raw: string | null | undefined,
+): string {
+  const normalized = normalizeBuyerInquiryStatus(raw);
+  return (
+    BUYER_INQUIRY_STATUS_OPTIONS.find((opt) => opt.value === normalized)
+      ?.label ?? "New"
+  );
+}
+
+export function buyerInquiryStatusStyle(raw: string | null | undefined): {
+  background: string;
+  color: string;
+  border: string;
+} {
+  const status = normalizeBuyerInquiryStatus(raw);
+  if (status === "won") {
+    return {
+      background: "var(--spark-ok-bg)",
+      color: "var(--spark-ok-ink)",
+      border: "1px solid var(--spark-ok-border)",
+    };
+  }
+  if (status === "wave_booked") {
+    return {
+      background: "color-mix(in srgb, var(--spark-accent) 14%, transparent)",
+      color: "var(--spark-accent-ink, var(--spark-text))",
+      border: "1px solid color-mix(in srgb, var(--spark-accent) 34%, transparent)",
+    };
+  }
+  if (status === "contacted") {
+    return {
+      background: "var(--spark-warn-bg, rgba(239, 90, 42, 0.12))",
+      color: "var(--spark-warn-ink, #ef5a2a)",
+      border: "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.3))",
+    };
+  }
+  return {
+    background: "var(--spark-surface-2)",
+    color: "var(--spark-text-secondary)",
+    border: "1px solid var(--spark-border)",
+  };
+}
+
 export interface BuyerInquiryRow {
   uuid: string;
   sourceKind: string;
@@ -14,6 +85,9 @@ export interface BuyerInquiryRow {
   storesCount: string;
   note: string;
   createdAt: string;
+  status?: string | null;
+  statusUpdatedAt?: string | null;
+  statusNote?: string | null;
 }
 
 export function parseInquiryExpansionCount(rawStoresCount: string | null | undefined): number {

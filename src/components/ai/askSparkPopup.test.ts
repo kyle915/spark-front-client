@@ -47,7 +47,8 @@ describe("Floating bottom-right Ask Spark pop-up (Client & Admin)", () => {
     expect(clientSrc).not.toContain("/help-knowledge");
 
     // Admin pop-up uses floating frame + multi-turn data threads persisted per brand (no Spark Help tab)
-    const adminSrc = readFileSync(resolve(__dirname, "./AskAiButton.tsx"), "utf8");
+    const adminSrc = readFileSync(resolve(__dirname, "./AskAiModal.tsx"), "utf8");
+    const buttonSrc = readFileSync(resolve(__dirname, "./AskAiButton.tsx"), "utf8");
     expect(adminSrc).toContain("AskSparkPopoverFrame");
     expect(adminSrc).toContain("dataTurns");
     expect(adminSrc).toContain("adminAskThreadStorage");
@@ -56,7 +57,7 @@ describe("Floating bottom-right Ask Spark pop-up (Client & Admin)", () => {
     expect(adminSrc).toContain("clearAdminAskThread");
     expect(adminSrc).not.toContain("AskSparkHelpMutation");
     expect(adminSrc).not.toContain("Spark Help");
-    expect(adminSrc).toContain("dispatchOpenAskSpark");
+    expect(buttonSrc).toContain("dispatchOpenAskSpark");
 
     // Redundant inline Ask Spark buttons removed from Dashboard & Client Home headers
     const adminDash = readFileSync(

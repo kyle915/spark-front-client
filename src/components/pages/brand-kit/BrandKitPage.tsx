@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
@@ -24,11 +24,11 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
 import { BrandKitQuery } from "@/api/queries/BrandKitQuery";
 import type { BrandKitQuery as BrandKitQueryType } from "@api/queries/__generated__/BrandKitQuery.graphql";
-import ProposeBrandKitSheet from "./ProposeBrandKitSheet";
-import BrandKitReviewQueue from "./BrandKitReviewQueue";
-import TrainingStudioTab from "./TrainingStudioTab";
-import BrandQaFlywheelTab from "./BrandQaFlywheelTab";
-import ReadinessRosterTab from "./ReadinessRosterTab";
+const ProposeBrandKitSheet = lazy(() => import("./ProposeBrandKitSheet"));
+const BrandKitReviewQueue = lazy(() => import("./BrandKitReviewQueue"));
+const TrainingStudioTab = lazy(() => import("./TrainingStudioTab"));
+const BrandQaFlywheelTab = lazy(() => import("./BrandQaFlywheelTab"));
+const ReadinessRosterTab = lazy(() => import("./ReadinessRosterTab"));
 import {
   formatMsrpDisplay,
   formatPrepKindLabel,
@@ -192,10 +192,12 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         <>
 
       {isAdmin && kit.canReview ? (
-        <BrandKitReviewQueue
-          brandKit={kit}
-          onReviewed={() => setFetchKey((k) => k + 1)}
-        />
+        <Suspense fallback={null}>
+          <BrandKitReviewQueue
+            brandKit={kit}
+            onReviewed={() => setFetchKey((k) => k + 1)}
+          />
+        </Suspense>
       ) : kit.pendingProposals.length > 0 ? (
         <div
           className="spark-card p-4 flex flex-wrap items-center justify-between gap-3"
@@ -576,12 +578,16 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         </>
       )}
 
-      <ProposeBrandKitSheet
-        open={proposeOpen}
-        onOpenChange={setProposeOpen}
-        brandKit={kit}
-        onSubmitted={() => setFetchKey((k) => k + 1)}
-      />
+      {proposeOpen ? (
+        <Suspense fallback={null}>
+          <ProposeBrandKitSheet
+            open={proposeOpen}
+            onOpenChange={setProposeOpen}
+            brandKit={kit}
+            onSubmitted={() => setFetchKey((k) => k + 1)}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 };

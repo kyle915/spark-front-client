@@ -332,6 +332,7 @@ const SECTIONS: NavSection[] = [
     items: [
       { label: "Chat", Icon: MessageCircle, to: "/chat", adminOnly: true },
       { label: "Announcements", Icon: Megaphone, to: "/announcements", adminOnly: true },
+      { label: "AI Knowledge Base", Icon: BookOpen, to: "/help-knowledge", adminOnly: true },
     ],
   },
   {
@@ -397,6 +398,7 @@ const SECTIONS: NavSection[] = [
       { label: "Settings", Icon: Settings, to: "/settings" },
       { label: "Calendar Sync", Icon: CalendarClock, to: "/settings/calendar" },
       { label: "Billing", Icon: DollarSign, to: "/billing" },
+      { label: "Plans & Billing", Icon: CreditCard, to: "/plans-billing", adminOnly: true },
     ],
   },
 ];
@@ -520,7 +522,7 @@ const CollapsibleNavSection: React.FC<{
         type="button"
         onClick={toggleOpen}
         aria-expanded={isOpen}
-        className="nav-section w-full flex items-center justify-between gap-1.5 transition hover:text-white/85"
+        className="nav-section w-full flex items-center justify-between gap-1.5 transition hover:text-[var(--spark-text)]"
         style={{ background: "transparent", border: "none", cursor: "pointer" }}
       >
         <span className="truncate">{title}</span>

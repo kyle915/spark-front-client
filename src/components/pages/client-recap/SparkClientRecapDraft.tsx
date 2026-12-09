@@ -500,7 +500,10 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [saved, setSaved] = useState<DraftText | null>(null);
   const [saving, setSaving] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [sharingMode, setSharingMode] = useState<
+    "silent" | "notify" | "draft" | null
+  >(null);
+  const sharing = sharingMode !== null;
   const [downloading, setDownloading] = useState(false);
   const [downloadingPptx, setDownloadingPptx] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -624,15 +627,23 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
     [uuid, title, summary, takeaways, photos, nextSteps, hiddenQuotes, keptVisits, showAlert, load],
   );
 
-  const setStatus = async (next: "ready" | "draft") => {
+  const setStatus = async (
+    next: "ready" | "draft",
+    notifyClient = false,
+  ) => {
     if (sharing) return;
-    setSharing(true);
+    const mode = next === "draft" ? "draft" : notifyClient ? "notify" : "silent";
+    setSharingMode(mode);
     try {
       if (next === "ready" && dirty && !(await save())) return;
       await new Promise<void>((resolve) => {
         commitMutation<StatusType>(environment, {
           mutation: SetClientRecapDeckStatusMutation,
-          variables: { uuid, status: next },
+          variables: {
+            uuid,
+            status: next,
+            notifyClient: next === "ready" ? notifyClient : false,
+          },
           onCompleted: (data) => {
             const result = data.setClientRecapDeckStatus;
             if (!result.ok) {
@@ -642,7 +653,9 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
             }
             showAlert(
               next === "ready"
-                ? "Shared. The brand can download it from their program report. Nothing was emailed."
+                ? notifyClient
+                  ? "Shared and client notified by email and in-app alert."
+                  : "Shared. The brand can download it from their program report. Nothing was emailed."
                 : "Back to a staff draft. The brand can no longer see it.",
               "success",
             );
@@ -655,7 +668,7 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
         });
       });
     } finally {
-      setSharing(false);
+      setSharingMode(null);
     }
   };
 
@@ -797,24 +810,36 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
                 Since {shortDay(draft.readyAt)}
               </span>
             ) : null}
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2 flex-wrap">
               {draft.status === "draft" ? (
-                <button
-                  type="button"
-                  className="spark-btn-primary"
-                  onClick={() => void setStatus("ready")}
-                  disabled={sharing || saving}
-                >
-                  {sharing ? "Sharing…" : "Mark ready to share"}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="spark-btn-ghost"
+                    onClick={() => void setStatus("ready", false)}
+                    disabled={sharing || saving}
+                  >
+                    {sharingMode === "silent" ? "Marking ready…" : "Mark Ready"}
+                  </button>
+                  <button
+                    type="button"
+                    className="spark-btn-primary"
+                    onClick={() => void setStatus("ready", true)}
+                    disabled={sharing || saving}
+                  >
+                    {sharingMode === "notify"
+                      ? "Sharing & notifying…"
+                      : "Mark Ready & Notify Client"}
+                  </button>
+                </>
               ) : draft.status === "ready" ? (
                 <button
                   type="button"
                   className="spark-btn-ghost"
-                  onClick={() => void setStatus("draft")}
+                  onClick={() => void setStatus("draft", false)}
                   disabled={sharing}
                 >
-                  {sharing ? "Saving…" : "Back to draft"}
+                  {sharingMode === "draft" ? "Saving…" : "Back to draft"}
                 </button>
               ) : null}
             </div>

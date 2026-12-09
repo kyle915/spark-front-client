@@ -23,6 +23,11 @@ export const BillingEntitiesQuery = graphql`
           id
           uuid
           name
+          state {
+            id
+            name
+            code
+          }
         }
       }
       pageInfo {

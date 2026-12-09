@@ -262,6 +262,7 @@ const Grid: React.FC<{
                     onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
                     alt={p.caption || p.category || "Field photo"}
                     loading="lazy"
+                    decoding="async"
                     className="w-full aspect-[4/3] object-cover block group-hover:scale-[1.02]"
                   />
                   <span
@@ -590,6 +591,7 @@ const TerritoryPhotoGrid: React.FC<{
                     onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
                     alt={p.caption || p.category || "Field photo"}
                     loading="lazy"
+                    decoding="async"
                     className="w-full aspect-[4/3] object-cover block group-hover:scale-[1.02]"
                   />
                   <span
@@ -1588,6 +1590,8 @@ const SparkPhotoGallery: React.FC = () => {
                       src={directThumbUrl(p.url, 400)}
                       onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
                       alt={p.caption || p.category || "Selected photo"}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover block"
                     />
                   </button>
@@ -1675,8 +1679,11 @@ const SparkPhotoGallery: React.FC = () => {
                       style={{ border: "1px solid var(--spark-border)", background: "var(--spark-surface-2)" }}
                     >
                       <img
-                        src={photo.url}
+                        src={directThumbUrl(photo.url, 800) || photo.url}
+                        onError={(e) => handleThumbError(e.currentTarget, photo.url, 800)}
                         alt={photo.caption || photo.category || `Comparison photo ${idx + 1}`}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full aspect-[4/3] object-cover block"
                       />
                     </div>

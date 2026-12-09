@@ -158,6 +158,7 @@ import {
   defaultUploadCategoryName,
   isReceiptLikeCategory,
   FALLBACK_FILE_CATEGORY_PHOTOS,
+  type FileRecapCategoryOption,
 } from "@/recap/fileRecapCategoryOptions";
 import {
   RecapDetailBackLink,
@@ -184,6 +185,32 @@ const RecapQualityPanel = lazy(() => import("./RecapQualityPanel"));
 const RecapReviewChecks = lazy(() => import("./RecapReviewChecks"));
 const RecapPhotoTrust = lazy(() => import("./RecapPhotoTrust"));
 const RecapReceiptsPanel = lazy(() => import("./RecapReceiptsPanel"));
+
+/**
+ * Isolated non-blocking loader for tenant FileRecapCategoriesQuery so initial
+ * custom recap render never waterfalls behind upload-category metadata.
+ */
+const FileRecapCategoriesLoader: React.FC<{
+  tenantId: string;
+  onLoaded: (options: FileRecapCategoryOption[]) => void;
+}> = ({ tenantId, onLoaded }) => {
+  const categoriesData = useLazyLoadQuery<FileRecapCategoriesQueryType>(
+    FileRecapCategoriesQuery,
+    { filters: { tenantId } },
+    { fetchPolicy: "store-and-network" },
+  );
+  const options = useMemo(
+    () =>
+      buildFileRecapCategoryOptions(
+        categoriesData.fileRecapCategories.edges.map((e) => e?.node),
+      ),
+    [categoriesData],
+  );
+  useEffect(() => {
+    onLoaded(options);
+  }, [options, onLoaded]);
+  return null;
+};
 
 // Custom-field type → control kind. Field-type names are lowercase by
 // convention (text / number / image / longtext / select / multiselect);
@@ -604,19 +631,18 @@ const RecapCustomViewInner = ({
   );
   // Prefer the recap's own tenant over the auth-store dashboard tenant
   // (admins can be switched to another brand while viewing Torch).
+  // Loaded in an isolated Suspense boundary below so initial recap paint
+  // never blocks on upload category dropdown options.
   const fileCategoryTenantId =
     recap?.customRecapTemplate?.tenant?.id ?? "0";
-  const categoriesData = useLazyLoadQuery<FileRecapCategoriesQueryType>(
-    FileRecapCategoriesQuery,
-    { filters: { tenantId: fileCategoryTenantId } },
-    { fetchPolicy: "store-and-network" },
-  );
-  const fileCategoryOptions = useMemo(
-    () =>
-      buildFileRecapCategoryOptions(
-        categoriesData.fileRecapCategories.edges.map((e) => e?.node),
-      ),
-    [categoriesData],
+  const [fileCategoryOptions, setFileCategoryOptions] = useState<
+    FileRecapCategoryOption[]
+  >(() => buildFileRecapCategoryOptions([]));
+  const handleFileCategoriesLoaded = useCallback(
+    (nextOptions: FileRecapCategoryOption[]) => {
+      setFileCategoryOptions(nextOptions);
+    },
+    [],
   );
   useEffect(() => {
     setUploadCategory((prev) => {
@@ -1704,6 +1730,16 @@ const RecapCustomViewInner = ({
 
   const inner = (
     <>
+      {!isClient && fileCategoryTenantId !== "0" ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <FileRecapCategoriesLoader
+              tenantId={fileCategoryTenantId}
+              onLoaded={handleFileCategoriesLoaded}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
       <div className="space-y-6 max-w-7xl recap-sticky-ops-pad recap-min-type">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <RecapDetailBackLink to={backToListUrl}>

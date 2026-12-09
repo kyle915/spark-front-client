@@ -71,11 +71,20 @@ export const UpdateClientRecapDraftMutation = graphql`
 
 /**
  * "ready" shares the deck with the brand's users (it shows under their
- * reports; nothing is emailed). "draft" takes it back. Staff only.
+ * reports; optionally notifies brand users when notifyClient is true).
+ * "draft" takes it back. Staff only.
  */
 export const SetClientRecapDeckStatusMutation = graphql`
-  mutation ClientRecapDraftMutationsStatusMutation($uuid: String!, $status: String!) {
-    setClientRecapDeckStatus(uuid: $uuid, status: $status) {
+  mutation ClientRecapDraftMutationsStatusMutation(
+    $uuid: String!
+    $status: String!
+    $notifyClient: Boolean!
+  ) {
+    setClientRecapDeckStatus(
+      uuid: $uuid
+      status: $status
+      notifyClient: $notifyClient
+    ) {
       ok
       reason
       draft {

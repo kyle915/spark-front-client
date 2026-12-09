@@ -8,7 +8,7 @@
  * navigation, so it gets the same shell; its API answer is kept in
  * PREVIEW_CACHE so the preview reopens offline.
  */
-const CACHE = "spark-checkin-shell-v4";
+const CACHE = "spark-checkin-shell-v5";
 // Background Sync tag registered whenever check-in queues work offline.
 const SYNC_TAG = "spark-checkin-sync";
 // The read-only recap preview's answer (GET /api/public/checkin/<code>/preview),

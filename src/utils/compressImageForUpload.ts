@@ -5,6 +5,7 @@ import { decodeHeicToJpegBlob } from "@/utils/heicDecode";
 const DEFAULT_MAX_EDGE = 2048;
 const DEFAULT_JPEG_QUALITY = 0.85;
 const DEFAULT_MIN_BYTES = 200 * 1024;
+const NATIVE_DECODE_TIMEOUT_MS = 4000;
 
 /**
  * Walk-up / check-in field photos on store LTE. More aggressive than
@@ -48,18 +49,42 @@ async function convertHeicToJpeg(
 async function downscaleImage(
   file: File,
   opts: Required<PrepareImageOptions>,
+  config: { forceJpeg?: boolean } = {},
 ): Promise<File> {
-  if (!file.type.startsWith("image/") || file.size < opts.minBytes) {
+  const forceJpeg = Boolean(config.forceJpeg);
+  if (!forceJpeg && (!file.type.startsWith("image/") || file.size < opts.minBytes)) {
     return file;
   }
+  if (
+    typeof document === "undefined" ||
+    typeof Image === "undefined" ||
+    typeof URL === "undefined" ||
+    typeof URL.createObjectURL !== "function"
+  ) {
+    return file;
+  }
+
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext?.("2d");
+  if (!ctx) return file;
 
   let url: string | null = null;
   try {
     url = URL.createObjectURL(file);
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("decode failed"));
+      const timer = globalThis.setTimeout(
+        () => reject(new Error("decode timeout")),
+        NATIVE_DECODE_TIMEOUT_MS,
+      );
+      el.onload = () => {
+        globalThis.clearTimeout(timer);
+        resolve(el);
+      };
+      el.onerror = () => {
+        globalThis.clearTimeout(timer);
+        reject(new Error("decode failed"));
+      };
       el.src = url as string;
     });
 
@@ -69,15 +94,8 @@ async function downscaleImage(
     const w = Math.round(img.naturalWidth * scale);
     const h = Math.round(img.naturalHeight * scale);
 
-    const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      canvas.width = 0;
-      canvas.height = 0;
-      return file;
-    }
     ctx.drawImage(img, 0, 0, w, h);
 
     const blob = await new Promise<Blob | null>((resolve) =>
@@ -85,11 +103,15 @@ async function downscaleImage(
     );
     canvas.width = 0;
     canvas.height = 0;
-    if (!blob || blob.size >= file.size) return file;
+    if (!blob || blob.size <= 0) return file;
+    if (!forceJpeg && blob.size >= file.size) return file;
+    if (forceJpeg && blob.type && !blob.type.startsWith("image/")) return file;
 
     const base = file.name.replace(/\.[^.]+$/, "") || "photo";
     return new File([blob], `${base}.jpg`, { type: "image/jpeg" });
   } catch {
+    canvas.width = 0;
+    canvas.height = 0;
     return file;
   } finally {
     if (url) URL.revokeObjectURL(url);
@@ -155,6 +177,24 @@ export async function prepareImageForUpload(
   };
 
   if (isHeicUpload(file)) {
+    // Attempt native browser HEIC decode first (iOS/macOS Safari decode HEIC
+    // hardware-accelerated without downloading the 1.46 MB libheif-js WASM).
+    try {
+      const nativeJpeg = await downscaleImage(
+        file,
+        { ...opts, minBytes: 0 },
+        { forceJpeg: true },
+      );
+      if (
+        nativeJpeg !== file &&
+        nativeJpeg.type === "image/jpeg" &&
+        nativeJpeg.size > 0
+      ) {
+        return nativeJpeg;
+      }
+    } catch {
+      // Fall through to pure-WASM libheif-js decoder
+    }
     try {
       return await convertHeicToJpeg(file, opts);
     } catch {

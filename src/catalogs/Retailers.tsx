@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useForm, type Control } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -22,10 +22,12 @@ import { useAuthStore } from "@/store/authStore";
 import FormAutocomplete from "@/shared/FormAutocomplete";
 import FormInputText from "@/shared/FormInputText";
 import { useLocationsByState } from "@/requests/hooks/useLocationsByState";
-import { ArrowLeft, PlusCircle, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, GitMerge, PlusCircle, RefreshCw, X } from "lucide-react";
 import { useRelayPagination } from "@/hooks/useRelayPagination";
+import useSparkRole from "@/hooks/useSparkRole";
 import Loading from "@/shared/Loading";
 import { RetailersTableContent } from "./components/RetailersTableContent";
+import { MergeRetailersSheet } from "./components/MergeRetailersSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 type RetailerFormValues = {
@@ -365,7 +367,11 @@ export function RetailersTable({
   );
 }
 
-export function RetailersPage() {
+export function RetailersPage({
+  onRefreshRefReady,
+}: {
+  onRefreshRefReady?: (refreshFn: () => void) => void;
+} = {}) {
   const { tenantId } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawQ = searchParams.get("q") ?? "";
@@ -413,6 +419,7 @@ export function RetailersPage() {
         q={q}
         onRefreshReady={(fn) => {
           refreshRef.current = fn;
+          onRefreshRefReady?.(fn);
         }}
       />
     </>
@@ -422,6 +429,9 @@ export function RetailersPage() {
 export const RetailersList = () => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
+  const { isAdmin } = useSparkRole();
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const tableRefreshRef = useRef<null | (() => void)>(null);
 
   return (
     <Layout>
@@ -431,18 +441,35 @@ export const RetailersList = () => {
         support="Manage retail store accounts, contacts, and addresses for this workspace."
         className="mb-4"
         action={
-          <button
-            type="button"
-            className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
-            onClick={() => navigate("/catalogs/retailers/create")}
-          >
-            <PlusCircle className="w-4 h-4" />
-            New Retailer
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {isAdmin && tenantId ? (
+              <button
+                type="button"
+                className="spark-press px-3 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                style={{
+                  background: "var(--spark-surface)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+                onClick={() => setMergeOpen(true)}
+              >
+                <GitMerge className="w-3.5 h-3.5" />
+                Merge Duplicate Retailers
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="spark-press px-3.5 py-2 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              style={{
+                background: "var(--spark-lime)",
+                color: "var(--spark-on-accent)",
+              }}
+              onClick={() => navigate("/catalogs/retailers/create")}
+            >
+              <PlusCircle className="w-4 h-4" />
+              New Retailer
+            </button>
+          </div>
         }
       />
 
@@ -451,8 +478,21 @@ export const RetailersList = () => {
           <span>Select a workspace to view retailers.</span>
         </div>
       ) : (
-        <RetailersPage />
+        <RetailersPage
+          onRefreshRefReady={(fn) => {
+            tableRefreshRef.current = fn;
+          }}
+        />
       )}
+
+      {isAdmin ? (
+        <MergeRetailersSheet
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
+          tenantId={tenantId}
+          onMerged={() => tableRefreshRef.current?.()}
+        />
+      ) : null}
     </Layout>
   );
 };

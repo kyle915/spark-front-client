@@ -28,6 +28,12 @@ import {
   suggestIcsFilename,
 } from "./shiftCalendar";
 import type { BookedShiftCalendarData } from "./shiftCalendar";
+import {
+  formatEstimatedPayout,
+  formatHourlyRate,
+  formatShiftKindLabel,
+  parseReferralCodeParam,
+} from "./jobBoardFormatters";
 
 const IGNITE_HOME = "https://igniteproductions.co";
 const FALLBACK_ACCENT = "#C4D82E";
@@ -36,13 +42,15 @@ const ORANGE = "#EF5A2A";
 type Brand = {
   name: string;
   label: string;
+  tagline?: string | null;
+  trainingUrl?: string | null;
   primaryColor: string | null;
   image: string | null;
   logoUrl: string | null;
   requestUrlName: string | null;
 };
 
-type Gig = {
+export type PublicGig = {
   id: string;
   startsAt: string;
   dateLabel: string;
@@ -50,12 +58,25 @@ type Gig = {
   market: string;
   venue: string;
   typeLabel: string;
+  shiftKind?: string | null;
   sampling: string;
   skus: string[];
   brief: string;
   openShifts: number;
   spotsLeft: number;
   full: boolean;
+  hourlyRate?: number | null;
+  durationHours?: number | null;
+  estimatedPayout?: number | null;
+  waitlistCount?: number | null;
+};
+
+type Gig = PublicGig;
+
+export type WaitlistConfirmation = {
+  status: string;
+  message: string;
+  waitlistCount: number;
 };
 
 type BoardTrainingHub = {
@@ -147,6 +168,378 @@ function validPhone(raw: string): boolean {
 function spotsCopy(gig: Gig): string {
   if (gig.full) return "Full";
   return `${gig.spotsLeft} of ${gig.openShifts} open`;
+}
+
+function GigBadgesRow({ gig }: { gig: Gig }) {
+  const kindLabel = formatShiftKindLabel(gig.shiftKind);
+  const rateLabel = formatHourlyRate(gig.hourlyRate);
+  const payoutLabel = formatEstimatedPayout(gig.estimatedPayout);
+  if (!kindLabel && !rateLabel && !payoutLabel) return null;
+  return (
+    <span
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: 6,
+        marginTop: 8,
+        alignItems: "center",
+      }}
+    >
+      {rateLabel ? (
+        <span
+          style={{
+            ...pill,
+            background: "#1c1917",
+            color: "#ffffff",
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          {rateLabel}
+        </span>
+      ) : null}
+      {payoutLabel ? (
+        <span
+          style={{
+            ...pill,
+            background: "#f0fdf4",
+            color: "#166534",
+            border: "1px solid #bbf7d0",
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          {payoutLabel}
+        </span>
+      ) : null}
+      {kindLabel ? (
+        <span
+          style={{
+            ...pill,
+            background: "#f5f5f4",
+            color: "#44403c",
+            border: "1px solid #e7e5e4",
+          }}
+        >
+          {kindLabel}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+export function PublicGigCard({
+  gig,
+  selected,
+  accent = FALLBACK_ACCENT,
+  ink = "#1c1917",
+  onToggle,
+  waitlistOpen = false,
+  waitlistConfirmation = null,
+  waitlistSubmitting = false,
+  waitlistError = "",
+  waitlistName = "",
+  waitlistPhone = "",
+  waitlistEmail = "",
+  waitlistNote = "",
+  onOpenWaitlist,
+  onCancelWaitlist,
+  onChangeWaitlistName,
+  onChangeWaitlistPhone,
+  onChangeWaitlistEmail,
+  onChangeWaitlistNote,
+  onSubmitWaitlist,
+}: {
+  gig: PublicGig;
+  selected: boolean;
+  accent?: string;
+  ink?: string;
+  onToggle: (gig: PublicGig) => void;
+  waitlistOpen?: boolean;
+  waitlistConfirmation?: WaitlistConfirmation | null;
+  waitlistSubmitting?: boolean;
+  waitlistError?: string;
+  waitlistName?: string;
+  waitlistPhone?: string;
+  waitlistEmail?: string;
+  waitlistNote?: string;
+  onOpenWaitlist?: (gigId: string) => void;
+  onCancelWaitlist?: () => void;
+  onChangeWaitlistName?: (value: string) => void;
+  onChangeWaitlistPhone?: (value: string) => void;
+  onChangeWaitlistEmail?: (value: string) => void;
+  onChangeWaitlistNote?: (value: string) => void;
+  onSubmitWaitlist?: (e: FormEvent, gig: PublicGig) => void;
+}) {
+  const detailsBody = (
+    <span style={{ flex: 1, minWidth: 0 }}>
+      <span style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
+        <span style={{ fontSize: 16, fontWeight: 700 }}>{gig.dateLabel}</span>
+        <span
+          style={{
+            ...pill,
+            background: gig.full ? "#f5f5f4" : "#f0fdf4",
+            color: gig.full ? "#78716c" : "#166534",
+          }}
+        >
+          {spotsCopy(gig)}
+        </span>
+      </span>
+      <span style={{ display: "block", fontSize: 14, color: "#44403c", marginTop: 2 }}>
+        {gig.timeLabel}
+      </span>
+      <span style={{ display: "block", fontSize: 15, fontWeight: 600, marginTop: 8 }}>
+        {gig.venue}
+      </span>
+      <span style={{ display: "block", fontSize: 13, color: "#78716c", marginTop: 2 }}>
+        {[gig.market, gig.typeLabel, gig.sampling ? `${gig.sampling} samples` : ""]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+      <GigBadgesRow gig={gig} />
+      {gig.skus.length ? (
+        <span style={{ display: "block", fontSize: 13, color: "#57534e", marginTop: 6 }}>
+          {gig.skus.join(", ")}
+        </span>
+      ) : null}
+      {gig.brief ? <span style={brief}>{gig.brief}</span> : null}
+    </span>
+  );
+
+  if (!gig.full) {
+    return (
+      <button
+        type="button"
+        onClick={() => onToggle(gig)}
+        aria-pressed={selected}
+        style={{
+          ...gigCard,
+          borderColor: selected ? accent : "#e7e5e4",
+          boxShadow: selected ? `0 0 0 2px ${accent}` : gigCard.boxShadow,
+          cursor: "pointer",
+        }}
+      >
+        <span style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+          <span
+            aria-hidden
+            style={{
+              ...check,
+              background: selected ? accent : "#fff",
+              borderColor: selected ? accent : "#d6d3d1",
+              color: ink,
+            }}
+          >
+            {selected ? "✓" : ""}
+          </span>
+          {detailsBody}
+        </span>
+      </button>
+    );
+  }
+
+  const effectiveWaitlistCount =
+    waitlistConfirmation?.waitlistCount ?? gig.waitlistCount ?? 0;
+
+  return (
+    <div
+      style={{
+        ...gigCard,
+        background: "#fcfbf9",
+        borderColor: waitlistConfirmation ? "#86efac" : "#e7e5e4",
+      }}
+    >
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-start", opacity: 0.85 }}>
+        <span
+          aria-hidden
+          style={{
+            ...check,
+            background: "#f5f5f4",
+            borderColor: "#d6d3d1",
+            color: "#a8a29e",
+          }}
+        >
+          —
+        </span>
+        {detailsBody}
+      </div>
+
+      <div
+        style={{
+          marginTop: 12,
+          paddingTop: 12,
+          borderTop: "1px solid #efebe6",
+        }}
+      >
+        {waitlistConfirmation ? (
+          <div
+            role="status"
+            style={{
+              padding: "10px 12px",
+              borderRadius: 12,
+              background: "#f0fdf4",
+              border: "1px solid #86efac",
+              color: "#166534",
+              fontSize: 13,
+              lineHeight: 1.45,
+            }}
+          >
+            <div style={{ fontWeight: 700 }}>
+              {waitlistConfirmation.status === "already_waitlisted"
+                ? "Already on backup waitlist"
+                : "You're on the backup waitlist"}
+            </div>
+            <div style={{ marginTop: 2 }}>{waitlistConfirmation.message}</div>
+            {effectiveWaitlistCount > 0 ? (
+              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 600 }}>
+                {effectiveWaitlistCount} on waitlist
+              </div>
+            ) : null}
+          </div>
+        ) : waitlistOpen ? (
+          <form
+            onSubmit={(e) => onSubmitWaitlist?.(e, gig)}
+            noValidate
+            style={{
+              background: "#ffffff",
+              border: "1px solid #e7e5e4",
+              borderRadius: 14,
+              padding: "12px 14px",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <span style={{ fontSize: 13, fontWeight: 700, color: "#1c1917" }}>
+                Join backup waitlist · {gig.venue}
+              </span>
+              {effectiveWaitlistCount > 0 ? (
+                <span style={{ fontSize: 12, color: "#57534e", fontWeight: 600 }}>
+                  {effectiveWaitlistCount} waiting
+                </span>
+              ) : null}
+            </div>
+            <p style={{ fontSize: 12.5, color: "#57534e", margin: "4px 0 0" }}>
+              We&apos;ll reach out first if an ambassador releases this shift.
+            </p>
+            <label style={{ ...fieldLabel, marginTop: 10 }}>
+              Full name
+              <input
+                style={input}
+                value={waitlistName}
+                onChange={(e) => onChangeWaitlistName?.(e.target.value)}
+                autoComplete="name"
+                placeholder="First and last name"
+                required
+              />
+            </label>
+            <label style={{ ...fieldLabel, marginTop: 10 }}>
+              Cell
+              <input
+                style={input}
+                value={waitlistPhone}
+                onChange={(e) => onChangeWaitlistPhone?.(formatPhone(e.target.value))}
+                inputMode="tel"
+                autoComplete="tel-national"
+                placeholder="(305) 555-0142"
+                required
+              />
+            </label>
+            <label style={{ ...fieldLabel, marginTop: 10 }}>
+              Email
+              <input
+                style={input}
+                type="email"
+                value={waitlistEmail}
+                onChange={(e) => onChangeWaitlistEmail?.(e.target.value)}
+                autoComplete="email"
+                placeholder="you@email.com"
+                required
+              />
+            </label>
+            <label style={{ ...fieldLabel, marginTop: 10 }}>
+              Note <span style={{ fontWeight: 400, color: "#a8a29e" }}>(optional)</span>
+              <input
+                style={input}
+                value={waitlistNote}
+                onChange={(e) => onChangeWaitlistNote?.(e.target.value.slice(0, 300))}
+                placeholder="Availability or quick note"
+              />
+            </label>
+            {waitlistError ? (
+              <p role="alert" style={{ color: ORANGE, fontSize: 13, margin: "10px 0 0" }}>
+                {waitlistError}
+              </p>
+            ) : null}
+            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+              <button
+                type="submit"
+                disabled={waitlistSubmitting}
+                style={{
+                  ...primaryBtn,
+                  width: "auto",
+                  flex: 1,
+                  minHeight: 42,
+                  padding: "10px 14px",
+                  fontSize: 14,
+                  background: "#1c1917",
+                  color: "#ffffff",
+                  opacity: waitlistSubmitting ? 0.7 : 1,
+                }}
+              >
+                {waitlistSubmitting ? "Joining…" : "Join Backup Waitlist"}
+              </button>
+              <button
+                type="button"
+                disabled={waitlistSubmitting}
+                onClick={onCancelWaitlist}
+                style={{
+                  ...secondaryBtn,
+                  minHeight: 42,
+                  padding: "10px 14px",
+                  fontSize: 14,
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: 12.5, color: "#57534e" }}>
+              {effectiveWaitlistCount > 0
+                ? `${effectiveWaitlistCount} on backup waitlist`
+                : "Shift full — join backup waitlist if a spot opens"}
+            </span>
+            <button
+              type="button"
+              onClick={() => onOpenWaitlist?.(gig.id)}
+              style={{
+                ...calBtn,
+                background: "#1c1917",
+                color: "#ffffff",
+                borderColor: "#1c1917",
+                minHeight: 36,
+                padding: "7px 14px",
+              }}
+            >
+              Join Backup Waitlist
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function resultStatusLabel(status: ResultStatus): string {
@@ -765,6 +1158,23 @@ export default function PublicJobBoard() {
   const [bookedEmail, setBookedEmail] = useState("");
   const formRef = useRef<HTMLFormElement | null>(null);
 
+  const [referralCode, setReferralCode] = useState<string>(() =>
+    parseReferralCodeParam(searchParams),
+  );
+  useEffect(() => {
+    const incoming = parseReferralCodeParam(searchParams);
+    if (incoming) {
+      setReferralCode(incoming);
+    }
+  }, [searchParams]);
+
+  const [waitlistGigId, setWaitlistGigId] = useState<string | null>(null);
+  const [waitlistError, setWaitlistError] = useState("");
+  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+  const [waitlistJoined, setWaitlistJoined] = useState<
+    Record<string, WaitlistConfirmation>
+  >({});
+
   const [releaseInfo, setReleaseInfo] = useState<ShiftReleasePayload | null>(null);
   const [releaseLoading, setReleaseLoading] = useState(false);
   const [releaseLoadError, setReleaseLoadError] = useState("");
@@ -962,6 +1372,7 @@ export default function PublicJobBoard() {
           note: note.trim(),
           website,
           gigIds: [...selected],
+          ...(referralCode ? { referralCode } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -999,6 +1410,81 @@ export default function PublicJobBoard() {
     setReleaseError("");
     setInlineReleaseToken(nextReleaseToken);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const submitWaitlist = async (e: FormEvent, gig: Gig) => {
+    e.preventDefault();
+    if (!effectiveBoardToken) return;
+    setWaitlistError("");
+    if (name.trim().split(/\s+/).length < 2) {
+      setWaitlistError("Enter your first and last name.");
+      return;
+    }
+    if (!validPhone(phone)) {
+      setWaitlistError("Enter a 10-digit US cell number.");
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setWaitlistError("Enter a valid email so we can reach you if a spot opens.");
+      return;
+    }
+    setWaitlistSubmitting(true);
+    try {
+      const res = await fetch(
+        `${origin}/api/public/jobs/${encodeURIComponent(effectiveBoardToken)}/waitlist`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            gigId: gig.id,
+            name: name.trim(),
+            phone,
+            email: email.trim(),
+            note: note.trim(),
+            website,
+            ...(referralCode ? { referralCode } : {}),
+          }),
+        },
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        status?: string;
+        message?: string;
+        waitlistCount?: number;
+      };
+      if (!res.ok) {
+        setWaitlistError(data.message || "Couldn't add you to the backup waitlist. Try again.");
+        return;
+      }
+      const nextCount =
+        typeof data.waitlistCount === "number"
+          ? data.waitlistCount
+          : (gig.waitlistCount ?? 0) + 1;
+      setWaitlistJoined((prev) => ({
+        ...prev,
+        [gig.id]: {
+          status: data.status || "waitlisted",
+          message:
+            data.message ||
+            "You're on the backup waitlist. We'll reach out first if a spot opens.",
+          waitlistCount: nextCount,
+        },
+      }));
+      setBoard((prev) =>
+        prev
+          ? {
+              ...prev,
+              gigs: prev.gigs.map((g) =>
+                g.id === gig.id ? { ...g, waitlistCount: nextCount } : g,
+              ),
+            }
+          : prev,
+      );
+      setWaitlistGigId(null);
+    } catch {
+      setWaitlistError("Couldn't reach Spark. Check your connection and try again.");
+    } finally {
+      setWaitlistSubmitting(false);
+    }
   };
 
   return (
@@ -1149,11 +1635,37 @@ export default function PublicJobBoard() {
             ) : null}
 
             <section style={{ ...panel, marginBottom: 16 }}>
-              <p style={eyebrow}>{brandLabel.toUpperCase()} · OPEN SHIFTS</p>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  marginBottom: 6,
+                }}
+              >
+                <p style={{ ...eyebrow, margin: 0 }}>
+                  {brandLabel.toUpperCase()} · OPEN SHIFTS
+                </p>
+                {referralCode ? (
+                  <span
+                    style={{
+                      ...pill,
+                      background: "#f5f5f4",
+                      color: "#44403c",
+                      border: "1px solid #d6d3d1",
+                      fontSize: 11.5,
+                    }}
+                  >
+                    Referred by {referralCode}
+                  </span>
+                ) : null}
+              </div>
               <h1 style={title}>Pick the gigs you can work.</h1>
               <p style={support}>
-                Tap every gig you can cover, add your info at the bottom, and you&apos;re booked. Spots are
-                first come, first served.
+                {board.brand.tagline ||
+                  "Tap every gig you can cover, add your info at the bottom, and you're booked. Spots are first come, first served."}
               </p>
               {board.trainingHub &&
               (board.trainingHub.hasQuiz || board.trainingHub.requiredCredentials.length > 0) ? (
@@ -1237,66 +1749,34 @@ export default function PublicJobBoard() {
                   const on = selected.has(gig.id);
                   return (
                     <li key={gig.id}>
-                      <button
-                        type="button"
-                        onClick={() => toggle(gig)}
-                        disabled={gig.full}
-                        aria-pressed={on}
-                        style={{
-                          ...gigCard,
-                          borderColor: on ? accent : "#e7e5e4",
-                          boxShadow: on ? `0 0 0 2px ${accent}` : gigCard.boxShadow,
-                          opacity: gig.full ? 0.55 : 1,
-                          cursor: gig.full ? "not-allowed" : "pointer",
+                      <PublicGigCard
+                        gig={gig}
+                        selected={on}
+                        accent={accent}
+                        ink={ink}
+                        onToggle={toggle}
+                        waitlistOpen={waitlistGigId === gig.id}
+                        waitlistConfirmation={waitlistJoined[gig.id] ?? null}
+                        waitlistSubmitting={waitlistSubmitting && waitlistGigId === gig.id}
+                        waitlistError={waitlistGigId === gig.id ? waitlistError : ""}
+                        waitlistName={name}
+                        waitlistPhone={phone}
+                        waitlistEmail={email}
+                        waitlistNote={note}
+                        onOpenWaitlist={(gid) => {
+                          setWaitlistError("");
+                          setWaitlistGigId(gid);
                         }}
-                      >
-                        <span style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-                          <span
-                            aria-hidden
-                            style={{
-                              ...check,
-                              background: on ? accent : "#fff",
-                              borderColor: on ? accent : "#d6d3d1",
-                              color: ink,
-                            }}
-                          >
-                            {on ? "✓" : ""}
-                          </span>
-                          <span style={{ flex: 1, minWidth: 0 }}>
-                            <span style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
-                              <span style={{ fontSize: 16, fontWeight: 700 }}>{gig.dateLabel}</span>
-                              <span
-                                style={{
-                                  ...pill,
-                                  background: gig.full ? "#f5f5f4" : "#f0fdf4",
-                                  color: gig.full ? "#78716c" : "#166534",
-                                }}
-                              >
-                                {spotsCopy(gig)}
-                              </span>
-                            </span>
-                            <span style={{ display: "block", fontSize: 14, color: "#44403c", marginTop: 2 }}>
-                              {gig.timeLabel}
-                            </span>
-                            <span style={{ display: "block", fontSize: 15, fontWeight: 600, marginTop: 8 }}>
-                              {gig.venue}
-                            </span>
-                            <span style={{ display: "block", fontSize: 13, color: "#78716c", marginTop: 2 }}>
-                              {[gig.market, gig.typeLabel, gig.sampling ? `${gig.sampling} samples` : ""]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </span>
-                            {gig.skus.length ? (
-                              <span style={{ display: "block", fontSize: 13, color: "#57534e", marginTop: 6 }}>
-                                {gig.skus.join(", ")}
-                              </span>
-                            ) : null}
-                            {gig.brief ? (
-                              <span style={brief}>{gig.brief}</span>
-                            ) : null}
-                          </span>
-                        </span>
-                      </button>
+                        onCancelWaitlist={() => {
+                          setWaitlistError("");
+                          setWaitlistGigId(null);
+                        }}
+                        onChangeWaitlistName={setName}
+                        onChangeWaitlistPhone={setPhone}
+                        onChangeWaitlistEmail={setEmail}
+                        onChangeWaitlistNote={setNote}
+                        onSubmitWaitlist={(e, g) => void submitWaitlist(e, g)}
+                      />
                     </li>
                   );
                 })}

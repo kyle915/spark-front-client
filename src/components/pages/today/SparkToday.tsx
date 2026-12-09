@@ -7,7 +7,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import {
+  usePreloadedQuery,
+  useQueryLoader,
+  type PreloadedQuery,
+} from "react-relay/hooks";
 import { Link, useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import { DashboardSkeleton } from "@/layout/PageSkeletons";
@@ -212,7 +216,47 @@ function EventRow({
   );
 }
 
-const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
+const TodayLowStockSection: React.FC<{
+  queryRef: PreloadedQuery<UpcomingLowStockShiftsQueryType>;
+}> = ({ queryRef }) => {
+  const lowStockData = usePreloadedQuery<UpcomingLowStockShiftsQueryType>(
+    UpcomingLowStockShiftsQuery,
+    queryRef,
+  );
+  const lowStockAlerts = useMemo<LowStockShiftItem[]>(
+    () =>
+      (lowStockData?.upcomingLowStockShifts ?? []).map((a) => ({
+        eventUuid: a.eventUuid,
+        brandName: a.brandName,
+        storeKey: a.storeKey,
+        store: a.store,
+        retailerName: a.retailerName,
+        address: a.address,
+        city: a.city,
+        state: a.state,
+        startTime: a.startTime,
+        startLocal: a.startLocal,
+        localDate: a.localDate,
+        hoursUntilStart: a.hoursUntilStart,
+        riskSource: a.riskSource,
+        riskDetail: a.riskDetail,
+        lastAuditDate: a.lastAuditDate,
+        latestFacings: a.latestFacings,
+        distributorName: a.distributorName,
+      })),
+    [lowStockData?.upcomingLowStockShifts],
+  );
+  if (lowStockAlerts.length === 0) return null;
+  return <LowStockGuardrailBanner alerts={lowStockAlerts} />;
+};
+
+const Inner: React.FC<{
+  apiKey: string | undefined;
+  pingQueryRef: PreloadedQuery<RecentLocationPingsQueryType>;
+  shiftQueryRef: PreloadedQuery<LiveShiftBoardQueryType>;
+  lowStockQueryRef: PreloadedQuery<UpcomingLowStockShiftsQueryType>;
+  now: Date;
+}> = ({ apiKey, pingQueryRef, shiftQueryRef, lowStockQueryRef, now }) => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
   const { isClient } = useSparkRole();
@@ -256,62 +300,13 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     );
   }, [todaysEvents, today]);
 
-  // Re-read the board and phone locations every minute. The refresh runs as
-  // a transition so the page (and the map's camera) stays put while it loads
-  // instead of dropping back to the skeleton. Must be useEffect so the
-  // interval cleans up on unmount.
-  const [tick, setTick] = useState(0);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      startTransition(() => {
-        setTick((t) => t + 1);
-        setNow(new Date());
-      });
-    }, 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const pingData = useLazyLoadQuery<RecentLocationPingsQueryType>(
+  const pingData = usePreloadedQuery<RecentLocationPingsQueryType>(
     RecentLocationPingsQuery,
-    // 120 min: walk-up may only ping at clock-in + while the check-in
-    // tab stays open; 30 min dropped anyone who clocked early and put
-    // the phone away.
-    { withinMinutes: 120, tenantId: tenantId || null },
-    { fetchPolicy: "network-only", fetchKey: tick },
+    pingQueryRef,
   );
-  const shiftData = useLazyLoadQuery<LiveShiftBoardQueryType>(
+  const shiftData = usePreloadedQuery<LiveShiftBoardQueryType>(
     LiveShiftBoardQuery,
-    { tenantId: tenantId || null },
-    { fetchPolicy: "store-and-network", fetchKey: tick },
-  );
-  const lowStockData = useLazyLoadQuery<UpcomingLowStockShiftsQueryType>(
-    UpcomingLowStockShiftsQuery,
-    { tenantId: tenantId || null, hours: 72 },
-    { fetchPolicy: "store-or-network", fetchKey: tick },
-  );
-  const lowStockAlerts = useMemo<LowStockShiftItem[]>(
-    () =>
-      (lowStockData?.upcomingLowStockShifts ?? []).map((a) => ({
-        eventUuid: a.eventUuid,
-        brandName: a.brandName,
-        storeKey: a.storeKey,
-        store: a.store,
-        retailerName: a.retailerName,
-        address: a.address,
-        city: a.city,
-        state: a.state,
-        startTime: a.startTime,
-        startLocal: a.startLocal,
-        localDate: a.localDate,
-        hoursUntilStart: a.hoursUntilStart,
-        riskSource: a.riskSource,
-        riskDetail: a.riskDetail,
-        lastAuditDate: a.lastAuditDate,
-        latestFacings: a.latestFacings,
-        distributorName: a.distributorName,
-      })),
-    [lowStockData?.upcomingLowStockShifts],
+    shiftQueryRef,
   );
 
   const board: BoardRow[] = useMemo(() => {
@@ -486,9 +481,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return (
       <div className="space-y-4">
         {tiles}
-        {lowStockAlerts.length > 0 ? (
-          <LowStockGuardrailBanner alerts={lowStockAlerts} />
-        ) : null}
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <TodayLowStockSection queryRef={lowStockQueryRef} />
+          </Suspense>
+        </ErrorBoundary>
         <p
           className="spark-card px-4 py-3 text-sm"
           style={{ color: "var(--spark-text-secondary)" }}
@@ -519,9 +516,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   return (
     <div className="space-y-4">
       {tiles}
-      {lowStockAlerts.length > 0 ? (
-        <LowStockGuardrailBanner alerts={lowStockAlerts} />
-      ) : null}
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <TodayLowStockSection queryRef={lowStockQueryRef} />
+        </Suspense>
+      </ErrorBoundary>
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="pill-group flex-wrap" role="group" aria-label="Filter today's shifts by status">
@@ -731,6 +730,72 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   );
 };
 
+const TodayPreloader: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
+  const { tenantId } = useAuthStore();
+  const [tick, setTick] = useState(0);
+  const [now, setNow] = useState(() => new Date());
+
+  const [pingQueryRef, loadPings] = useQueryLoader<RecentLocationPingsQueryType>(
+    RecentLocationPingsQuery,
+  );
+  const [shiftQueryRef, loadShifts] = useQueryLoader<LiveShiftBoardQueryType>(
+    LiveShiftBoardQuery,
+  );
+  const [lowStockQueryRef, loadLowStock] =
+    useQueryLoader<UpcomingLowStockShiftsQueryType>(UpcomingLowStockShiftsQuery);
+
+  // Re-read the board and phone locations every minute inside startTransition
+  // so the page and map camera stay put while refreshed queries stream in parallel.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      startTransition(() => {
+        setTick((t) => t + 1);
+        setNow(new Date());
+      });
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const fire = () => {
+      // 120 min: walk-up may only ping at clock-in + while the check-in
+      // tab stays open; 30 min dropped anyone who clocked early and put
+      // the phone away.
+      loadPings(
+        { withinMinutes: 120, tenantId: tenantId || null },
+        { fetchPolicy: "network-only" },
+      );
+      loadShifts(
+        { tenantId: tenantId || null },
+        { fetchPolicy: tick === 0 ? "store-and-network" : "network-only" },
+      );
+      loadLowStock(
+        { tenantId: tenantId || null, hours: 72 },
+        { fetchPolicy: tick === 0 ? "store-or-network" : "network-only" },
+      );
+    };
+    if (tick > 0) {
+      startTransition(fire);
+    } else {
+      fire();
+    }
+  }, [tenantId, tick, loadPings, loadShifts, loadLowStock]);
+
+  if (!pingQueryRef || !shiftQueryRef || !lowStockQueryRef) {
+    return <DashboardSkeleton />;
+  }
+
+  return (
+    <Inner
+      apiKey={apiKey}
+      pingQueryRef={pingQueryRef}
+      shiftQueryRef={shiftQueryRef}
+      lowStockQueryRef={lowStockQueryRef}
+      now={now}
+    />
+  );
+};
+
 export default function SparkToday() {
   const { isClient } = useSparkRole();
   const apiKey = (import.meta as { env?: Record<string, string> }).env
@@ -750,7 +815,7 @@ export default function SparkToday() {
         />
 
         <Suspense fallback={<DashboardSkeleton />}>
-          <Inner apiKey={apiKey} />
+          <TodayPreloader apiKey={apiKey} />
         </Suspense>
       </div>
     </Layout>

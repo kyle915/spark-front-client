@@ -140,7 +140,7 @@ describe("Track C frontend intelligence & workflow upgrades", () => {
     const host = readSrc("components/ai/AskSparkHost.tsx");
     expect(host).toContain("Boolean(activeTenantId) || !isClient");
 
-    const askAi = readSrc("components/ai/AskAiButton.tsx");
+    const askAi = readSrc("components/ai/AskAiModal.tsx");
     expect(askAi).toContain("streamBrandChat");
     expect(askAi).toContain("Ops · All Brands");
     expect(askAi).not.toContain("AskSparkHelpMutation");

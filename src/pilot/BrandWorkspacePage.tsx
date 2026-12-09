@@ -1,16 +1,24 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Check, Copy, ExternalLink, Link2, Trash2 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import { checkinUrl, providerSubmitUrl } from "@/utils/publicHosts";
+import {
+  checkinUrl,
+  clientOrigin,
+  providerSubmitUrl,
+  workspaceSharePublicUrl,
+} from "@/utils/publicHosts";
 import { workspaceRoleLabel } from "./pilotHelpers";
 import { PilotQueriesWorkspaceOverviewQuery } from "@/api/queries/PilotQueries";
 import {
   PilotMutationsAssignWorkMutation,
+  PilotMutationsCreateWorkspaceSharedLinkMutation,
   PilotMutationsInviteMemberMutation,
   PilotMutationsRegisterProviderMutation,
   PilotMutationsRespondAssignmentMutation,
   PilotMutationsRevokeMembershipMutation,
   PilotMutationsRevokeProviderMutation,
+  PilotMutationsRevokeWorkspaceSharedLinkMutation,
   PilotMutationsSetSourceInclusionMutation,
 } from "@/api/mutations/PilotBrandWorkspaceMutations";
 import type { PilotQueriesWorkspaceOverviewQuery as OverviewQueryType } from "@/api/queries/__generated__/PilotQueriesWorkspaceOverviewQuery.graphql";
@@ -21,6 +29,8 @@ import type { PilotMutationsRevokeProviderMutation as RevokeProviderType } from 
 import type { PilotMutationsAssignWorkMutation as AssignWorkType } from "@/api/mutations/__generated__/PilotMutationsAssignWorkMutation.graphql";
 import type { PilotMutationsRespondAssignmentMutation as RespondAssignType } from "@/api/mutations/__generated__/PilotMutationsRespondAssignmentMutation.graphql";
 import type { PilotMutationsSetSourceInclusionMutation as InclusionMutationType } from "@/api/mutations/__generated__/PilotMutationsSetSourceInclusionMutation.graphql";
+import type { PilotWorkspaceSharedLinkMutationsCreateMutation as CreateSharedLinkType } from "@/api/mutations/__generated__/PilotWorkspaceSharedLinkMutationsCreateMutation.graphql";
+import type { PilotWorkspaceSharedLinkMutationsRevokeMutation as RevokeSharedLinkType } from "@/api/mutations/__generated__/PilotWorkspaceSharedLinkMutationsRevokeMutation.graphql";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
@@ -39,6 +49,46 @@ const OK_BANNER_STYLE = {
   color: "var(--spark-ok-ink)",
   border: "1px solid var(--spark-ok-border)",
 } as const;
+
+interface MintedWorkspaceSharedLink {
+  token: string;
+  resourceType: string;
+  visitUuid: string | null;
+  label: string;
+  createdAt: string;
+  revoked?: boolean;
+}
+
+function sharedLinksStorageKey(tenantUuid: string): string {
+  return `@spark.workspaceSharedLinks.${tenantUuid}`;
+}
+
+function loadMintedSharedLinks(tenantUuid: string): MintedWorkspaceSharedLink[] {
+  if (typeof localStorage === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(sharedLinksStorageKey(tenantUuid));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as MintedWorkspaceSharedLink[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMintedSharedLinks(
+  tenantUuid: string,
+  links: MintedWorkspaceSharedLink[],
+): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(
+      sharedLinksStorageKey(tenantUuid),
+      JSON.stringify(links.slice(0, 30)),
+    );
+  } catch {
+    /* ignore storage errors */
+  }
+}
 
 const WorkspaceBody: React.FC<{ fetchKey: string | number; bump: () => void }> = ({
   fetchKey,
@@ -65,9 +115,53 @@ const WorkspaceBody: React.FC<{ fetchKey: string | number; bump: () => void }> =
     useMutation<RespondAssignType>(PilotMutationsRespondAssignmentMutation);
   const [commitInclusion] =
     useMutation<InclusionMutationType>(PilotMutationsSetSourceInclusionMutation);
+  const [commitCreateSharedLink, creatingSharedLink] =
+    useMutation<CreateSharedLinkType>(
+      PilotMutationsCreateWorkspaceSharedLinkMutation,
+    );
+  const [commitRevokeSharedLink, revokingSharedLink] =
+    useMutation<RevokeSharedLinkType>(
+      PilotMutationsRevokeWorkspaceSharedLinkMutation,
+    );
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  // Shared Workspace Links state
+  const [shareResourceType, setShareResourceType] = useState<
+    "buyer_report" | "visit"
+  >("buyer_report");
+  const [shareVisitUuid, setShareVisitUuid] = useState("");
+  const [manualRevokeToken, setManualRevokeToken] = useState("");
+  const [revokingToken, setRevokingToken] = useState<string | null>(null);
+  const [sharedLinks, setSharedLinks] = useState<MintedWorkspaceSharedLink[]>(
+    [],
+  );
+
+  const tenantUuid = ws?.tenantUuid ?? "";
+  useEffect(() => {
+    if (!tenantUuid) {
+      setSharedLinks([]);
+      return;
+    }
+    setSharedLinks(loadMintedSharedLinks(tenantUuid));
+  }, [tenantUuid]);
+
+  const visitOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Array<{ uuid: string; label: string }> = [];
+    for (const a of ws?.assignments ?? []) {
+      if (!a.visitUuid || seen.has(a.visitUuid)) continue;
+      seen.add(a.visitUuid);
+      out.push({
+        uuid: a.visitUuid,
+        label: [a.storeLabel || a.programName || "Visit", a.providerName]
+          .filter(Boolean)
+          .join(" · "),
+      });
+    }
+    return out;
+  }, [ws?.assignments]);
 
   // Register provider state
   const [provName, setProvName] = useState("");
@@ -677,6 +771,427 @@ const WorkspaceBody: React.FC<{ fetchKey: string | number; bump: () => void }> =
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+
+      {/* Pending Workspace Invitations */}
+      {ws.isBrandAdmin && ws.invitations.length > 0 && (
+        <section className="spark-card p-5 space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="display text-lg font-bold">
+              Pending Workspace Invitations
+            </h2>
+            <span className="text-xs mono tab-num" style={META}>
+              {ws.invitations.length} pending
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr style={META}>
+                  <th className="py-2 pr-3">Email</th>
+                  <th className="py-2 pr-3">Role</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">Expires</th>
+                  <th className="py-2 text-right">Invite Link</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ws.invitations.map((inv) => {
+                  const inviteUrl = `${clientOrigin()}/workspace-invite/${encodeURIComponent(inv.token)}`;
+                  const key = `inv:${inv.uuid}`;
+                  return (
+                    <tr
+                      key={inv.uuid}
+                      style={{ borderTop: "1px solid var(--spark-border)" }}
+                    >
+                      <td className="py-2.5 pr-3 font-medium">{inv.email}</td>
+                      <td className="py-2.5 pr-3">
+                        {workspaceRoleLabel(inv.workspaceRole)}
+                        {inv.providerName ? ` · ${inv.providerName}` : ""}
+                      </td>
+                      <td className="py-2.5 pr-3 mono">{inv.status}</td>
+                      <td className="py-2.5 pr-3 mono tab-num" style={META}>
+                        {inv.expiresAt ? inv.expiresAt.slice(0, 10) : "—"}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void copyLink(inviteUrl, key)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                          style={FIELD_STYLE}
+                        >
+                          {copiedCode === key ? (
+                            <Check size={12} aria-hidden="true" />
+                          ) : (
+                            <Copy size={12} aria-hidden="true" />
+                          )}
+                          <span>
+                            {copiedCode === key ? "Copied invite link" : "Copy invite link"}
+                          </span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Shared Workspace Links */}
+      {(ws.isBrandAdmin || ws.canEditBrandOps || ws.canViewConsolidated) && (
+        <section className="spark-card p-5 space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="display text-lg font-bold flex items-center gap-2">
+                <Link2 size={16} aria-hidden="true" />
+                <span>Shared Workspace Links</span>
+              </h2>
+              <p className="text-xs mt-0.5" style={META}>
+                Mint revocable read-only links on client.igniteproductions.co (/workspace-share/:token) for buyers or leadership.
+              </p>
+            </div>
+            <span className="text-xs mono tab-num" style={META}>
+              {sharedLinks.filter((l) => !l.revoked).length} active
+            </span>
+          </div>
+
+          <form
+            className="grid grid-cols-1 sm:grid-cols-4 gap-2.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const visitArg =
+                shareResourceType === "visit"
+                  ? shareVisitUuid.trim() || null
+                  : null;
+              commitCreateSharedLink({
+                variables: {
+                  resourceType: shareResourceType,
+                  visitUuid: visitArg,
+                },
+                onCompleted: (res, errors) => {
+                  const out = res?.createWorkspaceSharedLink;
+                  if (errors?.length || !out?.ok || !out.targetUuid) {
+                    setFeedback(
+                      out?.error ||
+                        errors?.[0]?.message ||
+                        "Could not mint shared workspace link.",
+                    );
+                    return;
+                  }
+                  const newToken = out.targetUuid;
+                  const shareUrl = workspaceSharePublicUrl(newToken);
+                  const visitMatch = visitOptions.find((v) => v.uuid === visitArg);
+                  const nextEntry: MintedWorkspaceSharedLink = {
+                    token: newToken,
+                    resourceType: shareResourceType,
+                    visitUuid: visitArg,
+                    label:
+                      shareResourceType === "buyer_report"
+                        ? "Weekly Buyer Store Report"
+                        : visitMatch
+                          ? `Visit Recap · ${visitMatch.label}`
+                          : visitArg
+                            ? `Visit Recap · ${visitArg.slice(0, 8)}`
+                            : "Canonical Visit Recap",
+                    createdAt: new Date().toISOString(),
+                    revoked: false,
+                  };
+                  setSharedLinks((prev) => {
+                    const updated = [
+                      nextEntry,
+                      ...prev.filter((item) => item.token !== newToken),
+                    ];
+                    if (tenantUuid) saveMintedSharedLinks(tenantUuid, updated);
+                    return updated;
+                  });
+                  setShareVisitUuid("");
+                  void copyLink(shareUrl, `share:${newToken}`);
+                  setFeedback(
+                    `Minted shared link (${shareUrl}) and copied to clipboard.`,
+                  );
+                  bump();
+                },
+                onError: (err) => {
+                  setFeedback(
+                    err.message || "Could not mint shared workspace link.",
+                  );
+                },
+              });
+            }}
+          >
+            <select
+              aria-label="Shared link resource type"
+              value={shareResourceType}
+              onChange={(e) =>
+                setShareResourceType(
+                  e.target.value === "visit" ? "visit" : "buyer_report",
+                )
+              }
+              className="px-3 py-2 rounded-xl text-xs"
+              style={FIELD_STYLE}
+            >
+              <option value="buyer_report">Weekly Buyer Store Report</option>
+              <option value="visit">Canonical Visit Recap</option>
+            </select>
+
+            {shareResourceType === "visit" ? (
+              visitOptions.length > 0 ? (
+                <select
+                  aria-label="Select visit for shared link"
+                  value={shareVisitUuid}
+                  onChange={(e) => setShareVisitUuid(e.target.value)}
+                  className="px-3 py-2 rounded-xl text-xs sm:col-span-2"
+                  style={FIELD_STYLE}
+                >
+                  <option value="">Latest workspace visit (auto)</option>
+                  {visitOptions.map((v) => (
+                    <option key={v.uuid} value={v.uuid}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={shareVisitUuid}
+                  onChange={(e) => setShareVisitUuid(e.target.value)}
+                  placeholder="Optional visit UUID (blank for latest)"
+                  className="px-3 py-2 rounded-xl text-xs sm:col-span-2 mono"
+                  style={FIELD_STYLE}
+                />
+              )
+            ) : (
+              <div
+                className="px-3 py-2 rounded-xl text-xs sm:col-span-2 flex items-center"
+                style={{
+                  ...META,
+                  border: "1px dashed var(--spark-border)",
+                }}
+              >
+                Read-only share link for this brand&apos;s live buyer store report (30-day expiry)
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={creatingSharedLink}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+              style={PRIMARY_BTN_STYLE}
+            >
+              {creatingSharedLink ? "Minting…" : "+ Mint Shared Link"}
+            </button>
+          </form>
+
+          {sharedLinks.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr style={META}>
+                    <th className="py-2 pr-3">Shared Resource</th>
+                    <th className="py-2 pr-3">Token</th>
+                    <th className="py-2 pr-3">Created</th>
+                    <th className="py-2 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sharedLinks.map((link) => {
+                    const url = workspaceSharePublicUrl(link.token);
+                    const copyKey = `share:${link.token}`;
+                    const isRevoking = revokingToken === link.token;
+                    return (
+                      <tr
+                        key={link.token}
+                        style={{ borderTop: "1px solid var(--spark-border)" }}
+                      >
+                        <td className="py-2.5 pr-3">
+                          <span className="font-medium">{link.label}</span>
+                          {link.revoked ? (
+                            <span
+                              className="ml-2 mono text-[10px] uppercase px-1.5 py-0.5 rounded"
+                              style={{
+                                color: "var(--spark-flag-ink, #a8340f)",
+                                border: "1px solid rgba(239,90,42,0.35)",
+                              }}
+                            >
+                              Revoked
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="py-2.5 pr-3 mono text-[11px]" style={META}>
+                          {link.token.slice(0, 18)}…
+                        </td>
+                        <td className="py-2.5 pr-3 mono tab-num" style={META}>
+                          {link.createdAt.slice(0, 10)}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                            {!link.revoked ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void copyLink(url, copyKey)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                                  style={OK_BANNER_STYLE}
+                                >
+                                  {copiedCode === copyKey ? (
+                                    <Check size={12} aria-hidden="true" />
+                                  ) : (
+                                    <Copy size={12} aria-hidden="true" />
+                                  )}
+                                  <span>
+                                    {copiedCode === copyKey ? "Copied" : "Copy link"}
+                                  </span>
+                                </button>
+                                <a
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs no-underline"
+                                  style={FIELD_STYLE}
+                                >
+                                  <span>Open</span>
+                                  <ExternalLink size={11} aria-hidden="true" />
+                                </a>
+                                {(ws.isBrandAdmin || ws.canEditBrandOps) && (
+                                  <button
+                                    type="button"
+                                    disabled={isRevoking || revokingSharedLink}
+                                    onClick={() => {
+                                      setRevokingToken(link.token);
+                                      commitRevokeSharedLink({
+                                        variables: { token: link.token },
+                                        onCompleted: (res, errors) => {
+                                          setRevokingToken(null);
+                                          const out =
+                                            res?.revokeWorkspaceSharedLink;
+                                          if (errors?.length || !out?.ok) {
+                                            setFeedback(
+                                              out?.error ||
+                                                errors?.[0]?.message ||
+                                                "Could not revoke shared link.",
+                                            );
+                                            return;
+                                          }
+                                          setSharedLinks((prev) => {
+                                            const updated = prev.map((item) =>
+                                              item.token === link.token
+                                                ? { ...item, revoked: true }
+                                                : item,
+                                            );
+                                            if (tenantUuid) {
+                                              saveMintedSharedLinks(
+                                                tenantUuid,
+                                                updated,
+                                              );
+                                            }
+                                            return updated;
+                                          });
+                                          setFeedback(
+                                            `Revoked shared link ${link.token.slice(0, 14)}….`,
+                                          );
+                                          bump();
+                                        },
+                                        onError: (err) => {
+                                          setRevokingToken(null);
+                                          setFeedback(
+                                            err.message ||
+                                              "Could not revoke shared link.",
+                                          );
+                                        },
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                    style={{
+                                      color: "var(--spark-flag-ink, #a8340f)",
+                                      border: "1px solid rgba(239,90,42,0.35)",
+                                    }}
+                                  >
+                                    <Trash2 size={11} aria-hidden="true" />
+                                    <span>{isRevoking ? "Revoking…" : "Revoke"}</span>
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <span style={META}>Access disabled</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-xs m-0" style={META}>
+              No shared workspace links minted from this browser yet. Mint one above to share a read-only link.
+            </p>
+          )}
+
+          {(ws.isBrandAdmin || ws.canEditBrandOps) && (
+            <form
+              className="flex flex-wrap items-center gap-2 pt-2"
+              style={{ borderTop: "1px solid var(--spark-border)" }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = manualRevokeToken.trim();
+                if (!clean) return;
+                setRevokingToken(clean);
+                commitRevokeSharedLink({
+                  variables: { token: clean },
+                  onCompleted: (res, errors) => {
+                    setRevokingToken(null);
+                    const out = res?.revokeWorkspaceSharedLink;
+                    if (errors?.length || !out?.ok) {
+                      setFeedback(
+                        out?.error ||
+                          errors?.[0]?.message ||
+                          "Could not revoke token.",
+                      );
+                      return;
+                    }
+                    setManualRevokeToken("");
+                    setSharedLinks((prev) => {
+                      const updated = prev.map((item) =>
+                        item.token === clean ? { ...item, revoked: true } : item,
+                      );
+                      if (tenantUuid) saveMintedSharedLinks(tenantUuid, updated);
+                      return updated;
+                    });
+                    setFeedback(`Revoked shared link token ${clean.slice(0, 14)}….`);
+                    bump();
+                  },
+                  onError: (err) => {
+                    setRevokingToken(null);
+                    setFeedback(err.message || "Could not revoke token.");
+                  },
+                });
+              }}
+            >
+              <input
+                type="text"
+                value={manualRevokeToken}
+                onChange={(e) => setManualRevokeToken(e.target.value)}
+                placeholder="Revoke any previously shared token (wsl_…)"
+                className="px-3 py-1.5 rounded-lg text-xs mono flex-1 min-w-[220px]"
+                style={FIELD_STYLE}
+              />
+              <button
+                type="submit"
+                disabled={!manualRevokeToken.trim() || revokingSharedLink}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={{
+                  color: "var(--spark-flag-ink, #a8340f)",
+                  border: "1px solid rgba(239,90,42,0.35)",
+                }}
+              >
+                Revoke token
+              </button>
+            </form>
+          )}
         </section>
       )}
 

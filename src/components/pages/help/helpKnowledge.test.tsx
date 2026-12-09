@@ -52,8 +52,10 @@ describe("Spark Help Knowledge Base, Chat AI Assist & Client/Admin Boundaries", 
       resolve(__dirname, "../../../layout/SparkSidebar.tsx"),
       "utf8",
     );
-    // Keep the System sidebar lean — Help Knowledge lives contextually inside /chat for admins
-    expect(sidebar).not.toContain('to: "/help-knowledge"');
+    // Admin-only AI Knowledge Base entry in sidebar must stay strictly gated with adminOnly: true
+    expect(sidebar).toMatch(
+      /to:\s*"\/help-knowledge",\s*adminOnly:\s*true/,
+    );
 
     const chatPage = readFileSync(
       resolve(__dirname, "../../../chat/SparkChatPage.tsx"),

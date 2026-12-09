@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -53,10 +54,17 @@ import { DeleteInvoiceMutation } from "@/api/mutations/DeleteInvoiceMutation";
 import type { DeleteInvoiceMutation as DeleteInvoiceMutationType } from "@api/mutations/__generated__/DeleteInvoiceMutation.graphql";
 import { GenerateDraftInvoiceMutation } from "@/api/mutations/GenerateDraftInvoiceMutation";
 import type { GenerateDraftInvoiceMutation as GenerateDraftInvoiceMutationType } from "@api/mutations/__generated__/GenerateDraftInvoiceMutation.graphql";
+import { UnbilledRevenueRollupQuery } from "@/api/queries/UnbilledRevenueRollupQuery";
+import type { UnbilledRevenueRollupQuery as UnbilledRevenueRollupQueryType } from "@api/queries/__generated__/UnbilledRevenueRollupQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { invoicePublicUrl } from "@/utils/publicHosts";
+import {
+  ROLLUP_WINDOW_PRESETS,
+  rollupWindowDates,
+  type RollupWindowPreset,
+} from "./unbilledRollupWindow";
 
 /**
  * Spark v2 — Billing & Invoices (Stripe + Midday web pattern).
@@ -1764,11 +1772,248 @@ function stripPct(raw: string | null | undefined): string {
   return String(raw).trim().replace(/[$%,]/g, "");
 }
 
+type GenerateTarget = {
+  tenantId: string;
+  tenantName?: string | null;
+  startDate?: string;
+  endDate?: string;
+};
+
+const UnbilledRevenueRollupCard: React.FC<{
+  windowPreset: RollupWindowPreset;
+  onChangeWindow: (next: RollupWindowPreset) => void;
+  refreshKey: number;
+  onGenerateForBrand: (target: GenerateTarget) => void;
+}> = ({ windowPreset, onChangeWindow, refreshKey, onGenerateForBrand }) => {
+  const { startDate, endDate } = useMemo(
+    () => rollupWindowDates(windowPreset),
+    [windowPreset],
+  );
+  const data = useLazyLoadQuery<UnbilledRevenueRollupQueryType>(
+    UnbilledRevenueRollupQuery,
+    { startDate, endDate },
+    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+  );
+  const rollup = data?.unbilledRevenueRollup;
+  const rows = rollup?.rows ?? [];
+  const [expanded, setExpanded] = useState(true);
+
+  if (!rollup) return null;
+
+  const hasUnbilled = rollup.totalUnbilledEvents > 0 && rows.length > 0;
+
+  return (
+    <section
+      aria-label="Unbilled Completed Shifts"
+      className="spark-card overflow-hidden"
+      style={{
+        borderColor: hasUnbilled ? "rgba(245, 158, 11, 0.36)" : undefined,
+      }}
+    >
+      <div className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="flex items-center gap-2.5 text-left bg-transparent border-0 p-0 cursor-pointer min-w-0 flex-1"
+          style={{ color: "var(--spark-text)" }}
+        >
+          <span
+            className="inline-flex items-center justify-center w-6 h-6 rounded-md shrink-0"
+            style={{
+              background: "var(--spark-surface-2)",
+              color: "var(--spark-text-meta)",
+            }}
+          >
+            {expanded ? (
+              <ChevronDown size={14} strokeWidth={2} aria-hidden />
+            ) : (
+              <ChevronRight size={14} strokeWidth={2} aria-hidden />
+            )}
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold tracking-tight">
+                Unbilled Completed Shifts
+              </span>
+              <span
+                className="mono text-[11px] font-semibold px-2 py-0.5 rounded-full tab-num"
+                style={
+                  hasUnbilled
+                    ? {
+                        background: "var(--spark-warn-badge-bg, rgba(245, 158, 11, 0.14))",
+                        color: "var(--spark-warn-badge-ink, var(--spark-gold))",
+                        border: "1px solid rgba(245, 158, 11, 0.3)",
+                      }
+                    : {
+                        background: "var(--spark-ok-bg)",
+                        color: "var(--spark-ok-ink)",
+                        border: "1px solid var(--spark-ok-border)",
+                      }
+                }
+              >
+                {rollup.totalUnbilledEvents} shift
+                {rollup.totalUnbilledEvents === 1 ? "" : "s"}
+              </span>
+              {hasUnbilled ? (
+                <span
+                  className="mono text-xs font-bold tab-num"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {formatMoney(rollup.totalEstimatedRevenue, "USD")} est. billable
+                </span>
+              ) : null}
+            </div>
+            <p
+              className="text-[11px] m-0 mt-0.5"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {hasUnbilled
+                ? `Across ${rows.length} brand${rows.length === 1 ? "" : "s"} (${formatDate(rollup.startDate)} – ${formatDate(rollup.endDate)})`
+                : `All completed shifts from ${formatDate(rollup.startDate)} – ${formatDate(rollup.endDate)} are invoiced.`}
+            </p>
+          </div>
+        </button>
+
+        <div
+          className="inline-flex items-center gap-1 p-0.5 rounded-lg shrink-0"
+          role="group"
+          aria-label="Unbilled shift window"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          {ROLLUP_WINDOW_PRESETS.map((p) => {
+            const active = windowPreset === p.key;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChangeWindow(p.key)}
+                className="mono text-[10.5px] font-semibold px-2 py-1 rounded-md border-0 cursor-pointer transition"
+                style={
+                  active
+                    ? {
+                        background: "var(--spark-surface)",
+                        color: "var(--spark-text)",
+                        boxShadow: "0 1px 2px rgba(0,0,0,0.16)",
+                      }
+                    : {
+                        background: "transparent",
+                        color: "var(--spark-text-meta)",
+                      }
+                }
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {expanded && hasUnbilled ? (
+        <div
+          className="border-t max-h-[260px] overflow-y-auto divide-y"
+          style={{
+            borderColor: "var(--spark-hairline, var(--spark-border))",
+            background: "var(--spark-surface-2)",
+          }}
+        >
+          {rows.map((row) => {
+            const rangeStart = row.earliestDate || rollup.startDate;
+            const rangeEnd = row.latestDate || rollup.endDate;
+            return (
+              <div
+                key={row.tenantId}
+                className="px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap"
+                style={{
+                  borderColor: "var(--spark-hairline, var(--spark-border))",
+                }}
+              >
+                <div className="min-w-0 flex-1">
+                  <p
+                    className="text-xs font-semibold m-0 truncate"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {row.tenantName}
+                  </p>
+                  <p
+                    className="mono text-[11px] m-0 mt-0.5 tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {row.unbilledEventsCount} completed shift
+                    {row.unbilledEventsCount === 1 ? "" : "s"}
+                    {row.earliestDate ? (
+                      <>
+                        {" "}· {formatDate(row.earliestDate)}
+                        {row.latestDate && row.latestDate !== row.earliestDate
+                          ? ` – ${formatDate(row.latestDate)}`
+                          : ""}
+                      </>
+                    ) : null}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="text-right">
+                    <p
+                      className="mono text-xs font-bold tab-num m-0"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {row.estimatedRevenue > 0
+                        ? formatMoney(row.estimatedRevenue, "USD")
+                        : "Rate card needed"}
+                    </p>
+                    <p
+                      className="text-[10px] m-0"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      est. billable
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onGenerateForBrand({
+                        tenantId: row.tenantId,
+                        tenantName: row.tenantName,
+                        startDate: rangeStart,
+                        endDate: rangeEnd,
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
+                    style={primaryButton}
+                  >
+                    <Sparkles size={12.5} aria-hidden />
+                    <span>Generate Draft</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </section>
+  );
+};
+
 const GenerateFromEventsModal: React.FC<{
   tenantId: string;
+  tenantName?: string | null;
+  initialStartDate?: string;
+  initialEndDate?: string;
   onClose: () => void;
   onGenerated: () => void;
-}> = ({ tenantId, onClose, onGenerated }) => {
+}> = ({
+  tenantId,
+  tenantName,
+  initialStartDate,
+  initialEndDate,
+  onClose,
+  onGenerated,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const defaultStart = useMemo(() => {
@@ -1776,8 +2021,8 @@ const GenerateFromEventsModal: React.FC<{
     d.setDate(1);
     return d.toISOString().slice(0, 10);
   }, []);
-  const [startDate, setStartDate] = useState(defaultStart);
-  const [endDate, setEndDate] = useState(today);
+  const [startDate, setStartDate] = useState(initialStartDate || defaultStart);
+  const [endDate, setEndDate] = useState(initialEndDate || today);
   const [dueInDays, setDueInDays] = useState("30");
   const [notes, setNotes] = useState("");
   const [commitGenerate, generating] =
@@ -1828,7 +2073,9 @@ const GenerateFromEventsModal: React.FC<{
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold m-0">Generate draft from events</h2>
+            <h2 className="text-base font-bold m-0">
+              Generate draft from events{tenantName ? ` · ${tenantName}` : ""}
+            </h2>
             <p className="text-xs mt-1 m-0" style={{ color: "var(--spark-text-meta)" }}>
               Pulls completed, unbilled shifts in this date range using the brand&apos;s active rate card plus approved pass-through expenses.
             </p>
@@ -1942,7 +2189,8 @@ export default function SparkBilling() {
   const [searchQuery, setSearchQuery] = useState("");
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [generateOpen, setGenerateOpen] = useState(false);
+  const [generateTarget, setGenerateTarget] = useState<GenerateTarget | null>(null);
+  const [rollupWindow, setRollupWindow] = useState<RollupWindowPreset>("90d");
   const [editing, setEditing] = useState<Invoice | null>(null);
 
   const [meta, setMeta] = useState<{
@@ -2016,7 +2264,7 @@ export default function SparkBilling() {
               {!readOnly && tenantId ? (
                 <button
                   type="button"
-                  onClick={() => setGenerateOpen(true)}
+                  onClick={() => setGenerateTarget({ tenantId })}
                   className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85"
                   style={ghostButton}
                 >
@@ -2038,6 +2286,19 @@ export default function SparkBilling() {
             </div>
           }
         />
+
+        {!readOnly ? (
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <UnbilledRevenueRollupCard
+                windowPreset={rollupWindow}
+                onChangeWindow={setRollupWindow}
+                refreshKey={refreshKey}
+                onGenerateForBrand={(target) => setGenerateTarget(target)}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        ) : null}
 
         <Suspense fallback={<PanelSkeleton label="Loading invoices" />}>
           <BillingLedgerBody
@@ -2064,10 +2325,14 @@ export default function SparkBilling() {
           onSaved={refresh}
         />
       )}
-      {!readOnly && generateOpen && tenantId && (
+      {!readOnly && generateTarget && (
         <GenerateFromEventsModal
-          tenantId={tenantId}
-          onClose={() => setGenerateOpen(false)}
+          key={`${generateTarget.tenantId}:${generateTarget.startDate ?? ""}:${generateTarget.endDate ?? ""}`}
+          tenantId={generateTarget.tenantId}
+          tenantName={generateTarget.tenantName}
+          initialStartDate={generateTarget.startDate}
+          initialEndDate={generateTarget.endDate}
+          onClose={() => setGenerateTarget(null)}
           onGenerated={refresh}
         />
       )}

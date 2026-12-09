@@ -20,13 +20,12 @@ import { inputColorScheme } from "@/theme/inputColorScheme";
 import { cleanEventName, formatEventDate } from "@/utils/eventLabel";
 
 /**
- * P&L — the cost side of every activation, finally in one place.
+ * P&L — live cost, billable revenue, and agency gross margin per activation.
  *
- * labor = first clock-in → last clock-out per BA × their booked rate
+ * labor = first clock-in -> last clock-out per BA x their booked rate
  * (a booked BA with no clock pair falls back to the event's scheduled
- * duration — those rows say "est."); spend = expense receipts. Rows
- * with BAs missing a booked rate show the gap explicitly so a low
- * number reads as INCOMPLETE, not cheap.
+ * duration — those rows say "est."); spend = expense receipts; revenue =
+ * invoiced line items or active rate-card estimate.
  */
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -53,6 +52,8 @@ const moneyExact = (v: number) =>
     maximumFractionDigits: 2,
   });
 
+const fmtPct = (v: number) => `${v.toFixed(1)}%`;
+
 // A function so the colour scheme is read at render, not at import.
 const inputStyle = (): React.CSSProperties => ({
   padding: "8px 10px",
@@ -74,6 +75,11 @@ export interface PnlRow {
   readonly totalCost: number;
   readonly estimated: boolean;
   readonly missingRates: number;
+  readonly billableRevenue?: number | null;
+  readonly invoicedRevenue?: number | null;
+  readonly grossMargin?: number | null;
+  readonly grossMarginPct?: number | null;
+  readonly isBilled?: boolean | null;
 }
 
 export type PnlSortKey =
@@ -83,7 +89,9 @@ export type PnlSortKey =
   | "hours"
   | "laborCost"
   | "spend"
-  | "totalCost";
+  | "totalCost"
+  | "billableRevenue"
+  | "grossMargin";
 
 export interface PnlSortState {
   key: PnlSortKey;
@@ -104,12 +112,54 @@ const SortGlyph: React.FC<{
   return <ArrowUpDown size={11} strokeWidth={1.75} className="opacity-45" aria-hidden />;
 };
 
+function billingBadgeMeta(row: PnlRow): {
+  label: "Invoiced" | "Estimated" | "Unbilled";
+  title: string;
+  style: React.CSSProperties;
+} | null {
+  if (row.isBilled === true) {
+    return {
+      label: "Invoiced",
+      title: "Linked to a non-void client invoice",
+      style: {
+        background: "var(--spark-ok-bg, rgba(197, 245, 70, 0.14))",
+        color: "var(--spark-ok-ink, var(--spark-lime))",
+        border: "1px solid var(--spark-ok-border, rgba(197, 245, 70, 0.35))",
+      },
+    };
+  }
+  if (row.isBilled === false) {
+    if (row.billableRevenue != null) {
+      return {
+        label: "Estimated",
+        title: "Unbilled shift — revenue estimated from active rate card",
+        style: {
+          background: "var(--spark-warn-badge-bg, rgba(245, 158, 11, 0.14))",
+          color: "var(--spark-warn-badge-ink, var(--spark-gold))",
+          border: "1px solid rgba(245, 158, 11, 0.32)",
+        },
+      };
+    }
+    return {
+      label: "Unbilled",
+      title: "Not yet invoiced — no active rate card matched",
+      style: {
+        background: "rgba(239, 90, 42, 0.12)",
+        color: "var(--spark-orange)",
+        border: "1px solid rgba(239, 90, 42, 0.35)",
+      },
+    };
+  }
+  return null;
+}
+
 export const EventPnlView: React.FC<{
   rows: readonly PnlRow[];
   start: string;
   end: string;
   initialSearch?: string;
   initialFlaggedOnly?: boolean;
+  initialUnbilledOnly?: boolean;
   initialSort?: PnlSortState | null;
 }> = ({
   rows,
@@ -117,14 +167,20 @@ export const EventPnlView: React.FC<{
   end,
   initialSearch = "",
   initialFlaggedOnly = false,
+  initialUnbilledOnly = false,
   initialSort = null,
 }) => {
   const [search, setSearch] = useState(initialSearch);
   const [flaggedOnly, setFlaggedOnly] = useState(initialFlaggedOnly);
+  const [unbilledOnly, setUnbilledOnly] = useState(initialUnbilledOnly);
   const [sort, setSort] = useState<PnlSortState | null>(initialSort);
 
   const flaggedCount = useMemo(
     () => rows.filter((r) => r.estimated || r.missingRates > 0).length,
+    [rows],
+  );
+  const allUnbilledCount = useMemo(
+    () => rows.filter((r) => r.isBilled === false).length,
     [rows],
   );
 
@@ -132,6 +188,7 @@ export const EventPnlView: React.FC<{
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (flaggedOnly && !r.estimated && r.missingRates <= 0) return false;
+      if (unbilledOnly && r.isBilled !== false) return false;
       if (!q) return true;
       const cleaned = (cleanEventName(r.name) || r.name).toLowerCase();
       const raw = (r.name ?? "").toLowerCase();
@@ -144,7 +201,7 @@ export const EventPnlView: React.FC<{
         dateFmt.includes(q)
       );
     });
-  }, [rows, search, flaggedOnly]);
+  }, [rows, search, flaggedOnly, unbilledOnly]);
 
   const sortedRows = useMemo(() => {
     if (!sort) return filteredRows;
@@ -168,6 +225,13 @@ export const EventPnlView: React.FC<{
           if (!ad) return 1;
           if (!bd) return -1;
           cmp = ad.localeCompare(bd);
+        } else if (key === "billableRevenue" || key === "grossMargin") {
+          const av = a.row[key];
+          const bv = b.row[key];
+          if (av == null && bv == null) return a.index - b.index;
+          if (av == null) return 1;
+          if (bv == null) return -1;
+          cmp = av - bv;
         } else {
           cmp = a.row[key] - b.row[key];
         }
@@ -177,26 +241,47 @@ export const EventPnlView: React.FC<{
       .map(({ row }) => row);
   }, [filteredRows, sort]);
 
-  const totals = useMemo(
-    () =>
-      sortedRows.reduce(
-        (t, r) => ({
-          baCount: t.baCount + r.baCount,
-          labor: t.labor + r.laborCost,
-          spend: t.spend + r.spend,
-          total: t.total + r.totalCost,
-          hours: t.hours + r.hours,
-          missing: t.missing + r.missingRates,
-        }),
-        { baCount: 0, labor: 0, spend: 0, total: 0, hours: 0, missing: 0 },
-      ),
-    [sortedRows],
-  );
+  const totals = useMemo(() => {
+    const acc = sortedRows.reduce(
+      (t, r) => ({
+        baCount: t.baCount + r.baCount,
+        labor: t.labor + r.laborCost,
+        spend: t.spend + r.spend,
+        total: t.total + r.totalCost,
+        hours: t.hours + r.hours,
+        missing: t.missing + r.missingRates,
+        billableRevenue:
+          t.billableRevenue + (r.billableRevenue != null ? r.billableRevenue : 0),
+        invoicedRevenue:
+          t.invoicedRevenue + (r.invoicedRevenue != null ? r.invoicedRevenue : 0),
+        hasRevenue: t.hasRevenue || r.billableRevenue != null,
+        unbilledCount: t.unbilledCount + (r.isBilled === false ? 1 : 0),
+      }),
+      {
+        baCount: 0,
+        labor: 0,
+        spend: 0,
+        total: 0,
+        hours: 0,
+        missing: 0,
+        billableRevenue: 0,
+        invoicedRevenue: 0,
+        hasRevenue: false,
+        unbilledCount: 0,
+      },
+    );
+    const grossMargin = acc.hasRevenue ? acc.billableRevenue - acc.total : null;
+    const grossMarginPct =
+      grossMargin != null && acc.billableRevenue > 0
+        ? (grossMargin / acc.billableRevenue) * 100
+        : null;
+    return { ...acc, grossMargin, grossMarginPct };
+  }, [sortedRows]);
 
   const avgPerHour = totals.hours > 0 ? totals.total / totals.hours : null;
   const avgPerEvent =
     sortedRows.length > 0 ? totals.total / sortedRows.length : null;
-  const isFiltered = search.trim().length > 0 || flaggedOnly;
+  const isFiltered = search.trim().length > 0 || flaggedOnly || unbilledOnly;
 
   const toggleSort = (key: PnlSortKey) => {
     setSort((prev) => {
@@ -252,11 +337,17 @@ export const EventPnlView: React.FC<{
         "Labor",
         "Spend",
         "Total",
+        "Billable revenue",
+        "Invoiced revenue",
+        "Gross margin",
+        "Gross margin %",
+        "Billing status",
         "Estimated",
         "Missing rates",
       ].join(","),
-      ...sortedRows.map((r) =>
-        [
+      ...sortedRows.map((r) => {
+        const badge = billingBadgeMeta(r);
+        return [
           r.date ?? "",
           `"${(r.name ?? "").replace(/"/g, '""')}"`,
           r.baCount,
@@ -264,11 +355,31 @@ export const EventPnlView: React.FC<{
           r.laborCost.toFixed(2),
           r.spend.toFixed(2),
           r.totalCost.toFixed(2),
+          r.billableRevenue != null ? r.billableRevenue.toFixed(2) : "",
+          r.invoicedRevenue != null ? r.invoicedRevenue.toFixed(2) : "",
+          r.grossMargin != null ? r.grossMargin.toFixed(2) : "",
+          r.grossMarginPct != null ? r.grossMarginPct.toFixed(1) : "",
+          badge?.label ?? "",
           r.estimated ? "yes" : "",
           r.missingRates || "",
-        ].join(","),
-      ),
-      `,TOTAL,${totals.baCount},${totals.hours.toFixed(1)},${totals.labor.toFixed(2)},${totals.spend.toFixed(2)},${totals.total.toFixed(2)},,`,
+        ].join(",");
+      }),
+      [
+        "",
+        "TOTAL",
+        totals.baCount,
+        totals.hours.toFixed(1),
+        totals.labor.toFixed(2),
+        totals.spend.toFixed(2),
+        totals.total.toFixed(2),
+        totals.hasRevenue ? totals.billableRevenue.toFixed(2) : "",
+        totals.invoicedRevenue > 0 ? totals.invoicedRevenue.toFixed(2) : "",
+        totals.grossMargin != null ? totals.grossMargin.toFixed(2) : "",
+        totals.grossMarginPct != null ? totals.grossMarginPct.toFixed(1) : "",
+        totals.unbilledCount > 0 ? `${totals.unbilledCount} unbilled` : "",
+        "",
+        "",
+      ].join(","),
     ];
     const blob = new Blob([lines.join("\n")], {
       type: "text/csv;charset=utf-8",
@@ -280,47 +391,127 @@ export const EventPnlView: React.FC<{
     URL.revokeObjectURL(a.href);
   };
 
-  const summaryStats = [
-    { label: "Total cost", value: money(totals.total), primary: true },
-    { label: "Labor", value: money(totals.labor), primary: false },
-    { label: "Spend", value: money(totals.spend), primary: false },
-    { label: "Hours", value: totals.hours.toFixed(1), primary: false },
+  const marginToneColor =
+    totals.grossMargin == null
+      ? "var(--spark-text)"
+      : totals.grossMargin >= 0
+        ? "var(--spark-ok-ink, var(--spark-lime))"
+        : "var(--spark-orange)";
+
+  const financeStats = [
+    {
+      label: "Billable revenue",
+      value: totals.hasRevenue ? money(totals.billableRevenue) : "—",
+      sub:
+        totals.invoicedRevenue > 0
+          ? `${money(totals.invoicedRevenue)} invoiced`
+          : totals.hasRevenue
+            ? "Rate card estimate"
+            : "No rate card or invoice",
+      color: "var(--spark-text)",
+    },
+    {
+      label: "Total cost",
+      value: money(totals.total),
+      sub: `${sortedRows.length} ${sortedRows.length === 1 ? "event" : "events"}`,
+      color: "var(--spark-text)",
+    },
+    {
+      label: "Gross margin",
+      value:
+        totals.grossMargin != null
+          ? `${money(totals.grossMargin)}${
+              totals.grossMarginPct != null ? ` (${fmtPct(totals.grossMarginPct)})` : ""
+            }`
+          : "—",
+      sub:
+        totals.grossMargin != null
+          ? "Revenue minus labor & spend"
+          : "Add rate card or invoice",
+      color: marginToneColor,
+    },
+    {
+      label: "Unbilled shifts",
+      value: String(totals.unbilledCount),
+      sub:
+        totals.unbilledCount > 0
+          ? "Not yet linked to an invoice"
+          : "All events in view billed",
+      color:
+        totals.unbilledCount > 0 ? "var(--spark-orange)" : "var(--spark-text)",
+    },
+  ];
+
+  const breakdownStats = [
+    { label: "Labor", value: money(totals.labor) },
+    { label: "Spend", value: money(totals.spend) },
+    { label: "Hours", value: totals.hours.toFixed(1) },
     {
       label: "Avg / hr",
       value: avgPerHour != null ? moneyExact(avgPerHour) : "—",
-      primary: false,
     },
     {
       label: "Avg / event",
       value: avgPerEvent != null ? money(avgPerEvent) : "—",
-      primary: false,
     },
   ];
 
   return (
     <>
-      {/* Flattened hairline-divided 6-stat financial strip */}
+      {/* Flattened hairline-divided financial & unit-cost KPI strip */}
       <div className="spark-card overflow-hidden mb-4">
         <div
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px"
-          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{
+            background: "var(--spark-hairline, var(--spark-border))",
+            borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
         >
-          {summaryStats.map((stat) => (
+          {financeStats.map((stat) => (
             <div
               key={stat.label}
               className="px-4 py-3.5"
               style={{ background: "var(--spark-surface)" }}
             >
               <p
-                className="text-xs font-medium"
+                className="text-xs font-medium m-0"
                 style={{ color: "var(--spark-text-meta)" }}
               >
                 {stat.label}
               </p>
               <p
-                className={`tab-num mt-1 ${
-                  stat.primary ? "text-xl font-bold" : "text-lg font-semibold"
-                }`}
+                className="tab-num mt-1 mb-0 text-xl font-bold"
+                style={{ color: stat.color }}
+              >
+                {stat.value}
+              </p>
+              <p
+                className="mono text-[10.5px] mt-1 mb-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {stat.sub}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          {breakdownStats.map((stat) => (
+            <div
+              key={stat.label}
+              className="px-4 py-3"
+              style={{ background: "var(--spark-surface)" }}
+            >
+              <p
+                className="text-xs font-medium m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {stat.label}
+              </p>
+              <p
+                className="tab-num mt-1 mb-0 text-lg font-semibold"
                 style={{ color: "var(--spark-text)" }}
               >
                 {stat.value}
@@ -342,7 +533,7 @@ export const EventPnlView: React.FC<{
         </p>
       )}
 
-      {/* Instant search + Incomplete/Est. filter pill + Export CSV */}
+      {/* Instant search + filter pills + Export CSV */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
         <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
           <label className="relative flex items-center w-full sm:w-64">
@@ -399,6 +590,31 @@ export const EventPnlView: React.FC<{
             </button>
           ) : null}
 
+          {allUnbilledCount > 0 ? (
+            <button
+              type="button"
+              aria-pressed={unbilledOnly}
+              onClick={() => setUnbilledOnly((v) => !v)}
+              className="text-xs px-2.5 py-1.5 rounded-lg font-medium inline-flex items-center gap-1.5 transition cursor-pointer"
+              style={
+                unbilledOnly
+                  ? {
+                      background: "rgba(245, 158, 11, 0.14)",
+                      border: "1px solid rgba(245, 158, 11, 0.42)",
+                      color: "var(--spark-warn-badge-ink, var(--spark-gold))",
+                    }
+                  : {
+                      background: "transparent",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-secondary)",
+                    }
+              }
+            >
+              <span>Unbilled only</span>
+              <span className="tab-num opacity-80">({allUnbilledCount})</span>
+            </button>
+          ) : null}
+
           {isFiltered ? (
             <span
               className="text-xs tab-num"
@@ -444,13 +660,18 @@ export const EventPnlView: React.FC<{
               {renderSortTh("laborCost", "Labor", "right")}
               {renderSortTh("spend", "Spend", "right")}
               {renderSortTh("totalCost", "Total", "right")}
+              {renderSortTh("billableRevenue", "Revenue", "right")}
+              {renderSortTh("grossMargin", "Margin", "right")}
+              <th scope="col" className="text-left px-3 py-2 font-medium whitespace-nowrap">
+                Billing
+              </th>
             </tr>
           </thead>
           <tbody>
             {sortedRows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={10}
                   className="px-3 py-6 text-center text-xs"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
@@ -465,6 +686,13 @@ export const EventPnlView: React.FC<{
                   totals.total > 0 && r.totalCost > 0
                     ? Math.min(100, (r.totalCost / totals.total) * 100)
                     : 0;
+                const badge = billingBadgeMeta(r);
+                const rowMarginColor =
+                  r.grossMargin == null
+                    ? "var(--spark-text-meta)"
+                    : r.grossMargin >= 0
+                      ? "var(--spark-ok-ink, var(--spark-lime))"
+                      : "var(--spark-orange)";
                 return (
                   <tr
                     key={r.uuid}
@@ -538,6 +766,51 @@ export const EventPnlView: React.FC<{
                         ) : null}
                       </div>
                     </td>
+                    <td className="px-3 py-2 text-right tab-num whitespace-nowrap">
+                      {r.billableRevenue != null ? (
+                        money(r.billableRevenue)
+                      ) : (
+                        <span style={{ color: "var(--spark-text-meta)" }}>—</span>
+                      )}
+                    </td>
+                    <td
+                      className="px-3 py-2 text-right tab-num font-semibold whitespace-nowrap"
+                      style={{ color: rowMarginColor }}
+                    >
+                      {r.grossMargin != null ? (
+                        <>
+                          <span>{money(r.grossMargin)}</span>
+                          {r.grossMarginPct != null ? (
+                            <span
+                              className="mono text-[10px] font-normal ml-1.5"
+                              style={{ opacity: 0.85 }}
+                            >
+                              {fmtPct(r.grossMarginPct)}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {badge ? (
+                        <span
+                          title={badge.title}
+                          className="mono text-[10px] font-semibold px-2 py-0.5 rounded-full inline-block"
+                          style={badge.style}
+                        >
+                          {badge.label}
+                        </span>
+                      ) : (
+                        <span
+                          className="text-xs"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          —
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 );
               })
@@ -567,6 +840,39 @@ export const EventPnlView: React.FC<{
                 <td className="px-3 py-2.5 text-right">{money(totals.labor)}</td>
                 <td className="px-3 py-2.5 text-right">{money(totals.spend)}</td>
                 <td className="px-3 py-2.5 text-right">{money(totals.total)}</td>
+                <td className="px-3 py-2.5 text-right">
+                  {totals.hasRevenue ? money(totals.billableRevenue) : "—"}
+                </td>
+                <td
+                  className="px-3 py-2.5 text-right whitespace-nowrap"
+                  style={{ color: marginToneColor }}
+                >
+                  {totals.grossMargin != null ? (
+                    <>
+                      <span>{money(totals.grossMargin)}</span>
+                      {totals.grossMarginPct != null ? (
+                        <span className="mono text-[10px] font-normal ml-1.5">
+                          {fmtPct(totals.grossMarginPct)}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td
+                  className="px-3 py-2.5 text-left mono text-[10.5px] font-medium"
+                  style={{
+                    color:
+                      totals.unbilledCount > 0
+                        ? "var(--spark-orange)"
+                        : "var(--spark-text-meta)",
+                  }}
+                >
+                  {totals.unbilledCount > 0
+                    ? `${totals.unbilledCount} unbilled`
+                    : "All billed"}
+                </td>
               </tr>
             </tfoot>
           ) : null}
@@ -605,7 +911,7 @@ const SparkPnl: React.FC = () => {
         <SparkPageHeader
           eyebrow="Budget & P&L · Internal"
           title="Event P&L"
-          support="Labor (clock-in to clock-out × booked rate) plus expense-receipt spend, per event."
+          support="Labor (clock-in to clock-out × booked rate), expense-receipt spend, billable revenue, and live agency gross margin per event."
           action={
             <div className="flex items-center gap-2">
               <input
