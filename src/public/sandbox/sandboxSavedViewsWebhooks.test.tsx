@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   answerSandboxQuestion,
@@ -245,6 +245,41 @@ describe("Interactive Sample Brand Sandbox, Saved Views & Webhooks", () => {
       expect(src, `${rel} should scope fetchKey by tenantId`).toContain(
         '`${tenantId ?? "none"}:${fetchKey}`',
       );
+    }
+  });
+
+  it("ships all 8 photorealistic Meadowlark Botanicals JPEGs under public/sandbox-media/ with CDN caching", () => {
+    const root = resolve(__dirname, "../../..");
+    const files = [
+      "greenway-barton-after.jpg",
+      "greenway-barton-before.jpg",
+      "sunbelt-oakridge-before.jpg",
+      "sunbelt-oakridge-after.jpg",
+      "greenway-northgate-oos.jpg",
+      "harvest-parkview-missing-tag.jpg",
+      "alder-westside-tasting.jpg",
+      "greenway-riverfront-endcap.jpg",
+    ];
+    for (const file of files) {
+      const abs = resolve(root, "public/sandbox-media", file);
+      const stat = statSync(abs);
+      expect(stat.size, `${file} should be a compact JPEG (<200 kB)`).toBeLessThan(200 * 1024);
+      expect(stat.size, `${file} should be non-empty`).toBeGreaterThan(10 * 1024);
+      const magic = readFileSync(abs).subarray(0, 3);
+      expect([magic[0], magic[1], magic[2]]).toEqual([0xff, 0xd8, 0xff]);
+    }
+
+    const firebaseJson = JSON.parse(readFileSync(resolve(root, "firebase.json"), "utf8")) as {
+      hosting: Array<{
+        target: string;
+        headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+      }>;
+    };
+    for (const target of ["admin", "client"]) {
+      const site = firebaseJson.hosting.find((h) => h.target === target);
+      const rule = site?.headers?.find((h) => h.source === "/sandbox-media/**");
+      expect(rule, `${target} should cache /sandbox-media/**`).toBeTruthy();
+      expect(rule?.headers[0]?.value).toContain("max-age=604800");
     }
   });
 });

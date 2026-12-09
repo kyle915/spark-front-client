@@ -9,6 +9,16 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s8o",
+    date: "December 9, 2026",
+    title: "Photorealistic Meadowlark Botanicals Retail Field-Proof Suite for /sandbox",
+    staffOnly: true,
+    items: [
+      "Replaced the placeholder inline SVGs in `/sandbox` (`pilot/sandbox.py`) with 8 consistent, Nano Banana-generated `Meadowlark Botanicals` retail audit photographs served from `/sandbox-media/*.jpg` — including two camera-locked Before/After restock shelf pairs (`3 → 6 facings` at Greenway Barton Creek and `2 + OOS gap → 4 facings` at Sunbelt #218 Oakridge), an OOS gap + missing tag audit, a missing shelf-tag co-op audit, an endcap display, and a live tasting table + cooler shot.",
+      "Added same-origin `/sandbox-media/**` CDN caching across `admin` and `client` Firebase Hosting targets so PhotoLightbox, Before/After sliders, and 16:9 Buyer QBR `.pptx` exports embed the real JPEG retail proof seamlessly.",
+    ],
+  },
+  {
     id: "2026-12-09s6o",
     date: "December 9, 2026",
     title: "Calendar By-BA Staffing Grid & Coverage Rail, Selectable Talent Table & Bulk Nudges, Strawberry Cleanup & Route Splits",
@@ -1035,6 +1045,7 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s8o",
   "2026-12-09s7",
   "2026-12-09s6o",
   "2026-12-09s6",
