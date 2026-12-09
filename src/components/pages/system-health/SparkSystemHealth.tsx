@@ -15,14 +15,17 @@ import SparkGhostButton from "@/shared/SparkGhostButton";
  * BaActivationPanel, no Relay codegen.
  */
 
-async function postGql<T>(query: string): Promise<T> {
+async function postGql<T>(
+  query: string,
+  variables?: Record<string, unknown>,
+): Promise<T> {
   const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
     },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify(variables ? { query, variables } : { query }),
   });
   const json = await res.json();
   if (json.errors?.length) {
@@ -99,6 +102,20 @@ type AiTelemetry = {
   byModel: AiTelemetryRow[];
   byTenant: AiTelemetryRow[];
 };
+type SuppressedEmailRow = {
+  email: string;
+  eventType: string;
+  reason: string;
+  bounceType: string;
+  suppressedAt: string;
+  svixId: string;
+};
+type EmailDeliveryConfigHealth = {
+  resendApiConfigured: boolean;
+  resendWebhookConfigured: boolean;
+  posInboundSecretConfigured: boolean;
+  suppressedCount: number;
+};
 type Health = {
   serverTime: string;
   gitSha: string;
@@ -134,6 +151,31 @@ const QUERY = `query SystemHealth {
       byModel { key calls errors fallbacks inputTokens cachedTokens outputTokens cacheHitRatePct spendUsd }
       byTenant { key calls errors fallbacks inputTokens cachedTokens outputTokens cacheHitRatePct spendUsd }
     }
+  }
+}`;
+
+const EMAIL_DELIVERY_QUERY = `query EmailDeliveryHealth {
+  emailDeliveryConfigHealth {
+    resendApiConfigured
+    resendWebhookConfigured
+    posInboundSecretConfigured
+    suppressedCount
+  }
+  suppressedEmails(limit: 50) {
+    email
+    eventType
+    reason
+    bounceType
+    suppressedAt
+    svixId
+  }
+}`;
+
+const UNSUPPRESS_MUTATION = `mutation UnsuppressEmail($email: String!) {
+  unsuppressEmail(email: $email) {
+    success
+    message
+    email
   }
 }`;
 
@@ -175,6 +217,10 @@ const Stat: React.FC<{ label: string; value: string; tone?: string }> = ({
 
 const Inner: React.FC = () => {
   const [health, setHealth] = useState<Health | null>(null);
+  const [emailConfig, setEmailConfig] = useState<EmailDeliveryConfigHealth | null>(null);
+  const [suppressed, setSuppressed] = useState<SuppressedEmailRow[]>([]);
+  const [unsuppressing, setUnsuppressing] = useState<string | null>(null);
+  const [emailActionNote, setEmailActionNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [issueKindFilter, setIssueKindFilter] = useState<string>("all");
@@ -183,13 +229,49 @@ const Inner: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setEmailActionNote(null);
     try {
-      const data = await postGql<{ systemHealth: Health | null }>(QUERY);
+      const [data, deliveryData] = await Promise.all([
+        postGql<{ systemHealth: Health | null }>(QUERY),
+        postGql<{
+          emailDeliveryConfigHealth: EmailDeliveryConfigHealth;
+          suppressedEmails: SuppressedEmailRow[];
+        }>(EMAIL_DELIVERY_QUERY).catch(() => null),
+      ]);
       setHealth(data.systemHealth);
+      if (deliveryData) {
+        setEmailConfig(deliveryData.emailDeliveryConfigHealth);
+        setSuppressed(deliveryData.suppressedEmails);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const handleUnsuppress = useCallback(async (email: string) => {
+    setUnsuppressing(email);
+    setEmailActionNote(null);
+    try {
+      const res = await postGql<{
+        unsuppressEmail: { success: boolean; message: string; email: string };
+      }>(UNSUPPRESS_MUTATION, { email });
+      if (res.unsuppressEmail.success) {
+        setSuppressed((prev) =>
+          prev.filter((r) => r.email.toLowerCase() !== email.toLowerCase()),
+        );
+        setEmailConfig((prev) =>
+          prev ? { ...prev, suppressedCount: Math.max(0, prev.suppressedCount - 1) } : prev,
+        );
+        setEmailActionNote(`Re-enabled mail delivery for ${res.unsuppressEmail.email}.`);
+      } else {
+        setEmailActionNote(res.unsuppressEmail.message || "Could not unsuppress email.");
+      }
+    } catch (err) {
+      setEmailActionNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setUnsuppressing(null);
     }
   }, []);
 
@@ -548,6 +630,147 @@ const Inner: React.FC = () => {
                   </div>
                 );
               })()}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
+              <div className="flex items-baseline gap-3">
+                <h2 className="display text-xl font-bold" style={{ letterSpacing: "-0.02em" }}>
+                  Email Delivery &amp; Suppressed Addresses
+                </h2>
+                <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                  Webhook secret health and recipients auto-suppressed on Resend hard bounces or complaints.
+                </span>
+              </div>
+              {emailConfig && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { label: "Resend API", ok: emailConfig.resendApiConfigured },
+                    { label: "Resend Bounce Webhook", ok: emailConfig.resendWebhookConfigured },
+                    { label: "POS Inbound Secret", ok: emailConfig.posInboundSecretConfigured },
+                  ].map((pill) => (
+                    <span
+                      key={pill.label}
+                      className="mono text-[10px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+                      style={{
+                        letterSpacing: "0.08em",
+                        background: pill.ok ? "var(--spark-ok-bg)" : "var(--spark-warn-bg)",
+                        color: pill.ok ? "var(--spark-ok-ink)" : "var(--spark-warn-badge-ink)",
+                        border: `1px solid ${pill.ok ? "var(--spark-ok-border)" : "var(--spark-warn-border)"}`,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: 999,
+                          background: pill.ok ? "var(--spark-ok-ink)" : "var(--spark-warn-badge-ink)",
+                        }}
+                      />
+                      {pill.label}: {pill.ok ? "CONFIGURED" : "MISSING"}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            {emailActionNote && (
+              <div
+                className="mb-3 px-4 py-2.5 rounded-xl text-xs"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text-secondary)",
+                }}
+              >
+                {emailActionNote}
+              </div>
+            )}
+            <div className="spark-card overflow-hidden" style={{ borderRadius: 20 }}>
+              {suppressed.length === 0 ? (
+                <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
+                  No suppressed addresses ({emailConfig?.suppressedCount ?? 0} active). Hard-bounced or complained
+                  recipients logged via <span className="mono text-xs">/api/webhooks/resend</span> appear here with
+                  one-click recovery.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm" style={{ minWidth: 720 }}>
+                    <thead
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        borderBottom: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <tr
+                        className="text-left mono"
+                        style={{
+                          fontSize: 10,
+                          letterSpacing: "0.14em",
+                          color: "var(--spark-text-meta)",
+                        }}
+                      >
+                        <th className="px-4 py-3">EMAIL</th>
+                        <th className="px-4 py-3">EVENT</th>
+                        <th className="px-4 py-3">REASON</th>
+                        <th className="px-4 py-3">SUPPRESSED</th>
+                        <th className="px-4 py-3 text-right">ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {suppressed.map((row) => (
+                        <tr
+                          key={row.email}
+                          style={{ borderBottom: "1px solid var(--spark-border)" }}
+                        >
+                          <td className="px-4 py-3 mono text-xs font-medium">{row.email}</td>
+                          <td className="px-4 py-3">
+                            <span
+                              className="mono text-[10px] uppercase px-2 py-0.5 rounded-full"
+                              style={{
+                                letterSpacing: "0.08em",
+                                background: "var(--spark-danger-bg)",
+                                color: "var(--spark-danger-ink)",
+                                border: "1px solid var(--spark-danger-border)",
+                              }}
+                            >
+                              {row.bounceType || row.eventType || "suppressed"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div
+                              className="text-xs"
+                              style={{ color: "var(--spark-text-secondary)", maxWidth: 340 }}
+                            >
+                              {row.reason || "—"}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-xs">
+                            {fmt(row.suppressedAt)}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              disabled={unsuppressing === row.email}
+                              onClick={() => void handleUnsuppress(row.email)}
+                              className="mono text-[11px] uppercase px-3 py-1.5 rounded-lg cursor-pointer"
+                              style={{
+                                letterSpacing: "0.08em",
+                                background: "var(--spark-surface-2)",
+                                color: "var(--spark-text)",
+                                border: "1px solid var(--spark-border)",
+                                opacity: unsuppressing === row.email ? 0.5 : 1,
+                              }}
+                            >
+                              {unsuppressing === row.email ? "Clearing…" : "Unsuppress"}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
 

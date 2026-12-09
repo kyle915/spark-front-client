@@ -1,22 +1,17 @@
 import { timedFetch } from "./timedFetch";
 import { reportFieldIssue } from "./fieldIssues";
 import CheckinStepBar from "./CheckinStepBar";
-import LocationPermissionModal from "@/shared/LocationPermissionModal";
 import { checkinSteps } from "./checkinSteps";
 import { SwipeToConfirm } from "@/motion/ConfirmGestures";
-import { CodeShakeBox } from "@/motion/CopyMorphButton";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { parseClockInGeofencePrompt } from "@/components/staffing/geofenceHelpers";
 import {
   TIMESHEET_CLOCKED_IN_HINT,
-  TIMESHEET_DONE_BODY,
-  TIMESHEET_DONE_TITLE,
   TIMESHEET_INTRO,
   workedHours,
 } from "./timesheetOnly";
 import {
   PHOTOS_ONLY_CLOCKED_IN_HINT,
-  PHOTOS_ONLY_DONE_BODY,
   PHOTOS_ONLY_INTRO,
   PHOTOS_ONLY_SAVED_CLOCKED_IN_HINT,
   hasCheckinBrandBadge,
@@ -51,21 +46,16 @@ import {
   writeIdentity,
 } from "./checkinHelpers";
 import type {
-  CheckinResource,
   Clock,
   Context,
 } from "./checkinTypes";
 import {
   card,
   errText,
-  h2,
   helperText,
   inkAccentOnLight,
   inkOnAccent,
-  input,
-  label,
   primaryBtn,
-  resourceCard,
   safeButtonAccent,
   secondaryBtn,
   wrap,
@@ -87,9 +77,7 @@ import {
   readShiftReceiptSnapshot,
 } from "./checkinReceiptAndSync";
 import {
-  CheckinDoneCheck,
   CheckinSyncPill,
-  ShiftReceiptCard,
 } from "./CheckinReceiptCard";
 import {
   CLOCK_FETCH_TIMEOUT_MS,
@@ -143,10 +131,7 @@ import {
 } from "./offlineMileage";
 import {
   clearPendingRoaming,
-  deriveEffectiveRoamingState,
-  enqueueRoamingAction,
   flushPendingRoaming,
-  offlineRoamingBanner,
   readPendingRoaming,
   type PendingRoamingAction,
 } from "./offlineRoaming";
@@ -189,15 +174,31 @@ import {
   storePrepKitHasContent,
   storePrepKitShouldStartOpen,
 } from "./storePrepKit";
-import { RecapPreviewButton, RecapPreviewSheet } from "./RecapPreview";
-import { previewFromContext } from "./recapPreviewModel";
-import IdentifyStep from "./IdentifyStep";
+import { RecapPreviewButton } from "./RecapPreviewButton";
 import FieldLangToggle from "./FieldLangToggle";
-import CheckinInstallBanner from "./CheckinInstallBanner";
-import OfflineQueueDrawer, {
-  type OfflineQueueInspectorItem,
-} from "./OfflineQueueDrawer";
+import type { OfflineQueueInspectorItem } from "./OfflineQueueDrawer";
+import {
+  clearLiveShiftCounter,
+  hasSavedLiveCounterActivity,
+} from "./liveShiftCounterStorage";
+import { showProgramSwitch } from "./programSwitchRules";
+import { showStoreFix } from "./storeFixRules";
+import {
+  payableMileageComplete,
+  shouldCollectPayableMileage,
+  type PayableMileageClaim,
+  type PayableMileageState,
+} from "./payableMileage";
+import {
+  SECOND_SHIFT_LABEL,
+  supportsStandingSecondShift,
+} from "./secondShift";
+import {
+  recapOnlyIntro,
+} from "./programPickerGate";
 
+const loadIdentifyStep = () => import("./IdentifyStep");
+const IdentifyStep = lazy(loadIdentifyStep);
 const TimesheetIdentify = lazy(() => import("./TimesheetIdentify"));
 const StorePrepKitCard = lazy(() =>
   import("./StorePrepKitCard").then((m) => ({ default: m.StorePrepKitCard })),
@@ -210,36 +211,35 @@ const MyShiftsCard = lazy(() => import("./MyShiftsCard"));
 const loadPayableMileageStep = () => import("./PayableMileageStep");
 const loadLiveShiftCounterCard = () => import("./LiveShiftCounterCard");
 const loadShiftStatusActionCard = () => import("./ShiftStatusActionCard");
+const loadOfflineQueueDrawer = () => import("./OfflineQueueDrawer");
+const loadShiftReceiptCard = () => import("./ShiftReceiptCard");
+const loadCheckinDoneCards = () => import("./CheckinDoneCards");
+const loadRoamingShiftCards = () => import("./RoamingShiftCards");
 const PayableMileageStep = lazy(loadPayableMileageStep);
 const LiveShiftCounterCard = lazy(loadLiveShiftCounterCard);
 const ProgramSwitch = lazy(() => import("./ProgramSwitch"));
 const StoreFix = lazy(() => import("./StoreFix"));
 const ShiftStatusActionCard = lazy(loadShiftStatusActionCard);
+const OfflineQueueDrawer = lazy(loadOfflineQueueDrawer);
+const CheckinInstallBanner = lazy(() => import("./CheckinInstallBanner"));
+const CheckinResourceButtons = lazy(() => import("./CheckinResourceButtons"));
+const RecapPreviewSheet = lazy(() =>
+  import("./RecapPreview").then((m) => ({ default: m.RecapPreviewSheet })),
+);
+const LocationPermissionModal = lazy(
+  () => import("@/shared/LocationPermissionModal"),
+);
+const ShiftReceiptCard = lazy(loadShiftReceiptCard);
+const TimesheetDoneCard = lazy(() =>
+  loadCheckinDoneCards().then((m) => ({ default: m.TimesheetDoneCard })),
+);
+const ShiftCompleteCard = lazy(() =>
+  loadCheckinDoneCards().then((m) => ({ default: m.ShiftCompleteCard })),
+);
+const RoamingShiftCards = lazy(loadRoamingShiftCards);
 
 const loadRecapFormChunk = () => import("./RecapForm");
 const LazyRecapForm = lazy(loadRecapFormChunk);
-import {
-  clearLiveShiftCounter,
-  hasSavedLiveCounterActivity,
-  syncLiveCounterToRecapDraft,
-} from "./liveShiftCounter";
-import { showProgramSwitch } from "./programSwitchRules";
-import { showStoreFix } from "./storeFixRules";
-import {
-  payableMileageComplete,
-  shouldCollectPayableMileage,
-  type PayableMileageClaim,
-  type PayableMileageState,
-} from "./payableMileage";
-import {
-  SECOND_SHIFT_HINT,
-  SECOND_SHIFT_LABEL,
-  SECOND_SHIFT_PROMPT,
-  supportsStandingSecondShift,
-} from "./secondShift";
-import {
-  recapOnlyIntro,
-} from "./programPickerGate";
 
 /**
  * Public, no-login web check-in for a BA working a specific event.
@@ -256,209 +256,26 @@ import {
  * the BA left off (clocked in → clock out → recap → done).
  */
 
-/**
- * Full-screen QR viewer.
- *
- * Sized and coloured for ONE job: a consumer scanning it off the BA's phone from
- * a foot or two away. That drives three things worth not "tidying" later —
- *
- *  - the code sits on PURE WHITE with its own padding. No scrim, no accent wash
- *    and no opacity over the image: tinting a QR is how you make it unreadable
- *    to a camera that's already fighting store glare.
- *  - it takes essentially the full viewport width. The source PNG is 1230px, so
- *    even at full width on a 3x phone it's being downscaled, never blown up.
- *  - the sheet scrolls, so the code never gets shrunk to fit next to the caption
- *    on a short screen.
- */
-function QrViewer({
-  resource,
-  onClose,
-}: {
-  resource: CheckinResource;
-  onClose: () => void;
-}) {
-  useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.SHEET });
-
-  // Don't let the page behind scroll under the viewer.
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
-
+function CheckinCardSkeleton() {
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={resource.label}
-      onClick={onClose}
+      aria-busy="true"
+      aria-label="Loading check-in step"
       style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 1000,
-        background: "rgba(8,10,14,0.88)",
+        borderRadius: 16,
+        border: "1px solid rgba(28, 25, 23, 0.08)",
+        padding: 16,
         display: "flex",
         flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "flex-start",
-        padding: "18px 12px 28px",
-        overflowY: "auto",
-        WebkitOverflowScrolling: "touch",
+        gap: 12,
+        background: "#fafaf8",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          width: "100%",
-          maxWidth: 560,
-          gap: 12,
-          marginBottom: 12,
-          flex: "0 0 auto",
-        }}
-      >
-        <span style={{ color: "#fff", fontSize: 15, fontWeight: 600 }}>
-          {resource.label}
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          style={{
-            border: "1px solid rgba(255,255,255,0.35)",
-            background: "rgba(255,255,255,0.08)",
-            color: "#fff",
-            borderRadius: 999,
-            width: 44,
-            height: 44,
-            minWidth: 44,
-            minHeight: 44,
-            fontSize: 20,
-            lineHeight: 1,
-            cursor: "pointer",
-            flex: "0 0 auto",
-          }}
-        >
-          &times;
-        </button>
-      </div>
-
-      {/* Stop clicks on the code itself from dismissing it — a consumer leaning
-          in to scan will touch the screen, and losing the code mid-scan is the
-          one failure this flow can't afford. */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          background: "#fff",
-          borderRadius: 16,
-          padding: 14,
-          width: "100%",
-          maxWidth: 520,
-          flex: "0 0 auto",
-          boxShadow: "0 18px 50px rgba(0,0,0,0.45)",
-        }}
-      >
-        <img
-          src={resource.url}
-          alt={resource.label}
-          style={{ display: "block", width: "100%", height: "auto" }}
-        />
-      </div>
-
-      <p
-        style={{
-          color: "rgba(255,255,255,0.86)",
-          fontSize: 13.5,
-          lineHeight: 1.45,
-          textAlign: "center",
-          maxWidth: 420,
-          margin: "14px 0 0",
-          flex: "0 0 auto",
-        }}
-      >
-        {resource.note || "Have them scan this with their phone camera."}
-        <br />
-        <span style={{ opacity: 0.65 }}>
-          Turn your screen brightness up if it won&apos;t scan.
-        </span>
-      </p>
+      <div className="skeleton-block" style={{ height: 12, width: "34%", borderRadius: 6 }} />
+      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 10 }} />
+      <div className="skeleton-block" style={{ height: 44, width: "100%", borderRadius: 10 }} />
+      <div className="skeleton-block" style={{ height: 52, width: "100%", borderRadius: 12, marginTop: 4 }} />
     </div>
-  );
-}
-
-/**
- * The brand's BA references as buttons, under the header on every screen.
- *
- * Renders nothing when the brand has none configured, which is most of them — an
- * empty bordered box would be worse than the absence.
- */
-function ResourceButtons({
-  resources,
-  accent,
-}: {
-  resources: CheckinResource[];
-  accent: string;
-}) {
-  const [viewing, setViewing] = useState<CheckinResource | null>(null);
-  if (!resources.length) return null;
-
-  return (
-    <>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-          margin: "0 0 14px",
-        }}
-      >
-        {resources.map((r, i) => {
-          const body = (
-            <>
-              <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{r.label}</span>
-                {r.note ? (
-                  <span style={{ color: "#44403c", fontSize: 12.5, opacity: 1 }}>{r.note}</span>
-                ) : null}
-              </span>
-              <span style={{ fontSize: 18, opacity: 0.6 }} aria-hidden="true">
-                {r.kind === "image" ? "⤢" : "↗"}
-              </span>
-            </>
-          );
-
-          // An image opens the viewer in place; anything else stays a real
-          // anchor, so long-press, "open in new tab" and copy-link all keep
-          // working for a BA who wants the deck on another device.
-          return r.kind === "image" ? (
-            <button
-              key={`${r.url}-${i}`}
-              type="button"
-              onClick={() => setViewing(r)}
-              style={resourceCard(accent)}
-            >
-              {body}
-            </button>
-          ) : (
-            <a
-              key={`${r.url}-${i}`}
-              href={r.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={resourceCard(accent)}
-            >
-              {body}
-            </a>
-          );
-        })}
-      </div>
-      {viewing ? (
-        <QrViewer resource={viewing} onClose={() => setViewing(null)} />
-      ) : null}
-    </>
   );
 }
 
@@ -569,6 +386,15 @@ export default function SparkCheckin() {
     void refresh();
   }, [refresh]);
 
+  // Fresh visits with no stored session token fetch IdentifyStep in parallel
+  // with the initial context request so Step 1 paints immediately with zero
+  // waterfall, while returning identified BAs skip IdentifyStep on Clock-In.
+  useEffect(() => {
+    if (!token) {
+      void loadIdentifyStep().catch(() => {});
+    }
+  }, [token]);
+
   // Pre-warm split field chunks during idle *after* the check-in shell loads
   // its context so Step 1 (Identify / Clock In) gets 100% of 1-bar store LTE
   // bandwidth first, while RecapForm and shift action cards are cached before
@@ -580,6 +406,13 @@ export default function SparkCheckin() {
       void loadPayableMileageStep().catch(() => {});
       void loadLiveShiftCounterCard().catch(() => {});
       void loadShiftStatusActionCard().catch(() => {});
+      void loadOfflineQueueDrawer().catch(() => {});
+      void loadShiftReceiptCard().catch(() => {});
+      void loadCheckinDoneCards().catch(() => {});
+      void loadIdentifyStep().catch(() => {});
+      if (ctx.locationMode === "market" || ctx.session?.mileage?.enabled) {
+        void loadRoamingShiftCards().catch(() => {});
+      }
     };
     if (typeof window !== "undefined" && "requestIdleCallback" in window) {
       const id = window.requestIdleCallback(warm, { timeout: 2500 });
@@ -906,7 +739,7 @@ export default function SparkCheckin() {
     clockState === "not_started" &&
     !ctx.recapOnly &&
     !hasRecap &&
-    Boolean(previewFromContext(ctx));
+    Boolean(ctx.template && !ctx.timesheetOnly);
   const prepItemCount =
     resources.length +
     (hasPrepKit ? 1 : 0) +
@@ -945,25 +778,27 @@ export default function SparkCheckin() {
             />
           </Suspense>
         ) : !identified ? (
-          <IdentifyStep
-            code={code}
-            accent={accent}
-            storeKey={storeKey}
-            onDone={setToken}
-            needsEventDetails={Boolean(ctx.needsEventDetails)}
-            recapOnly={Boolean(ctx.recapOnly)}
-            recentLocations={ctx.recentLocations || []}
-            locationMode={ctx.locationMode || "address"}
-            markets={ctx.markets || []}
-            eventTypes={ctx.eventTypes || []}
-            programPickerTitle={ctx.programPickerTitle || ""}
-            storeNameRequiredByDefault={Boolean(ctx.storeNameRequired)}
-            onPreviewRecap={
-              ctx.recapOnly || ctx.timesheetOnly
-                ? undefined
-                : (programId) => setPreviewOpen({ programId })
-            }
-          />
+          <Suspense fallback={<CheckinCardSkeleton />}>
+            <IdentifyStep
+              code={code}
+              accent={accent}
+              storeKey={storeKey}
+              onDone={setToken}
+              needsEventDetails={Boolean(ctx.needsEventDetails)}
+              recapOnly={Boolean(ctx.recapOnly)}
+              recentLocations={ctx.recentLocations || []}
+              locationMode={ctx.locationMode || "address"}
+              markets={ctx.markets || []}
+              eventTypes={ctx.eventTypes || []}
+              programPickerTitle={ctx.programPickerTitle || ""}
+              storeNameRequiredByDefault={Boolean(ctx.storeNameRequired)}
+              onPreviewRecap={
+                ctx.recapOnly || ctx.timesheetOnly
+                  ? undefined
+                  : (programId) => setPreviewOpen({ programId })
+              }
+            />
+          </Suspense>
         ) : (
           <CheckedInFlow
             code={code}
@@ -1093,7 +928,9 @@ export default function SparkCheckin() {
               >
                 {resources.length > 0 ? (
                   <div style={{ marginTop: 10 }}>
-                    <ResourceButtons resources={resources} accent={accent} />
+                    <Suspense fallback={null}>
+                      <CheckinResourceButtons resources={resources} accent={accent} />
+                    </Suspense>
                   </div>
                 ) : null}
                 {hasPrepKit && ctx.storePrepKit ? (
@@ -1156,7 +993,9 @@ export default function SparkCheckin() {
 
         {hidePriorEvent ? null : (
           <div style={{ marginTop: 12 }}>
-            <CheckinInstallBanner accent={accent} />
+            <Suspense fallback={null}>
+              <CheckinInstallBanner accent={accent} />
+            </Suspense>
           </div>
         )}
         <p style={{ fontSize: 11, opacity: 0.4, marginTop: 22, textAlign: "center" }}>
@@ -1164,15 +1003,17 @@ export default function SparkCheckin() {
         </p>
       </div>
       {previewOpen && !ctx.photosOnly ? (
-        <RecapPreviewSheet
-          code={code}
-          programId={previewOpen.programId}
-          // After identify the page holds the event's real form; before it,
-          // the sheet asks the public preview endpoint.
-          payload={identified ? previewFromContext(ctx) : null}
-          accent={accent}
-          onClose={closePreview}
-        />
+        <Suspense fallback={null}>
+          <RecapPreviewSheet
+            code={code}
+            programId={previewOpen.programId}
+            // After identify the page holds the event's real form; before it,
+            // the sheet asks the public preview endpoint.
+            context={identified ? ctx : null}
+            accent={accent}
+            onClose={closePreview}
+          />
+        </Suspense>
       ) : null}
     </Shell>
   );
@@ -1508,39 +1349,56 @@ function CheckedInFlow({
       hasSavedLiveCounterActivity(code, token),
     [code, token, ctx.session?.recapDraft],
   );
-  const openRecap = (asNew: boolean) => {
-    setRecapAsNew(asNew);
-    if (asNew) {
-      setConfirmedPayableMiles(null);
-      clearPendingMileage(code);
-      setQueuedMileage(null);
-    } else if (!ts) {
+  const syncLiveCounterIfActive = useCallback(async () => {
+    if (ts || !hasSavedLiveCounterActivity(code, token)) return;
+    try {
+      const { syncLiveCounterToRecapDraft } = await import("./liveShiftCounter");
       syncLiveCounterToRecapDraft({
         code,
         token,
         template: ctx.template ?? null,
         serverDraft: ctx.session?.recapDraft ?? null,
       });
+    } catch {
+      /* counter remains safely persisted on device if chunk cannot load */
     }
-    const needMiles = shouldCollectPayableMileage({
-      brand: ctx.brand,
-      payableMileage: payableMileage ?? ctx.session?.payableMileage,
-    });
-    // Second / another filing always re-collects; first shift reuses a saved claim
-    // (or an offline provisional still waiting to flush).
-    const complete =
-      !asNew &&
-      (Boolean(readPendingMileage(code)) ||
-        payableMileageComplete(payableMileage ?? ctx.session?.payableMileage, {
-          forceNew: false,
-        }));
-    if (needMiles && !complete) {
-      setShowMileageStep(true);
-      setShowRecap(false);
+  }, [ts, code, token, ctx.template, ctx.session?.recapDraft]);
+
+  const openRecap = (asNew: boolean) => {
+    const finishOpen = () => {
+      const needMiles = shouldCollectPayableMileage({
+        brand: ctx.brand,
+        payableMileage: payableMileage ?? ctx.session?.payableMileage,
+      });
+      // Second / another filing always re-collects; first shift reuses a saved claim
+      // (or an offline provisional still waiting to flush).
+      const complete =
+        !asNew &&
+        (Boolean(readPendingMileage(code)) ||
+          payableMileageComplete(payableMileage ?? ctx.session?.payableMileage, {
+            forceNew: false,
+          }));
+      if (needMiles && !complete) {
+        setShowMileageStep(true);
+        setShowRecap(false);
+        return;
+      }
+      setShowMileageStep(false);
+      setShowRecap(true);
+    };
+    setRecapAsNew(asNew);
+    if (asNew) {
+      setConfirmedPayableMiles(null);
+      clearPendingMileage(code);
+      setQueuedMileage(null);
+      finishOpen();
       return;
     }
-    setShowMileageStep(false);
-    setShowRecap(true);
+    if (!ts && hasSavedLiveCounterActivity(code, token)) {
+      void syncLiveCounterIfActive().finally(finishOpen);
+      return;
+    }
+    finishOpen();
   };
   const [msg, setMsg] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -2031,13 +1889,8 @@ function CheckedInFlow({
     if (confirmFar) setGeofencePrompt(null);
     setBusy(kind);
     if (kind === "in") setInPhase("pending");
-    if (kind === "out" && !ts) {
-      syncLiveCounterToRecapDraft({
-        code,
-        token,
-        template: ctx.template ?? null,
-        serverDraft: ctx.session?.recapDraft ?? null,
-      });
+    if (kind === "out" && !ts && hasSavedLiveCounterActivity(code, token)) {
+      await syncLiveCounterIfActive();
       setDraftWaiting(computeDraftWaiting());
     }
     const tappedAt = opts?.tappedAt ?? new Date().toISOString();
@@ -2192,171 +2045,18 @@ function CheckedInFlow({
     }
   };
 
-  // ── Drive (odometer) ──────────────────────────────────────────────────
-  // One GPS fix on Start, one on Stop; the server routes between them over
-  // real roads. NOT a live trail — mobile Safari stops giving us positions the
-  // moment the screen locks, so a breadcrumb loop here would under-report the
-  // drive while looking precise. The app is the only true tracker.
+  // ── Drive (odometer) & Sampling stops (lazy-loaded only for roaming/mileage shifts) ──
   const mileage = ctx.session?.mileage;
-  const [driveBusy, setDriveBusy] = useState(false);
   const [gpsDenied, setGpsDenied] = useState(false);
   const [showLocationGuide, setShowLocationGuide] = useState(false);
-
-  // ── Sampling stops ────────────────────────────────────────────────────
-  // A roaming crew's event is the MARKET, so the individual spots need their
-  // own record — and it has to be captured here, in the moment, not recalled
-  // into the recap hours later. Torch (store sampling) never sees this card.
   const stops = ctx.session?.stops ?? [];
-  const [stopBusy, setStopBusy] = useState(false);
-  const [stopName, setStopName] = useState("");
   const showStopCard = shouldShowSamplingStopCard({
     clockState,
     locationMode: ctx.locationMode,
     brand: ctx.brand,
   });
-
-  const drive = (action: "start" | "stop") => {
-    setMsg(null);
-    setDriveBusy(true);
-    const kind = action === "start" ? "mileage_start" : "mileage_stop";
-    const queueOfflineDrive = (coords: { latitude?: number; longitude?: number }) => {
-      const next = enqueueRoamingAction({
-        code,
-        token,
-        kind,
-        ...coords,
-      });
-      setQueuedRoaming(next);
-      requestCheckinBackgroundSync();
-      setMsg(offlineRoamingBanner(kind));
-    };
-    const send = (coords: { latitude?: number; longitude?: number }) => {
-      if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        queueOfflineDrive(coords);
-        setDriveBusy(false);
-        return;
-      }
-      void post(`mileage/${action}`, coords)
-        .then(async (res) => {
-          if (isOfflineClockFailure({ status: res.status })) {
-            queueOfflineDrive(coords);
-            return;
-          }
-          const json = await res.json();
-          if (!res.ok) setMsg(json.message || "Couldn't update the drive.");
-          else if (json.warning) setMsg(json.warning);
-        })
-        .catch((err) => {
-          if (isOfflineClockFailure({ error: err })) {
-            queueOfflineDrive(coords);
-          } else {
-            setMsg("Network error. Try again.");
-          }
-        })
-        .finally(async () => {
-          setDriveBusy(false);
-          if (typeof navigator === "undefined" || navigator.onLine !== false) {
-            await onRefresh();
-          }
-        });
-    };
-    if (!navigator.geolocation) {
-      setDriveBusy(false);
-      setMsg("This phone can't share location, so we can't log the drive.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) =>
-        send({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-        }),
-      (geoErr) => {
-        if (geoErr?.code === 1) {
-          setGpsDenied(true);
-          setShowLocationGuide(true);
-        }
-        // A Start with no fix is useless — refuse it rather than open a leg
-        // that can never produce a distance. A Stop still goes through so the
-        // BA is never stuck with a running timer.
-        if (action === "start") {
-          setDriveBusy(false);
-          setMsg("Turn on location to log your drive.");
-        } else {
-          send({});
-        }
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
-    );
-  };
-
-  const logStop = () => {
-    setMsg(null);
-    setStopBusy(true);
-    const trimmedName = stopName.trim();
-    const queueOfflineStop = (coords: { latitude?: number; longitude?: number }) => {
-      const next = enqueueRoamingAction({
-        code,
-        token,
-        kind: "sampling_stop",
-        name: trimmedName,
-        ...coords,
-      });
-      setQueuedRoaming(next);
-      setStopName("");
-      requestCheckinBackgroundSync();
-      setMsg(offlineRoamingBanner("sampling_stop"));
-    };
-    const send = (coords: { latitude?: number; longitude?: number }) => {
-      if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        queueOfflineStop(coords);
-        setStopBusy(false);
-        return;
-      }
-      void post("sampling-stop", { ...coords, name: stopName })
-        .then(async (res) => {
-          if (isOfflineClockFailure({ status: res.status })) {
-            queueOfflineStop(coords);
-            return;
-          }
-          const json = await res.json();
-          if (!res.ok) setMsg(json.message || "Couldn't log that stop.");
-          else setStopName("");
-        })
-        .catch((err) => {
-          if (isOfflineClockFailure({ error: err })) {
-            queueOfflineStop(coords);
-          } else {
-            setMsg("Network error. Try again.");
-          }
-        })
-        .finally(async () => {
-          setStopBusy(false);
-          if (typeof navigator === "undefined" || navigator.onLine !== false) {
-            await onRefresh();
-          }
-        });
-    };
-    if (!navigator.geolocation) {
-      // No GPS is survivable — a typed name still records where they were.
-      send({});
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) =>
-        send({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-        }),
-      () => send({}),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
-    );
-  };
-
-  const effectiveRoaming = deriveEffectiveRoamingState(
-    Boolean(mileage?.active),
-    queuedRoaming,
-  );
+  const showRoamingCards =
+    showStopCard || Boolean(mileage?.enabled && effectiveClock === "clocked_in");
 
   const pending = ctx.session?.pendingReview;
   // Never hardcode "Second shift" for forceNew — API resolves Second / Third /
@@ -2458,14 +2158,16 @@ function CheckedInFlow({
         onInspectQueue={() => setQueueDrawerOpen(true)}
       />
       {queueDrawerOpen ? (
-        <OfflineQueueDrawer
-          open={queueDrawerOpen}
-          isOnline={isOnline}
-          retrying={retryingQueue || sendingQueuedRecap || busy !== ""}
-          items={queueInspectorItems}
-          onClose={() => setQueueDrawerOpen(false)}
-          onRetryAll={handleRetryQueue}
-        />
+        <Suspense fallback={null}>
+          <OfflineQueueDrawer
+            open={queueDrawerOpen}
+            isOnline={isOnline}
+            retrying={retryingQueue || sendingQueuedRecap || busy !== ""}
+            items={queueInspectorItems}
+            onClose={() => setQueueDrawerOpen(false)}
+            onRetryAll={handleRetryQueue}
+          />
+        </Suspense>
       ) : null}
     </>
   );
@@ -2746,242 +2448,53 @@ function CheckedInFlow({
   }
 
   if (ts && effectiveClock === "clocked_out") {
-    const outAt = ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null;
-    const hours = workedHours(clockInAt, outAt);
-    const tsMetrics = buildShiftReceiptMetrics({
-      workedHoursValue: hours,
-      clockInAt,
-      clockOutAt: outAt,
-      timesheetOnly: true,
-      snapshot: null,
-      isQueuedOffline: Boolean(queuedClock || queuedClockOut),
-    });
-    const tsDateAndPlace = ctx.event?.date
-      ? `${fmtDay(ctx.event.date)}${ctx.event.address ? ` · ${ctx.event.address}` : ""}`
-      : undefined;
-    const tsPunchLine = clockInAt
-      ? `In ${fmtTime(clockInAt)}${outAt ? ` · Out ${fmtTime(outAt)}` : ""}`
-      : undefined;
     return (
       <>
         {syncPillNode}
-        <div style={{ ...card, textAlign: "center" }}>
-          <CheckinDoneCheck />
-          <h2 style={{ ...h2, marginBottom: 6 }}>{TIMESHEET_DONE_TITLE}</h2>
-          <p style={{ color: "#44403c", fontSize: 14, opacity: 1 }}>
-            {queuedClockOut ? offlineClockOutBanner(queuedClockOut.clockedOutAt) : TIMESHEET_DONE_BODY}
-          </p>
-          <ShiftReceiptCard
-            metrics={tsMetrics}
-            dateAndPlace={tsDateAndPlace}
-            punchLine={tsPunchLine}
+        <Suspense fallback={<CheckinCardSkeleton />}>
+          <TimesheetDoneCard
+            ctx={ctx}
+            clockInAt={clockInAt}
+            queuedClock={queuedClock}
+            queuedClockOut={queuedClockOut}
+            msg={msg}
+            switchNotice={switchNotice}
+            onStartAnother={requestStartAnother}
           />
-          {ctx.mode === "tenant" ? (
-            <button
-              type="button"
-              onClick={() => requestStartAnother()}
-              style={{ ...secondaryBtn, marginTop: 18, width: "100%" }}
-            >
-              Start another shift
-            </button>
-          ) : null}
-          {msg ? <p style={{ ...errText, marginTop: 12 }}>{msg}</p> : null}
-          {switchNotice}
-        </div>
+        </Suspense>
       </>
     );
   }
 
   if (hasRecap && clockState !== "clocked_in" && !leftover) {
-    const outAt = ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null;
-    const hours = workedHours(clockInAt, outAt);
-    const receiptSnap = readShiftReceiptSnapshot(code, token);
-    const pendingSamples = ownQueuedRecap
-      ? computeRecapSamplesCount({
-          productSamples: ownQueuedRecap.productSamples,
-          totalEngagements: ownQueuedRecap.totalEngagements,
-        })
-      : null;
-    const receiptMetrics = buildShiftReceiptMetrics({
-      workedHoursValue: hours,
-      clockInAt,
-      clockOutAt: outAt,
-      recapOnly: Boolean(ctx.recapOnly),
-      photosOnly,
-      snapshot: receiptSnap,
-      pendingRecapFilesCount: ownQueuedRecap ? ownQueuedRecap.files.length : null,
-      pendingRecapSamplesCount: pendingSamples,
-      isQueuedOffline: hasQueuedWork,
-    });
-    const receiptDateAndPlace = ctx.event?.date
-      ? `${fmtDay(ctx.event.date)}${ctx.event.address ? ` · ${ctx.event.address}` : ""}`
-      : undefined;
-    const receiptPunchLine = clockInAt
-      ? `In ${fmtTime(clockInAt)}${outAt ? ` · Out ${fmtTime(outAt)}` : ""}`
-      : undefined;
     return (
       <>
         {syncPillNode}
-        <div style={{ ...card, textAlign: "center" }}>
-          <CheckinDoneCheck />
-          <h2 style={{ ...h2, marginBottom: 6 }}>You're all set</h2>
-          <p style={{ color: "#44403c", fontSize: 14, opacity: 1 }}>
-            {photosOnly
-              ? PHOTOS_ONLY_DONE_BODY
-              : `Your recap is in${pending ? " and is pending your lead's confirmation" : ""}. Thanks for the great work!`}
-          </p>
-          <ShiftReceiptCard
-            metrics={receiptMetrics}
-            dateAndPlace={receiptDateAndPlace}
-            punchLine={receiptPunchLine}
+        <Suspense fallback={<CheckinCardSkeleton />}>
+          <ShiftCompleteCard
+            code={code}
+            token={token}
+            ctx={ctx}
+            accent={accent}
+            clockInAt={clockInAt}
+            queuedClockOut={queuedClockOut}
+            ownQueuedRecap={ownQueuedRecap}
+            hasQueuedWork={hasQueuedWork}
+            photosOnly={photosOnly}
+            pastDay={pastDay}
+            secondShiftOk={secondShiftOk}
+            pending={pending}
+            busy={busy}
+            msg={msg}
+            switchNotice={switchNotice}
+            onClockIn={() => void clock("in")}
+            onClearQueuedClock={() => setQueuedClock(null)}
+            onOpenRecap={openRecap}
+            onRequestStartAnother={requestStartAnother}
+            onBlockIfUnsent={blockIfUnsent}
+            onStartAnother={onStartAnother}
           />
-        {/* Standing clock links share one event per place/day. Gloria (Feel
-            Free Tampa) was stuck here after a 12-minute morning punch + recap:
-            "You're all set" hid Clock in, so the riverwalk shift could not
-            start or end. Clock in again on the same event. Recap-only stays
-            recap-only. Per-event codes stay done. */}
-        {ctx.mode === "tenant" ? (
-          photosOnly ? (
-            <>
-              {!pastDay ? (
-                <button
-                  onClick={() => clock("in")}
-                  disabled={busy !== ""}
-                  style={{ ...primaryBtn(accent), marginTop: 18, width: "100%" }}
-                >
-                  {busy === "in" ? "Clocking in…" : "Clock in"}
-                </button>
-              ) : null}
-              <button
-                onClick={() => openRecap(false)}
-                style={{ ...secondaryBtn, marginTop: pastDay ? 18 : 10, width: "100%" }}
-              >
-                Add more photos
-              </button>
-              <button
-                onClick={() => requestStartAnother()}
-                style={{ ...secondaryBtn, marginTop: 10, width: "100%" }}
-              >
-                Start another shift
-              </button>
-              {msg ? (
-                <CodeShakeBox trigger={msg}>
-                  <p style={{ ...errText, marginTop: 12 }}>{msg}</p>
-                </CodeShakeBox>
-              ) : null}
-              {switchNotice}
-            </>
-          ) : (
-          <>
-            {secondShiftOk ? (
-              <div
-                style={{
-                  marginTop: 18,
-                  textAlign: "left",
-                  padding: "14px 14px 4px",
-                  borderRadius: 12,
-                  border: "1px solid rgba(0,0,0,0.12)",
-                  background: "rgba(0,0,0,0.02)",
-                }}
-              >
-                <p style={{ fontSize: 15, fontWeight: 700, margin: "0 0 4px" }}>
-                  {SECOND_SHIFT_PROMPT}
-                </p>
-                <p style={{ color: "#44403c", fontSize: 13, opacity: 1, margin: "0 0 12px" }}>
-                  {SECOND_SHIFT_HINT}
-                </p>
-                {!ctx.recapOnly ? (
-                  <button
-                    onClick={() => {
-                      // Drop any stale offline queue before starting shift 2.
-                      clearPendingClock(code);
-                      setQueuedClock(null);
-                      void clock("in");
-                    }}
-                    disabled={busy !== ""}
-                    style={{ ...primaryBtn(accent), width: "100%", marginBottom: 8 }}
-                  >
-                    {busy === "in" ? "Clocking in…" : "Yes — start second shift"}
-                  </button>
-                ) : null}
-                <button
-                  onClick={() => openRecap(true)}
-                  style={{
-                    ...(ctx.recapOnly ? primaryBtn(accent) : secondaryBtn),
-                    width: "100%",
-                    marginBottom: 8,
-                  }}
-                >
-                  {ctx.recapOnly
-                    ? `Yes — file ${SECOND_SHIFT_LABEL.toLowerCase()} recap`
-                    : `File ${SECOND_SHIFT_LABEL.toLowerCase()} recap`}
-                </button>
-              </div>
-            ) : (
-              <>
-                {!ctx.recapOnly && !pastDay ? (
-                  <button
-                    onClick={() => clock("in")}
-                    disabled={busy !== ""}
-                    style={{ ...primaryBtn(accent), marginTop: 18, width: "100%" }}
-                  >
-                    {busy === "in" ? "Clocking in…" : "Clock in"}
-                  </button>
-                ) : null}
-                <button
-                  onClick={() => openRecap(true)}
-                  style={{
-                    ...(ctx.recapOnly || pastDay ? primaryBtn(accent) : secondaryBtn),
-                    marginTop: ctx.recapOnly || pastDay ? 18 : 10,
-                    width: "100%",
-                  }}
-                >
-                  {ctx.recapOnly ? "File another recap" : "File another recap (same store)"}
-                </button>
-              </>
-            )}
-            <button
-              onClick={() => requestStartAnother()}
-              style={{ ...secondaryBtn, marginTop: 10, width: "100%" }}
-            >
-              {ctx.recapOnly
-                ? "File for another store / date"
-                : secondShiftOk
-                  ? "Different market? Start over"
-                  : "Check in at a different store"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (blockIfUnsent()) return;
-                writePastRecapIntent(code);
-                onStartAnother();
-              }}
-              style={{
-                ...secondaryBtn,
-                marginTop: 10,
-                width: "100%",
-                minHeight: 56,
-                padding: "14px 16px",
-                fontSize: 15,
-                fontWeight: 700,
-                lineHeight: 1.35,
-                background: "#fff",
-                whiteSpace: "normal",
-              }}
-            >
-              {FORGOT_PAST_RECAP_CTA}
-            </button>
-            {msg ? (
-              <CodeShakeBox trigger={msg}>
-                <p style={{ ...errText, marginTop: 12 }}>{msg}</p>
-              </CodeShakeBox>
-            ) : null}
-            {switchNotice}
-          </>
-          )
-        ) : null}
-        </div>
+        </Suspense>
       </>
     );
   }
@@ -3581,26 +3094,28 @@ function CheckedInFlow({
         {queuedRecap && !queuedRecap.rejected ? (
           <div style={{ ...errText, color: "#92400e" }} role="status">
             {offlineRecapBanner(queuedRecap.submittedAt)}
-            <ShiftReceiptCard
-              metrics={buildShiftReceiptMetrics({
-                workedHoursValue: workedHours(
+            <Suspense fallback={null}>
+              <ShiftReceiptCard
+                metrics={buildShiftReceiptMetrics({
+                  workedHoursValue: workedHours(
+                    clockInAt,
+                    ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null,
+                  ),
                   clockInAt,
-                  ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null,
-                ),
-                clockInAt,
-                clockOutAt:
-                  ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null,
-                recapOnly: Boolean(ctx.recapOnly),
-                photosOnly,
-                snapshot: readShiftReceiptSnapshot(code, token),
-                pendingRecapFilesCount: queuedRecap.files.length,
-                pendingRecapSamplesCount: computeRecapSamplesCount({
-                  productSamples: queuedRecap.productSamples,
-                  totalEngagements: queuedRecap.totalEngagements,
-                }),
-                isQueuedOffline: true,
-              })}
-            />
+                  clockOutAt:
+                    ctx.session?.clock.clockOutAt ?? queuedClockOut?.clockedOutAt ?? null,
+                  recapOnly: Boolean(ctx.recapOnly),
+                  photosOnly,
+                  snapshot: readShiftReceiptSnapshot(code, token),
+                  pendingRecapFilesCount: queuedRecap.files.length,
+                  pendingRecapSamplesCount: computeRecapSamplesCount({
+                    productSamples: queuedRecap.productSamples,
+                    totalEngagements: queuedRecap.totalEngagements,
+                  }),
+                  isQueuedOffline: true,
+                })}
+              />
+            </Suspense>
             <div style={{ marginTop: 8 }}>
               <button
                 type="button"
@@ -3828,154 +3343,28 @@ function CheckedInFlow({
         </button>
       ) : null}
 
-      {/* Where they sampled. Roaming / market crews only (Feel Free). Torch
-          stays on the store they clocked into — no second stop card. */}
-      {showStopCard ? (
-        <div style={card}>
-          <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>
-            Log your stop
-          </p>
-          <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "4px 0 10px" }}>
-            Where are you sampling? Tap this at each spot. We grab the
-            location for you — the name is just so you recognise it later.
-          </p>
-          <label htmlFor="checkin-stop-name" style={label}>
-            Spot name (optional)
-          </label>
-          <input
-            id="checkin-stop-name"
-            style={{ ...input, marginTop: 0 }}
-            placeholder="e.g. Whole Foods patio"
-            value={stopName}
-            onChange={(e) => setStopName(e.target.value)}
-          />
-          <button
-            style={{
-              ...secondaryBtn,
-              width: "100%",
-              margin: "8px 0 0",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
+      {/* Roaming stops & mileage tracking — lazy-loaded only for market/mileage shifts. */}
+      {showRoamingCards ? (
+        <Suspense fallback={null}>
+          <RoamingShiftCards
+            code={code}
+            token={token}
+            accent={accent}
+            showStopCard={showStopCard}
+            stops={stops}
+            mileage={mileage}
+            effectiveClock={effectiveClock}
+            queuedRoaming={queuedRoaming}
+            onRoamingQueued={setQueuedRoaming}
+            onPost={post}
+            onRefresh={onRefresh}
+            onMessage={setMsg}
+            onGpsDenied={() => {
+              setGpsDenied(true);
+              setShowLocationGuide(true);
             }}
-            disabled={stopBusy}
-            onClick={logStop}
-          >
-            <MapPin size={15} strokeWidth={1.85} aria-hidden />
-            <span>{stopBusy ? "Logging…" : "Log this stop"}</span>
-          </button>
-
-          {stops.length > 0 || effectiveRoaming.pendingStops.length > 0 ? (
-            <div style={{ marginTop: 12 }}>
-              <p className="mono" style={{ fontSize: 11, opacity: 0.5, margin: "0 0 6px", letterSpacing: "0.1em" }}>
-                {stops.length + effectiveRoaming.pendingStops.length} STOP{stops.length + effectiveRoaming.pendingStops.length === 1 ? "" : "S"} TODAY
-              </p>
-              {stops.map((st, i) => (
-                <div
-                  key={st.uuid}
-                  style={{
-                    display: "flex",
-                    gap: 8,
-                    fontSize: 13,
-                    padding: "6px 0",
-                    borderTop: i === 0 ? "none" : "1px solid rgba(0,0,0,0.06)",
-                  }}
-                >
-                  <span style={{ opacity: 0.45, minWidth: 18 }}>{i + 1}.</span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    {st.name || (st.address ? <MapAddressLink address={st.address} /> : "Logged stop")}
-                    {st.name && st.address ? (
-                      <span style={{ display: "block", fontSize: 11, opacity: 0.7 }}>
-                        <MapAddressLink address={st.address} />
-                      </span>
-                    ) : null}
-                  </span>
-                  <span style={{ opacity: 0.55, whiteSpace: "nowrap" }}>
-                    {fmtTime(st.recordedAt)}
-                  </span>
-                </div>
-              ))}
-              {effectiveRoaming.pendingStops.map((st, idx) => (
-                <div
-                  key={st.id}
-                  style={{
-                    display: "flex",
-                    gap: 8,
-                    fontSize: 13,
-                    padding: "6px 0",
-                    borderTop:
-                      stops.length === 0 && idx === 0
-                        ? "none"
-                        : "1px solid rgba(0,0,0,0.06)",
-                  }}
-                >
-                  <span style={{ opacity: 0.45, minWidth: 18 }}>
-                    {stops.length + idx + 1}.
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    {st.name || "Saved offline stop"}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      color: "#9a3412",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    Pending sync
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* Mileage — only for gigs with track_mileage on, and only once the BA
-          is actually on the clock (no logging drives before a shift). */}
-      {mileage?.enabled && effectiveClock === "clocked_in" ? (
-        <div style={card}>
-          <div className="row" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>
-              {effectiveRoaming.driveActive ? "Drive in progress" : "Driving for this event?"}
-            </span>
-            <button
-              style={effectiveRoaming.driveActive ? secondaryBtn : primaryBtn(accent)}
-              disabled={driveBusy}
-              onClick={() => drive(effectiveRoaming.driveActive ? "stop" : "start")}
-            >
-              {driveBusy
-                ? "One sec…"
-                : effectiveRoaming.driveActive
-                  ? "Stop drive"
-                  : "Start drive"}
-            </button>
-          </div>
-          {effectiveRoaming.pendingDriveCount > 0 ? (
-            <p style={{ fontSize: 12, fontWeight: 600, color: "#9a3412", margin: "8px 0 0" }}>
-              {effectiveRoaming.pendingDriveCount} drive update
-              {effectiveRoaming.pendingDriveCount === 1 ? "" : "s"} saved offline — will sync automatically.
-            </p>
-          ) : null}
-
-          {mileage.legs.length > 0 ? (
-            <p style={{ fontSize: 13, marginTop: 10 }}>
-              {mileage.legs.length} trip{mileage.legs.length === 1 ? "" : "s"} ·{" "}
-              <strong>{mileage.totalMiles} mi</strong>
-              {mileage.totalAmount > 0 ? (
-                <> · <strong>${mileage.totalAmount.toFixed(2)}</strong></>
-              ) : null}
-            </p>
-          ) : null}
-
-          <p style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 8 }}>
-            {effectiveRoaming.driveActive
-              ? "Tap Stop when you park. We measure the driving distance between where you started and where you stopped."
-              : "Tap Start before you pull away, Stop when you park. Log each leg separately."}
-          </p>
-        </div>
+          />
+        </Suspense>
       ) : null}
 
       {effectiveClock === "not_started" ? (
@@ -4154,23 +3543,27 @@ function CheckedInFlow({
           </div>
         </div>
       ) : null}
-      <LocationPermissionModal
-        open={showLocationGuide}
-        onClose={() => setShowLocationGuide(false)}
-        accentColor={accent}
-        contextNote="Your punch still saves without GPS — follow the steps below to turn location back on for this site."
-        onGranted={({ lat, lng }) => {
-          setGpsDenied(false);
-          setMsg((prev) =>
-            prev === "Turn on location to log your drive." ? null : prev,
-          );
-          if (clockState === "clocked_in") {
-            void post("ping", { latitude: lat, longitude: lng }).catch(
-              () => {},
-            );
-          }
-        }}
-      />
+      {showLocationGuide ? (
+        <Suspense fallback={null}>
+          <LocationPermissionModal
+            open={showLocationGuide}
+            onClose={() => setShowLocationGuide(false)}
+            accentColor={accent}
+            contextNote="Your punch still saves without GPS — follow the steps below to turn location back on for this site."
+            onGranted={({ lat, lng }) => {
+              setGpsDenied(false);
+              setMsg((prev) =>
+                prev === "Turn on location to log your drive." ? null : prev,
+              );
+              if (clockState === "clocked_in") {
+                void post("ping", { latitude: lat, longitude: lng }).catch(
+                  () => {},
+                );
+              }
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

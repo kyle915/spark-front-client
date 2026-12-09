@@ -1907,7 +1907,7 @@ a.spark-upcoming-row:focus-visible {
   font-family: "Space Grotesk", system-ui, sans-serif;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--spark-text-meta);
+  color: var(--spark-text-secondary);
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease;
   text-decoration: none;

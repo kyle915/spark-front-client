@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s5",
+    date: "December 9, 2026",
+    title: "Interactive Spark Product Showcase & Faster Recaps & Mobile Loads",
+    items: [
+      "Launched a public 4K scroll-driven Spark product showcase at /welcome and /showcase/ walking prospective brands through retail tastings, live shelf proof, and buyer reorder decks with direct workspace launch and walkthrough booking.",
+      "Cut initial download weight by roughly a third on Event Recaps and mobile field links, and added database query indexes so large recap histories and event lists load faster.",
+    ],
+  },
+  {
     id: "2026-12-08s4",
     date: "December 8, 2026",
     title: "Faster Reports, Activation Plans & Recap Page Loads",

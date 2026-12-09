@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -82,9 +84,7 @@ import {
   resumeOpenShift,
   type OpenShift,
 } from "./checkinSession";
-import PlanGigPicker from "./PlanGigPicker";
-import { RecapPreviewButton } from "./RecapPreview";
-import { PREVIEW_BUTTON_HINT } from "./recapPreviewModel";
+import { PREVIEW_BUTTON_HINT, RecapPreviewButton } from "./RecapPreviewButton";
 import {
   SHIFT_LATER_BACK,
   SHIFT_LATER_BODY,
@@ -123,7 +123,11 @@ import {
   storeNameRequired,
 } from "./programPickerGate";
 import { CodeShakeBox } from "@/motion/CopyMorphButton";
-import LocationPermissionModal from "@/shared/LocationPermissionModal";
+
+const PlanGigPicker = lazy(() => import("./PlanGigPicker"));
+const LocationPermissionModal = lazy(
+  () => import("@/shared/LocationPermissionModal"),
+);
 
 
 function CheckinStoreSuggestions({
@@ -1129,16 +1133,20 @@ export default function IdentifyStep({
 
       {!openShift && needsEventDetails ? (
         <>
-          <PlanGigPicker
-            gigs={planGigs}
-            value={planGigAnswer}
-            onChange={pickPlanGig}
-            accent={accent}
-            missing={planGigMissing}
-            eventDate={eventDate}
-            today={todayISO()}
-            pickerRef={planGigRef}
-          />
+          {planGigs.length > 0 ? (
+            <Suspense fallback={null}>
+              <PlanGigPicker
+                gigs={planGigs}
+                value={planGigAnswer}
+                onChange={pickPlanGig}
+                accent={accent}
+                missing={planGigMissing}
+                eventDate={eventDate}
+                today={todayISO()}
+                pickerRef={planGigRef}
+              />
+            </Suspense>
+          ) : null}
           {pickedGig ? null : !skipWorkLocation ? (
             <>
           <h2 style={{ ...h2, marginTop: 22 }}>
@@ -1573,17 +1581,21 @@ export default function IdentifyStep({
           {FORGOT_PAST_RECAP_CTA}
         </button>
       ) : null}
-      <LocationPermissionModal
-        open={showLocationGuide}
-        onClose={() => setShowLocationGuide(false)}
-        accentColor={accent}
-        contextNote="Allow location in 3 quick steps to fill in your store automatically, or close this to type the address."
-        onGranted={() => {
-          setLocationDenied(false);
-          setShowLocationGuide(false);
-          locateCurrentStore();
-        }}
-      />
+      {showLocationGuide ? (
+        <Suspense fallback={null}>
+          <LocationPermissionModal
+            open={showLocationGuide}
+            onClose={() => setShowLocationGuide(false)}
+            accentColor={accent}
+            contextNote="Allow location in 3 quick steps to fill in your store automatically, or close this to type the address."
+            onGranted={() => {
+              setLocationDenied(false);
+              setShowLocationGuide(false);
+              locateCurrentStore();
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

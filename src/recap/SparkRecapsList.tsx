@@ -1,6 +1,15 @@
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import {
   ArrowUpDown,
@@ -23,8 +32,6 @@ import {
 import { fetchQuery } from "relay-runtime";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
-import SparkConfirm from "@/shared/SparkConfirm";
-import SparkPromptOverlay from "@/shared/SparkPromptOverlay";
 import { RecapsCardGridSkeleton } from "@/layout/PageSkeletons";
 import { RecapsListQuery } from "@/api/queries/RecapsListQuery";
 import { thumbUrl } from "@/utils/thumb";
@@ -39,15 +46,6 @@ import { coActivationLabel } from "@/recap/coActivationLabel";
 import { ThirdPartyRecapBadge } from "@/recap/ThirdPartyRecapBadge";
 import { recapApprovalMeta } from "@/recap/recapApprovalMeta";
 import type { CustomRecapsListQuery as CustomRecapsListQueryType } from "@api/queries/__generated__/CustomRecapsListQuery.graphql";
-import { RmmClientsQuery } from "@/api/queries/RmmClientsQuery";
-import type { RmmClientsQuery as RmmClientsQueryType } from "@api/queries/__generated__/RmmClientsQuery.graphql";
-import { GenerateCampaignReportPdfMutation } from "@/api/mutations/GenerateCampaignReportPdfMutation";
-import type { GenerateCampaignReportPdfMutation as GenerateCampaignReportPdfMutationType } from "@api/mutations/__generated__/GenerateCampaignReportPdfMutation.graphql";
-import {
-  buildBulkRecapPdfFilename,
-  formatBulkDownloadPdfLabel,
-  openOrDownloadRecapPdf,
-} from "@/recap/recapBulkPdf";
 import { BulkApproveRecapsMutation } from "@/api/mutations/BulkApproveRecapsMutation";
 import {
   BulkApproveCleanRecapsMutation,
@@ -57,10 +55,6 @@ import { bulkApproveMessage, idsByKind, selectedRows } from "@/recap/recapSelect
 import type { BulkApproveRecapsMutation as BulkApproveRecapsMutationType } from "@api/mutations/__generated__/BulkApproveRecapsMutation.graphql";
 import type { RecapOpsQaMutationsBulkApproveCleanMutation as BulkApproveCleanMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsBulkApproveCleanMutation.graphql";
 import type { RecapOpsQaMutationsDeclineCustomMutation as DeclineCustomMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsDeclineCustomMutation.graphql";
-import { ArchiveRecapMutation } from "@/api/mutations/ArchiveRecapMutation";
-import type { ArchiveRecapMutation as ArchiveRecapMutationType } from "@/api/mutations/__generated__/ArchiveRecapMutation.graphql";
-import { ArchiveCustomRecapMutation } from "@/api/mutations/ArchiveCustomRecapMutation";
-import type { ArchiveCustomRecapMutation as ArchiveCustomRecapMutationType } from "@/api/mutations/__generated__/ArchiveCustomRecapMutation.graphql";
 import { MarkRecapsSharedMutation } from "@/api/mutations/MarkRecapsSharedMutation";
 import type { MarkRecapsSharedMutation as MarkRecapsSharedMutationType } from "@api/mutations/__generated__/MarkRecapsSharedMutation.graphql";
 import { useAuthStore } from "@/store/authStore";
@@ -77,16 +71,8 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SidebarTabCount from "@/shared/SidebarTabCount";
 import { recapRowStatus } from "./recapRowStatus";
 import { recapFileUrl } from "@/utils/recapFileUrl";
-import ShareRecapModal from "@/recap/components/ShareRecapModal";
-import ShareRecapsBulkModal from "@/recap/components/ShareRecapsBulkModal";
-import PushToPlanSheet from "@/field/PushToPlanSheet";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
-import LinkedSheetChip from "@/components/inputs/LinkedSheetChip";
-import EmailCampaignReportModal from "./EmailCampaignReportModal";
-import ImportConnecteamButton from "./ImportConnecteamButton";
-import ExportReceiptsButton from "./ExportReceiptsButton";
-import { ActionMorphButton } from "@/motion/ActionMorphButton";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { StatusMorph } from "@/motion/StatusMorph";
@@ -94,7 +80,6 @@ import ActiveFilterStrip, {
   type ActiveFilterChipItem,
 } from "@/shared/ActiveFilterStrip";
 import {
-  dispatchOpenJump,
   holdActionSuccess,
   type ActionPhase,
 } from "@/motion/opsMotion";
@@ -117,7 +102,6 @@ import {
   planUnifiedRecapsLoadMore,
   unifiedRecapsPageVariables,
 } from "./unifiedRecapsFetch";
-import { partitionRecapsForBulkArchive } from "./recapBulkArchive";
 import {
   buildRecapListSearchParams,
   consumeRecapsListNeedsRefresh,
@@ -154,7 +138,6 @@ import {
   type RecapActivationFilter,
   type RecapTypeKey,
 } from "@/lib/activationBucket";
-import { BaNameFilter } from "./BaNameFilter";
 import { NeedsEyesWhy } from "./NeedsEyesWhy";
 import { RecapReviewFlagBadges } from "./RecapReviewFlagBadges";
 import { useRecapReviewFlags } from "./useRecapReviewFlags";
@@ -175,16 +158,6 @@ import {
 } from "./recapTriage";
 import { useRecapReviewTriage } from "./useRecapReviewTriage";
 import { scanRecapLine } from "./scanLine";
-import RecapQuickPeekSheet from "./RecapQuickPeekSheet";
-import {
-  fetchQuickPeekPhotos,
-  prefetchQuickPeekPhotos,
-} from "./useQuickPeekPhotos";
-import {
-  buildBulkRecapPhotosZipFilename,
-  downloadRecapPhotosZip,
-  type RecapPhotoZipEntry,
-} from "./recapPhotosZip";
 import { buildPublicRecapShareUrl } from "./recapQuickPeek";
 import {
   readCachedRecapListKinds,
@@ -192,11 +165,20 @@ import {
   type CachedRecapListKinds,
 } from "./recapListKindsCache";
 
-// Backend cap. Mirrored from `GenerateCampaignReportPdfInput` —
-// keeps the sticky action bar's button disabled with a friendly
-// message instead of letting the user fire a request that the
-// resolver will reject.
-const CAMPAIGN_REPORT_MAX = 50;
+const loadRecapQuickPeekSheet = () => import("./RecapQuickPeekSheet");
+const RecapQuickPeekSheet = lazy(loadRecapQuickPeekSheet);
+const ShareRecapModal = lazy(
+  () => import("@/recap/components/ShareRecapModal"),
+);
+const PushToPlanSheet = lazy(() => import("@/field/PushToPlanSheet"));
+const loadRecapsMoreFiltersPopover = () => import("./RecapsMoreFiltersPopover");
+const RecapsMoreFiltersPopover = lazy(loadRecapsMoreFiltersPopover);
+const loadRecapsOpsPopover = () => import("./RecapsOpsPopover");
+const RecapsOpsPopover = lazy(loadRecapsOpsPopover);
+const RecapsBulkActionsBar = lazy(() => import("./RecapsBulkActionsBar"));
+const RecapsKeyboardHelpModal = lazy(() => import("./RecapsKeyboardHelpModal"));
+const SparkPromptOverlay = lazy(() => import("@/shared/SparkPromptOverlay"));
+const SparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 
 /**
  * Spark v2 — Recaps list.
@@ -600,7 +582,10 @@ export const RecapCard: React.FC<{
       }
       hoverTimerRef.current = window.setTimeout(() => {
         hoverTimerRef.current = null;
-        prefetchQuickPeekPhotos(recap);
+        void loadRecapQuickPeekSheet().catch(() => {});
+        void import("./useQuickPeekPhotos")
+          .then((m) => m.prefetchQuickPeekPhotos(recap))
+          .catch(() => {});
       }, 120);
     }}
     onPointerLeave={() => {
@@ -2396,70 +2381,32 @@ const RecapsListFetched: React.FC<{
     </div>
     {listFooter}
     {shareTarget?.shareToken && (
-      <ShareRecapModal
-        recapId={shareTarget.id}
-        kind={shareTarget.kind}
-        shareToken={shareTarget.shareToken}
-        recapName={shareTarget.name}
-        onClose={() => setShareTarget(null)}
-      />
+      <Suspense fallback={null}>
+        <ShareRecapModal
+          recapId={shareTarget.id}
+          kind={shareTarget.kind}
+          shareToken={shareTarget.shareToken}
+          recapName={shareTarget.name}
+          onClose={() => setShareTarget(null)}
+        />
+      </Suspense>
     )}
     {planTarget && (
-      <PushToPlanSheet
-        open
-        onOpenChange={(next) => {
-          if (!next) setPlanTarget(null);
-        }}
-        recapId={planTarget.id}
-        kind={planTarget.kind}
-        recapName={planTarget.name}
-      />
+      <Suspense fallback={null}>
+        <PushToPlanSheet
+          open
+          onOpenChange={(next) => {
+            if (!next) setPlanTarget(null);
+          }}
+          recapId={planTarget.id}
+          kind={planTarget.kind}
+          recapName={planTarget.name}
+        />
+      </Suspense>
     )}
     </>
   );
 };
-
-const RmmFilterDropdown: React.FC<{
-  tenantId: string;
-  value: string;
-  onChange: (v: string) => void;
-}> = ({ tenantId, value, onChange }) => {
-  const data = useLazyLoadQuery<RmmClientsQueryType>(
-    RmmClientsQuery,
-    { tenantId },
-    { fetchPolicy: "store-or-network" },
-  );
-  const rmms = (data?.rmmClients ?? []).filter(Boolean);
-  return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-xl text-sm"
-      style={{
-        padding: "0.45rem 0.75rem",
-        background: "var(--spark-bg)",
-        border: "1px solid var(--spark-border)",
-        color: "var(--spark-text)",
-        maxWidth: 190,
-        outline: "none",
-      }}
-    >
-      <option value="all">All RMMs</option>
-      {rmms.map((r) =>
-        r ? (
-          <option key={r.id} value={String(r.id)}>
-            {[r.firstName, r.lastName].filter(Boolean).join(" ") ||
-              r.username}
-          </option>
-        ) : null,
-      )}
-    </select>
-  );
-};
-
-// Index of the "BA Name" column in the CSV / copy-for-Sheets exports.
-// Brand users get the export without it.
-const BA_NAME_COL = 6;
 
 export default function SparkRecapsList() {
   const { tenantId, tenantUuid, tenantSlug, tenantMeta } = useAuthStore();
@@ -2504,7 +2451,13 @@ export default function SparkRecapsList() {
   });
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [peekUuid, setPeekUuid] = useState<string | null>(null);
+  const [peekMounted, setPeekMounted] = useState(false);
+  const openPeek = useCallback((uuid: string | null) => {
+    if (uuid) setPeekMounted(true);
+    setPeekUuid(uuid);
+  }, []);
   const [peekShareModalRecap, setPeekShareModalRecap] = useState<Recap | null>(null);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [retailerFilter, setRetailerFilter] = useState(
     initialUrlFilters.retailer,
@@ -2906,10 +2859,10 @@ export default function SparkRecapsList() {
         !e.altKey
       ) {
         e.preventDefault();
-        setPeekUuid(r.uuid);
+        openPeek(r.uuid);
       }
     },
-    [currentReturnHref, environment, isClient, queueItems],
+    [currentReturnHref, environment, isClient, openPeek, queueItems],
   );
 
   const openNextReview = useCallback(async () => {
@@ -3101,7 +3054,7 @@ export default function SparkRecapsList() {
       } else if (e.key === " " && focused) {
         e.preventDefault();
         handleOpenRecap(focused);
-        setPeekUuid(focused.uuid);
+        openPeek(focused.uuid);
       } else if (e.key === "Enter" && focused) {
         e.preventDefault();
         handleOpenRecap(focused);
@@ -3113,7 +3066,7 @@ export default function SparkRecapsList() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [focusedIdx, handleOpenRecap, isClient, navigate, openNextReview, peekUuid, returnFilters, showHelp, statusFilter, activationFilter, visibleRecaps]);
+  }, [focusedIdx, handleOpenRecap, isClient, navigate, openNextReview, openPeek, peekUuid, returnFilters, showHelp, statusFilter, activationFilter, visibleRecaps]);
 
   // ─── Campaign report multi-select ────────────────────────────
   // Set of recap.id (relay id) the user has ticked. Survives filter
@@ -3184,15 +3137,6 @@ export default function SparkRecapsList() {
       }
       return next;
     });
-  // Whether the "Email Report" compose modal is open. Lives at the
-  // page level so the sticky bar can both open it and read the same
-  // orderedSelectedIds the download button uses.
-  const [emailReportOpen, setEmailReportOpen] = useState(false);
-
-  const [commitReport, isGeneratingReport] =
-    useMutation<GenerateCampaignReportPdfMutationType>(
-      GenerateCampaignReportPdfMutation,
-    );
   const [commitBulkApprove, isBulkApproving] =
     useMutation<BulkApproveRecapsMutationType>(BulkApproveRecapsMutation);
   const [commitBulkApproveClean, isBulkApprovingClean] =
@@ -3202,11 +3146,6 @@ export default function SparkRecapsList() {
   const [confirmApproveCleanTargets, setConfirmApproveCleanTargets] = useState<
     Recap[] | null
   >(null);
-  const [commitArchiveRecap] =
-    useMutation<ArchiveRecapMutationType>(ArchiveRecapMutation);
-  const [commitArchiveCustomRecap] =
-    useMutation<ArchiveCustomRecapMutationType>(ArchiveCustomRecapMutation);
-  const [isBulkArchiving, setIsBulkArchiving] = useState(false);
   const [approvePhase, setApprovePhase] = useState<ActionPhase>("idle");
   // Detail approve/archive sets refreshRecaps / session flag so we skip
   // store-or-network and drop the row from Needs review without F5.
@@ -3283,156 +3222,6 @@ export default function SparkRecapsList() {
     () => selectedRows(selection, visibleRecaps),
     [selection, visibleRecaps],
   );
-  const orderedSelectedIds = useMemo(
-    () => selectedRecaps.map((r) => r.id),
-    [selectedRecaps],
-  );
-
-  const [includeInternalPdfNotes, setIncludeInternalPdfNotes] = useState(false);
-  const [bulkZipState, setBulkZipState] = useState<{
-    phase: "scanning" | "zipping";
-    done: number;
-    total: number;
-  } | null>(null);
-
-  const downloadSelectedPhotos = async () => {
-    if (selectedIds.size === 0 || bulkZipState) return;
-    if (selectedIds.size > CAMPAIGN_REPORT_MAX) {
-      showAlert(
-        `Photo .zip export is limited to ${CAMPAIGN_REPORT_MAX} recaps at a time. Trim your selection.`,
-        "warning",
-      );
-      return;
-    }
-    const candidates = selectedRecaps.filter(
-      (r) => r.fileCount > 0 || Boolean(r.heroImage),
-    );
-    if (candidates.length === 0) {
-      showAlert("None of the selected recaps have photos attached.", "warning");
-      return;
-    }
-
-    setBulkZipState({ phase: "scanning", done: 0, total: candidates.length });
-    try {
-      const perRecapEntries: RecapPhotoZipEntry[][] = new Array(
-        candidates.length,
-      ).fill([]);
-      let cursor = 0;
-      let scanned = 0;
-      const scanWorker = async () => {
-        while (cursor < candidates.length) {
-          const idx = cursor;
-          cursor += 1;
-          const r = candidates[idx]!;
-          try {
-            const photos = await fetchQuickPeekPhotos({
-              uuid: r.uuid,
-              kind: r.kind,
-              name: r.name,
-              heroImage: r.heroImage,
-              fileCount: Math.max(1, r.fileCount),
-            });
-            const dateSlug = (r.date || "").slice(0, 10);
-            const venueSlug =
-              r.retailerName && r.retailerName !== "—"
-                ? r.retailerName
-                : r.name || `recap_${idx + 1}`;
-            const prefix = [dateSlug, venueSlug].filter(Boolean).join("_");
-            perRecapEntries[idx] = photos.map((p) => ({
-              url: p.rawUrl || p.url,
-              name: p.rawUrl || p.label || null,
-              prefix,
-            }));
-          } catch {
-            perRecapEntries[idx] = [];
-          } finally {
-            scanned += 1;
-            setBulkZipState({
-              phase: "scanning",
-              done: scanned,
-              total: candidates.length,
-            });
-          }
-        }
-      };
-
-      await Promise.all(
-        Array.from({ length: Math.min(6, candidates.length) }, () =>
-          scanWorker(),
-        ),
-      );
-
-      const allEntries = perRecapEntries.flat();
-      if (allEntries.length === 0) {
-        showAlert("No downloadable field photos found in selection.", "warning");
-        return;
-      }
-
-      const zipName = buildBulkRecapPhotosZipFilename({
-        brand: useAuthStore.getState().tenantSlug,
-        count: selectedIds.size,
-      });
-      const added = await downloadRecapPhotosZip(allEntries, zipName, {
-        concurrency: 8,
-        onProgress: (done, total) =>
-          setBulkZipState({ phase: "zipping", done, total }),
-      });
-      if (added === 0) {
-        showAlert("Photos could not be downloaded.", "warning");
-        return;
-      }
-      showAlert(
-        `Downloaded ${added} photo${added === 1 ? "" : "s"} across ${candidates.length} recap${candidates.length === 1 ? "" : "s"}.`,
-        "success",
-      );
-    } catch (err) {
-      showAlert(`Photo .zip failed: ${(err as Error).message}`, "error");
-    } finally {
-      setBulkZipState(null);
-    }
-  };
-
-  const generateReport = () => {
-    if (selectedIds.size === 0 || isGeneratingReport) return;
-    if (selectedIds.size > CAMPAIGN_REPORT_MAX) {
-      showAlert(
-        `PDF export is limited to ${CAMPAIGN_REPORT_MAX} recaps at a time. Trim your selection.`,
-        "warning",
-      );
-      return;
-    }
-    const count = selectedIds.size;
-    commitReport({
-      variables: {
-        input: {
-          recapIds: orderedSelectedIds,
-          includeInternalNotes: !isClient && includeInternalPdfNotes,
-        },
-      },
-      onCompleted: (res) => {
-        const payload = res.generateCampaignReportPdf;
-        if (payload?.success && payload.fileUrl) {
-          const filename = buildBulkRecapPdfFilename({
-            brand: useAuthStore.getState().tenantSlug,
-            count,
-          });
-          void openOrDownloadRecapPdf(payload.fileUrl, filename);
-          showAlert(
-            `PDF ready (${count} recap${count === 1 ? "" : "s"}).`,
-            "success",
-          );
-          clearSelection();
-        } else {
-          showAlert(
-            payload?.message ?? "PDF export failed.",
-            "error",
-          );
-        }
-      },
-      onError: (err) =>
-        showAlert(`PDF export failed: ${err.message}`, "error"),
-    });
-  };
 
   const commitApproveTargets = (targets: Recap[]) => {
     if (targets.length === 0 || isBulkApproving || approvePhase !== "idle") return;
@@ -3613,104 +3402,6 @@ export default function SparkRecapsList() {
     setConfirmApproveCleanTargets(cleanTargets);
   };
 
-  // Bulk archive — manual ops only (AI never archives). Reuses the detail
-  // pages' single-recap mutations sequentially, split by kind: stamps
-  // archived_at only, never touches approved, sends no client email.
-  // Already-archived rows are skipped by the partition helper.
-  const [confirmArchiveTargets, setConfirmArchiveTargets] = useState<{
-    recapIds: string[];
-    customRecapIds: string[];
-  } | null>(null);
-
-  const archiveSelected = () => {
-    if (selectedIds.size === 0 || isBulkArchiving) return;
-    const targets = partitionRecapsForBulkArchive(selectedRecaps, selectedIds);
-    const total = targets.recapIds.length + targets.customRecapIds.length;
-    if (total === 0) {
-      showAlert("Selected recaps are already archived.", "info");
-      return;
-    }
-    setConfirmArchiveTargets(targets);
-  };
-
-  const executeArchiveSelected = async () => {
-    if (!confirmArchiveTargets || isBulkArchiving) return;
-    const targets = confirmArchiveTargets;
-    setConfirmArchiveTargets(null);
-    setIsBulkArchiving(true);
-    let okCount = 0;
-    const failures: string[] = [];
-    const archiveOne = (
-      kind: "legacy" | "custom",
-      id: string,
-    ): Promise<void> =>
-      new Promise((resolve) => {
-        const done = (success: boolean, message?: string | null) => {
-          if (success) okCount += 1;
-          else failures.push(message ?? "archive failed");
-          resolve();
-        };
-        if (kind === "custom") {
-          commitArchiveCustomRecap({
-            variables: { input: { id, reason: null } },
-            onCompleted: (res) =>
-              done(
-                Boolean(res.archiveCustomRecap?.success),
-                res.archiveCustomRecap?.message,
-              ),
-            onError: (err) => done(false, err.message),
-          });
-        } else {
-          commitArchiveRecap({
-            variables: { input: { id, reason: null } },
-            onCompleted: (res) =>
-              done(
-                Boolean(res.archiveRecap?.success),
-                res.archiveRecap?.message,
-              ),
-            onError: (err) => done(false, err.message),
-          });
-        }
-      });
-    // Sequential like bulk approve in SparkApprovals — avoids hammering API.
-    for (const id of targets.recapIds) await archiveOne("legacy", id);
-    for (const id of targets.customRecapIds) await archiveOne("custom", id);
-    setIsBulkArchiving(false);
-    if (okCount > 0) {
-      clearSelection();
-      setRefreshKey((k) => k + 1);
-    }
-    if (failures.length === 0) {
-      showAlert(
-        `Archived ${okCount} recap${okCount === 1 ? "" : "s"} — kept as proof, hidden from clients.`,
-        "success",
-      );
-    } else if (okCount > 0) {
-      showAlert(
-        `Archived ${okCount}, failed ${failures.length}: ${failures[0]}`,
-        "warning",
-      );
-    } else {
-      showAlert(`Archive failed: ${failures[0] ?? "unknown error"}`, "error");
-    }
-  };
-
-  // Bulk Share / Email modal. The selected Recap objects (every pick,
-  // the same set the campaign report exports) feed the
-  // modal's list, the copy-links path, and the shareRecapsByEmail
-  // mutation.
-  const [bulkShareOpen, setBulkShareOpen] = useState(false);
-  const selectedShareRecaps = useMemo(
-    () =>
-      selectedRecaps.map((r) => ({
-        id: r.id,
-        kind: r.kind,
-        name: r.name,
-        shareToken: r.shareToken,
-      })),
-    [selectedRecaps],
-  );
-
   // Copy-links path inside the bulk modal: handing someone the public
   // links IS sharing, so stamp Shared exactly like the old clipboard
   // button did. (The email path stamps shared_at server-side instead.)
@@ -3787,7 +3478,7 @@ export default function SparkRecapsList() {
   };
   const [pinViewPromptOpen, setPinViewPromptOpen] = useState(false);
   modalOpenRef.current = Boolean(
-    emailReportOpen || bulkShareOpen || pinViewPromptOpen || confirmArchiveTargets,
+    bulkModalOpen || pinViewPromptOpen || confirmApproveCleanTargets,
   );
   const persistViews = (next: SavedView[]) => {
     setSavedViews(next);
@@ -3827,157 +3518,6 @@ export default function SparkRecapsList() {
       setDateTo(v.dateTo);
       setPage(1);
     });
-  };
-
-  // CSV export of the currently-visible recaps (respects retailer /
-  // state / RMM / search filters). Filename includes today's date.
-  const exportCsv = () => {
-    if (visibleRecaps.length === 0) {
-      showAlert("Nothing to export — no recaps match the current filters.", "info");
-      return;
-    }
-    const esc = (raw: string | number | null | undefined) => {
-      const s = (raw ?? "").toString();
-      if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-      return s;
-    };
-    const header = [
-      "R-ID",
-      "Name",
-      "Retailer",
-      "State",
-      "Date",
-      // Request type — Event Activation / Retail Sampling / etc.
-      // Nevena needs this so client reports can group by activation
-      // type. Empty when the recap isn't linked to a request.
-      "Request Type",
-      "BA Name",
-      "BA Type",
-      "Status",
-      "Engagements",
-      "Consumers Sampled",
-      "Products Sold",
-      "Cans Sold",
-      "Packs Sold",
-      "Account Spend",
-      "Conv %",
-      "Files",
-      "UUID",
-    ];
-    const lines = [
-      header.filter((_, i) => !isClient || i !== BA_NAME_COL).join(","),
-    ];
-    for (const r of visibleRecaps) {
-      const conv = conversionStr(r, "");
-      lines.push(
-        [
-          `R-${r.uuid.slice(-4).toUpperCase()}`,
-          r.name,
-          r.retailerName,
-          r.stateCode ?? "",
-          r.date,
-          r.requestType ?? "",
-          r.baName,
-          r.isExternalBa ? "external" : (r.baName ? "spark" : ""),
-          r.approved ? "approved" : "draft",
-          r.engagements ?? "",
-          r.consumersSampled ?? "",
-          r.productsSold ?? "",
-          r.cansSold ?? "",
-          r.packsSold ?? "",
-          r.accountSpendAmount ?? "",
-          conv,
-          r.fileCount,
-          r.uuid,
-        ]
-          .filter((_, i) => !isClient || i !== BA_NAME_COL)
-          .map(esc)
-          .join(","),
-      );
-    }
-    const blob = new Blob([lines.join("\n")], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    const today = new Date().toISOString().slice(0, 10);
-    a.download = `spark-recaps-${today}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  // TSV-to-clipboard so kyle can paste straight into a Google Sheet
-  // tab (Recap rollup). Same pattern as the Master Tracker.
-  const [recapCopyState, setRecapCopyState] = useState<
-    "idle" | "copying" | "copied"
-  >("idle");
-  const copyForSheets = async () => {
-    if (visibleRecaps.length === 0 || recapCopyState !== "idle") return;
-    setRecapCopyState("copying");
-    const headers = [
-      "R-ID",
-      "Name",
-      "Retailer",
-      "State",
-      "Date",
-      "Request Type",
-      "BA Name",
-      "BA Type",
-      "Status",
-      "Engagements",
-      "Consumers Sampled",
-      "Products Sold",
-      "Cans Sold",
-      "Packs Sold",
-      "Account Spend",
-      "Conv %",
-      "Files",
-      "UUID",
-    ];
-    const sanitize = (raw: string | number | null | undefined) =>
-      (raw ?? "").toString().replace(/\t/g, " ").replace(/\r?\n/g, " ");
-    const rows = [
-      headers.filter((_, i) => !isClient || i !== BA_NAME_COL).join("\t"),
-    ];
-    for (const r of visibleRecaps) {
-      const conv = conversionStr(r, "");
-      rows.push(
-        [
-          `R-${r.uuid.slice(-4).toUpperCase()}`,
-          r.name,
-          r.retailerName,
-          r.stateCode ?? "",
-          r.date,
-          r.requestType ?? "",
-          r.baName,
-          r.isExternalBa ? "external" : (r.baName ? "spark" : ""),
-          r.approved ? "approved" : "draft",
-          r.engagements ?? "",
-          r.consumersSampled ?? "",
-          r.productsSold ?? "",
-          r.cansSold ?? "",
-          r.packsSold ?? "",
-          r.accountSpendAmount ?? "",
-          conv,
-          r.fileCount,
-          r.uuid,
-        ]
-          .filter((_, i) => !isClient || i !== BA_NAME_COL)
-          .map(sanitize)
-          .join("\t"),
-      );
-    }
-    try {
-      await navigator.clipboard.writeText(rows.join("\n"));
-      setRecapCopyState("copied");
-      window.setTimeout(() => setRecapCopyState("idle"), 2000);
-    } catch {
-      setRecapCopyState("idle");
-      showAlert("Couldn't reach the clipboard. Try the CSV download.", "warning");
-    }
   };
 
   const pipelineKey =
@@ -4566,6 +4106,12 @@ export default function SparkRecapsList() {
                 moreFiltersOpen || activeFilterCount > 0 ? limeBtn : ghostBtn
               }
               aria-expanded={moreFiltersOpen}
+              onPointerEnter={() => {
+                void loadRecapsMoreFiltersPopover().catch(() => {});
+              }}
+              onFocus={() => {
+                void loadRecapsMoreFiltersPopover().catch(() => {});
+              }}
               onClick={() => {
                 setTypeMenuOpen(false);
                 setWindowMenuOpen(false);
@@ -4579,195 +4125,42 @@ export default function SparkRecapsList() {
               <span aria-hidden> {moreFiltersOpen ? "▴" : "▾"}</span>
             </button>
             {moreFiltersOpen && (
-              <div
-                className="absolute left-0 top-full mt-2 z-40 w-[min(calc(100vw-2rem),560px)] rounded-2xl p-3.5 flex flex-col gap-3"
-                style={{
-                  background: "var(--spark-surface, var(--spark-bg))",
-                  border: "1px solid var(--spark-border)",
-                  boxShadow: "var(--spark-elev-2, 0 16px 40px rgba(0,0,0,0.25))",
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="mono text-[10px] uppercase"
-                    style={{
-                      letterSpacing: "0.14em",
-                      color: "var(--spark-text-meta)",
-                    }}
-                  >
-                    More filters &amp; tools
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {activeFilterCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRetailerFilter("all");
-                          setStateFilter("all");
-                          setRmmFilter("all");
-                          setBaName("");
-                          setTriageFilter("all");
-                          applyDatePreset("30d");
-                        }}
-                        className="text-xs px-2 py-1 rounded-lg font-medium cursor-pointer"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      >
-                        Reset
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setMoreFiltersOpen(false)}
-                      className="text-xs px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
-                      style={limeBtn}
-                    >
-                      Done
-                    </button>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2 items-center">
-                  <select
-                    value={retailerFilter}
-                    onChange={(e) => setRetailerFilter(e.target.value)}
-                    className="rounded-xl text-sm"
-                    style={{
-                      padding: "0.45rem 0.75rem",
-                      background: "var(--spark-bg)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
-                      maxWidth: 195,
-                      outline: "none",
-                    }}
-                  >
-                    <option value="all">All retailers</option>
-                    {meta.retailers.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={stateFilter}
-                    onChange={(e) => setStateFilter(e.target.value)}
-                    className="rounded-xl text-sm"
-                    style={{
-                      padding: "0.45rem 0.75rem",
-                      background: "var(--spark-bg)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
-                      maxWidth: 165,
-                      outline: "none",
-                    }}
-                  >
-                    <option value="all">All states</option>
-                    {meta.states.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                  {tenantId && !isClient && (
-                    <Suspense
-                      fallback={
-                        <div
-                          aria-hidden="true"
-                          className="rounded-xl skeleton-block shrink-0"
-                          style={{ width: 108, height: 35 }}
-                        />
-                      }
-                    >
-                      <RmmFilterDropdown
-                        tenantId={tenantId}
-                        value={rmmFilter}
-                        onChange={setRmmFilter}
-                      />
-                    </Suspense>
-                  )}
-                  {tenantId && !isClient && (
-                    <BaNameFilter
-                      tenantId={tenantId}
-                      value={baName}
-                      knownNames={meta.baNames}
-                      onChange={setBaName}
-                    />
-                  )}
-                </div>
-
-                <div
-                  className="pt-2.5 flex flex-wrap gap-1.5 items-center"
-                  style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      dispatchOpenJump(e.currentTarget);
-                      setMoreFiltersOpen(false);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                    style={ghostBtn}
-                  >
-                    Jump to a recap
-                  </button>
-                  {!isClient && (
-                    <button
-                      type="button"
-                      onClick={() => setNeedsStoreMap((v) => !v)}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                      style={needsStoreMap ? limeBtn : ghostBtn}
-                    >
-                      Map store
-                    </button>
-                  )}
-                  {!isClient && missingRecapsOn && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigate("/recaps/missing");
-                        setMoreFiltersOpen(false);
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                      style={ghostBtn}
-                    >
-                      Missing
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      showAllPublished();
-                      setMoreFiltersOpen(false);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                    style={ghostBtn}
-                  >
-                    All published
-                  </button>
-                  {!isClient && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pinCurrentView();
-                        setMoreFiltersOpen(false);
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                      style={ghostBtn}
-                    >
-                      + Save view
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMoreFiltersOpen(false);
-                      setOpsOpen(true);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                    style={ghostBtn}
-                  >
-                    Export / Import…
-                  </button>
-                </div>
-              </div>
+              <Suspense fallback={null}>
+                <RecapsMoreFiltersPopover
+                  tenantId={tenantId}
+                  isClient={isClient}
+                  activeFilterCount={activeFilterCount}
+                  retailerFilter={retailerFilter}
+                  setRetailerFilter={setRetailerFilter}
+                  stateFilter={stateFilter}
+                  setStateFilter={setStateFilter}
+                  rmmFilter={rmmFilter}
+                  setRmmFilter={setRmmFilter}
+                  baName={baName}
+                  setBaName={setBaName}
+                  retailers={meta.retailers}
+                  states={meta.states}
+                  baNames={meta.baNames}
+                  needsStoreMap={needsStoreMap}
+                  setNeedsStoreMap={setNeedsStoreMap}
+                  missingRecapsOn={missingRecapsOn}
+                  onReset={() => {
+                    setRetailerFilter("all");
+                    setStateFilter("all");
+                    setRmmFilter("all");
+                    setBaName("");
+                    setTriageFilter("all");
+                    applyDatePreset("30d");
+                  }}
+                  onClose={() => setMoreFiltersOpen(false)}
+                  onShowAllPublished={showAllPublished}
+                  onPinCurrentView={pinCurrentView}
+                  onOpenOps={() => setOpsOpen(true)}
+                  onWarmOps={() => {
+                    void loadRecapsOpsPopover().catch(() => {});
+                  }}
+                />
+              </Suspense>
             )}
           </div>
 
@@ -4933,94 +4326,14 @@ export default function SparkRecapsList() {
 
           {/* Export / Import popover when opened from + More */}
           {opsOpen && (
-            <div
-              ref={opsPanelRef}
-              className="absolute right-0 top-full mt-2 z-40 w-72 max-w-[calc(100vw-2rem)] flex flex-col gap-1 p-2.5 rounded-2xl"
-              style={{
-                background: "var(--spark-surface, var(--spark-bg))",
-                border: "1px solid var(--spark-border)",
-                boxShadow: "var(--spark-elev-2, 0 14px 40px rgba(0,0,0,0.35))",
-              }}
-            >
-              <div className="flex items-center justify-between px-1 pb-1">
-                <span
-                  className="mono text-[10px]"
-                  style={{
-                    letterSpacing: "0.14em",
-                    color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                  }}
-                >
-                  EXPORT / IMPORT
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setOpsOpen(false)}
-                  className="text-xs px-2 py-1 rounded-lg cursor-pointer"
-                  style={ghostBtn}
-                >
-                  Close
-                </button>
-              </div>
-              <LinkedSheetChip />
-              <button
-                type="button"
-                onClick={() => {
-                  exportCsv();
-                  setOpsOpen(false);
-                }}
-                disabled={visibleRecaps.length === 0}
-                className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer"
-                style={{
-                  ...ghostBtn,
-                  opacity: visibleRecaps.length === 0 ? 0.5 : 1,
-                }}
-              >
-                ↓ Export CSV
-                {visibleRecaps.length > 0 ? ` (${visibleRecaps.length})` : ""}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  void copyForSheets();
-                  setOpsOpen(false);
-                }}
-                disabled={
-                  visibleRecaps.length === 0 || recapCopyState === "copying"
-                }
-                className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer"
-                style={ghostBtn}
-              >
-                {recapCopyState === "copied"
-                  ? `✓ Copied (${visibleRecaps.length})`
-                  : "Copy for Sheets"}
-              </button>
-              <ExportReceiptsButton variant="ghost" />
-              <ImportConnecteamButton variant="ghost" />
-              <button
-                type="button"
-                onClick={() => {
-                  navigate("/imports");
-                  setOpsOpen(false);
-                }}
-                className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer"
-                style={ghostBtn}
-              >
-                ↑ Import Provider CSV
-              </button>
-              {!isClient && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigate("/recaps/templates");
-                    setOpsOpen(false);
-                  }}
-                  className="px-3 py-2 rounded-xl text-sm font-semibold text-left cursor-pointer"
-                  style={ghostBtn}
-                >
-                  + Build template
-                </button>
-              )}
-            </div>
+            <Suspense fallback={null}>
+              <RecapsOpsPopover
+                panelRef={opsPanelRef}
+                isClient={isClient}
+                visibleRecaps={visibleRecaps}
+                onClose={() => setOpsOpen(false)}
+              />
+            </Suspense>
           )}
         </div>
 
@@ -5244,414 +4557,242 @@ export default function SparkRecapsList() {
         )}
       </div>
 
-      {/* Sticky action bar — only renders when something is selected.
-          Sits above the main content (z-50), inside the Layout so it
-          tracks the inner padding. Disabled while the mutation is in
-          flight; clicking ✕ clears the selection without firing. */}
+      {/* Sticky action bar — only renders when something is selected. */}
       {selectedIds.size > 0 && (
-        <div className="spark-floating-bulk-bar fixed bottom-5 inset-x-4 z-30 flex justify-center pointer-events-none">
-          <div
-            role="region"
-            aria-label="Selected recaps actions"
-            className="spark-floating-bulk-pill pointer-events-auto flex flex-wrap items-center justify-center gap-2 max-w-[calc(100vw-2rem)]"
-          >
-            <span className="spark-floating-bulk-count tab-num">
-              {selectedIds.size} selected
-            </span>
-            {selectedIds.size > CAMPAIGN_REPORT_MAX && (
-              <span
-                className="text-[11px]"
-                style={{ color: "var(--spark-orange)" }}
+        <Suspense
+          fallback={
+            <div className="spark-floating-bulk-bar fixed bottom-5 inset-x-4 z-30 flex justify-center pointer-events-none">
+              <div
+                role="region"
+                aria-label="Selected recaps actions"
+                className="spark-floating-bulk-pill pointer-events-auto flex items-center gap-2"
               >
-                · Max {CAMPAIGN_REPORT_MAX} per export
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={clearSelection}
-              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
-            >
-              Clear
-            </button>
-            <button
-              type="button"
-              onClick={toggleSelectAllVisible}
-              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
-              title="Select / unselect every recap currently on screen"
-            >
-              {allVisibleSelected ? "Unselect all" : "Select all"}
-            </button>
-            {!isClient && (
-              <ActionMorphButton
-                phase={approvePhase}
-                onClick={approveSelected}
-                disabled={isBulkApproving}
-                className="px-3.5 py-1.5 rounded-full text-xs font-semibold disabled:opacity-40 cursor-pointer"
-                style={limeBtn}
-                pendingLabel="Approving…"
-                successLabel="Approved"
-              >
-                Approve selected
-              </ActionMorphButton>
-            )}
-            {!isClient && (
-              <button
-                type="button"
-                onClick={() => void archiveSelected()}
-                disabled={isBulkArchiving || isBulkApproving}
-                className="spark-btn-ghost !py-1.5 !px-3 !text-xs disabled:opacity-40 cursor-pointer"
-                title="Archive stamps archived_at only — approval is unchanged and no client email is sent"
-              >
-                {isBulkArchiving ? "Archiving…" : "Archive selected"}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setBulkShareOpen(true)}
-              disabled={isMarkingShared || selectedShareRecaps.length === 0}
-              className="spark-btn-ghost !py-1.5 !px-3 !text-xs disabled:opacity-40 cursor-pointer"
-              title="Copy the public links or email them in one digest"
-            >
-              ↗ Share / Email
-            </button>
-            <button
-              type="button"
-              onClick={() => void downloadSelectedPhotos()}
-              disabled={
-                Boolean(bulkZipState) ||
-                selectedIds.size === 0 ||
-                selectedIds.size > CAMPAIGN_REPORT_MAX
-              }
-              className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer disabled:opacity-40"
-              title={
-                selectedIds.size > CAMPAIGN_REPORT_MAX
-                  ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per photo .zip`
-                  : "Download all field photos from the selected recaps in one .zip"
-              }
-            >
-              {bulkZipState
-                ? bulkZipState.phase === "scanning"
-                  ? `Scanning ${bulkZipState.done}/${bulkZipState.total}…`
-                  : `Zipping ${bulkZipState.done}/${bulkZipState.total}…`
-                : "Photos .zip"}
-            </button>
-            {!isClient && (
-              <button
-                type="button"
-                onClick={() => setEmailReportOpen(true)}
-                disabled={
-                  isGeneratingReport ||
-                  selectedIds.size === 0 ||
-                  selectedIds.size > CAMPAIGN_REPORT_MAX
-                }
-                className="spark-btn-ghost !py-1.5 !px-3 !text-xs disabled:opacity-40 cursor-pointer"
-                title={
-                  selectedIds.size > CAMPAIGN_REPORT_MAX
-                    ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per report`
-                    : "Email the combined PDF straight to a client"
-                }
-              >
-                Email
-              </button>
-            )}
-            {!isClient && (
-              <label
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer select-none"
-                style={{
-                  border: "1px solid var(--spark-border)",
-                  color: includeInternalPdfNotes
-                    ? "var(--spark-text)"
-                    : "var(--spark-text-secondary)",
-                  background: includeInternalPdfNotes
-                    ? "rgba(var(--spark-ink-rgb),0.05)"
-                    : "transparent",
-                }}
-                title="Off by default (Client-Safe): hides internal BA retro prompts and expense receipts in the exported PDF"
-              >
-                <input
-                  type="checkbox"
-                  checked={includeInternalPdfNotes}
-                  onChange={(e) => setIncludeInternalPdfNotes(e.target.checked)}
-                  className="accent-[var(--spark-lime)]"
-                />
-                <span>Internal notes</span>
-              </label>
-            )}
-            <button
-              type="button"
-              onClick={generateReport}
-              disabled={
-                isGeneratingReport ||
-                selectedIds.size === 0 ||
-                selectedIds.size > CAMPAIGN_REPORT_MAX
-              }
-              className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-40"
-              style={limeBtn}
-              title={
-                selectedIds.size > CAMPAIGN_REPORT_MAX
-                  ? `Limit is ${CAMPAIGN_REPORT_MAX} recaps per PDF export`
-                  : "Download one combined PDF for the selected recaps"
-              }
-            >
-              {formatBulkDownloadPdfLabel(selectedIds.size, isGeneratingReport)}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {emailReportOpen && (
-        <EmailCampaignReportModal
-          recapIds={orderedSelectedIds}
-          onClose={() => setEmailReportOpen(false)}
-          onSent={clearSelection}
-        />
-      )}
-
-      {bulkShareOpen && selectedShareRecaps.length > 0 && (
-        <ShareRecapsBulkModal
-          recaps={selectedShareRecaps}
-          onClose={() => setBulkShareOpen(false)}
-          onSent={() => {
-            clearSelection();
-            // Re-fetch so the pipeline column shows the Shared stamp
-            // the API just wrote.
-            setRefreshKey((k) => k + 1);
-          }}
-          onLinksCopied={markSelectedShared}
-        />
+                <span className="spark-floating-bulk-count tab-num">
+                  {selectedIds.size} selected
+                </span>
+              </div>
+            </div>
+          }
+        >
+          <RecapsBulkActionsBar
+            isClient={isClient}
+            selectedIds={selectedIds}
+            selectedRecaps={selectedRecaps}
+            allVisibleSelected={allVisibleSelected}
+            approvePhase={approvePhase}
+            isBulkApproving={isBulkApproving}
+            isMarkingShared={isMarkingShared}
+            onClearSelection={clearSelection}
+            onToggleSelectAllVisible={toggleSelectAllVisible}
+            onApproveSelected={approveSelected}
+            onMarkSelectedShared={markSelectedShared}
+            onRefresh={() => setRefreshKey((k) => k + 1)}
+            onModalOpenChange={setBulkModalOpen}
+          />
+        </Suspense>
       )}
 
       {showHelp && (
-        <div
-          className="fixed inset-0 z-[60] grid place-items-center px-4"
-          style={{ background: "rgba(var(--spark-bg-rgb),0.62)", backdropFilter: "blur(8px)" }}
-          onClick={() => setShowHelp(false)}
-        >
-          <div
-            className="spark-card p-5 w-full max-w-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="spark-inset-label">Recaps keys</p>
-            <div className="spark-inset-group">
-              {[
-                ["/", "Focus search"],
-                ["n", "Review next"],
-                ["j / k", "Move focus / next recap"],
-                ["Space", "Quick-peek recap"],
-                ["a", "Approve in quick peek"],
-                ["s", "Copy share link in quick peek"],
-                ["Enter", "Open full recap"],
-                ["?", "This help"],
-                ["Esc", "Close / clear focus"],
-              ].map(([key, label]) => (
-                <div key={key} className="spark-inset-row justify-between">
-                  <span className="text-sm">{label}</span>
-                  <span className="mono text-[10px]" style={{ letterSpacing: "0.08em", color: "var(--spark-text-secondary)" }}>
-                    {key}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <RecapsKeyboardHelpModal onClose={() => setShowHelp(false)} />
+        </Suspense>
       )}
-      <SparkPromptOverlay
-        open={pinViewPromptOpen}
-        kicker="Pin view"
-        title="Name this filter view"
-        description="Save your active search, retailer, state, status, and date filters for one-click reuse."
-        placeholder="e.g. Girl Beer CA this week"
-        confirmLabel="Pin view"
-        onConfirm={confirmPinCurrentView}
-        onCancel={() => setPinViewPromptOpen(false)}
-      />
+      {pinViewPromptOpen && (
+        <Suspense fallback={null}>
+          <SparkPromptOverlay
+            open={pinViewPromptOpen}
+            kicker="Pin view"
+            title="Name this filter view"
+            description="Save your active search, retailer, state, status, and date filters for one-click reuse."
+            placeholder="e.g. Girl Beer CA this week"
+            confirmLabel="Pin view"
+            onConfirm={confirmPinCurrentView}
+            onCancel={() => setPinViewPromptOpen(false)}
+          />
+        </Suspense>
+      )}
       {(() => {
         const peekIdx = peekUuid
           ? visibleRecaps.findIndex((r) => r.uuid === peekUuid)
           : -1;
         const peekRecap = peekIdx >= 0 ? visibleRecaps[peekIdx] : null;
+        if (!peekMounted && !peekRecap) return null;
         const nextPeekRecap =
           peekIdx >= 0 && peekIdx < visibleRecaps.length - 1
             ? visibleRecaps[peekIdx + 1]
             : null;
         return (
-          <RecapQuickPeekSheet
-            recap={peekRecap}
-            nextRecap={nextPeekRecap}
-            open={Boolean(peekRecap)}
-            onOpenChange={(next) => {
-              if (!next && !(isBulkApproving || approvePhase !== "idle")) {
-                setPeekUuid(null);
-              }
-            }}
-            index={Math.max(0, peekIdx)}
-            total={visibleRecaps.length}
-            onPrev={() => {
-              if (peekIdx > 0) {
-                const prev = visibleRecaps[peekIdx - 1];
-                if (prev) setPeekUuid(prev.uuid);
-              }
-            }}
-            onNext={() => {
-              if (peekIdx >= 0 && peekIdx < visibleRecaps.length - 1) {
-                const nxt = visibleRecaps[peekIdx + 1];
-                if (nxt) setPeekUuid(nxt.uuid);
-              }
-            }}
-            isClient={isClient}
-            forceApproved={
-              peekRecap ? justApprovedIds.has(peekRecap.id) : false
-            }
-            approving={isBulkApproving || approvePhase !== "idle"}
-            onApprove={(item) => {
-              const target = visibleRecaps.find((r) => r.uuid === item.uuid);
-              if (!target) return;
-              commitApproveTargets([target]);
-              if (
-                (statusFilter === "needs_review" || statusFilter === "draft") &&
-                peekIdx >= 0 &&
-                peekIdx < visibleRecaps.length - 1
-              ) {
-                const nxt = visibleRecaps[peekIdx + 1];
-                if (nxt) setPeekUuid(nxt.uuid);
-              }
-            }}
-            onApproveAndNext={(item) => {
-              const target = visibleRecaps.find((r) => r.uuid === item.uuid);
-              if (!target) return;
-              commitApproveTargets([target]);
-              if (peekIdx >= 0 && peekIdx < visibleRecaps.length - 1) {
-                const nxt = visibleRecaps[peekIdx + 1];
-                if (nxt) setPeekUuid(nxt.uuid);
-              }
-            }}
-            declining={isDecliningQuickPeek}
-            onDecline={(item, opts) => {
-              if (item.kind !== "custom") return;
-              commitDeclineQuickPeek({
-                variables: {
-                  input: {
-                    id: item.id,
-                    reason: opts.reason,
-                    notifyBa: opts.notifyBa,
-                    requestRetake: opts.requestRetake,
-                  },
-                },
-                onCompleted: (res) => {
-                  const out = res.declineCustomRecap;
-                  if (out?.success) {
-                    showAlert(out.message || "Sent back to ambassador.", "success");
-                    setRefreshKey((k) => k + 1);
-                    if (peekIdx >= 0 && peekIdx < visibleRecaps.length - 1) {
-                      const nxt = visibleRecaps[peekIdx + 1];
-                      if (nxt) setPeekUuid(nxt.uuid);
-                    }
-                  } else {
-                    showAlert(out?.message || "Could not send recap back.", "error");
-                  }
-                },
-                onError: (err) => showAlert(err.message, "error"),
-              });
-            }}
-            onCopyShareLink={async (item) => {
-              const url = buildPublicRecapShareUrl(
-                recapShareOrigin(),
-                item.shareToken,
-              );
-              if (!url) return;
-              try {
-                await navigator.clipboard.writeText(url);
-                const target = visibleRecaps.find((r) => r.uuid === item.uuid);
-                if (target) {
-                  const byKind = idsByKind([target]);
-                  commitMarkShared({
-                    variables: {
-                      input: {
-                        recapIds: byKind.recapIds,
-                        customRecapIds: byKind.customRecapIds,
-                      },
-                    },
-                  });
+          <Suspense fallback={null}>
+            <RecapQuickPeekSheet
+              recap={peekRecap}
+              nextRecap={nextPeekRecap}
+              open={Boolean(peekRecap)}
+              onOpenChange={(next) => {
+                if (!next && !(isBulkApproving || approvePhase !== "idle")) {
+                  setPeekUuid(null);
                 }
-                showAlert("Copied public recap link.", "success");
-              } catch {
-                showAlert("Couldn't copy share link.", "warning");
+              }}
+              index={Math.max(0, peekIdx)}
+              total={visibleRecaps.length}
+              onPrev={() => {
+                if (peekIdx > 0) {
+                  const prev = visibleRecaps[peekIdx - 1];
+                  if (prev) openPeek(prev.uuid);
+                }
+              }}
+              onNext={() => {
+                if (peekIdx >= 0 && peekIdx < visibleRecaps.length - 1) {
+                  const nxt = visibleRecaps[peekIdx + 1];
+                  if (nxt) openPeek(nxt.uuid);
+                }
+              }}
+              isClient={isClient}
+              forceApproved={
+                peekRecap ? justApprovedIds.has(peekRecap.id) : false
               }
-            }}
-            onOpenShareModal={(item) => {
-              const target = visibleRecaps.find((r) => r.uuid === item.uuid);
-              if (target) setPeekShareModalRecap(target);
-            }}
-            fullHref={
-              peekRecap
-                ? recapHref(peekRecap, statusFilter, activationFilter, returnFilters)
-                : undefined
-            }
-            onOpenFull={(item) => {
-              const target = visibleRecaps.find((r) => r.uuid === item.uuid);
-              const href = target
-                ? recapHref(target, statusFilter, activationFilter, returnFilters)
-                : withRecapListReturn(
-                    item.kind === "custom"
-                      ? `/recap/view-custom/${item.uuid}`
-                      : `/recap/view/${item.uuid}`,
-                    statusFilter,
-                    activationFilter,
-                    returnFilters,
-                  );
-              setPeekUuid(null);
-              navigate(href);
-            }}
-            onOpenRequest={(reqUuid) => {
-              setPeekUuid(null);
-              navigate(`/request/view/${reqUuid}`, {
-                state: { from: "/recaps/list" },
-              });
-            }}
-            reviewFlags={
-              peekRecap ? reviewFlagsById?.get(peekRecap.id) : undefined
-            }
-            needsEyesWhy={
-              peekRecap
-                ? needsEyesWhyText(
-                    isClient ? null : triageById?.get(peekRecap.id),
-                  )
-                : null
-            }
-          />
+              approving={isBulkApproving || approvePhase !== "idle"}
+              onApprove={(item) => {
+                const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                if (!target) return;
+                commitApproveTargets([target]);
+                if (
+                  (statusFilter === "needs_review" || statusFilter === "draft") &&
+                  peekIdx >= 0 &&
+                  peekIdx < visibleRecaps.length - 1
+                ) {
+                  const nxt = visibleRecaps[peekIdx + 1];
+                  if (nxt) openPeek(nxt.uuid);
+                }
+              }}
+              onApproveAndNext={(item) => {
+                const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                if (!target) return;
+                commitApproveTargets([target]);
+                if (peekIdx >= 0 && peekIdx < visibleRecaps.length - 1) {
+                  const nxt = visibleRecaps[peekIdx + 1];
+                  if (nxt) openPeek(nxt.uuid);
+                }
+              }}
+              declining={isDecliningQuickPeek}
+              onDecline={(item, opts) => {
+                if (item.kind !== "custom") return;
+                commitDeclineQuickPeek({
+                  variables: {
+                    input: {
+                      id: item.id,
+                      reason: opts.reason,
+                      notifyBa: opts.notifyBa,
+                      requestRetake: opts.requestRetake,
+                    },
+                  },
+                  onCompleted: (res) => {
+                    const out = res.declineCustomRecap;
+                    if (out?.success) {
+                      showAlert(out.message || "Sent back to ambassador.", "success");
+                      setRefreshKey((k) => k + 1);
+                      if (peekIdx >= 0 && peekIdx < visibleRecaps.length - 1) {
+                        const nxt = visibleRecaps[peekIdx + 1];
+                        if (nxt) openPeek(nxt.uuid);
+                      }
+                    } else {
+                      showAlert(out?.message || "Could not send recap back.", "error");
+                    }
+                  },
+                  onError: (err) => showAlert(err.message, "error"),
+                });
+              }}
+              onCopyShareLink={async (item) => {
+                const url = buildPublicRecapShareUrl(
+                  recapShareOrigin(),
+                  item.shareToken,
+                );
+                if (!url) return;
+                try {
+                  await navigator.clipboard.writeText(url);
+                  const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                  if (target) {
+                    const byKind = idsByKind([target]);
+                    commitMarkShared({
+                      variables: {
+                        input: {
+                          recapIds: byKind.recapIds,
+                          customRecapIds: byKind.customRecapIds,
+                        },
+                      },
+                    });
+                  }
+                  showAlert("Copied public recap link.", "success");
+                } catch {
+                  showAlert("Couldn't copy share link.", "warning");
+                }
+              }}
+              onOpenShareModal={(item) => {
+                const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                if (target) setPeekShareModalRecap(target);
+              }}
+              fullHref={
+                peekRecap
+                  ? recapHref(peekRecap, statusFilter, activationFilter, returnFilters)
+                  : undefined
+              }
+              onOpenFull={(item) => {
+                const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                const href = target
+                  ? recapHref(target, statusFilter, activationFilter, returnFilters)
+                  : withRecapListReturn(
+                      item.kind === "custom"
+                        ? `/recap/view-custom/${item.uuid}`
+                        : `/recap/view/${item.uuid}`,
+                      statusFilter,
+                      activationFilter,
+                      returnFilters,
+                    );
+                setPeekUuid(null);
+                navigate(href);
+              }}
+              onOpenRequest={(reqUuid) => {
+                setPeekUuid(null);
+                navigate(`/request/view/${reqUuid}`, {
+                  state: { from: "/recaps/list" },
+                });
+              }}
+              reviewFlags={
+                peekRecap ? reviewFlagsById?.get(peekRecap.id) : undefined
+              }
+              needsEyesWhy={
+                peekRecap
+                  ? needsEyesWhyText(
+                      isClient ? null : triageById?.get(peekRecap.id),
+                    )
+                  : null
+              }
+            />
+          </Suspense>
         );
       })()}
       {peekShareModalRecap?.shareToken ? (
-        <ShareRecapModal
-          recapId={peekShareModalRecap.id}
-          kind={peekShareModalRecap.kind}
-          shareToken={peekShareModalRecap.shareToken}
-          recapName={peekShareModalRecap.name}
-          onClose={() => setPeekShareModalRecap(null)}
-        />
-      ) : null}
-      {confirmArchiveTargets ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Bulk archive"
-          title={`Archive ${confirmArchiveTargets.recapIds.length + confirmArchiveTargets.customRecapIds.length} recap${confirmArchiveTargets.recapIds.length + confirmArchiveTargets.customRecapIds.length === 1 ? "" : "s"}?`}
-          body="They stay on file as proof, leave Needs review, and are hidden from clients. Approval status is unchanged and no client email is sent."
-          confirmLabel="Archive recaps"
-          busy={isBulkArchiving}
-          onConfirm={() => void executeArchiveSelected()}
-          onCancel={() => setConfirmArchiveTargets(null)}
-        />
+        <Suspense fallback={null}>
+          <ShareRecapModal
+            recapId={peekShareModalRecap.id}
+            kind={peekShareModalRecap.kind}
+            shareToken={peekShareModalRecap.shareToken}
+            recapName={peekShareModalRecap.name}
+            onClose={() => setPeekShareModalRecap(null)}
+          />
+        </Suspense>
       ) : null}
       {confirmApproveCleanTargets ? (
-        <SparkConfirm
-          kicker="Confidence-gated approval"
-          title={`Approve ${confirmApproveCleanTargets.length} clean recap${confirmApproveCleanTargets.length === 1 ? "" : "s"}?`}
-          body="The server re-verifies that every recap passes Clean QA with zero open flags before approving and emailing the brand. Any flagged recaps are automatically held back for review."
-          confirmLabel={`Approve ${confirmApproveCleanTargets.length} clean`}
-          busy={isBulkApprovingClean}
-          onConfirm={() => executeApproveAllClean(confirmApproveCleanTargets)}
-          onCancel={() => setConfirmApproveCleanTargets(null)}
-        />
+        <Suspense fallback={null}>
+          <SparkConfirm
+            kicker="Confidence-gated approval"
+            title={`Approve ${confirmApproveCleanTargets.length} clean recap${confirmApproveCleanTargets.length === 1 ? "" : "s"}?`}
+            body="The server re-verifies that every recap passes Clean QA with zero open flags before approving and emailing the brand. Any flagged recaps are automatically held back for review."
+            confirmLabel={`Approve ${confirmApproveCleanTargets.length} clean`}
+            busy={isBulkApprovingClean}
+            onConfirm={() => executeApproveAllClean(confirmApproveCleanTargets)}
+            onCancel={() => setConfirmApproveCleanTargets(null)}
+          />
+        </Suspense>
       ) : null}
     </Layout>
   );

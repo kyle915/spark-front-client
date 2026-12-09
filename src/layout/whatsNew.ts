@@ -9,6 +9,17 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s5o",
+    date: "December 9, 2026",
+    title: "Pre-Shift BA Readiness Nudges, Suppressed-Email Admin Panel, Composite DB Indexes, Dependabot Sweep & Mobile Check-In Split",
+    staffOnly: true,
+    items: [
+      "Extended `send_document_expiry_reminders` with a batched 72-hour pre-shift BA readiness pass (`documents/readiness.py`) that catches booked ambassadors missing an ICA, Wingspan/W-9 setup, or required brand/state certs, and added compact readiness pills (`Missing ICA`, `No Wingspan`, `Cert needed`) on `SparkLiveBoard` and `SmartBaMatchList`.",
+      "Added admin-only `suppressedEmails`, `unsuppressEmail`, and `emailDeliveryConfigHealth` GraphQL APIs paired with a new Email Delivery & Suppressed Addresses card (webhook/secret status pills + 1-click Unsuppress) on `/system-health`.",
+      "Added additive composite PostgreSQL indexes on `Recap`, `CustomRecap`, and `AmbassadorEvent`, upgraded 18 vulnerable Python dependencies (`Django 5.2.20`, `Pillow 13`, `PyJWT 2.15`, `WeasyPrint 70`, `cryptography 51`, `strawberry-graphql 0.345`, `pypdf 7.3`, `urllib3 2.8`, `brotli`, `certifi`, `oauthlib`), and lazy-split `SparkCheckin` (137 kB → 89 kB) and `SparkRecapsList` (118 kB → 83 kB) while keeping offline check-in pre-warming intact.",
+    ],
+  },
+  {
     id: "2026-12-08s4o",
     date: "December 8, 2026",
     title: "Lazy Route Splitting, Recap DataLoader Batching, Resend Bounce Auto-Suppression & Playwright CI",
@@ -1013,6 +1024,8 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s5o",
+  "2026-12-09s5",
   "2026-12-08s4o",
   "2026-12-08s4",
   "2026-12-08s3o",

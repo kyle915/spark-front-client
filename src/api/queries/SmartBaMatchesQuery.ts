@@ -36,6 +36,8 @@ export const SmartBaMatchesQuery = graphql`
       hasTravelWarning
       travelBufferMinutes
       conflictSummary
+      isComplianceReady
+      readinessMissing
       reasons
       summaryReason
     }

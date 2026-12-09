@@ -20,6 +20,7 @@
 import { lazy, type ComponentType } from "react";
 import { Navigate } from "react-router";
 import BaLegacyRedirect from "./BaLegacyRedirect";
+import ShowcaseRedirect from "./ShowcaseRedirect";
 
 // A failed dynamic import almost always means a STALE CHUNK: the tab is still
 // running an older index.html (in memory) whose hashed chunk filenames were
@@ -547,6 +548,11 @@ const PlanDetail = lazyDefault(() => import("@/plans/PlanDetail"));
 ----------------------------------------------------------- */
 const PublicRoutes = {
   routes: [
+    {
+      path: "/welcome",
+      component: <ShowcaseRedirect />,
+      isPublic: true,
+    },
     {
       path: "/spark-form/:tenantSlug",
       component: <SparkPublicExpressForm />,

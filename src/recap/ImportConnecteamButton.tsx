@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { DocumentArrowUpIcon } from "@heroicons/react/24/outline";
 import useSparkRole from "@/hooks/useSparkRole";
-import ImportConnecteamPdfModal from "./ImportConnecteamPdfModal";
+
+const ImportConnecteamPdfModal = lazy(
+  () => import("./ImportConnecteamPdfModal"),
+);
 
 /**
  * Single drop-in button + modal trigger for Connecteam PDF import.
@@ -67,13 +70,15 @@ export const ImportConnecteamButton: React.FC<Props> = ({
         {label}
       </button>
       {open && (
-        <ImportConnecteamPdfModal
-          onClose={() => setOpen(false)}
-          onImported={(uuid) => {
-            setOpen(false);
-            onImported?.(uuid);
-          }}
-        />
+        <Suspense fallback={null}>
+          <ImportConnecteamPdfModal
+            onClose={() => setOpen(false)}
+            onImported={(uuid) => {
+              setOpen(false);
+              onImported?.(uuid);
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

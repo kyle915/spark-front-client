@@ -6,11 +6,11 @@
  * Nothing here is an input. Opening it never identifies the BA, clocks in, or
  * creates an event — see recapPreviewModel.ts.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { card, h2, safeButtonAccent, secondaryBtn } from "./checkinStyles";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { card, h2, safeButtonAccent } from "./checkinStyles";
+import type { Context } from "./checkinTypes";
 import { programDescription, programLabel } from "./eventTypeDescriptor";
 import {
-  PREVIEW_BUTTON_LABEL,
   PREVIEW_INTRO,
   PREVIEW_TITLE,
   buildChecklist,
@@ -19,10 +19,12 @@ import {
   fieldTypeHint,
   loadRecapPreview,
   photoCountLabel,
+  previewFromContext,
   type ChecklistItem,
   type PreviewLoad,
   type RecapPreviewPayload,
 } from "./recapPreviewModel";
+export { RecapPreviewButton } from "./RecapPreviewButton";
 import { timedFetch } from "./timedFetch";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
@@ -325,36 +327,18 @@ export function RecapPreviewContent({
   );
 }
 
-/** Secondary button that opens the sheet. */
-export function RecapPreviewButton({
-  onClick,
-  style,
-}: {
-  onClick: () => void;
-  style?: CSSProperties;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{ ...secondaryBtn, width: "100%", minHeight: 48, background: "#fff", ...style }}
-    >
-      {PREVIEW_BUTTON_LABEL}
-    </button>
-  );
-}
-
 type SheetState = { kind: "loading" } | PreviewLoad;
 
 /**
  * Read-only sheet over the check-in page. Fetches the preview for `code` (and
- * `programId` on multi-program links) unless a `payload` is handed in — after
- * identify the page already holds the event's real form.
+ * `programId` on multi-program links) unless a `payload` (or `context`) is
+ * handed in — after identify the page already holds the event's real form.
  */
 export function RecapPreviewSheet({
   code,
   programId,
   payload,
+  context,
   accent,
   onClose,
   footer,
@@ -362,18 +346,23 @@ export function RecapPreviewSheet({
   code: string;
   programId?: string | null;
   payload?: RecapPreviewPayload | null;
+  context?: Context | null;
   accent: string;
   onClose: () => void;
   footer?: ReactNode;
 }) {
+  const resolvedPayload = useMemo(
+    () => payload ?? (context ? previewFromContext(context) : null),
+    [payload, context],
+  );
   const [picked, setPicked] = useState<string | null>(programId ?? null);
   const [state, setState] = useState<SheetState>(
-    payload ? { kind: "ok", payload, offline: false } : { kind: "loading" },
+    resolvedPayload ? { kind: "ok", payload: resolvedPayload, offline: false } : { kind: "loading" },
   );
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (payload) return;
+    if (resolvedPayload) return;
     let live = true;
     setState({ kind: "loading" });
     void loadRecapPreview(code, picked, timedFetch).then((res) => {
@@ -382,7 +371,7 @@ export function RecapPreviewSheet({
     return () => {
       live = false;
     };
-  }, [code, picked, payload]);
+  }, [code, picked, resolvedPayload]);
 
   useEscapeClose(true, onClose, { priority: LAYER_PRIORITY.SHEET });
 
@@ -483,7 +472,7 @@ export function RecapPreviewSheet({
               payload={state.payload}
               accent={accent}
               offline={state.offline}
-              onPickProgram={payload ? undefined : (id) => setPicked(id || null)}
+              onPickProgram={resolvedPayload ? undefined : (id) => setPicked(id || null)}
             />
           )}
           {footer}

@@ -51,10 +51,10 @@ export type RecapPreviewPayload = {
   minPhotos: number;
 };
 
-export const PREVIEW_BUTTON_LABEL = "Preview the recap";
+import { PREVIEW_BUTTON_HINT, PREVIEW_BUTTON_LABEL } from "./RecapPreviewButton";
+
+export { PREVIEW_BUTTON_HINT, PREVIEW_BUTTON_LABEL };
 export const PREVIEW_TITLE = "Recap preview";
-export const PREVIEW_BUTTON_HINT =
-  "See the questions and photos before you start. You won't be checked in.";
 export const PREVIEW_INTRO =
   "Here's what the recap will ask after your shift. Nothing here is saved or sent, and you're not checked in.";
 

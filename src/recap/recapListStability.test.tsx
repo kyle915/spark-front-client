@@ -703,6 +703,7 @@ describe("SparkRecapsList stability & Quick Peek Open full recap navigation", ()
 
     await act(async () => {
       rowLink!.click();
+      await vi.dynamicImportSettled();
     });
 
     const openFullEl = collectNodes(dom.container).find(
@@ -751,6 +752,7 @@ describe("SparkRecapsList stability & Quick Peek Open full recap navigation", ()
 
     await act(async () => {
       cardLink!.click();
+      await vi.dynamicImportSettled();
     });
 
     const openFullEl = collectNodes(dom.container).find(

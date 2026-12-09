@@ -250,6 +250,23 @@ const BARow: React.FC<{
           </span>
         ) : null}
         <GeofenceBadge miles={ba.geofenceMismatchMiles} compact />
+        {!ba.isComplianceReady && ba.readinessMissing.length > 0 ? (
+          <span
+            className="mono text-[9px] whitespace-nowrap"
+            style={{
+              letterSpacing: "0.08em",
+              color: "var(--spark-warn-badge-ink)",
+              background: "var(--spark-warn-bg)",
+              border: "1px solid var(--spark-warn-border)",
+              borderRadius: 999,
+              padding: "1px 6px",
+            }}
+            title={`Pre-shift readiness missing: ${ba.readinessMissing.join(", ")}`}
+          >
+            {ba.readinessMissing[0].toUpperCase()}
+            {ba.readinessMissing.length > 1 ? ` +${ba.readinessMissing.length - 1}` : ""}
+          </span>
+        ) : null}
       </div>
 
       <span

@@ -46,6 +46,8 @@ export const LiveShiftBoardQuery = graphql`
         brandCertified
         certStatus
         geofenceMismatchMiles
+        isComplianceReady
+        readinessMissing
       }
     }
   }

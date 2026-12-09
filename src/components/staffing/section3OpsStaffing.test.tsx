@@ -145,6 +145,42 @@ describe("Section 3.1: Cross-Tenant BA Double-Booking & Drive-Time Conflict Help
     expect(html).toContain("var(--spark-warn-badge-ink)");
   });
 
+  it("renders pre-shift compliance readiness pills on SmartBaMatchList and wires readiness fields", () => {
+    const html = renderToStaticMarkup(
+      <SmartBaMatchList
+        matches={[
+          {
+            baId: "ba-3",
+            name: "Morgan Patel",
+            score: 79,
+            summaryReason: "Local to Austin",
+            reasons: ["Nearby"],
+            isComplianceReady: false,
+            readinessMissing: ["Missing ICA", "No Wingspan"],
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain("Missing ICA +1");
+    expect(html).toContain("var(--spark-warn-badge-ink)");
+
+    const smartQuery = readSrc("src/api/queries/SmartBaMatchesQuery.ts");
+    expect(smartQuery).toContain("isComplianceReady");
+    expect(smartQuery).toContain("readinessMissing");
+
+    const liveQuery = readSrc("src/api/queries/LiveShiftBoardQuery.ts");
+    expect(liveQuery).toContain("isComplianceReady");
+    expect(liveQuery).toContain("readinessMissing");
+
+    const systemHealth = readSrc(
+      "src/components/pages/system-health/SparkSystemHealth.tsx",
+    );
+    expect(systemHealth).toContain("suppressedEmails");
+    expect(systemHealth).toContain("emailDeliveryConfigHealth");
+    expect(systemHealth).toContain("unsuppressEmail");
+    expect(systemHealth).toContain("Email Delivery");
+  });
+
   it("wires smartBaMatches conflict fields and forceOverlap confirmation in InviteBAModal", () => {
     const query = readSrc("src/api/queries/SmartBaMatchesQuery.ts");
     for (const field of [

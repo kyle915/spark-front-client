@@ -18,6 +18,8 @@ export type SmartBaMatchRow = {
   hasTravelWarning?: boolean;
   travelBufferMinutes?: number | null;
   conflictSummary?: string | null;
+  isComplianceReady?: boolean;
+  readinessMissing?: ReadonlyArray<string>;
 };
 
 const initials = (name: string): string =>
@@ -156,6 +158,25 @@ export const SmartBaMatchList: React.FC<SmartBaMatchListProps> = ({
                     }}
                   >
                     Holds kit
+                  </span>
+                ) : null}
+                {m.isComplianceReady === false && (m.readinessMissing?.length ?? 0) > 0 ? (
+                  <span
+                    className="mono text-[9px] font-semibold shrink-0 uppercase"
+                    title={`Pre-shift readiness missing: ${m.readinessMissing!.join(", ")}`}
+                    style={{
+                      letterSpacing: "0.06em",
+                      color: "var(--spark-warn-badge-ink)",
+                      background: "var(--spark-warn-bg)",
+                      border: "1px solid var(--spark-warn-border)",
+                      borderRadius: 999,
+                      padding: "1px 7px",
+                    }}
+                  >
+                    {m.readinessMissing![0]}
+                    {m.readinessMissing!.length > 1
+                      ? ` +${m.readinessMissing!.length - 1}`
+                      : ""}
                   </span>
                 ) : null}
                 {conflict.kind === "double_booked" && !invited ? (

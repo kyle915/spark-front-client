@@ -174,6 +174,8 @@ const SuggestionsInner: React.FC<{
         hasTravelWarning: m.hasTravelWarning,
         travelBufferMinutes: m.travelBufferMinutes ?? null,
         conflictSummary: m.conflictSummary ?? null,
+        isComplianceReady: m.isComplianceReady,
+        readinessMissing: m.readinessMissing ?? [],
       }));
     }
     return legacySuggestions.map((s) => ({
