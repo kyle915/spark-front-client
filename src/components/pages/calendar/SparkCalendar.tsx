@@ -26,7 +26,13 @@ import {
   type CalendarShiftSignal,
   type EventPeekDetail,
 } from "@/components/dashboard/eventPeekClient";
-import { CalendarPlus, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  PanelRight,
+  Plus,
+} from "lucide-react";
 import CalendarSubscribeModal from "./CalendarSubscribeModal";
 import { layoutOverlappingShifts } from "./layoutOverlappingShifts";
 import {
@@ -40,13 +46,31 @@ import {
   formatGhostSlotLabel,
   stepCalendarAnchor,
   stepCalendarPeekIndex,
+  weekDays,
   ymdOf,
 } from "./calendarGridUtils";
+import {
+  type CalendarCoverRequest,
+  type CalendarStaffingShift,
+  type CalendarStaffingWeekData,
+  fetchCalendarStaffingWeek,
+} from "./calendarStaffingClient";
+import {
+  type CoverageRailPref,
+  filterStaffingWeekData,
+  formatWeekRangeHeading,
+  getCalendarViewTabs,
+  readCoverageRailPref,
+  resolveCoverageRailOpen,
+  writeCoverageRailPref,
+} from "./calendarStaffingUtils";
 
 const InviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
 const BAProfileModal = lazy(
   () => import("@/components/pages/talent/BAProfileModal"),
 );
+const CalendarByBaGrid = lazy(() => import("./CalendarByBaGrid"));
+const CalendarCoverageRail = lazy(() => import("./CalendarCoverageRail"));
 
 /**
  * Spark v2 — Shifts Board, Studio Calendar.
@@ -64,11 +88,18 @@ const KIND_COLOR: Record<ShiftKind, string> = {
   event: "var(--spark-sky)",
 };
 
-const VIEW_TABS: readonly { key: CalendarViewMode; label: string }[] = [
-  { key: "day", label: "Day" },
-  { key: "week", label: "Week" },
-  { key: "month", label: "Month" },
-];
+type CalendarAssignTarget = {
+  id: string;
+  uuid: string;
+  date: string | null;
+  address: string | null;
+};
+
+type BaProfileTarget = {
+  uuid: string;
+  name?: string;
+  autoOpenDm?: boolean;
+};
 
 type Shift = {
   id: string;
@@ -816,13 +847,46 @@ const MonthGrid: React.FC<{
 
 /* ───────────────── inner ───────────────── */
 
+const CalendarCoverageRailSkeleton: React.FC = () => (
+  <div
+    className="spark-card overflow-hidden p-4 space-y-3"
+    aria-busy="true"
+    aria-label="Loading coverage rail"
+  >
+    <div className="skeleton-block" style={{ height: 28 }} />
+    <div className="skeleton-block" style={{ height: 64 }} />
+    <div className="skeleton-block" style={{ height: 96 }} />
+    <div className="skeleton-block" style={{ height: 96 }} />
+  </div>
+);
+
 const SparkCalendarInner: React.FC<{
   anchor: Date;
-  view: CalendarViewMode;
+  view: Exclude<CalendarViewMode, "by_ba">;
   searchQuery: string;
   unstaffedOnly: boolean;
+  refreshKey: number;
+  peekUuid: string | null;
+  coverageRailOpen: boolean;
+  onPeekUuidChange: (uuid: string | null) => void;
+  onAssignTarget: (target: CalendarAssignTarget) => void;
+  onOpenBaProfile: (target: BaProfileTarget) => void;
+  onBumpRefresh: () => void;
   onSelectDay: (d: Date) => void;
-}> = ({ anchor, view, searchQuery, unstaffedOnly, onSelectDay }) => {
+}> = ({
+  anchor,
+  view,
+  searchQuery,
+  unstaffedOnly,
+  refreshKey,
+  peekUuid,
+  coverageRailOpen,
+  onPeekUuidChange,
+  onAssignTarget,
+  onOpenBaProfile,
+  onBumpRefresh,
+  onSelectDay,
+}) => {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
   const scope = useActiveTerritoryScope();
@@ -839,7 +903,6 @@ const SparkCalendarInner: React.FC<{
   );
   const [reschedulingUuid, setReschedulingUuid] = useState<string | null>(null);
 
-  const [refreshKey, setRefreshKey] = useState(0);
   const { events } = useAllEventPages(
     {
       ...(tenantId ? { tenantId } : {}),
@@ -940,13 +1003,6 @@ const SparkCalendarInner: React.FC<{
     [shifts],
   );
 
-  const [peekUuid, setPeekUuid] = useState<string | null>(null);
-  const [assignTarget, setAssignTarget] = useState<EventPeekDetail | null>(null);
-  const [nudgeTarget, setNudgeTarget] = useState<{
-    uuid: string;
-    name?: string;
-  } | null>(null);
-
   const peekIndex = useMemo(
     () =>
       peekUuid
@@ -960,14 +1016,14 @@ const SparkCalendarInner: React.FC<{
       navigate(`/event/view/${uuid}`);
       return;
     }
-    setPeekUuid(uuid);
+    onPeekUuidChange(uuid);
   };
 
   const handleStepPeek = (delta: -1 | 1) => {
     if (orderedShifts.length === 0) return;
     const cur = peekIndex >= 0 ? peekIndex : 0;
     const next = stepCalendarPeekIndex(cur, orderedShifts.length, delta);
-    setPeekUuid(orderedShifts[next]?.uuid ?? null);
+    onPeekUuidChange(orderedShifts[next]?.uuid ?? null);
   };
 
   const { hourStart, hourEnd } = useMemo(
@@ -1017,7 +1073,7 @@ const SparkCalendarInner: React.FC<{
         setReschedulingUuid(null);
         if (resp.rescheduleEvent?.success) {
           invalidateEventPeekCache(shift.uuid);
-          setRefreshKey((k) => k + 1);
+          onBumpRefresh();
           showAlert(
             `Moved "${shift.title}" to ${targetDayYmd}${
               input.startTime ? ` (${input.startTime}–${input.endTime})` : ""
@@ -1054,7 +1110,13 @@ const SparkCalendarInner: React.FC<{
           onDropShift={handleDropShift}
         />
       ) : view === "day" ? (
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+        <div
+          className={
+            coverageRailOpen
+              ? "grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start"
+              : "grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start"
+          }
+        >
           <TimeGrid
             shifts={shifts}
             days={visibleDays}
@@ -1168,7 +1230,7 @@ const SparkCalendarInner: React.FC<{
       <EventQuickPeekSheet
         open={peekUuid !== null}
         onOpenChange={(next) => {
-          if (!next) setPeekUuid(null);
+          if (!next) onPeekUuidChange(null);
         }}
         shift={activeLiveShift}
         eventUuid={peekUuid}
@@ -1177,44 +1239,19 @@ const SparkCalendarInner: React.FC<{
         onStep={handleStepPeek}
         onNudgeBa={
           !isClient
-            ? (uuid, name) => setNudgeTarget({ uuid, name })
+            ? (uuid, name) =>
+                onOpenBaProfile({ uuid, name, autoOpenDm: true })
             : undefined
         }
         onAssignBa={
           !isClient
-            ? (detail) => {
-                setPeekUuid(null);
-                setAssignTarget(detail);
+            ? (detail: EventPeekDetail) => {
+                onPeekUuidChange(null);
+                onAssignTarget(detail);
               }
             : undefined
         }
       />
-
-      {!isClient && assignTarget ? (
-        <Suspense fallback={null}>
-          <InviteBAModal
-            eventId={assignTarget.id}
-            eventDate={assignTarget.date}
-            eventAddress={assignTarget.address}
-            onClose={() => setAssignTarget(null)}
-            onInvited={() => {
-              invalidateEventPeekCache(assignTarget.uuid);
-              setRefreshKey((k) => k + 1);
-            }}
-          />
-        </Suspense>
-      ) : null}
-
-      {!isClient && nudgeTarget ? (
-        <Suspense fallback={null}>
-          <BAProfileModal
-            ambassadorUuid={nudgeTarget.uuid}
-            fallbackName={nudgeTarget.name}
-            autoOpenDm
-            onClose={() => setNudgeTarget(null)}
-          />
-        </Suspense>
-      ) : null}
     </>
   );
 };
@@ -1223,7 +1260,7 @@ const SparkCalendarInner: React.FC<{
 
 export default function SparkCalendar() {
   const navigate = useNavigate();
-  const { isClient } = useSparkRole();
+  const { isAdmin, isClient } = useSparkRole();
   const tenantId = useAuthStore((s) => s.tenantId);
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
@@ -1235,12 +1272,178 @@ export default function SparkCalendar() {
   const [unstaffedOnly, setUnstaffedOnly] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
 
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [peekUuid, setPeekUuid] = useState<string | null>(null);
+  const [assignTarget, setAssignTarget] = useState<CalendarAssignTarget | null>(
+    null,
+  );
+  const [baProfileTarget, setBaProfileTarget] =
+    useState<BaProfileTarget | null>(null);
+
+  const [staffingData, setStaffingData] =
+    useState<CalendarStaffingWeekData | null>(null);
+  const [staffingLoading, setStaffingLoading] = useState(false);
+  const [coverageRailPref, setCoverageRailPref] = useState<CoverageRailPref>(
+    () => readCoverageRailPref(),
+  );
+
+  // Clients stay on Day / Week / Month — never expose admin-only By BA.
+  const effectiveView: CalendarViewMode =
+    !isAdmin && view === "by_ba" ? "week" : view;
+
+  useEffect(() => {
+    if (!isAdmin && view === "by_ba") {
+      setView("week");
+    }
+  }, [isAdmin, view]);
+
+  const viewTabs = useMemo(() => getCalendarViewTabs(isAdmin), [isAdmin]);
+  const byBaWeekDays = useMemo(() => weekDays(anchor), [anchor]);
+  const staffingStartDate = useMemo(
+    () => ymdOf(byBaWeekDays[0]),
+    [byBaWeekDays],
+  );
+  const staffingEndDate = useMemo(
+    () => ymdOf(byBaWeekDays[byBaWeekDays.length - 1]),
+    [byBaWeekDays],
+  );
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setStaffingData(null);
+      setStaffingLoading(false);
+      return;
+    }
+    let active = true;
+    setStaffingLoading(true);
+    fetchCalendarStaffingWeek({
+      startDate: staffingStartDate,
+      endDate: staffingEndDate,
+      tenantId: tenantId ? String(tenantId) : null,
+      bypassCache: true,
+    })
+      .then((payload) => {
+        if (!active) return;
+        setStaffingData(payload);
+        setStaffingLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setStaffingData(null);
+        setStaffingLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, staffingStartDate, staffingEndDate, tenantId, refreshKey]);
+
+  const filteredStaffingData = useMemo(
+    () =>
+      staffingData
+        ? filterStaffingWeekData(staffingData, {
+            searchQuery,
+            unstaffedOnly: !isClient && unstaffedOnly,
+          })
+        : null,
+    [staffingData, searchQuery, isClient, unstaffedOnly],
+  );
+
+  const orderedByBaShiftUuids = useMemo(() => {
+    if (!filteredStaffingData) return [];
+    const seen = new Set<string>();
+    const all: CalendarStaffingShift[] = [];
+    for (const row of filteredStaffingData.baRows) {
+      for (const s of row.shifts) {
+        if (seen.has(s.eventUuid)) continue;
+        seen.add(s.eventUuid);
+        all.push(s);
+      }
+    }
+    all.sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.startTime ?? "").localeCompare(b.startTime ?? "") ||
+        a.eventName.localeCompare(b.eventName),
+    );
+    return all.map((s) => s.eventUuid);
+  }, [filteredStaffingData]);
+
+  const byBaPeekIndex = useMemo(
+    () => (peekUuid ? orderedByBaShiftUuids.indexOf(peekUuid) : -1),
+    [orderedByBaShiftUuids, peekUuid],
+  );
+
+  const openCoverCount = staffingData?.openCoverRequests.length ?? 0;
+  const urgentCoverCount = useMemo(
+    () =>
+      (staffingData?.openCoverRequests ?? []).filter((r) => r.isUrgent).length,
+    [staffingData],
+  );
+
+  const coverageRailOpen =
+    isAdmin &&
+    resolveCoverageRailOpen({
+      userPref: coverageRailPref,
+      view: effectiveView,
+      openCoverRequestsCount: openCoverCount,
+    });
+
+  const handleToggleCoverageRail = () => {
+    const nextPref = coverageRailOpen ? "closed" : "open";
+    setCoverageRailPref(nextPref);
+    writeCoverageRailPref(nextPref);
+  };
+
+  const handleViewChange = (next: CalendarViewMode) => {
+    if (!isAdmin && next === "by_ba") return;
+    setPeekUuid(null);
+    setView(next);
+  };
+
+  const handleOpenExternalShift = (eventUuid: string, e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) {
+      navigate(`/event/view/${eventUuid}`);
+      return;
+    }
+    setPeekUuid(eventUuid);
+  };
+
+  const handleStepByBaPeek = (delta: -1 | 1) => {
+    if (orderedByBaShiftUuids.length === 0) return;
+    const cur = byBaPeekIndex >= 0 ? byBaPeekIndex : 0;
+    const next = stepCalendarPeekIndex(cur, orderedByBaShiftUuids.length, delta);
+    setPeekUuid(orderedByBaShiftUuids[next] ?? null);
+  };
+
+  const handleAssignOpenShift = (shift: CalendarStaffingShift) => {
+    setAssignTarget({
+      id: shift.eventId,
+      uuid: shift.eventUuid,
+      date: shift.date || null,
+      address: shift.store,
+    });
+  };
+
+  const handleAssignCoverRequest = (req: CalendarCoverRequest) => {
+    setAssignTarget({
+      id: req.eventId,
+      uuid: req.eventUuid,
+      date: req.date || null,
+      address: null,
+    });
+  };
+
   const stepAnchor = (delta: number) => {
-    setAnchor((cur) => stepCalendarAnchor(cur, view, delta));
+    setAnchor((cur) => stepCalendarAnchor(cur, effectiveView, delta));
   };
 
   const rangeHeading =
-    view === "day" ? dayHeaderLabel(anchor) : monthLabel(anchor);
+    effectiveView === "day"
+      ? dayHeaderLabel(anchor)
+      : effectiveView === "by_ba"
+        ? formatWeekRangeHeading(byBaWeekDays)
+        : monthLabel(anchor);
+  const stepUnitLabel = effectiveView === "by_ba" ? "week" : effectiveView;
   const filtersActive = Boolean(searchQuery.trim() || unstaffedOnly);
 
   return (
@@ -1261,8 +1464,8 @@ export default function SparkCalendar() {
                     border: "1px solid var(--spark-border)",
                     color: "var(--spark-text)",
                   }}
-                  title={`Previous ${view}`}
-                  aria-label={`Previous ${view}`}
+                  title={`Previous ${stepUnitLabel}`}
+                  aria-label={`Previous ${stepUnitLabel}`}
                 >
                   <ChevronLeft size={16} strokeWidth={1.75} />
                 </button>
@@ -1285,18 +1488,56 @@ export default function SparkCalendar() {
                     border: "1px solid var(--spark-border)",
                     color: "var(--spark-text)",
                   }}
-                  title={`Next ${view}`}
-                  aria-label={`Next ${view}`}
+                  title={`Next ${stepUnitLabel}`}
+                  aria-label={`Next ${stepUnitLabel}`}
                 >
                   <ChevronRight size={16} strokeWidth={1.75} />
                 </button>
               </div>
               <LeafTabs
-                options={VIEW_TABS}
-                value={view}
-                onChange={setView}
+                options={viewTabs}
+                value={effectiveView}
+                onChange={handleViewChange}
                 ariaLabel="Calendar grid view"
               />
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={handleToggleCoverageRail}
+                  aria-expanded={coverageRailOpen}
+                  aria-controls="calendar-coverage-rail-slot"
+                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                  style={{
+                    background: coverageRailOpen
+                      ? "var(--spark-surface-2)"
+                      : "var(--spark-surface)",
+                    border: `1px solid ${coverageRailOpen ? "var(--spark-text-meta)" : "var(--spark-border)"}`,
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <PanelRight size={14} strokeWidth={1.8} aria-hidden />
+                  <span>Coverage</span>
+                  {openCoverCount > 0 ? (
+                    <span
+                      className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold tab-num"
+                      style={
+                        urgentCoverCount > 0
+                          ? {
+                              background: "var(--spark-badge-alert-bg)",
+                              color: "var(--spark-badge-alert-ink)",
+                            }
+                          : {
+                              background: "var(--spark-warn-bg)",
+                              color: "var(--spark-warn-badge-ink)",
+                              border: "1px solid var(--spark-warn-border)",
+                            }
+                      }
+                    >
+                      {openCoverCount}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => setSubscribeOpen(true)}
@@ -1332,7 +1573,11 @@ export default function SparkCalendar() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search store or event…"
+            placeholder={
+              effectiveView === "by_ba"
+                ? "Search BA, store, or brand…"
+                : "Search store or event…"
+            }
             aria-label="Search calendar by store or event"
             className="px-3 py-1.5 rounded-xl text-xs"
             style={{
@@ -1376,23 +1621,132 @@ export default function SparkCalendar() {
           ) : null}
         </div>
 
-        {/* Grid */}
+        {/* Grid + optional admin Coverage rail */}
         <TerritoryScopeBadge
           scope={scope}
           onResetToNational={() => setMode("national")}
         />
-        <Suspense fallback={<CalendarGridSkeleton />}>
-          <SparkCalendarInner
-            anchor={anchor}
-            view={view}
-            searchQuery={searchQuery}
-            unstaffedOnly={!isClient && unstaffedOnly}
-            onSelectDay={(d) => {
-              setAnchor(d);
-              setView("day");
-            }}
-          />
-        </Suspense>
+        <div
+          className={
+            coverageRailOpen
+              ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_304px] gap-5 items-start"
+              : "min-w-0"
+          }
+        >
+          <div className="min-w-0">
+            {effectiveView === "by_ba" ? (
+              <>
+                <Suspense fallback={<CalendarGridSkeleton />}>
+                  <CalendarByBaGrid
+                    days={byBaWeekDays}
+                    data={filteredStaffingData}
+                    loading={staffingLoading}
+                    filtersActive={filtersActive}
+                    onAssignOpenShift={handleAssignOpenShift}
+                    onOpenBaProfile={(uuid, name) =>
+                      setBaProfileTarget({ uuid, name, autoOpenDm: false })
+                    }
+                    onOpenShift={handleOpenExternalShift}
+                    onScheduleSlot={(day) => navigate(buildScheduleHref(day))}
+                    onRetry={() => setRefreshKey((k) => k + 1)}
+                  />
+                </Suspense>
+                <EventQuickPeekSheet
+                  open={peekUuid !== null}
+                  onOpenChange={(next) => {
+                    if (!next) setPeekUuid(null);
+                  }}
+                  shift={null}
+                  eventUuid={peekUuid}
+                  index={byBaPeekIndex >= 0 ? byBaPeekIndex : 0}
+                  total={orderedByBaShiftUuids.length}
+                  onStep={handleStepByBaPeek}
+                  onNudgeBa={
+                    !isClient
+                      ? (uuid, name) =>
+                          setBaProfileTarget({ uuid, name, autoOpenDm: true })
+                      : undefined
+                  }
+                  onAssignBa={
+                    !isClient
+                      ? (detail: EventPeekDetail) => {
+                          setPeekUuid(null);
+                          setAssignTarget(detail);
+                        }
+                      : undefined
+                  }
+                />
+              </>
+            ) : (
+              <Suspense fallback={<CalendarGridSkeleton />}>
+                <SparkCalendarInner
+                  anchor={anchor}
+                  view={effectiveView}
+                  searchQuery={searchQuery}
+                  unstaffedOnly={!isClient && unstaffedOnly}
+                  refreshKey={refreshKey}
+                  peekUuid={peekUuid}
+                  coverageRailOpen={coverageRailOpen}
+                  onPeekUuidChange={setPeekUuid}
+                  onAssignTarget={setAssignTarget}
+                  onOpenBaProfile={setBaProfileTarget}
+                  onBumpRefresh={() => setRefreshKey((k) => k + 1)}
+                  onSelectDay={(d) => {
+                    setAnchor(d);
+                    setView("day");
+                  }}
+                />
+              </Suspense>
+            )}
+          </div>
+
+          {coverageRailOpen ? (
+            <div
+              id="calendar-coverage-rail-slot"
+              className="hidden lg:block min-w-0"
+            >
+              <Suspense fallback={<CalendarCoverageRailSkeleton />}>
+                <CalendarCoverageRail
+                  data={staffingData}
+                  loading={staffingLoading}
+                  anchorDate={anchor}
+                  onAssignCover={handleAssignCoverRequest}
+                  onOpenShift={handleOpenExternalShift}
+                  onClose={() => {
+                    setCoverageRailPref("closed");
+                    writeCoverageRailPref("closed");
+                  }}
+                />
+              </Suspense>
+            </div>
+          ) : null}
+        </div>
+
+        {!isClient && assignTarget ? (
+          <Suspense fallback={null}>
+            <InviteBAModal
+              eventId={assignTarget.id}
+              eventDate={assignTarget.date}
+              eventAddress={assignTarget.address}
+              onClose={() => setAssignTarget(null)}
+              onInvited={() => {
+                invalidateEventPeekCache(assignTarget.uuid);
+                setRefreshKey((k) => k + 1);
+              }}
+            />
+          </Suspense>
+        ) : null}
+
+        {!isClient && baProfileTarget ? (
+          <Suspense fallback={null}>
+            <BAProfileModal
+              ambassadorUuid={baProfileTarget.uuid}
+              fallbackName={baProfileTarget.name}
+              autoOpenDm={baProfileTarget.autoOpenDm}
+              onClose={() => setBaProfileTarget(null)}
+            />
+          </Suspense>
+        ) : null}
 
         {/* Legend — channel tones + operational status markers */}
         <div className="flex items-center gap-2 px-1 flex-wrap">

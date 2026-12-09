@@ -1,6 +1,21 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchQuery, useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
-import { commitLocalUpdate, commitMutation, type IEnvironment } from "relay-runtime";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  fetchQuery,
+  useLazyLoadQuery,
+  useRelayEnvironment,
+} from "react-relay/hooks";
+import {
+  commitLocalUpdate,
+  commitMutation,
+  type IEnvironment,
+} from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ArrowRight, CheckCheck, RotateCcw } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -14,7 +29,10 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import { refreshSidebarCounts, useSidebarCounts } from "@/hooks/useSidebarCounts";
+import {
+  refreshSidebarCounts,
+  useSidebarCounts,
+} from "@/hooks/useSidebarCounts";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
 import { ApproveRequestMutation } from "@/api/mutations/ApproveRequestMutation";
@@ -27,29 +45,42 @@ import {
 } from "@/requests/requestApprovalSync";
 import {
   buildAlertReadKey,
+  isAlertUnread,
+  loadAlertReadState,
   markAlertKeysRead,
   markAllAlertsReadForTenant,
+  subscribeAlertsReadChanged,
 } from "@/components/pages/alerts/alertsReadSync";
 import LinkedSheetChip from "@/components/inputs/LinkedSheetChip";
 import RequestQuickPeekSheet from "@/requests/RequestQuickPeekSheet";
-import { stepQuickPeekIndex, type QuickPeekItem } from "@/requests/quickPeekNav";
+import {
+  stepQuickPeekIndex,
+  type QuickPeekItem,
+} from "@/requests/quickPeekNav";
 import {
   approvableSelectedUuids,
+  countInboxQuickFilters,
+  filterInboxByQuickFilter,
   filterInboxItems,
+  formatInboxTimeRange,
+  INBOX_KIND_META,
   INBOX_PAGE_SIZE,
   inboxEndCursor,
   inboxHasMore,
+  isInboxItemActionable,
   mergeInboxByUuid,
   parseInboxHubStream,
+  resolveNextInboxActiveUuid,
   stepInboxFocusIndex,
   type InboxFilterTab,
   type InboxHubStream,
-  type InboxKind,
+  type InboxQuickFilter,
 } from "./inboxListFilters";
 import {
   ClientFeedbackStream,
   RecentActivityStream,
 } from "./InboxActivityStreams";
+import InboxDetailPane, { type InboxActionItem } from "./InboxDetailPane";
 
 function commitApproveRequest(
   environment: IEnvironment,
@@ -107,20 +138,7 @@ function commitDeclineRequest(
   });
 }
 
-type ActionItem = {
-  id: string;
-  uuid: string;
-  reqId: string;
-  venue: string;
-  market: string;
-  address: string | null;
-  dateLabel: string;
-  statusSlug: string;
-  statusLabel: string;
-  requester: string;
-  whenIso: string;
-  kind: InboxKind;
-};
+type RawActionItem = Omit<InboxActionItem, "alertReadKey" | "unread">;
 
 const reqLabelFromId = (globalId: string): string => {
   try {
@@ -135,44 +153,22 @@ const reqLabelFromId = (globalId: string): string => {
 
 const fmtAgo = (iso: string): string => {
   try {
-    const then = new Date(iso).getTime();
+    const normalized = iso.replace(/^(\d{4}-\d{2}-\d{2})\s+/, "$1T");
+    const then = new Date(normalized).getTime();
+    if (!Number.isFinite(then)) return iso;
     const diff = Date.now() - then;
     if (diff < 60_000) return "just now";
     if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
     if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
     if (diff < 7 * 86_400_000)
       return `${Math.floor(diff / 86_400_000)}d ago`;
-    return new Date(iso).toLocaleDateString("en-US", {
+    return new Date(then).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
     });
   } catch {
     return iso;
   }
-};
-
-const KIND_META: Record<
-  ActionItem["kind"],
-  { label: string; badgeBg: string; tone: string; cta: string }
-> = {
-  sla: {
-    label: "Waiting 3d+ · Needs decision",
-    badgeBg: "rgba(234, 88, 12, 0.12)",
-    tone: "var(--spark-orange)",
-    cta: "Review",
-  },
-  pending: {
-    label: "Awaiting approval",
-    badgeBg: "rgba(217, 119, 6, 0.12)",
-    tone: "var(--spark-gold)",
-    cta: "Review",
-  },
-  declined: {
-    label: "Recently declined · Follow up",
-    badgeBg: "rgba(var(--spark-ink-rgb), 0.06)",
-    tone: "var(--spark-sky)",
-    cta: "Open request",
-  },
 };
 
 type RequestNode = NonNullable<
@@ -184,10 +180,10 @@ type RequestNode = NonNullable<
 const toActionItems = (
   nodes: Array<NonNullable<RequestNode>>,
   kinds: ReadonlyArray<"pending" | "declined">,
-): ActionItem[] => {
+): RawActionItem[] => {
   const cutoff72 = Date.now() - 72 * 60 * 60 * 1000;
   const cutoff7d = Date.now() - 7 * 86_400_000;
-  const out: ActionItem[] = [];
+  const out: RawActionItem[] = [];
   const wantPending = kinds.includes("pending");
   const wantDeclined = kinds.includes("declined");
 
@@ -200,7 +196,10 @@ const toActionItems = (
     const id = String(r.id);
     const reqId = reqLabelFromId(id);
     const venue = r.retailer?.name ?? r.name ?? "—";
-    const market = r.market || "—";
+    const market =
+      r.market || r.retailer?.location?.name || r.location?.name || "—";
+    const stateCode =
+      r.state?.code ?? r.retailer?.location?.state?.code ?? null;
     const address = r.address ?? null;
     const dateLabel = r.date
       ? new Date(r.date).toLocaleDateString("en-US", {
@@ -209,22 +208,47 @@ const toActionItems = (
           year: "numeric",
         })
       : "Date TBD";
+    const timeLabel = formatInboxTimeRange(r.startTime, r.endTime) || null;
     const statusLabel = r.status?.name ?? "Pending";
     const requester = r.client?.name ?? r.distributor?.name ?? "—";
+    const products = (r.products ?? [])
+      .map((p) => p?.name?.trim())
+      .filter((name): name is string => Boolean(name));
+    const openShiftsOpen = (r.openShifts ?? []).filter(
+      (s) => s && (s.status ?? "").toLowerCase() === "open",
+    ).length;
+
+    const base = {
+      id,
+      uuid: String(r.uuid),
+      reqId,
+      venue,
+      requestName: r.name ?? null,
+      market,
+      stateCode,
+      address,
+      dateLabel,
+      timeLabel,
+      requestType: r.requestType?.name ?? null,
+      schedulingStatus: r.schedulingStatus ?? null,
+      products,
+      requester,
+      eventId: r.event?.id ?? null,
+      eventUuid: r.event?.uuid ?? null,
+      assignedBaCount: r.event?.assignedAmbassadorsCount ?? 0,
+      confirmedBaCount: r.event?.confirmedAmbassadorsCount ?? 0,
+      openShiftsOpen,
+      recapsFiledCount: r.recapsFiledCount ?? 0,
+      createdAt: r.createdAt ?? "",
+      updatedAt: r.updatedAt ?? "",
+    };
 
     if (wantPending && slug === "pending") {
       const isBreach = Number.isFinite(created) && created <= cutoff72;
       out.push({
-        id,
-        uuid: String(r.uuid),
-        reqId,
-        venue,
-        market,
-        address,
-        dateLabel,
+        ...base,
         statusSlug: slug || "pending",
         statusLabel,
-        requester,
         whenIso: r.createdAt ?? "",
         kind: isBreach ? "sla" : "pending",
       });
@@ -235,16 +259,9 @@ const toActionItems = (
       updated >= cutoff7d
     ) {
       out.push({
-        id,
-        uuid: String(r.uuid),
-        reqId,
-        venue,
-        market,
-        address,
-        dateLabel,
+        ...base,
         statusSlug: "declined",
         statusLabel: r.status?.name ?? "Declined",
-        requester,
         whenIso: r.updatedAt ?? "",
         kind: "declined",
       });
@@ -259,6 +276,28 @@ const nodesFromQuery = (
   data?.requests?.edges
     ?.map((e) => e?.node)
     ?.filter((n): n is NonNullable<RequestNode> => Boolean(n)) ?? [];
+
+function useIsDesktopSplit(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(min-width: 1024px)").matches
+      : true,
+  );
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = (ev: MediaQueryListEvent) => setIsDesktop(ev.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return isDesktop;
+}
 
 const DoneMarkSvg: React.FC = () => (
   <svg
@@ -292,16 +331,27 @@ const InboxSkeleton: React.FC = () => (
         </div>
       ))}
     </div>
-    <div className="spark-card p-4 space-y-3">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="skeleton-block" style={{ height: 64 }} />
-      ))}
+    <div className="flex flex-col lg:flex-row gap-4">
+      <div className="w-full lg:w-[400px] xl:w-[440px] lg:shrink-0 spark-card p-4 space-y-3">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="skeleton-block" style={{ height: 64 }} />
+        ))}
+      </div>
+      <div className="hidden lg:block flex-1 spark-card p-5 space-y-4">
+        <div className="skeleton-block" style={{ height: 24, width: 240 }} />
+        <div className="skeleton-block" style={{ height: 42 }} />
+        <div className="skeleton-block" style={{ height: 160 }} />
+      </div>
     </div>
   </div>
 );
 
 const StreamFallback: React.FC<{ label: string }> = ({ label }) => (
-  <div className="spark-card p-5 space-y-3" aria-busy="true" aria-label={label}>
+  <div
+    className="spark-card p-5 space-y-3"
+    aria-busy="true"
+    aria-label={label}
+  >
     {[0, 1, 2, 3].map((i) => (
       <div key={i} className="skeleton-block" style={{ height: 58 }} />
     ))}
@@ -325,6 +375,7 @@ const Inner: React.FC = () => {
   const { isClient } = useSparkRole();
   const environment = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const isDesktopSplit = useIsDesktopSplit();
 
   const activeStream = parseInboxHubStream(searchParams.get("tab"));
   const setActiveStream = useCallback(
@@ -360,6 +411,12 @@ const Inner: React.FC = () => {
     { fetchPolicy: "store-or-network" },
   );
 
+  const [readEpoch, setReadEpoch] = useState(0);
+  useEffect(
+    () => subscribeAlertsReadChanged(() => setReadEpoch((e) => e + 1)),
+    [],
+  );
+
   const [sidebarUnread, setSidebarUnread] = useState(0);
   const [activitySummary, setActivitySummary] = useState<{
     total: number;
@@ -393,8 +450,10 @@ const Inner: React.FC = () => {
   const [bulkPhase, setBulkPhase] = useState<ActionPhase>("idle");
 
   const [activeTab, setActiveTab] = useState<InboxFilterTab>("all");
+  const [quickFilter, setQuickFilter] = useState<InboxQuickFilter>("all");
   const [selectedUuids, setSelectedUuids] = useState<Set<string>>(new Set());
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
+  const [activeUuid, setActiveUuid] = useState<string | null>(null);
 
   const [declineFor, setDeclineFor] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState("");
@@ -402,13 +461,19 @@ const Inner: React.FC = () => {
   const [optimisticallyResolved, setOptimisticallyResolved] = useState<
     Set<string>
   >(new Set());
-  const [extraPending, setExtraPending] = useState<ActionItem[]>([]);
+  const [extraPending, setExtraPending] = useState<RawActionItem[]>([]);
   const [endCursor, setEndCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const loadingMoreRef = useRef(false);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+
+  useEffect(() => {
+    if (isDesktopSplit) {
+      setPeekIndex(null);
+    }
+  }, [isDesktopSplit]);
 
   // Undo state for 4.5-second dismiss recovery.
   const [undoBanner, setUndoBanner] = useState<{
@@ -476,8 +541,10 @@ const Inner: React.FC = () => {
     [page1Pending, extraPending],
   );
 
-  const allItems: ActionItem[] = useMemo(() => {
-    const rank: Record<ActionItem["kind"], number> = {
+  const allItems: InboxActionItem[] = useMemo(() => {
+    void readEpoch;
+    const { readKeys, clearedAtMs } = loadAlertReadState(tenantId);
+    const rank: Record<InboxActionItem["kind"], number> = {
       sla: 0,
       pending: 1,
       declined: 2,
@@ -485,9 +552,28 @@ const Inner: React.FC = () => {
     return [...pendingItems, ...page1Declined]
       .filter(
         (i) =>
-          !dismissed.has(i.uuid) &&
-          !optimisticallyResolved.has(i.uuid),
+          !dismissed.has(i.uuid) && !optimisticallyResolved.has(i.uuid),
       )
+      .map((item) => {
+        const alertKind = item.kind === "declined" ? "decline" : "request";
+        const alertReadKey = buildAlertReadKey(
+          alertKind,
+          item.id,
+          item.whenIso,
+        );
+        const unread = isAlertUnread({
+          kind: alertKind,
+          id: item.id,
+          timestamp: item.whenIso,
+          readKeys,
+          clearedAtMs,
+        });
+        return {
+          ...item,
+          alertReadKey,
+          unread,
+        };
+      })
       .sort((a, b) => {
         if (rank[a.kind] !== rank[b.kind]) return rank[a.kind] - rank[b.kind];
         if (a.kind !== "declined") {
@@ -497,10 +583,17 @@ const Inner: React.FC = () => {
         }
         return new Date(b.whenIso).getTime() - new Date(a.whenIso).getTime();
       });
-  }, [pendingItems, page1Declined, dismissed, optimisticallyResolved]);
+  }, [
+    pendingItems,
+    page1Declined,
+    dismissed,
+    optimisticallyResolved,
+    tenantId,
+    readEpoch,
+  ]);
 
   const itemByUuid = useMemo(() => {
-    const map = new Map<string, ActionItem>();
+    const map = new Map<string, InboxActionItem>();
     for (const item of allItems) map.set(item.uuid, item);
     return map;
   }, [allItems]);
@@ -515,10 +608,36 @@ const Inner: React.FC = () => {
     [allItems],
   );
 
-  const items = useMemo(
+  const tabFilteredItems = useMemo(
     () => filterInboxItems(allItems, activeTab),
     [allItems, activeTab],
   );
+
+  const quickCounts = useMemo(
+    () => countInboxQuickFilters(tabFilteredItems),
+    [tabFilteredItems],
+  );
+
+  const items = useMemo(
+    () => filterInboxByQuickFilter(tabFilteredItems, quickFilter),
+    [tabFilteredItems, quickFilter],
+  );
+
+  const effectiveActiveIndex = useMemo(() => {
+    if (items.length === 0) return -1;
+    if (activeUuid) {
+      const idx = items.findIndex((it) => it.uuid === activeUuid);
+      if (idx >= 0) return idx;
+    }
+    return Math.max(0, Math.min(focusedIndex, items.length - 1));
+  }, [items, activeUuid, focusedIndex]);
+
+  const activeItem =
+    effectiveActiveIndex >= 0 ? items[effectiveActiveIndex] : null;
+  const nextItem =
+    effectiveActiveIndex >= 0 && effectiveActiveIndex + 1 < items.length
+      ? items[effectiveActiveIndex + 1]
+      : null;
 
   useEffect(() => {
     setFocusedIndex((cur) =>
@@ -550,16 +669,6 @@ const Inner: React.FC = () => {
       },
     ],
     [counts.all, effectiveActivityUnread, feedbackSummary.open],
-  );
-
-  const tabOptions: readonly LeafTabOption<InboxFilterTab>[] = useMemo(
-    () => [
-      { key: "all", label: `All · ${counts.all}` },
-      { key: "sla", label: `Waiting 3d+ · ${counts.sla}` },
-      { key: "pending", label: `Awaiting approval · ${counts.pending}` },
-      { key: "declined", label: `Declined · ${counts.declined}` },
-    ],
-    [counts],
   );
 
   const loadMorePending = useCallback(async () => {
@@ -595,6 +704,12 @@ const Inner: React.FC = () => {
   const animateOutAndCommit = useCallback(
     (uuids: string[], commit: () => void) => {
       if (uuids.length === 0) return;
+      const removedSet = new Set(uuids);
+      const nextActiveUuid = resolveNextInboxActiveUuid(
+        items,
+        removedSet,
+        activeItem?.uuid ?? null,
+      );
       setExitingUuids((prev) => {
         const next = new Set(prev);
         for (const u of uuids) next.add(u);
@@ -602,6 +717,17 @@ const Inner: React.FC = () => {
       });
       window.setTimeout(() => {
         commit();
+        setActiveUuid(nextActiveUuid);
+        if (nextActiveUuid) {
+          const nextRemaining = items.filter((it) => !removedSet.has(it.uuid));
+          const nextIdx = nextRemaining.findIndex(
+            (it) => it.uuid === nextActiveUuid,
+          );
+          if (nextIdx >= 0) setFocusedIndex(nextIdx);
+        } else {
+          setFocusedIndex(0);
+        }
+        setDeclineFor((cur) => (cur && removedSet.has(cur) ? null : cur));
         setExitingUuids((prev) => {
           const next = new Set(prev);
           for (const u of uuids) next.delete(u);
@@ -615,7 +741,7 @@ const Inner: React.FC = () => {
         });
       }, 200);
     },
-    [],
+    [items, activeItem?.uuid],
   );
 
   const stageUndo = useCallback((uuids: string[], label: string) => {
@@ -652,13 +778,7 @@ const Inner: React.FC = () => {
       for (const u of uuids) {
         const row = itemByUuid.get(u);
         if (row) {
-          alertKeys.push(
-            buildAlertReadKey(
-              row.kind === "declined" ? "decline" : "request",
-              row.id,
-              row.whenIso,
-            ),
-          );
+          alertKeys.push(row.alertReadKey);
         }
       }
       if (alertKeys.length > 0) {
@@ -685,9 +805,10 @@ const Inner: React.FC = () => {
 
   const dismissOne = useCallback(
     (uuid: string) => {
+      if (exitingUuids.has(uuid)) return;
       dismissMany([uuid]);
     },
-    [dismissMany],
+    [dismissMany, exitingUuids],
   );
 
   const dismissAll = () => {
@@ -695,9 +816,13 @@ const Inner: React.FC = () => {
     dismissMany(targets, `Dismissed ${targets.length} items from view.`);
   };
 
+  const handleMarkItemRead = useCallback((item: InboxActionItem) => {
+    markAlertKeysRead([item.alertReadKey]);
+  }, []);
+
   const syncDecisionToStores = useCallback(
     (
-      decidedItems: ActionItem[],
+      decidedItems: InboxActionItem[],
       decision: "approved" | "declined",
       reason?: string | null,
     ) => {
@@ -715,9 +840,7 @@ const Inner: React.FC = () => {
         decision,
         source: "inbox",
       });
-      markAlertKeysRead(
-        decidedItems.map((i) => buildAlertReadKey("request", i.id, i.whenIso)),
-      );
+      markAlertKeysRead(decidedItems.map((i) => i.alertReadKey));
       void refreshSidebarCounts(environment, tenantId);
     },
     [environment, tenantId],
@@ -725,7 +848,7 @@ const Inner: React.FC = () => {
 
   const handleApprove = useCallback(
     async (uuid: string) => {
-      if (actingOn || bulkPhase !== "idle") return;
+      if (actingOn || bulkPhase !== "idle" || exitingUuids.has(uuid)) return;
       const target = itemByUuid.get(uuid);
       if (!target) return;
       setActingOn({ uuid, verb: "approve" });
@@ -761,6 +884,7 @@ const Inner: React.FC = () => {
     [
       actingOn,
       bulkPhase,
+      exitingUuids,
       itemByUuid,
       environment,
       syncDecisionToStores,
@@ -776,14 +900,22 @@ const Inner: React.FC = () => {
     const outcomes = await Promise.all(
       uuids.map(async (uuid) => {
         const row = itemByUuid.get(uuid);
-        if (!row) return { uuid, row: null, ok: false, message: "Missing item" };
+        if (!row)
+          return { uuid, row: null, ok: false, message: "Missing item" };
         const r = await commitApproveRequest(environment, row.id);
         return { uuid, row, ok: r.success, message: r.message };
       }),
     );
     const succeededRows = outcomes
-      .filter((o): o is { uuid: string; row: ActionItem; ok: true; message: string } =>
-        Boolean(o.ok && o.row),
+      .filter(
+        (
+          o,
+        ): o is {
+          uuid: string;
+          row: InboxActionItem;
+          ok: true;
+          message: string;
+        } => Boolean(o.ok && o.row),
       )
       .map((o) => o.row);
     const succeeded = succeededRows.map((r) => r.uuid);
@@ -818,36 +950,46 @@ const Inner: React.FC = () => {
     }
   };
 
-  const handleDecline = async (uuid: string, reason: string) => {
-    if (actingOn) return;
-    const target = itemByUuid.get(uuid);
-    if (!target) return;
-    setActingOn({ uuid, verb: "decline" });
-    try {
-      const result = await commitDeclineRequest(
-        environment,
-        target.id,
-        reason,
-      );
-      if (result.success) {
-        syncDecisionToStores([target], "declined", reason.trim() || null);
-        showAlert(result.message || "Request declined.", "success");
-        setDeclineFor(null);
-        setDeclineReason("");
-        animateOutAndCommit([uuid], () => {
-          setOptimisticallyResolved((prev) => {
-            const next = new Set(prev);
-            next.add(uuid);
-            return next;
+  const handleDecline = useCallback(
+    async (uuid: string, reason: string) => {
+      if (actingOn) return;
+      const target = itemByUuid.get(uuid);
+      if (!target) return;
+      setActingOn({ uuid, verb: "decline" });
+      try {
+        const result = await commitDeclineRequest(
+          environment,
+          target.id,
+          reason,
+        );
+        if (result.success) {
+          syncDecisionToStores([target], "declined", reason.trim() || null);
+          showAlert(result.message || "Request declined.", "success");
+          setDeclineFor(null);
+          setDeclineReason("");
+          animateOutAndCommit([uuid], () => {
+            setOptimisticallyResolved((prev) => {
+              const next = new Set(prev);
+              next.add(uuid);
+              return next;
+            });
           });
-        });
-      } else {
-        showAlert(result.message || "Couldn't decline.", "error");
+        } else {
+          showAlert(result.message || "Couldn't decline.", "error");
+        }
+      } finally {
+        setActingOn(null);
       }
-    } finally {
-      setActingOn(null);
-    }
-  };
+    },
+    [
+      actingOn,
+      itemByUuid,
+      environment,
+      syncDecisionToStores,
+      showAlert,
+      animateOutAndCommit,
+    ],
+  );
 
   const toggleSelectOne = useCallback((uuid: string) => {
     setSelectedUuids((prev) => {
@@ -872,9 +1014,51 @@ const Inner: React.FC = () => {
     });
   };
 
-  // Superhuman-style keyboard triage on Needs You when Quick-Peek is closed.
+  const stepActiveItem = useCallback(
+    (delta: -1 | 1) => {
+      if (items.length === 0) return;
+      const start = effectiveActiveIndex < 0 ? 0 : effectiveActiveIndex;
+      const next = stepInboxFocusIndex(start, items.length, delta);
+      const target = items[next];
+      if (!target) return;
+      setFocusedIndex(next);
+      setActiveUuid(target.uuid);
+      setDeclineFor((cur) => (cur && cur !== target.uuid ? null : cur));
+      rowRefs.current.get(target.uuid)?.scrollIntoView({ block: "nearest" });
+    },
+    [items, effectiveActiveIndex],
+  );
+
+  const selectQueueRow = useCallback(
+    (index: number) => {
+      const target = items[index];
+      if (!target) return;
+      setFocusedIndex(index);
+      setActiveUuid(target.uuid);
+      setDeclineFor((cur) => (cur && cur !== target.uuid ? null : cur));
+      if (!isDesktopSplit) {
+        setPeekIndex(index);
+      }
+    },
+    [items, isDesktopSplit],
+  );
+
+  const handleOpenStore = useCallback((item: InboxActionItem) => {
+    useStoreSheetStore.getState().openStoreSheet({
+      requestId: item.id,
+      storeName: item.venue,
+      address: item.address ?? undefined,
+      fallbackTitle: item.venue,
+    });
+  }, []);
+
+  // Superhuman / Plane keyboard triage on Needs You when mobile Quick-Peek is closed.
   useEffect(() => {
-    if (activeStream !== "needs_you" || peekIndex !== null || items.length === 0) {
+    if (
+      activeStream !== "needs_you" ||
+      peekIndex !== null ||
+      items.length === 0
+    ) {
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -891,42 +1075,47 @@ const Inner: React.FC = () => {
       }
       if (e.key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
-        setFocusedIndex((cur) => {
-          const next = stepInboxFocusIndex(cur, items.length, 1);
-          const u = items[next]?.uuid;
-          if (u) rowRefs.current.get(u)?.scrollIntoView({ block: "nearest" });
-          return next;
-        });
+        stepActiveItem(1);
       } else if (e.key === "k" || e.key === "ArrowUp") {
         e.preventDefault();
-        setFocusedIndex((cur) => {
-          const next = stepInboxFocusIndex(cur, items.length, -1);
-          const u = items[next]?.uuid;
-          if (u) rowRefs.current.get(u)?.scrollIntoView({ block: "nearest" });
-          return next;
-        });
+        stepActiveItem(-1);
       } else if (e.key === "x") {
-        const focused = items[focusedIndex];
-        if (focused) {
+        if (activeItem) {
           e.preventDefault();
-          toggleSelectOne(focused.uuid);
+          toggleSelectOne(activeItem.uuid);
         }
       } else if (e.key === "a") {
-        const focused = items[focusedIndex];
-        if (focused && (focused.kind === "sla" || focused.kind === "pending")) {
+        if (activeItem && isInboxItemActionable(activeItem)) {
           e.preventDefault();
-          void handleApprove(focused.uuid);
+          void handleApprove(activeItem.uuid);
+        }
+      } else if (e.key === "d") {
+        if (activeItem && isInboxItemActionable(activeItem)) {
+          e.preventDefault();
+          setDeclineFor((cur) =>
+            cur === activeItem.uuid ? null : activeItem.uuid,
+          );
+          setDeclineReason("");
         }
       } else if (e.key === "e") {
-        const focused = items[focusedIndex];
-        if (focused) {
+        if (activeItem) {
           e.preventDefault();
-          dismissOne(focused.uuid);
+          dismissOne(activeItem.uuid);
         }
-      } else if (e.key === "Enter" && target?.tagName !== "BUTTON") {
-        if (items[focusedIndex]) {
+      } else if (
+        e.key === "Enter" &&
+        target?.tagName !== "BUTTON" &&
+        target?.tagName !== "A"
+      ) {
+        if (activeItem) {
           e.preventDefault();
-          setPeekIndex(focusedIndex);
+          if (isDesktopSplit) {
+            navigate(`/request/view/${activeItem.uuid}`, {
+              state: { from: "/inbox" },
+            });
+          } else {
+            setPeekIndex(effectiveActiveIndex);
+          }
         }
       }
     };
@@ -935,11 +1124,15 @@ const Inner: React.FC = () => {
   }, [
     activeStream,
     peekIndex,
-    items,
-    focusedIndex,
+    items.length,
+    activeItem,
+    effectiveActiveIndex,
+    isDesktopSplit,
+    stepActiveItem,
     toggleSelectOne,
     handleApprove,
     dismissOne,
+    navigate,
   ]);
 
   const bulkApprovableCount = useMemo(
@@ -950,13 +1143,62 @@ const Inner: React.FC = () => {
   const handleMarkEverythingRead = () => {
     if (activitySummary.markAll) {
       activitySummary.markAll();
-    } else {
-      markAllAlertsReadForTenant(tenantId, [], Date.now());
     }
-    showAlert("Marked recent activity as read.", "success");
+    markAllAlertsReadForTenant(
+      tenantId,
+      allItems.map((i) => i.alertReadKey),
+      Date.now(),
+    );
+    showAlert("Marked inbox and recent activity as read.", "success");
   };
 
   const approvalsRoute = isClient ? "/my-approvals" : "/approvals";
+  const hasActiveFilter = activeTab !== "all" || quickFilter !== "all";
+
+  const quickFilterPills: ReadonlyArray<{
+    key: InboxQuickFilter;
+    label: string;
+    count: number;
+  }> = [
+    { key: "all", label: "All", count: quickCounts.all },
+    { key: "unread", label: "Unread", count: quickCounts.unread },
+    {
+      key: "needs_action",
+      label: "Needs Action",
+      count: quickCounts.needsAction,
+    },
+  ];
+
+  const toQuickPeekItem = (
+    item: InboxActionItem | null | undefined,
+  ): QuickPeekItem | null =>
+    item
+      ? {
+          uuid: item.uuid,
+          id: item.id,
+          reqLabel: item.reqId,
+          venue: item.venue,
+          market: item.market !== "—" ? item.market : null,
+          address: item.address,
+          dateLabel: item.dateLabel,
+          timeLabel: item.timeLabel,
+          statusLabel: item.statusLabel,
+          statusSlug: item.statusSlug,
+          type: item.requestType,
+          skus: item.products,
+          requester: item.requester !== "—" ? item.requester : null,
+          statusNote: INBOX_KIND_META[item.kind].label,
+          schedulingStatusLabel: item.schedulingStatus,
+          eventId: item.eventId,
+          eventUuid: item.eventUuid,
+          assignedBaCount: item.assignedBaCount,
+          confirmedBaCount: item.confirmedBaCount,
+          openShiftsOpen: item.openShiftsOpen,
+          fullHref: `/request/view/${item.uuid}`,
+          canApprove: isInboxItemActionable(item),
+          isApprovedOptimistic: optimisticallyResolved.has(item.uuid),
+        }
+      : null;
 
   return (
     <div
@@ -979,7 +1221,7 @@ const Inner: React.FC = () => {
         }
         title="Inbox & Activity"
         support="Actionable approvals, recent workspace updates, and client recap feedback in one feed."
-        infoTip="Use j/k to move, x to select, a to approve, and e to dismiss (with Undo) on Needs You."
+        infoTip="Use j/k to step through the split-pane queue, x to select, a to approve, d to decline, e to dismiss (with Undo), and Enter to open the full request."
         action={
           <>
             <LinkedSheetChip />
@@ -990,7 +1232,9 @@ const Inner: React.FC = () => {
               </span>
             </SparkGhostButton>
             {activeStream === "needs_you" && items.length > 0 ? (
-              <SparkGhostButton onClick={dismissAll}>Dismiss visible</SparkGhostButton>
+              <SparkGhostButton onClick={dismissAll}>
+                Dismiss visible
+              </SparkGhostButton>
             ) : null}
             <Link
               to={approvalsRoute}
@@ -1016,7 +1260,8 @@ const Inner: React.FC = () => {
             className="hidden sm:inline-block text-xs"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            Shortcuts: j/k move · x select · a approve · e dismiss
+            Shortcuts: j/k move · x select · a approve · d decline · e dismiss ·
+            Enter open
           </span>
         ) : null}
       </div>
@@ -1024,24 +1269,34 @@ const Inner: React.FC = () => {
       {activeStream === "activity" ? (
         <ErrorBoundary
           fallback={
-            <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
+            <div
+              className="spark-card p-6 text-sm"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
               Could not load recent activity.
             </div>
           }
         >
-          <Suspense fallback={<StreamFallback label="Loading recent activity" />}>
+          <Suspense
+            fallback={<StreamFallback label="Loading recent activity" />}
+          >
             <RecentActivityStream onSummaryChange={handleActivitySummary} />
           </Suspense>
         </ErrorBoundary>
       ) : activeStream === "feedback" ? (
         <ErrorBoundary
           fallback={
-            <div className="spark-card p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
+            <div
+              className="spark-card p-6 text-sm"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
               Could not load client feedback.
             </div>
           }
         >
-          <Suspense fallback={<StreamFallback label="Loading client feedback" />}>
+          <Suspense
+            fallback={<StreamFallback label="Loading client feedback" />}
+          >
             <ClientFeedbackStream onCountChange={handleFeedbackCount} />
           </Suspense>
         </ErrorBoundary>
@@ -1057,21 +1312,24 @@ const Inner: React.FC = () => {
                     label: "Waiting 3d+",
                     hint: "Oldest requests needing a decision",
                     count: counts.sla,
-                    color: "var(--spark-orange)",
+                    color: "var(--spark-flag-ink)",
+                    outline: "var(--spark-orange)",
                   },
                   {
                     key: "pending" as const,
                     label: "Awaiting approval",
                     hint: "Incoming requests under 72 hours",
                     count: counts.pending,
-                    color: "var(--spark-gold)",
+                    color: "var(--spark-warn-badge-ink)",
+                    outline: "var(--spark-warn-ink)",
                   },
                   {
                     key: "declined" as const,
                     label: "Declined (7d)",
                     hint: "Recent declines to re-route or follow up",
                     count: counts.declined,
-                    color: "var(--spark-sky)",
+                    color: "var(--spark-info-ink)",
+                    outline: "var(--spark-sky)",
                   },
                 ] as const
               ).map((card) => {
@@ -1081,14 +1339,21 @@ const Inner: React.FC = () => {
                     key={card.key}
                     type="button"
                     aria-pressed={active}
-                    onClick={() =>
-                      setActiveTab((cur) => (cur === card.key ? "all" : card.key))
-                    }
-                    className="spark-card p-4 text-left transition cursor-pointer"
+                    onClick={() => {
+                      const nextTab = activeTab === card.key ? "all" : card.key;
+                      setActiveTab(nextTab);
+                      if (
+                        nextTab === "declined" &&
+                        quickFilter === "needs_action"
+                      ) {
+                        setQuickFilter("all");
+                      }
+                    }}
+                    className="spark-card p-3.5 text-left transition cursor-pointer"
                     style={{
-                      outline: active ? `1.5px solid ${card.color}` : undefined,
+                      outline: active ? `1.5px solid ${card.outline}` : undefined,
                       background: active
-                        ? "rgba(var(--spark-ink-rgb), 0.04)"
+                        ? "var(--spark-selected-bg)"
                         : undefined,
                     }}
                   >
@@ -1105,7 +1370,7 @@ const Inner: React.FC = () => {
                       {card.count}
                     </p>
                     <p
-                      className="text-xs mt-1"
+                      className="text-xs mt-0.5"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
                       {card.hint}
@@ -1116,20 +1381,8 @@ const Inner: React.FC = () => {
             </div>
           )}
 
-          {/* Sub-filter pills */}
-          {counts.all > 0 && (
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <LeafTabs
-                options={tabOptions}
-                value={activeTab}
-                onChange={setActiveTab}
-                ariaLabel="Filter Needs You items"
-              />
-            </div>
-          )}
-
-          {/* List or Inbox Zero */}
-          {items.length === 0 ? (
+          {/* Inbox Zero vs Desktop Split-Pane Master-Detail Workbench */}
+          {counts.all === 0 ? (
             <div
               className="spark-card p-10 text-center"
               style={{ color: "var(--spark-text-meta)" }}
@@ -1139,341 +1392,527 @@ const Inner: React.FC = () => {
                 className="text-xs font-semibold mb-1.5"
                 style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}
               >
-                {counts.all === 0 ? "All clear" : "Filter clear"}
+                All clear
               </p>
-              <p className="text-sm font-medium" style={{ color: "var(--spark-text)" }}>
-                {counts.all === 0
-                  ? "Inbox zero."
-                  : `No ${activeTab === "sla" ? "3d+ waiting" : activeTab} items right now.`}
+              <p
+                className="text-sm font-medium"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Inbox zero.
               </p>
               <p className="text-xs mt-1">
-                {counts.all === 0 ? (
-                  "Nothing in your action queue needs a decision right now."
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("all")}
-                    className="underline cursor-pointer"
-                    style={{ color: "var(--spark-text-secondary)" }}
-                  >
-                    Show all {counts.all} inbox items
-                  </button>
-                )}
+                Nothing in your action queue needs a decision right now.
               </p>
             </div>
           ) : (
-            <div className="spark-card overflow-hidden">
-              <div
-                className="px-5 py-2.5 flex items-center justify-between gap-3 text-xs"
-                style={{
-                  borderBottom: "1px solid var(--spark-border)",
-                  background: "rgba(var(--spark-ink-rgb), 0.02)",
-                }}
-              >
-                <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={toggleSelectAllVisible}
-                    aria-label="Select all visible inbox items"
-                    style={{ accentColor: "var(--spark-lime)" }}
-                  />
-                  <span style={{ color: "var(--spark-text-secondary)" }}>
-                    {selectedUuids.size > 0
-                      ? `${selectedUuids.size} selected`
-                      : `Select visible (${items.length})`}
-                  </span>
-                </label>
-                {activeTab !== "all" ? (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("all")}
-                    className="underline cursor-pointer"
+            <div
+              data-inbox-workbench="split-pane"
+              className="flex flex-col lg:flex-row lg:items-start gap-4 w-full"
+            >
+              {/* Left Pane: Queue Rail (Quo quick-filters + compact rows) */}
+              <div className="w-full lg:w-[400px] xl:w-[440px] lg:shrink-0 spark-card overflow-hidden flex flex-col">
+                {/* Quo-style compact Quick-Filter Pills right in queue header */}
+                <div
+                  className="px-3.5 py-2.5 space-y-2.5"
+                  style={{
+                    borderBottom: "1px solid var(--spark-border)",
+                    background: "var(--spark-surface-2)",
+                  }}
+                >
+                  <div
+                    role="group"
+                    aria-label="Quick filter inbox queue"
+                    className="flex items-center gap-1.5 flex-wrap"
+                  >
+                    {quickFilterPills.map((pill) => {
+                      const active = quickFilter === pill.key;
+                      return (
+                        <button
+                          key={pill.key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setQuickFilter(pill.key)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer"
+                          style={{
+                            background: active
+                              ? "var(--spark-selected-bg)"
+                              : "transparent",
+                            color: active
+                              ? "var(--spark-selected-ink)"
+                              : "var(--spark-text-secondary)",
+                            border: active
+                              ? "1px solid var(--spark-border)"
+                              : "1px solid transparent",
+                            fontWeight: active ? 600 : 500,
+                          }}
+                        >
+                          <span>{pill.label}</span>
+                          <span
+                            className="tab-num text-[11px] leading-none px-1.5 py-0.5 rounded-full"
+                            style={{
+                              background: active
+                                ? "var(--spark-surface)"
+                                : "rgba(var(--spark-ink-rgb), 0.06)",
+                              color: active
+                                ? "var(--spark-selected-ink)"
+                                : "var(--spark-text-meta)",
+                            }}
+                          >
+                            {pill.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        disabled={items.length === 0}
+                        onChange={toggleSelectAllVisible}
+                        aria-label="Select all visible inbox items"
+                        style={{ accentColor: "var(--spark-lime)" }}
+                      />
+                      <span
+                        className="tab-num"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {selectedUuids.size > 0
+                          ? `${selectedUuids.size} selected`
+                          : `Select visible (${items.length})`}
+                      </span>
+                    </label>
+                    {hasActiveFilter ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("all");
+                          setQuickFilter("all");
+                        }}
+                        className="underline cursor-pointer"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        Reset filter
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Scrollable queue list or quiet filtered-empty state */}
+                {items.length === 0 ? (
+                  <div
+                    className="p-8 text-center space-y-2"
                     style={{ color: "var(--spark-text-meta)" }}
                   >
-                    Reset filter
-                  </button>
-                ) : null}
+                    <DoneMarkSvg />
+                    <p
+                      className="text-xs font-semibold m-0"
+                      style={{ color: "var(--spark-ok-ink, var(--spark-lime))" }}
+                    >
+                      Filter clear
+                    </p>
+                    <p
+                      className="text-sm font-medium m-0"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {quickFilter === "unread"
+                        ? "No unread items in this view."
+                        : quickFilter === "needs_action"
+                          ? "No items awaiting a decision in this view."
+                          : `No ${activeTab === "sla" ? "3d+ waiting" : activeTab} items right now.`}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("all");
+                        setQuickFilter("all");
+                      }}
+                      className="text-xs underline cursor-pointer"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      Show all {counts.all} inbox items
+                    </button>
+                  </div>
+                ) : (
+                  <div className="lg:max-h-[calc(100dvh-270px)] lg:overflow-y-auto">
+                    <ul className="m-0 p-0 list-none">
+                      {items.map((it, i) => {
+                        const meta = INBOX_KIND_META[it.kind];
+                        const isSelected = selectedUuids.has(it.uuid);
+                        const isActiveRow = i === effectiveActiveIndex;
+                        const isExiting = exitingUuids.has(it.uuid);
+                        const rowPhase = rowPhases[it.uuid] ?? "idle";
+                        const actionable = isInboxItemActionable(it);
+                        const unreadDotColor =
+                          it.kind === "sla"
+                            ? "var(--spark-orange)"
+                            : "var(--spark-ok-ink, var(--spark-lime))";
+                        const target =
+                          it.kind === "declined"
+                            ? `/request/view/${it.uuid}`
+                            : approvalsRoute;
+                        const navOpts =
+                          it.kind === "declined"
+                            ? ({ state: { from: "/inbox" } } as const)
+                            : undefined;
+
+                        return (
+                          <li
+                            key={it.uuid}
+                            ref={(el) => {
+                              if (el) rowRefs.current.set(it.uuid, el);
+                              else rowRefs.current.delete(it.uuid);
+                            }}
+                            data-active-row={isActiveRow ? "true" : "false"}
+                            data-unread={it.unread ? "true" : "false"}
+                            className="px-3.5 py-3 transition"
+                            style={{
+                              borderBottom:
+                                i < items.length - 1
+                                  ? "1px solid var(--spark-border)"
+                                  : "none",
+                              background: isActiveRow
+                                ? "var(--spark-selected-bg)"
+                                : isSelected
+                                  ? "rgba(var(--spark-ink-rgb), 0.05)"
+                                  : "transparent",
+                              boxShadow: isActiveRow
+                                ? "inset 3px 0 0 var(--spark-text)"
+                                : undefined,
+                              opacity: isExiting ? 0 : 1,
+                              transform: isExiting
+                                ? "translateX(14px)"
+                                : "none",
+                              transition:
+                                "opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 190ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease",
+                            }}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              {/* Checkbox + unread dot column */}
+                              <div className="pt-1 flex items-center gap-2 shrink-0">
+                                <label
+                                  className="flex items-center cursor-pointer"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => toggleSelectOne(it.uuid)}
+                                    aria-label={`Select ${it.venue} (${it.reqId})`}
+                                    style={{ accentColor: "var(--spark-lime)" }}
+                                  />
+                                </label>
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{
+                                    background: it.unread
+                                      ? unreadDotColor
+                                      : "transparent",
+                                  }}
+                                  aria-label={it.unread ? "Unread" : undefined}
+                                  aria-hidden={it.unread ? undefined : true}
+                                />
+                              </div>
+
+                              {/* Queue row body */}
+                              <div
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => selectQueueRow(i)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    selectQueueRow(i);
+                                  }
+                                }}
+                                className="flex-1 min-w-0 cursor-pointer text-left"
+                                title="Click to inspect and triage (j / k to step, a to approve)"
+                              >
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <p
+                                    className="text-sm font-semibold truncate m-0"
+                                    style={{
+                                      color: isActiveRow
+                                        ? "var(--spark-selected-ink)"
+                                        : "var(--spark-text)",
+                                    }}
+                                  >
+                                    {it.venue}
+                                  </p>
+                                  <span
+                                    className="text-[11px] tab-num shrink-0"
+                                    style={{ color: "var(--spark-text-meta)" }}
+                                  >
+                                    {fmtAgo(it.whenIso)}
+                                  </span>
+                                </div>
+
+                                <p
+                                  className="text-xs mt-0.5 truncate m-0"
+                                  style={{
+                                    color: it.unread
+                                      ? "var(--spark-text-secondary)"
+                                      : "var(--spark-text-meta)",
+                                  }}
+                                >
+                                  {it.requester} · {it.market} · {it.dateLabel}
+                                </p>
+
+                                <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                                  <span
+                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                    style={{
+                                      background: meta.badgeBg,
+                                      color: meta.tone,
+                                    }}
+                                  >
+                                    {meta.shortLabel}
+                                  </span>
+                                  <span
+                                    className="text-[11px] tab-num"
+                                    style={{ color: "var(--spark-text-meta)" }}
+                                  >
+                                    {it.reqId}
+                                    {it.timeLabel ? ` · ${it.timeLabel}` : ""}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Mobile-only compact quick actions (< lg) */}
+                              <div className="flex lg:hidden flex-col gap-1.5 shrink-0 items-end">
+                                {actionable ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <ActionMorphButton
+                                      phase={rowPhase}
+                                      pendingLabel="Approving…"
+                                      successLabel="Approved"
+                                      disabled={
+                                        Boolean(
+                                          actingOn &&
+                                            actingOn.uuid !== it.uuid,
+                                        ) || bulkPhase !== "idle"
+                                      }
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void handleApprove(it.uuid);
+                                      }}
+                                      className="px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer"
+                                      style={{
+                                        background: "var(--spark-lime)",
+                                        color: "var(--spark-on-accent)",
+                                      }}
+                                      title="Approve this request now (a)"
+                                    >
+                                      Approve
+                                    </ActionMorphButton>
+                                    <button
+                                      type="button"
+                                      disabled={actingOn?.uuid === it.uuid}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setDeclineFor(
+                                          declineFor === it.uuid
+                                            ? null
+                                            : it.uuid,
+                                        );
+                                        setDeclineReason("");
+                                      }}
+                                      className="px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer"
+                                      style={{
+                                        background: "transparent",
+                                        color: "var(--spark-text-secondary)",
+                                        border: "1px solid var(--spark-border)",
+                                        opacity:
+                                          actingOn?.uuid === it.uuid ? 0.5 : 1,
+                                      }}
+                                    >
+                                      {actingOn?.uuid === it.uuid &&
+                                      actingOn?.verb === "decline"
+                                        ? "Declining…"
+                                        : "Decline"}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      navigate(target, navOpts);
+                                    }}
+                                    className="text-xs font-semibold hover:underline cursor-pointer"
+                                    style={{ color: meta.tone }}
+                                  >
+                                    {meta.cta}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    dismissOne(it.uuid);
+                                  }}
+                                  className="text-[11px] hover:underline cursor-pointer"
+                                  title="Hide this item from your inbox (e)"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Dismiss
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Mobile-only inline decline reason (< lg) */}
+                            {declineFor === it.uuid ? (
+                              <div
+                                className="lg:hidden mt-3 ml-7 flex items-center gap-2 flex-wrap"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <input
+                                  autoFocus
+                                  value={declineReason}
+                                  onChange={(e) =>
+                                    setDeclineReason(e.target.value)
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (
+                                      e.key === "Enter" &&
+                                      actingOn?.uuid !== it.uuid
+                                    ) {
+                                      e.preventDefault();
+                                      void handleDecline(
+                                        it.uuid,
+                                        declineReason,
+                                      );
+                                    } else if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      setDeclineFor(null);
+                                      setDeclineReason("");
+                                    }
+                                  }}
+                                  placeholder="Reason (optional) — sent to the requester"
+                                  className="flex-1 min-w-[200px] rounded-lg text-sm"
+                                  style={{
+                                    background:
+                                      "var(--spark-field-bg, var(--spark-bg))",
+                                    border: "1px solid var(--spark-border)",
+                                    color: "var(--spark-text)",
+                                    padding: "0.45rem 0.7rem",
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={actingOn?.uuid === it.uuid}
+                                  onClick={() =>
+                                    void handleDecline(it.uuid, declineReason)
+                                  }
+                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
+                                  style={{
+                                    background: "var(--spark-badge-alert-bg)",
+                                    color: "var(--spark-badge-alert-ink)",
+                                    border: "none",
+                                    opacity:
+                                      actingOn?.uuid === it.uuid ? 0.5 : 1,
+                                  }}
+                                >
+                                  Confirm decline
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDeclineFor(null);
+                                    setDeclineReason("");
+                                  }}
+                                  className="text-xs cursor-pointer"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+
+                {(hasMore || loadMoreError) && (
+                  <div
+                    className="px-3.5 py-3 flex flex-wrap items-center gap-3"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
+                    <button
+                      type="button"
+                      disabled={loadingMore || !hasMore}
+                      onClick={() => void loadMorePending()}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      style={{
+                        background: "rgba(var(--spark-ink-rgb),0.06)",
+                        color: "var(--spark-text)",
+                        border: "1px solid var(--spark-border)",
+                        opacity: loadingMore || !hasMore ? 0.55 : 1,
+                      }}
+                    >
+                      {loadingMore
+                        ? "Loading…"
+                        : `Load more pending · ${pendingItems.length} shown`}
+                    </button>
+                    {loadMoreError ? (
+                      <span
+                        className="text-xs"
+                        style={{ color: "var(--spark-flag-ink)" }}
+                      >
+                        {loadMoreError}
+                      </span>
+                    ) : null}
+                  </div>
+                )}
               </div>
 
-              <ul>
-                {items.map((it, i) => {
-                  const meta = KIND_META[it.kind];
-                  const isSelected = selectedUuids.has(it.uuid);
-                  const isFocused = i === focusedIndex;
-                  const isExiting = exitingUuids.has(it.uuid);
-                  const rowPhase = rowPhases[it.uuid] ?? "idle";
-                  const target =
-                    it.kind === "declined"
-                      ? `/request/view/${it.uuid}`
-                      : approvalsRoute;
-                  const navOpts =
-                    it.kind === "declined"
-                      ? ({ state: { from: "/inbox" } } as const)
-                      : undefined;
-                  return (
-                    <li
-                      key={it.uuid}
-                      ref={(el) => {
-                        if (el) rowRefs.current.set(it.uuid, el);
-                        else rowRefs.current.delete(it.uuid);
-                      }}
-                      onMouseEnter={() => setFocusedIndex(i)}
-                      className="px-5 py-4"
-                      style={{
-                        borderBottom:
-                          i < items.length - 1
-                            ? "1px solid var(--spark-border)"
-                            : "none",
-                        background: isSelected
-                          ? "rgba(var(--spark-ink-rgb), 0.05)"
-                          : isFocused
-                            ? "rgba(var(--spark-ink-rgb), 0.025)"
-                            : "transparent",
-                        boxShadow: isFocused
-                          ? "inset 2px 0 0 var(--spark-text)"
-                          : undefined,
-                        opacity: isExiting ? 0 : 1,
-                        transform: isExiting ? "translateX(14px)" : "none",
-                        transition:
-                          "opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 190ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease",
-                      }}
-                    >
-                      <div className="flex items-start gap-3">
-                        <label
-                          className="pt-1 flex items-center cursor-pointer shrink-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSelectOne(it.uuid)}
-                            aria-label={`Select ${it.venue} (${it.reqId})`}
-                            style={{ accentColor: "var(--spark-lime)" }}
-                          />
-                        </label>
-                        <div
-                          className="flex-1 min-w-0 cursor-pointer"
-                          onClick={() => setPeekIndex(i)}
-                          title="Click to quick-peek in side drawer (j / k to step, a to approve)"
-                        >
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                              style={{
-                                background: meta.badgeBg,
-                                color: meta.tone,
-                              }}
-                            >
-                              {meta.label}
-                            </span>
-                            <span
-                              className="text-xs tab-num"
-                              style={{ color: "var(--spark-text-meta)" }}
-                            >
-                              {it.reqId} · {fmtAgo(it.whenIso)}
-                            </span>
-                          </div>
-                          <p
-                            className="font-semibold text-sm mt-1.5"
-                            style={{ color: "var(--spark-text)" }}
-                          >
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                useStoreSheetStore.getState().openStoreSheet({
-                                  requestId: it.id,
-                                  storeName: it.venue,
-                                  fallbackTitle: it.venue,
-                                });
-                              }}
-                              className="font-semibold text-left hover:underline underline-offset-2 cursor-pointer"
-                              style={{
-                                color: "inherit",
-                                background: "none",
-                                border: 0,
-                                padding: 0,
-                              }}
-                            >
-                              {it.venue}
-                            </button>
-                          </p>
-                          <p
-                            className="text-xs mt-0.5"
-                            style={{ color: "var(--spark-text-meta)" }}
-                          >
-                            {it.market} · {it.dateLabel} · {it.requester}
-                          </p>
-                        </div>
-                        <div className="flex flex-col gap-1.5 shrink-0 items-end">
-                          {it.kind === "sla" || it.kind === "pending" ? (
-                            <div className="flex items-center gap-2">
-                              <ActionMorphButton
-                                phase={rowPhase}
-                                pendingLabel="Approving…"
-                                successLabel="Approved"
-                                disabled={
-                                  Boolean(actingOn && actingOn.uuid !== it.uuid) ||
-                                  bulkPhase !== "idle"
-                                }
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void handleApprove(it.uuid);
-                                }}
-                                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
-                                style={{
-                                  background: "var(--spark-lime)",
-                                  color: "var(--spark-on-accent)",
-                                }}
-                                title="Approve this request now (a)"
-                              >
-                                Approve
-                              </ActionMorphButton>
-                              <button
-                                type="button"
-                                disabled={actingOn?.uuid === it.uuid}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setDeclineFor(
-                                    declineFor === it.uuid ? null : it.uuid,
-                                  );
-                                  setDeclineReason("");
-                                }}
-                                className="px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer"
-                                style={{
-                                  background: "transparent",
-                                  color: "var(--spark-text-secondary)",
-                                  border: "1px solid var(--spark-border)",
-                                  opacity:
-                                    actingOn?.uuid === it.uuid ? 0.5 : 1,
-                                }}
-                              >
-                                {actingOn?.uuid === it.uuid &&
-                                actingOn?.verb === "decline"
-                                  ? "Declining…"
-                                  : "Decline"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate(target, navOpts);
-                                }}
-                                className="text-xs font-medium hover:underline cursor-pointer"
-                                style={{ color: "var(--spark-text-meta)" }}
-                                title="Open in Approvals triage"
-                              >
-                                Open
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => navigate(target, navOpts)}
-                              className="text-xs font-semibold hover:underline cursor-pointer"
-                              style={{ color: meta.tone }}
-                            >
-                              {meta.cta}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              dismissOne(it.uuid);
-                            }}
-                            className="text-[11px] hover:underline cursor-pointer"
-                            title="Hide this item from your inbox (e)"
-                            style={{ color: "var(--spark-text-meta)" }}
-                          >
-                            Dismiss
-                          </button>
-                        </div>
-                      </div>
-                      {declineFor === it.uuid && (
-                        <div
-                          className="mt-3 ml-7 flex items-center gap-2 flex-wrap"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            autoFocus
-                            value={declineReason}
-                            onChange={(e) => setDeclineReason(e.target.value)}
-                            placeholder="Reason (optional) — sent to the requester"
-                            className="flex-1 min-w-[220px] rounded-lg text-sm"
-                            style={{
-                              background: "var(--spark-bg)",
-                              border: "1px solid var(--spark-border)",
-                              color: "var(--spark-text)",
-                              padding: "0.5rem 0.75rem",
-                            }}
-                          />
-                          <button
-                            type="button"
-                            disabled={actingOn?.uuid === it.uuid}
-                            onClick={() =>
-                              void handleDecline(it.uuid, declineReason)
-                            }
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
-                            style={{
-                              background: "var(--spark-orange)",
-                              color: "#fff",
-                              border: "none",
-                              opacity:
-                                actingOn?.uuid === it.uuid ? 0.5 : 1,
-                            }}
-                          >
-                            Confirm decline
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeclineFor(null);
-                              setDeclineReason("");
-                            }}
-                            className="text-xs cursor-pointer"
-                            style={{ color: "var(--spark-text-meta)" }}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              {(hasMore || loadMoreError) && (
-                <div
-                  className="px-5 py-3 flex flex-wrap items-center gap-3"
-                  style={{ borderTop: "1px solid var(--spark-border)" }}
-                >
-                  <button
-                    type="button"
-                    disabled={loadingMore || !hasMore}
-                    onClick={() => void loadMorePending()}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                    style={{
-                      background: "rgba(var(--spark-ink-rgb),0.06)",
-                      color: "var(--spark-text)",
-                      border: "1px solid var(--spark-border)",
-                      opacity: loadingMore || !hasMore ? 0.55 : 1,
-                    }}
-                  >
-                    {loadingMore
-                      ? "Loading…"
-                      : `Load more pending · ${pendingItems.length} shown`}
-                  </button>
-                  {loadMoreError ? (
-                    <span
-                      className="text-xs"
-                      style={{ color: "var(--spark-orange)" }}
-                    >
-                      {loadMoreError}
-                    </span>
-                  ) : null}
-                </div>
-              )}
+              {/* Right Pane: Sticky Desktop Triage Workbench (>= lg) */}
+              <div className="hidden lg:block flex-1 min-w-0 sticky top-4">
+                <InboxDetailPane
+                  item={activeItem}
+                  nextItem={nextItem}
+                  index={effectiveActiveIndex >= 0 ? effectiveActiveIndex : 0}
+                  total={items.length}
+                  isClient={isClient}
+                  actingDisabled={
+                    Boolean(
+                      actingOn &&
+                        activeItem &&
+                        actingOn.uuid !== activeItem.uuid,
+                    ) || bulkPhase !== "idle"
+                  }
+                  declining={Boolean(
+                    activeItem &&
+                      actingOn?.uuid === activeItem.uuid &&
+                      actingOn?.verb === "decline",
+                  )}
+                  approvePhase={
+                    activeItem ? (rowPhases[activeItem.uuid] ?? "idle") : "idle"
+                  }
+                  declineOpen={Boolean(
+                    activeItem && declineFor === activeItem.uuid,
+                  )}
+                  declineReason={declineReason}
+                  onDeclineOpenChange={(open) => {
+                    if (!activeItem) return;
+                    setDeclineFor(open ? activeItem.uuid : null);
+                    if (!open) setDeclineReason("");
+                  }}
+                  onDeclineReasonChange={setDeclineReason}
+                  onApprove={(it) => void handleApprove(it.uuid)}
+                  onConfirmDecline={(it, reason) =>
+                    void handleDecline(it.uuid, reason)
+                  }
+                  onDismiss={(it) => dismissOne(it.uuid)}
+                  onMarkRead={handleMarkItemRead}
+                  onOpenStore={handleOpenStore}
+                  onStep={stepActiveItem}
+                />
+              </div>
             </div>
           )}
 
@@ -1491,7 +1930,10 @@ const Inner: React.FC = () => {
                 WebkitBackdropFilter: "saturate(180%) blur(12px)",
               }}
             >
-              <span className="font-semibold tab-num" style={{ color: "var(--spark-text)" }}>
+              <span
+                className="font-semibold tab-num"
+                style={{ color: "var(--spark-text)" }}
+              >
                 {selectedUuids.size} selected
               </span>
               <div className="flex items-center gap-2 flex-wrap">
@@ -1543,7 +1985,9 @@ const Inner: React.FC = () => {
                 backdropFilter: "saturate(180%) blur(12px)",
               }}
             >
-              <span style={{ color: "var(--spark-text)" }}>{undoBanner.label}</span>
+              <span style={{ color: "var(--spark-text)" }}>
+                {undoBanner.label}
+              </span>
               <button
                 type="button"
                 onClick={handleUndoDismiss}
@@ -1559,34 +2003,23 @@ const Inner: React.FC = () => {
             </div>
           ) : null}
 
+          {/* Narrow-screen (< lg) Quick-Peek Sheet fallback */}
           {(() => {
             const clampedIdx =
               peekIndex != null && items.length > 0
                 ? Math.min(peekIndex, items.length - 1)
                 : null;
             const active = clampedIdx != null ? items[clampedIdx] : null;
-            const peekItem: QuickPeekItem | null = active
-              ? {
-                  uuid: active.uuid,
-                  id: active.id,
-                  reqLabel: active.reqId,
-                  venue: active.venue,
-                  market: active.market !== "—" ? active.market : null,
-                  address: active.address,
-                  dateLabel: active.dateLabel,
-                  statusLabel: active.statusLabel,
-                  statusSlug: active.statusSlug,
-                  requester: active.requester !== "—" ? active.requester : null,
-                  statusNote: KIND_META[active.kind].label,
-                  fullHref: `/request/view/${active.uuid}`,
-                  canApprove: active.kind === "sla" || active.kind === "pending",
-                  isApprovedOptimistic: optimisticallyResolved.has(active.uuid),
-                }
-              : null;
+            const nextPeek =
+              clampedIdx != null && clampedIdx + 1 < items.length
+                ? items[clampedIdx + 1]
+                : null;
+            const peekItem = toQuickPeekItem(active);
+            const nextPeekItem = toQuickPeekItem(nextPeek);
 
             return (
               <RequestQuickPeekSheet
-                open={peekItem !== null}
+                open={!isDesktopSplit && peekItem !== null}
                 onOpenChange={(next) => {
                   if (!next) {
                     setPeekIndex(null);
@@ -1594,11 +2027,14 @@ const Inner: React.FC = () => {
                   }
                 }}
                 item={peekItem}
+                nextItem={nextPeekItem}
                 index={clampedIdx ?? 0}
                 total={items.length}
                 onStep={(delta) =>
                   setPeekIndex((cur) =>
-                    cur == null ? null : stepQuickPeekIndex(cur, items.length, delta),
+                    cur == null
+                      ? null
+                      : stepQuickPeekIndex(cur, items.length, delta),
                   )
                 }
                 onOpenFull={(it) => {
@@ -1607,12 +2043,12 @@ const Inner: React.FC = () => {
                 }}
                 approving={Boolean(active && actingOn?.uuid === active.uuid)}
                 onApprove={
-                  active && (active.kind === "sla" || active.kind === "pending")
+                  active && isInboxItemActionable(active)
                     ? (it) => void handleApprove(it.uuid)
                     : undefined
                 }
                 onDecline={
-                  active && (active.kind === "sla" || active.kind === "pending")
+                  active && isInboxItemActionable(active)
                     ? (it) => {
                         setDeclineFor(it.uuid);
                         setDeclineReason("");
@@ -1628,7 +2064,10 @@ const Inner: React.FC = () => {
                         background: "var(--spark-surface-2)",
                       }}
                     >
-                      <p className="text-xs font-semibold" style={{ color: "var(--spark-text)" }}>
+                      <p
+                        className="text-xs font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
                         Decline reason (optional — sent to requester)
                       </p>
                       <input
@@ -1638,7 +2077,8 @@ const Inner: React.FC = () => {
                         placeholder="e.g., Store requested next Saturday instead"
                         className="w-full rounded-lg px-3 py-2 text-xs"
                         style={{
-                          background: "var(--spark-field-bg, var(--spark-surface))",
+                          background:
+                            "var(--spark-field-bg, var(--spark-surface))",
                           border: "1px solid var(--spark-border)",
                           color: "var(--spark-text)",
                         }}
@@ -1647,11 +2087,13 @@ const Inner: React.FC = () => {
                         <button
                           type="button"
                           disabled={actingOn?.uuid === active.uuid}
-                          onClick={() => void handleDecline(active.uuid, declineReason)}
+                          onClick={() =>
+                            void handleDecline(active.uuid, declineReason)
+                          }
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                           style={{
-                            background: "var(--spark-orange)",
-                            color: "#ffffff",
+                            background: "var(--spark-badge-alert-bg)",
+                            color: "var(--spark-badge-alert-ink)",
                           }}
                         >
                           Confirm decline

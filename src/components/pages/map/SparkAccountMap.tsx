@@ -41,7 +41,6 @@ import { COVERAGE_MARK } from "@/shared/map/markerIcons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkFilterBar from "@/shared/SparkFilterBar";
-import SavedFilterViews from "@/shared/SavedFilterViews";
 import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
 import { matchesTerritory } from "@/shared/usStates";
 import {
@@ -97,37 +96,37 @@ import {
   writeAccountMapSearchParams,
   type AccountMapViewSnapshot,
 } from "./accountMapViewUrl";
-import StoreSignalsCard from "./StoreSignalsCard";
 import {
   isOosOrReorderSignal,
   matchesStoreSignal,
   type StoreSignalRow,
 } from "./storeSignals";
-import AccountMapView, { CoverageLegend, CoverageMark } from "./AccountMapView";
+import { CoverageLegend, CoverageMark } from "./AccountMapLegend";
 import AccountUploader from "./AccountUploader";
-import SampleNextList from "@/components/explain/SampleNextList";
 import { useAccountList } from "./useAccountList";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
   extractRetailerBannerName,
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
-import WaveScheduleSheet from "./WaveScheduleSheet";
 import type { WaveTargetStore } from "./waveSchedule";
 import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
+import type { OptimizedRoute, ProspectPin } from "./accountMapIntelApi";
 
-const BuyerProofPackSheet = lazy(
-  () => import("@/components/pages/reports/BuyerProofPackSheet"),
+const loadAccountMapView = () => import("./AccountMapView");
+const AccountMapView = lazy(loadAccountMapView);
+const loadWaveScheduleSheet = () => import("./WaveScheduleSheet");
+const WaveScheduleSheet = lazy(loadWaveScheduleSheet);
+const loadBuyerProofPackSheet = () =>
+  import("@/components/pages/reports/BuyerProofPackSheet");
+const BuyerProofPackSheet = lazy(loadBuyerProofPackSheet);
+const loadAccountMapFiltersPopover = () => import("./AccountMapFiltersPopover");
+const AccountMapFiltersPopover = lazy(loadAccountMapFiltersPopover);
+const AccountMapBlitzRoutePanel = lazy(
+  () => import("./AccountMapBlitzRoutePanel"),
 );
-import {
-  fetchNearbyProspects,
-  multiStopDirectionsUrl,
-  optimizeAccountMapRoute,
-  parseAccountMapNaturalQuery,
-  runAccountMapPinRepair,
-  type OptimizedRoute,
-  type ProspectPin,
-} from "./accountMapIntelApi";
+const StoreSignalsCard = lazy(() => import("./StoreSignalsCard"));
+const SampleNextList = lazy(() => import("@/components/explain/SampleNextList"));
 
 type MapPinRow = NonNullable<
   NonNullable<AccountMapQueryType["response"]["accountMapPins"]>[number]
@@ -428,8 +427,6 @@ function StoreRow({
   );
 }
 
-const selectStyle: React.CSSProperties = { maxWidth: 220 };
-
 const isStoreOverdueBy = (store: Store, cutoffMs: number): boolean => {
   if (store.planned || !store.lastVisitDate) return false;
   const ms = Date.parse(store.lastVisitDate);
@@ -476,6 +473,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     () => new Map(),
   );
   const [waveSheetOpen, setWaveSheetOpen] = useState(false);
+  const [waveSheetMounted, setWaveSheetMounted] = useState(false);
+  useEffect(() => {
+    if (waveSheetOpen) setWaveSheetMounted(true);
+  }, [waveSheetOpen]);
   const [waveInitialSchedule, setWaveInitialSchedule] = useState<AiWavePrefill | null>(
     null,
   );
@@ -503,6 +504,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [loadingRest, setLoadingRest] = useState(false);
   const [mapsReady, setMapsReady] = useState(false);
   useEffect(() => {
+    void loadAccountMapView().catch(() => {});
     setMapsReady(true);
   }, []);
 
@@ -510,19 +512,22 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   // mismatched request/recap pins into RequestMapPoint / EventMapPoint.
   useEffect(() => {
     let active = true;
-    void runAccountMapPinRepair({
-      tenantId: tenantId || null,
-      limit: 25,
-      maxPasses: 3,
-      isActive: () => active,
-      onRepaired: () => {
-        startTransition(() => {
-          setExtraPins([]);
-          setScanned(pageSize);
-          autoFilled.current = null;
-          setWaveRefreshKey((k) => k + 1);
-        });
-      },
+    void import("./accountMapIntelApi").then(({ runAccountMapPinRepair }) => {
+      if (!active) return;
+      return runAccountMapPinRepair({
+        tenantId: tenantId || null,
+        limit: 25,
+        maxPasses: 3,
+        isActive: () => active,
+        onRepaired: () => {
+          startTransition(() => {
+            setExtraPins([]);
+            setScanned(pageSize);
+            autoFilled.current = null;
+            setWaveRefreshKey((k) => k + 1);
+          });
+        },
+      });
     });
     return () => {
       active = false;
@@ -1121,13 +1126,16 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }
     let active = true;
     setProspectsBusy(true);
-    fetchNearbyProspects({
-      tenantId: tenantId || null,
-      lat: prospectAnchor.pos.lat,
-      lng: prospectAnchor.pos.lng,
-      radiusMiles: 8,
-      category: prospectCategory,
-    })
+    void import("./accountMapIntelApi")
+      .then(({ fetchNearbyProspects }) =>
+        fetchNearbyProspects({
+          tenantId: tenantId || null,
+          lat: prospectAnchor.pos.lat,
+          lng: prospectAnchor.pos.lng,
+          radiusMiles: 8,
+          category: prospectCategory,
+        }),
+      )
       .then((rows) => {
         if (active) setProspects(rows);
       })
@@ -1320,6 +1328,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }
     setRoutingBusy(true);
     try {
+      const { optimizeAccountMapRoute } = await import("./accountMapIntelApi");
       const route = await optimizeAccountMapRoute(
         plottableWaveStores.map((s) => ({
           key: s.key,
@@ -1359,6 +1368,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       if (!q) return;
       setAiParsing(true);
       try {
+        const { parseAccountMapNaturalQuery } = await import(
+          "./accountMapIntelApi"
+        );
         const parsed = await parseAccountMapNaturalQuery(q, tenantId || null);
         setCoverage(
           parsed.coverage === "never_visited" ||
@@ -1468,15 +1480,11 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       : "No stores match these filters.";
   const offMap = shown.all - shown.onMap;
 
-  const routeMapsHref = useMemo(() => {
-    if (!activeRoute?.ok) return null;
-    const pts = activeRoute.orderedKeys
-      .map((k) => stores.find((s) => s.key === k)?.position)
-      .filter((p): p is NonNullable<typeof p> => Boolean(p));
-    return multiStopDirectionsUrl(pts);
-  }, [activeRoute, stores]);
-
   const [buyerPackOpen, setBuyerPackOpen] = useState(false);
+  const [buyerPackMounted, setBuyerPackMounted] = useState(false);
+  useEffect(() => {
+    if (buyerPackOpen) setBuyerPackMounted(true);
+  }, [buyerPackOpen]);
   const { tenantMeta, tenantSlug } = useAuthStore();
   const mapBrandName =
     askAiSubjectFromTenant({
@@ -1511,6 +1519,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           <div className="flex flex-wrap items-center gap-2">
             {stores.length > 0 ? <AccountUploader list={list} quiet /> : null}
             <SparkPrimaryButton
+              onPointerEnter={() => {
+                void loadBuyerProofPackSheet().catch(() => {});
+              }}
+              onFocus={() => {
+                void loadBuyerProofPackSheet().catch(() => {});
+              }}
               onClick={() => setBuyerPackOpen(true)}
               disabled={!tenantId}
               title="Generate a chain-scoped Retail Buyer Proof Pack share link & print-ready PDF"
@@ -1587,6 +1601,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             {filtering && filtered.length > 0 && filtered.length <= 50 ? (
               <button
                 type="button"
+                onPointerEnter={() => {
+                  void loadWaveScheduleSheet().catch(() => {});
+                }}
+                onFocus={() => {
+                  void loadWaveScheduleSheet().catch(() => {});
+                }}
                 onClick={() => {
                   const next = new Map(selectedWaveMap);
                   for (const s of filtered) next.set(s.key, toWaveStore(s));
@@ -1610,6 +1630,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 aria-label="More map filters"
                 aria-haspopup="dialog"
                 aria-expanded={filtersPopoverOpen}
+                onPointerEnter={() => {
+                  void loadAccountMapFiltersPopover().catch(() => {});
+                }}
+                onFocus={() => {
+                  void loadAccountMapFiltersPopover().catch(() => {});
+                }}
                 onClick={() => setFiltersPopoverOpen((open) => !open)}
                 className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 style={
@@ -1637,197 +1663,45 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               </button>
 
               {filtersPopoverOpen ? (
-                <div
-                  role="dialog"
-                  aria-label="Store filters"
-                  className="absolute right-0 mt-2 w-[320px] sm:w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl p-4 z-30 space-y-3.5"
-                  style={{
-                    background: "var(--spark-surface)",
-                    border: "1px solid var(--spark-border)",
-                    boxShadow: "var(--spark-elev-2, 0 18px 40px rgba(0,0,0,0.28))",
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold" style={{ color: "var(--spark-text)" }}>
-                      Filters &amp; views
-                    </span>
-                    {filtering || activeMapBounds ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          clearFilters();
-                          setFiltersPopoverOpen(false);
-                        }}
-                        className="text-xs underline cursor-pointer bg-transparent border-0 p-0"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      >
-                        Clear filters
-                      </button>
-                    ) : null}
-                  </div>
-
-                  {overdueCount > 0 || signalCount > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {overdueCount > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOverdueDaysWindow(60);
-                            setOverdueOnly((v) => !v);
-                          }}
-                          aria-pressed={overdueOnly}
-                          className="chip chip-muted cursor-pointer"
-                          title="Stores whose last filed demo was 60+ days ago with no upcoming visit planned"
-                          style={
-                            overdueOnly
-                              ? {
-                                  color: "var(--spark-flag-ink)",
-                                  outline: "1.5px solid var(--spark-orange)",
-                                }
-                              : undefined
-                          }
-                        >
-                          Overdue {overdueDaysWindow}d+ · {overdueCount.toLocaleString("en-US")}
-                        </button>
-                      ) : null}
-                      {signalCount > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => setSignalsOnly((v) => !v)}
-                          aria-pressed={signalsOnly}
-                          className="chip chip-muted cursor-pointer"
-                          title="Stores with out-of-stock alerts, buyer reorder leads, or promo intel from recent recaps"
-                          style={
-                            signalsOnly
-                              ? {
-                                  color: "var(--spark-flag-ink)",
-                                  outline: "1.5px solid var(--spark-orange)",
-                                }
-                              : undefined
-                          }
-                        >
-                          {oosReorderCount > 0
-                            ? `OOS & Reorder Leads · ${oosReorderCount.toLocaleString("en-US")}`
-                            : `Store signals · ${signalCount.toLocaleString("en-US")}`}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  <div className="grid grid-cols-1 gap-2.5">
-                    <label className="block space-y-1">
-                      <span className="text-[11px] font-medium" style={{ color: "var(--spark-text-meta)" }}>
-                        State
-                      </span>
-                      <select
-                        value={stateFilter}
-                        onChange={(e) => {
-                          setStateFilter(e.target.value);
-                          setAiStates([]);
-                          setMarketFilter("all");
-                        }}
-                        aria-label="Filter by state"
-                        className="w-full"
-                        style={{ ...selectStyle, maxWidth: "100%" }}
-                      >
-                        <option value="all">All states</option>
-                        {stateFilter !== "all" && !states.includes(stateFilter) ? (
-                          <option value={stateFilter}>{stateFilter}</option>
-                        ) : null}
-                        {states.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="block space-y-1">
-                      <span className="text-[11px] font-medium" style={{ color: "var(--spark-text-meta)" }}>
-                        Market
-                      </span>
-                      <select
-                        value={marketFilter}
-                        onChange={(e) => setMarketFilter(e.target.value)}
-                        aria-label="Filter by market"
-                        className="w-full"
-                        style={{ ...selectStyle, maxWidth: "100%" }}
-                      >
-                        <option value="all">All markets</option>
-                        {marketFilter !== "all" &&
-                        !markets.some((m) => m.key === marketFilter) ? (
-                          <option value={marketFilter}>{marketFilter.replace("|", ", ")}</option>
-                        ) : null}
-                        {markets.map((m) => (
-                          <option key={m.key} value={m.key}>
-                            {m.name} · {m.count}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="block space-y-1">
-                      <span className="text-[11px] font-medium" style={{ color: "var(--spark-text-meta)" }}>
-                        Retailer
-                      </span>
-                      <select
-                        value={retailerFilter}
-                        onChange={(e) => setRetailerFilter(e.target.value)}
-                        aria-label="Filter by retailer"
-                        className="w-full"
-                        style={{ ...selectStyle, maxWidth: "100%" }}
-                      >
-                        <option value="all">All retailers</option>
-                        {retailerFilter !== "all" &&
-                        !retailers.some((r) => r.key === retailerFilter) ? (
-                          <option value={retailerFilter}>{retailerFilter}</option>
-                        ) : null}
-                        {retailers.map((r) => (
-                          <option key={r.key} value={r.key}>
-                            {r.name} · {r.count}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  <div
-                    className="pt-2.5 space-y-2.5"
-                    style={{ borderTop: "1px solid var(--spark-border)" }}
-                  >
-                    <SavedFilterViews
-                      prefsKey="accountMapViews"
-                      snapshot={mapViewSnapshot}
-                      onApply={(snap) => {
-                        applyMapViewSnapshot(snap);
-                        setFiltersPopoverOpen(false);
-                      }}
-                      buildShareUrl={buildMapShareUrl}
-                      placeholder="e.g. TX H-E-B Unvisited Doors"
-                    />
-                    {filtered.length > 0 && filtering ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          toggleSelectAllFiltered();
-                          setFiltersPopoverOpen(false);
-                        }}
-                        className="spark-btn-ghost text-xs w-full justify-center cursor-pointer"
-                      >
-                        {allFilteredSelected
-                          ? `Deselect ${filtered.length.toLocaleString("en-US")} filtered`
-                          : `Select all ${filtered.length.toLocaleString("en-US")} filtered stores`}
-                      </button>
-                    ) : null}
-                    {roster && roster.rosterTotal > 0 ? (
-                      <p className="text-[11.5px] m-0" style={{ color: "var(--spark-text-meta)" }}>
-                        Account roster: {roster.rosterTotal.toLocaleString("en-US")}{" "}
-                        {roster.rosterTotal === 1 ? "account" : "accounts"},{" "}
-                        {roster.neverVisited.toLocaleString("en-US")} with no filed visit.
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
+                <Suspense fallback={null}>
+                  <AccountMapFiltersPopover
+                    filtering={filtering}
+                    hasActiveMapBounds={Boolean(activeMapBounds)}
+                    overdueCount={overdueCount}
+                    overdueOnly={overdueOnly}
+                    overdueDaysWindow={overdueDaysWindow}
+                    signalCount={signalCount}
+                    signalsOnly={signalsOnly}
+                    oosReorderCount={oosReorderCount}
+                    stateFilter={stateFilter}
+                    states={states}
+                    marketFilter={marketFilter}
+                    markets={markets}
+                    retailerFilter={retailerFilter}
+                    retailers={retailers}
+                    mapViewSnapshot={mapViewSnapshot}
+                    filteredCount={filtered.length}
+                    allFilteredSelected={allFilteredSelected}
+                    roster={roster}
+                    onClearFilters={clearFilters}
+                    onToggleOverdue={() => {
+                      setOverdueDaysWindow(60);
+                      setOverdueOnly((v) => !v);
+                    }}
+                    onToggleSignals={() => setSignalsOnly((v) => !v)}
+                    onStateChange={(next) => {
+                      setStateFilter(next);
+                      setAiStates([]);
+                      setMarketFilter("all");
+                    }}
+                    onMarketChange={setMarketFilter}
+                    onRetailerChange={setRetailerFilter}
+                    onApplySnapshot={applyMapViewSnapshot}
+                    buildShareUrl={buildMapShareUrl}
+                    onToggleSelectAllFiltered={toggleSelectAllFiltered}
+                    onClose={() => setFiltersPopoverOpen(false)}
+                  />
+                </Suspense>
               ) : null}
             </div>
           </div>
@@ -1881,6 +1755,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             {selectedWaveList.length > 0 ? (
               <button
                 type="button"
+                onPointerEnter={() => {
+                  void loadWaveScheduleSheet().catch(() => {});
+                }}
+                onFocus={() => {
+                  void loadWaveScheduleSheet().catch(() => {});
+                }}
                 onClick={() => setWaveSheetOpen(true)}
                 className="px-3 py-1 rounded-full font-semibold cursor-pointer"
                 style={{
@@ -1949,88 +1829,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       ) : null}
 
       {activeRoute?.ok ? (
-        <div
-          role="region"
-          aria-label="Optimized market blitz route"
-          className="spark-card p-4 space-y-2.5 text-xs"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 flex-wrap">
-              <RouteIcon size={14} style={{ color: "var(--spark-text)" }} />
-              <span className="font-bold text-sm" style={{ color: "var(--spark-text)" }}>
-                Optimized {activeRoute.orderedKeys.length}-stop blitz route
-              </span>
-              <span className="chip chip-sm chip-muted tab-num">
-                {activeRoute.totalMiles} mi · ~{activeRoute.totalMinutes} min drive
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              {routeMapsHref ? (
-                <a
-                  href={routeMapsHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold underline"
-                  style={{ color: "var(--spark-text)" }}
-                >
-                  Open route in Google Maps ↗
-                </a>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setActiveRoute(null)}
-                className="underline cursor-pointer"
-                style={{
-                  color: "var(--spark-text-meta)",
-                  background: "none",
-                  border: 0,
-                }}
-              >
-                Hide route
-              </button>
-            </div>
-          </div>
-          <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 m-0 p-0 list-none">
-            {activeRoute.orderedKeys.map((k, idx) => {
-              const s = stores.find((item) => item.key === k);
-              const leg = activeRoute.legs[idx];
-              return (
-                <li key={k} className="inline-flex items-center gap-1.5">
-                  <span
-                    className="inline-grid place-items-center rounded-full font-bold tab-num"
-                    style={{
-                      width: 18,
-                      height: 18,
-                      fontSize: 10,
-                      background: "var(--spark-text)",
-                      color: "var(--spark-surface)",
-                    }}
-                  >
-                    {idx + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => showOnMap(k)}
-                    className="font-medium hover:underline cursor-pointer"
-                    style={{
-                      color: "var(--spark-text)",
-                      background: "none",
-                      border: 0,
-                      padding: 0,
-                    }}
-                  >
-                    {s?.name ?? k}
-                  </button>
-                  {leg ? (
-                    <span style={{ color: "var(--spark-text-meta)" }}>
-                      → {leg.minutes}m
-                    </span>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+        <Suspense fallback={null}>
+          <AccountMapBlitzRoutePanel
+            activeRoute={activeRoute}
+            stores={stores}
+            onShowOnMap={showOnMap}
+            onDismiss={() => setActiveRoute(null)}
+          />
+        </Suspense>
       ) : null}
 
       {/* Mobile Map / List segmented switch (< lg) */}
@@ -2234,31 +2040,33 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               </div>
             ) : null}
             {mapsReady ? (
-              <AccountMapView
-                apiKey={apiKey}
-                tenantId={tenantId || null}
-                stores={filtered}
-                fitKey={fitKey}
-                scope={scope}
-                selectedKey={selectedKey}
-                hoveredKey={hoveredKey}
-                focus={focus}
-                onSelect={selectFromMap}
-                onHoverPin={setHoveredKey}
-                onStepPin={stepPin}
-                onCloseCard={closeCard}
-                onOpenProfile={openProfile}
-                onSchedule={schedule}
-                onOnlyRetailer={onlyRetailer}
-                activeRoute={activeRoute}
-                prospects={showProspects ? prospects : []}
-                onAddProspectToRoster={handleAddProspectToRoster}
-                onScheduleProspect={scheduleProspect}
-                addingProspectId={addingProspectId}
-                pinColorMode={pinColorMode}
-                signalKeys={signalStoreKeys}
-                overdueKeys={overdueStoreKeys}
-              />
+              <Suspense fallback={<div className="h-full w-full" aria-hidden="true" />}>
+                <AccountMapView
+                  apiKey={apiKey}
+                  tenantId={tenantId || null}
+                  stores={filtered}
+                  fitKey={fitKey}
+                  scope={scope}
+                  selectedKey={selectedKey}
+                  hoveredKey={hoveredKey}
+                  focus={focus}
+                  onSelect={selectFromMap}
+                  onHoverPin={setHoveredKey}
+                  onStepPin={stepPin}
+                  onCloseCard={closeCard}
+                  onOpenProfile={openProfile}
+                  onSchedule={schedule}
+                  onOnlyRetailer={onlyRetailer}
+                  activeRoute={activeRoute}
+                  prospects={showProspects ? prospects : []}
+                  onAddProspectToRoster={handleAddProspectToRoster}
+                  onScheduleProspect={scheduleProspect}
+                  addingProspectId={addingProspectId}
+                  pinColorMode={pinColorMode}
+                  signalKeys={signalStoreKeys}
+                  overdueKeys={overdueStoreKeys}
+                />
+              </Suspense>
             ) : null}
           </div>
           <div
@@ -2539,34 +2347,40 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         </section>
       ) : null}
 
-      <StoreSignalsCard
-        signals={scopedStoreSignals}
-        selectedWaveKeys={selectedWaveKeys}
-        onToggleWaveKey={(sig) => {
-          if (!sig.storeKey) return;
-          const matched = stores.find((s) => s.key === sig.storeKey);
-          toggleWaveStore(
-            matched
-              ? toWaveStore(matched)
-              : {
-                  key: sig.storeKey,
-                  name: sig.storeName,
-                  address: sig.address,
-                  market: sig.city,
-                  state: sig.stateCode,
-                  position: null,
-                },
-          );
-        }}
-      />
+      {scopedStoreSignals.length > 0 ? (
+        <Suspense fallback={null}>
+          <StoreSignalsCard
+            signals={scopedStoreSignals}
+            selectedWaveKeys={selectedWaveKeys}
+            onToggleWaveKey={(sig) => {
+              if (!sig.storeKey) return;
+              const matched = stores.find((s) => s.key === sig.storeKey);
+              toggleWaveStore(
+                matched
+                  ? toWaveStore(matched)
+                  : {
+                      key: sig.storeKey,
+                      name: sig.storeName,
+                      address: sig.address,
+                      market: sig.city,
+                      state: sig.stateCode,
+                      position: null,
+                    },
+              );
+            }}
+          />
+        </Suspense>
+      ) : null}
 
-      <SampleNextList
-        tenantId={tenantId}
-        selectedKeys={selectedWaveKeys}
-        onToggleStore={toggleWaveStore}
-        onSelectStores={selectManyWaveStores}
-        refreshKey={waveRefreshKey}
-      />
+      <Suspense fallback={null}>
+        <SampleNextList
+          tenantId={tenantId}
+          selectedKeys={selectedWaveKeys}
+          onToggleStore={toggleWaveStore}
+          onSelectStores={selectManyWaveStores}
+          refreshKey={waveRefreshKey}
+        />
+      </Suspense>
 
       {/* Floating Wave Builder Island */}
       {selectedWaveList.length > 0 ? (
@@ -2617,6 +2431,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               ) : null}
               <button
                 type="button"
+                onPointerEnter={() => {
+                  void loadWaveScheduleSheet().catch(() => {});
+                }}
+                onFocus={() => {
+                  void loadWaveScheduleSheet().catch(() => {});
+                }}
                 onClick={() => setWaveSheetOpen(true)}
                 className="px-4 py-1.5 rounded-full font-semibold cursor-pointer transition hover:opacity-90"
                 style={{
@@ -2632,17 +2452,21 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         </div>
       ) : null}
 
-      <WaveScheduleSheet
-        open={waveSheetOpen}
-        onClose={() => setWaveSheetOpen(false)}
-        tenantId={tenantId}
-        stores={selectedWaveList}
-        onWaveCreated={handleWaveCreated}
-        initialSchedule={waveInitialSchedule}
-        initialPlanId={wavePlanId}
-      />
+      {waveSheetMounted || waveSheetOpen ? (
+        <Suspense fallback={null}>
+          <WaveScheduleSheet
+            open={waveSheetOpen}
+            onClose={() => setWaveSheetOpen(false)}
+            tenantId={tenantId}
+            stores={selectedWaveList}
+            onWaveCreated={handleWaveCreated}
+            initialSchedule={waveInitialSchedule}
+            initialPlanId={wavePlanId}
+          />
+        </Suspense>
+      ) : null}
 
-      {buyerPackOpen ? (
+      {buyerPackMounted || buyerPackOpen ? (
         <Suspense fallback={null}>
           <BuyerProofPackSheet
             open={buyerPackOpen}

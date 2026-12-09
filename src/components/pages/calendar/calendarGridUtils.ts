@@ -1,4 +1,4 @@
-export type CalendarViewMode = "day" | "week" | "month";
+export type CalendarViewMode = "day" | "week" | "month" | "by_ba";
 
 export type ShiftOpsState = "live" | "unstaffed" | "recap_filed" | "scheduled";
 
@@ -50,7 +50,7 @@ export const stepCalendarAnchor = (
     next.setDate(anchor.getDate() + delta);
     return next;
   }
-  if (view === "week") {
+  if (view === "week" || view === "by_ba") {
     next.setDate(anchor.getDate() + 7 * delta);
     return next;
   }
@@ -70,7 +70,7 @@ export const calendarQueryWindow = (
   const visibleDays =
     view === "day"
       ? [new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())]
-      : view === "week"
+      : view === "week" || view === "by_ba"
         ? weekDays(anchor)
         : monthGridDays(anchor);
   const first = visibleDays[0];

@@ -10,10 +10,7 @@ import React, {
   useTransition,
 } from "react";
 import { createPortal } from "react-dom";
-import DuplicateEventsButton from "./DuplicateEventsButton";
-import TrackerSavedViews, {
-  type TrackerViewSnapshot,
-} from "./TrackerSavedViews";
+import type { TrackerViewSnapshot } from "./TrackerSavedViews";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate, fetchQuery } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -40,8 +37,6 @@ import {
 } from "./requestApprovalSync";
 import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
 import type { ActivationPlansQuery as ActivationPlansQueryType } from "@api/queries/__generated__/ActivationPlansQuery.graphql";
-import TrackerPlanAttachBar from "@/plans/TrackerPlanAttachBar";
-import TrackerBulkBar from "./TrackerBulkBar";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
@@ -50,7 +45,6 @@ import SparkEmptyState from "@/shared/SparkEmptyState";
 import {
   ArrowUpRight,
   Check,
-  ChevronDown,
   Copy,
   FileText,
   MapPin,
@@ -65,13 +59,11 @@ import {
   X,
 } from "lucide-react";
 import { trackerRowDestination } from "./trackerRowDestination";
-import RequestQuickPeekSheet from "./RequestQuickPeekSheet";
 import { prefetchRequestQuickPeekDetail } from "./requestQuickPeekPrefetch";
 import { stepQuickPeekIndex, type QuickPeekItem } from "./quickPeekNav";
 import CopyMicroButton from "@/shared/CopyMicroButton";
 import { pickHourMinute } from "@/utils/venueTimezone";
 import { TRACKER_EXPORT_CSV_EVENT } from "./trackerExportSignal";
-import TrackerQuickEditPopover from "./TrackerQuickEditPopover";
 import type { TrackerQuickEditPatch } from "./trackerQuickEditSubmit";
 import {
   isEditableElement,
@@ -102,7 +94,19 @@ const InviteBAModal = lazy(() => import("./InviteBAModal"));
 const PostToBoardModal = lazy(() => import("./PostToBoardModal"));
 const DeleteRequestModal = lazy(() => import("./DeleteRequestModal"));
 const CancelDemoDialog = lazy(() => import("./CancelDemoDialog"));
-import SparkOverlay from "@/shared/SparkOverlay";
+const loadRequestQuickPeekSheet = () => import("./RequestQuickPeekSheet");
+const RequestQuickPeekSheet = lazy(loadRequestQuickPeekSheet);
+const loadTrackerQuickEditPopover = () => import("./TrackerQuickEditPopover");
+const TrackerQuickEditPopover = lazy(loadTrackerQuickEditPopover);
+const TrackerBulkBar = lazy(() => import("./TrackerBulkBar"));
+const TrackerPlanAttachBar = lazy(() => import("@/plans/TrackerPlanAttachBar"));
+const TrackerSavedViews = lazy(() => import("./TrackerSavedViews"));
+const DuplicateEventsButton = lazy(() => import("./DuplicateEventsButton"));
+const loadTrackerFilterPopover = () => import("./TrackerFilterPopover");
+const TrackerFilterPopover = lazy(loadTrackerFilterPopover);
+const TrackerDeclineModal = lazy(() => import("./TrackerDeclineModal"));
+const loadSparkOverlay = () => import("@/shared/SparkOverlay");
+const SparkOverlay = lazy(loadSparkOverlay);
 import {
   LAYER_PRIORITY,
   useDismissableLayer,
@@ -178,169 +182,6 @@ const STATUS_FILTERS: { key: string; label: string; chip: string }[] = [
 ];
 
 type RecapStatus = "submitted" | "due" | "none";
-
-type FilterOption = {
-  value: string;
-  label: string;
-  count?: number;
-};
-
-/**
- * Compact single-row inline filter popover trigger (HubSpot + Deputy pattern).
- * Replaces tall native `<select>` walls with searchable popover menus and
- * active count badges inside `#tracker-more-filters`.
- */
-const TrackerFilterPopover: React.FC<{
-  label: string;
-  value: string;
-  defaultValue?: string;
-  options: FilterOption[];
-  onChange: (v: string) => void;
-  searchable?: boolean;
-  footer?: React.ReactNode;
-}> = ({
-  label,
-  value,
-  defaultValue = "all",
-  options,
-  onChange,
-  searchable = false,
-  footer,
-}) => {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  useDismissableLayer(open, () => setOpen(false), containerRef, {
-    priority: LAYER_PRIORITY.MENU,
-  });
-
-  const active = value !== defaultValue;
-  const activeOption = options.find((o) => o.value === value);
-  const showSearch = searchable || options.length > 6;
-  const filteredOptions = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter((o) => o.label.toLowerCase().includes(q));
-  }, [options, query]);
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen((v) => !v);
-          setQuery("");
-        }}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        className={`spark-inline-filter-trigger ${active ? "is-active" : ""}`}
-      >
-        <span>{label}</span>
-        {active && activeOption ? (
-          <span
-            className="max-w-[110px] truncate"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            · {activeOption.label}
-          </span>
-        ) : null}
-        {active ? (
-          <span className="spark-inline-filter-badge tab-num" aria-hidden="true">
-            1
-          </span>
-        ) : null}
-        <ChevronDown
-          size={12}
-          strokeWidth={1.75}
-          aria-hidden="true"
-          style={{
-            transform: open ? "rotate(180deg)" : "none",
-            transition: "transform 140ms ease",
-          }}
-        />
-      </button>
-      {open ? (
-        <div
-          role="listbox"
-          aria-label={label}
-          className="spark-inline-filter-popover"
-        >
-          {showSearch ? (
-            <div className="mb-1.5">
-              <input
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Filter ${label.toLowerCase()}…`}
-                aria-label={`Search ${label}`}
-                className="w-full rounded-lg px-2.5 py-1.5 text-xs"
-                style={{
-                  background: "var(--spark-bg)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                  outline: "none",
-                }}
-              />
-            </div>
-          ) : null}
-          <div className="max-h-60 overflow-y-auto space-y-0.5">
-            {filteredOptions.length === 0 ? (
-              <p
-                className="px-2 py-2 text-xs"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                No matches
-              </p>
-            ) : (
-              filteredOptions.map((o) => {
-                const selected = o.value === value;
-                return (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    onClick={() => {
-                      onChange(o.value);
-                      setOpen(false);
-                    }}
-                    className={`spark-inline-filter-option ${selected ? "is-selected" : ""}`}
-                  >
-                    <span className="truncate">
-                      {o.label}
-                      {o.count != null && o.count > 0 ? (
-                        <span
-                          className="ml-1.5 tab-num text-[11px]"
-                          style={{ color: "var(--spark-text-meta)" }}
-                        >
-                          ({o.count})
-                        </span>
-                      ) : null}
-                    </span>
-                    {selected ? (
-                      <Check size={13} strokeWidth={2} aria-hidden="true" />
-                    ) : null}
-                  </button>
-                );
-              })
-            )}
-          </div>
-          {footer ? (
-            <div
-              className="mt-1.5 pt-1.5 px-1.5 flex items-center justify-between text-[11px]"
-              style={{
-                borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-              }}
-            >
-              {footer}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-};
 
 type PlanOption = {
   id: string;
@@ -967,16 +808,11 @@ const TrackerTable: React.FC<{
     row: Row;
     reason: string;
   } | null>(null);
-  const declineDialogRef = useRef<HTMLDivElement | null>(null);
-  useDismissableLayer(
-    Boolean(declineTarget),
-    () => {
-      if (!decliningId) setDeclineTarget(null);
-    },
-    declineDialogRef,
-    { priority: LAYER_PRIORITY.TOP, saving: Boolean(decliningId) },
-  );
   const [peekUuid, setPeekUuid] = useState<string | null>(null);
+  const [peekMounted, setPeekMounted] = useState(false);
+  useEffect(() => {
+    if (peekUuid) setPeekMounted(true);
+  }, [peekUuid]);
   const [focusedUuid, setFocusedUuid] = useState<string | null>(null);
   const [quickEdit, setQuickEdit] = useState<{
     row: Row;
@@ -988,6 +824,11 @@ const TrackerTable: React.FC<{
     anchorRect: AnchorRectLike;
     anchorEl: HTMLElement | null;
   } | null>(null);
+  useEffect(() => {
+    if (!rowMenu) return;
+    void loadTrackerQuickEditPopover().catch(() => {});
+    void loadRequestQuickPeekSheet().catch(() => {});
+  }, [rowMenu]);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const scrollFocusIntoViewRef = useRef(false);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
@@ -1180,6 +1021,7 @@ const TrackerTable: React.FC<{
         }
         scrollFocusIntoViewRef.current = true;
         setFocusedUuid(rows[nextIdx].uuid);
+        void loadRequestQuickPeekSheet().catch(() => {});
         return;
       }
 
@@ -1591,6 +1433,7 @@ const TrackerTable: React.FC<{
                     }
                     hoverPrefetchTimerRef.current = window.setTimeout(() => {
                       hoverPrefetchTimerRef.current = null;
+                      void loadRequestQuickPeekSheet().catch(() => {});
                       prefetchRequestQuickPeekDetail({
                         uuid: r.uuid,
                         eventId: r.eventId,
@@ -1915,82 +1758,86 @@ const TrackerTable: React.FC<{
           </tbody>
         </table>
       </div>
-      <RequestQuickPeekSheet
-        open={Boolean(peekItem)}
-        onOpenChange={(open) => {
-          if (!open && !approvingId) setPeekUuid(null);
-        }}
-        item={peekItem}
-        nextItem={nextPeekItem}
-        index={peekIndex}
-        total={rows.length}
-        onStep={(delta) => {
-          const nextIdx = stepQuickPeekIndex(peekIndex, rows.length, delta);
-          if (nextIdx >= 0 && rows[nextIdx]) {
-            if (nextIdx >= visibleCount) {
-              setVisibleCount((c) => Math.max(c, nextIdx + 24));
+      {peekMounted || peekItem ? (
+        <Suspense fallback={null}>
+          <RequestQuickPeekSheet
+            open={Boolean(peekItem)}
+            onOpenChange={(open) => {
+              if (!open && !approvingId) setPeekUuid(null);
+            }}
+            item={peekItem}
+            nextItem={nextPeekItem}
+            index={peekIndex}
+            total={rows.length}
+            onStep={(delta) => {
+              const nextIdx = stepQuickPeekIndex(peekIndex, rows.length, delta);
+              if (nextIdx >= 0 && rows[nextIdx]) {
+                if (nextIdx >= visibleCount) {
+                  setVisibleCount((c) => Math.max(c, nextIdx + 24));
+                }
+                setPeekUuid(rows[nextIdx].uuid);
+                setFocusedUuid(rows[nextIdx].uuid);
+              }
+            }}
+            onOpenFull={(item) => {
+              setPeekUuid(null);
+              navigate(item.fullHref, { state: { from: "/requests/list" } });
+            }}
+            onEdit={(item) => {
+              if (!item.editHref) return;
+              setPeekUuid(null);
+              navigate(item.editHref, { state: { from: "/requests/list" } });
+            }}
+            onApprove={(item) => {
+              const target = rows.find((row) => row.uuid === item.uuid);
+              if (target) void approveRow(target);
+            }}
+            onDecline={
+              peekRow &&
+              (peekRow.statusSlug === "pending" || peekRow.statusSlug === "queue") &&
+              !approvedIds.has(peekRow.uuid) &&
+              !declinedIds.has(peekRow.uuid)
+                ? (item) => {
+                    const target = rows.find((row) => row.uuid === item.uuid);
+                    if (target) setDeclineTarget({ row: target, reason: "" });
+                  }
+                : undefined
             }
-            setPeekUuid(rows[nextIdx].uuid);
-            setFocusedUuid(rows[nextIdx].uuid);
-          }
-        }}
-        onOpenFull={(item) => {
-          setPeekUuid(null);
-          navigate(item.fullHref, { state: { from: "/requests/list" } });
-        }}
-        onEdit={(item) => {
-          if (!item.editHref) return;
-          setPeekUuid(null);
-          navigate(item.editHref, { state: { from: "/requests/list" } });
-        }}
-        onApprove={(item) => {
-          const target = rows.find((row) => row.uuid === item.uuid);
-          if (target) void approveRow(target);
-        }}
-        onDecline={
-          peekRow &&
-          (peekRow.statusSlug === "pending" || peekRow.statusSlug === "queue") &&
-          !approvedIds.has(peekRow.uuid) &&
-          !declinedIds.has(peekRow.uuid)
-            ? (item) => {
-                const target = rows.find((row) => row.uuid === item.uuid);
-                if (target) setDeclineTarget({ row: target, reason: "" });
-              }
-            : undefined
-        }
-        onInviteBa={
-          onAssignBa
-            ? (item) => {
-                const target = rows.find((row) => row.uuid === item.uuid);
-                if (!target?.eventId) return;
-                setPeekUuid(null);
-                onAssignBa(target);
-              }
-            : undefined
-        }
-        onPostBoard={
-          onPostBoard
-            ? (item) => {
-                const target = rows.find((row) => row.uuid === item.uuid);
-                if (!target?.eventId) return;
-                setPeekUuid(null);
-                onPostBoard(target);
-              }
-            : undefined
-        }
-        approving={Boolean(peekItem && approvingId === peekItem.uuid)}
-        extraContent={
-          !isClient && peekRow ? (
-            <Suspense fallback={null}>
-              <InternalNotesPanel
-                requestUuid={peekRow.uuid}
-                requestLabel={`${peekRow.venue} · ${peekRow.market}`}
-                mentionables={mentionables}
-              />
-            </Suspense>
-          ) : null
-        }
-      />
+            onInviteBa={
+              onAssignBa
+                ? (item) => {
+                    const target = rows.find((row) => row.uuid === item.uuid);
+                    if (!target?.eventId) return;
+                    setPeekUuid(null);
+                    onAssignBa(target);
+                  }
+                : undefined
+            }
+            onPostBoard={
+              onPostBoard
+                ? (item) => {
+                    const target = rows.find((row) => row.uuid === item.uuid);
+                    if (!target?.eventId) return;
+                    setPeekUuid(null);
+                    onPostBoard(target);
+                  }
+                : undefined
+            }
+            approving={Boolean(peekItem && approvingId === peekItem.uuid)}
+            extraContent={
+              !isClient && peekRow ? (
+                <Suspense fallback={null}>
+                  <InternalNotesPanel
+                    requestUuid={peekRow.uuid}
+                    requestLabel={`${peekRow.venue} · ${peekRow.market}`}
+                    mentionables={mentionables}
+                  />
+                </Suspense>
+              ) : null
+            }
+          />
+        </Suspense>
+      ) : null}
       {rowMenu ? (
         <TrackerRowOverflowMenu
           row={rowMenu.row}
@@ -2086,99 +1933,35 @@ const TrackerTable: React.FC<{
         />
       ) : null}
       {quickEdit ? (
-        <TrackerQuickEditPopover
-          row={quickEdit.row}
-          anchorRect={quickEdit.anchorRect}
-          anchorEl={quickEdit.anchorEl}
-          formatDateLabel={fmtDateLabel}
-          onClose={() => setQuickEdit(null)}
-          onPatched={(uuid, patch) => {
-            onRowPatched?.(uuid, patch);
-          }}
-        />
+        <Suspense fallback={null}>
+          <TrackerQuickEditPopover
+            row={quickEdit.row}
+            anchorRect={quickEdit.anchorRect}
+            anchorEl={quickEdit.anchorEl}
+            formatDateLabel={fmtDateLabel}
+            onClose={() => setQuickEdit(null)}
+            onPatched={(uuid, patch) => {
+              onRowPatched?.(uuid, patch);
+            }}
+          />
+        </Suspense>
       ) : null}
       {declineTarget ? (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-          style={{ background: "rgba(0, 0, 0, 0.48)", backdropFilter: "blur(3px)" }}
-        >
-          <div
-            ref={declineDialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="tracker-decline-dialog-title"
-            className="w-full max-w-md rounded-2xl p-5 space-y-4"
-            style={{
-              background: "var(--spark-surface)",
-              border: "1px solid var(--spark-border)",
-              boxShadow: "var(--spark-elev-2, 0 20px 50px rgba(0,0,0,0.35))",
-            }}
-          >
-            <div className="space-y-1">
-              <h3
-                id="tracker-decline-dialog-title"
-                className="text-base font-bold"
-                style={{ color: "var(--spark-text)" }}
-              >
-                Decline request?
-              </h3>
-              <p className="text-xs" style={{ color: "var(--spark-text-secondary)" }}>
-                {declineTarget.row.venue} · {declineTarget.row.dateLabel}
-              </p>
-            </div>
-            <div>
-              <label
-                htmlFor="tracker-decline-reason"
-                className="block text-xs font-medium mb-1.5"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Reason for requestor (optional)
-              </label>
-              <textarea
-                id="tracker-decline-reason"
-                rows={3}
-                value={declineTarget.reason}
-                onChange={(e) =>
-                  setDeclineTarget((cur) =>
-                    cur ? { ...cur, reason: e.target.value } : null,
-                  )
-                }
-                placeholder="e.g. Date conflicts with store remodel or promo calendar…"
-                className="w-full rounded-xl p-2.5 text-sm outline-none"
-                style={{
-                  background: "var(--spark-surface-2)",
-                  border: "1px solid var(--spark-border)",
-                  color: "var(--spark-text)",
-                }}
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={Boolean(decliningId)}
-                onClick={() => setDeclineTarget(null)}
-                className="spark-btn-ghost !py-2 !px-3.5 !text-xs"
-              >
-                Keep pending
-              </button>
-              <button
-                type="button"
-                disabled={Boolean(decliningId)}
-                onClick={() =>
-                  void submitDeclineRow(declineTarget.row, declineTarget.reason)
-                }
-                className="spark-btn-primary !py-2 !px-3.5 !text-xs"
-                style={{
-                  background: "var(--spark-flag-ink, #b53d15)",
-                  color: "#ffffff",
-                  borderColor: "transparent",
-                }}
-              >
-                {decliningId ? "Declining…" : "Decline request"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <TrackerDeclineModal
+            venue={declineTarget.row.venue}
+            dateLabel={declineTarget.row.dateLabel}
+            reason={declineTarget.reason}
+            declining={Boolean(decliningId)}
+            onReasonChange={(reason) =>
+              setDeclineTarget((cur) => (cur ? { ...cur, reason } : null))
+            }
+            onClose={() => setDeclineTarget(null)}
+            onConfirm={() =>
+              void submitDeclineRow(declineTarget.row, declineTarget.reason)
+            }
+          />
+        </Suspense>
       ) : null}
     </div>
   );
@@ -3278,6 +3061,10 @@ export default function MasterTracker() {
   const { url: linkedSheetUrl, setUrl: persistLinkedSheet } =
     useLinkedSheetUrl();
   const [editingSheet, setEditingSheet] = useState(false);
+  const [editingSheetMounted, setEditingSheetMounted] = useState(false);
+  useEffect(() => {
+    if (editingSheet) setEditingSheetMounted(true);
+  }, [editingSheet]);
   const [savingSheet, setSavingSheet] = useState(false);
   const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
   const [batchApproving, setBatchApproving] = useState(false);
@@ -3372,6 +3159,10 @@ export default function MasterTracker() {
     groupBy !== "none",
   ].filter(Boolean).length;
   const refineOpen = moreFiltersOpen || refineActiveCount > 0;
+  const [refineMounted, setRefineMounted] = useState(refineOpen);
+  useEffect(() => {
+    if (refineOpen) setRefineMounted(true);
+  }, [refineOpen]);
   const clearRefineFilters = () => {
     startFilterTransition(() => {
       setDateRange("all");
@@ -3673,9 +3464,28 @@ export default function MasterTracker() {
           }
           trailing={
             <>
-              <TrackerSavedViews snapshot={viewSnapshot} onApply={applyView} />
+              <Suspense
+                fallback={
+                  <button
+                    type="button"
+                    disabled
+                    className="pill-btn inline-flex items-center gap-1.5"
+                    title="Saved filter views"
+                  >
+                    <span>Views</span>
+                  </button>
+                }
+              >
+                <TrackerSavedViews snapshot={viewSnapshot} onApply={applyView} />
+              </Suspense>
               <button
                 type="button"
+                onPointerEnter={() => {
+                  void loadTrackerFilterPopover().catch(() => {});
+                }}
+                onFocus={() => {
+                  void loadTrackerFilterPopover().catch(() => {});
+                }}
                 onClick={() => setMoreFiltersOpen((v) => !v)}
                 aria-expanded={refineOpen}
                 aria-controls="tracker-more-filters"
@@ -3722,145 +3532,149 @@ export default function MasterTracker() {
           role="toolbar"
           aria-label="Refine filters"
         >
-          <TrackerFilterPopover
-            label="When"
-            value={dateRange}
-            onChange={(v) => updateDateRangeFilter(v as TrackerDateRange)}
-            options={[
-              { value: "all", label: "All dates" },
-              { value: "next7", label: "Next 7 days" },
-              { value: "next30", label: "Next 30 days" },
-              { value: "next90", label: "Next 90 days" },
-              { value: "month", label: "This month" },
-              { value: "past7", label: "Past 7 days" },
-              { value: "past30", label: "Past 30 days" },
-              ...(dateRange === "custom" && customRange
-                ? [
-                    {
-                      value: "custom",
-                      label: `Custom · ${customRange.startDate} → ${customRange.endDate}`,
-                    },
-                  ]
-                : []),
-            ]}
-          />
-          <TrackerFilterPopover
-            label="Market"
-            value={marketFilter}
-            searchable
-            onChange={updateMarketFilter}
-            options={[
-              { value: "all", label: "All markets" },
-              ...markets.map((m) => ({ value: m, label: m })),
-            ]}
-          />
-          {tenantId ? (
-            <TrackerFilterPopover
-              label="Plan"
-              value={planId ?? "all"}
-              searchable
-              onChange={(v) => setPlanFilter(v === "all" ? null : v)}
-              options={[
-                { value: "all", label: "All plans" },
-                ...planList.map((p) => ({
-                  value: p.id,
-                  label: p.name,
-                  count: p.requestCount,
-                })),
-              ]}
-              footer={
-                planId ? (
-                  <Link
-                    to={`/plans/${planList.find((p) => p.id === planId)?.uuid ?? ""}`}
-                    className="font-semibold hover:underline"
-                    style={{ color: "var(--spark-lime)" }}
-                  >
-                    Open selected plan ↗
-                  </Link>
-                ) : (
-                  <Link
-                    to={torchProgram ? "/field-marketing" : "/plans"}
-                    className="hover:underline"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    Manage plans ↗
-                  </Link>
-                )
-              }
-            />
-          ) : null}
-          <TrackerFilterPopover
-            label="Staffing"
-            value={schedulingFilter}
-            onChange={setSchedulingFilter}
-            options={[
-              { value: "all", label: "All staffing" },
-              { value: "already_scheduled", label: "Already scheduled" },
-              { value: "needs_scheduling", label: "Needs scheduling" },
-              { value: STAFFING_UNSTAFFED, label: "No ambassador assigned" },
-              { value: STAFFING_STAFFED, label: "Ambassador assigned" },
-            ]}
-          />
-          {tenantId ? (
-            <TrackerFilterPopover
-              label="RMM"
-              value={rmmFilter}
-              searchable
-              onChange={setRmmFilter}
-              options={[
-                { value: "all", label: "All RMMs" },
-                ...rmmList.map((r) => ({ value: r.id, label: r.name })),
-              ]}
-            />
-          ) : null}
-          <TrackerFilterPopover
-            label="Type"
-            value={typeFilter}
-            searchable
-            onChange={setTypeFilter}
-            options={[
-              { value: "all", label: "All types" },
-              ...availableTypes.map((t) => ({ value: t, label: t })),
-            ]}
-          />
-          <TrackerFilterPopover
-            label="Sort"
-            value={sortMode}
-            defaultValue="date-desc"
-            onChange={(v) =>
-              setSortMode(v as "date-desc" | "date-asc" | "venue" | "status")
-            }
-            options={[
-              { value: "date-desc", label: "Date · newest" },
-              { value: "date-asc", label: "Date · oldest" },
-              { value: "venue", label: "Venue · A → Z" },
-              { value: "status", label: "Status · urgency" },
-            ]}
-          />
-          <LeafTabs
-            ariaLabel="Group tracker rows"
-            value={groupBy}
-            onChange={setGroupBy}
-            options={[
-              { key: "none", label: "Flat" },
-              { key: "date", label: "By date" },
-              { key: "rmm", label: "By RMM" },
-            ]}
-          />
-          <DuplicateEventsButton />
-          {refineActiveCount > 0 ? (
-            <button
-              type="button"
-              onClick={clearRefineFilters}
-              className="spark-inline-filter-trigger"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              <X size={12} strokeWidth={2} aria-hidden="true" />
-              <span>Clear</span>
-              <span className="spark-inline-filter-badge tab-num">
-                {refineActiveCount}
-              </span>
-            </button>
+          {refineMounted || refineOpen ? (
+            <Suspense fallback={null}>
+              <TrackerFilterPopover
+                label="When"
+                value={dateRange}
+                onChange={(v) => updateDateRangeFilter(v as TrackerDateRange)}
+                options={[
+                  { value: "all", label: "All dates" },
+                  { value: "next7", label: "Next 7 days" },
+                  { value: "next30", label: "Next 30 days" },
+                  { value: "next90", label: "Next 90 days" },
+                  { value: "month", label: "This month" },
+                  { value: "past7", label: "Past 7 days" },
+                  { value: "past30", label: "Past 30 days" },
+                  ...(dateRange === "custom" && customRange
+                    ? [
+                        {
+                          value: "custom",
+                          label: `Custom · ${customRange.startDate} → ${customRange.endDate}`,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+              <TrackerFilterPopover
+                label="Market"
+                value={marketFilter}
+                searchable
+                onChange={updateMarketFilter}
+                options={[
+                  { value: "all", label: "All markets" },
+                  ...markets.map((m) => ({ value: m, label: m })),
+                ]}
+              />
+              {tenantId ? (
+                <TrackerFilterPopover
+                  label="Plan"
+                  value={planId ?? "all"}
+                  searchable
+                  onChange={(v) => setPlanFilter(v === "all" ? null : v)}
+                  options={[
+                    { value: "all", label: "All plans" },
+                    ...planList.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                      count: p.requestCount,
+                    })),
+                  ]}
+                  footer={
+                    planId ? (
+                      <Link
+                        to={`/plans/${planList.find((p) => p.id === planId)?.uuid ?? ""}`}
+                        className="font-semibold hover:underline"
+                        style={{ color: "var(--spark-lime)" }}
+                      >
+                        Open selected plan ↗
+                      </Link>
+                    ) : (
+                      <Link
+                        to={torchProgram ? "/field-marketing" : "/plans"}
+                        className="hover:underline"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Manage plans ↗
+                      </Link>
+                    )
+                  }
+                />
+              ) : null}
+              <TrackerFilterPopover
+                label="Staffing"
+                value={schedulingFilter}
+                onChange={setSchedulingFilter}
+                options={[
+                  { value: "all", label: "All staffing" },
+                  { value: "already_scheduled", label: "Already scheduled" },
+                  { value: "needs_scheduling", label: "Needs scheduling" },
+                  { value: STAFFING_UNSTAFFED, label: "No ambassador assigned" },
+                  { value: STAFFING_STAFFED, label: "Ambassador assigned" },
+                ]}
+              />
+              {tenantId ? (
+                <TrackerFilterPopover
+                  label="RMM"
+                  value={rmmFilter}
+                  searchable
+                  onChange={setRmmFilter}
+                  options={[
+                    { value: "all", label: "All RMMs" },
+                    ...rmmList.map((r) => ({ value: r.id, label: r.name })),
+                  ]}
+                />
+              ) : null}
+              <TrackerFilterPopover
+                label="Type"
+                value={typeFilter}
+                searchable
+                onChange={setTypeFilter}
+                options={[
+                  { value: "all", label: "All types" },
+                  ...availableTypes.map((t) => ({ value: t, label: t })),
+                ]}
+              />
+              <TrackerFilterPopover
+                label="Sort"
+                value={sortMode}
+                defaultValue="date-desc"
+                onChange={(v) =>
+                  setSortMode(v as "date-desc" | "date-asc" | "venue" | "status")
+                }
+                options={[
+                  { value: "date-desc", label: "Date · newest" },
+                  { value: "date-asc", label: "Date · oldest" },
+                  { value: "venue", label: "Venue · A → Z" },
+                  { value: "status", label: "Status · urgency" },
+                ]}
+              />
+              <LeafTabs
+                ariaLabel="Group tracker rows"
+                value={groupBy}
+                onChange={setGroupBy}
+                options={[
+                  { key: "none", label: "Flat" },
+                  { key: "date", label: "By date" },
+                  { key: "rmm", label: "By RMM" },
+                ]}
+              />
+              <DuplicateEventsButton />
+              {refineActiveCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={clearRefineFilters}
+                  className="spark-inline-filter-trigger"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  <X size={12} strokeWidth={2} aria-hidden="true" />
+                  <span>Clear</span>
+                  <span className="spark-inline-filter-badge tab-num">
+                    {refineActiveCount}
+                  </span>
+                </button>
+              ) : null}
+            </Suspense>
           ) : null}
         </div>
         {isFilterPending ? (
@@ -4023,31 +3837,49 @@ export default function MasterTracker() {
 
         {/* Unified bottom-centered floating selection pill (zero layout shift) */}
         {isAdmin && selectedIds.size > 0 ? (
-          <TrackerBulkBar
-            rows={visibleRows
-              .filter((r) => selectedIds.has(r.id))
-              .map((r) => ({ id: r.id, statusSlug: r.statusSlug, eventId: r.eventId }))}
-            onClear={clearSelection}
-            onDone={() => {
-              clearSelection();
-              setRefetchTick((t) => t + 1);
-            }}
-            planSlot={
-              tenantId ? (
-                <TrackerPlanAttachBar
-                  embedded
-                  tenantId={tenantId}
-                  planId={planId}
-                  selectedIds={[...selectedIds]}
-                  onClear={clearSelection}
-                  onDone={() => {
-                    clearSelection();
-                    setRefetchTick((t) => t + 1);
-                  }}
-                />
-              ) : null
+          <Suspense
+            fallback={
+              <div
+                className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+                role="region"
+                aria-label="Bulk actions for selected events"
+              >
+                <div className="spark-floating-bulk-pill">
+                  <span className="spark-floating-bulk-count tab-num">
+                    {selectedIds.size} selected
+                  </span>
+                </div>
+              </div>
             }
-          />
+          >
+            <TrackerBulkBar
+              rows={visibleRows
+                .filter((r) => selectedIds.has(r.id))
+                .map((r) => ({ id: r.id, statusSlug: r.statusSlug, eventId: r.eventId }))}
+              onClear={clearSelection}
+              onDone={() => {
+                clearSelection();
+                setRefetchTick((t) => t + 1);
+              }}
+              planSlot={
+                tenantId ? (
+                  <Suspense fallback={null}>
+                    <TrackerPlanAttachBar
+                      embedded
+                      tenantId={tenantId}
+                      planId={planId}
+                      selectedIds={[...selectedIds]}
+                      onClear={clearSelection}
+                      onDone={() => {
+                        clearSelection();
+                        setRefetchTick((t) => t + 1);
+                      }}
+                    />
+                  </Suspense>
+                ) : null
+              }
+            />
+          </Suspense>
         ) : null}
       </div>
 
@@ -4144,92 +3976,96 @@ export default function MasterTracker() {
       {/* Linked-sheet config modal. URL persists per-tenant in
           localStorage. Backend round-trip lands when the sheets-
           sync integration ships. */}
-      <SparkOverlay
-        open={editingSheet}
-        onClose={() => setEditingSheet(false)}
-        saving={savingSheet}
-        size="md"
-        label="Linked Google Sheet"
-      >
-        <p className="label-mini mb-1">Linked Google Sheet</p>
-        <h2
-          className="display text-xl font-semibold"
-          style={{ letterSpacing: "-0.025em" }}
-        >
-          Tie this brand to a Sheet
-        </h2>
-        <p
-          className="text-sm mt-2"
-          style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
-        >
-          Paste the full Google Sheets URL for this brand's
-          tracker. The whole team will see the deep-link in the
-          tracker header. To push fresh data to the sheet, use{" "}
-          <strong>Export CSV</strong> and File → Import in Sheets.
-          Auto-append status (last sync, errors) lives in{" "}
-          <Link to="/settings" className="underline" style={{ color: "var(--spark-lime)" }}>
-            Settings
-          </Link>
-          .
-        </p>
-        <input
-          autoFocus
-          type="url"
-          value={sheetDraft}
-          onChange={(e) => setSheetDraft(e.target.value)}
-          placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-          className="spark-input w-full mt-4 px-3 py-2 text-sm"
-          style={{
-            borderRadius: "var(--spark-radius-control, 8px)",
-          }}
-        />
-        {sheetDraft && !sheetDraft.includes("docs.google.com") && (
-          <p
-            className="text-xs mt-2"
-            style={{
-              color: "var(--spark-orange)",
-            }}
+      {editingSheetMounted || editingSheet ? (
+        <Suspense fallback={null}>
+          <SparkOverlay
+            open={editingSheet}
+            onClose={() => setEditingSheet(false)}
+            saving={savingSheet}
+            size="md"
+            label="Linked Google Sheet"
           >
-            That doesn't look like a Google Sheets URL.
-          </p>
-        )}
-        <div className="flex justify-between gap-2 mt-5 flex-wrap">
-          {linkedSheetUrl && (
-            <SparkGhostButton
-              disabled={savingSheet}
-              onClick={() => {
-                void saveLinkedSheet("").then((ok) => {
-                  if (ok) {
-                    setSheetDraft("");
-                    setEditingSheet(false);
-                  }
-                });
+            <p className="label-mini mb-1">Linked Google Sheet</p>
+            <h2
+              className="display text-xl font-semibold"
+              style={{ letterSpacing: "-0.025em" }}
+            >
+              Tie this brand to a Sheet
+            </h2>
+            <p
+              className="text-sm mt-2"
+              style={{ color: "var(--spark-text-secondary)", lineHeight: 1.55 }}
+            >
+              Paste the full Google Sheets URL for this brand's
+              tracker. The whole team will see the deep-link in the
+              tracker header. To push fresh data to the sheet, use{" "}
+              <strong>Export CSV</strong> and File → Import in Sheets.
+              Auto-append status (last sync, errors) lives in{" "}
+              <Link to="/settings" className="underline" style={{ color: "var(--spark-lime)" }}>
+                Settings
+              </Link>
+              .
+            </p>
+            <input
+              autoFocus
+              type="url"
+              value={sheetDraft}
+              onChange={(e) => setSheetDraft(e.target.value)}
+              placeholder="https://docs.google.com/spreadsheets/d/.../edit"
+              className="spark-input w-full mt-4 px-3 py-2 text-sm"
+              style={{
+                borderRadius: "var(--spark-radius-control, 8px)",
               }}
-              style={{ color: "var(--spark-orange)" }}
-            >
-              Remove link
-            </SparkGhostButton>
-          )}
-          <div className="flex gap-2 ml-auto">
-            <SparkGhostButton
-              disabled={savingSheet}
-              onClick={() => setEditingSheet(false)}
-            >
-              Cancel
-            </SparkGhostButton>
-            <SparkPrimaryButton
-              disabled={savingSheet}
-              onClick={() => {
-                void saveLinkedSheet(sheetDraft).then((ok) => {
-                  if (ok) setEditingSheet(false);
-                });
-              }}
-            >
-              {savingSheet ? "Saving…" : "Save link"}
-            </SparkPrimaryButton>
-          </div>
-        </div>
-      </SparkOverlay>
+            />
+            {sheetDraft && !sheetDraft.includes("docs.google.com") && (
+              <p
+                className="text-xs mt-2"
+                style={{
+                  color: "var(--spark-orange)",
+                }}
+              >
+                That doesn't look like a Google Sheets URL.
+              </p>
+            )}
+            <div className="flex justify-between gap-2 mt-5 flex-wrap">
+              {linkedSheetUrl && (
+                <SparkGhostButton
+                  disabled={savingSheet}
+                  onClick={() => {
+                    void saveLinkedSheet("").then((ok) => {
+                      if (ok) {
+                        setSheetDraft("");
+                        setEditingSheet(false);
+                      }
+                    });
+                  }}
+                  style={{ color: "var(--spark-orange)" }}
+                >
+                  Remove link
+                </SparkGhostButton>
+              )}
+              <div className="flex gap-2 ml-auto">
+                <SparkGhostButton
+                  disabled={savingSheet}
+                  onClick={() => setEditingSheet(false)}
+                >
+                  Cancel
+                </SparkGhostButton>
+                <SparkPrimaryButton
+                  disabled={savingSheet}
+                  onClick={() => {
+                    void saveLinkedSheet(sheetDraft).then((ok) => {
+                      if (ok) setEditingSheet(false);
+                    });
+                  }}
+                >
+                  {savingSheet ? "Saving…" : "Save link"}
+                </SparkPrimaryButton>
+              </div>
+            </div>
+          </SparkOverlay>
+        </Suspense>
+      ) : null}
       {cancelDemoOpen && (
         <Suspense fallback={null}>
           <CancelDemoDialog

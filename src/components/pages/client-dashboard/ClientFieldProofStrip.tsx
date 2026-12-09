@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link, useNavigate } from "react-router";
 import { Eye, Maximize2, Pin, Share2 } from "lucide-react";
@@ -6,11 +13,19 @@ import { ReportsFieldPhotosQuery } from "@/api/queries/ReportsFieldPhotosQuery";
 import type { ReportsFieldPhotosQuery as ReportsFieldPhotosQueryType } from "@api/queries/__generated__/ReportsFieldPhotosQuery.graphql";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkThumb from "@/shared/SparkThumb";
-import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
+import type { PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { LikeBurst } from "@/motion/LikeBurst";
-import { RecapQuickPeekSheet } from "@/recap/RecapQuickPeekSheet";
 import { buildPublicRecapShareUrl } from "@/recap/recapQuickPeek";
+
+const loadPhotoLightbox = () =>
+  import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox }));
+const PhotoLightbox = lazy(loadPhotoLightbox);
+const loadRecapQuickPeekSheet = () =>
+  import("@/recap/RecapQuickPeekSheet").then((m) => ({
+    default: m.RecapQuickPeekSheet,
+  }));
+const RecapQuickPeekSheet = lazy(loadRecapQuickPeekSheet);
 import { recapShareOrigin } from "@/utils/publicHosts";
 import { useAlertStore } from "@/store/alertStore";
 import {
@@ -183,6 +198,10 @@ export function ClientFieldProofStrip({
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
+  const [peekMounted, setPeekMounted] = useState(false);
+  useEffect(() => {
+    if (peekIndex !== null) setPeekMounted(true);
+  }, [peekIndex]);
   const [metricsByUuid, setMetricsByUuid] = useState<
     Record<string, ProofRecapMetrics>
   >({});
@@ -508,6 +527,12 @@ export function ClientFieldProofStrip({
                       </LikeBurst>
                       <button
                         type="button"
+                        onPointerEnter={() => {
+                          void loadPhotoLightbox().catch(() => {});
+                        }}
+                        onFocus={() => {
+                          void loadPhotoLightbox().catch(() => {});
+                        }}
                         onClick={(e) => {
                           e.stopPropagation();
                           setLightboxIndex(idx);
@@ -539,6 +564,12 @@ export function ClientFieldProofStrip({
                 {isGrid ? (
                   <button
                     type="button"
+                    onPointerEnter={() => {
+                      void loadRecapQuickPeekSheet().catch(() => {});
+                    }}
+                    onFocus={() => {
+                      void loadRecapQuickPeekSheet().catch(() => {});
+                    }}
                     onClick={() => setPeekIndex(idx)}
                     className="flex items-baseline justify-between gap-2 min-w-0 w-full px-0.5 text-left bg-transparent border-0 p-0 cursor-pointer"
                     title={`Quick peek recap · ${frame.storeLabel}`}
@@ -593,6 +624,12 @@ export function ClientFieldProofStrip({
                     >
                       <button
                         type="button"
+                        onPointerEnter={() => {
+                          void loadRecapQuickPeekSheet().catch(() => {});
+                        }}
+                        onFocus={() => {
+                          void loadRecapQuickPeekSheet().catch(() => {});
+                        }}
                         onClick={() => setPeekIndex(idx)}
                         title="Quick peek recap KPIs & multi-photo filmstrip"
                         className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition hover:opacity-85 active:scale-[0.98]"
@@ -674,40 +711,46 @@ export function ClientFieldProofStrip({
       </section>
 
       {lightboxIndex != null && lightboxPhotos.length > 0 ? (
-        <PhotoLightbox
-          photos={lightboxPhotos}
-          index={lightboxIndex}
-          loop={lightboxPhotos.length > 1}
-          onClose={() => setLightboxIndex(null)}
-          onStep={setLightboxIndex}
-        />
+        <Suspense fallback={null}>
+          <PhotoLightbox
+            photos={lightboxPhotos}
+            index={lightboxIndex}
+            loop={lightboxPhotos.length > 1}
+            onClose={() => setLightboxIndex(null)}
+            onStep={setLightboxIndex}
+          />
+        </Suspense>
       ) : null}
 
-      <RecapQuickPeekSheet
-        recap={peekItem}
-        open={peekItem !== null}
-        onOpenChange={(next) => {
-          if (!next) setPeekIndex(null);
-        }}
-        index={peekIndex ?? 0}
-        total={frames.length}
-        onPrev={() =>
-          setPeekIndex((cur) => (cur != null && cur > 0 ? cur - 1 : cur))
-        }
-        onNext={() =>
-          setPeekIndex((cur) =>
-            cur != null && cur < frames.length - 1 ? cur + 1 : cur,
-          )
-        }
-        isClient
-        onCopyShareLink={async (item) => {
-          await copyPublicShareLink(item.shareToken);
-        }}
-        onOpenFull={(item) => {
-          setPeekIndex(null);
-          navigate(`/recap/view-custom/${item.uuid}`);
-        }}
-      />
+      {peekMounted || peekItem !== null ? (
+        <Suspense fallback={null}>
+          <RecapQuickPeekSheet
+            recap={peekItem}
+            open={peekItem !== null}
+            onOpenChange={(next) => {
+              if (!next) setPeekIndex(null);
+            }}
+            index={peekIndex ?? 0}
+            total={frames.length}
+            onPrev={() =>
+              setPeekIndex((cur) => (cur != null && cur > 0 ? cur - 1 : cur))
+            }
+            onNext={() =>
+              setPeekIndex((cur) =>
+                cur != null && cur < frames.length - 1 ? cur + 1 : cur,
+              )
+            }
+            isClient
+            onCopyShareLink={async (item) => {
+              await copyPublicShareLink(item.shareToken);
+            }}
+            onOpenFull={(item) => {
+              setPeekIndex(null);
+              navigate(`/recap/view-custom/${item.uuid}`);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s6",
+    date: "December 9, 2026",
+    title: "Split-Pane Inbox Triage & Faster Home and Account Map Loads",
+    items: [
+      "Upgraded Inbox on desktop into a two-pane triage workspace — filter by All, Unread, or Needs Action in the left queue while reviewing full store details, approving or declining requests, marking items read, and advancing with j / k keys in the right pane without losing your place.",
+      "Cut initial page download weight by over a third on Client Home and Account Map so core KPIs, field proof photos, and store maps render immediately while secondary sheets and filters load on demand.",
+    ],
+  },
+  {
     id: "2026-12-09s5",
     date: "December 9, 2026",
     title: "Interactive Spark Product Showcase & Faster Recaps & Mobile Loads",

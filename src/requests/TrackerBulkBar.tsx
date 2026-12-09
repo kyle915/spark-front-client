@@ -1,12 +1,18 @@
-import { Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate } from "relay-runtime";
 import { Calendar, Check, UserPlus, X } from "lucide-react";
 import { BulkAssignAmbassadorMutation } from "@/api/mutations/BulkAssignAmbassadorMutation";
 import type { BulkAssignAmbassadorMutation as BulkAssignType } from "@api/mutations/__generated__/BulkAssignAmbassadorMutation.graphql";
-import { BulkBaPicker } from "@/components/pages/staffing/SparkStaffingBoard";
-import BulkRescheduleModal from "./BulkRescheduleModal";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
+
+const loadBulkBaPicker = () =>
+  import("@/components/pages/staffing/SparkStaffingBoard").then((m) => ({
+    default: m.BulkBaPicker,
+  }));
+const BulkBaPicker = lazy(loadBulkBaPicker);
+const loadBulkRescheduleModal = () => import("./BulkRescheduleModal");
+const BulkRescheduleModal = lazy(loadBulkRescheduleModal);
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import {
@@ -174,6 +180,12 @@ export const TrackerBulkBar: React.FC<{
 
           <button
             type="button"
+            onPointerEnter={() => {
+              void loadBulkBaPicker().catch(() => {});
+            }}
+            onFocus={() => {
+              void loadBulkBaPicker().catch(() => {});
+            }}
             onClick={() => setPickerOpen(true)}
             disabled={assigning || assignable.length === 0}
             title={
@@ -194,6 +206,12 @@ export const TrackerBulkBar: React.FC<{
           {assignable.length > 0 ? (
             <button
               type="button"
+              onPointerEnter={() => {
+                void loadBulkRescheduleModal().catch(() => {});
+              }}
+              onFocus={() => {
+                void loadBulkRescheduleModal().catch(() => {});
+              }}
               onClick={() => setRescheduleOpen(true)}
               disabled={approving || assigning}
               title="Shift dates for selected events"
@@ -225,11 +243,13 @@ export const TrackerBulkBar: React.FC<{
       ) : null}
 
       {rescheduleOpen && assignable.length > 0 ? (
-        <BulkRescheduleModal
-          eventIds={assignable.map((r) => r.eventId as string)}
-          onClose={() => setRescheduleOpen(false)}
-          onMoved={onDone}
-        />
+        <Suspense fallback={null}>
+          <BulkRescheduleModal
+            eventIds={assignable.map((r) => r.eventId as string)}
+            onClose={() => setRescheduleOpen(false)}
+            onMoved={onDone}
+          />
+        </Suspense>
       ) : null}
     </>
   );

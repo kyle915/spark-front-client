@@ -13,13 +13,8 @@
 
 import ClientProgramSnapshot from "./ClientProgramSnapshot";
 import ClientFieldProofStrip from "./ClientFieldProofStrip";
-import FieldReorderLeadsCard from "./FieldReorderLeadsCard";
 import ClientWelcomeBanner from "./ClientWelcomeBanner";
-import BrandOnboardingProgressCard from "./BrandOnboardingProgressCard";
-import HappeningTodayBanner from "./HappeningTodayBanner";
 import ProgramPacingBar from "./ProgramPacingBar";
-import SharedDeckEngagementStrip from "./SharedDeckEngagementStrip";
-import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
 import {
   readClientDashboardTabFromHash,
   resolveClientDashboardLegacyHash,
@@ -41,7 +36,6 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import environment from "@/api/relay/environment";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import SparkSheet from "@/shared/SparkSheet";
 import Layout from "@/layout/Layout";
 import { DashboardSkeleton, PanelSkeleton } from "@/layout/PageSkeletons";
 import { useAuthStore } from "@/store/authStore";
@@ -50,7 +44,6 @@ import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQue
 import type { TenantRequestsRollupQuery as TenantRequestsRollupQueryType } from "@api/queries/__generated__/TenantRequestsRollupQuery.graphql";
 
 import WeeklySummaryCard from "@/components/ai/WeeklySummaryCard";
-import StoreInsightsCards from "@/components/ai/StoreInsightsCards";
 import { requestDateKey } from "@/lib/requestDateKey";
 import type { RankedRetailer } from "@/components/pages/client-dashboard/topRetailers";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -90,6 +83,23 @@ const loadProgramReportModule = () =>
   import("@/components/pages/reports/SparkReports");
 const loadClientApprovalsModule = () =>
   import("@/components/pages/approvals/SparkClientApprovals");
+const loadSparkSheet = () => import("@/shared/SparkSheet");
+
+const SparkSheet = lazy(loadSparkSheet);
+const BrandOnboardingProgressCard = lazy(
+  () => import("./BrandOnboardingProgressCard"),
+);
+const HappeningTodayBanner = lazy(() => import("./HappeningTodayBanner"));
+const FieldReorderLeadsCard = lazy(() => import("./FieldReorderLeadsCard"));
+const SharedDeckEngagementStrip = lazy(
+  () => import("./SharedDeckEngagementStrip"),
+);
+const ShelfOosRadarCard = lazy(
+  () => import("@/components/reports/ShelfOosRadarCard"),
+);
+const StoreInsightsCards = lazy(
+  () => import("@/components/ai/StoreInsightsCards"),
+);
 
 const InsightsBody = lazy(() =>
   loadInsightsModule().then((m) => ({
@@ -436,6 +446,10 @@ const ClientInner: React.FC = () => {
   // #approvals / #map deep-links redirect cleanly to their dedicated routes.
   const [activeTab, setActiveTab] = useState<TabKey>(readTabFromHash);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
+  const [approvalsMounted, setApprovalsMounted] = useState(false);
+  useEffect(() => {
+    if (approvalsOpen) setApprovalsMounted(true);
+  }, [approvalsOpen]);
   const tabListRef = useRef<HTMLDivElement | null>(null);
   const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [tabIndicator, setTabIndicator] = useState<{
@@ -632,10 +646,12 @@ const ClientInner: React.FC = () => {
       ) : (<>
 
       <ErrorBoundary fallback={null}>
-        <BrandOnboardingProgressCard
-          tenantId={tenantId ? String(tenantId) : null}
-          brandName={brandLabel}
-        />
+        <Suspense fallback={null}>
+          <BrandOnboardingProgressCard
+            tenantId={tenantId ? String(tenantId) : null}
+            brandName={brandLabel}
+          />
+        </Suspense>
       </ErrorBoundary>
 
       <ClientWelcomeBanner
@@ -682,6 +698,14 @@ const ClientInner: React.FC = () => {
               {counts.approvals > 0 ? (
                 <button
                   type="button"
+                  onPointerEnter={() => {
+                    void loadSparkSheet().catch(() => {});
+                    void loadClientApprovalsModule().catch(() => {});
+                  }}
+                  onFocus={() => {
+                    void loadSparkSheet().catch(() => {});
+                    void loadClientApprovalsModule().catch(() => {});
+                  }}
                   onClick={() => setApprovalsOpen(true)}
                   className="group inline-flex items-baseline gap-1.5 cursor-pointer bg-transparent border-0 p-0 text-left"
                 >
@@ -914,7 +938,11 @@ const ClientInner: React.FC = () => {
         </Suspense>
       )}
 
-      {tenantId ? <StoreInsightsCards tenantId={tenantId} forClient /> : null}
+      {tenantId ? (
+        <Suspense fallback={null}>
+          <StoreInsightsCards tenantId={tenantId} forClient />
+        </Suspense>
+      ) : null}
         </div>
 
       </>)}
@@ -945,27 +973,31 @@ const ClientInner: React.FC = () => {
       )}
       </>)}
 
-      <SparkSheet
-        open={approvalsOpen}
-        onOpenChange={setApprovalsOpen}
-        title="Approvals"
-        eyebrow="NEEDS YOU"
-      >
-        <div className="p-4">
-          <ErrorBoundary
-            fallback={
-              <SparkEmptyState
-                title="Approvals couldn't load"
-                body="The rest of your dashboard still works."
-              />
-            }
+      {approvalsMounted || approvalsOpen ? (
+        <Suspense fallback={null}>
+          <SparkSheet
+            open={approvalsOpen}
+            onOpenChange={setApprovalsOpen}
+            title="Approvals"
+            eyebrow="NEEDS YOU"
           >
-            <Suspense fallback={<PanelSkeleton label="Loading approvals" />}>
-              <ClientApprovalsBody embedded />
-            </Suspense>
-          </ErrorBoundary>
-        </div>
-      </SparkSheet>
+            <div className="p-4">
+              <ErrorBoundary
+                fallback={
+                  <SparkEmptyState
+                    title="Approvals couldn't load"
+                    body="The rest of your dashboard still works."
+                  />
+                }
+              >
+                <Suspense fallback={<PanelSkeleton label="Loading approvals" />}>
+                  <ClientApprovalsBody embedded />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+          </SparkSheet>
+        </Suspense>
+      ) : null}
     </div>
   );
 };

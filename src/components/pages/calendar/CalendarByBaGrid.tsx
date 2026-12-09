@@ -1,0 +1,785 @@
+import React, { useMemo } from "react";
+import { AlertTriangle, Clock, Plus, RefreshCw, UserPlus } from "lucide-react";
+import { cleanCalendarShiftTitle, ymdOf } from "./calendarGridUtils";
+import type {
+  CalendarDayLaborTotal,
+  CalendarStaffingShift,
+  CalendarStaffingWeekData,
+} from "./calendarStaffingClient";
+import {
+  formatLaborCurrency,
+  formatShiftTimeWindow,
+  formatStaffingHours,
+  initialsForName,
+  summarizeStaffingWeek,
+} from "./calendarStaffingUtils";
+
+export interface CalendarByBaGridProps {
+  days: readonly Date[];
+  data: CalendarStaffingWeekData | null;
+  loading?: boolean;
+  filtersActive?: boolean;
+  today?: Date;
+  onAssignOpenShift: (shift: CalendarStaffingShift) => void;
+  onOpenBaProfile: (ambassadorUuid: string, name: string) => void;
+  onOpenShift: (eventUuid: string, e: React.MouseEvent) => void;
+  onScheduleSlot?: (day: Date) => void;
+  onRetry?: () => void;
+}
+
+const isSameCalendarDay = (a: Date, b: Date): boolean =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+function shiftStripeColor(shift: CalendarStaffingShift): string {
+  if (shift.isLiveNow || shift.status === "clocked_in") {
+    return "var(--spark-ok-ink)";
+  }
+  if (shift.status === "no_show" || shift.status === "missed") {
+    return "var(--spark-danger)";
+  }
+  if (shift.status === "unconfirmed" || shift.status === "awaiting") {
+    return "var(--spark-warn-ink)";
+  }
+  if (shift.status === "confirmed" || shift.status === "clocked_out") {
+    return "var(--spark-ok-ink)";
+  }
+  return "var(--spark-sky)";
+}
+
+function shiftStatusMicroTag(
+  shift: CalendarStaffingShift,
+): { label: string; bg: string; ink: string; border: string } | null {
+  if (shift.status === "no_show" || shift.status === "missed") {
+    return {
+      label: shift.status === "no_show" ? "NO SHOW" : "MISSED",
+      bg: "var(--spark-danger-bg)",
+      ink: "var(--spark-danger-ink)",
+      border: "var(--spark-danger-border)",
+    };
+  }
+  if (shift.status === "unconfirmed") {
+    return {
+      label: "UNCONFIRMED",
+      bg: "var(--spark-warn-bg)",
+      ink: "var(--spark-warn-badge-ink)",
+      border: "var(--spark-warn-border)",
+    };
+  }
+  return null;
+}
+
+export const OpenShiftPill: React.FC<{
+  shift: CalendarStaffingShift;
+  onAssignOpenShift: (shift: CalendarStaffingShift) => void;
+}> = ({ shift, onAssignOpenShift }) => {
+  const title = cleanCalendarShiftTitle(shift.store || shift.eventName);
+  const spotsLeft = Math.max(1, shift.neededCount - shift.assignedCount);
+  return (
+    <button
+      type="button"
+      onClick={() => onAssignOpenShift(shift)}
+      title={`Assign BA to ${title} (${formatShiftTimeWindow(shift)})`}
+      className="w-full text-left rounded-lg px-2 py-1.5 transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
+      style={{
+        background: "var(--spark-warn-bg)",
+        color: "var(--spark-warn-badge-ink)",
+        border: "1px solid var(--spark-warn-border)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <span className="mono text-[10px] font-semibold tab-num truncate">
+          {formatShiftTimeWindow(shift)}
+        </span>
+        <span className="mono text-[9.5px] font-semibold uppercase shrink-0">
+          {spotsLeft > 1 ? `${spotsLeft} open` : "Assign"}
+        </span>
+      </div>
+      <p className="text-[11.5px] font-semibold m-0 mt-0.5 leading-snug line-clamp-2">
+        {title}
+      </p>
+      {shift.brandName ? (
+        <p className="text-[10px] m-0 mt-0.5 truncate opacity-90">
+          {shift.brandName}
+        </p>
+      ) : null}
+    </button>
+  );
+};
+
+export const BaShiftCard: React.FC<{
+  shift: CalendarStaffingShift;
+  onOpenShift: (eventUuid: string, e: React.MouseEvent) => void;
+}> = ({ shift, onOpenShift }) => {
+  const title = cleanCalendarShiftTitle(shift.store || shift.eventName);
+  const stripe = shiftStripeColor(shift);
+  const statusTag = !shift.isLiveNow ? shiftStatusMicroTag(shift) : null;
+  return (
+    <button
+      type="button"
+      onClick={(e) => onOpenShift(shift.eventUuid, e)}
+      title={`${formatShiftTimeWindow(shift)} · ${title}${shift.brandName ? ` · ${shift.brandName}` : ""}`}
+      className="w-full text-left rounded-md px-2 py-1.5 transition hover:opacity-90 active:scale-[0.99] cursor-pointer"
+      style={{
+        background: "var(--spark-surface-2)",
+        borderLeft: `3px solid ${stripe}`,
+        boxShadow: "inset 0 0 0 1px var(--spark-border)",
+        color: "var(--spark-text)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <span
+          className="mono text-[10px] font-medium tab-num truncate"
+          style={{
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          {formatShiftTimeWindow(shift)}
+        </span>
+        {shift.isLiveNow ? (
+          <span
+            className="inline-flex items-center gap-1 px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+            style={{
+              background: "var(--spark-ok-bg)",
+              color: "var(--spark-ok-ink)",
+            }}
+          >
+            <span className="spark-live-clock-dot" aria-hidden />
+            LIVE
+          </span>
+        ) : statusTag ? (
+          <span
+            className="inline-flex items-center px-1 py-0.5 rounded mono text-[8.5px] font-semibold shrink-0"
+            style={{
+              background: statusTag.bg,
+              color: statusTag.ink,
+              border: `1px solid ${statusTag.border}`,
+            }}
+          >
+            {statusTag.label}
+          </span>
+        ) : null}
+      </div>
+      <p
+        className="text-[11.5px] font-semibold m-0 mt-0.5 leading-snug line-clamp-2"
+        style={{ color: "var(--spark-text)" }}
+      >
+        {title}
+      </p>
+      {shift.brandName ? (
+        <p
+          className="text-[10px] m-0 mt-0.5 truncate"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          {shift.brandName}
+        </p>
+      ) : null}
+    </button>
+  );
+};
+
+const ByBaSkeleton: React.FC = () => (
+  <div
+    className="spark-card overflow-hidden p-4 space-y-3"
+    aria-busy="true"
+    aria-label="Loading weekly staffing by ambassador"
+  >
+    <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="skeleton-block" style={{ width: 260, height: 18 }} />
+      <div className="skeleton-block" style={{ width: 280, height: 18 }} />
+    </div>
+    <div className="space-y-2">
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} className="skeleton-block" style={{ height: 58 }} />
+      ))}
+    </div>
+  </div>
+);
+
+export const CalendarByBaGrid: React.FC<CalendarByBaGridProps> = ({
+  days,
+  data,
+  loading = false,
+  filtersActive = false,
+  today,
+  onAssignOpenShift,
+  onOpenBaProfile,
+  onOpenShift,
+  onScheduleSlot,
+  onRetry,
+}) => {
+  const todayDate = useMemo(() => today ?? new Date(), [today]);
+  const dayKeys = useMemo(() => days.map(ymdOf), [days]);
+
+  const openShiftsByDay = useMemo(() => {
+    const map = new Map<string, CalendarStaffingShift[]>();
+    for (const s of data?.openShifts ?? []) {
+      const bucket = map.get(s.date);
+      if (bucket) bucket.push(s);
+      else map.set(s.date, [s]);
+    }
+    return map;
+  }, [data]);
+
+  const dailyTotalsByDay = useMemo(() => {
+    const map = new Map<string, CalendarDayLaborTotal>();
+    for (const row of data?.dailyTotals ?? []) {
+      map.set(row.date, row);
+    }
+    return map;
+  }, [data]);
+
+  const summary = useMemo(
+    () =>
+      data
+        ? summarizeStaffingWeek(data)
+        : {
+            totalShifts: 0,
+            openCount: 0,
+            openHours: 0,
+            totalHours: 0,
+            totalEstimatedPay: 0,
+          },
+    [data],
+  );
+
+  if (loading && !data) {
+    return <ByBaSkeleton />;
+  }
+
+  if (!data) {
+    return (
+      <div
+        className="spark-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        role="status"
+      >
+        <div>
+          <p
+            className="text-sm font-semibold m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            Staffing schedule unavailable
+          </p>
+          <p
+            className="text-xs mt-1 m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Couldn&apos;t load the weekly BA staffing matrix for this window. You can
+            retry or switch back to Week view.
+          </p>
+        </div>
+        {onRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          >
+            <RefreshCw size={12} strokeWidth={1.8} />
+            Retry
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
+  const baRows = data.baRows;
+
+  return (
+    <div
+      className="spark-card overflow-hidden"
+      data-testid="calendar-by-ba-grid"
+    >
+      {/* Square pattern: venue timezone hint + weekly labor summary strip */}
+      <div
+        className="px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap"
+        style={{
+          background: "var(--spark-surface-2)",
+          borderBottom: "1px solid var(--spark-border)",
+        }}
+      >
+        <p
+          className="inline-flex items-center gap-1.5 text-xs m-0"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          <Clock size={13} strokeWidth={1.8} aria-hidden />
+          <span>Times shown in each venue&apos;s local time zone</span>
+        </p>
+
+        <div
+          className="flex items-center gap-2 flex-wrap text-xs tab-num"
+          style={{ color: "var(--spark-text-secondary)" }}
+          aria-label="Weekly staffing summary"
+        >
+          <span className="font-semibold" style={{ color: "var(--spark-text)" }}>
+            {summary.totalShifts} {summary.totalShifts === 1 ? "shift" : "shifts"}
+          </span>
+          <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
+            ·
+          </span>
+          <span>{formatStaffingHours(summary.totalHours)}</span>
+          <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
+            ·
+          </span>
+          <span>{formatLaborCurrency(summary.totalEstimatedPay)} est. labor</span>
+          <span aria-hidden style={{ color: "var(--spark-text-meta)" }}>
+            ·
+          </span>
+          <span
+            className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
+            style={
+              summary.openCount > 0
+                ? {
+                    background: "var(--spark-warn-bg)",
+                    color: "var(--spark-warn-badge-ink)",
+                    border: "1px solid var(--spark-warn-border)",
+                  }
+                : {
+                    background: "var(--spark-surface)",
+                    color: "var(--spark-text-meta)",
+                    border: "1px solid var(--spark-border)",
+                  }
+            }
+          >
+            {summary.openCount} open
+          </span>
+        </div>
+      </div>
+
+      {/* Horizontal scroll wrapper with sticky left Team member column */}
+      <div className="overflow-x-auto">
+        <table
+          className="w-full"
+          style={{
+            minWidth: 920,
+            borderCollapse: "separate",
+            borderSpacing: 0,
+            tableLayout: "fixed",
+          }}
+        >
+          <thead>
+            <tr>
+              <th
+                scope="col"
+                className="text-left px-3.5 py-3 align-bottom"
+                style={{
+                  position: "sticky",
+                  left: 0,
+                  zIndex: 3,
+                  width: 224,
+                  background: "var(--spark-surface)",
+                  borderBottom: "1px solid var(--spark-border)",
+                  borderRight: "1px solid var(--spark-border)",
+                }}
+              >
+                <span
+                  className="mono text-[10px] uppercase font-semibold block"
+                  style={{
+                    letterSpacing: "0.16em",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  Team member
+                </span>
+                <span
+                  className="text-[11px] font-normal mt-0.5 block tab-num"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  {baRows.length} scheduled
+                </span>
+              </th>
+
+              {days.map((d, idx) => {
+                const isToday = isSameCalendarDay(d, todayDate);
+                const dayYmd = dayKeys[idx];
+                return (
+                  <th
+                    key={dayYmd}
+                    scope="col"
+                    className="px-2.5 py-2.5 text-center align-bottom relative group"
+                    style={{
+                      background: isToday
+                        ? "var(--spark-ok-bg)"
+                        : "var(--spark-surface)",
+                      borderBottom: "1px solid var(--spark-border)",
+                      borderLeft: idx === 0 ? "none" : "1px solid var(--spark-border)",
+                    }}
+                  >
+                    {onScheduleSlot ? (
+                      <button
+                        type="button"
+                        onClick={() => onScheduleSlot(d)}
+                        title={`Schedule demo on ${dayYmd}`}
+                        aria-label={`Schedule demo on ${dayYmd}`}
+                        className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full grid place-items-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer"
+                        style={{
+                          border: "1px solid var(--spark-border)",
+                          background: "var(--spark-surface)",
+                          color: "var(--spark-text-secondary)",
+                        }}
+                      >
+                        <Plus size={11} />
+                      </button>
+                    ) : null}
+                    <span
+                      className="mono block"
+                      style={{
+                        fontSize: 10,
+                        letterSpacing: "0.16em",
+                        color: isToday
+                          ? "var(--spark-ok-ink)"
+                          : "var(--spark-text-meta)",
+                      }}
+                    >
+                      {d
+                        .toLocaleDateString("en-US", { weekday: "short" })
+                        .toUpperCase()}
+                    </span>
+                    <span
+                      className="display tab-num font-bold block mt-0.5"
+                      style={{
+                        fontSize: 18,
+                        letterSpacing: "-0.02em",
+                        color: isToday ? "var(--spark-ok-ink)" : "var(--spark-text)",
+                      }}
+                    >
+                      {d.getDate()}
+                    </span>
+                    {isToday ? (
+                      <span
+                        className="mono block mt-0.5"
+                        style={{
+                          fontSize: 9,
+                          letterSpacing: "0.16em",
+                          color: "var(--spark-ok-ink)",
+                        }}
+                      >
+                        TODAY
+                      </span>
+                    ) : null}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+
+          <tbody>
+            {/* Pinned Top Row — Open shifts */}
+            <tr data-testid="by-ba-open-shifts-row">
+              <th
+                scope="row"
+                className="text-left px-3.5 py-3 align-top"
+                style={{
+                  position: "sticky",
+                  left: 0,
+                  zIndex: 2,
+                  background: "var(--spark-surface-2)",
+                  borderBottom: "1px solid var(--spark-border)",
+                  borderRight: "1px solid var(--spark-border)",
+                }}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className="inline-flex items-center justify-center w-6 h-6 rounded-md shrink-0"
+                    style={{
+                      background: "var(--spark-warn-bg)",
+                      color: "var(--spark-warn-badge-ink)",
+                      border: "1px solid var(--spark-warn-border)",
+                    }}
+                    aria-hidden
+                  >
+                    <UserPlus size={12} strokeWidth={2} />
+                  </span>
+                  <div className="min-w-0">
+                    <p
+                      className="text-xs font-semibold m-0 truncate"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      Open shifts
+                    </p>
+                    <p
+                      className="text-[11px] m-0 mt-0.5 tab-num"
+                      style={{
+                        color:
+                          data.openShifts.length > 0
+                            ? "var(--spark-warn-badge-ink)"
+                            : "var(--spark-text-meta)",
+                      }}
+                    >
+                      {data.openShifts.length > 0
+                        ? `${data.openShifts.length} open · ${formatStaffingHours(summary.openHours)}`
+                        : "All shifts staffed"}
+                    </p>
+                  </div>
+                </div>
+              </th>
+
+              {dayKeys.map((dayYmd, idx) => {
+                const dayOpen = openShiftsByDay.get(dayYmd) ?? [];
+                return (
+                  <td
+                    key={dayYmd}
+                    className="p-2 align-top"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      borderBottom: "1px solid var(--spark-border)",
+                      borderLeft: idx === 0 ? "none" : "1px solid var(--spark-border)",
+                    }}
+                  >
+                    {dayOpen.length === 0 ? (
+                      <div
+                        className="min-h-[44px] flex items-center justify-center text-[11px]"
+                        style={{ color: "var(--spark-text-meta)" }}
+                        aria-label="No open shifts"
+                      >
+                        —
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-1.5">
+                        {dayOpen.map((shift) => (
+                          <OpenShiftPill
+                            key={shift.eventUuid}
+                            shift={shift}
+                            onAssignOpenShift={onAssignOpenShift}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+
+            {/* Ambassador Rows */}
+            {baRows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={days.length + 1}
+                  className="px-4 py-8 text-center text-xs"
+                  style={{
+                    background: "var(--spark-surface)",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  {filtersActive
+                    ? "No team members match the current filter for this week."
+                    : "No ambassadors scheduled for this week yet. Click an open shift above to assign a BA."}
+                </td>
+              </tr>
+            ) : (
+              baRows.map((row) => {
+                const shiftsByDay = new Map<string, CalendarStaffingShift[]>();
+                for (const s of row.shifts) {
+                  const list = shiftsByDay.get(s.date);
+                  if (list) list.push(s);
+                  else shiftsByDay.set(s.date, [s]);
+                }
+                const firstMissing = row.readinessMissing[0] || "Compliance pending";
+                const missingTooltip = row.readinessMissing.length
+                  ? `Missing readiness: ${row.readinessMissing.join(", ")}`
+                  : "Compliance documents incomplete";
+
+                return (
+                  <tr
+                    key={row.ambassadorUuid}
+                    data-testid={`by-ba-row-${row.ambassadorUuid}`}
+                  >
+                    <th
+                      scope="row"
+                      className="text-left px-3.5 py-3 align-top"
+                      style={{
+                        position: "sticky",
+                        left: 0,
+                        zIndex: 2,
+                        background: "var(--spark-surface)",
+                        borderBottom: "1px solid var(--spark-border)",
+                        borderRight: "1px solid var(--spark-border)",
+                      }}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className="w-7 h-7 rounded-full grid place-items-center text-[10px] font-bold shrink-0 mt-0.5"
+                          style={{
+                            background: "var(--spark-surface-2)",
+                            border: "1px solid var(--spark-border)",
+                            color: "var(--spark-text)",
+                          }}
+                          aria-hidden
+                        >
+                          {initialsForName(row.name)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenBaProfile(row.ambassadorUuid, row.name)
+                            }
+                            className="text-xs font-semibold text-left hover:underline cursor-pointer truncate block max-w-full"
+                            style={{ color: "var(--spark-text)" }}
+                            title={`Open profile for ${row.name}`}
+                          >
+                            {row.name}
+                          </button>
+                          <p
+                            className="text-[11px] m-0 mt-0.5 tab-num"
+                            style={{ color: "var(--spark-text-secondary)" }}
+                            title={
+                              row.hourlyRate > 0
+                                ? `${formatLaborCurrency(row.hourlyRate)}/hr`
+                                : undefined
+                            }
+                          >
+                            {formatStaffingHours(row.totalHours)} ·{" "}
+                            {formatLaborCurrency(row.estimatedPay)}
+                          </p>
+                          {!row.isComplianceReady ? (
+                            <span
+                              title={missingTooltip}
+                              className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold max-w-full"
+                              style={{
+                                background: "var(--spark-danger-bg)",
+                                color: "var(--spark-danger-ink)",
+                                border: "1px solid var(--spark-danger-border)",
+                              }}
+                            >
+                              <AlertTriangle
+                                size={10}
+                                strokeWidth={2}
+                                className="shrink-0"
+                                aria-hidden
+                              />
+                              <span className="truncate">{firstMissing}</span>
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </th>
+
+                    {dayKeys.map((dayYmd, idx) => {
+                      const cellShifts = shiftsByDay.get(dayYmd) ?? [];
+                      return (
+                        <td
+                          key={dayYmd}
+                          className="p-2 align-top"
+                          style={{
+                            background: "var(--spark-surface)",
+                            borderBottom: "1px solid var(--spark-border)",
+                            borderLeft:
+                              idx === 0 ? "none" : "1px solid var(--spark-border)",
+                          }}
+                        >
+                          {cellShifts.length === 0 ? (
+                            <div className="min-h-[44px]" aria-hidden />
+                          ) : (
+                            <div className="flex flex-col gap-1.5">
+                              {cellShifts.map((shift) => (
+                                <BaShiftCard
+                                  key={`${row.ambassadorUuid}-${shift.eventUuid}`}
+                                  shift={shift}
+                                  onOpenShift={onOpenShift}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+
+          {/* Footer Daily Rollup Row (Square pattern) */}
+          <tfoot>
+            <tr data-testid="by-ba-daily-totals-row">
+              <th
+                scope="row"
+                className="text-left px-3.5 py-3 align-middle"
+                style={{
+                  position: "sticky",
+                  left: 0,
+                  zIndex: 2,
+                  background: "var(--spark-surface-2)",
+                  borderTop: "2px solid var(--spark-border)",
+                  borderRight: "1px solid var(--spark-border)",
+                }}
+              >
+                <span
+                  className="mono text-[10px] uppercase font-semibold block"
+                  style={{
+                    letterSpacing: "0.14em",
+                    color: "var(--spark-text-meta)",
+                  }}
+                >
+                  Weekly total
+                </span>
+                <p
+                  className="text-xs font-bold m-0 mt-0.5 tab-num"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {formatLaborCurrency(summary.totalEstimatedPay)} ·{" "}
+                  {formatStaffingHours(summary.totalHours)}
+                </p>
+              </th>
+
+              {dayKeys.map((dayYmd, idx) => {
+                const total = dailyTotalsByDay.get(dayYmd) ?? {
+                  date: dayYmd,
+                  shiftCount: 0,
+                  openCount: openShiftsByDay.get(dayYmd)?.length ?? 0,
+                  totalHours: 0,
+                  estimatedPay: 0,
+                };
+                return (
+                  <td
+                    key={dayYmd}
+                    className="px-2.5 py-2.5 align-middle text-center"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      borderTop: "2px solid var(--spark-border)",
+                      borderLeft:
+                        idx === 0 ? "none" : "1px solid var(--spark-border)",
+                    }}
+                  >
+                    <p
+                      className="text-xs font-semibold m-0 tab-num"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {formatLaborCurrency(total.estimatedPay)}
+                    </p>
+                    <p
+                      className="text-[11px] m-0 mt-0.5 tab-num"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {formatStaffingHours(total.totalHours)}
+                    </p>
+                    {total.openCount > 0 ? (
+                      <span
+                        className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold tab-num"
+                        style={{
+                          background: "var(--spark-warn-bg)",
+                          color: "var(--spark-warn-badge-ink)",
+                          border: "1px solid var(--spark-warn-border)",
+                        }}
+                      >
+                        {total.openCount} open
+                      </span>
+                    ) : null}
+                  </td>
+                );
+              })}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export default CalendarByBaGrid;

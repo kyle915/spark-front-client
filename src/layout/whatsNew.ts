@@ -9,6 +9,17 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s6o",
+    date: "December 9, 2026",
+    title: "Calendar By-BA Staffing Grid & Coverage Rail, Selectable Talent Table & Bulk Nudges, Strawberry Cleanup & Route Splits",
+    staffOnly: true,
+    items: [
+      "Added an admin-only By BA weekly staffing grid on /calendar (backed by `calendarStaffingWeek`) with a pinned Open shifts lane, weekly hours, estimated labor totals, compliance readiness badges, and daily labor rollups, paired with a collapsible right-hand Coverage rail showing live shifts, open rescue/cover requests with 1-click Assign BA, and upcoming US retail holidays.",
+      "Upgraded /talent with a Table / Cards view toggle, segment tabs (All, Ready to Book, Missing Compliance, Brand Certified, In College), batched live compliance readiness columns (`ambassadorsReadiness`) and inferred US timezones, plus a floating bulk bar for Add to Talent Pool, Send Readiness Nudge (`sendBulkReadinessNudge`), and CSV export.",
+      "Eliminated Strawberry 0.345 deprecation warnings across guardrail extensions and `cssVariables` scalar mapping, synced upgraded `pyproject.toml` and `uv.lock` onto `spark-api` `main` to clear Dependabot alerts, and lazy-split `SparkAccountMap` (111 kB → 70 kB), `SparkClientDashboard` (108 kB → 67 kB), and `MasterTracker` (108 kB → 67 kB).",
+    ],
+  },
+  {
     id: "2026-12-09s5o",
     date: "December 9, 2026",
     title: "Pre-Shift BA Readiness Nudges, Suppressed-Email Admin Panel, Composite DB Indexes, Dependabot Sweep & Mobile Check-In Split",
@@ -1024,6 +1035,8 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s6o",
+  "2026-12-09s6",
   "2026-12-09s5o",
   "2026-12-09s5",
   "2026-12-08s4o",
