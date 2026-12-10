@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { handleThumbError, thumbUrl } from "@/utils/thumb";
+import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
+import { useRecapPhotoSrc } from "@/recap/recapPhotoLoader";
 import { CopyBrandedCardButton } from "./CopyBrandedCardButton";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 
 export type PhotoLightboxItem = {
   name?: string;
   url: string;
+  /** Original un-rewritten URL (e.g. `.heic`) for client-side fallback decode. */
+  rawUrl?: string | null;
   /** Optional pre-sized thumbnail for the filmstrip; derived from `url` when absent. */
   thumb?: string;
   caption?: string;
@@ -49,6 +52,12 @@ export function PhotoLightbox({
   const hasPrev = loop ? photos.length > 1 : index > 0;
   const hasNext = loop ? photos.length > 1 : index < last;
   const [zoom, setZoom] = useState(1);
+
+  const stagePhoto = useRecapPhotoSrc({
+    displayUrl: photo?.url ?? null,
+    rawUrl: photo?.rawUrl ?? null,
+    width: "full",
+  });
 
   useEffect(() => {
     setZoom(1);
@@ -121,8 +130,8 @@ export function PhotoLightbox({
               variant="lightbox"
               card={{
                 kind: "field-photo",
-                photoUrl: photo.url,
-                fallbackPhotoUrl: photo.thumb ?? null,
+                photoUrl: stagePhoto.src || photo.url,
+                fallbackPhotoUrl: photo.thumb ?? photo.rawUrl ?? null,
                 title: photo.name || "Field activation",
                 caption: photo.caption ?? null,
               }}
@@ -186,22 +195,58 @@ export function PhotoLightbox({
               borderRadius: 16,
               border: `1px solid ${C.border}`,
               background: C.surface,
+              minWidth: stagePhoto.failed || stagePhoto.resolving ? 260 : undefined,
+              minHeight: stagePhoto.failed || stagePhoto.resolving ? 200 : undefined,
             }}
           >
-            <img
-              src={photo.url}
-              alt={photo.caption || photo.name || `Photo ${index + 1}`}
-              onClick={() => setZoom((z) => (z === 1 ? 2 : 1))}
-              style={{
-                maxWidth: zoom === 1 ? "100%" : "none",
-                maxHeight: zoom === 1 ? "72vh" : "none",
-                width: zoom > 1 ? `${zoom * 100}%` : "auto",
-                objectFit: "contain",
-                display: "block",
-                cursor: zoom === 1 ? "zoom-in" : "zoom-out",
-                transformOrigin: "center top",
-              }}
-            />
+            {stagePhoto.failed ? (
+              <div
+                className="flex flex-col items-center justify-center gap-2 p-8 text-center"
+                style={{ color: C.muted, minHeight: 200 }}
+              >
+                <span style={{ fontSize: 13 }}>Photo couldn&apos;t load</span>
+                <button
+                  type="button"
+                  onClick={() => stagePhoto.retry()}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                  style={{
+                    background: "rgba(255,255,255,0.1)",
+                    color: C.text,
+                    border: `1px solid ${C.border}`,
+                  }}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : stagePhoto.src ? (
+              <img
+                ref={stagePhoto.attachRef}
+                key={stagePhoto.src}
+                src={stagePhoto.src}
+                alt={photo.caption || photo.name || `Photo ${index + 1}`}
+                loading="eager"
+                decoding="async"
+                onLoad={stagePhoto.handleLoad}
+                onError={stagePhoto.handleError}
+                onClick={() => setZoom((z) => (z === 1 ? 2 : 1))}
+                style={{
+                  maxWidth: zoom === 1 ? "100%" : "none",
+                  maxHeight: zoom === 1 ? "72vh" : "none",
+                  width: zoom > 1 ? `${zoom * 100}%` : "auto",
+                  objectFit: "contain",
+                  display: "block",
+                  cursor: zoom === 1 ? "zoom-in" : "zoom-out",
+                  transformOrigin: "center top",
+                }}
+              />
+            ) : (
+              <div
+                className="flex items-center justify-center p-10 mono text-xs"
+                style={{ color: C.muted, minHeight: 200, letterSpacing: "0.12em" }}
+              >
+                LOADING PHOTO…
+              </div>
+            )}
           </div>
           {(photo.caption || photo.name) && (
             <figcaption
@@ -279,12 +324,15 @@ export function PhotoLightbox({
                   cursor: "pointer",
                 }}
               >
-                <img
-                  src={p.thumb || thumbUrl(p.url, 400) || p.url}
-                  onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                <RecapPhotoImg
+                  displayUrl={p.url}
+                  rawUrl={p.rawUrl}
+                  width={400}
+                  eager={i < 16}
+                  darkSurface
                   alt=""
-                  loading="lazy"
-                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                  className="w-full h-full"
+                  unavailableLabel="—"
                 />
               </button>
             );

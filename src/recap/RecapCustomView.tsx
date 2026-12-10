@@ -1,7 +1,7 @@
 import Layout from "@/layout/Layout";
 import { DeclineCustomRecapMutation } from "@/api/mutations/RecapOpsQaMutations";
 import type { RecapOpsQaMutationsDeclineCustomMutation as DeclineCustomRecapMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsDeclineCustomMutation.graphql";
-import CalmImg from "@/shared/CalmImg";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import AskAiButton from "@/components/ai/AskAiButton";
 import { DownloadRingButton } from "@/motion/FeedbackActionButton";
 import {
@@ -103,7 +103,6 @@ import {
 import { formatDate, parseLocaleNumber } from "@/utils";
 import { formatInstantDate } from "@/utils/formatInstantDate";
 import { recapApprovalMeta } from "@/recap/recapApprovalMeta";
-import { thumbUrl } from "@/utils/thumb";
 import {
   Calendar,
   Goal,
@@ -1544,6 +1543,12 @@ const RecapCustomViewInner = ({
     [],
   );
 
+  const rawSrc = useCallback(
+    (file: (typeof recapFiles)[number]) =>
+      recapFileUrl(file.url || file.displayUrl || ""),
+    [],
+  );
+
   const videoSrc = useCallback(
     (file: (typeof recapFiles)[number]) =>
       recapFileUrl(file.url || file.displayUrl || ""),
@@ -1635,7 +1640,7 @@ const RecapCustomViewInner = ({
         fallback: `recap-${(uuid ?? "").slice(-6) || "photos"}`,
       });
       const added = await downloadRecapPhotosZip(
-        flatImages.map((f) => ({ url: displaySrc(f) })),
+        flatImages.map((f) => ({ url: displaySrc(f), fallbackUrl: rawSrc(f) })),
         zipName,
       );
       if (added === 0) {
@@ -1654,6 +1659,7 @@ const RecapCustomViewInner = ({
   }, [
     flatImages,
     displaySrc,
+    rawSrc,
     showAlert,
     uuid,
     recap?.location?.name,
@@ -2108,16 +2114,13 @@ const RecapCustomViewInner = ({
                       cursor: "pointer",
                     }}
                   >
-                    <CalmImg
-                      src={thumbUrl(src, 800) || src}
-                      alt=""
-                      loading={i === 0 ? "eager" : "lazy"}
-                      decoding="async"
-                      className="w-full h-full object-cover"
-                      onError={(event) => {
-                        const img = event.currentTarget;
-                        if (src && img.src !== src) img.src = src;
-                      }}
+                    <RecapPhotoImg
+                      displayUrl={src}
+                      rawUrl={rawSrc(file)}
+                      width={800}
+                      eager
+                      alt={file.name || "Recap photo"}
+                      className="w-full h-full"
                     />
                     {more > 0 ? (
                       <span
@@ -2848,20 +2851,15 @@ const RecapCustomViewInner = ({
                             <RecapFieldBlockLabel label={field.name} />
                           )}
                           {imgSrc ? (
-                            <img
-                              src={thumbUrl(imgSrc, 400) || imgSrc}
+                            <RecapPhotoImg
+                              displayUrl={imgSrc}
+                              rawUrl={serverMediaUrl || recapFileUrl(displayValue)}
+                              width={400}
+                              eager
+                              fit="contain"
                               alt={field.name ?? "Field image"}
-                              loading="lazy"
-                              decoding="async"
-                              className="max-h-64 w-auto rounded-lg object-contain"
+                              className="max-h-64 min-h-[120px] w-full max-w-md rounded-lg"
                               style={inset}
-                              onError={(event) => {
-                                const img = event.currentTarget;
-                                const fallback =
-                                  serverMediaUrl || recapFileUrl(displayValue);
-                                if (fallback && img.src !== fallback)
-                                  img.src = fallback;
-                              }}
                             />
                           ) : fieldId === firstEmptyImageFieldId &&
                             flatImages.length > 0 ? (
@@ -2870,18 +2868,16 @@ const RecapCustomViewInner = ({
                                 const src = displaySrc(f);
                                 if (!src) return null;
                                 return (
-                                  <img
+                                  <RecapPhotoImg
                                     key={f.id}
-                                    src={thumbUrl(src, 400) || src}
+                                    displayUrl={src}
+                                    rawUrl={rawSrc(f)}
+                                    width={400}
+                                    eager
+                                    fit="contain"
                                     alt={f.name ?? "Recap photo"}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="max-h-40 w-auto rounded-lg object-contain"
+                                    className="h-40 w-40 rounded-lg"
                                     style={inset}
-                                    onError={(event) => {
-                                      const img = event.currentTarget;
-                                      if (src && img.src !== src) img.src = src;
-                                    }}
                                   />
                                 );
                               })}
@@ -3263,7 +3259,7 @@ const RecapCustomViewInner = ({
                             overflowY: files.length > 20 ? "auto" : undefined,
                           }}
                         >
-                          {files.map((file) => {
+                          {files.map((file, fileIdx) => {
                             const isImage = isImageFile(file);
                             const isVideo = isVideoFile(file);
                             const isPdf = isPdfFile(file);
@@ -3335,27 +3331,15 @@ const RecapCustomViewInner = ({
                                   {isVideo ? (
                                     <RecapVideoThumb src={playable} />
                                   ) : isImage ? (
-                                      <img
-                                        src={
-                                          thumbUrl(displaySrc(file), 400) ||
-                                          displaySrc(file)
-                                        }
-                                        alt={file.name || "Evidence"}
-                                        loading="lazy"
-                                        decoding="async"
-                                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                        onError={(event) => {
-                                          const img = event.currentTarget;
-                                          const full = displaySrc(file);
-                                          if (full && img.src !== full) {
-                                            img.src = full;
-                                            return;
-                                          }
-                                          if (file.url && img.src !== file.url) {
-                                            img.src = file.url;
-                                          }
-                                        }}
-                                      />
+                                    <RecapPhotoImg
+                                      displayUrl={displaySrc(file)}
+                                      rawUrl={rawSrc(file)}
+                                      width={400}
+                                      eager={fileIdx < 12}
+                                      alt={file.name || "Evidence"}
+                                      className="h-full w-full"
+                                      imgClassName="transition-transform duration-300 group-hover:scale-105"
+                                    />
                                   ) : (
                                     <div
                                       className="flex h-full w-full flex-col items-center justify-center gap-1"
@@ -3870,7 +3854,7 @@ const RecapCustomViewInner = ({
           {categories
             .flatMap((category) => category.files)
             .filter((file) => isImageFile(file) || isVideoFile(file))
-            .map((file) => {
+            .map((file, tileIdx) => {
               if (isVideoFile(file)) {
                 const src = videoSrc(file);
                 return (
@@ -3894,19 +3878,19 @@ const RecapCustomViewInner = ({
                   onClick={() => {
                     if (idx >= 0) setPreviewIndex(idx);
                   }}
-                  className="block overflow-hidden rounded-xl text-left"
-                  style={{ border: "1px solid var(--spark-border)" }}
+                  className="block overflow-hidden rounded-xl text-left p-0"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    background: "var(--spark-surface-2, rgba(20, 22, 15, 0.04))",
+                  }}
                 >
-                  <img
-                    src={thumbUrl(src, 400) || src}
+                  <RecapPhotoImg
+                    displayUrl={src}
+                    rawUrl={rawSrc(file)}
+                    width={400}
+                    eager={tileIdx < 12}
                     alt={file.name || "Recap photo"}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-36 sm:h-40 object-cover"
-                    onError={(event) => {
-                      const img = event.currentTarget;
-                      if (src && img.src !== src) img.src = src;
-                    }}
+                    className="w-full h-36 sm:h-40"
                   />
                 </button>
               );
@@ -4131,10 +4115,12 @@ const RecapCustomViewInner = ({
               image={{
                 name: currentPreview.name ?? "Evidence",
                 file: currentPreviewSrc,
+                rawFile: rawSrc(currentPreview),
               }}
               images={flatImages.map((file) => ({
                 name: file.name ?? "Evidence",
                 file: displaySrc(file),
+                rawFile: rawSrc(file),
               }))}
               index={previewIndex ?? 0}
               onClose={closePreview}

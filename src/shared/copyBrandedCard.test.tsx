@@ -348,6 +348,7 @@ describe("R13 copyBrandedCard 2× compositor & clipboard pipeline", () => {
 
     const lightboxSrc = read("shared/PhotoLightbox.tsx");
     expect(lightboxSrc).toContain("CopyBrandedCardButton");
-    expect(lightboxSrc).toContain("handleThumbError");
+    expect(lightboxSrc).toContain("RecapPhotoImg");
+    expect(lightboxSrc).toContain("useRecapPhotoSrc");
   });
 });

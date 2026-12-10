@@ -1,5 +1,11 @@
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
 
+export type ImagePreviewItem = {
+  name: string;
+  file: string;
+  rawFile?: string | null;
+};
+
 export function ImagePreviewModal({
   image,
   images,
@@ -9,8 +15,8 @@ export function ImagePreviewModal({
   onPrev,
   onIndex,
 }: {
-  image: { name: string; file: string };
-  images?: ReadonlyArray<{ name: string; file: string }>;
+  image: ImagePreviewItem;
+  images?: ReadonlyArray<ImagePreviewItem>;
   index?: number;
   onClose: () => void;
   onNext?: () => void;
@@ -20,6 +26,7 @@ export function ImagePreviewModal({
   const photos = (images && images.length > 0 ? images : [image]).map((item) => ({
     name: item.name,
     url: item.file,
+    rawUrl: item.rawFile ?? undefined,
   }));
   const current = Math.min(Math.max(index, 0), photos.length - 1);
 

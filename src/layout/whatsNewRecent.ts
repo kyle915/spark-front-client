@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s24o",
+    date: "December 10, 2026",
+    title: "Self-Healing HEIC Thumbnails, Special-Character GCS Keys & Unified RecapPhotoImg Fallback",
+    staffOnly: true,
+    items: [
+      "Updated `utils/thumb_views.py` and `utils/media_views.py` to detect missing `.jpg` siblings backed by `.heic`/`.HEIC`/`.heif`/`.HEIF` originals in GCS and convert + materialize `w400`/`w800` WebP thumbnails on demand (even with Cloud Tasks enabled), plus EXIF orientation preservation in `convert_heic_bytes_to_jpg` and thumb/HEIC pre-warming in `co_activation.py` and `connecteam.py`.",
+      "Fixed `utils/gcs.py:extract_blob_name_from_url` (`urllib.parse.unquote`) and `utils/private_media.py:_raw_public_url` (`quote` for spaces/`#`) alongside frontend `normalizeRecapMediaUrl` so filenames containing `#` or spaces never truncate or 404.",
+      "Added `RecapPhotoImg.tsx` (`useRecapPhotoSrc`, cached pure-WASM `libheif-js` HEIC fallback, eager loading for the first 12 tiles, tinted loading skeletons, and clickable Retry) and wired it across `RecapCustomView`, `SparkRecapView`, `PublicRecap`, `RecapQuickPeekSheet`, `RecapBestPhotosPanel`, `RecapReceiptsPanel`, `RecapShelfPanel`, `PhotoLightbox`/`ImagePreviewModal`, and `downloadRecapPhotosZip`.",
+    ],
+  },
+  {
     id: "2026-12-10s23o",
     date: "December 10, 2026",
     title: "Field Plans Filters & RMM Brief, Billing AP Exports, Report Briefs, Missing Recaps Triage, Admin Inventory Parity & Deferred Maps",
@@ -312,6 +323,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s24o",
+  "2026-12-10s24",
   "2026-12-10s23o",
   "2026-12-10s23",
   "2026-12-10s22o",

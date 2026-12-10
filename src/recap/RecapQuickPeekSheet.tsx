@@ -34,7 +34,7 @@ import { prefetchQuickPeekPhotos, useQuickPeekPhotos } from "./useQuickPeekPhoto
 import { useRecapGeofenceMismatch } from "./useRecapGeofenceMismatch";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 import { formatEventDateLong } from "@/utils/eventLabel";
-import { handleThumbError } from "@/utils/thumb";
+import RecapPhotoImg from "./RecapPhotoImg";
 
 const RecapReceiptsPanel = lazy(() => import("./RecapReceiptsPanel"));
 
@@ -153,7 +153,6 @@ export function RecapQuickPeekSheet({
   const baLabel = useBaLabel();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [copiedShare, setCopiedShare] = useState(false);
-  const [heroFailed, setHeroFailed] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [zippingPhotos, setZippingPhotos] = useState(false);
@@ -190,7 +189,6 @@ export function RecapQuickPeekSheet({
 
   useEffect(() => {
     setCopiedShare(false);
-    setHeroFailed(false);
     setPhotoIndex(0);
     setDownloadingPdf(false);
     setZippingPhotos(false);
@@ -468,7 +466,7 @@ export function RecapQuickPeekSheet({
             </ErrorBoundary>
           ) : null}
 
-          {displayHeroUrl && !heroFailed ? (
+          {displayHeroUrl ? (
             <div className="space-y-2">
               <div
                 className="relative overflow-hidden rounded-xl group"
@@ -478,21 +476,15 @@ export function RecapQuickPeekSheet({
                   background: "rgba(var(--spark-ink-rgb),0.04)",
                 }}
               >
-                <img
-                  key={displayHeroUrl}
-                  src={displayHeroUrl}
+                <RecapPhotoImg
+                  key={activePhoto?.rawUrl || displayHeroUrl}
+                  displayUrl={activePhoto?.rawUrl || displayHeroUrl}
+                  rawUrl={activePhoto?.sourceRawUrl || activePhoto?.rawUrl || displayHeroUrl}
+                  width={800}
+                  preferDirectThumb
+                  eager
                   alt={activePhoto?.label || recap.name}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    const fallbackRaw = activePhoto?.rawUrl;
-                    if (fallbackRaw && e.currentTarget.src !== fallbackRaw) {
-                      handleThumbError(e.currentTarget, fallbackRaw, 800);
-                      if (e.currentTarget.dataset.sparkThumbStep !== "done") {
-                        return;
-                      }
-                    }
-                    setHeroFailed(true);
-                  }}
+                  className="w-full h-full"
                 />
                 {activePhoto?.category ? (
                   <span
@@ -575,7 +567,6 @@ export function RecapQuickPeekSheet({
                         role="option"
                         aria-selected={selected}
                         onClick={() => {
-                          setHeroFailed(false);
                           setPhotoIndex(idx);
                         }}
                         title={p.category || `Photo ${idx + 1}`}
@@ -589,13 +580,15 @@ export function RecapQuickPeekSheet({
                           background: "var(--spark-surface-2)",
                         }}
                       >
-                        <img
-                          src={p.thumb}
+                        <RecapPhotoImg
+                          displayUrl={p.rawUrl}
+                          rawUrl={p.sourceRawUrl || p.rawUrl}
+                          width={400}
+                          preferDirectThumb
+                          eager={idx < 12}
                           alt={p.label}
-                          className="w-full h-full object-cover"
-                          onError={(e) =>
-                            handleThumbError(e.currentTarget, p.rawUrl, 400)
-                          }
+                          className="w-full h-full"
+                          unavailableLabel="—"
                         />
                       </button>
                     );

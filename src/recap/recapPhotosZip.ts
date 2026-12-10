@@ -1,5 +1,8 @@
+import { fetchRecapPhotoBytesWithFallback } from "./recapPhotoLoader";
+
 export interface RecapPhotoZipEntry {
   url: string;
+  fallbackUrl?: string | null;
   name?: string | null;
   prefix?: string | null;
 }
@@ -156,12 +159,13 @@ export async function downloadRecapPhotosZip(
       cursor += 1;
       const entry = subset[idx]!;
       try {
-        const resp = await fetch(entry.url);
-        if (resp.ok) {
-          const ab = await resp.arrayBuffer();
-          if (ab.byteLength > 0) {
-            fetchedBuffers[idx] = new Uint8Array(ab);
-          }
+        const fetched = await fetchRecapPhotoBytesWithFallback(
+          entry.url,
+          entry.fallbackUrl,
+          { retryDelayMs: 0, retryOnFailure: false },
+        );
+        if (fetched && fetched.bytes.byteLength > 0) {
+          fetchedBuffers[idx] = fetched.bytes;
         }
       } catch {
         /* skip unreachable individual photo so the remaining photos still zip */

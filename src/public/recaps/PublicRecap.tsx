@@ -29,7 +29,7 @@ import {
   downloadRecapPhotosZip,
 } from "@/recap/recapPhotosZip";
 import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { recapFileKind, recapVideoPlayUrl } from "@/utils/recapFileUrl";
 import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
 
@@ -128,7 +128,12 @@ type PublicField = {
   value: string | null;
   imageUrl: string | null;
 };
-type PublicPhoto = { url: string; name: string | null; category: string };
+type PublicPhoto = {
+  url: string;
+  rawUrl?: string | null;
+  name: string | null;
+  category: string;
+};
 type PublicBrand = {
   name: string | null;
   colorScheme: string | null;
@@ -456,7 +461,11 @@ const PublicRecap: React.FC = () => {
         fallback: recap.name,
       });
       await downloadRecapPhotosZip(
-        recapPhotos.map((p) => ({ url: p.url, name: p.name })),
+        recapPhotos.map((p) => ({
+          url: p.url,
+          fallbackUrl: p.rawUrl ?? undefined,
+          name: p.name,
+        })),
         zipName,
       );
     } finally {
@@ -596,6 +605,7 @@ const PublicRecap: React.FC = () => {
   const lightboxPhotos = visiblePhotos.map((p) => ({
     name: p.name ?? p.category ?? "Photo",
     url: p.url,
+    rawUrl: p.rawUrl ?? undefined,
     caption: p.category || undefined,
   }));
   const galleryPhotos: SharedPhotoGalleryItem[] = photos.map((p, idx) => ({
@@ -723,11 +733,14 @@ const PublicRecap: React.FC = () => {
                           cursor: "zoom-in",
                         }}
                       >
-                        <img
-                          src={directThumbUrl(hero.url, 800) || hero.url}
-                          onError={(e) => handleThumbError(e.currentTarget, hero.url, 800)}
+                        <RecapPhotoImg
+                          displayUrl={hero.url}
+                          rawUrl={hero.rawUrl}
+                          width={800}
+                          preferDirectThumb
+                          eager
                           alt={hero.name ?? "Recap photo"}
-                          className="w-full object-cover"
+                          className="w-full"
                           style={{
                             aspectRatio: "4 / 3",
                             maxHeight: "min(50vh, 420px)",
@@ -751,11 +764,14 @@ const PublicRecap: React.FC = () => {
                               background: "transparent",
                             }}
                           >
-                            <img
-                              src={directThumbUrl(p.url, 400) || p.url}
-                              onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                            <RecapPhotoImg
+                              displayUrl={p.url}
+                              rawUrl={p.rawUrl}
+                              width={400}
+                              preferDirectThumb
+                              eager={i < 12}
                               alt={p.name ?? "Recap photo"}
-                              className="w-full h-32 md:h-36 object-cover"
+                              className="w-full h-32 md:h-36"
                             />
                           </button>
                         ))}

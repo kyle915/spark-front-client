@@ -3,6 +3,7 @@ import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import {
   recapDisplayUrl,
   recapFileKind,
+  recapFileUrl,
   recapGallerySlot,
   recapMediaBlob,
 } from "@/utils/recapFileUrl";
@@ -12,6 +13,8 @@ export interface QuickPeekPhoto {
   url: string;
   thumb: string;
   rawUrl: string;
+  /** Original un-rewritten URL (e.g. `.heic`) for client-side fallback decode. */
+  sourceRawUrl?: string;
   label: string;
   category: string;
 }
@@ -280,10 +283,12 @@ export function normalizeQuickPeekPhotos(
     if (key && seenKeys.has(key)) continue;
     if (key) seenKeys.add(key);
 
+    const sourceRawUrl = recapFileUrl(item.rawUrl || item.displayUrl);
     out.push({
       url: directThumbUrl(resolvedRaw, 800) || thumbUrl(resolvedRaw, 800) || resolvedRaw,
       thumb: directThumbUrl(resolvedRaw, 400) || thumbUrl(resolvedRaw, 400) || resolvedRaw,
       rawUrl: resolvedRaw,
+      sourceRawUrl: sourceRawUrl || resolvedRaw,
       label: item.name || item.category || fallbackName,
       category: item.category,
     });

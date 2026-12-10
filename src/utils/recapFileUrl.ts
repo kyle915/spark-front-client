@@ -192,12 +192,46 @@ export const browserPlayableContentType = (file: {
   return "image/jpeg";
 };
 
+const GCS_ORIGIN_PREFIX = "https://storage.googleapis.com/";
+
+/**
+ * Safely percent-encode raw spaces and `#` in GCS object paths so store-numbered
+ * filenames (e.g. `Kroger #342 photo.jpg`) never truncate at `#` as a URL
+ * fragment, while leaving existing `%XX` escapes and signed `?query` strings
+ * completely untouched.
+ */
+export const normalizeRecapMediaUrl = (
+  url: string | null | undefined,
+): string => {
+  if (!url) return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) return trimmed;
+  if (!trimmed.startsWith(GCS_ORIGIN_PREFIX)) return trimmed;
+  const qIdx = trimmed.indexOf("?");
+  const head = qIdx >= 0 ? trimmed.slice(0, qIdx) : trimmed;
+  const query = qIdx >= 0 ? trimmed.slice(qIdx) : "";
+  const safeHead = head.replace(/#/g, "%23").replace(/ /g, "%20");
+  return `${safeHead}${query}`;
+};
+
 export const recapFileUrl = (path: string | null | undefined): string => {
   if (!path) return "";
-  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  const trimmedInput = path.trim();
+  if (!trimmedInput) return "";
+  if (
+    trimmedInput.startsWith("http://") ||
+    trimmedInput.startsWith("https://") ||
+    trimmedInput.startsWith("blob:") ||
+    trimmedInput.startsWith("data:")
+  ) {
+    return normalizeRecapMediaUrl(trimmedInput);
+  }
   // Strip leading slash so prepend doesn't double up.
-  const trimmed = path.startsWith("/") ? path.slice(1) : path;
-  return `${getBase()}${trimmed}`;
+  const trimmed = trimmedInput.startsWith("/")
+    ? trimmedInput.slice(1)
+    : trimmedInput;
+  return normalizeRecapMediaUrl(`${getBase()}${trimmed}`);
 };
 
 /** Blob path inside the recap bucket, from a relative key or a public GCS URL. */

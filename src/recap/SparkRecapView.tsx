@@ -98,7 +98,7 @@ import {
   FALLBACK_FILE_CATEGORY_PHOTOS,
 } from "@/recap/fileRecapCategoryOptions";
 import ReassignRecapModal from "./ReassignRecapModal";
-import { thumbUrl } from "@/utils/thumb";
+import RecapPhotoImg from "./RecapPhotoImg";
 import { RecapClientSignoff } from "@/recap/RecapClientSignoff";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { editedNote } from "@/recap/recapEditHistory";
@@ -2407,22 +2407,14 @@ const SparkRecapInner: React.FC<{
                       ✕
                     </button>
                   )}
-                  {kind === "image" ? (
-                    <img
-                      src={thumbUrl(url, 400) || url}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        const t = e.currentTarget as HTMLImageElement;
-                        if (url && t.src !== url) {
-                          t.src = url;
-                          return;
-                        }
-                        t.outerHTML = `<div style="font:9px/12px monospace;color:#ef5a2a;padding:6px;word-break:break-all;background:rgba(239,90,42,0.08)">IMG FAILED<br/>${url}</div>`;
-                      }}
+                  {kind === "image" || kind === "heic" ? (
+                    <RecapPhotoImg
+                      displayUrl={url}
+                      rawUrl={recapFileUrl(rawFile)}
+                      width={400}
+                      eager={i < 12}
+                      alt={fileLabel}
+                      className="w-full h-full"
                     />
                   ) : (
                     <div className="w-full h-full grid place-items-center">

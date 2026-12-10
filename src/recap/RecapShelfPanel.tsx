@@ -7,6 +7,7 @@ import { ReadRecapShelfPhotosMutation } from "@/api/mutations/ReadRecapShelfPhot
 import type { ReadRecapShelfPhotosMutation as ReadMutationType } from "@/api/mutations/__generated__/ReadRecapShelfPhotosMutation.graphql";
 import { CorrectShelfReadingMutation } from "@/api/mutations/CorrectShelfReadingMutation";
 import type { CorrectShelfReadingMutation as CorrectMutationType } from "@/api/mutations/__generated__/CorrectShelfReadingMutation.graphql";
+import RecapPhotoImg from "./RecapPhotoImg";
 import {
   SHELF_ANSWERS,
   answerWord,
@@ -126,13 +127,12 @@ const PhotoRow: React.FC<{
     <li className="flex gap-4 flex-wrap sm:flex-nowrap">
       {photo.fileUrl ? (
         <a href={photo.fileUrl} target="_blank" rel="noreferrer" className="shrink-0">
-          <img
-            src={photo.fileUrl}
+          <RecapPhotoImg
+            displayUrl={photo.fileUrl}
+            width={400}
+            eager
             alt={`${photo.bucketName} photo`}
-            loading="lazy"
-            width={112}
-            height={112}
-            className="rounded-xl object-cover"
+            className="rounded-xl"
             style={{ width: 112, height: 112, border: "1px solid var(--spark-border)" }}
           />
         </a>

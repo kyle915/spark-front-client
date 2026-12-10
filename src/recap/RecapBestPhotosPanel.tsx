@@ -5,7 +5,7 @@ import { RecapPhotoPicksQuery } from "@/api/queries/RecapPhotoPicksQuery";
 import type { RecapPhotoPicksQuery as PicksQueryType } from "@/api/queries/__generated__/RecapPhotoPicksQuery.graphql";
 import { SetRecapPhotoPickMutation } from "@/api/mutations/SetRecapPhotoPickMutation";
 import type { SetRecapPhotoPickMutation as SetPickType } from "@/api/mutations/__generated__/SetRecapPhotoPickMutation.graphql";
-import { thumbUrl } from "@/utils/thumb";
+import RecapPhotoImg from "./RecapPhotoImg";
 import {
   anyLookedAt,
   nextChoice,
@@ -92,7 +92,7 @@ export function RecapBestPhotosPanel({ recapId }: { recapId: string }) {
         </p>
       ) : null}
       <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 list-none p-0 mt-4 mb-0">
-        {picksFirst(items).map((item) => {
+        {picksFirst(items).map((item, idx) => {
           const busy = saving === item.fileId;
           return (
             <li key={item.fileId}>
@@ -106,11 +106,12 @@ export function RecapBestPhotosPanel({ recapId }: { recapId: string }) {
                   background: "var(--spark-surface-2)",
                 }}
               >
-                <img
-                  src={thumbUrl(item.url, 400)}
+                <RecapPhotoImg
+                  displayUrl={item.url}
+                  width={400}
+                  eager={idx < 8}
                   alt={item.caption || item.category || "Recap photo"}
-                  loading="lazy"
-                  className="w-full aspect-[4/3] object-cover block"
+                  className="w-full aspect-[4/3]"
                 />
               </div>
               <p className="text-xs mt-1.5 font-semibold" style={{ color: "var(--recap-text, var(--spark-text))" }}>

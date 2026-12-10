@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s24",
+    date: "December 10, 2026",
+    title: "Reliable Recap Photo Loading, Automatic iPhone Photo Conversion & Full-Screen Recovery",
+    items: [
+      "Every recap photo gallery, shared recap link, quick-peek drawer, and full-screen zoom viewer now eagerly loads visible photos and steps cleanly through thumbnail, full-size, and original photo fallbacks so no tiles appear as blank white boxes.",
+      "iPhone HEIC photos that haven't finished server conversion yet now convert on demand and decode automatically right in the browser — including when zooming full-screen or downloading a recap's photos ZIP.",
+      "Photos with store numbers or special characters in filenames (such as `#` or spaces) now load consistently, and any temporarily unreachable photo offers a clear Retry button right on the tile.",
+    ],
+  },
+  {
     id: "2026-12-10s23",
     date: "December 10, 2026",
     title: "Field Plan Search & Briefs, Invoice AP Summaries, Report Executive Briefs & Faster Maps",

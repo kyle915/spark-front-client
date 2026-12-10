@@ -9,6 +9,7 @@ import type { RecapReceiptsPanelRecheckMutation } from "./__generated__/RecapRec
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
 import { RecapFlagItem } from "./RecapFlagItem";
+import RecapPhotoImg from "./RecapPhotoImg";
 import {
   confidenceLabel,
   formatMoney,
@@ -114,12 +115,14 @@ const ReadingRow: React.FC<{ r: Reading }> = ({ r }) => {
     <li className="py-3 flex gap-3" style={{ borderTop: "1px solid var(--spark-hairline)" }}>
       {r.fileUrl ? (
         <a href={r.fileUrl} target="_blank" rel="noreferrer" className="shrink-0">
-          <img
-            src={r.fileUrl}
+          <RecapPhotoImg
+            displayUrl={r.fileUrl}
+            width={400}
+            eager
             alt="Receipt photo"
-            loading="lazy"
-            className="w-14 h-20 object-cover rounded-md"
+            className="w-14 h-20 rounded-md"
             style={{ border: "1px solid var(--spark-border)" }}
+            unavailableLabel="—"
           />
         </a>
       ) : null}
