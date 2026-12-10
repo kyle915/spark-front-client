@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s20o",
+    date: "December 10, 2026",
+    title: "Studio Dispatch Ledger Redesign for 72h Pre-Shift Guardrail & Wave Schedule Callouts",
+    staffOnly: true,
+    items: [
+      "Rebuilt `LowStockGuardrailBanner.tsx` (used across Client Home, `/today`, `DashboardEvent`, and `/live-board`) onto a neutral hairline `.spark-card` 4-column dispatch ledger with normalized door titles (`formatLowStockDoorLabel`), human dates (`formatShiftDayShort` / `formatShortAuditDate`), concise structured shelf-gap signals (`summarizeLowStockSignal`), clickable `StoreSheet` drill-in, collapse/show-all disclosure, and zero peach-washed cards-inside-cards.",
+      "Replaced the twin pastel green/amber callout boxes in `WaveScheduleSheet.tsx` with clean hairline studio surfaces and quiet status dots.",
+    ],
+  },
+  {
     id: "2026-12-10s19o",
     date: "December 10, 2026",
     title: "Pitch Shelf-Concept Pipeline, Docked Split-Pane Recap Triage, Wave 2 Hairline Cleanup & Route Chunk Diet",
@@ -269,6 +279,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s20o",
+  "2026-12-10s20",
   "2026-12-10s19o",
   "2026-12-10s19",
   "2026-12-10s18o",

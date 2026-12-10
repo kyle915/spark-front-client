@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle, Check, Copy, SlidersHorizontal } from "lucide-react";
+import { Check, Copy, SlidersHorizontal } from "lucide-react";
 import SparkSheet from "@/shared/SparkSheet";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { RequestTypesQuery } from "@/api/queries/RequestTypesQuery";
@@ -663,23 +663,27 @@ const WaveScheduleSheetBody: React.FC<{
         <div
           className="rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
           style={{
-            background: "var(--spark-ok-bg)",
-            border: "1px solid var(--spark-ok-border)",
+            background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.02))",
+            border: "1px solid var(--spark-border)",
           }}
         >
           <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex items-center gap-1.5">
-              <SlidersHorizontal size={13.5} strokeWidth={1.65} style={{ color: "var(--spark-ok-ink)" }} />
+            <div className="flex items-center gap-2">
+              <span
+                className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ background: "var(--spark-ok-ink, #2b4c08)" }}
+                aria-hidden="true"
+              />
               <span
                 className="text-xs font-semibold"
-                style={{ color: "var(--spark-ok-ink)" }}
+                style={{ color: "var(--spark-text)" }}
               >
                 Recommended Converting Window &amp; Top SKUs
               </span>
             </div>
             <p
               className="text-xs m-0 leading-snug"
-              style={{ color: "var(--spark-text)" }}
+              style={{ color: "var(--spark-text-secondary)" }}
             >
               {smartPreset.summaryText}
             </p>
@@ -710,13 +714,17 @@ const WaveScheduleSheetBody: React.FC<{
           role="alert"
           className="rounded-xl p-3.5 space-y-2.5"
           style={{
-            background: "rgba(217, 119, 6, 0.1)",
-            border: "1px solid rgba(217, 119, 6, 0.35)",
+            background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.02))",
+            border: "1px solid var(--spark-border)",
           }}
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <AlertTriangle size={15} style={{ color: "#b45309" }} />
+              <span
+                className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ background: "#d97706" }}
+                aria-hidden="true"
+              />
               <span
                 className="text-xs font-semibold"
                 style={{ color: "var(--spark-text)" }}

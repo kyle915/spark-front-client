@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s20",
+    date: "December 10, 2026",
+    title: "Cleaner Pre-Shift Stock Check Ledger on Home & Live Schedule",
+    items: [
+      "Redesigned the 72-hour pre-shift distributor restock banner into a calm, scannable hairline ledger with cleaned store names, human dates (Thu, Dec 10 / Audited Nov 8), clickable door profiles, concise shelf-gap tags, collapsible expand/show-all controls, and lighter 1-click Copy note actions.",
+    ],
+  },
+  {
     id: "2026-12-10s19",
     date: "December 10, 2026",
     title: "Shelf Concept Slides in Buyer Decks, Upgraded Shared Photo Albums, Distributor Shelf Fix Packs & Supply Runway Bars",
