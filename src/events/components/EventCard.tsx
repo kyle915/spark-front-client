@@ -84,8 +84,14 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
     request?.retailer?.name ?? event.retailer?.name ?? "—";
 
   return (
-    <div className="w-full rounded-3xl bg-base-200 text-base-content border border-base-100/30 shadow-xl">
-      <div className="p-8 md:p-10 space-y-8">
+    <div
+      className="w-full spark-card rounded-2xl text-base-content"
+      style={{
+        background: "var(--spark-surface)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      <div className="p-6 md:p-8 space-y-6">
         {/* ================= BACK BUTTON ================= */}
         <div>
           <Link
@@ -98,9 +104,12 @@ const EventCard: React.FC<Props> = ({ event, backTo }) => {
         </div>
 
         {/* ================= HEADER ================= */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-base-100/20">
+        <div
+          className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5"
+          style={{ borderBottom: "1px solid var(--spark-border)" }}
+        >
           <div>
-            <p className="text-xs uppercase tracking-[0.5em] text-base-content/40">
+            <p className="label-mini m-0" style={{ color: "var(--spark-text-meta)" }}>
               Event
             </p>
             <h1 className="text-3xl font-semibold mt-1">

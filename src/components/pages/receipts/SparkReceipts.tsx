@@ -1,4 +1,5 @@
 import {
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -7,8 +8,9 @@ import {
   useState,
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { QRCodeCanvas } from "qrcode.react";
 import Layout from "@/layout/Layout";
+
+const LazyQrCodeCanvas = lazy(() => import("@/shared/LazyQrCodeCanvas"));
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { ReceiptsQuery } from "@/api/queries/ReceiptsQuery";
 import type { ReceiptsQuery as ReceiptsQueryType } from "@api/queries/__generated__/ReceiptsQuery.graphql";
@@ -406,14 +408,16 @@ const QrPanel: React.FC<{
         className="rounded-xl shrink-0 grid place-items-center"
         style={{ background: "#ffffff", padding: 8 }}
       >
-        <QRCodeCanvas
-          value={url}
-          size={104}
-          bgColor="#ffffff"
-          fgColor="#0a0d09"
-          level="M"
-          marginSize={1}
-        />
+        <Suspense fallback={<div className="w-[104px] h-[104px]" />}>
+          <LazyQrCodeCanvas
+            value={url}
+            size={104}
+            bgColor="#ffffff"
+            fgColor="#0a0d09"
+            level="M"
+            marginSize={1}
+          />
+        </Suspense>
       </div>
       <div className="min-w-0">
         <p

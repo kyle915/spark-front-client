@@ -33,7 +33,7 @@ import type { PilotMutationsReassignStoreActionMutation as ReassignActionType } 
 import type { PilotMutationsVerifyRestockMutation as VerifyRestockType } from "@/api/mutations/__generated__/PilotMutationsVerifyRestockMutation.graphql";
 import type { PilotMutationsCompleteRebookMutation as CompleteRebookType } from "@/api/mutations/__generated__/PilotMutationsCompleteRebookMutation.graphql";
 import type { PilotMutationsSetBuyerDigestMutation as SetBuyerDigestType } from "@/api/mutations/__generated__/PilotMutationsSetBuyerDigestMutation.graphql";
-import { CalendarClock, Download } from "lucide-react";
+import { CalendarClock, Check, Copy, Download, Presentation, Search, X } from "lucide-react";
 import { BuyerPitchDeckShareCard } from "./BuyerPitchDeckShareCard";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
@@ -45,6 +45,13 @@ import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import PresentModeControl from "@/shared/PresentModeControl";
 import { REPORTS_HUB_TABS, STORE_BUYER_SUBTABS } from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import { useBuyerPackStore } from "@/store/buyerPackStore";
+import { useAlertStore } from "@/store/alertStore";
+import {
+  filterBuyerReportRows,
+  formatBuyerReportActionBrief,
+  type BuyerReportQuickFilter,
+} from "./buyerReportBriefHelpers";
 import {
   matchesTerritoryScope,
   useActiveTerritoryScope,
@@ -98,7 +105,14 @@ const BuyerReportBody: React.FC<{
   bump,
 }) => {
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const showAlert = useAlertStore((s) => s.showAlert);
   const tenantId = useAuthStore((s) => s.tenantId);
+  const brandLabel = useAuthStore(
+    (s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Brand",
+  );
+  const [rowSearch, setRowSearch] = useState("");
+  const [quickFilter, setQuickFilter] = useState<BuyerReportQuickFilter>("all");
+  const [briefCopied, setBriefCopied] = useState(false);
   const data = useLazyLoadQuery<BuyerQueryType>(
     PilotQueriesBuyerReportPageQuery,
     {
@@ -199,6 +213,28 @@ const BuyerReportBody: React.FC<{
     return Array.from(seen).sort((a, b) => a.localeCompare(b));
   }, [reportRows]);
 
+  const filteredReportRows = useMemo(
+    () => filterBuyerReportRows(reportRows, rowSearch, quickFilter),
+    [reportRows, rowSearch, quickFilter],
+  );
+
+  const filterCounts = useMemo(
+    () => ({
+      all: reportRows.length,
+      recommended: reportRows.filter((r) =>
+        Boolean(r.recommendationSummary || r.recommendationId),
+      ).length,
+      needs_decision: reportRows.filter(
+        (r) =>
+          Boolean(r.recommendationSummary || r.recommendationId) &&
+          !r.currentActionType,
+      ).length,
+      pos_matched: reportRows.filter((r) => r.adjustedRegisterUnits != null)
+        .length,
+    }),
+    [reportRows],
+  );
+
   const topRebookStoreNames = useMemo(
     () =>
       [...reportRows]
@@ -260,6 +296,69 @@ const BuyerReportBody: React.FC<{
               ) : null}
             </button>
           ) : null}
+          {reportRows.length > 0 ? (
+            <>
+              <button
+                type="button"
+                data-testid="buyer-report-copy-brief-btn"
+                onClick={async () => {
+                  const brief = formatBuyerReportActionBrief(filteredReportRows, {
+                    brandName: brandLabel,
+                    periodStart: report.periodStart,
+                    periodEnd: report.periodEnd,
+                    totalVisits: report.totalVisits,
+                    totalSupportedCost: report.totalSupportedCost,
+                    retailerFilter,
+                    marketFilter,
+                  });
+                  try {
+                    await navigator.clipboard.writeText(brief);
+                    setBriefCopied(true);
+                    window.setTimeout(() => setBriefCopied(false), 2000);
+                    showAlert("Buyer action brief copied.", "success");
+                  } catch {
+                    showAlert("Could not copy brief to clipboard.", "warning");
+                  }
+                }}
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {briefCopied ? (
+                  <>
+                    <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Copied brief</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={12} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Copy Buyer Brief</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                data-testid="buyer-report-open-buyer-deck-btn"
+                onClick={() => {
+                  useBuyerPackStore.getState().openBuyerPack({
+                    tenantId: tenantId ? String(tenantId) : null,
+                    brandName: brandLabel,
+                    retailer:
+                      retailerFilter || (scope.active ? (scope.chains[0] ?? "") : ""),
+                    market:
+                      marketFilter ||
+                      (scope.active && scope.states.length === 1
+                        ? scope.states[0]
+                        : ""),
+                    startDate: report.periodStart || undefined,
+                    endDate: report.periodEnd || undefined,
+                  });
+                }}
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Presentation size={12} strokeWidth={1.85} aria-hidden="true" />
+                <span>Package into Buyer Deck</span>
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -284,7 +383,11 @@ const BuyerReportBody: React.FC<{
       <section className="spark-card p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="display text-lg font-bold tab-num">
-            Store-by-Store Buyer Summary ({reportRows.length})
+            Store-by-Store Buyer Summary ({filteredReportRows.length}
+            {filteredReportRows.length !== reportRows.length
+              ? ` of ${reportRows.length}`
+              : ""}
+            )
           </h2>
           {topRebookStoreNames.length > 0 ? (
             <RebookTopStoresBar
@@ -293,6 +396,77 @@ const BuyerReportBody: React.FC<{
             />
           ) : null}
         </div>
+        {reportRows.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div
+              className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 min-w-[220px] flex-1 max-w-sm"
+              style={FIELD_STYLE}
+            >
+              <Search size={13} style={META} aria-hidden="true" />
+              <input
+                type="search"
+                data-testid="buyer-report-search-input"
+                aria-label="Search buyer report stores"
+                value={rowSearch}
+                onChange={(e) => setRowSearch(e.target.value)}
+                placeholder="Search store, banner, market, or recommendation…"
+                className="w-full bg-transparent text-xs outline-none"
+                style={{ color: "var(--spark-text)" }}
+              />
+              {rowSearch ? (
+                <button
+                  type="button"
+                  onClick={() => setRowSearch("")}
+                  aria-label="Clear store search"
+                  className="bg-transparent border-0 p-0 cursor-pointer"
+                  style={META}
+                >
+                  <X size={12} />
+                </button>
+              ) : null}
+            </div>
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Filter buyer report doors"
+            >
+              {(
+                [
+                  ["all", "All", filterCounts.all],
+                  ["recommended", "Has Recommendation", filterCounts.recommended],
+                  ["needs_decision", "Needs Decision", filterCounts.needs_decision],
+                  ["pos_matched", "POS Matched", filterCounts.pos_matched],
+                ] as const
+              ).map(([key, label, count]) => {
+                const active = quickFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setQuickFilter(key)}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold tab-num cursor-pointer transition"
+                    style={
+                      active
+                        ? {
+                            background: "var(--spark-selected-bg)",
+                            color: "var(--spark-selected-ink)",
+                            border: "1px solid transparent",
+                          }
+                        : {
+                            background: "var(--spark-surface)",
+                            color: "var(--spark-text-secondary)",
+                            border: "1px solid var(--spark-border)",
+                          }
+                    }
+                  >
+                    {label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
         {reportRows.length === 0 ? (
           <SparkEmptyState
             illustration="reports-pos"
@@ -300,6 +474,20 @@ const BuyerReportBody: React.FC<{
             title="No store visits in this period yet"
             body="No store visits or published recommendations matched this date window."
           />
+        ) : filteredReportRows.length === 0 ? (
+          <div className="py-8 text-center text-xs space-y-2" style={META}>
+            <p className="m-0">No doors match your current search or status filter.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setRowSearch("");
+                setQuickFilter("all");
+              }}
+              className="spark-btn-ghost !py-1 !px-3 !text-xs cursor-pointer"
+            >
+              Reset table filter
+            </button>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -316,7 +504,7 @@ const BuyerReportBody: React.FC<{
                 </tr>
               </thead>
               <tbody>
-                {reportRows.map((r) => (
+                {filteredReportRows.map((r) => (
                   <tr
                     key={r.storeKey}
                     style={{ borderTop: "1px solid var(--spark-border)" }}

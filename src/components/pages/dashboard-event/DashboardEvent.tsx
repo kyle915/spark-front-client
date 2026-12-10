@@ -36,11 +36,12 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import { InkSwitch } from "@/motion/InkSwitch";
 import { ArrowDown, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { useNavigate } from "react-router";
-import {
-  BrandComparePanel,
-  BrandViewSwitch,
-} from "@/components/brandGroup/BrandCompare";
+import { BrandViewSwitch } from "@/components/brandGroup/BrandViewSwitch";
 import { useBrandView } from "@/components/brandGroup/useBrandView";
+
+const LazyBrandComparePanel = lazy(
+  () => import("@/components/brandGroup/BrandCompare"),
+);
 import {
   readOpsAnalyticsCollapsed,
   writeOpsAnalyticsCollapsed,
@@ -352,7 +353,9 @@ function DashboardInner() {
         />
 
         {comparing && tenantId ? (
-          <BrandComparePanel tenantId={tenantId} canManageAccess={isAdmin} />
+          <Suspense fallback={<PanelSkeleton label="Loading portfolio" />}>
+            <LazyBrandComparePanel tenantId={tenantId} canManageAccess={isAdmin} />
+          </Suspense>
         ) : (
           <>
             {isAdmin ? (

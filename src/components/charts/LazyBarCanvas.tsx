@@ -1,9 +1,14 @@
 import "@/lib/sparkChartRegister";
-import { Bar } from "react-chartjs-2";
-import type { ComponentProps } from "react";
+import { forwardRef } from "react";
+import type { Chart as ChartJS } from "chart.js";
+import { Bar, type ChartProps } from "react-chartjs-2";
 
-export type LazyBarCanvasProps = ComponentProps<typeof Bar>;
+export type LazyBarCanvasProps = Omit<ChartProps<"bar">, "type">;
 
-export default function LazyBarCanvas(props: LazyBarCanvasProps) {
-  return <Bar {...props} />;
-}
+const LazyBarCanvas = forwardRef<ChartJS<"bar"> | undefined, LazyBarCanvasProps>(
+  function LazyBarCanvas(props, ref) {
+    return <Bar ref={ref} {...props} />;
+  },
+);
+
+export default LazyBarCanvas;

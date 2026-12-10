@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s22o",
+    date: "December 10, 2026",
+    title: "Approvals Split-Pane Triage, Store Dossier Briefs, Buyer Report Filters, Home Cold-Boot Diet & Deferred Charts/QR",
+    staffOnly: true,
+    items: [
+      "Added `mode=\"docked\"` (`request-docked-inspector`) to `RequestQuickPeekSheet.tsx` and wired Split-Pane inspection toggles across `SparkApprovals.tsx` and `SparkClientApprovals.tsx` (completing 4/4 review queue parity alongside Receipts, Recaps, and Walk-Ups), while lazy-loading `RecapQuickPeekSheet` on client approvals.",
+      "Added `formatStoreDossierBrief` + 1-click Copy Link / Copy Store Brief and `.editorial-serif italic` pull-quotes on `PublicStoreDossier.tsx`; added inline search, status filter pills (`All`, `Has Recommendation`, `Needs Decision`, `POS Matched`), `formatBuyerReportActionBrief`, and 1-click Package into Buyer Deck on `BuyerReportPage.tsx`.",
+      "Split `BrandViewSwitch.tsx` out of the 1,480-line `BrandCompare.tsx` so `DashboardEvent.tsx` and `SparkClientDashboard.tsx` lazy-load Portfolio Compare on demand; lazy-loaded `SparkOverlay`/`SparkConfirm`/`InviteBAModal` on `SparkBilling.tsx` and `SparkStaffingBoard.tsx`; finished deferring `react-chartjs-2` (`CohortAndRepeatSection`, `ConsumerCharts`, `FeedbackThemes`, `TenantKpiCharts`) and `qrcode.react` (`ClientRebatesPage`, `SparkReceipts`); and replaced the final rainbow pastel / `shadow-xl` shells (`PerformanceInsights`, `DashboardRetail`, `MarketInsightsList`, `CreateUser`, `EventCard`, `RequestCard`) with hairline `.spark-card` ledgers.",
+    ],
+  },
+  {
     id: "2026-12-10s21o",
     date: "December 10, 2026",
     title: "Pitch Shelf-Concept Customizer, StoreSheet Quick Actions, Walk-Up Split Triage, POS/SKU Deck Handoffs & Deferred Chart.js",
@@ -290,6 +301,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s22o",
+  "2026-12-10s22",
   "2026-12-10s21o",
   "2026-12-10s21",
   "2026-12-10s20o",

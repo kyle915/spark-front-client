@@ -58,11 +58,12 @@ import {
 import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
 import { isTorchTenant } from "@/field/torch";
 import { useDashboardProgram } from "@/field/useDashboardProgram";
-import {
-  BrandComparePanel,
-  BrandViewSwitch,
-} from "@/components/brandGroup/BrandCompare";
+import { BrandViewSwitch } from "@/components/brandGroup/BrandViewSwitch";
 import { useBrandView } from "@/components/brandGroup/useBrandView";
+
+const LazyBrandComparePanel = lazy(
+  () => import("@/components/brandGroup/BrandCompare"),
+);
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { ProgramPerformanceStage } from "@/components/charts/ProgramPerformanceStage";
@@ -638,7 +639,9 @@ const ClientInner: React.FC = () => {
       </div>
 
       {brandView === "compare" && tenantId ? (
-        <BrandComparePanel tenantId={tenantId} canManageAccess={false} />
+        <Suspense fallback={<PanelSkeleton label="Loading portfolio" />}>
+          <LazyBrandComparePanel tenantId={tenantId} canManageAccess={false} />
+        </Suspense>
       ) : (<>
 
       <ErrorBoundary fallback={null}>

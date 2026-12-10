@@ -196,9 +196,18 @@ const CreateUser = () => {
   return (
     <Layout>
       <form onSubmit={handleSubmit(onSubmit)} className="w-full">
-        <div className="w-full rounded-3xl bg-base-200 text-base-content border border-[var(--spark-border)] shadow-xl">
-          <div className="p-8 md:p-10 space-y-8">
-            <div className="flex flex-col gap-5 border-b border-[var(--spark-border)]">
+        <div
+          className="w-full spark-card rounded-2xl text-base-content"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <div className="p-6 md:p-8 space-y-6">
+            <div
+              className="flex flex-col gap-4 pb-4"
+              style={{ borderBottom: "1px solid var(--spark-border)" }}
+            >
               <div className="flex items-center justify-between gap-4">
                 <Link
                   to="/users/list"
@@ -208,17 +217,21 @@ const CreateUser = () => {
                   Back to list
                 </Link>
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="flex items-center gap-2 text-3xl font-bold text-primary text-shadow-2xs text-shadow-primary-100">
-                    <PencilIcon className="w-6 h-6" />
-                    <h1>Create User</h1>
-                  </span>
-                </div>
+              <div className="flex items-center gap-2.5">
+                <PencilIcon className="w-5 h-5 opacity-70" />
+                <h1 className="display text-2xl font-bold tracking-tight m-0">
+                  Create User
+                </h1>
               </div>
             </div>
 
-            <section className="space-y-4 rounded-2xl bg-base-300/60 border border-[var(--spark-border)] p-6">
+            <section
+              className="space-y-4 rounded-xl p-5"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
               <div className="flex items-center justify-between">
                 <p className="font-semibold text-lg">Basic Information</p>
                 <span className="text-xs text-base-content/60">

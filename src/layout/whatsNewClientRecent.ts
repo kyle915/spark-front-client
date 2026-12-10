@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s22",
+    date: "December 10, 2026",
+    title: "Docked Approval Inspector, Upgraded Store Dossiers, Buyer Report Filters & Faster Home Loading",
+    items: [
+      "Inspect pending requests side-by-side in a docked Split pane on Approvals without losing your place in the queue, stepping through requests and approving directly from the inspector.",
+      "Shared Store Dossiers now include 1-click Copy Link and Copy Store Brief actions in the header, formatted visit dates, and editorial shopper pull-quotes ready for buyer follow-ups.",
+      "Buyer Report now adds instant store search, quick status pills (Has Recommendation, Needs Decision, POS Matched), 1-click Copy Buyer Brief, and Package into Buyer Deck handoff — alongside faster Home, Billing, and report loading.",
+    ],
+  },
+  {
     id: "2026-12-10s21",
     date: "December 10, 2026",
     title: "Shelf Concept Customization in Buyer Decks, Store Drawer Quick Actions, POS & SKU Briefs & Faster Charts",

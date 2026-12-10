@@ -1,8 +1,8 @@
-import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Bar } from "react-chartjs-2";
-import "@/lib/sparkChartRegister";
 import ChartBlock from "@/components/charts/ChartBlock";
+
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -126,20 +126,22 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
           valueHeader="Recaps"
           tableRows={bars.map((b) => ({ label: b.label, value: b.value }))}
         >
-          <Bar
-            data={{
-              labels: bars.map((b) => shortLabel(b.label)),
-              datasets: [
-                barSeries({
-                  label: "Recaps",
-                  data: bars.map((b) => b.value),
-                  horizontal: true,
-                }),
-              ],
-            }}
-            options={chartOptions<"bar">({ horizontal: true })}
-            plugins={labelsEveryRow(bars.length) ? [everyValue] : []}
-          />
+          <Suspense fallback={null}>
+            <LazyBarCanvas
+              data={{
+                labels: bars.map((b) => shortLabel(b.label)),
+                datasets: [
+                  barSeries({
+                    label: "Recaps",
+                    data: bars.map((b) => b.value),
+                    horizontal: true,
+                  }),
+                ],
+              }}
+              options={chartOptions<"bar">({ horizontal: true })}
+              plugins={labelsEveryRow(bars.length) ? [everyValue] : []}
+            />
+          </Suspense>
         </ChartBlock>
       ) : null}
 

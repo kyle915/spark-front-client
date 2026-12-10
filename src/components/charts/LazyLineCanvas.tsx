@@ -1,9 +1,14 @@
 import "@/lib/sparkChartRegister";
-import { Line } from "react-chartjs-2";
-import type { ComponentProps } from "react";
+import { forwardRef } from "react";
+import type { Chart as ChartJS } from "chart.js";
+import { Line, type ChartProps } from "react-chartjs-2";
 
-export type LazyLineCanvasProps = ComponentProps<typeof Line>;
+export type LazyLineCanvasProps = Omit<ChartProps<"line">, "type">;
 
-export default function LazyLineCanvas(props: LazyLineCanvasProps) {
-  return <Line {...props} />;
-}
+const LazyLineCanvas = forwardRef<ChartJS<"line"> | undefined, LazyLineCanvasProps>(
+  function LazyLineCanvas(props, ref) {
+    return <Line ref={ref} {...props} />;
+  },
+);
+
+export default LazyLineCanvas;

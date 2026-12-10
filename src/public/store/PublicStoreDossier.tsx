@@ -1,6 +1,6 @@
 import React, { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router";
-import { Check, CheckCircle2, Copy, Download, Printer, Send } from "lucide-react";
+import { Check, CheckCircle2, Copy, Download, Link2, Printer, Send } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import {
   downloadCsvFile,
@@ -11,11 +11,13 @@ import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import { formatEventDate } from "@/utils/eventLabel";
 import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
 import {
   StoreFieldSignalsStrip,
   type StoreFieldSignalsData,
 } from "@/components/reports/StoreFieldSignalsStrip";
+import { formatStoreDossierBrief } from "./storeDossierBriefHelpers";
 
 interface StoreDossierStoreData {
   storeKey: string;
@@ -600,6 +602,8 @@ export const PublicStoreDossier: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedBrief, setCopiedBrief] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -739,7 +743,60 @@ export const PublicStoreDossier: React.FC = () => {
         brandLogoUrl={brandLogoUrl}
         status="Store dossier"
         actions={
-          <div className="no-print print:hidden flex items-center gap-2 shrink-0">
+          <div className="no-print print:hidden flex flex-wrap items-center justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="dossier-copy-link-btn"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(window.location.href);
+                  setCopiedLink(true);
+                  window.setTimeout(() => setCopiedLink(false), 2000);
+                } catch {
+                  /* ignore clipboard restrictions */
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              style={{
+                background: "#ffffff",
+                color: ink,
+                border: `1px solid ${border}`,
+              }}
+            >
+              {copiedLink ? (
+                <Check size={13} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
+              ) : (
+                <Link2 size={13} strokeWidth={1.9} aria-hidden="true" />
+              )}
+              <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="dossier-copy-brief-btn"
+              onClick={async () => {
+                const brief = formatStoreDossierBrief(brandName, store, location);
+                try {
+                  await navigator.clipboard.writeText(brief);
+                  setCopiedBrief(true);
+                  window.setTimeout(() => setCopiedBrief(false), 2000);
+                } catch {
+                  /* ignore clipboard restrictions */
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              style={{
+                background: "#ffffff",
+                color: ink,
+                border: `1px solid ${border}`,
+              }}
+            >
+              {copiedBrief ? (
+                <Check size={13} strokeWidth={2.2} style={{ color: okInk }} aria-hidden="true" />
+              ) : (
+                <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
+              )}
+              <span>{copiedBrief ? "Brief copied" : "Copy Store Brief"}</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1099,7 +1156,7 @@ export const PublicStoreDossier: React.FC = () => {
                           onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
                           alt={p.category || "Store photo"}
                           loading="lazy"
-                          className="w-full aspect-[4/3] object-cover block transition-transform duration-200 group-hover:scale-[1.02]"
+                          className="w-full aspect-[4/3] object-cover block"
                         />
                         {isOverflowTile ? (
                           <span
@@ -1156,8 +1213,8 @@ export const PublicStoreDossier: React.FC = () => {
                         key={`${v.date}-${i}`}
                         style={i > 0 ? { borderTop: `1px solid ${border}` } : undefined}
                       >
-                        <td className="py-2 pr-3 font-medium" style={{ color: ink }}>
-                          {v.date || "—"}
+                        <td className="py-2 pr-3 font-medium tab-num" style={{ color: ink }}>
+                          {v.date ? formatEventDate(v.date) || v.date : "—"}
                         </td>
                         <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
                           {v.consumers != null ? v.consumers.toLocaleString("en-US") : "—"}
@@ -1181,14 +1238,13 @@ export const PublicStoreDossier: React.FC = () => {
               <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
                 Shopper Quotes
               </h2>
-              <ul className="m-0 p-0 list-none space-y-2">
+              <ul className="m-0 p-0 list-none space-y-3">
                 {store.comments.slice(0, 8).map((c, idx) => (
                   <li
                     key={idx}
-                    className="text-sm rounded-xl p-3 leading-relaxed"
+                    className="editorial-serif italic text-[15px] leading-relaxed pl-3.5 py-1"
                     style={{
-                      background: "#fafaf6",
-                      border: `1px solid ${border}`,
+                      borderLeft: `2px solid ${border}`,
                       color: ink,
                     }}
                   >

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
@@ -16,15 +16,14 @@ import {
   X,
 } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
-import { BrandCompareGateQuery } from "@/api/queries/BrandCompareGateQuery";
-import type { BrandCompareGateQuery as BrandCompareGateQueryType } from "@api/queries/__generated__/BrandCompareGateQuery.graphql";
 import { BrandGroupAccessQuery } from "@/api/queries/BrandGroupAccessQuery";
 import type { BrandGroupAccessQuery as BrandGroupAccessQueryType } from "@api/queries/__generated__/BrandGroupAccessQuery.graphql";
 import { SetBrandGroupAccessMutation } from "@/api/mutations/SetBrandGroupAccessMutation";
 import type { SetBrandGroupAccessMutation as SetBrandGroupAccessMutationType } from "@api/mutations/__generated__/SetBrandGroupAccessMutation.graphql";
-import SparkOverlay from "@/shared/SparkOverlay";
 import { useAlertStore } from "@/store/alertStore";
-import type { BrandView } from "./useBrandView";
+export { BrandViewSwitch } from "./BrandViewSwitch";
+
+const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import {
   buildGoogleMapsStoreUrl,
   buildPortfolioCsv,
@@ -129,74 +128,6 @@ const PORTFOLIO_QUERY = `
     }
   }
 `;
-
-function SwitchInner({
-  tenantId,
-  view,
-  onChange,
-}: {
-  tenantId: string;
-  view: BrandView;
-  onChange: (next: BrandView) => void;
-}) {
-  const data = useLazyLoadQuery<BrandCompareGateQueryType>(
-    BrandCompareGateQuery,
-    { tenantId },
-    { fetchPolicy: "store-or-network" },
-  );
-  const allowed = data.canCompareBrands;
-  useEffect(() => {
-    if (!allowed && view === "compare") onChange("brand");
-  }, [allowed, view, onChange]);
-  if (!allowed) return null;
-  return (
-    <div
-      role="tablist"
-      aria-label="Brand view"
-      className="inline-flex p-1 rounded-xl print:hidden"
-      style={{ border: "1px solid var(--spark-border)" }}
-    >
-      {(
-        [
-          { key: "brand", label: "This brand" },
-          { key: "compare", label: "Portfolio Portal" },
-        ] as { key: BrandView; label: string }[]
-      ).map((t) => {
-        const active = view === t.key;
-        return (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(t.key)}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer"
-            style={{
-              background: active ? "var(--spark-selected-bg)" : "transparent",
-              color: active ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
-            }}
-          >
-            {t.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Renders nothing unless this brand is in a group the viewer may compare. */
-export function BrandViewSwitch(props: {
-  tenantId: string | null;
-  view: BrandView;
-  onChange: (next: BrandView) => void;
-}) {
-  if (!props.tenantId) return null;
-  return (
-    <Suspense fallback={null}>
-      <SwitchInner tenantId={props.tenantId} view={props.view} onChange={props.onChange} />
-    </Suspense>
-  );
-}
 
 type Period = "30" | "90" | "ytd" | "all" | "custom";
 type PortfolioTab = "overview" | "schedule" | "photos" | "billing";
@@ -1208,7 +1139,7 @@ export function BrandComparePanel({
                           src={photo.thumbUrl || photo.url}
                           alt={`${photo.brandName} at ${photo.storeName}`}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          className="w-full h-full object-cover"
                         />
                         <span
                           className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold"
@@ -1377,98 +1308,100 @@ export function BrandComparePanel({
       )}
 
       {/* Photo Lightbox Overlay */}
-      <SparkOverlay
-        open={activePhoto != null}
-        onClose={() => setLightboxIndex(null)}
-        size="lg"
-        label={activePhoto ? `${activePhoto.brandName} field proof photo` : "Photo preview"}
-      >
-        {activePhoto ? (
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium m-0" style={META}>
-                  {activePhoto.brandName} · {activePhoto.eventDate}
-                </p>
-                <h3 className="text-base font-bold m-0">{activePhoto.storeName}</h3>
+      {activePhoto ? (
+        <Suspense fallback={null}>
+          <LazySparkOverlay
+            open
+            onClose={() => setLightboxIndex(null)}
+            size="lg"
+            label={`${activePhoto.brandName} field proof photo`}
+          >
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-medium m-0" style={META}>
+                    {activePhoto.brandName} · {activePhoto.eventDate}
+                  </p>
+                  <h3 className="text-base font-bold m-0">{activePhoto.storeName}</h3>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {filteredPhotos.length > 1 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxIndex((i) =>
+                            i == null
+                              ? 0
+                              : (i - 1 + filteredPhotos.length) % filteredPhotos.length,
+                          )
+                        }
+                        aria-label="Previous photo"
+                        className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
+                        style={FIELD}
+                      >
+                        <ChevronLeft size={15} />
+                      </button>
+                      <span className="mono text-[11px] px-1 tab-num" style={META}>
+                        {(lightboxIndex ?? 0) + 1} / {filteredPhotos.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxIndex((i) =>
+                            i == null ? 0 : (i + 1) % filteredPhotos.length,
+                          )
+                        }
+                        aria-label="Next photo"
+                        className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
+                        style={FIELD}
+                      >
+                        <ChevronRight size={15} />
+                      </button>
+                    </>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIndex(null)}
+                    aria-label="Close photo preview"
+                    className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
+                    style={FIELD}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                {filteredPhotos.length > 1 ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLightboxIndex((i) =>
-                          i == null
-                            ? 0
-                            : (i - 1 + filteredPhotos.length) % filteredPhotos.length,
-                        )
-                      }
-                      aria-label="Previous photo"
-                      className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
-                      style={FIELD}
-                    >
-                      <ChevronLeft size={15} />
-                    </button>
-                    <span className="mono text-[11px] px-1 tab-num" style={META}>
-                      {(lightboxIndex ?? 0) + 1} / {filteredPhotos.length}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLightboxIndex((i) =>
-                          i == null ? 0 : (i + 1) % filteredPhotos.length,
-                        )
-                      }
-                      aria-label="Next photo"
-                      className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
-                      style={FIELD}
-                    >
-                      <ChevronRight size={15} />
-                    </button>
-                  </>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setLightboxIndex(null)}
-                  aria-label="Close photo preview"
-                  className="w-8 h-8 rounded-lg grid place-items-center cursor-pointer"
-                  style={FIELD}
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            </div>
 
-            <div
-              className="rounded-xl overflow-hidden flex items-center justify-center max-h-[65vh]"
-              style={{ background: "var(--spark-surface-2)" }}
-            >
-              <img
-                src={activePhoto.url}
-                alt={`${activePhoto.brandName} at ${activePhoto.storeName}`}
-                className="max-h-[65vh] w-auto max-w-full object-contain"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span style={SECONDARY}>
-                {activePhoto.caption || "Approved field proof"}
-              </span>
-              <a
-                href={activePhoto.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold underline"
-                style={{ color: "var(--spark-text)" }}
+              <div
+                className="rounded-xl overflow-hidden flex items-center justify-center max-h-[65vh]"
+                style={{ background: "var(--spark-surface-2)" }}
               >
-                Open original
-                <ExternalLink size={12} />
-              </a>
+                <img
+                  src={activePhoto.url}
+                  alt={`${activePhoto.brandName} at ${activePhoto.storeName}`}
+                  className="max-h-[65vh] w-auto max-w-full object-contain"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span style={SECONDARY}>
+                  {activePhoto.caption || "Approved field proof"}
+                </span>
+                <a
+                  href={activePhoto.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold underline"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  Open original
+                  <ExternalLink size={12} />
+                </a>
+              </div>
             </div>
-          </div>
-        ) : null}
-      </SparkOverlay>
+          </LazySparkOverlay>
+        </Suspense>
+      ) : null}
 
       {canManageAccess ? (
         <Suspense fallback={null}>
@@ -1478,3 +1411,5 @@ export function BrandComparePanel({
     </div>
   );
 }
+
+export default BrandComparePanel;

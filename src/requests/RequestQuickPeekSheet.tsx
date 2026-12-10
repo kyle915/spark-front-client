@@ -348,6 +348,8 @@ export const RequestQuickPeekSheet: React.FC<{
   approving?: boolean;
   enableHotkeys?: boolean;
   extraContent?: React.ReactNode;
+  /** Render inside the default slide-over `SparkSheet` or as a docked split-pane inspector. */
+  mode?: "sheet" | "docked";
 }> = ({
   open,
   onOpenChange,
@@ -365,6 +367,7 @@ export const RequestQuickPeekSheet: React.FC<{
   approving = false,
   enableHotkeys = true,
   extraContent,
+  mode = "sheet",
 }) => {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
@@ -558,187 +561,178 @@ export const RequestQuickPeekSheet: React.FC<{
     </div>
   );
 
-  return (
-    <SparkSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      dismissDisabled={approving}
-      side="right"
-      size="md"
-      eyebrow={item.reqLabel}
-      title={item.venue || "Request preview"}
-      headerActions={
-        <div className="inline-flex items-center gap-1">
-          <QuickPeekQueueStepper
-            index={index}
-            total={total}
-            onPrev={() => onStep(-1)}
-            onNext={() => onStep(1)}
-            prevAriaLabel="Previous row (k)"
-            nextAriaLabel="Next row (j)"
-          />
-          <button
-            type="button"
-            onClick={() => onOpenFull(item)}
-            aria-label="Open full view"
-            title="Open full view (Enter)"
-            className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+  const headerControls = (
+    <div className="inline-flex items-center gap-1">
+      <QuickPeekQueueStepper
+        index={index}
+        total={total}
+        onPrev={() => onStep(-1)}
+        onNext={() => onStep(1)}
+        prevAriaLabel="Previous row (k)"
+        nextAriaLabel="Next row (j)"
+      />
+      <button
+        type="button"
+        onClick={() => onOpenFull(item)}
+        aria-label="Open full view"
+        title="Open full view (Enter)"
+        className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+        style={{
+          color: "var(--spark-text-secondary)",
+          border: "1px solid var(--spark-border)",
+          background: "var(--spark-surface)",
+        }}
+      >
+        <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <div ref={menuRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-label="More request actions"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          title="More request actions"
+          className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+          style={{
+            color: "var(--spark-text-secondary)",
+            border: "1px solid var(--spark-border)",
+            background: menuOpen ? "var(--spark-surface-2)" : "var(--spark-surface)",
+          }}
+        >
+          <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        {menuOpen ? (
+          <div
+            role="menu"
+            aria-label="Request actions"
+            className="absolute right-0 mt-1.5 z-50 w-52 rounded-xl p-1.5 flex flex-col gap-0.5"
             style={{
-              color: "var(--spark-text-secondary)",
-              border: "1px solid var(--spark-border)",
               background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+              boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0,0,0,0.2))",
             }}
           >
-            <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          <div ref={menuRef} className="relative">
             <button
               type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="More request actions"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              title="More request actions"
-              className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
-              style={{
-                color: "var(--spark-text-secondary)",
-                border: "1px solid var(--spark-border)",
-                background: menuOpen ? "var(--spark-surface-2)" : "var(--spark-surface)",
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenFull(item);
               }}
+              className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+              style={{ color: "var(--spark-text)" }}
             >
-              <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+              <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>Open full view</span>
             </button>
-            {menuOpen ? (
-              <div
-                role="menu"
-                aria-label="Request actions"
-                className="absolute right-0 mt-1.5 z-50 w-52 rounded-xl p-1.5 flex flex-col gap-0.5"
-                style={{
-                  background: "var(--spark-surface)",
-                  border: "1px solid var(--spark-border)",
-                  boxShadow: "var(--spark-elev-2, 0 12px 32px rgba(0,0,0,0.2))",
+            {item.editHref && onEdit ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onEdit(item);
                 }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
               >
+                <Pencil size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Edit</span>
+              </button>
+            ) : null}
+            {item.venue && item.venue !== "—" ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (mode === "sheet") onOpenChange(false);
+                  openStoreSheet({
+                    requestId: item.id,
+                    storeName: item.venue,
+                    address: item.address ?? undefined,
+                    fallbackTitle: item.venue,
+                  });
+                }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <Store size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Store history</span>
+              </button>
+            ) : null}
+            {!isClient && (canInviteBa || canPostBoard) ? (
+              <div
+                className="my-1"
+                role="separator"
+                style={{
+                  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                }}
+              />
+            ) : null}
+            {!isClient && canInviteBa && onInviteBa ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onInviteBa(item);
+                }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <UserPlus size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Invite BA</span>
+              </button>
+            ) : null}
+            {!isClient && canPostBoard && onPostBoard ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onPostBoard(item);
+                }}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <Megaphone size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Post to board</span>
+              </button>
+            ) : null}
+            {item.reportHref ? (
+              <>
+                <div
+                  className="my-1"
+                  role="separator"
+                  style={{
+                    borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                />
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     setMenuOpen(false);
-                    onOpenFull(item);
+                    onOpenChange(false);
+                    navigate(item.reportHref!);
                   }}
                   className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
                   style={{ color: "var(--spark-text)" }}
                 >
-                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Open full view</span>
+                  <FileText size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Campaign report</span>
                 </button>
-                {item.editHref && onEdit ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onEdit(item);
-                    }}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <Pencil size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Edit</span>
-                  </button>
-                ) : null}
-                {item.venue && item.venue !== "—" ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onOpenChange(false);
-                      openStoreSheet({
-                        requestId: item.id,
-                        storeName: item.venue,
-                        address: item.address ?? undefined,
-                        fallbackTitle: item.venue,
-                      });
-                    }}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <Store size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Store history</span>
-                  </button>
-                ) : null}
-                {!isClient && (canInviteBa || canPostBoard) ? (
-                  <div
-                    className="my-1"
-                    role="separator"
-                    style={{
-                      borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-                    }}
-                  />
-                ) : null}
-                {!isClient && canInviteBa && onInviteBa ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onInviteBa(item);
-                    }}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <UserPlus size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Invite BA</span>
-                  </button>
-                ) : null}
-                {!isClient && canPostBoard && onPostBoard ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onPostBoard(item);
-                    }}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    <Megaphone size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Post to board</span>
-                  </button>
-                ) : null}
-                {item.reportHref ? (
-                  <>
-                    <div
-                      className="my-1"
-                      role="separator"
-                      style={{
-                        borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-                      }}
-                    />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onOpenChange(false);
-                        navigate(item.reportHref!);
-                      }}
-                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left spark-row-hover cursor-pointer"
-                      style={{ color: "var(--spark-text)" }}
-                    >
-                      <FileText size={13} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Campaign report</span>
-                    </button>
-                  </>
-                ) : null}
-              </div>
+              </>
             ) : null}
           </div>
-        </div>
-      }
-      footer={stickyFooter}
-    >
+        ) : null}
+      </div>
+    </div>
+  );
+
+  const inspectorBody = (
       <div className="space-y-4 spark-scale">
         {/* Status & metadata pills */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1252,6 +1246,76 @@ export const RequestQuickPeekSheet: React.FC<{
           </div>
         ) : null}
       </div>
+  );
+
+  if (mode === "docked") {
+    if (!open) return null;
+    return (
+      <aside
+        data-testid="request-docked-inspector"
+        aria-label={`Inspecting ${item.venue || item.reqLabel}`}
+        className="spark-card p-4 xl:sticky xl:top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4"
+      >
+        <div
+          className="flex items-start justify-between gap-2 pb-3"
+          style={{
+            borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          <div className="min-w-0">
+            <p
+              className="label-mini m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {item.reqLabel}
+            </p>
+            <h2 className="display text-base font-bold truncate m-0 mt-0.5">
+              {item.venue || "Request preview"}
+            </h2>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {headerControls}
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              aria-label="Close docked inspector"
+              className="w-7 h-7 rounded-lg grid place-items-center transition hover:bg-[rgba(var(--spark-ink-rgb),0.06)] cursor-pointer"
+              style={{
+                color: "var(--spark-text-secondary)",
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+              }}
+            >
+              <X size={13} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        {inspectorBody}
+        <div
+          className="pt-3"
+          style={{
+            borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          {stickyFooter}
+        </div>
+      </aside>
+    );
+  }
+
+  return (
+    <SparkSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissDisabled={approving}
+      side="right"
+      size="md"
+      eyebrow={item.reqLabel}
+      title={item.venue || "Request preview"}
+      headerActions={headerControls}
+      footer={stickyFooter}
+    >
+      {inspectorBody}
     </SparkSheet>
   );
 };

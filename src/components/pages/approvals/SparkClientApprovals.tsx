@@ -1,4 +1,5 @@
 import {
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -7,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router";
-import { Calendar } from "lucide-react";
+import { Calendar, PanelRight } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { formatEventDate } from "@/utils/eventLabel";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -29,11 +30,17 @@ import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import {
-  RecapQuickPeekSheet,
-  type RecapQuickPeekItem,
-} from "@/recap/RecapQuickPeekSheet";
-import { stepQuickPeekIndex } from "@/requests/quickPeekNav";
+import type { RecapQuickPeekItem } from "@/recap/RecapQuickPeekSheet";
+import { stepQuickPeekIndex, type QuickPeekItem } from "@/requests/quickPeekNav";
+
+const LazyRecapQuickPeekSheet = lazy(() =>
+  import("@/recap/RecapQuickPeekSheet").then((m) => ({
+    default: m.RecapQuickPeekSheet,
+  })),
+);
+const LazyRequestQuickPeekSheet = lazy(
+  () => import("@/requests/RequestQuickPeekSheet"),
+);
 import { useAuthStore } from "@/store/authStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
@@ -1294,44 +1301,46 @@ const ClientApprovalsMerged: React.FC<{
         ) => submitPeekSignoff(item, "has_feedback", comment);
 
         return (
-          <RecapQuickPeekSheet
-            recap={peekRecap}
-            nextRecap={nextPeekRecap}
-            open={peekRecap !== null}
-            onOpenChange={(next) => {
-              if (!next && !peekApproving) setPeekIndex(null);
-            }}
-            index={clampedIdx ?? 0}
-            total={filteredRows.length}
-            onPrev={() =>
-              setPeekIndex((cur) =>
-                cur == null
-                  ? null
-                  : stepQuickPeekIndex(cur, filteredRows.length, -1),
-              )
-            }
-            onNext={() =>
-              setPeekIndex((cur) =>
-                cur == null
-                  ? null
-                  : stepQuickPeekIndex(cur, filteredRows.length, 1),
-              )
-            }
-            isClient
-            allowClientApprove
-            approving={peekApproving}
-            onApprove={approveFromPeek}
-            onApproveAndNext={approveFromPeek}
-            onRequestFeedback={requestChangesFromPeek}
-            onOpenFull={(item) => {
-              setPeekIndex(null);
-              navigate(
-                item.kind === "custom"
-                  ? `/recap/view-custom/${item.uuid}`
-                  : `/recap/view/${item.uuid}`,
-              );
-            }}
-          />
+          <Suspense fallback={null}>
+            <LazyRecapQuickPeekSheet
+              recap={peekRecap}
+              nextRecap={nextPeekRecap}
+              open={peekRecap !== null}
+              onOpenChange={(next) => {
+                if (!next && !peekApproving) setPeekIndex(null);
+              }}
+              index={clampedIdx ?? 0}
+              total={filteredRows.length}
+              onPrev={() =>
+                setPeekIndex((cur) =>
+                  cur == null
+                    ? null
+                    : stepQuickPeekIndex(cur, filteredRows.length, -1),
+                )
+              }
+              onNext={() =>
+                setPeekIndex((cur) =>
+                  cur == null
+                    ? null
+                    : stepQuickPeekIndex(cur, filteredRows.length, 1),
+                )
+              }
+              isClient
+              allowClientApprove
+              approving={peekApproving}
+              onApprove={approveFromPeek}
+              onApproveAndNext={approveFromPeek}
+              onRequestFeedback={requestChangesFromPeek}
+              onOpenFull={(item) => {
+                setPeekIndex(null);
+                navigate(
+                  item.kind === "custom"
+                    ? `/recap/view-custom/${item.uuid}`
+                    : `/recap/view/${item.uuid}`,
+                );
+              }}
+            />
+          </Suspense>
         );
       })()}
     </div>
@@ -1712,9 +1721,12 @@ const ClientRequestApprovalsInner: React.FC<{
   scope: ActiveTerritoryScope;
   onResetToNational: () => void;
 }> = ({ scope, onResetToNational }) => {
+  const navigate = useNavigate();
   const { tenantId } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
   const [decidedIds, setDecidedIds] = useState<Set<string>>(() => new Set());
+  const [splitInspect, setSplitInspect] = useState(false);
+  const [approvingPeekId, setApprovingPeekId] = useState<string | null>(null);
   useEffect(() => {
     return subscribeRequestApprovalChanged(
       () => {
@@ -2020,6 +2032,25 @@ const ClientRequestApprovalsInner: React.FC<{
         products: focusedRequest.products,
       }
     : null;
+  const focusedRequestPeekItem: QuickPeekItem | null = focusedRequest
+    ? {
+        uuid: focusedRequest.uuid,
+        id: focusedRequest.id,
+        reqLabel: focusedRequest.reqLabel,
+        venue: focusedRequest.venue,
+        address: focusedRequest.address,
+        dateLabel: [focusedRequest.date, focusedRequest.timeLabel]
+          .filter(Boolean)
+          .join(" · "),
+        statusLabel: "Pending approval",
+        statusSlug: "pending",
+        type: focusedRequest.typeLabel || "Demo",
+        requester: focusedRequest.requester || "",
+        skus: focusedRequest.products,
+        fullHref: `/request/view/${focusedRequest.uuid}`,
+        canApprove: true,
+      }
+    : null;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
@@ -2093,22 +2124,49 @@ const ClientRequestApprovalsInner: React.FC<{
             </span>
           ) : null}
         </div>
-        {visible.length > 1 ? (
-          <input
-            type="search"
-            value={reqSearch}
-            onChange={(e) => setReqSearch(e.target.value)}
-            placeholder="Filter by store, market, REQ-#, or requester…"
-            aria-label="Filter pending requests"
-            className="rounded-xl px-3 py-1.5 text-sm"
-            style={{
-              background: "var(--spark-bg)",
-              border: "1px solid var(--spark-border)",
-              color: "var(--spark-text)",
-              minWidth: 230,
-            }}
-          />
-        ) : null}
+        <div className="flex items-center gap-2 flex-wrap">
+          {visible.length > 1 ? (
+            <input
+              type="search"
+              value={reqSearch}
+              onChange={(e) => setReqSearch(e.target.value)}
+              placeholder="Filter by store, market, REQ-#, or requester…"
+              aria-label="Filter pending requests"
+              className="rounded-xl px-3 py-1.5 text-sm"
+              style={{
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+                minWidth: 230,
+              }}
+            />
+          ) : null}
+          {filteredRequests.length > 0 ? (
+            <button
+              type="button"
+              data-testid="client-approvals-split-inspect-toggle"
+              onClick={() => setSplitInspect((v) => !v)}
+              aria-pressed={splitInspect}
+              aria-label="Split inspect pane"
+              title="Toggle full docked request inspector side-by-side"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+              style={{
+                background: splitInspect
+                  ? "var(--spark-selected-bg)"
+                  : "var(--spark-surface)",
+                color: splitInspect
+                  ? "var(--spark-selected-ink)"
+                  : "var(--spark-text-secondary)",
+                border: splitInspect
+                  ? "1px solid transparent"
+                  : "1px solid var(--spark-border)",
+              }}
+            >
+              <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
+              <span>Split</span>
+            </button>
+          ) : null}
+        </div>
       </div>
       {filteredRequests.length === 0 ? (
         <div
@@ -2142,16 +2200,52 @@ const ClientRequestApprovalsInner: React.FC<{
       )}
       </div>
 
-      <ApprovalStoreTriagePane
-        item={focusedRequestTriage}
-        index={safeFocusedReqIdx}
-        total={filteredRequests.length}
-        onStep={(delta) =>
-          setFocusedReqIdx((cur) =>
-            stepQuickPeekIndex(cur, filteredRequests.length, delta),
-          )
-        }
-      />
+      {splitInspect && focusedRequest && focusedRequestPeekItem ? (
+        <Suspense fallback={null}>
+          <LazyRequestQuickPeekSheet
+            mode="docked"
+            open
+            onOpenChange={(next) => {
+              if (!next) setSplitInspect(false);
+            }}
+            item={focusedRequestPeekItem}
+            index={safeFocusedReqIdx}
+            total={filteredRequests.length}
+            approving={approvingPeekId === focusedRequest.id}
+            onStep={(delta) =>
+              setFocusedReqIdx((cur) =>
+                stepQuickPeekIndex(cur, filteredRequests.length, delta),
+              )
+            }
+            onOpenFull={(item) =>
+              navigate(item.fullHref, { state: { from: "/my-approvals" } })
+            }
+            onApprove={async () => {
+              if (approvingPeekId) return;
+              setApprovingPeekId(focusedRequest.id);
+              const ok = await approveOneRequest(focusedRequest);
+              setApprovingPeekId(null);
+              if (ok) {
+                handleDecided(focusedRequest, "approved");
+              } else {
+                setReqBulkNote("Couldn't approve that request — try again.");
+              }
+            }}
+          />
+        </Suspense>
+      ) : (
+        <ApprovalStoreTriagePane
+          item={focusedRequestTriage}
+          index={safeFocusedReqIdx}
+          total={filteredRequests.length}
+          onStep={(delta) =>
+            setFocusedReqIdx((cur) =>
+              stepQuickPeekIndex(cur, filteredRequests.length, delta),
+            )
+          }
+          onQuickPeek={() => setSplitInspect(true)}
+        />
+      )}
     </div>
   );
 };

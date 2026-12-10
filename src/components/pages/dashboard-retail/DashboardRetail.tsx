@@ -139,13 +139,10 @@ export default function DashboardRetail() {
   );
 
   const quarterStyles = [
-    { color: "bg-blue-50 dark:bg-blue-900/10", border: "border-blue-300" },
-    { color: "bg-green-50 dark:bg-green-900/10", border: "border-green-300" },
-    {
-      color: "bg-yellow-50 dark:bg-yellow-900/10",
-      border: "border-yellow-300",
-    },
-    { color: "bg-pink-50 dark:bg-pink-900/10", border: "border-pink-300" },
+    { color: "bg-base-100", border: "border-[var(--spark-border)]" },
+    { color: "bg-base-100", border: "border-[var(--spark-border)]" },
+    { color: "bg-base-100", border: "border-[var(--spark-border)]" },
+    { color: "bg-base-100", border: "border-[var(--spark-border)]" },
   ];
 
   const monthLabels = [

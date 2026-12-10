@@ -1,4 +1,5 @@
 import {
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -35,9 +36,10 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import SparkConfirm from "@/shared/SparkConfirm";
-import SparkOverlay from "@/shared/SparkOverlay";
 import { LeafTabs } from "@/motion/LeafTabs";
+
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
+const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { InvoicesQuery } from "@/api/queries/InvoicesQuery";
 import type {
@@ -225,7 +227,7 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({
   </div>
 );
 
-const ConfirmDialog = SparkConfirm;
+const ConfirmDialog = LazySparkConfirm;
 
 // ─── Line-item editor (responsive stacked mobile + 5-col desktop) ──────
 type DraftLine = {
@@ -589,12 +591,13 @@ const InvoiceFormModal: React.FC<{
   };
 
   return (
-    <SparkOverlay
-      onClose={onClose}
-      saving={inFlight}
-      size="lg"
-      label={existing ? `Edit invoice ${existing.number}` : "New invoice"}
-    >
+    <Suspense fallback={null}>
+      <LazySparkOverlay
+        onClose={onClose}
+        saving={inFlight}
+        size="lg"
+        label={existing ? `Edit invoice ${existing.number}` : "New invoice"}
+      >
       <div className="max-h-[84dvh] flex flex-col">
         <div
           className="flex items-center justify-between px-5 sm:px-6 py-4 shrink-0"
@@ -700,7 +703,8 @@ const InvoiceFormModal: React.FC<{
           </button>
         </div>
       </div>
-    </SparkOverlay>
+      </LazySparkOverlay>
+    </Suspense>
   );
 };
 
@@ -1576,30 +1580,32 @@ const BillingLedgerBody: React.FC<{
       )}
 
       {!readOnly && pendingDelete && (
-        <ConfirmDialog
-          title="Delete invoice?"
-          kicker="Delete"
-          tone="danger"
-          confirmLabel="Delete invoice"
-          busy={deletingId === pendingDelete.id}
-          body={
-            <>
-              <span
-                className="font-semibold"
-                style={{ color: "var(--spark-text)" }}
-              >
-                {pendingDelete.number}
-              </span>{" "}
-              for {pendingDelete.clientName} will be removed. This can&apos;t be
-              undone.
-            </>
-          }
-          onConfirm={() => confirmDelete(pendingDelete)}
-          onCancel={() => {
-            if (deletingId) return;
-            setPendingDelete(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            title="Delete invoice?"
+            kicker="Delete"
+            tone="danger"
+            confirmLabel="Delete invoice"
+            busy={deletingId === pendingDelete.id}
+            body={
+              <>
+                <span
+                  className="font-semibold"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {pendingDelete.number}
+                </span>{" "}
+                for {pendingDelete.clientName} will be removed. This can&apos;t be
+                undone.
+              </>
+            }
+            onConfirm={() => confirmDelete(pendingDelete)}
+            onCancel={() => {
+              if (deletingId) return;
+              setPendingDelete(null);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );
@@ -1897,7 +1903,8 @@ const GenerateFromEventsModal: React.FC<{
   };
 
   return (
-    <SparkOverlay onClose={onClose} saving={generating} size="md">
+    <Suspense fallback={null}>
+      <LazySparkOverlay onClose={onClose} saving={generating} size="md">
       <div
         className="p-5 space-y-4"
         style={{
@@ -2009,7 +2016,8 @@ const GenerateFromEventsModal: React.FC<{
           </div>
         </form>
       </div>
-    </SparkOverlay>
+      </LazySparkOverlay>
+    </Suspense>
   );
 };
 

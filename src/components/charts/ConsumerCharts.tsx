@@ -1,9 +1,9 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Line } from "react-chartjs-2";
-import "@/lib/sparkChartRegister";
 import ChartBlock from "@/components/charts/ChartBlock";
+
+const LazyLineCanvas = lazy(() => import("@/components/charts/LazyLineCanvas"));
 import { ChartHeadlineMetric } from "@/components/charts/ChartHeadlineMetric";
 import { ChartHoverCard } from "@/components/charts/ChartHoverCard";
 import { RankedBarList, RankedBarModeToggle } from "@/components/charts/RankedBarList";
@@ -741,22 +741,24 @@ const WeeklyPlot: React.FC<{
           {hoverCardData ? (
             <ChartHoverCard data={hoverCardData} xPct={hoveredXPct} />
           ) : null}
-          <Line
-            ref={attachChartRef}
-            key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${overlayMetric}-${focusTypical ? "typical" : "full"}`}
-            aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
-            data={{
-              labels: trend.labels,
-              datasets,
-            }}
-            options={lineOptions}
-            plugins={[
-              lastValue,
-              hoverCrosshairPlugin,
-              ...(benchmarkAndPeakPlugin ? [benchmarkAndPeakPlugin] : []),
-              ...(cappedPeakPlugin ? [cappedPeakPlugin] : []),
-            ]}
-          />
+          <Suspense fallback={null}>
+            <LazyLineCanvas
+              ref={attachChartRef}
+              key={`${appearance}-${metric}-${Boolean(alignedPrior)}-${overlayMetric}-${focusTypical ? "typical" : "full"}`}
+              aria-label={`${axisCopy.title}: ${trend.labels.length} weeks, peak ${count(peakVal)}`}
+              data={{
+                labels: trend.labels,
+                datasets,
+              }}
+              options={lineOptions}
+              plugins={[
+                lastValue,
+                hoverCrosshairPlugin,
+                ...(benchmarkAndPeakPlugin ? [benchmarkAndPeakPlugin] : []),
+                ...(cappedPeakPlugin ? [cappedPeakPlugin] : []),
+              ]}
+            />
+          </Suspense>
         </div>
       </ChartBlock>
       {focusTypical && spikeMeta ? (

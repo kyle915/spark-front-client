@@ -28,7 +28,7 @@ import {
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
-import { AlertTriangle, ArrowUpRight, Check, CheckCircle2, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, CheckCircle2, PanelRight, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { type QuickPeekItem } from "@/requests/quickPeekNav";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
@@ -536,6 +536,7 @@ const ApprovalsInner: React.FC = () => {
   // Index of the keyboard-focused row (j/k navigation). -1 = no focus.
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
   const [peekOpen, setPeekOpen] = useState(false);
+  const [splitInspect, setSplitInspect] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const matchesSearch = (r: Row, q: string) => {
     if (!q) return true;
@@ -1158,6 +1159,29 @@ const ApprovalsInner: React.FC = () => {
       )}
       <button
         type="button"
+        data-testid="approvals-split-inspect-toggle"
+        onClick={() => setSplitInspect((v) => !v)}
+        aria-pressed={splitInspect}
+        aria-label="Split inspect pane"
+        title="Dock full Request Inspector side-by-side"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+        style={{
+          background: splitInspect
+            ? "var(--spark-selected-bg)"
+            : "var(--spark-surface)",
+          color: splitInspect
+            ? "var(--spark-selected-ink)"
+            : "var(--spark-text-secondary)",
+          border: splitInspect
+            ? "1px solid transparent"
+            : "1px solid var(--spark-border)",
+        }}
+      >
+        <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
+        <span>Split</span>
+      </button>
+      <button
+        type="button"
         onClick={() => setShowHelp(true)}
         className="mono text-[10px] px-2 py-1 rounded-md"
         title="Keyboard shortcuts"
@@ -1513,25 +1537,65 @@ const ApprovalsInner: React.FC = () => {
           ))}
         </div>
 
-        <Suspense fallback={null}>
-          <ApprovalStoreTriagePane
-            item={triageItem}
-            index={activeTriageIdx}
-            total={rows.length}
-            isClient={false}
-            onStep={(delta) =>
-              setFocusedIdx((i) =>
-                Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + delta)),
-              )
-            }
-            onQuickPeek={() => {
-              if (activeTriageIdx >= 0) {
-                setFocusedIdx(activeTriageIdx);
-                setPeekOpen(true);
+        {splitInspect && Boolean(peekItem) ? (
+          <Suspense fallback={null}>
+            <RequestQuickPeekSheet
+              mode="docked"
+              open
+              onOpenChange={(next) => {
+                if (!next && busyId) return;
+                setSplitInspect(next);
+              }}
+              item={peekItem}
+              index={activeTriageIdx}
+              total={rows.length}
+              enableHotkeys={false}
+              approving={Boolean(focusedRow && busyId === focusedRow.id)}
+              onStep={(delta) =>
+                setFocusedIdx((i) =>
+                  Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + delta)),
+                )
               }
-            }}
-          />
-        </Suspense>
+              onOpenFull={(item) =>
+                navigate(item.fullHref, { state: { from: "/approvals" } })
+              }
+              onEdit={(item) => {
+                if (!item.editHref) return;
+                navigate(item.editHref, { state: { from: "/approvals" } });
+              }}
+              onApprove={() => {
+                if (focusedRow) setApproving(focusedRow);
+              }}
+              onDecline={() => {
+                if (focusedRow) setDeclining(focusedRow);
+              }}
+            />
+          </Suspense>
+        ) : (
+          <Suspense fallback={null}>
+            <ApprovalStoreTriagePane
+              item={triageItem}
+              index={activeTriageIdx}
+              total={rows.length}
+              isClient={false}
+              onStep={(delta) =>
+                setFocusedIdx((i) =>
+                  Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + delta)),
+                )
+              }
+              onQuickPeek={() => {
+                if (activeTriageIdx >= 0) {
+                  setFocusedIdx(activeTriageIdx);
+                  if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+                    setSplitInspect(true);
+                  } else {
+                    setPeekOpen(true);
+                  }
+                }
+              }}
+            />
+          </Suspense>
+        )}
       </div>
       {BulkBar}
 

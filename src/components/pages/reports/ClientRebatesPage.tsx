@@ -1,6 +1,5 @@
 import React, { lazy, Suspense, useMemo, useRef, useState, useTransition } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { QRCodeCanvas } from "qrcode.react";
 import { Check, Copy, Download, QrCode, Search, Ticket, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -28,6 +27,7 @@ import {
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
+const LazyQrCodeCanvas = lazy(() => import("@/shared/LazyQrCodeCanvas"));
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const FIELD_STYLE = {
   border: "1px solid var(--spark-border)",
@@ -210,7 +210,9 @@ const CampaignQrCard: React.FC<{
           style={{ background: "var(--spark-surface)", ...BORDER }}
         >
           <div ref={qrWrapRef} className="bg-white p-2 rounded-lg">
-            <QRCodeCanvas value={shareUrl} size={116} />
+            <Suspense fallback={<div className="w-[116px] h-[116px]" />}>
+              <LazyQrCodeCanvas value={shareUrl} size={116} />
+            </Suspense>
           </div>
           <div className="space-y-1.5 text-xs min-w-0 flex-1">
             <p className="font-semibold m-0">Shelf talker / tabletop QR</p>

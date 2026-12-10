@@ -1,11 +1,11 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Bar } from "react-chartjs-2";
 import type { Plugin } from "chart.js";
 import { CalendarPlus, Download, Layers, Repeat } from "lucide-react";
 import { buildRebookOneVisitWinnersUrl } from "./repeatWinnersUrl";
-import "@/lib/sparkChartRegister";
+
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 import {
   TenantCohortMatrixQuery,
   TenantRepeatVisitCurveQuery,
@@ -455,13 +455,15 @@ const RepeatVisitBody: React.FC<{
           secondaryHeader="Demos"
           height={210}
         >
-          <Bar
-            data={chartData}
-            options={chartOptions<"bar">({
-              format: hasConversion ? percentLabel : undefined,
-            })}
-            plugins={[allLabels]}
-          />
+          <Suspense fallback={null}>
+            <LazyBarCanvas
+              data={chartData}
+              options={chartOptions<"bar">({
+                format: hasConversion ? percentLabel : undefined,
+              })}
+              plugins={[allLabels]}
+            />
+          </Suspense>
         </ChartBlock>
 
         <div className="space-y-3">
@@ -791,13 +793,15 @@ export const SalesConversionVelocityPanel: React.FC<{
         }))}
         height={256}
       >
-        <Bar
-          data={chartData}
-          options={chartOptions<"bar">({
-            format: mode === "conversion" ? percentLabel : undefined,
-          })}
-          plugins={avgBenchmarkPlugin ? [allLabels, avgBenchmarkPlugin] : [allLabels]}
-        />
+        <Suspense fallback={null}>
+          <LazyBarCanvas
+            data={chartData}
+            options={chartOptions<"bar">({
+              format: mode === "conversion" ? percentLabel : undefined,
+            })}
+            plugins={avgBenchmarkPlugin ? [allLabels, avgBenchmarkPlugin] : [allLabels]}
+          />
+        </Suspense>
       </ChartBlock>
       <div className="flex justify-end">
         <a

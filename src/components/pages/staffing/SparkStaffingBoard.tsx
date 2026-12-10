@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { StaffingBoardQuery } from "@/api/queries/StaffingBoardQuery";
@@ -12,12 +12,13 @@ import { BulkAssignAmbassadorMutation } from "@/api/mutations/BulkAssignAmbassad
 import type { BulkAssignAmbassadorMutation as BulkAssignAmbassadorMutationType } from "@api/mutations/__generated__/BulkAssignAmbassadorMutation.graphql";
 import { RebookLastCrewMutation } from "@/api/mutations/RebookLastCrewMutation";
 import type { RebookLastCrewMutation as RebookLastCrewMutationType } from "@api/mutations/__generated__/RebookLastCrewMutation.graphql";
-import InviteBAModal from "@/requests/InviteBAModal";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import SparkOverlay from "@/shared/SparkOverlay";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+
+const LazyInviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
+const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
@@ -174,7 +175,8 @@ export const BulkBaPicker: React.FC<{
   const search = useDebouncedValue(q.trim(), 250);
 
   return (
-    <SparkOverlay onClose={onClose} saving={busy} size="md" label="Assign a BA">
+    <Suspense fallback={null}>
+      <LazySparkOverlay onClose={onClose} saving={busy} size="md" label="Assign a BA">
       <div
         className="overflow-hidden flex flex-col"
         style={{ maxHeight: "80vh" }}
@@ -235,7 +237,8 @@ export const BulkBaPicker: React.FC<{
           </button>
         </div>
       </div>
-    </SparkOverlay>
+      </LazySparkOverlay>
+    </Suspense>
   );
 };
 
@@ -945,16 +948,18 @@ const Inner: React.FC<{
       )}
 
       {assign && (
-        <InviteBAModal
-          eventId={assign.eventId}
-          alreadyInvitedAmbassadorIds={assign.alreadyIds}
-          eventDate={assign.eventDate}
-          eventAddress={assign.eventAddress}
-          onClose={() => setAssign(null)}
-          onInvited={() => {
-            onAssigned();
-          }}
-        />
+        <Suspense fallback={null}>
+          <LazyInviteBAModal
+            eventId={assign.eventId}
+            alreadyInvitedAmbassadorIds={assign.alreadyIds}
+            eventDate={assign.eventDate}
+            eventAddress={assign.eventAddress}
+            onClose={() => setAssign(null)}
+            onInvited={() => {
+              onAssigned();
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

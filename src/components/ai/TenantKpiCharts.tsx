@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { fetchQuery } from "react-relay";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
-import "@/lib/sparkChartRegister";
-import { Bar, Line } from "react-chartjs-2";
 import ChartBlock from "@/components/charts/ChartBlock";
+
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
+const LazyLineCanvas = lazy(() => import("@/components/charts/LazyLineCanvas"));
 import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import {
   computeMonthlyConversionSeries,
@@ -242,27 +243,29 @@ export const MonthlyTrendSection: React.FC<{
             tableRows={tableRows}
             defaultMode={defaultTableMode ? "table" : "chart"}
           >
-            <Line
-              data={{
-                labels,
-                datasets: [
-                  lineSeries({
-                    label: focusedSingle.measureLabel,
-                    data: focusedSingle.values,
-                    area: true,
-                  }),
-                ],
-              }}
-              options={
-                focusedSingle.kind === "percent"
-                  ? chartOptions<"line">({ format: percentLabel })
-                  : chartOptions<"line">()
-              }
-              plugins={[
-                focusedSingle.kind === "percent" ? lastPctValue : lastValue,
-                hoverCrosshairPlugin,
-              ]}
-            />
+            <Suspense fallback={null}>
+              <LazyLineCanvas
+                data={{
+                  labels,
+                  datasets: [
+                    lineSeries({
+                      label: focusedSingle.measureLabel,
+                      data: focusedSingle.values,
+                      area: true,
+                    }),
+                  ],
+                }}
+                options={
+                  focusedSingle.kind === "percent"
+                    ? chartOptions<"line">({ format: percentLabel })
+                    : chartOptions<"line">()
+                }
+                plugins={[
+                  focusedSingle.kind === "percent" ? lastPctValue : lastValue,
+                  hoverCrosshairPlugin,
+                ]}
+              />
+            </Suspense>
           </ChartBlock>
         ) : (
           <div className="spark-chart-empty min-h-[180px]">
@@ -332,20 +335,22 @@ export const MonthlyTrendSection: React.FC<{
         tableRows={primaryTableRows}
         defaultMode={defaultTableMode ? "table" : "chart"}
       >
-        <Bar
-          data={{
-            labels,
-            datasets: measures.map((m, i) =>
-              barSeries({
-                label: m.label,
-                data: m.data,
-                // Colour only tells several measures apart; one is ink.
-                color: several ? seriesColor(i) : undefined,
-              }),
-            ),
-          }}
-          options={chartOptions<"bar">({ legend: several })}
-        />
+        <Suspense fallback={null}>
+          <LazyBarCanvas
+            data={{
+              labels,
+              datasets: measures.map((m, i) =>
+                barSeries({
+                  label: m.label,
+                  data: m.data,
+                  // Colour only tells several measures apart; one is ink.
+                  color: several ? seriesColor(i) : undefined,
+                }),
+              ),
+            }}
+            options={chartOptions<"bar">({ legend: several })}
+          />
+        </Suspense>
       </ChartBlock>
       <ChartBlock
         title="Recaps by month"
@@ -356,14 +361,16 @@ export const MonthlyTrendSection: React.FC<{
         tableRows={recapsTableRows}
         defaultMode={defaultTableMode ? "table" : "chart"}
       >
-        <Line
-          data={{
-            labels,
-            datasets: [lineSeries({ label: "Recaps", data: recaps, area: true })],
-          }}
-          options={chartOptions<"line">()}
-          plugins={[lastValue, hoverCrosshairPlugin]}
-        />
+        <Suspense fallback={null}>
+          <LazyLineCanvas
+            data={{
+              labels,
+              datasets: [lineSeries({ label: "Recaps", data: recaps, area: true })],
+            }}
+            options={chartOptions<"line">()}
+            plugins={[lastValue, hoverCrosshairPlugin]}
+          />
+        </Suspense>
       </ChartBlock>
       {sparseCount > 0 && (
         <p className="text-xs" style={NOTE_STYLE}>
