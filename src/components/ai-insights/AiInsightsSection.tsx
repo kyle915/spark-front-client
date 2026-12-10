@@ -20,15 +20,15 @@ const focusTabs = [
   {
     value: "feedback",
     label: "Customer Feedback Analysis",
-    icon: <MessageSquare size={18} />,
+    icon: <MessageSquare size={15} strokeWidth={1.85} />,
     category: "Customer Feedback",
     description:
-      "AI-powered analysis of customer satisfaction, service quality, and overall experience feedback.",
+      "Structured synthesis of customer satisfaction, service quality, and store execution notes.",
   },
   {
     value: "trends",
     label: "Metric Behavior & Trends",
-    icon: <TrendingUp size={18} />,
+    icon: <TrendingUp size={15} strokeWidth={1.85} />,
     category: "Metric Trends",
     description:
       "Key performance metrics, conversions, and pattern recognition over time from recap aggregates.",
@@ -36,7 +36,7 @@ const focusTabs = [
   {
     value: "products",
     label: "Product Comments Analysis",
-    icon: <Package size={18} />,
+    icon: <Package size={15} strokeWidth={1.85} />,
     category: "Product Analysis",
     description:
       "SKU sampling and sales breakdown from filed recaps — top movers and week-over-week shifts.",
@@ -174,7 +174,14 @@ function AiInsightsWithAggregates({
   const renderInsightsByPriority = (items: AIInsightItem[]) => {
     if (!items.length) {
       return (
-        <div className="rounded-xl border border-dashed border-base-300 bg-base-200/50 p-6 text-center text-base-content/70">
+        <div
+          className="rounded-xl p-6 text-center text-xs"
+          style={{
+            border: "1px dashed var(--spark-border)",
+            background: "var(--spark-surface-2, transparent)",
+            color: "var(--spark-text-meta)",
+          }}
+        >
           No data available.
         </div>
       );
@@ -185,15 +192,15 @@ function AiInsightsWithAggregates({
     const low = items.filter((i) => i.priority === "Low");
 
     return (
-      <div className="transition-colors duration-300">
+      <div className="space-y-4">
         {high.length > 0 && (
-          <div className="mb-6">
+          <div>
             <AiInsightCard insight={high[0]} compact={false} />
           </div>
         )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 items-start">
           {[...high.slice(1), ...medium, ...low].map((insight, i) => (
-            <AiInsightCard key={i} insight={insight} compact />
+            <AiInsightCard key={insight.id || i} insight={insight} compact />
           ))}
         </div>
       </div>
@@ -203,75 +210,76 @@ function AiInsightsWithAggregates({
   if (isLoading) return <AiInsightsSkeleton />;
 
   return (
-    <div className="w-full relative rounded-2xl p-0.5 overflow-hidden">
-      <div
-        className="
-          relative rounded-2xl 
-          bg-base-100 dark:bg-base-100
-          border border-base-300/60 
-          shadow-lg 
-          transition-colors duration-300
-          p-0
-        "
-      >
-        <div className="px-6 pt-6 transition-colors duration-300">
-          <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-extrabold">Customer Feedback Synthesis</h2>
-            <span className="ml-1 badge badge-primary badge-lg font-semibold gap-1 rounded-full">
-              {totalNewInsights} New
+    <section className="spark-card p-5 sm:p-6 space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="display text-lg sm:text-xl font-bold m-0">
+              Customer Feedback Synthesis
+            </h2>
+            <span
+              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold tab-num"
+              style={{
+                background: "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.05))",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text-secondary)",
+              }}
+            >
+              {totalNewInsights} {totalNewInsights === 1 ? "signal" : "signals"}
             </span>
           </div>
-          <p className="text-xs text-base-content/70 mt-1">
+          <p
+            className="text-xs mt-1 m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
             Structured synthesis of shopper feedback, service quality, and recurring store notes.
           </p>
         </div>
 
-        <div className="mt-6 px-6 transition-colors duration-300">
-          <div
-            className="
-              flex flex-wrap gap-2 justify-between 
-              bg-base-200/70 dark:bg-base-300/20
-              rounded-lg p-2
-              transition-colors duration-300
-            "
-          >
-            {focusTabs.map((tab) => (
-              <button
-                key={tab.value}
-                onClick={() => setActiveTab(tab.value)}
-                className={`
-                  flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md cursor-pointer
-                  transition-all duration-300
-                  ${
-                    activeTab === tab.value
-                      ? "bg-primary text-primary-content shadow-md"
-                      : "text-base-content/70 hover:bg-base-300/90 hover:shadow-md dark:hover:bg-base-300/10"
-                  }
-                `}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="pt-6 pb-8 transition-colors duration-300">
-            {focusTabs.map(
-              (tab) =>
-                tab.value === activeTab && (
-                  <div key={tab.value}>
-                    <h3 className="text-xl font-bold mb-2">{tab.label}</h3>
-                    <p className="text-base-content/70 mb-6">{tab.description}</p>
-                    {renderInsightsByPriority(
-                      combinedInsights.filter((i) => i.category === tab.category),
-                    )}
-                  </div>
-                ),
-            )}
-          </div>
+        <div className="pill-group" role="tablist" aria-label="Feedback synthesis view">
+          {focusTabs.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.value}
+              onClick={() => setActiveTab(tab.value)}
+              className={`pill-btn inline-flex items-center gap-1.5 ${
+                activeTab === tab.value ? "on" : ""
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          ))}
         </div>
       </div>
-    </div>
+
+      <div
+        className="pt-4"
+        style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+      >
+        {focusTabs.map(
+          (tab) =>
+            tab.value === activeTab && (
+              <div key={tab.value} className="space-y-4">
+                <div>
+                  <h3 className="display text-base font-bold m-0">{tab.label}</h3>
+                  <p
+                    className="text-xs mt-0.5 m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {tab.description}
+                  </p>
+                </div>
+                {renderInsightsByPriority(
+                  combinedInsights.filter((i) => i.category === tab.category),
+                )}
+              </div>
+            ),
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -283,13 +291,17 @@ export function AiInsightsSection({
 
   if (!tenantId) {
     return (
-      <div className="w-full relative rounded-2xl p-0.5 overflow-hidden">
-        <div className="relative rounded-2xl bg-base-100 border border-base-300/60 shadow-lg p-6">
-          <div className="rounded-xl border border-dashed border-base-300 bg-base-200/60 p-6 text-center text-base-content/70">
-            Please select a brand workspace to view customer feedback synthesis.
-          </div>
+      <section className="spark-card p-6">
+        <div
+          className="rounded-xl p-6 text-center text-xs"
+          style={{
+            border: "1px dashed var(--spark-border)",
+            color: "var(--spark-text-meta)",
+          }}
+        >
+          Please select a brand workspace to view customer feedback synthesis.
         </div>
-      </div>
+      </section>
     );
   }
 

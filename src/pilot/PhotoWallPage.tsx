@@ -2,7 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
-import { ArrowRight, Download, ExternalLink, Pin, Search, X } from "lucide-react";
+import { ArrowRight, Download, ExternalLink, Link2, Pin, Search, X } from "lucide-react";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -15,6 +15,9 @@ import { PitchDeckQueriesPhotoWallQuery } from "@/api/queries/PitchDeckQueries";
 import type { PitchDeckQueriesPhotoWallQuery as PhotoWallQueryType } from "@/api/queries/__generated__/PitchDeckQueriesPhotoWallQuery.graphql";
 import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMutations";
 import type { PitchDeckMutationsTogglePinMutation as TogglePinType } from "@/api/mutations/__generated__/PitchDeckMutationsTogglePinMutation.graphql";
+import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabilityMutations";
+import type { DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation as CreateAlbumType } from "@api/mutations/__generated__/DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation.graphql";
+import { photoAlbumPublicUrl } from "@/utils/publicHosts";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { directThumbUrl, thumbSources } from "@/utils/thumb";
 import SparkThumb from "@/shared/SparkThumb";
@@ -72,6 +75,7 @@ type WallHeaderSummary = {
   total: number;
   pinnedCount: number;
   zipProgress: { done: number; total: number } | null;
+  sharingAlbum: boolean;
 };
 
 const EMPTY_WALL_OPTIONS: WallFilterOptions = {
@@ -123,6 +127,7 @@ const PhotoWallBody: React.FC<{
   onSummary: (summary: WallHeaderSummary) => void;
   onOptions: (opts: WallFilterOptions) => void;
   zipTriggerRef: React.MutableRefObject<(() => void) | null>;
+  shareTriggerRef: React.MutableRefObject<(() => void) | null>;
   fetchKey: number;
   bump: () => void;
 }> = ({
@@ -141,10 +146,12 @@ const PhotoWallBody: React.FC<{
   onSummary,
   onOptions,
   zipTriggerRef,
+  shareTriggerRef,
   fetchKey,
   bump,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantId = useAuthStore((s) => s.tenantId);
   const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const vars = {
     startDate,
@@ -170,6 +177,9 @@ const PhotoWallBody: React.FC<{
   const [loadingMore, setLoadingMore] = useState(false);
   const [commitPin, pinInFlight] = useMutation<TogglePinType>(
     PitchDeckMutationsTogglePinMutation,
+  );
+  const [commitAlbumShare, sharingAlbum] = useMutation<CreateAlbumType>(
+    CreatePhotoAlbumShareLinkMutation,
   );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -259,6 +269,60 @@ const PhotoWallBody: React.FC<{
     }
   }, [visiblePhotos, zipProgress, tenantSlug, pinnedOnly, market, retailer, endDate, showAlert]);
 
+  const shareCuratedAlbum = useCallback(() => {
+    if (sharingAlbum || visiblePhotos.length === 0 || !tenantId) return;
+    const pinnedInView = visiblePhotos.filter((p) => p.isPinned);
+    const chosen = (pinnedInView.length > 0 ? pinnedInView : visiblePhotos).slice(0, 48);
+    const scopeLabel = [retailer, market, category].filter(Boolean).join(" · ");
+    const title = scopeLabel
+      ? `Curated Field Album · ${scopeLabel}`
+      : pinnedInView.length > 0
+        ? "Pinned Field Proof Album"
+        : "Curated Field Photo Album";
+    const note =
+      pinnedInView.length > 0
+        ? `${chosen.length} pinned proof photo${chosen.length === 1 ? "" : "s"} curated from the Photo Wall.`
+        : `${chosen.length} field activation photo${chosen.length === 1 ? "" : "s"} curated from the Photo Wall.`;
+
+    commitAlbumShare({
+      variables: {
+        tenantId: String(tenantId),
+        title,
+        photoIds: chosen.map((p) => p.id),
+        note,
+      },
+      onCompleted: (res) => {
+        const out = res.createPhotoAlbumShareLink;
+        if (!out?.ok || !out.token) {
+          showAlert(out?.message || "Could not create photo album share link.", "error");
+          return;
+        }
+        const url = photoAlbumPublicUrl(out.token);
+        void navigator.clipboard
+          ?.writeText(url)
+          .then(() => {
+            showAlert(
+              `Curated album link copied (${out.photoCount} photo${out.photoCount === 1 ? "" : "s"}).`,
+              "success",
+            );
+          })
+          .catch(() => {
+            showAlert(`Curated album link ready: ${url}`, "success");
+          });
+      },
+      onError: () => showAlert("Could not create photo album share link.", "error"),
+    });
+  }, [
+    sharingAlbum,
+    visiblePhotos,
+    tenantId,
+    retailer,
+    market,
+    category,
+    commitAlbumShare,
+    showAlert,
+  ]);
+
   useEffect(() => {
     zipTriggerRef.current = () => {
       void downloadWallZip();
@@ -269,6 +333,15 @@ const PhotoWallBody: React.FC<{
   }, [downloadWallZip, zipTriggerRef]);
 
   useEffect(() => {
+    shareTriggerRef.current = () => {
+      shareCuratedAlbum();
+    };
+    return () => {
+      shareTriggerRef.current = null;
+    };
+  }, [shareCuratedAlbum, shareTriggerRef]);
+
+  useEffect(() => {
     onSummary({
       loaded: true,
       visibleCount: visiblePhotos.length,
@@ -276,8 +349,17 @@ const PhotoWallBody: React.FC<{
       total,
       pinnedCount,
       zipProgress,
+      sharingAlbum,
     });
-  }, [visiblePhotos.length, photos.length, total, pinnedCount, zipProgress, onSummary]);
+  }, [
+    visiblePhotos.length,
+    photos.length,
+    total,
+    pinnedCount,
+    zipProgress,
+    sharingAlbum,
+    onSummary,
+  ]);
 
   const lightboxPhotos: PhotoLightboxItem[] = useMemo(
     () =>
@@ -571,9 +653,11 @@ export const PhotoWallPage: React.FC = () => {
     total: 0,
     pinnedCount: 0,
     zipProgress: null,
+    sharingAlbum: false,
   });
   const [filterOptions, setFilterOptions] = useState<WallFilterOptions>(EMPTY_WALL_OPTIONS);
   const zipTriggerRef = useRef<(() => void) | null>(null);
+  const shareTriggerRef = useRef<(() => void) | null>(null);
 
   const mergeOptions = useCallback((next: WallFilterOptions) => {
     setFilterOptions((prev) => ({
@@ -691,6 +775,21 @@ export const PhotoWallPage: React.FC = () => {
         }
         action={
           <div className="flex items-center gap-2 flex-wrap">
+            {summary.visibleCount > 0 ? (
+              <button
+                type="button"
+                data-testid="photo-wall-share-album-btn"
+                disabled={summary.sharingAlbum}
+                onClick={() => shareTriggerRef.current?.()}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition hover:opacity-85"
+                style={GHOST_BTN_STYLE}
+              >
+                <Link2 size={13.5} strokeWidth={1.9} aria-hidden />
+                <span>
+                  {summary.sharingAlbum ? "Creating link…" : "Share Album"}
+                </span>
+              </button>
+            ) : null}
             {summary.visibleCount > 0 ? (
               <button
                 type="button"
@@ -908,6 +1007,7 @@ export const PhotoWallPage: React.FC = () => {
           onSummary={setSummary}
           onOptions={mergeOptions}
           zipTriggerRef={zipTriggerRef}
+          shareTriggerRef={shareTriggerRef}
           fetchKey={fetchKey}
           bump={() => setFetchKey((k) => k + 1)}
         />

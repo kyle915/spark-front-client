@@ -28,10 +28,7 @@ type InsightItem = {
   label: string;
   main: string;
   sub: string;
-  subColor: string;
   icon: typeof Target;
-  borderFrom: string;
-  borderTo: string;
 };
 
 function formatMonth(month: string) {
@@ -57,10 +54,7 @@ function buildInsights(data?: InsightsData): InsightItem[] {
       label: "TOP CONVERTING MARKET",
       main: data.topConvertingMarket.marketName,
       sub: `${data.topConvertingMarket.conversionRate}% conversion rate`,
-      subColor: "text-orange-600",
       icon: Target,
-      borderFrom: "from-orange-400",
-      borderTo: "to-orange-600",
     });
   }
 
@@ -70,10 +64,7 @@ function buildInsights(data?: InsightsData): InsightItem[] {
       label: "HIGHEST WILLINGNESS TO BUY",
       main: data.highestWillingnessToBuy.marketName,
       sub: `${data.highestWillingnessToBuy.willingCount.toLocaleString()} consumers willing`,
-      subColor: "text-emerald-600",
       icon: ShoppingCart,
-      borderFrom: "from-emerald-400",
-      borderTo: "to-emerald-600",
     });
   }
 
@@ -83,10 +74,7 @@ function buildInsights(data?: InsightsData): InsightItem[] {
       label: "STRONGEST BRAND AWARENESS",
       main: data.strongestBrandAwareness.marketName,
       sub: `${data.strongestBrandAwareness.brandAwareCount.toLocaleString()} aware consumers`,
-      subColor: "text-blue-600",
       icon: Eye,
-      borderFrom: "from-blue-400",
-      borderTo: "to-blue-600",
     });
   }
 
@@ -95,11 +83,8 @@ function buildInsights(data?: InsightsData): InsightItem[] {
       id: 4,
       label: "MOST ACTIVE MONTH",
       main: formatMonth(data.bestMonth.month),
-      sub: `${data.bestMonth.recapsCount} events • ${data.bestMonth.consumersCount.toLocaleString()} consumers`,
-      subColor: "text-purple-600",
+      sub: `${data.bestMonth.recapsCount} events · ${data.bestMonth.consumersCount.toLocaleString()} consumers`,
       icon: CalendarDays,
-      borderFrom: "from-purple-400",
-      borderTo: "to-purple-600",
     });
   }
 
@@ -116,42 +101,71 @@ export default function VerticalPerformanceInsights({
   if (!insights.length) return null;
 
   return (
-    <section className="space-y-4 w-full flex flex-col">
-      <h2 className="text-xl font-bold flex items-center gap-2 justify-center">
-        <Target className="text-primary w-6 h-6" />
-        Performance Insights
-      </h2>
+    <section className="spark-card p-5 w-full flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <Target
+          size={16}
+          strokeWidth={1.85}
+          style={{ color: "var(--spark-text-meta)" }}
+          aria-hidden="true"
+        />
+        <h2
+          className="display text-base font-bold m-0"
+          style={{ color: "var(--spark-text)" }}
+        >
+          Performance Highlights
+        </h2>
+      </div>
 
-      <div className="flex-1 overflow-y-auto no-scrollbar pr-1">
-        <div className="flex flex-col gap-4 pb-2">
-          {insights.map((item) => (
-            <div
-              key={item.id}
-              className={`p-0.5 rounded-2xl bg-linear-to-r ${item.borderFrom} ${item.borderTo}
-              shadow-md hover:shadow-xl transition-all duration-300`}
+      <div className="flex flex-col">
+        {insights.map((item, idx) => (
+          <div
+            key={item.id}
+            className="flex items-start gap-3 py-3"
+            style={
+              idx > 0
+                ? {
+                    borderTop:
+                      "1px solid var(--spark-hairline, var(--spark-border))",
+                  }
+                : undefined
+            }
+          >
+            <span
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+              style={{
+                background:
+                  "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.04))",
+                border: "1px solid var(--spark-hairline, var(--spark-border))",
+                color: "var(--spark-text-secondary)",
+              }}
+              aria-hidden="true"
             >
-              <div className="flex gap-4 items-center p-4 rounded-2xl bg-base-100 dark:bg-base-200">
-                <div className="w-14 h-14 flex items-center justify-center rounded-xl bg-base-200 dark:bg-base-300 shadow">
-                  <item.icon className={`w-7 h-7 ${item.subColor}`} />
-                </div>
+              <item.icon size={15} strokeWidth={1.8} />
+            </span>
 
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-base-content/60 tracking-wide">
-                    {item.label}
-                  </span>
-
-                  <span className="text-lg font-bold text-base-content">
-                    {item.main}
-                  </span>
-
-                  <span className={`text-sm font-semibold ${item.subColor}`}>
-                    {item.sub}
-                  </span>
-                </div>
-              </div>
+            <div className="min-w-0 flex-1">
+              <p
+                className="label-mini m-0"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {item.label}
+              </p>
+              <p
+                className="display text-sm sm:text-base font-bold truncate m-0 mt-0.5"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {item.main}
+              </p>
+              <p
+                className="text-xs font-medium tab-num m-0 mt-0.5"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                {item.sub}
+              </p>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
     </section>
   );

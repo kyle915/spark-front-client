@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s19o",
+    date: "December 10, 2026",
+    title: "Pitch Shelf-Concept Pipeline, Docked Split-Pane Recap Triage, Wave 2 Hairline Cleanup & Route Chunk Diet",
+    staffOnly: true,
+    items: [
+      "Wired `extract_shelf_concept_from_tenant` into `spark-api` `brand_insights/pitch_decks.py` (`_tenant_brand_snapshot` + `_sanitize_public_deck_payload`) and added conditional `shelf-concept` slides across `PublicPitch.tsx`, `PitchSlideFilmstrip`, `buyerDeckPptx.ts`, and `sandboxHelpers.ts` (zero migrations).",
+      "Fixed the live `/api/public/photo-album/:token` payload shape in `PublicPhotoAlbum.tsx` (supporting nested `brand.name`/`brand.logoUrl`/`note` alongside legacy keys), upgraded `/photo-album/:token`, `/program/:token`, and `/invoice/:token` with editorial serif/photo-frame parity, and wired 1-click `Share Album` on `PhotoWallPage.tsx`.",
+      "Added docked Split-Pane Quick Inspect (`mode=\"docked\"`) to `RecapQuickPeekSheet.tsx` and `/recaps/list` (`SparkRecapsList.tsx`), Distributor Shelf Fix Pack exports on `ShelfVoicePage.tsx`, Supply Runway bars + 3PL Restock Brief on `ClientSampleStockPage.tsx`, Wave 2 hairline cleanup (`AiInsightCard`, `AiInsightsSection`, `QuarterSummaryCards`, `VerticalPerformanceInsights`, `ExecutiveInsightsStrip`), and lazy-loaded secondary modals/sheets in `PlanDetail`, `SparkInbox`, `SparkApprovals`, and `RecapCustomView`.",
+    ],
+  },
+  {
     id: "2026-12-10s18o",
     date: "December 10, 2026",
     title: "Anti-AI Design System Pass: Self-Hosted Geist & Newsreader, Zero Sparkles Sweep, Hairline Ledgers & Lookbook Leave-Behinds",
@@ -258,6 +269,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s19o",
+  "2026-12-10s19",
   "2026-12-10s18o",
   "2026-12-10s18",
   "2026-12-09s17o",

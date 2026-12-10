@@ -97,6 +97,7 @@ export function RecapQuickPeekSheet({
   nextRecap,
   open,
   onOpenChange,
+  mode = "sheet",
   index,
   total,
   onPrev,
@@ -123,6 +124,7 @@ export function RecapQuickPeekSheet({
   nextRecap?: RecapQuickPeekItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  mode?: "sheet" | "docked";
   index: number;
   total: number;
   onPrev: () => void;
@@ -409,26 +411,12 @@ export function RecapQuickPeekSheet({
       ? photos.length
       : Math.max(photos.length, recap.fileCount);
 
-  return (
-    <SparkSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      dismissDisabled={approving}
-      side="right"
-      eyebrow={`Recap quick peek · ${shortCode}`}
-      title={recap.name}
-      headerActions={
-        <QuickPeekQueueStepper
-          index={index}
-          total={total}
-          onPrev={onPrev}
-          onNext={onNext}
-          prevAriaLabel="Previous recap"
-          nextAriaLabel="Next recap"
-        />
-      }
-    >
-      <div className="flex flex-col h-full min-h-[68dvh] justify-between gap-5">
+  const inspectorBody = (
+      <div
+        className={`flex flex-col justify-between gap-5 ${
+          mode === "docked" ? "" : "h-full min-h-[68dvh]"
+        }`}
+      >
         <div className="space-y-4">
           <div className="flex items-center gap-2 flex-wrap">
             <span
@@ -1062,6 +1050,77 @@ export function RecapQuickPeekSheet({
           </a>
         </div>
       </div>
+  );
+
+  if (mode === "docked") {
+    if (!open) return null;
+    return (
+      <aside
+        data-testid="recap-docked-inspector"
+        aria-label={`Inspecting ${recap.name}`}
+        className="spark-card p-4 xl:sticky xl:top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4"
+      >
+        <div
+          className="flex items-start justify-between gap-2 pb-3"
+          style={{
+            borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+          }}
+        >
+          <div className="min-w-0">
+            <p
+              className="label-mini m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Recap quick peek · {shortCode}
+            </p>
+            <h2 className="display text-base font-bold truncate m-0 mt-0.5">
+              {recap.name}
+            </h2>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <QuickPeekQueueStepper
+              index={index}
+              total={total}
+              onPrev={onPrev}
+              onNext={onNext}
+              prevAriaLabel="Previous recap"
+              nextAriaLabel="Next recap"
+            />
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              aria-label="Close docked inspector"
+              className="spark-btn-ghost !px-2 !py-1 text-xs rounded-lg cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+        {inspectorBody}
+      </aside>
+    );
+  }
+
+  return (
+    <SparkSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissDisabled={approving}
+      side="right"
+      eyebrow={`Recap quick peek · ${shortCode}`}
+      title={recap.name}
+      headerActions={
+        <QuickPeekQueueStepper
+          index={index}
+          total={total}
+          onPrev={onPrev}
+          onNext={onNext}
+          prevAriaLabel="Previous recap"
+          nextAriaLabel="Next recap"
+        />
+      }
+    >
+      {inspectorBody}
     </SparkSheet>
   );
 }

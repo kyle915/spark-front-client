@@ -1,4 +1,4 @@
-import { Component, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { fetchQuery, useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { commitLocalUpdate, type IEnvironment } from "relay-runtime";
@@ -25,19 +25,21 @@ import {
   notifyRequestApprovalChanged,
   subscribeRequestApprovalChanged,
 } from "@/requests/requestApprovalSync";
-import { SparkConfirm } from "@/shared/SparkConfirm";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
 import { AlertTriangle, ArrowUpRight, Check, CheckCircle2, RefreshCw, ShieldCheck, X } from "lucide-react";
-import RequestQuickPeekSheet from "@/requests/RequestQuickPeekSheet";
 import { type QuickPeekItem } from "@/requests/quickPeekNav";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
-import ApprovalStoreTriagePane, {
-  type TriagePaneItem,
-} from "./ApprovalStoreTriagePane";
+import type { TriagePaneItem } from "./ApprovalStoreTriagePane";
+
+const SparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
+const SparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
+const RequestQuickPeekSheet = lazy(
+  () => import("@/requests/RequestQuickPeekSheet"),
+);
+const ApprovalStoreTriagePane = lazy(() => import("./ApprovalStoreTriagePane"));
 import { runBoundedConcurrentApprovals } from "./clientApprovalTriage";
 import { decodeReqLabel } from "./decodeReqLabel";
 
@@ -1511,71 +1513,79 @@ const ApprovalsInner: React.FC = () => {
           ))}
         </div>
 
-        <ApprovalStoreTriagePane
-          item={triageItem}
-          index={activeTriageIdx}
-          total={rows.length}
-          isClient={false}
-          onStep={(delta) =>
-            setFocusedIdx((i) =>
-              Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + delta)),
-            )
-          }
-          onQuickPeek={() => {
-            if (activeTriageIdx >= 0) {
-              setFocusedIdx(activeTriageIdx);
-              setPeekOpen(true);
+        <Suspense fallback={null}>
+          <ApprovalStoreTriagePane
+            item={triageItem}
+            index={activeTriageIdx}
+            total={rows.length}
+            isClient={false}
+            onStep={(delta) =>
+              setFocusedIdx((i) =>
+                Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + delta)),
+              )
             }
-          }}
-        />
+            onQuickPeek={() => {
+              if (activeTriageIdx >= 0) {
+                setFocusedIdx(activeTriageIdx);
+                setPeekOpen(true);
+              }
+            }}
+          />
+        </Suspense>
       </div>
       {BulkBar}
 
-      <RequestQuickPeekSheet
-        open={peekOpen && Boolean(peekItem)}
-        onOpenChange={(next) => {
-          if (!next && busyId) return;
-          setPeekOpen(next);
-        }}
-        item={peekItem}
-        index={activeTriageIdx}
-        total={rows.length}
-        enableHotkeys={false}
-        approving={Boolean(focusedRow && busyId === focusedRow.id)}
-        onStep={(delta) =>
-          setFocusedIdx((i) =>
-            Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + delta)),
-          )
-        }
-        onOpenFull={(item) => {
-          setPeekOpen(false);
-          navigate(item.fullHref, { state: { from: "/approvals" } });
-        }}
-        onEdit={(item) => {
-          if (!item.editHref) return;
-          setPeekOpen(false);
-          navigate(item.editHref, { state: { from: "/approvals" } });
-        }}
-        onApprove={() => {
-          if (focusedRow) setApproving(focusedRow);
-        }}
-        onDecline={() => {
-          if (focusedRow) setDeclining(focusedRow);
-        }}
-      />
+      {peekOpen && Boolean(peekItem) ? (
+        <Suspense fallback={null}>
+          <RequestQuickPeekSheet
+            open={peekOpen && Boolean(peekItem)}
+            onOpenChange={(next) => {
+              if (!next && busyId) return;
+              setPeekOpen(next);
+            }}
+            item={peekItem}
+            index={activeTriageIdx}
+            total={rows.length}
+            enableHotkeys={false}
+            approving={Boolean(focusedRow && busyId === focusedRow.id)}
+            onStep={(delta) =>
+              setFocusedIdx((i) =>
+                Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + delta)),
+              )
+            }
+            onOpenFull={(item) => {
+              setPeekOpen(false);
+              navigate(item.fullHref, { state: { from: "/approvals" } });
+            }}
+            onEdit={(item) => {
+              if (!item.editHref) return;
+              setPeekOpen(false);
+              navigate(item.editHref, { state: { from: "/approvals" } });
+            }}
+            onApprove={() => {
+              if (focusedRow) setApproving(focusedRow);
+            }}
+            onDecline={() => {
+              if (focusedRow) setDeclining(focusedRow);
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       {RecentlyDecided}
 
       {/* Keyboard shortcuts help — appears on '?' key or '?' button click.
           Lifted from the Gmail/Linear playbook: power users want these,
           mouse users never see them. */}
-      <SparkOverlay
-        open={showHelp}
-        onClose={() => setShowHelp(false)}
-        priority={LAYER_PRIORITY.SHEET}
-        size="md"
-        label="Keyboard shortcuts"
-      >
+      {showHelp ? (
+        <Suspense fallback={null}>
+          <SparkOverlay
+            open={showHelp}
+            onClose={() => setShowHelp(false)}
+            priority={LAYER_PRIORITY.SHEET}
+            size="md"
+            label="Keyboard shortcuts"
+          >
         <p
           className="mono text-[10px] mb-1"
           style={{
@@ -1641,23 +1651,27 @@ const ApprovalsInner: React.FC = () => {
             ESC
           </button>
         </div>
-      </SparkOverlay>
+          </SparkOverlay>
+        </Suspense>
+      ) : null}
 
       {/* Bulk approve confirmation. Selected rows get approved sequentially
           so backend errors don't blast all at once and the user gets a
           clean success/fail count. */}
-      <SparkOverlay
-        open={bulkConfirm}
-        onClose={() => {
-          if (bulkBusy) return;
-          setBulkConfirm(false);
-          setBulkSilent(false);
-        }}
-        priority={LAYER_PRIORITY.TOP}
-        saving={bulkBusy}
-        size="md"
-        label={`Approve ${selectedCount} requests`}
-      >
+      {bulkConfirm ? (
+        <Suspense fallback={null}>
+          <SparkOverlay
+            open={bulkConfirm}
+            onClose={() => {
+              if (bulkBusy) return;
+              setBulkConfirm(false);
+              setBulkSilent(false);
+            }}
+            priority={LAYER_PRIORITY.TOP}
+            saving={bulkBusy}
+            size="md"
+            label={`Approve ${selectedCount} requests`}
+          >
         <p
           className="mono text-[10px] mb-1"
           style={{
@@ -1776,24 +1790,28 @@ const ApprovalsInner: React.FC = () => {
                 : `Approve ${selectedCount} & notify`}
           </button>
         </div>
-      </SparkOverlay>
+          </SparkOverlay>
+        </Suspense>
+      ) : null}
 
       {/* Bulk decline modal. Shared reason for the whole batch — each
           requestor still gets a personalised email via the branded
           template, only the reason text is shared. ≥8 chars enforced
           per the single-row decline pattern unless Quiet Mode is on. */}
-      <SparkOverlay
-        open={bulkDeclineOpen}
-        onClose={() => {
-          if (bulkBusy) return;
-          setBulkDeclineOpen(false);
-          setBulkSilent(false);
-        }}
-        priority={LAYER_PRIORITY.TOP}
-        saving={bulkBusy}
-        size="md"
-        label={`Decline ${selectedCount} requests`}
-      >
+      {bulkDeclineOpen ? (
+        <Suspense fallback={null}>
+          <SparkOverlay
+            open={bulkDeclineOpen}
+            onClose={() => {
+              if (bulkBusy) return;
+              setBulkDeclineOpen(false);
+              setBulkSilent(false);
+            }}
+            priority={LAYER_PRIORITY.TOP}
+            saving={bulkBusy}
+            size="md"
+            label={`Decline ${selectedCount} requests`}
+          >
         <p
           className="mono text-[10px] mb-1"
           style={{
@@ -1939,21 +1957,24 @@ const ApprovalsInner: React.FC = () => {
                 : `Decline ${selectedCount} & send note`}
           </button>
         </div>
-      </SparkOverlay>
+          </SparkOverlay>
+        </Suspense>
+      ) : null}
 
       {/* Approve confirmation — in Spark chrome instead of browser-native
           confirm(). Surfaces what actually happens downstream so kyle
           isn't flying blind on a "yes" click. */}
       {approving && (
-        <SparkOverlay
-          onClose={() => {
-            if (!busyId) setApproving(null);
-          }}
-          priority={LAYER_PRIORITY.TOP}
-          saving={Boolean(busyId)}
-          size="md"
-          label={`Approve ${approving.reqId}?`}
-        >
+        <Suspense fallback={null}>
+          <SparkOverlay
+            onClose={() => {
+              if (!busyId) setApproving(null);
+            }}
+            priority={LAYER_PRIORITY.TOP}
+            saving={Boolean(busyId)}
+            size="md"
+            label={`Approve ${approving.reqId}?`}
+          >
             <p className="spark-overlay-kicker" style={{ color: "var(--spark-ok-ink)" }}>
               Approve request
             </p>
@@ -2002,20 +2023,22 @@ const ApprovalsInner: React.FC = () => {
                 Cancel
               </button>
             </div>
-        </SparkOverlay>
+          </SparkOverlay>
+        </Suspense>
       )}
 
       {/* Decline modal — requires a comment per Kyle's spec. The
           comment goes back to the requestor in the branded decline
           email so they can revise/resubmit. */}
       {declining && (
-        <SparkOverlay
-          onClose={() => !busyId && setDeclining(null)}
-          priority={LAYER_PRIORITY.TOP}
-          saving={Boolean(busyId)}
-          size="md"
-          label={`Decline ${declining.reqId}?`}
-        >
+        <Suspense fallback={null}>
+          <SparkOverlay
+            onClose={() => !busyId && setDeclining(null)}
+            priority={LAYER_PRIORITY.TOP}
+            saving={Boolean(busyId)}
+            size="md"
+            label={`Decline ${declining.reqId}?`}
+          >
           <p
             className="mono text-[10px] mb-1"
             style={{
@@ -2137,7 +2160,8 @@ const ApprovalsInner: React.FC = () => {
               {busyId ? "Sending…" : "Decline + send comment"}
             </button>
           </div>
-        </SparkOverlay>
+          </SparkOverlay>
+        </Suspense>
       )}
     </div>
   );
@@ -2599,24 +2623,26 @@ const OpsCleanQueueInner: React.FC = () => {
       </div>
 
       {confirmBrand ? (
-        <SparkConfirm
-          kicker="Confidence-gated recap approval"
-          title={`Approve ${confirmBrand.cleanCount} clean ${confirmBrand.cleanCount === 1 ? "recap" : "recaps"} for ${confirmBrand.tenantName}?`}
-          body={
-            <p className="m-0">
-              Only zero-flag clean recaps belonging to{" "}
-              <strong>{confirmBrand.tenantName}</strong> will be approved and
-              released per this brand&apos;s client notification rules.
-              {confirmBrand.needsEyesCount > 0
-                ? ` ${confirmBrand.needsEyesCount} recap${confirmBrand.needsEyesCount === 1 ? "" : "s"} needing eyes will stay unapproved for manual QA.`
-                : ""}
-            </p>
-          }
-          confirmLabel={`Approve Clean (${confirmBrand.cleanCount})`}
-          busy={approvingTenantId === confirmBrand.tenantId}
-          onConfirm={() => executeBrandBulkApprove(confirmBrand)}
-          onCancel={() => setConfirmBrand(null)}
-        />
+        <Suspense fallback={null}>
+          <SparkConfirm
+            kicker="Confidence-gated recap approval"
+            title={`Approve ${confirmBrand.cleanCount} clean ${confirmBrand.cleanCount === 1 ? "recap" : "recaps"} for ${confirmBrand.tenantName}?`}
+            body={
+              <p className="m-0">
+                Only zero-flag clean recaps belonging to{" "}
+                <strong>{confirmBrand.tenantName}</strong> will be approved and
+                released per this brand&apos;s client notification rules.
+                {confirmBrand.needsEyesCount > 0
+                  ? ` ${confirmBrand.needsEyesCount} recap${confirmBrand.needsEyesCount === 1 ? "" : "s"} needing eyes will stay unapproved for manual QA.`
+                  : ""}
+              </p>
+            }
+            confirmLabel={`Approve Clean (${confirmBrand.cleanCount})`}
+            busy={approvingTenantId === confirmBrand.tenantId}
+            onConfirm={() => executeBrandBulkApprove(confirmBrand)}
+            onCancel={() => setConfirmBrand(null)}
+          />
+        </Suspense>
       ) : null}
     </section>
   );

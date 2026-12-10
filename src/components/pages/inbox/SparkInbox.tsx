@@ -54,7 +54,9 @@ import {
   subscribeAlertsReadChanged,
 } from "@/components/pages/alerts/alertsReadSync";
 import LinkedSheetChip from "@/components/inputs/LinkedSheetChip";
-import RequestQuickPeekSheet from "@/requests/RequestQuickPeekSheet";
+const RequestQuickPeekSheet = lazy(
+  () => import("@/requests/RequestQuickPeekSheet"),
+);
 import {
   stepQuickPeekIndex,
   type QuickPeekItem,
@@ -2031,9 +2033,12 @@ const Inner: React.FC = () => {
             const peekItem = toQuickPeekItem(active);
             const nextPeekItem = toQuickPeekItem(nextPeek);
 
+            if (isDesktopSplit || peekItem === null) return null;
+
             return (
-              <RequestQuickPeekSheet
-                open={!isDesktopSplit && peekItem !== null}
+              <Suspense fallback={null}>
+                <RequestQuickPeekSheet
+                  open={!isDesktopSplit && peekItem !== null}
                 onOpenChange={(next) => {
                   if (!next) {
                     setPeekIndex(null);
@@ -2127,7 +2132,8 @@ const Inner: React.FC = () => {
                     </div>
                   ) : null
                 }
-              />
+                />
+              </Suspense>
             );
           })()}
         </>

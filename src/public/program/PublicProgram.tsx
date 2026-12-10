@@ -258,10 +258,10 @@ const PublicProgram: React.FC = () => {
               Live field program summary
             </p>
             <h1
-              className="display font-semibold mt-1"
+              className="editorial-serif font-medium mt-1"
               style={{
-                fontSize: "clamp(1.75rem, 4vw, 2.5rem)",
-                letterSpacing: "-0.03em",
+                fontSize: "clamp(1.85rem, 4vw, 2.75rem)",
+                letterSpacing: "-0.02em",
                 lineHeight: 1.08,
                 color: text,
                 margin: 0,
@@ -341,7 +341,7 @@ const PublicProgram: React.FC = () => {
                           ? `View all ${data.photos.length} photos (+${overflowPhotoCount} more)`
                           : p.caption || "Inspect field photo"
                       }
-                      className="group relative overflow-hidden text-left p-0 bg-transparent cursor-pointer"
+                      className="group relative overflow-hidden editorial-photo-frame text-left p-0 bg-transparent cursor-pointer"
                       style={{
                         borderRadius: 10,
                         border: `1px solid ${border}`,

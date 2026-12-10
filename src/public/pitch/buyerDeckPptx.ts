@@ -1591,6 +1591,173 @@ async function buildSlideXml(
         );
       });
     }
+  } else if (descriptor.id === "shelf-concept") {
+    const conceptUrl = (data.brand?.shelfConceptImageUrl || "").trim();
+    const conceptImg =
+      fetchPhotos && conceptUrl ? await fetchImageForSlide(conceptUrl) : null;
+    const conceptFormat = clip(
+      data.brand?.shelfConceptFormat || "Eye-level cold-box & endcap set",
+      72,
+    );
+    const conceptNote = clip(
+      data.brand?.shelfConceptNote ||
+        "Proposed retail placement anchored by verified sampling conversion and shelf compliance.",
+      280,
+    );
+    const osaStr =
+      data.shelfCompliance?.osaRatePct != null
+        ? fmtPitchPct(data.shelfCompliance.osaRatePct)
+        : "—";
+    const convStr =
+      kpis.conversionRatePct != null
+        ? fmtPitchPct(kpis.conversionRatePct)
+        : kpis.samplingLiftPct != null
+          ? fmtPitchPct(kpis.samplingLiftPct, true)
+          : "—";
+
+    const plateX = 0.65;
+    const plateY = 1.65;
+    const plateW = 8.15;
+    const plateH = 4.6;
+
+    if (conceptImg) {
+      const rId = registerMedia(ctx, slideImages, conceptImg.data, conceptImg.ext);
+      parts.push(
+        rectShape({
+          id: nextId(),
+          name: "ShelfConceptFrame",
+          x: plateX - 0.04,
+          y: plateY - 0.04,
+          w: plateW + 0.08,
+          h: plateH + 0.08,
+          fill: CARD_HEX,
+          border: BORDER_HEX,
+          rounded: true,
+        }),
+        picShape({
+          id: nextId(),
+          name: "ShelfConceptImg",
+          rId,
+          x: plateX,
+          y: plateY,
+          w: plateW,
+          h: plateH,
+        }),
+      );
+    } else {
+      parts.push(
+        rectShape({
+          id: nextId(),
+          name: "ShelfConceptPlaceholder",
+          x: plateX,
+          y: plateY,
+          w: plateW,
+          h: plateH,
+          fill: SOFT_BG_HEX,
+          border: BORDER_HEX,
+          rounded: true,
+        }),
+        textBox({
+          id: nextId(),
+          name: "ShelfConceptPlaceholderTitle",
+          x: plateX + 0.4,
+          y: plateY + 1.85,
+          w: plateW - 0.8,
+          h: 0.45,
+          text: "PROPOSED SHELF & COLD-BOX PLACEMENT",
+          fontSize: 15,
+          bold: true,
+          color: INK_HEX,
+          align: "ctr",
+        }),
+        textBox({
+          id: nextId(),
+          name: "ShelfConceptPlaceholderSub",
+          x: plateX + 0.6,
+          y: plateY + 2.38,
+          w: plateW - 1.2,
+          h: 0.55,
+          text: conceptFormat,
+          fontSize: 11,
+          color: MUTED_HEX,
+          align: "ctr",
+        }),
+      );
+    }
+
+    const panelX = 9.05;
+    const panelW = 3.63;
+    parts.push(
+      rectShape({
+        id: nextId(),
+        name: "ShelfConceptSpecCard",
+        x: panelX,
+        y: plateY,
+        w: panelW,
+        h: plateH,
+        fill: CARD_HEX,
+        border: BORDER_HEX,
+        rounded: true,
+      }),
+      textBox({
+        id: nextId(),
+        name: "ShelfConceptSpecEyebrow",
+        x: panelX + 0.22,
+        y: plateY + 0.24,
+        w: panelW - 0.44,
+        h: 0.28,
+        text: "FIXTURE CONCEPT",
+        fontSize: 9,
+        bold: true,
+        color: accent,
+      }),
+      textBox({
+        id: nextId(),
+        name: "ShelfConceptFormat",
+        x: panelX + 0.22,
+        y: plateY + 0.56,
+        w: panelW - 0.44,
+        h: 0.65,
+        text: conceptFormat,
+        fontSize: 13,
+        bold: true,
+        color: INK_HEX,
+      }),
+      textBox({
+        id: nextId(),
+        name: "ShelfConceptNote",
+        x: panelX + 0.22,
+        y: plateY + 1.32,
+        w: panelW - 0.44,
+        h: 1.85,
+        text: conceptNote,
+        fontSize: 10,
+        color: MUTED_HEX,
+      }),
+      rectShape({
+        id: nextId(),
+        name: "ShelfConceptStatsBox",
+        x: panelX + 0.22,
+        y: plateY + 3.35,
+        w: panelW - 0.44,
+        h: 1.0,
+        fill: SOFT_BG_HEX,
+        border: BORDER_HEX,
+        rounded: true,
+      }),
+      textBox({
+        id: nextId(),
+        name: "ShelfConceptStatsText",
+        x: panelX + 0.34,
+        y: plateY + 3.5,
+        w: panelW - 0.68,
+        h: 0.72,
+        text: `On-Shelf Availability: ${osaStr}\nDemo Conversion / Lift: ${convStr}`,
+        fontSize: 10,
+        bold: true,
+        color: INK_HEX,
+      }),
+    );
   } else if (descriptor.id === "stores") {
     const stores = (data.topStoreWins || []).slice(0, 8);
     const headers = [

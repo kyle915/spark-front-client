@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s19",
+    date: "December 10, 2026",
+    title: "Shelf Concept Slides in Buyer Decks, Upgraded Shared Photo Albums, Distributor Shelf Fix Packs & Supply Runway Bars",
+    items: [
+      "Retailer Shelf & Cold-Box Concept visuals created in Brand Kit → Visual Studio now appear automatically as a dedicated lookbook slide in shared Buyer Pitch Decks (Deck and Readout views) and export directly into downloaded PowerPoint (.pptx) decks.",
+      "Share curated field photography in one click with the new Share Album button on Photo Wall, opening upgraded editorial Photo Album links with category and market filters, Copy Link, and Photos .zip downloads (plus matching editorial styling on Program Summaries and Invoices).",
+      "Shelf & Voice now adds 1-click Copy Fix Digest and Export Flagged CSV actions grouping out-of-stock, missing-tag, low-facing, and MSRP-drift doors by market for your distributor or broker rep, while Sample Stock adds visual Weeks-of-Supply runway bars and a 1-click Copy 3PL Restock Brief.",
+    ],
+  },
+  {
     id: "2026-12-10s18",
     date: "December 10, 2026",
     title: "Refined Workspace Typography, Unified Home Field Signals, Lookbook Visual Studio & Rebate ROI Benchmarks",

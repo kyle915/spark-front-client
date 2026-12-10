@@ -315,8 +315,8 @@ const PublicInvoice: React.FC = () => {
                 INVOICE
               </p>
               <h1
-                className="display text-3xl font-bold mt-1 tab-num"
-                style={{ letterSpacing: "-0.03em", color: INK }}
+                className="editorial-serif text-3xl sm:text-4xl font-medium mt-1 tab-num"
+                style={{ letterSpacing: "-0.02em", color: INK }}
               >
                 {invoice.number}
               </h1>

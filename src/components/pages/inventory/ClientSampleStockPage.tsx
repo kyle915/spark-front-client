@@ -1,7 +1,7 @@
 import React, { Suspense, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle, ArrowUpRight, Download, Package, Search, Send, Truck, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Copy, Download, Package, Search, Send, Truck, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -18,6 +18,10 @@ import {
   RequestRestockSheet,
   type RestockTargetStockItem,
 } from "./RequestRestockSheet";
+import {
+  computeRunwayBarMeta,
+  format3plRestockBrief,
+} from "./sampleStockRunwayHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const FIELD_STYLE = {
@@ -57,6 +61,7 @@ const SampleStockBody: React.FC<{
   bump: () => void;
 }> = ({ tenantId, fetchKey, bump }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const data = useLazyLoadQuery<WorkspaceQueryType>(
     InventoryWorkspaceQuery,
     { tenantId },
@@ -169,60 +174,62 @@ const SampleStockBody: React.FC<{
 
   return (
     <div className="space-y-6">
-      {/* KPI Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="spark-card p-4">
-          <p className="text-xs font-medium m-0" style={META}>
-            Cases on hand
-          </p>
-          <p className="display text-2xl font-bold tab-num mt-1 m-0">
-            {ws.totalCasesOnHand.toLocaleString("en-US")}
-          </p>
-          <p className="text-[11px] mt-1 m-0" style={META}>
-            Across {markets.length} {markets.length === 1 ? "market" : "markets"}
-          </p>
-        </div>
+      {/* Fused Hairline KPI Band */}
+      <section className="spark-card overflow-hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[var(--spark-hairline,var(--spark-border))]">
+          <div className="p-4">
+            <p className="text-xs font-medium m-0" style={META}>
+              Cases on hand
+            </p>
+            <p className="display text-2xl font-bold tab-num mt-1 m-0">
+              {ws.totalCasesOnHand.toLocaleString("en-US")}
+            </p>
+            <p className="text-[11px] mt-1 m-0" style={META}>
+              Across {markets.length} {markets.length === 1 ? "market" : "markets"}
+            </p>
+          </div>
 
-        <div className="spark-card p-4">
-          <p className="text-xs font-medium m-0" style={META}>
-            Low-stock alerts
-          </p>
-          <p
-            className="display text-2xl font-bold tab-num mt-1 m-0"
-            style={{
-              color:
-                ws.lowStockCount > 0 ? "var(--spark-flag-ink, #a8340f)" : "var(--spark-ok-ink)",
-            }}
-          >
-            {ws.lowStockCount}
-          </p>
-          <p className="text-[11px] mt-1 m-0" style={META}>
-            {ws.lowStockCount > 0 ? "Markets below threshold" : "All markets stocked"}
-          </p>
-        </div>
+          <div className="p-4">
+            <p className="text-xs font-medium m-0" style={META}>
+              Low-stock alerts
+            </p>
+            <p
+              className="display text-2xl font-bold tab-num mt-1 m-0"
+              style={{
+                color:
+                  ws.lowStockCount > 0 ? "var(--spark-flag-ink, #a8340f)" : "var(--spark-ok-ink)",
+              }}
+            >
+              {ws.lowStockCount}
+            </p>
+            <p className="text-[11px] mt-1 m-0" style={META}>
+              {ws.lowStockCount > 0 ? "Markets below threshold" : "All markets stocked"}
+            </p>
+          </div>
 
-        <div className="spark-card p-4">
-          <p className="text-xs font-medium m-0" style={META}>
-            Upcoming demos (60d)
-          </p>
-          <p className="display text-2xl font-bold tab-num mt-1 m-0">
-            {totalUpcomingDemos.toLocaleString("en-US")}
-          </p>
-          <p className="text-[11px] mt-1 m-0" style={META}>
-            Used to project weeks of supply
-          </p>
-        </div>
+          <div className="p-4">
+            <p className="text-xs font-medium m-0" style={META}>
+              Upcoming demos (60d)
+            </p>
+            <p className="display text-2xl font-bold tab-num mt-1 m-0">
+              {totalUpcomingDemos.toLocaleString("en-US")}
+            </p>
+            <p className="text-[11px] mt-1 m-0" style={META}>
+              Used to project weeks of supply
+            </p>
+          </div>
 
-        <div className="spark-card p-4">
-          <p className="text-xs font-medium m-0" style={META}>
-            Active field kits
-          </p>
-          <p className="display text-2xl font-bold tab-num mt-1 m-0">
-            {ws.activeBaKits}
-          </p>
-          <p className="text-[11px] mt-1 m-0" style={META}>
-            Deployed demo tables &amp; gear
-          </p>
+          <div className="p-4">
+            <p className="text-xs font-medium m-0" style={META}>
+              Active field kits
+            </p>
+            <p className="display text-2xl font-bold tab-num mt-1 m-0">
+              {ws.activeBaKits}
+            </p>
+            <p className="text-[11px] mt-1 m-0" style={META}>
+              Deployed demo tables &amp; gear
+            </p>
+          </div>
         </div>
       </section>
 
@@ -307,6 +314,29 @@ const SampleStockBody: React.FC<{
             >
               <Truck size={12.5} aria-hidden="true" />
               <span>Log shipment</span>
+            </button>
+            <button
+              type="button"
+              data-testid="copy-3pl-restock-brief-btn"
+              onClick={() => {
+                const brief = format3plRestockBrief({
+                  brandName: tenantSlug || "Brand",
+                  items: visibleItems,
+                });
+                void navigator.clipboard
+                  ?.writeText(brief)
+                  .then(() => {
+                    showAlert("3PL restock brief copied.", "success");
+                  })
+                  .catch(() => {
+                    showAlert("Could not copy 3PL restock brief.", "warning");
+                  });
+              }}
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              title="Copy a 3PL replenishment brief for markets below 4 weeks of supply"
+            >
+              <Copy size={12.5} aria-hidden="true" />
+              <span>Copy 3PL Restock Brief</span>
             </button>
             <button
               type="button"
@@ -413,18 +443,40 @@ const SampleStockBody: React.FC<{
                   <td className="py-2.5 px-2 text-right tab-num">
                     {item.estimatedCasesNeeded != null ? `${item.estimatedCasesNeeded} cs` : "—"}
                   </td>
-                  <td
-                    className="py-2.5 px-2 text-right tab-num font-semibold"
-                    style={{
-                      color:
-                        item.estimatedWeeksOfSupply != null && item.estimatedWeeksOfSupply <= 2
-                          ? "var(--spark-flag-ink, #a8340f)"
-                          : "var(--spark-ok-ink)",
-                    }}
-                  >
-                    {item.estimatedWeeksOfSupply != null
-                      ? `${item.estimatedWeeksOfSupply} wks`
-                      : "—"}
+                  <td className="py-2.5 px-2 text-right tab-num font-semibold">
+                    {(() => {
+                      const runway = computeRunwayBarMeta(
+                        item.estimatedWeeksOfSupply,
+                        item.isLowStock,
+                      );
+                      return (
+                        <div className="inline-flex flex-col items-end gap-1 min-w-[84px]">
+                          <span style={{ color: runway.textCss }}>
+                            {item.estimatedWeeksOfSupply != null
+                              ? `${item.estimatedWeeksOfSupply} wks`
+                              : "—"}
+                          </span>
+                          <div
+                            data-testid="supply-runway-bar"
+                            data-tone={runway.tone}
+                            className="w-20 h-1.5 rounded-full overflow-hidden"
+                            style={{
+                              background:
+                                "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.08))",
+                            }}
+                            aria-hidden="true"
+                          >
+                            <div
+                              className="h-full rounded-full transition-all"
+                              style={{
+                                width: `${runway.pct}%`,
+                                background: runway.fillCss,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="py-2.5 px-2 text-right tab-num" style={META}>
                     {item.projectedRunoutDate || "—"}

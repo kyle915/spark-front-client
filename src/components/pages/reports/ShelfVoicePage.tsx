@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Copy,
   Download,
   Search,
   Tag,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import "@/lib/sparkChartRegister";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -73,6 +75,11 @@ import {
   type ShelfPhotoFilter,
   type ShelfStoreFilter,
 } from "./shelfVoiceHelpers";
+import {
+  buildDistributorShelfFixCsv,
+  buildDistributorShelfFixRows,
+  formatDistributorShelfFixDigest,
+} from "./shelfFixPackHelpers";
 
 const everyValue = valueLabels("all");
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -172,6 +179,8 @@ const ShelfVoiceBody: React.FC<{
   onHeaderSnapshot,
 }) => {
   useAppearance();
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
@@ -238,6 +247,11 @@ const ShelfVoiceBody: React.FC<{
   const visibleStores = useMemo(
     () => filterShelfStores(stores, storeFilter, storeQuery, targetMsrp),
     [stores, storeFilter, storeQuery, targetMsrp],
+  );
+
+  const fixPackRows = useMemo(
+    () => buildDistributorShelfFixRows(stores, targetMsrp),
+    [stores, targetMsrp],
   );
 
   const visiblePhotos = useMemo(
@@ -601,6 +615,56 @@ const ShelfVoiceBody: React.FC<{
                 style={FIELD_STYLE}
               />
             </label>
+            <button
+              type="button"
+              data-testid="shelf-copy-fix-digest-btn"
+              disabled={fixPackRows.length === 0}
+              onClick={() => {
+                const digest = formatDistributorShelfFixDigest({
+                  brandName: tenantSlug || "Brand",
+                  startDate: effectiveStart,
+                  endDate: effectiveEnd,
+                  targetMsrp,
+                  rows: fixPackRows,
+                });
+                void navigator.clipboard
+                  ?.writeText(digest)
+                  .then(() => {
+                    showAlert(
+                      `Distributor shelf fix digest copied (${fixPackRows.length} flagged ${fixPackRows.length === 1 ? "door" : "doors"}).`,
+                      "success",
+                    );
+                  })
+                  .catch(() => {
+                    showAlert("Could not copy digest to clipboard.", "warning");
+                  });
+              }}
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+              title="Copy a Slack/email punch list of flagged doors for UNFI, KeHE, or broker reps"
+            >
+              <Copy size={12.5} aria-hidden="true" />
+              <span className="tab-num">
+                Copy Fix Digest ({fixPackRows.length})
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="shelf-export-flagged-csv-btn"
+              disabled={fixPackRows.length === 0}
+              onClick={() => {
+                const csv = buildDistributorShelfFixCsv(fixPackRows, targetMsrp);
+                downloadShelfCsv(
+                  `distributor-shelf-fix-pack-${effectiveEnd || "latest"}.csv`,
+                  csv.headers,
+                  csv.rows,
+                );
+              }}
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+              title="Download CSV of flagged doors only"
+            >
+              <Download size={12.5} aria-hidden="true" />
+              <span>Export Flagged CSV</span>
+            </button>
             <button
               type="button"
               disabled={visibleStores.length === 0}

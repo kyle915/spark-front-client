@@ -18,6 +18,7 @@ import {
   LayoutGrid,
   List,
   MoreHorizontal,
+  PanelRight,
   X,
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer, useEscapeClose } from "@/hooks/useEscapeClose";
@@ -2456,6 +2457,7 @@ export default function SparkRecapsList() {
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [peekUuid, setPeekUuid] = useState<string | null>(null);
   const [peekMounted, setPeekMounted] = useState(false);
+  const [splitInspect, setSplitInspect] = useState(false);
   const openPeek = useCallback((uuid: string | null) => {
     if (uuid) setPeekMounted(true);
     setPeekUuid(uuid);
@@ -4304,6 +4306,36 @@ export default function SparkRecapsList() {
                 <List size={13} strokeWidth={1.85} aria-hidden="true" />
                 <span className="hidden sm:inline">Scan</span>
               </button>
+              {!isClient ? (
+                <button
+                  type="button"
+                  data-testid="recaps-split-inspect-toggle"
+                  onClick={() => {
+                    setSplitInspect((prev) => {
+                      const next = !prev;
+                      if (next && !peekUuid && visibleRecaps.length > 0) {
+                        openPeek(visibleRecaps[0].uuid);
+                      }
+                      return next;
+                    });
+                  }}
+                  aria-pressed={splitInspect}
+                  aria-label="Split inspect pane"
+                  title="Dock Quick Inspect side-by-side while triaging"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer transition"
+                  style={{
+                    background: splitInspect
+                      ? "var(--spark-surface-2, rgba(var(--spark-ink-rgb),0.08))"
+                      : "transparent",
+                    color: splitInspect
+                      ? "var(--spark-text)"
+                      : "var(--spark-text-meta)",
+                  }}
+                >
+                  <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
+                  <span className="hidden sm:inline">Split</span>
+                </button>
+              ) : null}
             </div>
 
             {!isClient && (
@@ -4495,52 +4527,222 @@ export default function SparkRecapsList() {
         </div>
 
 
-        {tenantId ? (
-          <Suspense
-            key={tenantUuid ?? tenantId}
-            fallback={<RecapsCardGridSkeleton density={density} />}
-          >
-            <div className={isFilterPending ? "spark-pending-dim" : undefined}>
-            <RecapsListInner
-              search={search}
-              retailerFilter={retailerFilter}
-              stateFilter={stateFilter}
-              rmmFilter={rmmFilter}
-              baName={baName}
-              statusFilter={statusFilter}
-              activationFilter={activationFilter}
-              queueEmpty={isQueueDefault}
-              dateFrom={dateFrom}
-              dateTo={dateTo}
-              sortKey={sortKey}
-              onMeta={onMeta}
-              onVisibleRecapsChange={updateVisibleRecaps}
-              onTriageBaseRecapsChange={updateTriageBaseRecaps}
-              selectedIds={selectedIds}
-              onToggleSelected={toggleSelected}
-              selectMode={selectMode}
-              filterChips={removableChips}
-              onClearFilters={clearAllFilters}
-              justApprovedIds={justApprovedIds}
-              refreshKey={refreshKey}
-              density={density}
-              needsStoreMap={needsStoreMap}
-              targetPage={page}
-              onPageChange={setPage}
-              returnFilters={returnFilters}
-              onOpenRecap={handleOpenRecap}
-              reviewFlagsById={reviewFlagsById}
-              triageFilter={isClient ? "all" : triageFilter}
-              triageById={isClient ? undefined : triageById}
-              focusedId={
-                focusedIdx >= 0 ? visibleRecaps[focusedIdx]?.uuid ?? null : null
-              }
-            />
+        {(() => {
+          const dockedIdx = peekUuid
+            ? visibleRecaps.findIndex((r) => r.uuid === peekUuid)
+            : -1;
+          const dockedRecap = dockedIdx >= 0 ? visibleRecaps[dockedIdx] : null;
+          const showDockedSplit = Boolean(
+            splitInspect && !isClient && dockedRecap,
+          );
+          const nextDockedRecap =
+            dockedIdx >= 0 && dockedIdx < visibleRecaps.length - 1
+              ? visibleRecaps[dockedIdx + 1]
+              : null;
+
+          const listNode = tenantId ? (
+            <Suspense
+              key={tenantUuid ?? tenantId}
+              fallback={<RecapsCardGridSkeleton density={density} />}
+            >
+              <div className={isFilterPending ? "spark-pending-dim" : undefined}>
+                <RecapsListInner
+                  search={search}
+                  retailerFilter={retailerFilter}
+                  stateFilter={stateFilter}
+                  rmmFilter={rmmFilter}
+                  baName={baName}
+                  statusFilter={statusFilter}
+                  activationFilter={activationFilter}
+                  queueEmpty={isQueueDefault}
+                  dateFrom={dateFrom}
+                  dateTo={dateTo}
+                  sortKey={sortKey}
+                  onMeta={onMeta}
+                  onVisibleRecapsChange={updateVisibleRecaps}
+                  onTriageBaseRecapsChange={updateTriageBaseRecaps}
+                  selectedIds={selectedIds}
+                  onToggleSelected={toggleSelected}
+                  selectMode={selectMode}
+                  filterChips={removableChips}
+                  onClearFilters={clearAllFilters}
+                  justApprovedIds={justApprovedIds}
+                  refreshKey={refreshKey}
+                  density={density}
+                  needsStoreMap={needsStoreMap}
+                  targetPage={page}
+                  onPageChange={setPage}
+                  returnFilters={returnFilters}
+                  onOpenRecap={handleOpenRecap}
+                  reviewFlagsById={reviewFlagsById}
+                  triageFilter={isClient ? "all" : triageFilter}
+                  triageById={isClient ? undefined : triageById}
+                  focusedId={
+                    focusedIdx >= 0 ? visibleRecaps[focusedIdx]?.uuid ?? null : null
+                  }
+                />
+              </div>
+            </Suspense>
+          ) : (
+            <RecapsCardGridSkeleton density={density} />
+          );
+
+          if (!showDockedSplit) return listNode;
+
+          return (
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-4 items-start">
+              <div className="min-w-0">{listNode}</div>
+              <Suspense fallback={null}>
+                <RecapQuickPeekSheet
+                  mode="docked"
+                  recap={dockedRecap}
+                  nextRecap={nextDockedRecap}
+                  open={Boolean(dockedRecap)}
+                  onOpenChange={(next) => {
+                    if (!next && !(isBulkApproving || approvePhase !== "idle")) {
+                      setPeekUuid(null);
+                      setSplitInspect(false);
+                    }
+                  }}
+                  index={Math.max(0, dockedIdx)}
+                  total={visibleRecaps.length}
+                  onPrev={() => {
+                    if (dockedIdx > 0) {
+                      const prev = visibleRecaps[dockedIdx - 1];
+                      if (prev) openPeek(prev.uuid);
+                    }
+                  }}
+                  onNext={() => {
+                    if (dockedIdx >= 0 && dockedIdx < visibleRecaps.length - 1) {
+                      const nxt = visibleRecaps[dockedIdx + 1];
+                      if (nxt) openPeek(nxt.uuid);
+                    }
+                  }}
+                  isClient={isClient}
+                  forceApproved={
+                    dockedRecap ? justApprovedIds.has(dockedRecap.id) : false
+                  }
+                  approving={isBulkApproving || approvePhase !== "idle"}
+                  onApprove={(item) => {
+                    const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                    if (!target) return;
+                    commitApproveTargets([target]);
+                    if (
+                      (statusFilter === "needs_review" || statusFilter === "draft") &&
+                      dockedIdx >= 0 &&
+                      dockedIdx < visibleRecaps.length - 1
+                    ) {
+                      const nxt = visibleRecaps[dockedIdx + 1];
+                      if (nxt) openPeek(nxt.uuid);
+                    }
+                  }}
+                  onApproveAndNext={(item) => {
+                    const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                    if (!target) return;
+                    commitApproveTargets([target]);
+                    if (dockedIdx >= 0 && dockedIdx < visibleRecaps.length - 1) {
+                      const nxt = visibleRecaps[dockedIdx + 1];
+                      if (nxt) openPeek(nxt.uuid);
+                    }
+                  }}
+                  declining={isDecliningQuickPeek}
+                  onDecline={(item, opts) => {
+                    if (item.kind !== "custom") return;
+                    commitDeclineQuickPeek({
+                      variables: {
+                        input: {
+                          id: item.id,
+                          reason: opts.reason,
+                          notifyBa: opts.notifyBa,
+                          requestRetake: opts.requestRetake,
+                        },
+                      },
+                      onCompleted: (res) => {
+                        const out = res.declineCustomRecap;
+                        if (out?.success) {
+                          showAlert(out.message || "Sent back to ambassador.", "success");
+                          setRefreshKey((k) => k + 1);
+                          if (dockedIdx >= 0 && dockedIdx < visibleRecaps.length - 1) {
+                            const nxt = visibleRecaps[dockedIdx + 1];
+                            if (nxt) openPeek(nxt.uuid);
+                          }
+                        } else {
+                          showAlert(out?.message || "Could not send recap back.", "error");
+                        }
+                      },
+                      onError: (err) => showAlert(err.message, "error"),
+                    });
+                  }}
+                  onCopyShareLink={async (item) => {
+                    const url = buildPublicRecapShareUrl(
+                      recapShareOrigin(),
+                      item.shareToken,
+                    );
+                    if (!url) return;
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                      if (target) {
+                        const byKind = idsByKind([target]);
+                        commitMarkShared({
+                          variables: {
+                            input: {
+                              recapIds: byKind.recapIds,
+                              customRecapIds: byKind.customRecapIds,
+                            },
+                          },
+                        });
+                      }
+                      showAlert("Copied public recap link.", "success");
+                    } catch {
+                      showAlert("Couldn't copy share link.", "warning");
+                    }
+                  }}
+                  onOpenShareModal={(item) => {
+                    const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                    if (target) setPeekShareModalRecap(target);
+                  }}
+                  fullHref={
+                    dockedRecap
+                      ? recapHref(dockedRecap, statusFilter, activationFilter, returnFilters)
+                      : undefined
+                  }
+                  onOpenFull={(item) => {
+                    const target = visibleRecaps.find((r) => r.uuid === item.uuid);
+                    const href = target
+                      ? recapHref(target, statusFilter, activationFilter, returnFilters)
+                      : withRecapListReturn(
+                          item.kind === "custom"
+                            ? `/recap/view-custom/${item.uuid}`
+                            : `/recap/view/${item.uuid}`,
+                          statusFilter,
+                          activationFilter,
+                          returnFilters,
+                        );
+                    setPeekUuid(null);
+                    navigate(href);
+                  }}
+                  onOpenRequest={(reqUuid) => {
+                    setPeekUuid(null);
+                    navigate(`/request/view/${reqUuid}`, {
+                      state: { from: "/recaps/list" },
+                    });
+                  }}
+                  reviewFlags={
+                    dockedRecap ? reviewFlagsById?.get(dockedRecap.id) : undefined
+                  }
+                  needsEyesWhy={
+                    dockedRecap
+                      ? needsEyesWhyText(
+                          isClient ? null : triageById?.get(dockedRecap.id),
+                        )
+                      : null
+                  }
+                />
+              </Suspense>
             </div>
-          </Suspense>
-        ) : (
-          <RecapsCardGridSkeleton density={density} />
-        )}
+          );
+        })()}
 
         {meta.total > 0 && meta.loaded > 0 && (
           <div className="flex flex-col items-center gap-2 py-2">
@@ -4616,6 +4818,7 @@ export default function SparkRecapsList() {
         </Suspense>
       )}
       {(() => {
+        if (splitInspect && !isClient) return null;
         const peekIdx = peekUuid
           ? visibleRecaps.findIndex((r) => r.uuid === peekUuid)
           : -1;

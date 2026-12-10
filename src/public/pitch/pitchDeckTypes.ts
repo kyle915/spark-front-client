@@ -239,6 +239,9 @@ export interface PitchPayload {
     cssVariables?: Record<string, string>;
     pitchCoverImageUrl?: string | null;
     pitchCoverNote?: string;
+    shelfConceptImageUrl?: string | null;
+    shelfConceptNote?: string | null;
+    shelfConceptFormat?: string | null;
   };
   kpis?: Record<string, unknown>;
   winningSkus?: PitchWinningSku[];
@@ -261,6 +264,7 @@ export type PitchSlideDescriptor =
   | { id: "halo"; label: string; title: string }
   | { id: "shelf"; label: string; title: string }
   | { id: "merchandising"; label: string; title: string }
+  | { id: "shelf-concept"; label: string; title: string }
   | { id: "stores"; label: string; title: string }
   | { id: "skus"; label: string; title: string }
   | { id: "voice"; label: string; title: string }
@@ -344,6 +348,8 @@ const SLIDE_CONFIG_ALIAS_MAP: Record<string, string> = {
   shelf: "shelf",
   merchandising_lift: "merchandising",
   merchandising: "merchandising",
+  shelf_concept: "shelf-concept",
+  "shelf-concept": "shelf-concept",
   top_store_wins: "stores",
   stores: "stores",
   winning_skus: "skus",
@@ -414,6 +420,14 @@ export function buildPitchSlidePlan(data: PitchPayload): PitchSlideDescriptor[] 
       id: "merchandising",
       label: "Merch Lift",
       title: "Merchandising, Promo & Shelf Progression",
+    });
+  }
+
+  if ((data.brand?.shelfConceptImageUrl ?? "").trim().length > 0) {
+    slides.push({
+      id: "shelf-concept",
+      label: "Fixture Concept",
+      title: "Proposed Shelf & Cold-Box Placement",
     });
   }
 

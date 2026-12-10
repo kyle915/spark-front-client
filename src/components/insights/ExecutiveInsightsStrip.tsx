@@ -60,13 +60,11 @@ const Tile: React.FC<{
   accent?: "good" | "orange" | "neutral";
 }> = ({ eyebrow, label, value, hint, chip, accent = "neutral" }) => (
   <div
-    className="spark-kpi-lockup py-1 px-1"
+    className="spark-kpi-lockup"
     style={{
-      borderLeft:
-        accent === "orange"
-          ? "2px solid var(--spark-orange)"
-          : "1px solid var(--spark-border)",
-      paddingLeft: 14,
+      border: "1px solid var(--spark-hairline, var(--spark-border))",
+      borderRadius: 12,
+      padding: "10px 14px",
     }}
   >
     <p className="spark-kpi-label" style={{ fontSize: "0.7rem" }}>

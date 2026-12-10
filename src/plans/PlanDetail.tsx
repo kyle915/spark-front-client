@@ -47,7 +47,7 @@ import {
   Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
-import SparkConfirm from "@/shared/SparkConfirm";
+const SparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { caseDropPublicUrl } from "@/utils/publicHosts";
 import { useAlertStore } from "@/store/alertStore";
@@ -1854,20 +1854,22 @@ const PlanScheduleSection: React.FC<{
       ) : null}
 
       {pendingDetach ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Activation plan"
-          title={
-            pendingDetach.ids.length === 1
-              ? `Detach "${pendingDetach.label ?? "this stop"}"?`
-              : `Detach ${pendingDetach.ids.length} stops from this plan?`
-          }
-          body="The stops remain in the Master Tracker as unplanned."
-          confirmLabel="Detach"
-          busy={detaching}
-          onConfirm={executeDetach}
-          onCancel={() => setPendingDetach(null)}
-        />
+        <Suspense fallback={null}>
+          <SparkConfirm
+            tone="danger"
+            kicker="Activation plan"
+            title={
+              pendingDetach.ids.length === 1
+                ? `Detach "${pendingDetach.label ?? "this stop"}"?`
+                : `Detach ${pendingDetach.ids.length} stops from this plan?`
+            }
+            body="The stops remain in the Master Tracker as unplanned."
+            confirmLabel="Detach"
+            busy={detaching}
+            onConfirm={executeDetach}
+            onCancel={() => setPendingDetach(null)}
+          />
+        </Suspense>
       ) : null}
     </div>
   );
@@ -3095,34 +3097,38 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
       ) : null}
 
       {confirmApproveAll ? (
-        <SparkConfirm
-          kicker="Co-approval"
-          title={`Approve all ${pendingApprovalCount} pending ${
-            pureDrop ? "case drop" : "activation"
-          }${pendingApprovalCount === 1 ? "" : "s"}?`}
-          body={
-            pureDrop
-              ? "This moves every pending case drop on this plan to Ready to ship and activates the plan."
-              : "This moves every pending stop on this plan to Approved, creates staffing events for staffed stops, and activates the plan."
-          }
-          confirmLabel={`Approve ${pendingApprovalCount}`}
-          busy={approvingAll}
-          onConfirm={executeApproveAll}
-          onCancel={() => setConfirmApproveAll(false)}
-        />
+        <Suspense fallback={null}>
+          <SparkConfirm
+            kicker="Co-approval"
+            title={`Approve all ${pendingApprovalCount} pending ${
+              pureDrop ? "case drop" : "activation"
+            }${pendingApprovalCount === 1 ? "" : "s"}?`}
+            body={
+              pureDrop
+                ? "This moves every pending case drop on this plan to Ready to ship and activates the plan."
+                : "This moves every pending stop on this plan to Approved, creates staffing events for staffed stops, and activates the plan."
+            }
+            confirmLabel={`Approve ${pendingApprovalCount}`}
+            busy={approvingAll}
+            onConfirm={executeApproveAll}
+            onCancel={() => setConfirmApproveAll(false)}
+          />
+        </Suspense>
       ) : null}
 
       {confirmDeletePlan ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Delete plan"
-          title={`Delete plan "${plan.name}"?`}
-          body="Requests stay in the Master Tracker; they are only detached from this plan."
-          confirmLabel="Delete plan"
-          busy={deleting}
-          onConfirm={executeRemovePlan}
-          onCancel={() => setConfirmDeletePlan(false)}
-        />
+        <Suspense fallback={null}>
+          <SparkConfirm
+            tone="danger"
+            kicker="Delete plan"
+            title={`Delete plan "${plan.name}"?`}
+            body="Requests stay in the Master Tracker; they are only detached from this plan."
+            confirmLabel="Delete plan"
+            busy={deleting}
+            onConfirm={executeRemovePlan}
+            onCancel={() => setConfirmDeletePlan(false)}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

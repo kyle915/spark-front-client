@@ -1,6 +1,4 @@
 import Layout from "@/layout/Layout";
-import SparkConfirm from "@/shared/SparkConfirm";
-import SparkOverlay from "@/shared/SparkOverlay";
 import { DeclineCustomRecapMutation } from "@/api/mutations/RecapOpsQaMutations";
 import type { RecapOpsQaMutationsDeclineCustomMutation as DeclineCustomRecapMutationType } from "@api/mutations/__generated__/RecapOpsQaMutationsDeclineCustomMutation.graphql";
 import CalmImg from "@/shared/CalmImg";
@@ -74,6 +72,9 @@ import {
   useTransition,
   Suspense,
 } from "react";
+
+const SparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
+const SparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import {
   markRecapsListNeedsRefresh,
   recapsListHrefFromReturn,
@@ -3706,13 +3707,14 @@ const RecapCustomViewInner = ({
       )}
 
       {declineModalOpen && !isClient ? (
-        <SparkOverlay
-          onClose={() => {
-            if (!isDecliningCustom) setDeclineModalOpen(false);
-          }}
-          size="md"
-          label="Send recap back to ambassador"
-        >
+        <Suspense fallback={null}>
+          <SparkOverlay
+            onClose={() => {
+              if (!isDecliningCustom) setDeclineModalOpen(false);
+            }}
+            size="md"
+            label="Send recap back to ambassador"
+          >
           <div className="space-y-4">
             <div>
               <p
@@ -3784,7 +3786,8 @@ const RecapCustomViewInner = ({
               </button>
             </div>
           </div>
-        </SparkOverlay>
+          </SparkOverlay>
+        </Suspense>
       ) : null}
 
       {currentPreview && (
@@ -3827,27 +3830,31 @@ const RecapCustomViewInner = ({
         </Suspense>
       )}
       {confirmDeleteRecap ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Delete recap"
-          title="Delete this recap?"
-          body="This permanently removes the recap and frees the event for a new submission. This cannot be undone."
-          confirmLabel="Delete recap"
-          onConfirm={executeDeleteRecap}
-          onCancel={() => setConfirmDeleteRecap(false)}
-        />
+        <Suspense fallback={null}>
+          <SparkConfirm
+            tone="danger"
+            kicker="Delete recap"
+            title="Delete this recap?"
+            body="This permanently removes the recap and frees the event for a new submission. This cannot be undone."
+            confirmLabel="Delete recap"
+            onConfirm={executeDeleteRecap}
+            onCancel={() => setConfirmDeleteRecap(false)}
+          />
+        </Suspense>
       ) : null}
       {pendingDeleteFile ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Remove attachment"
-          title={`Remove "${pendingDeleteFile.fileName || "this file"}"?`}
-          body="It will no longer appear in the Evidences gallery. This cannot be undone."
-          confirmLabel="Remove file"
-          busy={deletingFileId !== null}
-          onConfirm={executeDeleteFile}
-          onCancel={() => setPendingDeleteFile(null)}
-        />
+        <Suspense fallback={null}>
+          <SparkConfirm
+            tone="danger"
+            kicker="Remove attachment"
+            title={`Remove "${pendingDeleteFile.fileName || "this file"}"?`}
+            body="It will no longer appear in the Evidences gallery. This cannot be undone."
+            confirmLabel="Remove file"
+            busy={deletingFileId !== null}
+            onConfirm={executeDeleteFile}
+            onCancel={() => setPendingDeleteFile(null)}
+          />
+        </Suspense>
       ) : null}
     </>
   );

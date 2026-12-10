@@ -544,6 +544,9 @@ export function buildSandboxPitchPayload(
       primary: "#2B4C08",
       pitchCoverImageUrl: studio.pitchCover.imageUrl,
       pitchCoverNote: studio.pitchCover.note,
+      shelfConceptImageUrl: studio.shelfConcept.imageUrl,
+      shelfConceptNote: studio.shelfConcept.note,
+      shelfConceptFormat: studio.shelfConcept.retailFormat,
     },
     winningSkus: skuBreakdown,
     kpis: {

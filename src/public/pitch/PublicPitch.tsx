@@ -103,10 +103,12 @@ function MiniSlidePreview({
   slide,
   accentHex,
   coverImageUrl,
+  shelfConceptImageUrl,
 }: {
   slide: PitchSlideDescriptor;
   accentHex: string;
   coverImageUrl?: string | null;
+  shelfConceptImageUrl?: string | null;
 }) {
   if (slide.id.startsWith("photos-") && "photos" in slide) {
     const thumbs = slide.photos.slice(0, 3);
@@ -242,6 +244,28 @@ function MiniSlidePreview({
     );
   }
 
+  if (slide.id === "shelf-concept") {
+    if (shelfConceptImageUrl) {
+      return (
+        <div className="h-10 w-full rounded-[4px] overflow-hidden bg-[#14160f]">
+          <img
+            src={shelfConceptImageUrl}
+            alt=""
+            loading="lazy"
+            className="w-full h-full object-cover"
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-1.5 h-10 flex flex-col justify-center">
+        <div className="h-2.5 w-full rounded-[3px]" style={{ background: accentHex, opacity: 0.7 }} />
+        <div className="h-2 w-full rounded-[3px]" style={{ background: "#d4d7cb" }} />
+        <div className="h-1.5 w-3/4 rounded-[3px]" style={{ background: "#e2e4d8" }} />
+      </div>
+    );
+  }
+
   if (slide.id === "footprint") {
     return (
       <div className="grid grid-cols-12 gap-1.5 h-10 items-center">
@@ -303,6 +327,7 @@ export function PitchSlideFilmstrip({
   onSelect,
   accentHex,
   coverImageUrl,
+  shelfConceptImageUrl,
   presenting = false,
   onTogglePresent,
 }: {
@@ -311,6 +336,7 @@ export function PitchSlideFilmstrip({
   onSelect: (index: number) => void;
   accentHex: string;
   coverImageUrl?: string | null;
+  shelfConceptImageUrl?: string | null;
   presenting?: boolean;
   onTogglePresent?: () => void;
 }) {
@@ -436,6 +462,7 @@ export function PitchSlideFilmstrip({
                     slide={s}
                     accentHex={accentHex}
                     coverImageUrl={coverImageUrl}
+                    shelfConceptImageUrl={shelfConceptImageUrl}
                   />
                   <div className="flex items-baseline justify-between gap-1.5">
                     <span
@@ -1976,6 +2003,60 @@ const PublicPitch: React.FC = () => {
                 </div>
               ) : null}
 
+              {slide.id === "shelf-concept" && data.brand?.shelfConceptImageUrl ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                      style={{
+                        background: "#f4f5ef",
+                        color: ink,
+                        border: `1px solid ${border}`,
+                      }}
+                    >
+                      {data.brand.shelfConceptFormat || "16:9 Retailer Lookbook Plate"}
+                    </span>
+                    <span className="mono text-[11px]" style={{ color: muted }}>
+                      Proposed retail placement
+                    </span>
+                  </div>
+                  <div
+                    data-testid="public-pitch-shelf-concept-plate"
+                    className="aspect-[16/9] w-full rounded-xl overflow-hidden editorial-photo-frame"
+                    style={{
+                      background: "#14160f",
+                      border: `1px solid ${border}`,
+                      boxShadow: "0 10px 28px -18px rgba(20, 22, 15, 0.28)",
+                    }}
+                  >
+                    <img
+                      src={data.brand.shelfConceptImageUrl}
+                      alt={`${brandDisplayName || "Brand"} proposed shelf and cold-box placement`}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  {data.brand.shelfConceptNote ? (
+                    <div
+                      className="rounded-xl p-4"
+                      style={{
+                        background: "#fafaf6",
+                        border: `1px solid ${border}`,
+                      }}
+                    >
+                      <p
+                        className="text-xs font-semibold uppercase tracking-wider mb-1"
+                        style={{ color: muted }}
+                      >
+                        Merchandising &amp; Fixture Spec
+                      </p>
+                      <p className="text-sm leading-relaxed" style={{ color: ink }}>
+                        {data.brand.shelfConceptNote}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
               {slide.id === "stores" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(data.topStoreWins || []).map((row, i) => (
@@ -3036,6 +3117,61 @@ const PublicPitch: React.FC = () => {
               ) : null}
 
               {/* Curated Field & Shelf Proof Photos */}
+              {data.brand?.shelfConceptImageUrl ? (
+                <section
+                  data-testid="public-pitch-readout-shelf-concept"
+                  className="space-y-3"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <p
+                        className="mono text-[11px] uppercase tracking-wider font-semibold"
+                        style={{ color: muted }}
+                      >
+                        Fixture &amp; Merchandising Concept
+                      </p>
+                      <h2
+                        className="editorial-serif text-2xl font-medium"
+                        style={{ color: ink }}
+                      >
+                        Proposed Shelf &amp; Cold-Box Placement
+                      </h2>
+                    </div>
+                    {data.brand.shelfConceptFormat ? (
+                      <span
+                        className="text-xs font-medium px-2.5 py-0.5 rounded-full"
+                        style={{
+                          background: "#f4f5ef",
+                          color: ink,
+                          border: `1px solid ${border}`,
+                        }}
+                      >
+                        {data.brand.shelfConceptFormat}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div
+                    className="aspect-[16/9] w-full rounded-xl overflow-hidden editorial-photo-frame"
+                    style={{
+                      background: "#14160f",
+                      border: `1px solid ${border}`,
+                    }}
+                  >
+                    <img
+                      src={data.brand.shelfConceptImageUrl}
+                      alt={`${brandDisplayName || "Brand"} proposed shelf and cold-box placement`}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+                  {data.brand.shelfConceptNote ? (
+                    <p className="text-sm leading-relaxed" style={{ color: muted }}>
+                      {data.brand.shelfConceptNote}
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
+
               {photos.length > 0 ? (
                 <section
                   aria-label="In-store field and shelf photos"
@@ -3330,6 +3466,7 @@ const PublicPitch: React.FC = () => {
                     onSelect={setActiveSlide}
                     accentHex={accentHex}
                     coverImageUrl={data.brand?.pitchCoverImageUrl}
+                    shelfConceptImageUrl={data.brand?.shelfConceptImageUrl}
                     presenting={presenting}
                     onTogglePresent={handleTogglePresent}
                   />
