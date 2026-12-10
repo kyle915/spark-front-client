@@ -17,6 +17,9 @@ import {
   buildChartTableCsv,
   chartGrid,
   chartOptions,
+  computeChartDistributionStats,
+  exportChartCanvasPng,
+  formatDistributionStatValue,
   hoverCrosshairPlugin,
   nextChartTableSort,
   percentLabel,
@@ -312,6 +315,125 @@ describe("ChartBlock & ChartCard sortable tables, share bars, Totals row, CSV & 
     expect(expandedCard).toContain('role="dialog"');
     expect(expandedCard).toContain("card chart");
     expect(expandedCard).toContain("Close");
+  });
+
+  it("computes Mean, Median, Peak, and Top-3 concentration stats and renders Distribution Strip in Table & Fullscreen modes", () => {
+    expect(computeChartDistributionStats([{ label: "Only", value: 10 }], "Units")).toBeNull();
+
+    const fourAdditive = computeChartDistributionStats(
+      [
+        { label: "H-E-B", value: 400 },
+        { label: "Whole Foods", value: 300 },
+        { label: "Kroger", value: 200 },
+        { label: "Sprouts", value: 100 },
+      ],
+      "Units sold",
+    );
+    expect(fourAdditive).toEqual({
+      count: 4,
+      mean: 250,
+      median: 250,
+      peakLabel: "H-E-B",
+      peakValue: 400,
+      top3SharePct: 90,
+    });
+
+    // Odd count median + <=3 rows omits Top-3 share
+    const threeOdd = computeChartDistributionStats(
+      [
+        { label: "A", value: 10 },
+        { label: "B", value: 50 },
+        { label: "C", value: 15 },
+      ],
+      "Visits",
+    );
+    expect(threeOdd).toEqual({
+      count: 3,
+      mean: 25,
+      median: 15,
+      peakLabel: "B",
+      peakValue: 50,
+      top3SharePct: null,
+    });
+
+    // Non-additive percent header never shows Top-3 share even with 4+ rows
+    const pctStats = computeChartDistributionStats(
+      [
+        { label: "TX", value: 42.5 },
+        { label: "CA", value: 38.0 },
+        { label: "FL", value: 31.0 },
+        { label: "NY", value: 28.5 },
+      ],
+      "Conversion %",
+    );
+    expect(pctStats?.top3SharePct).toBeNull();
+    expect(pctStats?.median).toBeCloseTo(34.5, 2);
+
+    expect(formatDistributionStatValue(38.45, "Conversion %")).toBe("38.5%");
+    expect(formatDistributionStatValue(1250.4, "Spent ($)")).toBe("$1,250");
+    expect(formatDistributionStatValue(12.5, "Cost ($)")).toBe("$12.50");
+    expect(formatDistributionStatValue(18.4, "Units / demo")).toBe("18.4");
+
+    // Table mode renders Distribution Summary Strip with Mean, Median, Peak, and Top-3
+    const tableHtml = renderToStaticMarkup(
+      <ChartBlock
+        title="Units sold by banner"
+        height={220}
+        valueHeader="Units sold"
+        defaultMode="table"
+        tableRows={[
+          { label: "H-E-B", value: 400 },
+          { label: "Whole Foods", value: 300 },
+          { label: "Kroger", value: 200 },
+          { label: "Sprouts", value: 100 },
+        ]}
+      >
+        <div>chart canvas</div>
+      </ChartBlock>,
+    );
+    expect(tableHtml).toContain('data-testid="chart-distribution-strip"');
+    expect(tableHtml).toContain("Mean");
+    expect(tableHtml).toContain("Median");
+    expect(tableHtml).toContain("Peak");
+    expect(tableHtml).toContain("H-E-B (400)");
+    expect(tableHtml).toContain("Top-3");
+    expect(tableHtml).toContain("90.0%");
+
+    // Fullscreen Chart mode also renders Distribution Summary Strip
+    const fullscreenHtml = renderToStaticMarkup(
+      <ChartBlock
+        title="Units sold by banner"
+        height={220}
+        valueHeader="Units sold"
+        defaultExpanded
+        tableRows={[
+          { label: "H-E-B", value: 400 },
+          { label: "Whole Foods", value: 300 },
+          { label: "Kroger", value: 200 },
+          { label: "Sprouts", value: 100 },
+        ]}
+      >
+        <div>chart canvas</div>
+      </ChartBlock>,
+    );
+    expect(fullscreenHtml).toContain('role="dialog"');
+    expect(fullscreenHtml).toContain('data-testid="chart-distribution-strip"');
+    expect(fullscreenHtml).toContain("90.0%");
+
+    // Fallback PNG export when canvas dimensions are 0 / no DOM document
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      toDataURL: vi.fn(() => "data:image/png;base64,FAKE"),
+    } as unknown as HTMLCanvasElement;
+    expect(exportChartCanvasPng(fakeCanvas, "Weekly velocity")).toBe(
+      "data:image/png;base64,FAKE",
+    );
+
+    const chartBlockSrc = readSrc("components/charts/ChartBlock.tsx");
+    expect(chartBlockSrc).toContain('data-testid="chart-save-png-btn"');
+    expect(chartBlockSrc).toContain("exportChartCanvasPng");
+    expect(chartBlockSrc).toContain("MutationObserver");
   });
 });
 

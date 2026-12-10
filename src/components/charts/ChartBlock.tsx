@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   Download,
+  ImageDown,
   Maximize2,
   X,
 } from "lucide-react";
 import {
   analyzeChartTableTotals,
   buildChartTableCsv,
+  computeChartDistributionStats,
+  exportChartCanvasPng,
+  formatDistributionStatValue,
   nextChartTableSort,
   slugifyChartFilename,
   sortChartTableRows,
@@ -85,6 +89,9 @@ export default function ChartBlock({
   const [copied, setCopied] = useState(false);
   const [sort, setSort] = useState<ChartTableSortState | null>(initialSort);
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [hasCanvas, setHasCanvas] = useState(false);
+  const inlinePlotRef = useRef<HTMLDivElement | null>(null);
+  const modalPlotRef = useRef<HTMLDivElement | null>(null);
 
   const hasTable = Boolean(tableRows && tableRows.length > 0);
   const hasSecondary = Boolean(
@@ -105,6 +112,32 @@ export default function ChartBlock({
       ),
     [tableRows, valueHeader, secondaryHeader, hasSecondary],
   );
+
+  const distributionStats = useMemo(
+    () => computeChartDistributionStats(tableRows ?? [], valueHeader),
+    [tableRows, valueHeader],
+  );
+
+  useEffect(() => {
+    if (mode !== "chart" || typeof window === "undefined") {
+      setHasCanvas((prev) => (prev ? false : prev));
+      return;
+    }
+    const container = expanded ? modalPlotRef.current : inlinePlotRef.current;
+    if (!container) {
+      setHasCanvas((prev) => (prev ? false : prev));
+      return;
+    }
+    const syncCanvas = () => {
+      const found = Boolean(container.querySelector("canvas"));
+      setHasCanvas((prev) => (prev === found ? prev : found));
+    };
+    syncCanvas();
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(syncCanvas);
+    observer.observe(container, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [mode, expanded]);
 
   useEffect(() => {
     if (!expanded || typeof window === "undefined") return;
@@ -188,9 +221,87 @@ export default function ChartBlock({
     URL.revokeObjectURL(url);
   };
 
+  const savePng = () => {
+    if (typeof document === "undefined") return;
+    const container = expanded ? modalPlotRef.current : inlinePlotRef.current;
+    const canvas = container?.querySelector("canvas");
+    if (!canvas) return;
+    const dataUrl = exportChartCanvasPng(canvas, title);
+    if (!dataUrl) return;
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `${slugifyChartFilename(title)}.png`;
+    a.click();
+  };
+
+  const renderDistributionStrip = () => {
+    if (!distributionStats) return null;
+    return (
+      <div
+        data-testid="chart-distribution-strip"
+        className="mb-2 rounded-lg px-3 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tab-num"
+        style={{
+          background: "var(--spark-surface-2)",
+          border: "1px solid var(--spark-hairline, var(--spark-border))",
+          color: "var(--spark-text-meta)",
+        }}
+      >
+        <span>
+          Mean{" "}
+          <strong style={{ color: "var(--spark-text)" }}>
+            {formatDistributionStatValue(distributionStats.mean, valueHeader)}
+          </strong>
+        </span>
+        <span>
+          Median{" "}
+          <strong style={{ color: "var(--spark-text)" }}>
+            {formatDistributionStatValue(distributionStats.median, valueHeader)}
+          </strong>
+        </span>
+        <span className="truncate max-w-[260px]" title={`${distributionStats.peakLabel} (${formatDistributionStatValue(distributionStats.peakValue, valueHeader)})`}>
+          Peak{" "}
+          <strong style={{ color: "var(--spark-text)" }}>
+            {distributionStats.peakLabel} (
+            {formatDistributionStatValue(
+              distributionStats.peakValue,
+              valueHeader,
+            )}
+            )
+          </strong>
+        </span>
+        {distributionStats.top3SharePct != null ? (
+          <span>
+            Top-3{" "}
+            <strong style={{ color: "var(--spark-text)" }}>
+              {distributionStats.top3SharePct.toFixed(1)}%
+            </strong>
+          </span>
+        ) : null}
+      </div>
+    );
+  };
+
   const renderControls = (inModal: boolean) => (
     <div className="flex items-center gap-2 flex-wrap print:hidden">
       {mode === "chart" ? headerAction : null}
+      {mode === "chart" && hasCanvas ? (
+        <button
+          type="button"
+          data-testid="chart-save-png-btn"
+          onClick={savePng}
+          aria-label={`Save ${title} as PNG`}
+          title={`Save ${title} as PNG`}
+          className="px-2 py-1 rounded-md text-xs font-medium transition inline-flex items-center gap-1 cursor-pointer"
+          style={{
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text-secondary)",
+            background: "transparent",
+          }}
+        >
+          <ImageDown size={12} strokeWidth={1.75} aria-hidden />
+          <span>Save PNG</span>
+        </button>
+      ) : null}
       {hasTable && mode === "table" ? (
         <>
           <button
@@ -276,13 +387,15 @@ export default function ChartBlock({
   );
 
   const renderTable = (inModal: boolean) => (
-    <div
-      className="overflow-y-auto rounded-lg"
-      style={{
-        maxHeight: inModal ? "65vh" : Math.max(height, 220),
-        border: "1px solid var(--spark-hairline, var(--spark-border))",
-      }}
-    >
+    <div>
+      {renderDistributionStrip()}
+      <div
+        className="overflow-y-auto rounded-lg"
+        style={{
+          maxHeight: inModal ? "65vh" : Math.max(height, 220),
+          border: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
       <table className="w-full text-xs" style={{ borderCollapse: "collapse" }}>
         <thead>
           <tr
@@ -472,6 +585,7 @@ export default function ChartBlock({
           </tfoot>
         ) : null}
       </table>
+      </div>
     </div>
   );
 
@@ -509,17 +623,21 @@ export default function ChartBlock({
         {hasTable && mode === "table" ? (
           renderTable(true)
         ) : (
-          <div
-            className={`relative w-full ${autoHeight ? "overflow-y-auto max-h-[65vh]" : ""}`.trim()}
-            style={
-              autoHeight
-                ? undefined
-                : { height: Math.min(540, Math.max(height * 1.65, 360)) }
-            }
-            onMouseLeave={onPlotMouseLeave}
-          >
-            {children}
-          </div>
+          <>
+            {renderDistributionStrip()}
+            <div
+              ref={modalPlotRef}
+              className={`relative w-full ${autoHeight ? "overflow-y-auto max-h-[65vh]" : ""}`.trim()}
+              style={
+                autoHeight
+                  ? undefined
+                  : { height: Math.min(540, Math.max(height * 1.65, 360)) }
+              }
+              onMouseLeave={onPlotMouseLeave}
+            >
+              {children}
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -534,7 +652,7 @@ export default function ChartBlock({
         >
           {title}
         </figcaption>
-        {headerAction || hasTable || expandable ? renderControls(false) : null}
+        {headerAction || hasTable || expandable || hasCanvas ? renderControls(false) : null}
       </div>
 
       {headline ? <div className="mb-2">{headline}</div> : null}
@@ -552,6 +670,7 @@ export default function ChartBlock({
         />
       ) : (
         <div
+          ref={inlinePlotRef}
           className={`relative w-full ${autoHeight ? "min-h-[64px]" : ""}`.trim()}
           style={autoHeight ? undefined : { height }}
           onMouseLeave={onPlotMouseLeave}

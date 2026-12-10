@@ -968,13 +968,133 @@ export function buildChartTableCsv(opts: {
   return [header, ...body].join("\n");
 }
 
-/** Turns a chart title into a safe lowercase CSV filename stem. */
+/** Turns a chart title into a safe lowercase CSV/PNG filename stem. */
 export function slugifyChartFilename(title: string): string {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return slug || "chart-data";
+}
+
+export interface ChartDistributionStats {
+  count: number;
+  mean: number;
+  median: number;
+  peakLabel: string;
+  peakValue: number;
+  top3SharePct: number | null;
+}
+
+/**
+ * Computes summary distribution statistics (Mean, Median, Peak, and optional
+ * Top-3 concentration %) for ChartBlock Table and Fullscreen modes.
+ */
+export function computeChartDistributionStats(
+  rows: readonly ChartTableRowLike[],
+  valueHeader?: string,
+): ChartDistributionStats | null {
+  const numericRows = rows.filter(
+    (r): r is ChartTableRowLike & { value: number } =>
+      typeof r.value === "number" && Number.isFinite(r.value),
+  );
+  if (numericRows.length < 2) return null;
+
+  const count = numericRows.length;
+  let sum = 0;
+  let peakRow = numericRows[0];
+  for (const row of numericRows) {
+    sum += row.value;
+    if (row.value > peakRow.value) {
+      peakRow = row;
+    }
+  }
+  const mean = sum / count;
+
+  const sortedAsc = numericRows.map((r) => r.value).sort((a, b) => a - b);
+  const mid = Math.floor(count / 2);
+  const median =
+    count % 2 === 1
+      ? sortedAsc[mid]
+      : (sortedAsc[mid - 1] + sortedAsc[mid]) / 2;
+
+  const { showShare, valueTotal } = analyzeChartTableTotals(rows, valueHeader);
+  let top3SharePct: number | null = null;
+  if (showShare && valueTotal > 0 && count >= 4) {
+    const top3Sum =
+      sortedAsc[count - 1] + sortedAsc[count - 2] + sortedAsc[count - 3];
+    top3SharePct = Math.round((top3Sum / valueTotal) * 1000) / 10;
+  }
+
+  return {
+    count,
+    mean,
+    median,
+    peakLabel: peakRow.label,
+    peakValue: peakRow.value,
+    top3SharePct,
+  };
+}
+
+const PERCENT_HEADER_RE = /%|(?:\bpct\b|\bpercent\b)/i;
+const CURRENCY_HEADER_RE = /\$|(?:\b(?:usd|spend|cost|price|revenue|sales)\b)/i;
+
+/** Formats Mean, Median, or Peak values according to the column header unit. */
+export function formatDistributionStatValue(
+  value: number,
+  valueHeader?: string,
+): string {
+  if (!Number.isFinite(value)) return "—";
+  if (valueHeader && PERCENT_HEADER_RE.test(valueHeader)) {
+    return `${Number(value.toFixed(1))}%`;
+  }
+  if (valueHeader && CURRENCY_HEADER_RE.test(valueHeader)) {
+    const sign = value < 0 ? "-" : "";
+    const abs = Math.abs(value);
+    return abs >= 100
+      ? `${sign}$${Math.round(abs).toLocaleString("en-US")}`
+      : `${sign}$${abs.toFixed(2)}`;
+  }
+  if (Number.isInteger(value) || Math.abs(value) >= 100) {
+    return Math.round(value).toLocaleString("en-US");
+  }
+  return Number(value.toFixed(1)).toLocaleString("en-US");
+}
+
+/**
+ * Composites a rendered chart `<canvas>` onto an opaque surface-colored canvas
+ * matching the active light/dark theme and returns a PNG data URL.
+ */
+export function exportChartCanvasPng(
+  canvas: HTMLCanvasElement,
+  title: string,
+): string | null {
+  if (!canvas) return null;
+  const filename = `${slugifyChartFilename(title)}.png`;
+  try {
+    if (
+      typeof document !== "undefined" &&
+      canvas.width > 0 &&
+      canvas.height > 0
+    ) {
+      const out = document.createElement("canvas");
+      out.width = canvas.width;
+      out.height = canvas.height;
+      out.setAttribute?.("data-filename", filename);
+      const ctx = out.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = chartSurface();
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(canvas, 0, 0);
+        return out.toDataURL("image/png");
+      }
+    }
+    return typeof canvas.toDataURL === "function"
+      ? canvas.toDataURL("image/png")
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -21,8 +21,11 @@ import { useAppearance } from "@/theme/appearance";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   computeRebateFunnelBenchmarks,
+  computeRebateReturnMetrics,
   filterRebateRows,
+  formatRebateTrialRoiBrief,
   rebateRowApprovalPct,
+  rebateRowReturnMultiple,
 } from "./clientRebatesHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -275,6 +278,8 @@ const RebatesBody: React.FC<{
   );
   const weeklyTrend = analytics.weeklyTrend ?? [];
   const [tableSearch, setTableSearch] = useState("");
+  const [briefCopied, setBriefCopied] = useState(false);
+  const showAlert = useAlertStore((s) => s.showAlert);
 
   const benchmarks = useMemo(
     () =>
@@ -291,6 +296,30 @@ const RebatesBody: React.FC<{
       analytics.paid,
       analytics.rebatePaid,
       analytics.receiptPurchaseTotal,
+    ],
+  );
+
+  const returnMetrics = useMemo(
+    () =>
+      computeRebateReturnMetrics({
+        sampledConsumers: analytics.sampledConsumers,
+        submitted: analytics.submitted,
+        validated: analytics.validated,
+        paid: analytics.paid,
+        rebatePaid: analytics.rebatePaid,
+        rebateCommitted: analytics.rebateCommitted,
+        receiptPurchaseTotal: analytics.receiptPurchaseTotal,
+        costPerVerifiedBuyer: analytics.costPerVerifiedBuyer,
+      }),
+    [
+      analytics.sampledConsumers,
+      analytics.submitted,
+      analytics.validated,
+      analytics.paid,
+      analytics.rebatePaid,
+      analytics.rebateCommitted,
+      analytics.receiptPurchaseTotal,
+      analytics.costPerVerifiedBuyer,
     ],
   );
 
@@ -313,6 +342,38 @@ const RebatesBody: React.FC<{
     );
   }
 
+  const handleCopyRoiBrief = async () => {
+    const activeCampaignName = campaignId
+      ? campaigns.find((c) => c.id === campaignId)?.name ?? null
+      : null;
+    const text = formatRebateTrialRoiBrief({
+      startDate: analytics.startDate ?? startDate ?? "",
+      endDate: analytics.endDate ?? endDate ?? "",
+      campaignName: activeCampaignName,
+      sampledConsumers: analytics.sampledConsumers,
+      submitted: analytics.submitted,
+      validated: analytics.validated,
+      paid: analytics.paid,
+      rebatePaid: analytics.rebatePaid,
+      rebateCommitted: analytics.rebateCommitted,
+      receiptPurchaseTotal: analytics.receiptPurchaseTotal,
+      costPerVerifiedBuyer: analytics.costPerVerifiedBuyer,
+      redemptionRatePct: analytics.redemptionRatePct,
+      approvalRatePct: analytics.approvalRatePct,
+      medianDaysToRedeem: analytics.medianDaysToRedeem,
+      topStores,
+      topProducts,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 2000);
+      showAlert("Rebate & Trial ROI brief copied.", "success");
+    } catch {
+      showAlert("Could not copy Rebate & Trial ROI brief.", "warning");
+    }
+  };
+
   const handleExportCsv = () => {
     downloadRebatesCsv(
       `rebates-analytics-${analytics.startDate}-to-${analytics.endDate}.csv`,
@@ -324,26 +385,35 @@ const RebatesBody: React.FC<{
         "Paid",
         "Rebates Paid ($)",
         "Verified Retail Spend ($)",
+        "Verified Return (x)",
       ],
       [
-        ...topStores.map((s) => [
-          "Store",
-          s.storeName,
-          s.submitted,
-          s.validated,
-          s.paid,
-          s.rebatePaid.toFixed(2),
-          s.receiptPurchaseTotal.toFixed(2),
-        ]),
-        ...topProducts.map((p) => [
-          "Product",
-          p.productName,
-          p.submitted,
-          p.validated,
-          p.paid,
-          p.rebatePaid.toFixed(2),
-          p.receiptPurchaseTotal.toFixed(2),
-        ]),
+        ...topStores.map((s) => {
+          const mult = rebateRowReturnMultiple(s.receiptPurchaseTotal, s.rebatePaid);
+          return [
+            "Store",
+            s.storeName,
+            s.submitted,
+            s.validated,
+            s.paid,
+            s.rebatePaid.toFixed(2),
+            s.receiptPurchaseTotal.toFixed(2),
+            mult != null ? `${mult.toFixed(1)}x` : "",
+          ];
+        }),
+        ...topProducts.map((p) => {
+          const mult = rebateRowReturnMultiple(p.receiptPurchaseTotal, p.rebatePaid);
+          return [
+            "Product",
+            p.productName,
+            p.submitted,
+            p.validated,
+            p.paid,
+            p.rebatePaid.toFixed(2),
+            p.receiptPurchaseTotal.toFixed(2),
+            mult != null ? `${mult.toFixed(1)}x` : "",
+          ];
+        }),
       ],
     );
   };
@@ -372,14 +442,34 @@ const RebatesBody: React.FC<{
             Window: {analytics.startDate} → {analytics.endDate} · Anonymized aggregate data (shopper contact details hidden)
           </span>
         </div>
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <Download size={12.5} aria-hidden="true" />
-          <span>Export CSV</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            data-testid="rebates-copy-roi-brief-btn"
+            onClick={() => void handleCopyRoiBrief()}
+            className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {briefCopied ? (
+              <>
+                <Check size={12.5} aria-hidden="true" />
+                <span>Copied brief</span>
+              </>
+            ) : (
+              <>
+                <Copy size={12.5} aria-hidden="true" />
+                <span>Copy Rebate &amp; Trial ROI Brief</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download size={12.5} aria-hidden="true" />
+            <span>Export CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* Fused 6-Cell Hairline KPI Band */}
@@ -417,28 +507,42 @@ const RebatesBody: React.FC<{
             sub: "Matched receipt subtotal",
           },
           {
-            label: "Cost / verified buyer",
-            value: fmtUsd(analytics.costPerVerifiedBuyer),
-            sub: "Rebate paid per verified receipt",
+            testId: "rebates-verified-return-kpi",
+            label: "Verified retail return",
+            value:
+              returnMetrics.verifiedRetailReturnMultiple != null
+                ? `${returnMetrics.verifiedRetailReturnMultiple.toFixed(1)}×`
+                : "—",
+            sub:
+              returnMetrics.returnBasis === "committed"
+                ? "Verified spend / committed $"
+                : "Verified spend / rebate $",
+            accent:
+              returnMetrics.verifiedRetailReturnMultiple != null &&
+              returnMetrics.verifiedRetailReturnMultiple >= 1,
           },
           {
-            label: "Median days to redeem",
-            value:
-              analytics.medianDaysToRedeem != null
-                ? `${analytics.medianDaysToRedeem}d`
-                : "—",
-            sub: "Purchase to receipt upload",
+            testId: "rebates-cost-per-buyer-kpi",
+            label: "Cost per verified buyer",
+            value: fmtUsd(returnMetrics.effectiveCostPerVerifiedBuyer),
+            sub: "Rebate paid per verified buyer",
           },
         ].map((card) => (
           <div
             key={card.label}
+            data-testid={card.testId}
             className="p-4"
             style={{ background: "var(--spark-surface)" }}
           >
             <p className="text-xs font-medium m-0" style={META}>
               {card.label}
             </p>
-            <p className="display text-xl font-bold tab-num mt-1 m-0">{card.value}</p>
+            <p
+              className="display text-xl font-bold tab-num mt-1 m-0"
+              style={card.accent ? { color: "var(--spark-ok-ink)" } : undefined}
+            >
+              {card.value}
+            </p>
             <p className="text-[11px] tab-num mt-1 m-0" style={META}>
               {card.sub}
             </p>
@@ -450,7 +554,7 @@ const RebatesBody: React.FC<{
       <section
         data-testid="rebates-funnel-benchmark"
         aria-label="Funnel and retail basket ROI benchmarks"
-        className="spark-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 gap-px"
+        className="spark-card overflow-hidden grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-px"
         style={{ background: "var(--spark-border)" }}
       >
         {[
@@ -483,6 +587,14 @@ const RebatesBody: React.FC<{
                 : "—",
             sub: "Matched retail lift per rebate dollar",
             accent: benchmarks.basketPerRebateDollar != null,
+          },
+          {
+            label: "Median days to redeem",
+            value:
+              analytics.medianDaysToRedeem != null
+                ? `${analytics.medianDaysToRedeem}d`
+                : "—",
+            sub: "Purchase to receipt upload",
           },
         ].map((item) => (
           <div
@@ -640,12 +752,17 @@ const RebatesBody: React.FC<{
                       <th className="text-right py-2 px-2">Val</th>
                       <th className="text-right py-2 px-2">Appr %</th>
                       <th className="text-right py-2 px-2">Paid</th>
-                      <th className="text-right py-2 pl-2">Retail $</th>
+                      <th className="text-right py-2 px-2">Retail $</th>
+                      <th className="text-right py-2 pl-2">Return</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredStores.map((row, idx) => {
                       const appr = rebateRowApprovalPct(row.validated, row.submitted);
+                      const mult = rebateRowReturnMultiple(
+                        row.receiptPurchaseTotal,
+                        row.rebatePaid,
+                      );
                       return (
                         <tr
                           key={row.storeName}
@@ -660,7 +777,17 @@ const RebatesBody: React.FC<{
                             {appr != null ? `${appr}%` : "—"}
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.rebatePaid)}</td>
-                          <td className="py-2 pl-2 text-right tab-num">{fmtUsd(row.receiptPurchaseTotal)}</td>
+                          <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.receiptPurchaseTotal)}</td>
+                          <td
+                            className="py-2 pl-2 text-right tab-num font-semibold"
+                            style={
+                              mult != null && mult >= 1
+                                ? { color: "var(--spark-ok-ink)" }
+                                : META
+                            }
+                          >
+                            {mult != null ? `${mult.toFixed(1)}×` : "—"}
+                          </td>
                         </tr>
                       );
                     })}
@@ -688,12 +815,17 @@ const RebatesBody: React.FC<{
                       <th className="text-right py-2 px-2">Val</th>
                       <th className="text-right py-2 px-2">Appr %</th>
                       <th className="text-right py-2 px-2">Paid</th>
-                      <th className="text-right py-2 pl-2">Retail $</th>
+                      <th className="text-right py-2 px-2">Retail $</th>
+                      <th className="text-right py-2 pl-2">Return</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredProducts.map((row, idx) => {
                       const appr = rebateRowApprovalPct(row.validated, row.submitted);
+                      const mult = rebateRowReturnMultiple(
+                        row.receiptPurchaseTotal,
+                        row.rebatePaid,
+                      );
                       return (
                         <tr
                           key={row.productName}
@@ -708,7 +840,17 @@ const RebatesBody: React.FC<{
                             {appr != null ? `${appr}%` : "—"}
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.rebatePaid)}</td>
-                          <td className="py-2 pl-2 text-right tab-num">{fmtUsd(row.receiptPurchaseTotal)}</td>
+                          <td className="py-2 px-2 text-right tab-num">{fmtUsd(row.receiptPurchaseTotal)}</td>
+                          <td
+                            className="py-2 pl-2 text-right tab-num font-semibold"
+                            style={
+                              mult != null && mult >= 1
+                                ? { color: "var(--spark-ok-ink)" }
+                                : META
+                            }
+                          >
+                            {mult != null ? `${mult.toFixed(1)}×` : "—"}
+                          </td>
                         </tr>
                       );
                     })}

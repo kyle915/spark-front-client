@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s27",
+    date: "December 10, 2026",
+    title: "Chart Distribution Summaries & PNG Export, Rebate Retail Return & Multi-Brand Velocity Compare",
+    items: [
+      "Every chart across Spark now shows a compact Distribution Summary Strip (Mean, Median, Peak, and Top-3 share) in Table and Fullscreen modes, plus a 1-click Save PNG button for crisp slide-ready chart downloads.",
+      "Rebates & Verified Trial now highlights Verified Retail Return (retail spend multiple per rebate dollar) and Cost per Verified Buyer in the headline KPI strip, adds per-store and per-SKU return multiples, and includes 1-click Copy Rebate & Trial ROI Brief.",
+      "Multi-Brand Portfolio Compare now adds normalized Units per Demo and Sampled per Demo velocity columns, portfolio-share micro-bars, a Portfolio Total & Baseline footer, clickable column sorting across both the brand and store tables, and 1-click Copy Portfolio QBR Brief.",
+    ],
+  },
+  {
     id: "2026-12-10s26",
     date: "December 10, 2026",
     title: "Interactive Report Cross-Filtering, Upgraded ROI Leaderboard & Sortable Cohort Benchmarks",

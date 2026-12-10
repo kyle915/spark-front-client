@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s27o",
+    date: "December 10, 2026",
+    title: "Universal ChartBlock Distribution Stats & PNG Export, Rebate ROAS Brief & Sortable Multi-Brand Velocity Compare",
+    staffOnly: true,
+    items: [
+      "Extended `src/lib/sparkChart.ts` and `src/components/charts/ChartBlock.tsx` with `computeChartDistributionStats` (Mean, Median, Peak, and additive Top-3 concentration %), `formatDistributionStatValue`, a `chart-distribution-strip` in Table and Fullscreen modes, and `exportChartCanvasPng` (surface-composited PNG export triggered via `chart-save-png-btn` with `MutationObserver` lazy-canvas detection).",
+      "Extended `src/components/pages/reports/clientRebatesHelpers.ts` and `ClientRebatesPage.tsx` with `computeRebateReturnMetrics` (Verified Retail Return `X.X×` headline KPI + effective Cost per Verified Buyer), `rebateRowReturnMultiple` columns on Top Redeeming Stores & SKUs (+ CSV), and 1-click `Copy Rebate & Trial ROI Brief` (`formatRebateTrialRoiBrief`).",
+      "Extended `src/components/brandGroup/portfolioHelpers.ts` and `BrandCompare.tsx` with `enrichPortfolioBrandRows` (`Sampled / Demo`, `Units / Demo`, portfolio-share micro-bars), `computePortfolioVelocityBaseline` + `tfoot` Portfolio Total & Baseline row, `sortPortfolioBrandRows` (10 columns) & `sortPortfolioStoreRows` (7 columns, nulls sink last), and 1-click `Copy Portfolio QBR Brief` (`formatPortfolioQbrBrief`).",
+    ],
+  },
+  {
     id: "2026-12-10s26o",
     date: "December 10, 2026",
     title: "Unified TerritoryScopeOverride Cross-Filtering, Actionable SKU Bars, ROI Efficiency Leaderboard & Cohort Benchmark Footer",
@@ -345,6 +356,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s27o",
+  "2026-12-10s27",
   "2026-12-10s26o",
   "2026-12-10s26",
   "2026-12-10s25o",

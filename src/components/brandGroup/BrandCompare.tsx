@@ -2,9 +2,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
+  ArrowDownUp,
   Calendar,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   Image as ImageIcon,
@@ -28,10 +31,18 @@ import {
   buildGoogleMapsStoreUrl,
   buildPortfolioCsv,
   computePortfolioRollup,
+  computePortfolioVelocityBaseline,
+  enrichPortfolioBrandRows,
+  enrichPortfolioStoreRows,
   formatPortfolioDateTime,
+  formatPortfolioQbrBrief,
   formatUsdFromCents,
-  joinPortfolioBrandRows,
+  sortPortfolioBrandRows,
+  sortPortfolioStoreRows,
   type BrandGroupPortfolioData,
+  type PortfolioBrandSortKey,
+  type PortfolioSortDir,
+  type PortfolioStoreSortKey,
 } from "./portfolioHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -319,11 +330,18 @@ export function BrandComparePanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters for Tab 2 & Tab 3
+  // Filters for Tab 2 & Tab 3 + Table Sorting & QBR Brief
   const [scheduleBrandFilter, setScheduleBrandFilter] = useState("");
   const [scheduleStateFilter, setScheduleStateFilter] = useState("");
   const [photoBrandFilter, setPhotoBrandFilter] = useState("");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [brandSortKey, setBrandSortKey] =
+    useState<PortfolioBrandSortKey>("unitsSold");
+  const [brandSortDir, setBrandSortDir] = useState<PortfolioSortDir>("desc");
+  const [storeSortKey, setStoreSortKey] =
+    useState<PortfolioStoreSortKey>("unitsSold");
+  const [storeSortDir, setStoreSortDir] = useState<PortfolioSortDir>("desc");
+  const [qbrBriefCopied, setQbrBriefCopied] = useState(false);
 
   const range = useMemo(
     () => periodRange(period, customStart, customEnd),
@@ -362,15 +380,28 @@ export function BrandComparePanel({
     void fetchPortfolio();
   }, [fetchPortfolio]);
 
-  const joinedBrands = useMemo(
+  const enrichedBrands = useMemo(
     () =>
       portfolio
-        ? joinPortfolioBrandRows(
+        ? enrichPortfolioBrandRows(
             portfolio.compare.brands,
             portfolio.brandFinancials,
           )
         : [],
     [portfolio],
+  );
+
+  const velocityBaseline = useMemo(
+    () =>
+      portfolio
+        ? computePortfolioVelocityBaseline(portfolio.compare.brands)
+        : { sampledPerDemo: null, unitsPerDemo: null },
+    [portfolio],
+  );
+
+  const sortedBrands = useMemo(
+    () => sortPortfolioBrandRows(enrichedBrands, brandSortKey, brandSortDir),
+    [enrichedBrands, brandSortKey, brandSortDir],
   );
 
   const rollup = useMemo(
@@ -418,7 +449,7 @@ export function BrandComparePanel({
 
   const filteredStores = useMemo(() => {
     if (!portfolio) return [];
-    return portfolio.mapStores.filter((st) => {
+    const matched = portfolio.mapStores.filter((st) => {
       if (scheduleBrandFilter && !st.brandNames.includes(scheduleBrandFilter)) {
         return false;
       }
@@ -430,7 +461,12 @@ export function BrandComparePanel({
       }
       return true;
     });
-  }, [portfolio, scheduleBrandFilter, scheduleStateFilter]);
+    return sortPortfolioStoreRows(
+      enrichPortfolioStoreRows(matched),
+      storeSortKey,
+      storeSortDir,
+    );
+  }, [portfolio, scheduleBrandFilter, scheduleStateFilter, storeSortKey, storeSortDir]);
 
   const photoBrands = useMemo(() => {
     if (!portfolio) return [];
@@ -489,7 +525,36 @@ export function BrandComparePanel({
     window.print();
   };
 
-  const maxSampled = Math.max(1, ...joinedBrands.map((b) => b.consumersSampled));
+  const handleCopyQbrBrief = async () => {
+    if (!portfolio) return;
+    const text = formatPortfolioQbrBrief(portfolio);
+    try {
+      await navigator.clipboard.writeText(text);
+      setQbrBriefCopied(true);
+      window.setTimeout(() => setQbrBriefCopied(false), 2000);
+      showAlert("Portfolio QBR brief copied.", "success");
+    } catch {
+      showAlert("Could not copy Portfolio QBR brief.", "warning");
+    }
+  };
+
+  const handleBrandSort = (nextKey: PortfolioBrandSortKey) => {
+    if (brandSortKey === nextKey) {
+      setBrandSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
+    } else {
+      setBrandSortKey(nextKey);
+      setBrandSortDir(nextKey === "name" ? "asc" : "desc");
+    }
+  };
+
+  const handleStoreSort = (nextKey: PortfolioStoreSortKey) => {
+    if (storeSortKey === nextKey) {
+      setStoreSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
+    } else {
+      setStoreSortKey(nextKey);
+      setStoreSortDir(nextKey === "storeName" ? "asc" : "desc");
+    }
+  };
 
   const tabs: Array<{ id: PortfolioTab; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: "overview", label: "Overview & Brand Compare", icon: <Layers size={13.5} /> },
@@ -534,6 +599,26 @@ export function BrandComparePanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              data-testid="portfolio-copy-qbr-brief-btn"
+              onClick={() => void handleCopyQbrBrief()}
+              disabled={!portfolio}
+              className="spark-btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              style={FIELD}
+            >
+              {qbrBriefCopied ? (
+                <>
+                  <Check size={13} strokeWidth={1.9} />
+                  Copied QBR Brief
+                </>
+              ) : (
+                <>
+                  <Copy size={13} strokeWidth={1.9} />
+                  Copy Portfolio QBR Brief
+                </>
+              )}
+            </button>
             <button
               type="button"
               onClick={handleExportCsv}
@@ -788,72 +873,281 @@ export function BrandComparePanel({
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs" style={META}>
-                      <th className="py-2 pr-3 font-medium">Brand</th>
-                      <th className="py-2 pr-3 font-medium text-right">Recaps</th>
-                      <th className="py-2 pr-3 font-medium text-right">Sampled</th>
-                      <th className="py-2 pr-3 font-medium text-right">Units sold</th>
-                      <th className="py-2 pr-3 font-medium text-right">Conversion</th>
-                      <th className="py-2 pr-3 font-medium text-right">Open reqs</th>
-                      <th className="py-2 pr-3 font-medium text-right">Upcoming</th>
-                      <th className="py-2 font-medium text-right">Outstanding</th>
+                      {(
+                        [
+                          { key: "name", label: "Brand", align: "left" },
+                          { key: "recaps", label: "Recaps", align: "right" },
+                          {
+                            key: "consumersSampled",
+                            label: "Sampled",
+                            align: "right",
+                          },
+                          {
+                            key: "sampledPerDemo",
+                            label: "Sampled / demo",
+                            align: "right",
+                          },
+                          {
+                            key: "unitsSold",
+                            label: "Units sold",
+                            align: "right",
+                          },
+                          {
+                            key: "unitsPerDemo",
+                            label: "Units / demo",
+                            align: "right",
+                          },
+                          {
+                            key: "conversionPct",
+                            label: "Conversion",
+                            align: "right",
+                          },
+                          {
+                            key: "openRequests",
+                            label: "Open reqs",
+                            align: "right",
+                          },
+                          {
+                            key: "upcomingEvents",
+                            label: "Upcoming",
+                            align: "right",
+                          },
+                          {
+                            key: "outstandingCents",
+                            label: "Outstanding",
+                            align: "right",
+                          },
+                        ] as const
+                      ).map((col, idx, arr) => {
+                        const active = brandSortKey === col.key;
+                        return (
+                          <th
+                            key={col.key}
+                            scope="col"
+                            aria-sort={
+                              active
+                                ? brandSortDir === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                                : "none"
+                            }
+                            className={`py-2 ${
+                              idx < arr.length - 1 ? "pr-3" : ""
+                            } font-medium whitespace-nowrap ${
+                              col.align === "right" ? "text-right" : "text-left"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleBrandSort(col.key)}
+                              className={`inline-flex items-center gap-1 cursor-pointer hover:underline bg-transparent border-0 p-0 text-xs font-semibold ${
+                                col.align === "right" ? "flex-row-reverse" : ""
+                              }`}
+                              style={{
+                                color: active
+                                  ? "var(--spark-text)"
+                                  : "var(--spark-text-meta)",
+                              }}
+                            >
+                              <span>{col.label}</span>
+                              <ArrowDownUp
+                                size={10.5}
+                                strokeWidth={1.85}
+                                aria-hidden
+                              />
+                            </button>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
-                    {joinedBrands.map((b) => (
-                      <tr
-                        key={b.tenantPk}
-                        style={{ borderTop: "1px solid var(--spark-border)" }}
-                      >
-                        <td className="py-2.5 pr-3 min-w-[160px]">
-                          <div className="font-semibold">{b.name}</div>
-                          <div
-                            className="h-1.5 rounded-full mt-1.5"
-                            style={{
-                              width: `${Math.max(4, (b.consumersSampled / maxSampled) * 100)}%`,
-                              background: "var(--spark-ok-ink)",
-                              opacity: 0.78,
-                            }}
-                          />
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tab-num">
-                          {fmt(b.recaps)}
-                          <div className="text-[11px]" style={META}>
-                            {fmt(b.retailRecaps)} retail · {fmt(b.otherRecaps)} event
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tab-num">
-                          {fmt(b.consumersSampled)}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tab-num font-semibold">
-                          {fmt(b.unitsSold)}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tab-num">
-                          {b.conversionPct == null
-                            ? "—"
-                            : `${b.conversionPct.toFixed(1)}%`}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tab-num">
-                          {fmt(b.openRequests)}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tab-num">
-                          {fmt(b.upcomingEvents)}
-                        </td>
-                        <td className="py-2.5 text-right tab-num">
-                          <div>{formatUsdFromCents(b.outstandingCents)}</div>
-                          {b.overdueCents > 0 ? (
-                            <div
-                              className="text-[11px] font-semibold"
-                              style={{
-                                color: "var(--spark-danger-ink, var(--spark-orange))",
-                              }}
-                            >
-                              {formatUsdFromCents(b.overdueCents)} overdue
+                    {sortedBrands.map((b) => {
+                      const beatsUnitBaseline =
+                        b.unitsPerDemo != null &&
+                        velocityBaseline.unitsPerDemo != null &&
+                        b.unitsPerDemo >= velocityBaseline.unitsPerDemo;
+                      return (
+                        <tr
+                          key={b.tenantPk}
+                          style={{ borderTop: "1px solid var(--spark-border)" }}
+                        >
+                          <td className="py-2.5 pr-3 min-w-[150px]">
+                            <div className="font-semibold">{b.name}</div>
+                            {b.recapsSharePct > 0 ? (
+                              <div
+                                className="text-[11px] tab-num"
+                                style={META}
+                              >
+                                {b.recapsSharePct.toFixed(0)}% of demos
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tab-num whitespace-nowrap">
+                            {fmt(b.recaps)}
+                            <div className="text-[11px]" style={META}>
+                              {fmt(b.retailRecaps)} retail · {fmt(b.otherRecaps)}{" "}
+                              event
                             </div>
-                          ) : null}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tab-num whitespace-nowrap">
+                            <div>{fmt(b.consumersSampled)}</div>
+                            {b.sampledSharePct > 0 ? (
+                              <div
+                                data-portfolio-share-bar="true"
+                                className="mt-1 flex items-center justify-end gap-1.5"
+                                title={`${b.sampledSharePct.toFixed(1)}% of portfolio consumers sampled`}
+                              >
+                                <div
+                                  className="h-1.5 w-14 rounded-full overflow-hidden"
+                                  style={{
+                                    background:
+                                      "rgba(var(--spark-ink-rgb), 0.08)",
+                                  }}
+                                >
+                                  <div
+                                    className="h-full rounded-full"
+                                    style={{
+                                      width: `${Math.min(100, Math.max(4, b.sampledSharePct))}%`,
+                                      background: "var(--spark-text-secondary)",
+                                    }}
+                                  />
+                                </div>
+                                <span className="text-[10.5px]" style={META}>
+                                  {b.sampledSharePct.toFixed(0)}%
+                                </span>
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tab-num whitespace-nowrap">
+                            {b.sampledPerDemo == null
+                              ? "—"
+                              : b.sampledPerDemo.toFixed(1)}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tab-num font-semibold whitespace-nowrap">
+                            <div>{fmt(b.unitsSold)}</div>
+                            {b.unitsSharePct > 0 ? (
+                              <div
+                                data-portfolio-share-bar="true"
+                                className="mt-1 flex items-center justify-end gap-1.5 font-normal"
+                                title={`${b.unitsSharePct.toFixed(1)}% of portfolio units sold`}
+                              >
+                                <div
+                                  className="h-1.5 w-14 rounded-full overflow-hidden"
+                                  style={{
+                                    background:
+                                      "rgba(var(--spark-ink-rgb), 0.08)",
+                                  }}
+                                >
+                                  <div
+                                    className="h-full rounded-full"
+                                    style={{
+                                      width: `${Math.min(100, Math.max(4, b.unitsSharePct))}%`,
+                                      background: "var(--spark-ok-ink)",
+                                    }}
+                                  />
+                                </div>
+                                <span className="text-[10.5px]" style={META}>
+                                  {b.unitsSharePct.toFixed(0)}%
+                                </span>
+                              </div>
+                            ) : null}
+                          </td>
+                          <td
+                            className="py-2.5 pr-3 text-right tab-num font-semibold whitespace-nowrap"
+                            style={
+                              beatsUnitBaseline
+                                ? { color: "var(--spark-ok-ink)" }
+                                : undefined
+                            }
+                            title={
+                              b.retailRecaps > 0 && b.otherRecaps > 0
+                                ? `${fmt(b.unitsSold)} units across ${fmt(b.retailRecaps)} retail demos`
+                                : undefined
+                            }
+                          >
+                            {b.unitsPerDemo == null
+                              ? "—"
+                              : b.unitsPerDemo.toFixed(1)}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tab-num whitespace-nowrap">
+                            {b.conversionPct == null
+                              ? "—"
+                              : `${b.conversionPct.toFixed(1)}%`}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tab-num">
+                            {fmt(b.openRequests)}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tab-num">
+                            {fmt(b.upcomingEvents)}
+                          </td>
+                          <td className="py-2.5 text-right tab-num whitespace-nowrap">
+                            <div>{formatUsdFromCents(b.outstandingCents)}</div>
+                            {b.overdueCents > 0 ? (
+                              <div
+                                className="text-[11px] font-semibold"
+                                style={{
+                                  color:
+                                    "var(--spark-danger-ink, var(--spark-orange))",
+                                }}
+                              >
+                                {formatUsdFromCents(b.overdueCents)} overdue
+                              </div>
+                            ) : null}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  {sortedBrands.length > 0 ? (
+                    <tfoot data-testid="portfolio-brand-totals-footer">
+                      <tr
+                        className="font-semibold text-xs sm:text-sm tab-num"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          borderTop: "2px solid var(--spark-border)",
+                          color: "var(--spark-text)",
+                        }}
+                      >
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          Portfolio Total &amp; Baseline
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {fmt(rollup.totalRecaps)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {fmt(rollup.totalSampled)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {velocityBaseline.sampledPerDemo == null
+                            ? "—"
+                            : velocityBaseline.sampledPerDemo.toFixed(1)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {fmt(rollup.totalUnitsSold)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {velocityBaseline.unitsPerDemo == null
+                            ? "—"
+                            : velocityBaseline.unitsPerDemo.toFixed(1)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {rollup.portfolioConversionPct == null
+                            ? "—"
+                            : `${rollup.portfolioConversionPct.toFixed(1)}%`}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {fmt(rollup.totalOpenRequests)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {fmt(rollup.totalUpcomingShifts)}
+                        </td>
+                        <td className="py-2.5 text-right whitespace-nowrap">
+                          {formatUsdFromCents(rollup.totalOutstandingCents)}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
+                    </tfoot>
+                  ) : null}
                 </table>
               </div>
 
@@ -1009,11 +1303,71 @@ export function BrandComparePanel({
                     <table className="w-full text-xs sm:text-sm">
                       <thead>
                         <tr className="text-left text-xs" style={META}>
-                          <th className="py-2 pr-3 font-medium">Store</th>
-                          <th className="py-2 pr-3 font-medium">Brands</th>
-                          <th className="py-2 pr-3 font-medium text-right">Events</th>
-                          <th className="py-2 pr-3 font-medium text-right">Units</th>
-                          <th className="py-2 pr-3 font-medium text-right">Conv %</th>
+                          {(
+                            [
+                              { key: "storeName", label: "Store", align: "left" },
+                              { key: "brandCount", label: "Brands", align: "left" },
+                              { key: "eventsCount", label: "Events", align: "right" },
+                              {
+                                key: "consumersSampled",
+                                label: "Sampled",
+                                align: "right",
+                              },
+                              { key: "unitsSold", label: "Units", align: "right" },
+                              {
+                                key: "unitsPerDemo",
+                                label: "Units / demo",
+                                align: "right",
+                              },
+                              {
+                                key: "conversionPct",
+                                label: "Conv %",
+                                align: "right",
+                              },
+                            ] as const
+                          ).map((col) => {
+                            const active = storeSortKey === col.key;
+                            return (
+                              <th
+                                key={col.key}
+                                scope="col"
+                                aria-sort={
+                                  active
+                                    ? storeSortDir === "asc"
+                                      ? "ascending"
+                                      : "descending"
+                                    : "none"
+                                }
+                                className={`py-2 pr-3 font-medium whitespace-nowrap ${
+                                  col.align === "right"
+                                    ? "text-right"
+                                    : "text-left"
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleStoreSort(col.key)}
+                                  className={`inline-flex items-center gap-1 cursor-pointer hover:underline bg-transparent border-0 p-0 text-xs font-semibold ${
+                                    col.align === "right"
+                                      ? "flex-row-reverse"
+                                      : ""
+                                  }`}
+                                  style={{
+                                    color: active
+                                      ? "var(--spark-text)"
+                                      : "var(--spark-text-meta)",
+                                  }}
+                                >
+                                  <span>{col.label}</span>
+                                  <ArrowDownUp
+                                    size={10.5}
+                                    strokeWidth={1.85}
+                                    aria-hidden
+                                  />
+                                </button>
+                              </th>
+                            );
+                          })}
                           <th className="py-2 font-medium text-right">Map</th>
                         </tr>
                       </thead>
@@ -1057,8 +1411,16 @@ export function BrandComparePanel({
                             <td className="py-2.5 pr-3 text-right tab-num">
                               {fmt(st.eventsCount)}
                             </td>
+                            <td className="py-2.5 pr-3 text-right tab-num">
+                              {fmt(st.consumersSampled)}
+                            </td>
                             <td className="py-2.5 pr-3 text-right tab-num font-semibold">
                               {fmt(st.unitsSold)}
+                            </td>
+                            <td className="py-2.5 pr-3 text-right tab-num font-semibold">
+                              {st.unitsPerDemo == null
+                                ? "—"
+                                : st.unitsPerDemo.toFixed(1)}
                             </td>
                             <td className="py-2.5 pr-3 text-right tab-num">
                               {st.conversionPct == null
