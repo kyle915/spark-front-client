@@ -48,6 +48,8 @@ export type StorePrepKit = {
   targetMsrp?: string | null;
   shopperFaqs?: StorePrepKitFaq[];
   storePlaybook?: StorePlaybook | null;
+  idealSetupImageUrl?: string | null;
+  idealSetupNote?: string;
 };
 
 function asString(value: unknown): string {
@@ -179,6 +181,8 @@ export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
       ? String(row.targetMsrp).trim()
       : null;
   const shopperFaqs = parseFaqs(row.shopperFaqs);
+  const idealSetupImageUrl = asString(row.idealSetupImageUrl).trim() || null;
+  const idealSetupNote = asString(row.idealSetupNote).trim();
   return {
     logisticsNotes: asString(row.logisticsNotes).trim(),
     lastShelfVisit: parseLastShelf(row.lastShelfVisit),
@@ -188,6 +192,8 @@ export function parseStorePrepKit(raw: unknown): StorePrepKit | null {
     ...(talkingPoints ? { talkingPoints } : {}),
     ...(targetMsrp ? { targetMsrp } : {}),
     ...(shopperFaqs.length ? { shopperFaqs } : {}),
+    ...(idealSetupImageUrl ? { idealSetupImageUrl } : {}),
+    ...(idealSetupNote ? { idealSetupNote } : {}),
     storePlaybook: normalizeStorePlaybook(row.storePlaybook),
   };
 }
@@ -201,6 +207,7 @@ export function storePrepKitHasContent(kit: StorePrepKit | null | undefined): bo
   if ((kit.talkingPoints ?? "").trim()) return true;
   if ((kit.targetMsrp ?? "").trim()) return true;
   if (kit.shopperFaqs?.length) return true;
+  if ((kit.idealSetupImageUrl ?? "").trim()) return true;
   if (normalizeStorePlaybook(kit.storePlaybook)) return true;
   if (kit.stockRisk && (kit.stockRisk.level === "high" || kit.stockRisk.level === "watch")) {
     return true;

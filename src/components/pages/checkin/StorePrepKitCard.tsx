@@ -228,6 +228,7 @@ export function StorePrepKitCard({
   const riskWantsOpen = storePrepKitShouldStartOpen(kit);
   const [open, setOpen] = useState(riskWantsOpen);
   const [faqQuery, setFaqQuery] = useState("");
+  const [setupZoomOpen, setSetupZoomOpen] = useState(false);
   const [audioSrc, setAudioSrc] = useState<string | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioErr, setAudioErr] = useState("");
@@ -244,6 +245,14 @@ export function StorePrepKitCard({
     setAudioSrc(null);
     setAudioErr("");
   }, [lang]);
+  useEffect(() => {
+    if (!setupZoomOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSetupZoomOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [setupZoomOpen]);
   if (!storePrepKitHasContent(kit) || !kit) return null;
 
   const canPlayAudio = Boolean(origin && code && session);
@@ -285,6 +294,8 @@ export function StorePrepKitCard({
   const showPinnedPlaybook = storePrepKitShowsPinnedPlaybook(kit);
   const talkingPoints = (kit.talkingPoints ?? "").trim();
   const targetMsrp = (kit.targetMsrp ?? "").trim();
+  const idealSetupUrl = (kit.idealSetupImageUrl ?? "").trim();
+  const idealSetupNote = (kit.idealSetupNote ?? "").trim();
   const shopperFaqs = kit.shopperFaqs ?? [];
   const filteredFaqs = faqQuery.trim()
     ? shopperFaqs.filter((f) => {
@@ -300,6 +311,7 @@ export function StorePrepKitCard({
     (kit.skus?.length ? 1 : 0) +
     (kit.resources?.length ? 1 : 0) +
     (shopperFaqs.length ? 1 : 0) +
+    (idealSetupUrl ? 1 : 0) +
     (talkingPoints || targetMsrp ? 1 : 0);
 
   return (
@@ -422,6 +434,197 @@ export function StorePrepKitCard({
           playbook={playbook}
           accent={accent}
         />
+      ) : null}
+
+      {/* Ideal Tasting Table Setup Blueprint — tap to zoom full-screen in-store */}
+      {idealSetupUrl ? (
+        <div
+          data-testid="checkin-ideal-setup-card"
+          style={{
+            marginTop: 10,
+            borderRadius: 12,
+            border: "1px solid rgba(28, 25, 23, 0.14)",
+            background: "#fafaf8",
+            overflow: "hidden",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setSetupZoomOpen(true)}
+            aria-label={
+              lang === "es"
+                ? "Ampliar foto de montaje ideal de la mesa"
+                : "Zoom ideal tasting table setup reference photo"
+            }
+            style={{
+              display: "flex",
+              width: "100%",
+              alignItems: "center",
+              gap: 10,
+              padding: "9px 10px",
+              border: "none",
+              background: "transparent",
+              cursor: "pointer",
+              textAlign: "left",
+              color: "#1c1917",
+              font: "inherit",
+            }}
+          >
+            <img
+              src={idealSetupUrl}
+              alt="Ideal tasting table setup reference"
+              loading="lazy"
+              style={{
+                width: 72,
+                height: 54,
+                objectFit: "cover",
+                borderRadius: 8,
+                border: "1px solid rgba(28, 25, 23, 0.12)",
+                flexShrink: 0,
+                background: "#e7e5e4",
+              }}
+            />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 6,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    letterSpacing: "0.07em",
+                    textTransform: "uppercase",
+                    color: "#1c1917",
+                  }}
+                >
+                  {lang === "es" ? "Montaje ideal de mesa" : "Ideal Table Setup"}
+                </span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: "#44403c",
+                    textDecoration: "underline",
+                    textUnderlineOffset: 2,
+                    flexShrink: 0,
+                  }}
+                >
+                  {lang === "es" ? "Ampliar" : "Tap to zoom"}
+                </span>
+              </div>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 12.5,
+                  lineHeight: 1.38,
+                  color: "#44403c",
+                  display: "-webkit-box",
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: "vertical",
+                  overflow: "hidden",
+                }}
+              >
+                {idealSetupNote ||
+                  (lang === "es"
+                    ? "Usa esta foto de referencia para alinear tu mesa y productos."
+                    : "Match this visual blueprint for cloth, ice bucket, cups & forward-facing SKUs.")}
+              </p>
+            </div>
+          </button>
+        </div>
+      ) : null}
+
+      {setupZoomOpen && idealSetupUrl ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ideal Tasting Table Setup Reference"
+          data-testid="checkin-ideal-setup-modal"
+          onClick={() => setSetupZoomOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 90,
+            background: "rgba(15, 16, 12, 0.86)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 640,
+              borderRadius: 16,
+              background: "#ffffff",
+              color: "#1c1917",
+              overflow: "hidden",
+              boxShadow: "0 24px 64px rgba(0, 0, 0, 0.45)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                padding: "12px 14px",
+                borderBottom: "1px solid rgba(28, 25, 23, 0.12)",
+              }}
+            >
+              <strong style={{ fontSize: 14 }}>
+                {lang === "es" ? "Montaje ideal de la mesa" : "Ideal Tasting Table Setup"}
+              </strong>
+              <button
+                type="button"
+                onClick={() => setSetupZoomOpen(false)}
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: 999,
+                  border: "1px solid rgba(28, 25, 23, 0.18)",
+                  background: "#f5f5f4",
+                  color: "#1c1917",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                {lang === "es" ? "Cerrar" : "Close"}
+              </button>
+            </div>
+            <img
+              src={idealSetupUrl}
+              alt="Ideal tasting table setup full reference"
+              style={{
+                display: "block",
+                width: "100%",
+                maxHeight: "68vh",
+                objectFit: "contain",
+                background: "#1c1917",
+              }}
+            />
+            {idealSetupNote ? (
+              <p
+                style={{
+                  margin: 0,
+                  padding: "12px 14px",
+                  fontSize: 13,
+                  lineHeight: 1.45,
+                  color: "#292524",
+                }}
+              >
+                {idealSetupNote}
+              </p>
+            ) : null}
+          </div>
+        </div>
       ) : null}
 
       {open && secondaryCount > 0 ? (

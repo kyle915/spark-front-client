@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import {
+  fetchAdminAiTelemetry,
+  type AdminAiTelemetrySnapshot,
+  type AiTelemetryWindowHours,
+} from "@/components/settings/adminAiTelemetryClient";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 
 /**
@@ -225,6 +230,26 @@ const Inner: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [issueKindFilter, setIssueKindFilter] = useState<string>("all");
   const [aiTab, setAiTab] = useState<"feature" | "model" | "tenant">("feature");
+  const [aiWindowHours, setAiWindowHours] = useState<AiTelemetryWindowHours>(24);
+  const [aiWindowData, setAiWindowData] = useState<AdminAiTelemetrySnapshot | null>(null);
+  const [aiWindowLoading, setAiWindowLoading] = useState(false);
+
+  const handleSelectAiWindow = useCallback(async (nextHours: AiTelemetryWindowHours) => {
+    setAiWindowHours(nextHours);
+    if (nextHours === 24) {
+      setAiWindowData(null);
+      return;
+    }
+    setAiWindowLoading(true);
+    try {
+      const snap = await fetchAdminAiTelemetry(nextHours);
+      setAiWindowData(snap);
+    } catch {
+      /* keep prior telemetry visible on transient error */
+    } finally {
+      setAiWindowLoading(false);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -335,7 +360,13 @@ const Inner: React.FC = () => {
           </div>
 
           {health.aiTelemetry ? (() => {
-            const ai = health.aiTelemetry;
+            const ai = aiWindowHours !== 24 && aiWindowData ? aiWindowData : health.aiTelemetry;
+            const windowSpend =
+              "windowSpendUsd" in ai && typeof ai.windowSpendUsd === "number"
+                ? ai.windowSpendUsd
+                : ai.dailySpendUsd;
+            const windowLabel =
+              ai.windowHours >= 720 ? "30D" : ai.windowHours >= 168 ? "7D" : `${ai.windowHours}H`;
             const capPct = ai.dailyCapUsd > 0 ? Math.min(100, Math.round((ai.dailySpendUsd / ai.dailyCapUsd) * 100)) : 0;
             const tabRows =
               aiTab === "model"
@@ -354,10 +385,31 @@ const Inner: React.FC = () => {
                       AI Spend, Cache &amp; Reliability
                     </h2>
                     <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-                      Rolling {ai.windowHours}h across all Spark OpenAI endpoints
+                      Rolling {ai.windowHours >= 168 ? `${Math.round(ai.windowHours / 24)}d` : `${ai.windowHours}h`} across all Spark OpenAI endpoints
+                      {aiWindowLoading ? " · Updating…" : ""}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="pill-group" role="tablist" aria-label="System Health AI spend timeframe">
+                      {(
+                        [
+                          { hours: 24 as const, label: "24h" },
+                          { hours: 168 as const, label: "7d" },
+                          { hours: 720 as const, label: "30d" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.hours}
+                          type="button"
+                          role="tab"
+                          aria-selected={aiWindowHours === opt.hours}
+                          onClick={() => void handleSelectAiWindow(opt.hours)}
+                          className={`pill-btn ${aiWindowHours === opt.hours ? "on" : ""}`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                     {ai.promptCacheRetention ? (
                       <span className="chip chip-sm chip-muted">
                         Prompt cache: {ai.promptCacheRetention}
@@ -374,8 +426,8 @@ const Inner: React.FC = () => {
 
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                   <Stat
-                    label="24H EST. SPEND"
-                    value={fmtUsd(ai.dailySpendUsd)}
+                    label={`${windowLabel} EST. SPEND`}
+                    value={fmtUsd(windowSpend)}
                     tone={ai.capExceeded ? "var(--spark-orange)" : "var(--spark-lime)"}
                   />
                   <Stat

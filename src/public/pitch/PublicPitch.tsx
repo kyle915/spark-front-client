@@ -2310,6 +2310,22 @@ const PublicPitch: React.FC = () => {
             }}
           >
             <div className="h-1.5 w-full" style={{ background: accentHex }} />
+            {data.brand?.pitchCoverImageUrl ? (
+              <div
+                data-testid="public-pitch-hero-cover"
+                className="relative w-full aspect-[16/9] max-h-[340px] print:max-h-56 overflow-hidden"
+                style={{
+                  background: "#14160f",
+                  borderBottom: `1px solid ${border}`,
+                }}
+              >
+                <img
+                  src={data.brand.pitchCoverImageUrl}
+                  alt={`${brandDisplayName || "Brand"} buyer proof pack editorial hero`}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : null}
             <div className="p-6 sm:p-8 space-y-7">
               {/* Executive Masthead */}
               <header

@@ -3,11 +3,16 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Image as ImageIcon,
+  Layers,
   Loader2,
+  Presentation,
   RefreshCw,
+  RotateCcw,
   Sparkles,
+  Square,
   Upload,
 } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
@@ -16,9 +21,12 @@ import { directThumbUrl } from "@/utils/thumb";
 import {
   fetchBrandKitStudioStatus,
   generateIdealTastingSetup,
+  generatePitchCoverBanner,
   generateSkuStudioPackshot,
+  revertSkuStudioPackshot,
   type BrandKitStudioStatus,
   type IdealTastingSetupResult,
+  type PitchCoverResult,
   type SkuPackshotResult,
 } from "./brandKitStudioClient";
 
@@ -46,6 +54,22 @@ const TABLE_STYLE_PRESETS = [
   "Club store endcap demo station (crisp white cloth, high-visibility stack)",
   "Outdoor farmer's market / festival tasting booth (bright daylight, chilled cooler)",
 ] as const;
+
+const PITCH_COVER_STYLE_PRESETS = [
+  "Editorial light limestone studio (bright daylight, crisp shadow, subtle condensation)",
+  "Modern cold-case retail hero (chilled architectural backdrop, premium beverage lighting)",
+  "Warm hospitality lifestyle (brushed oak surface, golden hour rim lighting)",
+  "Clean minimalist buyer lineup (high-contrast gallery aesthetic, balanced negative space)",
+] as const;
+
+type BatchSkuStatus = "queued" | "running" | "done" | "error" | "stopped";
+
+interface BatchSkuItem {
+  id: string;
+  name: string;
+  status: BatchSkuStatus;
+  error?: string;
+}
 
 const FIELD_STYLE: React.CSSProperties = {
   background: "var(--spark-field-bg, var(--spark-surface))",
@@ -86,9 +110,17 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
   const [pickedPreviewUrl, setPickedPreviewUrl] = useState<string | null>(null);
   const [styleNotes, setStyleNotes] = useState("");
   const [generatingPackshot, setGeneratingPackshot] = useState(false);
+  const [revertingPackshot, setRevertingPackshot] = useState(false);
   const [packshotResult, setPackshotResult] =
     useState<SkuPackshotResult | null>(null);
+  const [compareBeforeUrl, setCompareBeforeUrl] = useState<string | null>(null);
+  const [compareSplitPct, setCompareSplitPct] = useState(50);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Batch Polish All SKUs runner
+  const [batchRunning, setBatchRunning] = useState(false);
+  const [batchItems, setBatchItems] = useState<BatchSkuItem[]>([]);
+  const batchStopRef = useRef(false);
 
   // Tool 2: Ideal Tasting Table Setup Reference Card
   const [tableStyle, setTableStyle] = useState<string>(TABLE_STYLE_PRESETS[0]);
@@ -96,6 +128,15 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
   const [generatingSetup, setGeneratingSetup] = useState(false);
   const [setupResult, setSetupResult] =
     useState<IdealTastingSetupResult | null>(null);
+
+  // Tool 3: Buyer Proof Pack / Pitch Cover Banner (16:9)
+  const [coverStyle, setCoverStyle] = useState<string>(
+    PITCH_COVER_STYLE_PRESETS[0],
+  );
+  const [coverNotes, setCoverNotes] = useState("");
+  const [generatingCover, setGeneratingCover] = useState(false);
+  const [coverResult, setCoverResult] = useState<PitchCoverResult | null>(null);
+  const [copiedCoverUrl, setCopiedCoverUrl] = useState(false);
 
   useEffect(() => {
     if (initialSkuId && activeSkus.some((s) => s.id === initialSkuId)) {
@@ -157,6 +198,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
   const handleGeneratePackshot = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSku || !canGeneratePackshot) return;
+    const beforeSnapshotUrl = pickedPreviewUrl || selectedSku.imageUrl || null;
     setGeneratingPackshot(true);
     try {
       const res = await generateSkuStudioPackshot({
@@ -166,6 +208,8 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
         styleNotes,
       });
       setPackshotResult(res);
+      setCompareBeforeUrl(res.previousImageUrl || beforeSnapshotUrl);
+      setCompareSplitPct(50);
       showAlert(
         `Saved transparent studio packshot for ${res.productName} across Brand Kit, Scorecards & Training Hub.`,
         "success",
@@ -180,6 +224,165 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
       );
     } finally {
       setGeneratingPackshot(false);
+    }
+  };
+
+  const handleRevertPackshot = async () => {
+    if (!packshotResult?.productId || revertingPackshot) return;
+    setRevertingPackshot(true);
+    try {
+      const res = await revertSkuStudioPackshot({
+        tenantId,
+        productId: packshotResult.productId,
+        previousBlobName: packshotResult.previousBlobName,
+      });
+      setPackshotResult(null);
+      setCompareBeforeUrl(null);
+      showAlert(
+        `Restored previous SKU photo for ${res.productName}.`,
+        "success",
+      );
+      onAssetUpdated();
+    } catch (err) {
+      showAlert(
+        err instanceof Error
+          ? err.message
+          : "Could not restore previous SKU photo.",
+        "error",
+      );
+    } finally {
+      setRevertingPackshot(false);
+    }
+  };
+
+  const polishableSkus = useMemo(
+    () => activeSkus.filter((s) => Boolean(s.imageUrl)),
+    [activeSkus],
+  );
+
+  const handlePolishAllSkus = async () => {
+    if (!status?.available || batchRunning || polishableSkus.length === 0) {
+      return;
+    }
+    batchStopRef.current = false;
+    setBatchRunning(true);
+    const initial: BatchSkuItem[] = polishableSkus.map((s) => ({
+      id: s.id,
+      name: s.name,
+      status: "queued",
+    }));
+    setBatchItems(initial);
+
+    let doneCount = 0;
+    let haltedReason = "";
+    for (let i = 0; i < polishableSkus.length; i += 1) {
+      const sku = polishableSkus[i];
+      if (batchStopRef.current) {
+        setBatchItems((prev) =>
+          prev.map((item, idx) =>
+            idx >= i ? { ...item, status: "stopped" } : item,
+          ),
+        );
+        break;
+      }
+      setBatchItems((prev) =>
+        prev.map((item, idx) =>
+          idx === i ? { ...item, status: "running" } : item,
+        ),
+      );
+      try {
+        await generateSkuStudioPackshot({
+          tenantId,
+          productId: sku.id,
+          styleNotes,
+        });
+        doneCount += 1;
+        setBatchItems((prev) =>
+          prev.map((item, idx) =>
+            idx === i ? { ...item, status: "done" } : item,
+          ),
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Studio packshot failed.";
+        setBatchItems((prev) =>
+          prev.map((item, idx) =>
+            idx === i ? { ...item, status: "error", error: msg } : item,
+          ),
+        );
+        const low = msg.toLowerCase();
+        if (low.includes("cap") || low.includes("limit") || low.includes("429")) {
+          haltedReason = msg;
+          setBatchItems((prev) =>
+            prev.map((item, idx) =>
+              idx > i ? { ...item, status: "stopped" } : item,
+            ),
+          );
+          break;
+        }
+      }
+    }
+
+    setBatchRunning(false);
+    if (doneCount > 0) {
+      onAssetUpdated();
+      showAlert(
+        haltedReason
+          ? `Polished ${doneCount} SKU${doneCount === 1 ? "" : "s"} before pausing: ${haltedReason}`
+          : `Polished ${doneCount} of ${polishableSkus.length} SKU packshot${polishableSkus.length === 1 ? "" : "s"} in Brand Kit.`,
+        haltedReason ? "warning" : "success",
+      );
+    } else if (haltedReason) {
+      showAlert(haltedReason, "error");
+    }
+  };
+
+  const canGenerateCover = Boolean(status?.available) && !generatingCover;
+
+  const handleGeneratePitchCover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canGenerateCover) return;
+    setGeneratingCover(true);
+    try {
+      const res = await generatePitchCoverBanner({
+        tenantId,
+        coverStyle,
+        coverNotes,
+      });
+      setCoverResult(res);
+      setStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              pitchCoverImageUrl: res.imageUrl,
+              pitchCoverNote: res.note,
+            }
+          : prev,
+      );
+      showAlert(
+        "Published 16:9 Buyer Proof Pack cover banner across shared Buyer Pitch Decks.",
+        "success",
+      );
+      onAssetUpdated();
+    } catch (err) {
+      showAlert(
+        err instanceof Error
+          ? err.message
+          : "Could not generate Buyer Proof Pack cover.",
+        "error",
+      );
+    } finally {
+      setGeneratingCover(false);
+    }
+  };
+
+  const handleCopyCoverUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedCoverUrl(true);
+      window.setTimeout(() => setCopiedCoverUrl(false), 1800);
+    } catch {
+      /* clipboard blocked */
     }
   };
 
@@ -226,6 +429,10 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
     setupResult?.imageUrl ?? status?.idealSetupImageUrl ?? null;
   const currentIdealSetupNote =
     setupResult?.note ?? status?.idealSetupNote ?? "";
+  const currentPitchCoverUrl =
+    coverResult?.imageUrl ?? status?.pitchCoverImageUrl ?? null;
+  const currentPitchCoverNote =
+    coverResult?.note ?? status?.pitchCoverNote ?? "";
   const skuWithPhotosCount = activeSkus.filter((s) => Boolean(s.imageUrl)).length;
 
   return (
@@ -440,8 +647,112 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                 />
               </div>
 
-              {/* Before / Current & Generated Result Preview */}
-              {(pickedPreviewUrl || selectedSku?.imageUrl || packshotResult?.imageUrl) ? (
+              {/* Before / After Interactive Comparison Slider (when a packshot was just generated) */}
+              {packshotResult?.imageUrl && compareBeforeUrl ? (
+                <div
+                  data-testid="studio-packshot-compare-slider"
+                  className="rounded-xl p-3 space-y-2.5"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-ok-border)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className="text-[10px] font-semibold uppercase tracking-wider mono"
+                      style={{ color: "var(--spark-ok-ink)" }}
+                    >
+                      Before / After Studio Comparison
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {packshotResult.previousBlobName ? (
+                        <button
+                          type="button"
+                          disabled={revertingPackshot}
+                          onClick={() => void handleRevertPackshot()}
+                          className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw size={12} />
+                          {revertingPackshot
+                            ? "Reverting…"
+                            : "Undo / Restore Previous"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div
+                    className="relative aspect-square w-full max-w-[340px] mx-auto rounded-lg overflow-hidden select-none"
+                    style={{
+                      ...CHECKER_BG,
+                      border: "1px solid var(--spark-border)",
+                    }}
+                  >
+                    {/* After (Generated Cutout) */}
+                    <img
+                      src={packshotResult.imageUrl}
+                      alt={`${packshotResult.productName} studio cutout`}
+                      className="w-full h-full object-contain p-3"
+                    />
+                    {/* Before (Original Photo) clipped by slider */}
+                    <div
+                      className="absolute inset-0 overflow-hidden"
+                      style={{
+                        clipPath: `inset(0 ${100 - compareSplitPct}% 0 0)`,
+                        background: "var(--spark-surface)",
+                      }}
+                    >
+                      <img
+                        src={compareBeforeUrl}
+                        alt={`${packshotResult.productName} original photo`}
+                        className="w-full h-full object-contain p-3"
+                      />
+                    </div>
+                    {/* Split Line */}
+                    <div
+                      aria-hidden
+                      className="absolute top-0 bottom-0 w-0.5 pointer-events-none"
+                      style={{
+                        left: `${compareSplitPct}%`,
+                        background: "var(--spark-text)",
+                      }}
+                    />
+                    <span
+                      className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                      style={{
+                        background: "rgba(20,22,15,0.75)",
+                        color: "#ffffff",
+                      }}
+                    >
+                      Before
+                    </span>
+                    <span
+                      className="absolute top-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                      style={{
+                        background: "rgba(20,22,15,0.75)",
+                        color: "#ffffff",
+                      }}
+                    >
+                      Studio Cutout
+                    </span>
+                  </div>
+                  <label className="block space-y-1">
+                    <span
+                      className="sr-only"
+                    >
+                      Drag to compare original SKU photo and generated studio packshot
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={compareSplitPct}
+                      onChange={(e) => setCompareSplitPct(Number(e.target.value))}
+                      aria-label="Compare before and after SKU packshot"
+                      className="w-full cursor-ew-resize"
+                    />
+                  </label>
+                </div>
+              ) : (pickedPreviewUrl || selectedSku?.imageUrl || packshotResult?.imageUrl) ? (
                 <div className="grid grid-cols-2 gap-3">
                   <div
                     className="rounded-xl p-3 space-y-1.5"
@@ -539,7 +850,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <button
                   type="submit"
-                  disabled={!canGeneratePackshot}
+                  disabled={!canGeneratePackshot || batchRunning}
                   className="spark-btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {generatingPackshot ? (
@@ -566,6 +877,92 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   </span>
                 ) : null}
               </div>
+
+              {/* 1-Click Batch "Polish All SKUs" Runner */}
+              {polishableSkus.length >= 2 ? (
+                <div
+                  data-testid="studio-batch-polish-panel"
+                  className="rounded-xl p-3.5 space-y-2.5"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Layers size={14} style={{ color: "var(--spark-text-secondary)" }} />
+                      <span className="text-xs font-semibold">
+                        Batch Polish All SKUs ({polishableSkus.length} with photos)
+                      </span>
+                    </div>
+                    {batchRunning ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          batchStopRef.current = true;
+                        }}
+                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Square size={11} />
+                        Stop after current
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!status?.available || generatingPackshot}
+                        onClick={() => void handlePolishAllSkus()}
+                        className="spark-btn-ghost px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Sparkles size={12} />
+                        Polish All {polishableSkus.length} SKUs
+                      </button>
+                    )}
+                  </div>
+                  <p
+                    className="text-[11px] m-0"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Runs sequentially with automatic daily budget protection and per-SKU undo history.
+                  </p>
+                  {batchItems.length > 0 ? (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--spark-surface)" }}>
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.round(
+                              (batchItems.filter((b) => b.status === "done" || b.status === "error").length /
+                                batchItems.length) *
+                                100,
+                            )}%`,
+                            background: "var(--spark-lime)",
+                          }}
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {batchItems.map((item) => (
+                          <span
+                            key={item.id}
+                            className={`chip chip-sm ${
+                              item.status === "done"
+                                ? "chip-lime"
+                                : item.status === "error"
+                                  ? "chip-orange"
+                                  : item.status === "running"
+                                    ? "chip-sky"
+                                    : "chip-muted"
+                            }`}
+                            title={item.error || undefined}
+                          >
+                            {item.status === "running" ? "⏳ " : item.status === "done" ? "✓ " : ""}
+                            {item.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </form>
           )}
         </section>
@@ -722,11 +1119,188 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   <CheckCircle2 size={14} />
                   {setupResult.skuCountReferenced > 0
                     ? `Referenced ${setupResult.skuCountReferenced} SKU photo${setupResult.skuCountReferenced === 1 ? "" : "s"}`
-                    : "Published to Training Hub"}
+                    : "Published to Training Hub & Check-In"}
                 </span>
               ) : null}
             </div>
           </form>
+        </section>
+
+        {/* TOOL 3: Buyer Proof Pack / Pitch Deck Editorial Hero Cover (16:9) */}
+        <section
+          data-testid="studio-pitch-cover-card"
+          className="spark-card p-6 lg:col-span-12 space-y-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1 max-w-2xl">
+              <div className="flex items-center gap-2">
+                <Presentation
+                  size={17}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-secondary)" }}
+                />
+                <h3 className="text-base font-semibold m-0">
+                  Buyer Proof Pack &amp; Pitch Cover Banner
+                </h3>
+              </div>
+              <p
+                className="text-xs m-0 leading-relaxed"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Generate a 16:9 widescreen editorial hero visual featuring{" "}
+                {tenantName}&apos;s real studio SKU packshots
+                {skuWithPhotosCount > 0
+                  ? ` (auto-referencing up to ${Math.min(4, skuWithPhotosCount)} active SKUs)`
+                  : ""}
+                . Automatically appears at the top of shared Retail Buyer Pitch Decks.
+              </p>
+            </div>
+            <span className="chip chip-sm chip-muted">16:9 Buyer Deck Hero</span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7">
+              {currentPitchCoverUrl ? (
+                <div
+                  className="rounded-xl overflow-hidden"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="aspect-[16/9] w-full overflow-hidden bg-black/5">
+                    <img
+                      src={currentPitchCoverUrl}
+                      alt={`${tenantName} buyer proof pack cover`}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="p-3 flex flex-wrap items-center justify-between gap-2">
+                    <p
+                      className="text-xs m-0 leading-snug flex-1 min-w-[180px]"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {currentPitchCoverNote ||
+                        "Active 16:9 editorial hero cover on shared Buyer Pitch Decks."}
+                    </p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCoverUrl(currentPitchCoverUrl)}
+                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Copy size={12} />
+                        {copiedCoverUrl ? "Copied URL" : "Copy URL"}
+                      </button>
+                      <span className="chip chip-sm chip-lime">
+                        Live on Buyer Decks
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className="aspect-[16/9] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-1.5"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px dashed var(--spark-border)",
+                  }}
+                >
+                  <p className="text-xs font-semibold m-0">
+                    No Buyer Proof Pack cover generated yet
+                  </p>
+                  <p
+                    className="text-[11px] m-0 max-w-md"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Create a magazine-grade 16:9 hero banner showcasing your brand&apos;s real cans or bottles to elevate every shared retail buyer pitch link.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => void handleGeneratePitchCover(e)}
+              className="lg:col-span-5 space-y-3.5"
+            >
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="studio-cover-style"
+                  className="block text-xs font-semibold"
+                >
+                  Editorial cover aesthetic
+                </label>
+                <select
+                  id="studio-cover-style"
+                  value={coverStyle}
+                  onChange={(e) => setCoverStyle(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2 text-xs"
+                  style={FIELD_STYLE}
+                >
+                  {PITCH_COVER_STYLE_PRESETS.map((preset) => (
+                    <option key={preset} value={preset}>
+                      {preset}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="studio-cover-notes"
+                  className="block text-xs font-semibold"
+                >
+                  Optional creative direction notes
+                </label>
+                <textarea
+                  id="studio-cover-notes"
+                  rows={3}
+                  maxLength={280}
+                  value={coverNotes}
+                  onChange={(e) => setCoverNotes(e.target.value)}
+                  placeholder="e.g. Chilled citrus garnish accents, warm natural morning sunlight, clean matte travertine pedestal."
+                  className="w-full rounded-xl px-3 py-2 text-xs resize-y"
+                  style={FIELD_STYLE}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <button
+                  type="submit"
+                  disabled={!canGenerateCover}
+                  className="spark-btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {generatingCover ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      Generating Buyer Cover…
+                    </>
+                  ) : currentPitchCoverUrl ? (
+                    <>
+                      <RefreshCw size={14} />
+                      Regenerate 16:9 Pitch Cover
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} />
+                      Generate 16:9 Buyer Pitch Cover
+                    </>
+                  )}
+                </button>
+                {coverResult?.ok ? (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs font-semibold"
+                    style={{ color: "var(--spark-ok-ink)" }}
+                  >
+                    <CheckCircle2 size={14} />
+                    {coverResult.skuCountReferenced > 0
+                      ? `Referenced ${coverResult.skuCountReferenced} SKU photo${coverResult.skuCountReferenced === 1 ? "" : "s"}`
+                      : "Published to Buyer Decks"}
+                  </span>
+                ) : null}
+              </div>
+            </form>
+          </div>
         </section>
       </div>
     </div>

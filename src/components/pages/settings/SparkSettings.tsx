@@ -1,4 +1,4 @@
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, Suspense, lazy } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import Layout from "@/layout/Layout";
@@ -8,6 +8,10 @@ import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import useLinkedSheetUrl from "@/hooks/useLinkedSheetUrl";
 import LinkedSheetIntegrationPanel from "@/components/integrations/LinkedSheetIntegrationPanel";
+
+const AdminAiSpendCard = lazy(
+  () => import("@/components/settings/AdminAiSpendCard"),
+);
 import { MyPreferencesQuery } from "@/api/queries/MyPreferencesQuery";
 import type { MyPreferencesQuery as MyPreferencesQueryType } from "@api/queries/__generated__/MyPreferencesQuery.graphql";
 import { SetMyPreferencesMutation } from "@/api/mutations/SetMyPreferencesMutation";
@@ -523,6 +527,23 @@ export default function SparkSettings() {
                   Open Sandbox →
                 </Link>
               </div>
+
+              <Suspense
+                fallback={
+                  <div
+                    className="rounded-xl p-4 text-sm"
+                    style={{
+                      background: "rgba(var(--spark-ink-rgb),0.025)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    Loading AI usage breakdown…
+                  </div>
+                }
+              >
+                <AdminAiSpendCard />
+              </Suspense>
             </>
           ) : null}
 

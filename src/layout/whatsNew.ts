@@ -9,6 +9,17 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s13o",
+    date: "December 9, 2026",
+    title: "Check-In Ideal Setup Blueprint, Admin 24h/7d/30d AI Spend, Cloud Run Mirror + xdist CI & Workflow Cleanup",
+    staffOnly: true,
+    items: [
+      "Piped `idealSetupImageUrl` and `idealSetupNote` through `recaps/store_prep_kit.py` into mobile BA Check-In (`StorePrepKitCard.tsx`) with a tap-to-zoom full-screen blueprint modal (automatically skipped on minimal clock-in links).",
+      "Added zero-migration SKU packshot undo/revert (`POST /api/brand-kit/studio/sku-packshot/revert`), 16:9 Buyer Pitch Cover generation (`POST /api/brand-kit/studio/pitch-cover` stored in `TenantCommentInsight` and rendered on `PublicPitch.tsx`), and the Ignite-admin-only `GET /api/admin/ai-telemetry?hours=24|168|720` endpoint backing the new Settings AI Spend card (`AdminAiSpendCard.tsx`) and 24h/7d/30d selector on `/system-health`.",
+      "Eliminated Docker Hub rate-limit deploy flakes by switching `Dockerfile` to `mirror.gcr.io/library/python:3.13-slim` + pinned `ghcr.io/astral-sh/uv:0.12.5` with a single-retry guard in `deploy-cloud-run.yml`, enabled `pytest-xdist` (`-n 2 --dist loadscope`) + `tenants_role` PK sequence sync in `conftest.py`, and archived 137 legacy `.disabled` and one-off workflows out of `.github/workflows/` into `docs/retired_workflows/`.",
+    ],
+  },
+  {
     id: "2026-12-09s12o",
     date: "December 9, 2026",
     title: "Upgraded Brand Kit Visual Studio to OpenAI GPT-Image-2.6 Sunburst",
@@ -1083,6 +1094,8 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s13o",
+  "2026-12-09s13",
   "2026-12-09s12o",
   "2026-12-09s11o",
   "2026-12-09s10o",

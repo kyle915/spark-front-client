@@ -3,7 +3,9 @@
  * Studio tools:
  * - GET  `/api/brand-kit/studio/status?tenantId=<id>`
  * - POST `/api/brand-kit/studio/sku-packshot`
+ * - POST `/api/brand-kit/studio/sku-packshot/revert`
  * - POST `/api/brand-kit/studio/ideal-setup`
+ * - POST `/api/brand-kit/studio/pitch-cover`
  */
 
 export interface BrandKitStudioStatus {
@@ -14,6 +16,8 @@ export interface BrandKitStudioStatus {
   model: string;
   idealSetupImageUrl: string | null;
   idealSetupNote: string;
+  pitchCoverImageUrl?: string | null;
+  pitchCoverNote?: string;
   reason: string | null;
 }
 
@@ -23,8 +27,19 @@ export interface SkuPackshotResult {
   productName: string;
   blobName: string;
   imageUrl: string | null;
+  previousBlobName?: string | null;
+  previousImageUrl?: string | null;
   model: string;
   estimatedCostUsd: number;
+}
+
+export interface RevertSkuPackshotResult {
+  ok: boolean;
+  productId: string;
+  productName: string;
+  blobName: string;
+  imageUrl: string | null;
+  replacedBlobName?: string | null;
 }
 
 export interface IdealTastingSetupResult {
@@ -32,6 +47,17 @@ export interface IdealTastingSetupResult {
   blobName: string;
   imageUrl: string;
   note: string;
+  model: string;
+  skuCountReferenced: number;
+  estimatedCostUsd: number;
+}
+
+export interface PitchCoverResult {
+  ok: boolean;
+  blobName: string;
+  imageUrl: string;
+  note: string;
+  style?: string;
   model: string;
   skuCountReferenced: number;
   estimatedCostUsd: number;
@@ -142,6 +168,33 @@ export async function generateSkuStudioPackshot(args: {
   return (await resp.json()) as SkuPackshotResult;
 }
 
+export async function revertSkuStudioPackshot(args: {
+  tenantId: string;
+  productId: string;
+  previousBlobName?: string | null;
+}): Promise<RevertSkuPackshotResult> {
+  const url = `${apiOrigin()}/api/brand-kit/studio/sku-packshot/revert`;
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...authHeader(),
+    },
+    body: JSON.stringify({
+      tenantId: args.tenantId,
+      productId: args.productId,
+      ...(args.previousBlobName ? { previousBlobName: args.previousBlobName } : {}),
+    }),
+  });
+  if (!resp.ok) {
+    throw new Error(
+      await parseErrorMessage(resp, "Could not revert previous SKU photo"),
+    );
+  }
+  return (await resp.json()) as RevertSkuPackshotResult;
+}
+
 export async function generateIdealTastingSetup(args: {
   tenantId: string;
   setupNotes?: string;
@@ -170,4 +223,31 @@ export async function generateIdealTastingSetup(args: {
     );
   }
   return (await resp.json()) as IdealTastingSetupResult;
+}
+
+export async function generatePitchCoverBanner(args: {
+  tenantId: string;
+  coverStyle?: string;
+  coverNotes?: string;
+}): Promise<PitchCoverResult> {
+  const url = `${apiOrigin()}/api/brand-kit/studio/pitch-cover`;
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...authHeader(),
+    },
+    body: JSON.stringify({
+      tenantId: args.tenantId,
+      coverStyle: args.coverStyle?.trim() || "",
+      coverNotes: args.coverNotes?.trim() || "",
+    }),
+  });
+  if (!resp.ok) {
+    throw new Error(
+      await parseErrorMessage(resp, "Buyer Proof Pack cover generation failed"),
+    );
+  }
+  return (await resp.json()) as PitchCoverResult;
 }

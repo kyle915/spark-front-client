@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s13",
+    date: "December 9, 2026",
+    title: "Brand Visual Studio Upgrades: Before/After Slider, Batch SKU Polish & Buyer Deck Cover Banners",
+    items: [
+      "Compare any generated SKU studio packshot against the original photo with an interactive Before/After split slider, plus a 1-click Undo button to restore the previous product image anytime.",
+      "Clean up your full active product lineup in one click using the new Batch Polish All SKUs runner with live per-SKU progress inside Brand Kit → Visual Studio.",
+      "Generate a 16:9 Buyer Proof Pack & Pitch Cover banner featuring your real product lineup — automatically displayed at the top of shared Retail Buyer Pitch Decks.",
+    ],
+  },
+  {
     id: "2026-12-09s10",
     date: "December 9, 2026",
     title: "Brand Kit Visual Studio (SKU Packshots & Ideal Tasting Table Setup) & Public Live Demo",

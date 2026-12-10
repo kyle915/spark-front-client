@@ -237,6 +237,8 @@ export interface PitchPayload {
     name?: string;
     primary?: string | null;
     cssVariables?: Record<string, string>;
+    pitchCoverImageUrl?: string | null;
+    pitchCoverNote?: string;
   };
   kpis?: Record<string, unknown>;
   winningSkus?: PitchWinningSku[];
