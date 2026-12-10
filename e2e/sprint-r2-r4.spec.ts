@@ -1311,7 +1311,7 @@ test.describe("F26: R1-Ported-Polish (.spark-card/Space Grotesk/signed-out redir
   }
 
   for (const mode of ["light", "dark"] as const) {
-    test(`.spark-card box-shadow & --font-body ('Space Grotesk') apply in ${mode} mode`, async ({
+    test(`.spark-card box-shadow & Geist / Space Grotesk / Newsreader font tokens apply in ${mode} mode`, async ({
       page,
     }) => {
       const guards = attachCrashGuards(page);
@@ -1328,12 +1328,16 @@ test.describe("F26: R1-Ported-Polish (.spark-card/Space Grotesk/signed-out redir
         const cardStyle = card ? getComputedStyle(card) : null;
         return {
           fontBody: rootStyle.getPropertyValue("--font-body").trim(),
+          fontDisplay: rootStyle.getPropertyValue("--font-display").trim(),
+          fontEditorial: rootStyle.getPropertyValue("--font-editorial").trim(),
           boxShadow: cardStyle?.boxShadow ?? "",
           dataTheme: document.documentElement.getAttribute("data-theme") ?? "",
         };
       });
 
-      expect(styles.fontBody).toContain("Space Grotesk");
+      expect(styles.fontBody).toContain("Geist");
+      expect(styles.fontDisplay).toContain("Space Grotesk");
+      expect(styles.fontEditorial).toContain("Newsreader");
       expect(styles.boxShadow).toBeTruthy();
       expect(styles.boxShadow).not.toBe("none");
       expect(styles.dataTheme).not.toMatch(/fantajia|bijinesu/i);

@@ -614,7 +614,9 @@ test.describe("Public /showcase/, /sandbox Live Demo, and Transparent /illustrat
     await expect(
       page.getByRole("heading", { name: "Meadowlark Botanicals" }),
     ).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("Live Demo · Sandbox")).toBeVisible();
+    await expect(
+      page.getByText("Sample workspace", { exact: true }),
+    ).toBeVisible();
 
     // Open Photo Wall and verify ALL 8 real static /sandbox-media/*.jpg assets decode cleanly
     await page.getByRole("button", { name: /Photo Wall/i }).click();
