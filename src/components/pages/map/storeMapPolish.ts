@@ -200,6 +200,32 @@ export function computeMapPopoverPlacement({
   };
 }
 
+export interface MapViewportBoundsLike {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+}
+
+/**
+ * Value equality for map viewport bounds so redundant camera/DOM callbacks
+ * with unchanged coordinates never trigger unnecessary React state updates.
+ */
+export function areMapViewportBoundsEqual(
+  a: MapViewportBoundsLike | null | undefined,
+  b: MapViewportBoundsLike | null | undefined,
+  epsilon = 1e-5,
+): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    Math.abs(a.north - b.north) <= epsilon &&
+    Math.abs(a.south - b.south) <= epsilon &&
+    Math.abs(a.east - b.east) <= epsilon &&
+    Math.abs(a.west - b.west) <= epsilon
+  );
+}
+
 /** Decide whether a downward touch drag on the mobile store sheet should dismiss it. */
 export function shouldDismissSwipeDown(
   deltaY: number,

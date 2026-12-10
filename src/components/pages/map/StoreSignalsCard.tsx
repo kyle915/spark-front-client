@@ -12,6 +12,7 @@ interface StoreSignalsCardProps {
   brandName?: string | null;
   selectedWaveKeys: ReadonlySet<string>;
   onToggleWaveKey?: (sig: StoreSignalRow) => void;
+  onSelectStore?: (sig: StoreSignalRow) => void;
 }
 
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -22,6 +23,7 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
   brandName,
   selectedWaveKeys,
   onToggleWaveKey,
+  onSelectStore,
 }) => {
   const [tab, setTab] = useState<StoreSignalFilterKind>("all");
 
@@ -103,9 +105,20 @@ export const StoreSignalsCard: React.FC<StoreSignalsCardProps> = ({
             >
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-sm" style={TEXT}>
-                    {sig.storeName}
-                  </span>
+                  {onSelectStore ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectStore(sig)}
+                      className="font-semibold text-sm text-left hover:underline cursor-pointer bg-transparent border-0 p-0"
+                      style={TEXT}
+                    >
+                      {sig.storeName}
+                    </button>
+                  ) : (
+                    <span className="font-semibold text-sm" style={TEXT}>
+                      {sig.storeName}
+                    </span>
+                  )}
                   {place ? (
                     <span className="text-xs" style={META}>
                       {place}

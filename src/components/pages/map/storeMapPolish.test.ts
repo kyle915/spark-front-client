@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { hoveredCoveragePinSvg } from "@/shared/map/markerIcons";
 import {
+  areMapViewportBoundsEqual,
   computeAccountCoverageSummary,
   computeMapPopoverPlacement,
   daysSinceIsoDate,
@@ -226,5 +227,45 @@ describe("mobile sheet swipe and hover halo pin SVG", () => {
     expect(mapSrc).toContain("account-map-rail-sort-pills");
     expect(mapSrc).toContain("account-map-copy-brief-btn");
     expect(mapSrc).toContain("account-map-rail-buyer-deck-btn");
+  });
+
+  it("deduplicates map viewport bounds and guards against MutationObserver freeze and hover-halo pointer capture", () => {
+    const a = { south: 39.6, west: -105.1, north: 39.9, east: -104.8 };
+    const almostSame = {
+      south: 39.6 + 1e-7,
+      west: -105.1 - 2e-7,
+      north: 39.9 + 5e-7,
+      east: -104.8 - 1e-7,
+    };
+    const moved = { south: 39.65, west: -105.1, north: 39.95, east: -104.8 };
+
+    expect(areMapViewportBoundsEqual(null, null)).toBe(true);
+    expect(areMapViewportBoundsEqual(a, null)).toBe(false);
+    expect(areMapViewportBoundsEqual(null, a)).toBe(false);
+    expect(areMapViewportBoundsEqual(a, a)).toBe(true);
+    expect(areMapViewportBoundsEqual(a, almostSame)).toBe(true);
+    expect(areMapViewportBoundsEqual(a, moved)).toBe(false);
+
+    const repoRoot = path.resolve(import.meta.dirname, "../../../..");
+    const accountMapSrc = readFileSync(
+      path.join(repoRoot, "src/components/pages/map/SparkAccountMap.tsx"),
+      "utf8",
+    );
+    const mapViewSrc = readFileSync(
+      path.join(repoRoot, "src/components/pages/map/AccountMapView.tsx"),
+      "utf8",
+    );
+    const svgMarkerSrc = readFileSync(
+      path.join(repoRoot, "src/shared/map/SvgMarker.tsx"),
+      "utf8",
+    );
+
+    expect(accountMapSrc).not.toContain("new MutationObserver");
+    expect(accountMapSrc).not.toContain("prospects={showProspects ? prospects : []}");
+    expect(accountMapSrc).toContain("EMPTY_PROSPECTS");
+    expect(accountMapSrc).toContain("memo(function StoreRow");
+    expect(mapViewSrc).toContain("clickable={false}");
+    expect(mapViewSrc).toContain("MapViewportIdleTracker");
+    expect(svgMarkerSrc).toContain("memo(");
   });
 });

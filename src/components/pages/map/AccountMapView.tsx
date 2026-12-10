@@ -42,7 +42,7 @@ import { CoverageLegend, CoverageMark } from "./AccountMapLegend";
 import { prospectPinSvg } from "./accountMapPinSvg";
 export { CoverageLegend, CoverageMark };
 import type { Store } from "./accountStores";
-import { storeHref } from "@/lib/storeProfile";
+import { isStoreKey, storeHref } from "@/lib/storeProfile";
 import {
   extractRetailerBannerName,
   useBuyerPackStore,
@@ -50,6 +50,7 @@ import {
 import {
   computeMapPopoverPlacement,
   shouldDismissSwipeDown,
+  type MapViewportBoundsLike,
 } from "./storeMapPolish";
 import {
   buildStreetViewStaticUrl,
@@ -216,14 +217,98 @@ function MapOverlayAnchor({
       ro.observe(cardRef.current);
     }
 
+    const boundsListener = map.addListener("bounds_changed", () => {
+      overlay.draw();
+    });
+    const idleListener = map.addListener("idle", () => {
+      overlay.draw();
+    });
+
     // Trigger an immediate projection pass when selected pin changes.
     overlay.draw();
 
     return () => {
       ro?.disconnect();
+      boundsListener.remove();
+      idleListener.remove();
       overlay.setMap(null);
     };
   }, [map, mapsLib, position, cardRef, arrowRef]);
+
+  return null;
+}
+
+/**
+ * Reports viewport bounds once Google Maps settles after a genuine user
+ * drag or zoom gesture, avoiding DOM MutationObserver feedback loops.
+ */
+function MapViewportIdleTracker({
+  scope,
+  focusN,
+  onUserViewportChange,
+}: {
+  scope: string;
+  focusN: number;
+  onUserViewportChange?: (bounds: MapViewportBoundsLike) => void;
+}) {
+  const map = useMap();
+  const callbackRef = useRef(onUserViewportChange);
+  callbackRef.current = onUserViewportChange;
+  const programmaticRef = useRef(true);
+  const userGestureRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    programmaticRef.current = true;
+    userGestureRef.current = false;
+    if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      programmaticRef.current = false;
+      timerRef.current = null;
+    }, 900);
+    return () => {
+      if (timerRef.current != null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [scope, focusN]);
+
+  useEffect(() => {
+    if (!map) return;
+    const listeners = [
+      map.addListener("dragstart", () => {
+        programmaticRef.current = false;
+        userGestureRef.current = true;
+      }),
+      map.addListener("zoom_changed", () => {
+        if (!programmaticRef.current) {
+          userGestureRef.current = true;
+        }
+      }),
+      map.addListener("idle", () => {
+        if (programmaticRef.current) {
+          programmaticRef.current = false;
+          return;
+        }
+        if (!userGestureRef.current) return;
+        userGestureRef.current = false;
+        const b = map.getBounds?.();
+        const ne = b?.getNorthEast?.();
+        const sw = b?.getSouthWest?.();
+        if (!ne || !sw) return;
+        callbackRef.current?.({
+          north: ne.lat(),
+          south: sw.lat(),
+          east: ne.lng(),
+          west: sw.lng(),
+        });
+      }),
+    ];
+    return () => {
+      for (const l of listeners) l.remove();
+    };
+  }, [map]);
 
   return null;
 }
@@ -288,7 +373,7 @@ function StoreCardBody({
     setIntel(null);
     setKpis(null);
     setSvHidden(false);
-    if (tenantId && store.key && (store.visitCount > 0 || store.planned)) {
+    if (tenantId && isStoreKey(store.key) && (store.visitCount > 0 || store.planned)) {
       fetchStorePinKpis({ tenantId, storeKey: store.key, isClient }).then((res) => {
         if (active && res) setKpis(res);
       });
@@ -850,6 +935,7 @@ export default function AccountMapView({
   pinColorMode = "status",
   signalKeys,
   overdueKeys,
+  onUserViewportChange,
 }: {
   apiKey: string | undefined;
   tenantId?: string | null;
@@ -876,6 +962,7 @@ export default function AccountMapView({
   pinColorMode?: "status" | "health";
   signalKeys?: ReadonlySet<string>;
   overdueKeys?: ReadonlySet<string>;
+  onUserViewportChange?: (bounds: MapViewportBoundsLike) => void;
 }) {
   const { isClient } = useSparkRole();
   const mapStyle = useSparkMapStyle();
@@ -946,6 +1033,23 @@ export default function AccountMapView({
     () => prospects.find((p) => p.placeId === selectedProspectId) ?? null,
     [prospects, selectedProspectId],
   );
+  const activeLat = selected
+    ? selected.position.lat
+    : selectedProspect
+      ? selectedProspect.lat
+      : null;
+  const activeLng = selected
+    ? selected.position.lng
+    : selectedProspect
+      ? selectedProspect.lng
+      : null;
+  const activeAnchorPos = useMemo<LatLng | null>(
+    () =>
+      activeLat != null && activeLng != null
+        ? { lat: activeLat, lng: activeLng }
+        : null,
+    [activeLat, activeLng],
+  );
 
   const dismissActiveCard = useCallback(() => {
     if (selectedProspectId) setSelectedProspectId(null);
@@ -982,11 +1086,6 @@ export default function AccountMapView({
 
   const initial = fitTarget(points);
   const focusStore = focus ? placed.find((s) => s.key === focus.key) : null;
-  const activeAnchorPos: LatLng | null = selected
-    ? selected.position
-    : selectedProspect
-      ? { lat: selectedProspect.lat, lng: selectedProspect.lng }
-      : null;
 
   return (
     <APIProvider apiKey={apiKey} libraries={SPARK_GOOGLE_MAPS_LIBRARIES}>
@@ -1053,11 +1152,8 @@ export default function AccountMapView({
               svg={hoveredCoveragePinSvg(hoveredStore.coverage, HOVER_SIZE)}
               size={HOVER_SIZE}
               zIndex={95000}
+              clickable={false}
               title={hoveredStore.name}
-              onClick={() => {
-                setSelectedProspectId(null);
-                onSelect(hoveredStore.key);
-              }}
             />
           ) : null}
 
@@ -1067,9 +1163,16 @@ export default function AccountMapView({
               svg={hoveredCoveragePinSvg(selected.coverage, SELECTED_SIZE)}
               size={SELECTED_SIZE}
               zIndex={100000}
+              clickable={false}
               title={selected.name}
             />
           ) : null}
+
+          <MapViewportIdleTracker
+            scope={scope}
+            focusN={focus?.n ?? 0}
+            onUserViewportChange={onUserViewportChange}
+          />
 
           <MapOverlayAnchor
             position={activeAnchorPos}

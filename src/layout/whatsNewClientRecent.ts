@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s31",
+    date: "December 10, 2026",
+    title: "Account Map Store Selection Stability, Smoother Pin Popovers & Cleaner Map Controls",
+    items: [
+      "Fixed a browser freeze when clicking or hovering over store pins on Account Map after panning or zooming, and eliminated pin-hover flicker so every click opens cleanly on the first tap.",
+      "Selecting a pin anywhere on a large store list now surfaces that store right at the top of the side panel, tracks the popover smoothly as the map pans, and opens store profiles faster—including unmapped accounts and store names in Field Store Signals.",
+      "Cleaned up the top map control pills into a single aligned row so they stay clear of map pins, and streamlined the side-panel sort pills (Default, Overdue, Attention, Recent, A–Z) onto a single line.",
+    ],
+  },
+  {
     id: "2026-12-10s30",
     date: "December 10, 2026",
     title: "Filtered Schedule Summary Strip, Recap Filter & 1-Click Schedule Brief in My Requests",

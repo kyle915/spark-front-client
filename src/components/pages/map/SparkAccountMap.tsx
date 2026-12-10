@@ -1,5 +1,6 @@
 import {
   lazy,
+  memo,
   startTransition,
   Suspense,
   useCallback,
@@ -82,6 +83,7 @@ import {
   type StoreFilters,
 } from "./accountStores";
 import {
+  areMapViewportBoundsEqual,
   computeAccountCoverageSummary,
   daysSinceIsoDate,
   formatAccountMapCoverageBrief,
@@ -148,6 +150,7 @@ function shortDay(iso: string | null): string | null {
 }
 
 const LIST_ROWS = 200;
+const EMPTY_PROSPECTS: ReadonlyArray<ProspectPin> = [];
 
 function downloadAccountMapCsv(
   stores: readonly Store[],
@@ -276,7 +279,7 @@ function storeInsideBounds(store: Store, bounds: MapViewportBounds): boolean {
   return lng >= bounds.west || lng <= bounds.east;
 }
 
-function StoreRow({
+const StoreRow = memo(function StoreRow({
   store,
   selected,
   hovered,
@@ -286,7 +289,7 @@ function StoreRow({
   onShowOnMap,
   onSchedule,
   onOpenProfile,
-  rowRef,
+  onRegisterRow,
 }: {
   store: Store;
   selected: boolean;
@@ -297,8 +300,12 @@ function StoreRow({
   onShowOnMap: (key: string) => void;
   onSchedule: (store: Store) => void;
   onOpenProfile: (store: Store) => void;
-  rowRef: (el: HTMLLIElement | null) => void;
+  onRegisterRow: (key: string, el: HTMLLIElement | null) => void;
 }) {
+  const handleRowRef = useCallback(
+    (el: HTMLLIElement | null) => onRegisterRow(store.key, el),
+    [onRegisterRow, store.key],
+  );
   const onMap = store.position !== null;
   const bannerName = !store.unnamed ? extractRetailerBannerName(store.name) : "";
   const body = (
@@ -340,7 +347,7 @@ function StoreRow({
   );
   return (
     <li
-      ref={rowRef}
+      ref={handleRowRef}
       aria-current={selected ? "true" : undefined}
       onMouseEnter={() => onHoverChange(store.key)}
       onMouseLeave={() => onHoverChange(null)}
@@ -389,7 +396,15 @@ function StoreRow({
                 {body}
               </button>
             ) : (
-              <div className="flex-1 min-w-0 pl-2 pr-1 pt-3 pb-1.5">{body}</div>
+              <button
+                type="button"
+                onClick={() => onOpenProfile(store)}
+                title="Open store profile"
+                className="spark-row-hover block flex-1 min-w-0 text-left pl-2 pr-1 pt-3 pb-1.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2"
+                style={{ color: "var(--spark-text)", outlineColor: "var(--spark-text)" }}
+              >
+                {body}
+              </button>
             )}
             <button
               type="button"
@@ -445,7 +460,7 @@ function StoreRow({
       </div>
     </li>
   );
-}
+});
 
 const isStoreOverdueBy = (store: Store, cutoffMs: number): boolean => {
   if (store.planned || !store.lastVisitDate) return false;
@@ -880,13 +895,17 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const filtersPopoverRef = useRef<HTMLDivElement | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
   const mapStageRef = useRef<HTMLDivElement | null>(null);
-  const mapInteractedRef = useRef(false);
+  const listScrollRef = useRef<HTMLUListElement | null>(null);
   const mapDragOriginRef = useRef<{ x: number; y: number } | null>(null);
   const mapBoundsTimerRef = useRef<number | null>(null);
   const [mapMoved, setMapMoved] = useState(false);
   const [pendingMapBounds, setPendingMapBounds] = useState<MapViewportBounds | null>(null);
   const [activeMapBounds, setActiveMapBounds] = useState<MapViewportBounds | null>(null);
   const rowEls = useRef(new Map<string, HTMLLIElement>());
+  const registerRowEl = useCallback((key: string, el: HTMLLIElement | null) => {
+    if (el) rowEls.current.set(key, el);
+    else rowEls.current.delete(key);
+  }, []);
   const hasOpenStoreSheet = useStoreSheetStore((s) => Boolean(s.target));
 
   useDismissableLayer(
@@ -901,37 +920,22 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setActiveMapBounds(null);
     setPendingMapBounds(null);
     setMapMoved(false);
-    mapInteractedRef.current = false;
   }, [scope]);
 
   useEffect(() => {
-    if (!mapsReady) return;
-    const container = mapStageRef.current;
-    if (!container || typeof MutationObserver === "undefined") return;
-    const syncViewportBounds = () => {
-      if (!mapInteractedRef.current) return;
-      const next = readGoogleMapViewportBounds(container);
-      if (next) {
-        setPendingMapBounds(next);
-        setMapMoved(true);
-      }
-    };
-    const observer = new MutationObserver(() => {
-      syncViewportBounds();
-    });
-    observer.observe(container, {
-      attributes: true,
-      attributeFilter: ["href"],
-      subtree: true,
-      childList: true,
-    });
     return () => {
-      observer.disconnect();
       if (mapBoundsTimerRef.current != null) {
         window.clearTimeout(mapBoundsTimerRef.current);
       }
     };
-  }, [mapsReady]);
+  }, []);
+
+  const handleUserViewportChange = useCallback((next: MapViewportBounds) => {
+    setPendingMapBounds((prev) =>
+      areMapViewportBoundsEqual(prev, next) ? prev : next,
+    );
+    setMapMoved((prev) => (prev ? prev : true));
+  }, []);
 
   const scheduleBoundsRead = useCallback(() => {
     if (mapBoundsTimerRef.current != null) {
@@ -941,11 +945,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       mapBoundsTimerRef.current = null;
       const next = readGoogleMapViewportBounds(mapStageRef.current);
       if (next) {
-        setPendingMapBounds(next);
-        setMapMoved(true);
+        handleUserViewportChange(next);
       }
-    }, 280);
-  }, []);
+    }, 300);
+  }, [handleUserViewportChange]);
 
   const applyMapAreaFilter = useCallback(() => {
     const live = readGoogleMapViewportBounds(mapStageRef.current) ?? pendingMapBounds;
@@ -1024,6 +1027,15 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       }),
     [listStores, listSortKey, signalStoreKeys, overdue45Keys],
   );
+  const visibleSlice = useMemo(
+    () => sortedListStores.slice(0, visibleListCount),
+    [sortedListStores, visibleListCount],
+  );
+  const pinnedSelectedStore = useMemo(() => {
+    if (!selectedKey) return null;
+    if (visibleSlice.some((s) => s.key === selectedKey)) return null;
+    return sortedListStores.find((s) => s.key === selectedKey) ?? null;
+  }, [selectedKey, visibleSlice, sortedListStores]);
   const listShown = useMemo(() => storeCounts(listStores), [listStores]);
   const secondaryFilterCount =
     (overdueOnly ? 1 : 0) +
@@ -1044,10 +1056,15 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   }, []);
   const selectFromMap = useCallback((key: string) => {
     setSelectedKey(key);
-    rowEls.current.get(key)?.scrollIntoView({
-      block: "nearest",
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-    });
+    const rowEl = rowEls.current.get(key);
+    if (rowEl) {
+      rowEl.scrollIntoView({
+        block: "nearest",
+        behavior: "auto",
+      });
+    } else {
+      listScrollRef.current?.scrollTo({ top: 0 });
+    }
   }, []);
   const closeCard = useCallback(() => setSelectedKey(null), []);
 
@@ -1158,9 +1175,12 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return null;
   }, [selectedKey, stores, filtered]);
 
+  const prospectAnchorLat = prospectAnchor?.pos.lat ?? null;
+  const prospectAnchorLng = prospectAnchor?.pos.lng ?? null;
+
   useEffect(() => {
-    if (!showProspects || !prospectAnchor) {
-      setProspects([]);
+    if (!showProspects || prospectAnchorLat == null || prospectAnchorLng == null) {
+      setProspects((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     let active = true;
@@ -1169,8 +1189,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       .then(({ fetchNearbyProspects }) =>
         fetchNearbyProspects({
           tenantId: tenantId || null,
-          lat: prospectAnchor.pos.lat,
-          lng: prospectAnchor.pos.lng,
+          lat: prospectAnchorLat,
+          lng: prospectAnchorLng,
           radiusMiles: 8,
           category: prospectCategory,
         }),
@@ -1184,7 +1204,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return () => {
       active = false;
     };
-  }, [showProspects, prospectAnchor, prospectCategory, tenantId]);
+  }, [showProspects, prospectAnchorLat, prospectAnchorLng, prospectCategory, tenantId]);
 
   const handleAddProspectToRoster = useCallback(
     async (p: ProspectPin) => {
@@ -1934,7 +1954,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               if (target?.closest('[data-map-overlay="true"]')) return;
               const btn = target?.closest("button");
               if (btn && btn.textContent?.trim() === "Show all stores") {
-                mapInteractedRef.current = false;
                 setActiveMapBounds(null);
                 setPendingMapBounds(null);
                 setMapMoved(false);
@@ -1953,128 +1972,129 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 origin != null &&
                 Math.hypot(e.clientX - origin.x, e.clientY - origin.y) >= 6;
               if (movedFar || isZoomBtn) {
-                mapInteractedRef.current = true;
                 scheduleBoundsRead();
               }
             }}
             onWheel={(e) => {
               const target = e.target as HTMLElement | null;
               if (target?.closest('[data-testid="spark-map-pin-card"]')) return;
-              mapInteractedRef.current = true;
               scheduleBoundsRead();
             }}
           >
-            {prospectAnchor ? (
+            {prospectAnchor || mapMoved || activeMapBounds ? (
               <div
                 data-map-overlay="true"
-                className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-2 py-1 rounded-full max-w-[calc(100%-1.5rem)]"
-                style={{
-                  background: "var(--spark-surface)",
-                  border: showProspects
-                    ? "1.5px solid var(--spark-lime)"
-                    : "1px solid var(--spark-border)",
-                  boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0,0,0,0.16))",
-                }}
+                className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex flex-wrap items-center justify-center gap-1.5 max-w-[calc(100%-10rem)] pointer-events-none"
               >
-                <button
-                  type="button"
-                  onClick={() => setShowProspects((v) => !v)}
-                  aria-pressed={showProspects}
-                  title={`Find nearby unpitched stores within 8 miles of ${prospectAnchor.label}`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition"
-                  style={{
-                    background: showProspects ? "var(--spark-lime)" : "transparent",
-                    color: showProspects
-                      ? "var(--spark-on-accent)"
-                      : "var(--spark-text)",
-                    border: "none",
-                  }}
-                >
-                  <Compass size={13} strokeWidth={1.9} aria-hidden="true" />
-                  {prospectsBusy
-                    ? "Scanning nearby…"
-                    : showProspects
-                      ? `Unpitched nearby · ${prospects.length}`
-                      : "Discover unpitched doors"}
-                </button>
-                {showProspects ? (
-                  <select
-                    value={prospectCategory}
-                    onChange={(e) => setProspectCategory(e.target.value)}
-                    aria-label="Unpitched store category"
-                    className="text-xs py-1 px-2 rounded-full outline-none cursor-pointer"
+                {prospectAnchor ? (
+                  <div
+                    className="pointer-events-auto flex items-center gap-1.5 px-2 py-1 rounded-full"
                     style={{
-                      background: "var(--spark-surface-2)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
+                      background: "var(--spark-surface)",
+                      border: showProspects
+                        ? "1.5px solid var(--spark-lime)"
+                        : "1px solid var(--spark-border)",
+                      boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0,0,0,0.16))",
                     }}
                   >
-                    <option value="all">All retail</option>
-                    <option value="liquor">Liquor stores</option>
-                    <option value="grocery">Grocery &amp; supermarket</option>
-                    <option value="convenience">C-stores</option>
-                    <option value="bar">Bars &amp; on-premise</option>
-                  </select>
+                    <button
+                      type="button"
+                      onClick={() => setShowProspects((v) => !v)}
+                      aria-pressed={showProspects}
+                      title={`Find nearby unpitched stores within 8 miles of ${prospectAnchor.label}`}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                      style={{
+                        background: showProspects ? "var(--spark-lime)" : "transparent",
+                        color: showProspects
+                          ? "var(--spark-on-accent)"
+                          : "var(--spark-text)",
+                        border: "none",
+                      }}
+                    >
+                      <Compass size={13} strokeWidth={1.9} aria-hidden="true" />
+                      {prospectsBusy
+                        ? "Scanning nearby…"
+                        : showProspects
+                          ? `Unpitched nearby · ${prospects.length}`
+                          : "Discover unpitched doors"}
+                    </button>
+                    {showProspects ? (
+                      <select
+                        value={prospectCategory}
+                        onChange={(e) => setProspectCategory(e.target.value)}
+                        aria-label="Unpitched store category"
+                        className="text-xs py-1 px-2 rounded-full outline-none cursor-pointer"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text)",
+                        }}
+                      >
+                        <option value="all">All retail</option>
+                        <option value="liquor">Liquor stores</option>
+                        <option value="grocery">Grocery &amp; supermarket</option>
+                        <option value="convenience">C-stores</option>
+                        <option value="bar">Bars &amp; on-premise</option>
+                      </select>
+                    ) : null}
+                  </div>
                 ) : null}
-              </div>
-            ) : null}
 
-            {mapMoved || activeMapBounds ? (
-              <div
-                data-map-overlay="true"
-                data-testid="map-area-filter-pill"
-                className={`absolute ${
-                  prospectAnchor ? "top-[52px]" : "top-3"
-                } left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1 px-1.5 py-1 rounded-full`}
-                style={{
-                  background: "var(--spark-surface)",
-                  border: activeMapBounds
-                    ? "1.5px solid var(--spark-text)"
-                    : "1px solid var(--spark-border)",
-                  boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0,0,0,0.18))",
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeMapBounds && !mapMoved) {
-                      clearMapAreaFilter();
-                    } else {
-                      applyMapAreaFilter();
-                    }
-                  }}
-                  aria-pressed={Boolean(activeMapBounds)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition"
-                  style={{
-                    background: activeMapBounds && !mapMoved ? "var(--spark-text)" : "transparent",
-                    color: activeMapBounds && !mapMoved ? "var(--spark-surface)" : "var(--spark-text)",
-                    border: "none",
-                  }}
-                >
-                  <MapPin size={12} strokeWidth={2} aria-hidden="true" />
-                  <span>
-                    {activeMapBounds
-                      ? mapMoved
-                        ? "Search this area"
-                        : `Map area · ${listShown.all.toLocaleString("en-US")}`
-                      : "Filter to map area"}
-                  </span>
-                </button>
-                {activeMapBounds ? (
-                  <button
-                    type="button"
-                    onClick={clearMapAreaFilter}
-                    aria-label="Clear map area filter"
-                    title="Show all filtered stores"
-                    className="inline-flex items-center justify-center w-6 h-6 rounded-full cursor-pointer transition hover:opacity-80"
+                {mapMoved || activeMapBounds ? (
+                  <div
+                    data-testid="map-area-filter-pill"
+                    className="pointer-events-auto inline-flex items-center gap-1 px-1.5 py-1 rounded-full"
                     style={{
-                      background: "var(--spark-surface-2)",
-                      color: "var(--spark-text-secondary)",
-                      border: "none",
+                      background: "var(--spark-surface)",
+                      border: activeMapBounds
+                        ? "1.5px solid var(--spark-text)"
+                        : "1px solid var(--spark-border)",
+                      boxShadow: "var(--spark-elev-2, 0 8px 24px rgba(0,0,0,0.18))",
                     }}
                   >
-                    <X size={12} strokeWidth={2.2} aria-hidden="true" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeMapBounds && !mapMoved) {
+                          clearMapAreaFilter();
+                        } else {
+                          applyMapAreaFilter();
+                        }
+                      }}
+                      aria-pressed={Boolean(activeMapBounds)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition"
+                      style={{
+                        background: activeMapBounds && !mapMoved ? "var(--spark-text)" : "transparent",
+                        color: activeMapBounds && !mapMoved ? "var(--spark-surface)" : "var(--spark-text)",
+                        border: "none",
+                      }}
+                    >
+                      <MapPin size={12} strokeWidth={2} aria-hidden="true" />
+                      <span>
+                        {activeMapBounds
+                          ? mapMoved
+                            ? "Search this area"
+                            : `Map area · ${listShown.all.toLocaleString("en-US")}`
+                          : "Filter to map area"}
+                      </span>
+                    </button>
+                    {activeMapBounds ? (
+                      <button
+                        type="button"
+                        onClick={clearMapAreaFilter}
+                        aria-label="Clear map area filter"
+                        title="Show all filtered stores"
+                        className="inline-flex items-center justify-center w-6 h-6 rounded-full cursor-pointer transition hover:opacity-80"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          color: "var(--spark-text-secondary)",
+                          border: "none",
+                        }}
+                      >
+                        <X size={12} strokeWidth={2.2} aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
             ) : null}
@@ -2097,13 +2117,14 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   onSchedule={schedule}
                   onOnlyRetailer={onlyRetailer}
                   activeRoute={activeRoute}
-                  prospects={showProspects ? prospects : []}
+                  prospects={showProspects ? prospects : EMPTY_PROSPECTS}
                   onAddProspectToRoster={handleAddProspectToRoster}
                   onScheduleProspect={scheduleProspect}
                   addingProspectId={addingProspectId}
                   pinColorMode={pinColorMode}
                   signalKeys={signalStoreKeys}
                   overdueKeys={overdueStoreKeys}
+                  onUserViewportChange={handleUserViewportChange}
                 />
               </Suspense>
             ) : null}
@@ -2156,8 +2177,8 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             className="p-4 space-y-2.5"
             style={{ borderBottom: "1px solid var(--spark-border)" }}
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold whitespace-nowrap shrink-0">
                 Stores
                 <span
                   className="text-xs font-normal ml-2 tab-num"
@@ -2168,7 +2189,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     : counts.all.toLocaleString("en-US")}
                 </span>
               </h3>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 {activeMapBounds ? (
                   <button
                     type="button"
@@ -2274,19 +2295,20 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               >
                 {(
                   [
-                    ["default", "Default"],
-                    ["most_overdue", "Most Overdue"],
-                    ["attention", "Needs Attention"],
-                    ["recent_demo", "Recent Demo"],
-                    ["name_asc", "A–Z"],
+                    ["default", "Default", "Default order"],
+                    ["most_overdue", "Overdue", "Most overdue (>45d) and unvisited doors first"],
+                    ["attention", "Attention", "Active shelf signals and overdue doors first"],
+                    ["recent_demo", "Recent", "Most recent demo first"],
+                    ["name_asc", "A–Z", "Alphabetical A–Z"],
                   ] as const
-                ).map(([key, label]) => (
+                ).map(([key, label, hint]) => (
                   <button
                     key={key}
                     type="button"
                     aria-pressed={listSortKey === key}
+                    title={hint}
                     onClick={() => setListSortKey(key)}
-                    className={`pill-btn !py-0.5 !px-2 !text-[10.5px] cursor-pointer ${
+                    className={`pill-btn !py-0.5 !px-2 !text-[10.5px] whitespace-nowrap cursor-pointer ${
                       listSortKey === key ? "on" : ""
                     }`}
                   >
@@ -2335,8 +2357,23 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               ) : null}
             </div>
           ) : (
-            <ul className="overflow-y-auto flex-1">
-              {sortedListStores.slice(0, visibleListCount).map((s) => (
+            <ul ref={listScrollRef} className="overflow-y-auto flex-1">
+              {pinnedSelectedStore ? (
+                <StoreRow
+                  key={`pinned-${pinnedSelectedStore.key}`}
+                  store={pinnedSelectedStore}
+                  selected
+                  hovered={pinnedSelectedStore.key === hoveredKey}
+                  checkedForWave={selectedWaveKeys.has(pinnedSelectedStore.key)}
+                  onHoverChange={setHoveredKey}
+                  onToggleWave={toggleWaveFromStoreRow}
+                  onShowOnMap={showOnMap}
+                  onSchedule={schedule}
+                  onOpenProfile={openProfile}
+                  onRegisterRow={registerRowEl}
+                />
+              ) : null}
+              {visibleSlice.map((s) => (
                 <StoreRow
                   key={s.key}
                   store={s}
@@ -2348,10 +2385,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   onShowOnMap={showOnMap}
                   onSchedule={schedule}
                   onOpenProfile={openProfile}
-                  rowRef={(el) => {
-                    if (el) rowEls.current.set(s.key, el);
-                    else rowEls.current.delete(s.key);
-                  }}
+                  onRegisterRow={registerRowEl}
                 />
               ))}
               {listStores.length > visibleListCount ? (
@@ -2483,6 +2517,27 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
           <StoreSignalsCard
             signals={scopedStoreSignals}
             selectedWaveKeys={selectedWaveKeys}
+            onSelectStore={(sig) => {
+              const norm = sig.storeName.trim().toLowerCase();
+              const matched =
+                (sig.storeKey
+                  ? stores.find((s) => s.key === sig.storeKey)
+                  : undefined) ??
+                stores.find((s) => s.name.trim().toLowerCase() === norm);
+              if (matched?.position) {
+                showOnMap(matched.key);
+              } else if (matched) {
+                openProfile(matched);
+              } else {
+                openStoreSheet({
+                  storeKey: sig.storeKey || undefined,
+                  storeName: sig.storeName,
+                  address: sig.address,
+                  state: sig.stateCode,
+                  fallbackTitle: sig.storeName,
+                });
+              }
+            }}
             onToggleWaveKey={(sig) => {
               if (!sig.storeKey) return;
               const matched = stores.find((s) => s.key === sig.storeKey);

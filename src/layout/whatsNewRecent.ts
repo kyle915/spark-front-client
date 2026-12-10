@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s31o",
+    date: "December 10, 2026",
+    title: "Fix Account Map Store-Click Freeze, 60Hz Pin-Hover Flicker & Store Profile Waterfall",
+    staffOnly: true,
+    items: [
+      "Eliminated the 100% CPU browser freeze on Account Map store click/hover after camera motion by removing the `MutationObserver` viewport watcher from `SparkAccountMap.tsx`, replacing it with native Google Maps `dragstart`/`zoom_changed`/`idle` tracking (`MapViewportIdleTracker` in `AccountMapView.tsx`) deduplicated via `areMapViewportBoundsEqual`, and memoizing `SvgMarker.tsx`.",
+      "Fixed 60Hz pin-hover flicker and swallowed clicks by marking decorative hovered/selected halo `<SvgMarker>` overlays `clickable={false}` so they never intercept hit-testing from `SparkGoogleClusters`, and kept `MapOverlayAnchor` synchronized during smooth `panTo` via `bounds_changed` and `idle` listeners.",
+      "Eliminated store-rail re-render jank (`memo(StoreRow)`, module-level `EMPTY_PROSPECTS`, primitive prospect anchor deps), surfaced off-window selected pins at the top of large rails, made unmapped rows and `StoreSignalsCard` store names clickable, skipped the redundant `ResolveStoreKeyQuery` waterfall in `StoreSheet.tsx` when a valid `storeKey` is already known, and unified the top map pills and single-row rail sort controls.",
+    ],
+  },
+  {
     id: "2026-12-10s30o",
     date: "December 10, 2026",
     title: "Master Tracker Filtered Summary Strip, Recap Due Slice & 1-Click Staffing & Dispatch Brief",
@@ -389,6 +400,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s31o",
+  "2026-12-10s31",
   "2026-12-10s30o",
   "2026-12-10s30",
   "2026-12-10s29o",

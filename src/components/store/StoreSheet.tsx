@@ -91,7 +91,7 @@ const UnresolvedStoreCard: React.FC<{
   );
 };
 
-const ResolvedStoreLoader: React.FC<{
+const LookupStoreKeyLoader: React.FC<{
   tenantId: string;
   target: StoreSheetTarget;
   onClose: () => void;
@@ -106,21 +106,20 @@ const ResolvedStoreLoader: React.FC<{
   onResolvedTitle,
   onResolvedStoreMeta,
 }) => {
-  const directKey = isStoreKey(target.storeKey) ? target.storeKey.trim() : null;
   const data = useLazyLoadQuery<ResolveStoreKeyQueryType>(
     ResolveStoreKeyQuery,
     {
       tenantId,
-      storeKey: directKey,
-      requestId: directKey ? null : target.requestId ?? null,
-      recapId: directKey ? null : target.recapId ?? null,
-      storeName: directKey ? null : target.storeName ?? null,
-      address: directKey ? null : target.address ?? null,
+      storeKey: null,
+      requestId: target.requestId ?? null,
+      recapId: target.recapId ?? null,
+      storeName: target.storeName ?? null,
+      address: target.address ?? null,
     },
     { fetchPolicy: "store-or-network" },
   );
 
-  const resolvedKey = directKey ?? (isStoreKey(data.resolveStoreKey) ? data.resolveStoreKey : null);
+  const resolvedKey = isStoreKey(data.resolveStoreKey) ? data.resolveStoreKey : null;
 
   useEffect(() => {
     onResolvedStoreKey(resolvedKey);
@@ -138,6 +137,52 @@ const ResolvedStoreLoader: React.FC<{
       storeKey={resolvedKey}
       inDrawer
       onNavigateAway={onClose}
+      onResolvedTitle={onResolvedTitle}
+      onResolvedStoreMeta={onResolvedStoreMeta}
+    />
+  );
+};
+
+const ResolvedStoreLoader: React.FC<{
+  tenantId: string;
+  target: StoreSheetTarget;
+  onClose: () => void;
+  onResolvedStoreKey: (key: string | null) => void;
+  onResolvedTitle: (title: string) => void;
+  onResolvedStoreMeta: (meta: ResolvedStoreMeta) => void;
+}> = ({
+  tenantId,
+  target,
+  onClose,
+  onResolvedStoreKey,
+  onResolvedTitle,
+  onResolvedStoreMeta,
+}) => {
+  const directKey = isStoreKey(target.storeKey) ? target.storeKey.trim() : null;
+
+  useEffect(() => {
+    if (directKey) onResolvedStoreKey(directKey);
+  }, [directKey, onResolvedStoreKey]);
+
+  if (directKey) {
+    return (
+      <StoreProfileContent
+        tenantId={tenantId}
+        storeKey={directKey}
+        inDrawer
+        onNavigateAway={onClose}
+        onResolvedTitle={onResolvedTitle}
+        onResolvedStoreMeta={onResolvedStoreMeta}
+      />
+    );
+  }
+
+  return (
+    <LookupStoreKeyLoader
+      tenantId={tenantId}
+      target={target}
+      onClose={onClose}
+      onResolvedStoreKey={onResolvedStoreKey}
       onResolvedTitle={onResolvedTitle}
       onResolvedStoreMeta={onResolvedStoreMeta}
     />
