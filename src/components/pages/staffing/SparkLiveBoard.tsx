@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { shiftTime } from "@/components/dashboard/todayAttention";
-import { Suspense, startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { LiveShiftBoardQuery } from "@/api/queries/LiveShiftBoardQuery";
 import type { LiveShiftBoardQuery as LiveShiftBoardQueryType } from "@api/queries/__generated__/LiveShiftBoardQuery.graphql";
@@ -27,7 +27,6 @@ import AdminPunchControls from "@/components/staffing/AdminPunchControls";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { checkinUrl } from "@/utils/publicHosts";
-import LiveShiftMapPanel from "./LiveShiftMapPanel";
 import {
   buildLiveShiftMapPoints,
   cleanDialablePhone,
@@ -35,6 +34,8 @@ import {
   filterLiveBoardShifts,
   type LiveBoardFilterKey,
 } from "./liveBoardFilters";
+
+const LazyLiveShiftMapPanel = lazy(() => import("./LiveShiftMapPanel"));
 
 /**
  * Live "on the clock" board — today's shifts and who's actually working right
@@ -534,7 +535,11 @@ const Inner: React.FC<{
             />
           </div>
 
-          <LiveShiftMapPanel points={mapPoints} tone={appearance} />
+          {mapPoints.length > 0 ? (
+            <Suspense fallback={null}>
+              <LazyLiveShiftMapPanel points={mapPoints} tone={appearance} />
+            </Suspense>
+          ) : null}
         </div>
       ) : null}
 

@@ -1,5 +1,5 @@
 import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   fetchQuery,
   useLazyLoadQuery,
@@ -26,9 +26,16 @@ import { AttachSafeWalkupOrphansMutation } from "@/api/mutations/AttachSafeWalku
 import type { AttachSafeWalkupOrphansMutation as AttachSafeWalkupOrphansMutationType } from "@api/mutations/__generated__/AttachSafeWalkupOrphansMutation.graphql";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import useSparkRole from "@/hooks/useSparkRole";
-import ImportConnecteamButton from "./ImportConnecteamButton";
 import DismissRecapMenu from "./DismissRecapMenu";
-import DismissedRecapsList from "./DismissedRecapsList";
+import {
+  countMissingRecapTiers,
+  filterMissingRecapRows,
+  formatMissingRecapChaseNote,
+  type MissingRecapTierFilter,
+} from "./missingRecapsQueueHelpers";
+
+const LazyImportConnecteamButton = lazy(() => import("./ImportConnecteamButton"));
+const LazyDismissedRecapsList = lazy(() => import("./DismissedRecapsList"));
 import {
   dismissTargetCount,
   dismissTargetsForEvents,
@@ -136,6 +143,21 @@ const Inner: React.FC<{
     () => data?.missingRecapEvents ?? [],
     [data],
   );
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [tierFilter, setTierFilter] = useState<MissingRecapTierFilter>("all");
+  const [copiedChaseId, setCopiedChaseId] = useState<string | null>(null);
+
+  const tierCounts = useMemo(() => countMissingRecapTiers(rows), [rows]);
+  const visibleRows = useMemo(
+    () =>
+      filterMissingRecapRows(rows, {
+        query: searchQuery,
+        tier: tierFilter,
+      }),
+    [rows, searchQuery, tierFilter],
+  );
+  const hasFilter = Boolean(searchQuery.trim()) || tierFilter !== "all";
 
   const [commitNudge, isNudging] =
     useMutation<NudgeAmbassadorForRecapMutationType>(
@@ -261,10 +283,11 @@ const Inner: React.FC<{
     [selectedRows],
   );
   const allSelected =
-    rows.length > 0 && rows.every((r) => selectedEvents.has(r.eventUuid));
+    visibleRows.length > 0 &&
+    visibleRows.every((r) => selectedEvents.has(r.eventUuid));
   const toggleAll = () =>
     setSelectedEvents(
-      allSelected ? new Set() : new Set(rows.map((r) => r.eventUuid)),
+      allSelected ? new Set() : new Set(visibleRows.map((r) => r.eventUuid)),
     );
 
   type NudgeResult = {
@@ -477,13 +500,40 @@ const Inner: React.FC<{
     );
   }
 
+  const copyChaseNote = async (
+    ambassadorEventUuid: string,
+    baName: string,
+    venueLabel: string,
+    shiftDateLabel: string,
+    hoursOverdue: number | null,
+    stateCode: string | null,
+  ) => {
+    const note = formatMissingRecapChaseNote({
+      baName,
+      venueLabel,
+      shiftDateLabel,
+      hoursOverdue,
+      stateCode,
+    });
+    try {
+      await navigator.clipboard.writeText(note);
+      setCopiedChaseId(ambassadorEventUuid);
+      showAlert(`Copied recap reminder for ${baName}.`, "success");
+      window.setTimeout(() => {
+        setCopiedChaseId((prev) => (prev === ambassadorEventUuid ? null : prev));
+      }, 2000);
+    } catch {
+      showAlert("Couldn't reach the clipboard — copy manually.", "warning");
+    }
+  };
+
   // CSV export of the visible rows. Same format as the Master
   // Tracker / Recaps page exports — one row per (event, assigned
   // BA) pair so the spreadsheet can be sorted by BA without losing
   // the event context. Events with no assignments still get one row
   // (empty BA columns) so the count matches the on-screen list.
   const exportCsv = () => {
-    if (rows.length === 0) {
+    if (visibleRows.length === 0) {
       useAlertStore.getState().showAlert("Nothing to export.", "info");
       return;
     }
@@ -507,7 +557,7 @@ const Inner: React.FC<{
       "Request UUID",
     ];
     const lines = [header.join(",")];
-    for (const row of rows) {
+    for (const row of visibleRows) {
       const bas = row.assignedAmbassadors.length > 0
         ? row.assignedAmbassadors
         : [
@@ -555,6 +605,74 @@ const Inner: React.FC<{
 
   return (
     <div className="space-y-3">
+      {/* Search + severity tier filter pills */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter missing recaps by severity"
+        >
+          {(
+            [
+              { id: "all", label: "All", count: tierCounts.all },
+              { id: "critical_72h", label: "72h+ Critical", count: tierCounts.critical_72h },
+              { id: "overdue_24h", label: "24h+ Overdue", count: tierCounts.overdue_24h },
+              { id: "unassigned", label: "Unassigned BA", count: tierCounts.unassigned },
+              { id: "walkup_match", label: "Walk-up Match", count: tierCounts.walkup_match },
+            ] as ReadonlyArray<{
+              id: MissingRecapTierFilter;
+              label: string;
+              count: number;
+            }>
+          ).map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              aria-pressed={tierFilter === pill.id}
+              onClick={() => setTierFilter(pill.id)}
+              className={`pill-btn tab-num ${tierFilter === pill.id ? "on" : ""}`}
+            >
+              {pill.label} ({pill.count})
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="search"
+            data-testid="missing-recaps-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search venue, state, BA, or phone…"
+            aria-label="Search missing recaps"
+            className="rounded-xl text-xs"
+            style={{
+              padding: "0.45rem 0.75rem",
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              minWidth: 215,
+              outline: "none",
+            }}
+          />
+          {hasFilter ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setTierFilter("all");
+              }}
+              className="mono text-[10px] cursor-pointer"
+              style={{
+                letterSpacing: "0.14em",
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              Reset
+            </button>
+          ) : null}
+        </div>
+      </div>
+
       <div
         className="flex items-center justify-between gap-3 flex-wrap text-[10px]"
         style={{ paddingBottom: 2 }}
@@ -575,7 +693,9 @@ const Inner: React.FC<{
             />
             All
           </label>
-          {rows.length} event{rows.length === 1 ? "" : "s"} owing a recap
+          {hasFilter
+            ? `Showing ${visibleRows.length} of ${rows.length} event${rows.length === 1 ? "" : "s"} owing a recap`
+            : `${rows.length} event${rows.length === 1 ? "" : "s"} owing a recap`}
         </span>
         <div className="flex items-center gap-3 flex-wrap">
           <button
@@ -695,7 +815,32 @@ const Inner: React.FC<{
           </button>
         </div>
       )}
-      {rows.map((row) => {
+      {visibleRows.length === 0 ? (
+        <div
+          className="spark-card p-8 text-center space-y-2.5"
+          style={{ borderRadius: 14 }}
+        >
+          <p className="text-sm font-medium" style={{ color: "var(--spark-text)" }}>
+            No missing-recap shifts match these filters.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery("");
+              setTierFilter("all");
+            }}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            style={{
+              background: "transparent",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            Reset filters
+          </button>
+        </div>
+      ) : null}
+      {visibleRows.map((row) => {
         const chip = overdueChipStyle(row.hoursOverdue ?? null);
         const venueLabel = row.venue || row.eventName;
         return (
@@ -967,6 +1112,31 @@ const Inner: React.FC<{
                         >
                           {busy ? "Sending…" : "Nudge"}
                         </button>
+                        <button
+                          type="button"
+                          data-testid="missing-recap-copy-chase-btn"
+                          onClick={() =>
+                            void copyChaseNote(
+                              ba.ambassadorEventUuid,
+                              ba.name,
+                              venueLabel,
+                              fmtDate(row.date ?? row.endTime ?? null),
+                              row.hoursOverdue ?? null,
+                              row.stateCode ?? null,
+                            )
+                          }
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                          style={{
+                            background: "transparent",
+                            color: "var(--spark-text-secondary)",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                          title="Copy a pre-addressed SMS or Slack reminder for this BA"
+                        >
+                          {copiedChaseId === ba.ambassadorEventUuid
+                            ? "Copied note"
+                            : "Copy chase note"}
+                        </button>
                         {canDismiss && (
                           <DismissRecapMenu
                             busy={dismissingKey === ba.ambassadorEventUuid}
@@ -1054,7 +1224,9 @@ export default function SparkRecapsMissing() {
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <ImportConnecteamButton variant="ghost" />
+            <Suspense fallback={null}>
+              <LazyImportConnecteamButton variant="ghost" />
+            </Suspense>
             <span
               className="mono text-[10px]"
               style={{
@@ -1107,23 +1279,34 @@ export default function SparkRecapsMissing() {
         )}
 
         {isAdmin && view === "dismissed" ? (
-          <DismissedRecapsList
-            tenantId={tenantId ?? null}
-            lookbackDays={lookbackDays}
-            onRestored={() => {
-              // The Missing tab reads the store: refetch so the restored
-              // row is there when the tab is opened, and fix the badge.
-              void fetchQuery<MissingRecapEventsQueryType>(
-                environment,
-                MissingRecapEventsQuery,
-                { tenantId: tenantId ?? null, lookbackDays },
-                { fetchPolicy: "network-only" },
-              )
-                .toPromise()
-                .catch(() => undefined);
-              void refreshSidebarCounts(environment, tenantId);
-            }}
-          />
+          <Suspense
+            fallback={
+              <div
+                className="spark-card p-8 text-center"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Loading dismissed recaps…
+              </div>
+            }
+          >
+            <LazyDismissedRecapsList
+              tenantId={tenantId ?? null}
+              lookbackDays={lookbackDays}
+              onRestored={() => {
+                // The Missing tab reads the store: refetch so the restored
+                // row is there when the tab is opened, and fix the badge.
+                void fetchQuery<MissingRecapEventsQueryType>(
+                  environment,
+                  MissingRecapEventsQuery,
+                  { tenantId: tenantId ?? null, lookbackDays },
+                  { fetchPolicy: "network-only" },
+                )
+                  .toPromise()
+                  .catch(() => undefined);
+                void refreshSidebarCounts(environment, tenantId);
+              }}
+            />
+          </Suspense>
         ) : (
           <Suspense
             fallback={

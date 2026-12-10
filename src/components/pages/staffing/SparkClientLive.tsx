@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import {
   inkAccentOnLight,
@@ -10,13 +10,14 @@ import {
   tenantLogoPlate,
 } from "@/layout/tenantLogo";
 import { SparkMark } from "@/recap/SparkMark";
-import LiveShiftMapPanel from "./LiveShiftMapPanel";
 import {
   buildLiveShiftMapPoints,
   countLiveBoardFilterBuckets,
   filterLiveBoardShifts,
   type LiveBoardFilterKey,
 } from "./liveBoardFilters";
+
+const LazyLiveShiftMapPanel = lazy(() => import("./LiveShiftMapPanel"));
 
 /**
  * Public, no-login client-live page. The signed token in the URL is the auth;
@@ -368,7 +369,11 @@ export default function SparkClientLive() {
               </div>
             ) : null}
 
-            <LiveShiftMapPanel points={mapPoints} tone="light" />
+            {mapPoints.length > 0 ? (
+              <Suspense fallback={null}>
+                <LazyLiveShiftMapPanel points={mapPoints} tone="light" />
+              </Suspense>
+            ) : null}
 
             {visibleShifts.length === 0 ? (
               <div style={{ ...card, textAlign: "center", padding: "24px 16px" }}>

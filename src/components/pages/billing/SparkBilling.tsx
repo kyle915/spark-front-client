@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   FileCheck2,
@@ -85,6 +86,12 @@ import {
   visibleBillingInvoices,
   type InvoiceStatusFilter as StatusFilter,
 } from "./billingHelpers";
+import {
+  buildSingleInvoiceLineItemsCsv,
+  formatInvoiceApSummary,
+  formatPaymentFollowUpNote,
+  sanitizeInvoiceCsvFilename,
+} from "./billingApHelpers";
 
 /**
  * Spark v2 — Billing & Invoices (Stripe + Midday web pattern).
@@ -752,6 +759,48 @@ const InvoiceRow: React.FC<{
     }
   };
 
+  const handleCopyApNote = async (mode: "followup" | "summary") => {
+    const shareUrl = invoiceShareUrl(invoice.shareToken);
+    const pdfUrl = invoicePdfUrl(invoice.shareToken);
+    const text =
+      mode === "followup"
+        ? formatPaymentFollowUpNote(
+            { ...invoice, lineItems: sortedLineItems },
+            shareUrl,
+          )
+        : formatInvoiceApSummary(
+            { ...invoice, lineItems: sortedLineItems },
+            { shareUrl, pdfUrl },
+          );
+    try {
+      await navigator.clipboard.writeText(text);
+      showAlert(
+        mode === "followup"
+          ? `Payment follow-up copied for ${invoice.number}.`
+          : `AP summary copied for ${invoice.number}.`,
+        "success",
+      );
+    } catch {
+      showAlert("Couldn't reach the clipboard — copy manually.", "warning");
+    }
+  };
+
+  const handleDownloadLineItemsCsv = () => {
+    const csv = buildSingleInvoiceLineItemsCsv({
+      ...invoice,
+      lineItems: sortedLineItems,
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = sanitizeInvoiceCsvFilename(invoice.number);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div
       className="spark-card transition-colors"
@@ -1020,6 +1069,42 @@ const InvoiceRow: React.FC<{
                   <span>{copied ? "Link copied" : readOnly ? "Copy link" : "Copy client link"}</span>
                 </button>
 
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="billing-copy-ap-summary-btn"
+                  onClick={() => {
+                    void handleCopyApNote(
+                      !readOnly && status === "sent" ? "followup" : "summary",
+                    );
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer transition hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <Copy size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                  <span>
+                    {!readOnly && status === "sent"
+                      ? "Copy payment follow-up"
+                      : "Copy AP summary"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="billing-export-line-items-csv-btn"
+                  onClick={() => {
+                    handleDownloadLineItemsCsv();
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left bg-transparent border-0 cursor-pointer transition hover:bg-[var(--spark-surface-2)]"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  <Download size={13.5} strokeWidth={1.85} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
+                  <span>Export line items CSV</span>
+                </button>
+
                 <a
                   role="menuitem"
                   href={invoiceShareUrl(invoice.shareToken)}
@@ -1160,25 +1245,53 @@ const InvoiceRow: React.FC<{
           )}
 
           <div className="flex flex-wrap items-start justify-between gap-4 pt-1">
-            {invoice.notes ? (
-              <div className="flex items-start gap-2 text-xs max-w-lg min-w-0">
-                <FileText
-                  size={13.5}
-                  strokeWidth={1.85}
-                  className="shrink-0 mt-0.5"
-                  style={{ color: "var(--spark-text-meta)" }}
-                  aria-hidden
-                />
-                <p
-                  className="m-0 leading-relaxed"
-                  style={{ color: "var(--spark-text-secondary)" }}
+            <div className="space-y-2 max-w-lg min-w-0">
+              {invoice.notes ? (
+                <div className="flex items-start gap-2 text-xs">
+                  <FileText
+                    size={13.5}
+                    strokeWidth={1.85}
+                    className="shrink-0 mt-0.5"
+                    style={{ color: "var(--spark-text-meta)" }}
+                    aria-hidden
+                  />
+                  <p
+                    className="m-0 leading-relaxed"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    {invoice.notes}
+                  </p>
+                </div>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyApNote(
+                      !readOnly && status === "sent" ? "followup" : "summary",
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+                  style={ghostButton}
                 >
-                  {invoice.notes}
-                </p>
+                  <Copy size={12} strokeWidth={1.85} aria-hidden />
+                  <span>
+                    {!readOnly && status === "sent"
+                      ? "Copy payment follow-up"
+                      : "Copy AP summary"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadLineItemsCsv}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition hover:opacity-85"
+                  style={ghostButton}
+                >
+                  <Download size={12} strokeWidth={1.85} aria-hidden />
+                  <span>Line items CSV</span>
+                </button>
               </div>
-            ) : (
-              <span />
-            )}
+            </div>
 
             <div className="ml-auto text-xs space-y-1 min-w-[200px]">
               <div className="flex items-center justify-between gap-4">

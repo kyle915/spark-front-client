@@ -1,12 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import SparkConfirm from "@/shared/SparkConfirm";
 import { useAuthStore } from "@/store/authStore";
-import FieldMarketingCalendar from "./FieldMarketingCalendar";
-import FieldMarketingPlanForm from "./FieldMarketingPlanForm";
-import JobBoardPanel from "./JobBoardPanel";
 import {
   PLAN_ACTIVITIES,
   emptyPlanForm,
@@ -19,7 +15,6 @@ import {
 import useSparkRole from "@/hooks/useSparkRole";
 import ActivationPlansPipelineCard from "@/plans/ActivationPlansPipelineCard";
 import { postGql } from "./fieldMarketingGql";
-import PlanResultsSheet from "./PlanResultsSheet";
 import { resultsBadge } from "./planResultsFormat";
 import ProgramSwitch from "./ProgramSwitch";
 import ScorecardKpiCard from "./ScorecardKpiCard";
@@ -39,7 +34,19 @@ import {
   showsDays,
   showsPours,
 } from "./fieldMarketingRules";
+import {
+  classifyFieldPlanRows,
+  filterFieldPlanRows,
+  formatRmmFieldPlanBrief,
+  type FieldPlanQuickFilter,
+} from "./fieldMarketingBriefHelpers";
 import type { Board, FmEvent, Manager } from "./fieldMarketingTypes";
+
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
+const LazyFieldMarketingCalendar = lazy(() => import("./FieldMarketingCalendar"));
+const LazyFieldMarketingPlanForm = lazy(() => import("./FieldMarketingPlanForm"));
+const LazyJobBoardPanel = lazy(() => import("./JobBoardPanel"));
+const LazyPlanResultsSheet = lazy(() => import("./PlanResultsSheet"));
 
 /**
  * Torch Plans = field marketing planner (merged with Activation Plans nav).
@@ -224,6 +231,9 @@ export default function FieldMarketing() {
   const [month, setMonth] = useState("");
   const [marketFilter, setMarketFilter] = useState("");
   const [tactic, setTactic] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<FieldPlanQuickFilter>("all");
+  const [briefCopied, setBriefCopied] = useState(false);
   const [showDeleted, setShowDeleted] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [revealKey, setRevealKey] = useState(0);
@@ -318,9 +328,21 @@ export default function FieldMarketing() {
   const deletedEvents = board?.deletedEvents ?? [];
   const kpis = board?.kpis ?? [];
 
-  const draftRows = useMemo(
-    () => events.filter((row) => row.status !== "submitted"),
+  const filterCounts = useMemo(
+    () => classifyFieldPlanRows(events),
     [events],
+  );
+
+  const visibleEvents = useMemo(
+    () => filterFieldPlanRows(events, { query: searchQuery, statusFilter }),
+    [events, searchQuery, statusFilter],
+  );
+
+  const hasLocalFilter = Boolean(searchQuery.trim()) || statusFilter !== "all";
+
+  const draftRows = useMemo(
+    () => visibleEvents.filter((row) => row.status !== "submitted"),
+    [visibleEvents],
   );
 
   const selectedDraftIds = useMemo(
@@ -330,20 +352,22 @@ export default function FieldMarketing() {
 
   const summaryLine = useMemo(() => {
     if (!events.length) return "Nothing in the plan for this filter.";
-    const booked = events.filter(isBooked).length;
-    const cancelled = events.filter((row) => row.requestCancelled).length;
-    const confirmed = events.filter(
+    const booked = visibleEvents.filter(isBooked).length;
+    const cancelled = visibleEvents.filter((row) => row.requestCancelled).length;
+    const confirmed = visibleEvents.filter(
       (row) => row.status === "submitted" && !isBooked(row) && !row.requestCancelled,
     ).length;
     const parts = [
-      `${events.length} in plan`,
+      hasLocalFilter
+        ? `Showing ${visibleEvents.length} of ${events.length} in plan`
+        : `${events.length} in plan`,
       `${draftRows.length} draft`,
       `${booked} booked with Ignite`,
     ];
     if (confirmed > 0) parts.push(`${confirmed} confirmed (no request)`);
     if (cancelled > 0) parts.push(`${cancelled} request cancelled`);
     return parts.join(" · ");
-  }, [events, draftRows]);
+  }, [events.length, visibleEvents, hasLocalFilter, draftRows.length]);
 
   const activeManager = marketFilter
     ? managers.find((m) => m.market === marketFilter)
@@ -666,6 +690,24 @@ export default function FieldMarketing() {
     });
   }
 
+  const copyRmmBrief = async () => {
+    const brief = formatRmmFieldPlanBrief({
+      scopeLabel: month ? board?.monthLabel || month : "All plans",
+      marketLabel: activeManager?.marketLabel ?? (marketFilter || null),
+      managerName: activeManager?.name ?? null,
+      kpis,
+      rows: visibleEvents,
+    });
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      setNotice("Copied RMM plan brief.");
+      window.setTimeout(() => setBriefCopied(false), 2000);
+    } catch {
+      setError("Couldn't copy the plan brief to the clipboard.");
+    }
+  };
+
   const confirmCopy = confirmRow ? deleteConfirmCopy(confirmRow) : null;
 
   return (
@@ -680,7 +722,11 @@ export default function FieldMarketing() {
 
         <ActivationPlansPipelineCard tenantId={tenantId} />
 
-        {!isClient ? <JobBoardPanel tenantId={tenantId} /> : null}
+        {!isClient ? (
+          <Suspense fallback={null}>
+            <LazyJobBoardPanel tenantId={tenantId} />
+          </Suspense>
+        ) : null}
 
         {board && !board.available ? (
           <p className="spark-support">
@@ -781,6 +827,16 @@ export default function FieldMarketing() {
             <button
               type="button"
               className="spark-btn-ghost"
+              data-testid="field-plan-copy-brief-btn"
+              disabled={loading || visibleEvents.length === 0}
+              onClick={() => void copyRmmBrief()}
+              title="Copy a plain-text summary of visible scorecard totals and priority plan follow-ups"
+            >
+              {briefCopied ? "Copied brief" : "Copy RMM Brief"}
+            </button>
+            <button
+              type="button"
+              className="spark-btn-ghost"
               disabled={exporting}
               onClick={() => void exportPlan()}
             >
@@ -817,17 +873,25 @@ export default function FieldMarketing() {
 
         {showPlanForm ? (
           <div ref={formRef}>
-            <FieldMarketingPlanForm
-              form={form}
-              onChange={setForm}
-              managers={managers}
-              skuOptions={skuOptions}
-              editing={Boolean(editingId)}
-              saving={saving}
-              error={formError}
-              onSave={(submit) => void save(submit)}
-              onCancel={closeForm}
-            />
+            <Suspense
+              fallback={
+                <div className="spark-card p-6 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                  Loading plan editor…
+                </div>
+              }
+            >
+              <LazyFieldMarketingPlanForm
+                form={form}
+                onChange={setForm}
+                managers={managers}
+                skuOptions={skuOptions}
+                editing={Boolean(editingId)}
+                saving={saving}
+                error={formError}
+                onSave={(submit) => void save(submit)}
+                onCancel={closeForm}
+              />
+            </Suspense>
           </div>
         ) : null}
 
@@ -869,6 +933,52 @@ export default function FieldMarketing() {
                 {row.label}
               </button>
             ))}
+          </div>
+          <div className="flex flex-wrap gap-2 items-center justify-between pt-0.5">
+            <div className="flex flex-wrap gap-1.5 items-center" role="group" aria-label="Plan status filter">
+              {(
+                [
+                  { id: "all", label: "All", count: filterCounts.all },
+                  { id: "draft", label: "Draft / Unbooked", count: filterCounts.draft },
+                  { id: "booked", label: "Booked", count: filterCounts.booked },
+                  { id: "needs_results", label: "Needs Results", count: filterCounts.needs_results },
+                  { id: "missing_address", label: "Missing Address", count: filterCounts.missing_address },
+                ] as ReadonlyArray<{ id: FieldPlanQuickFilter; label: string; count: number }>
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  aria-pressed={statusFilter === pill.id}
+                  className={`pill-btn tab-num ${statusFilter === pill.id ? "on" : ""}`}
+                  onClick={() => setStatusFilter(pill.id)}
+                >
+                  {pill.label} ({pill.count})
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="search"
+                data-testid="field-plan-search-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search venue, RMM, SKU, or REQ-…"
+                aria-label="Search field marketing plans"
+                className="input input-bordered input-sm min-w-[220px]"
+              />
+              {hasLocalFilter ? (
+                <button
+                  type="button"
+                  className="spark-btn-ghost !px-2.5 !py-1 !text-xs"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setStatusFilter("all");
+                  }}
+                >
+                  Reset
+                </button>
+              ) : null}
+            </div>
           </div>
           {activeManager ? (
             <p className="text-sm" style={{ color: "var(--spark-text-secondary)" }}>
@@ -929,11 +1039,19 @@ export default function FieldMarketing() {
         </div>
 
         {view === "calendar" ? (
-          <FieldMarketingCalendar
-            month={month || currentMonthKey()}
-            events={events}
-            onMonth={setMonth}
-          />
+          <Suspense
+            fallback={
+              <div className="spark-card p-8 text-center text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                Loading calendar view…
+              </div>
+            }
+          >
+            <LazyFieldMarketingCalendar
+              month={month || currentMonthKey()}
+              events={visibleEvents}
+              onMonth={setMonth}
+            />
+          </Suspense>
         ) : (
         <section className="spark-card overflow-hidden">
           <div className="overflow-x-auto">
@@ -974,21 +1092,39 @@ export default function FieldMarketing() {
                 </tr>
               </thead>
               <tbody>
-                {events.length === 0 && !loading ? (
+                {visibleEvents.length === 0 && !loading ? (
                   <tr>
                     <td
                       colSpan={13}
                       className="px-4 py-10 text-center text-sm"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
-                      No plan rows
-                      {month ? " for this month" : ""}
-                      {marketFilter ? " and market" : ""}
-                      {tactic ? " and tactic" : ""}. Add to plan to start.
+                      {events.length > 0 && hasLocalFilter ? (
+                        <div className="inline-flex flex-col items-center gap-2">
+                          <span>No plan rows match that search or status filter.</span>
+                          <button
+                            type="button"
+                            className="spark-btn-ghost !px-3 !py-1 !text-xs"
+                            onClick={() => {
+                              setSearchQuery("");
+                              setStatusFilter("all");
+                            }}
+                          >
+                            Reset filters
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          No plan rows
+                          {month ? " for this month" : ""}
+                          {marketFilter ? " and market" : ""}
+                          {tactic ? " and tactic" : ""}. Add to plan to start.
+                        </>
+                      )}
                     </td>
                   </tr>
                 ) : null}
-                {events.map((row) => {
+                {visibleEvents.map((row) => {
                   const isDraft = row.status !== "submitted";
                   const booked = isBooked(row);
                   const cansVal = row.loggedFullCans ?? (row.plannedFullCans || null);
@@ -1683,28 +1819,32 @@ export default function FieldMarketing() {
       </div>
 
       {confirmRow && confirmCopy ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Delete plan"
-          title={confirmCopy.title}
-          body={confirmCopy.body}
-          confirmLabel={confirmCopy.confirmLabel}
-          busy={deleting}
-          onConfirm={() => void deleteRow(confirmRow)}
-          onCancel={() => setConfirmRow(null)}
-        />
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker="Delete plan"
+            title={confirmCopy.title}
+            body={confirmCopy.body}
+            confirmLabel={confirmCopy.confirmLabel}
+            busy={deleting}
+            onConfirm={() => void deleteRow(confirmRow)}
+            onCancel={() => setConfirmRow(null)}
+          />
+        </Suspense>
       ) : null}
       {confirmBulk ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Delete plans"
-          title={`Delete ${selectedDraftIds.length} draft${selectedDraftIds.length === 1 ? "" : "s"}?`}
-          body="Drafts aren't booked, so no request changes. They come off the board and out of the projected totals."
-          confirmLabel={`Delete ${selectedDraftIds.length}`}
-          busy={deleting}
-          onConfirm={() => void deleteSelectedDrafts()}
-          onCancel={() => setConfirmBulk(false)}
-        />
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker="Delete plans"
+            title={`Delete ${selectedDraftIds.length} draft${selectedDraftIds.length === 1 ? "" : "s"}?`}
+            body="Drafts aren't booked, so no request changes. They come off the board and out of the projected totals."
+            confirmLabel={`Delete ${selectedDraftIds.length}`}
+            busy={deleting}
+            onConfirm={() => void deleteSelectedDrafts()}
+            onCancel={() => setConfirmBulk(false)}
+          />
+        </Suspense>
       ) : null}
       {toast ? (
         <div
@@ -1733,15 +1873,17 @@ export default function FieldMarketing() {
         </div>
       ) : null}
       {resultsFor ? (
-        <PlanResultsSheet
-          planId={resultsFor.id}
-          planName={resultsFor.name}
-          open
-          onOpenChange={(next) => {
-            if (!next) setResultsFor(null);
-          }}
-          isClient={isClient}
-        />
+        <Suspense fallback={null}>
+          <LazyPlanResultsSheet
+            planId={resultsFor.id}
+            planName={resultsFor.name}
+            open
+            onOpenChange={(next) => {
+              if (!next) setResultsFor(null);
+            }}
+            isClient={isClient}
+          />
+        </Suspense>
       ) : null}
     </Layout>
   );

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { Download, Printer } from "lucide-react";
+import { Check, Copy, Download, Link2, Printer } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { BuyerNextStepCard } from "@/public/pitch/BuyerNextStepCard";
 import {
@@ -8,6 +8,7 @@ import {
   downloadCsvFile,
   sanitizeCsvFilename,
 } from "@/public/pitch/pitchCsvExport";
+import { formatProgramShareBrief } from "@/reports/campaignReportBriefHelpers";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
@@ -57,6 +58,16 @@ const PublicProgram: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [selectedMarket, setSelectedMarket] = useState<string>("");
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedBrief, setCopiedBrief] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -190,13 +201,26 @@ const PublicProgram: React.FC = () => {
         })()
       : null;
 
-  const lightboxItems = data.photos.map((p) => ({
+  const marketPhotoMatches = selectedMarket
+    ? data.photos.filter((p) =>
+        (p.caption || "").toLowerCase().includes(selectedMarket.toLowerCase()),
+      )
+    : data.photos;
+  const activePhotos =
+    selectedMarket && marketPhotoMatches.length > 0
+      ? marketPhotoMatches
+      : data.photos;
+  const marketPhotosFallback = Boolean(
+    selectedMarket && data.photos.length > 0 && marketPhotoMatches.length === 0,
+  );
+
+  const lightboxItems = activePhotos.map((p) => ({
     url: p.url,
     thumb: directThumbUrl(p.url, 400) || p.url,
     caption: p.caption || undefined,
   }));
-  const previewPhotos = data.photos.slice(0, PHOTO_PREVIEW_CAP);
-  const overflowPhotoCount = Math.max(0, data.photos.length - PHOTO_PREVIEW_CAP);
+  const previewPhotos = activePhotos.slice(0, PHOTO_PREVIEW_CAP);
+  const overflowPhotoCount = Math.max(0, activePhotos.length - PHOTO_PREVIEW_CAP);
   const updatedDateLabel = formatMetaDate(data.generatedAt);
   const periodWindowLabel =
     data.periodStart && data.periodEnd
@@ -209,6 +233,35 @@ const PublicProgram: React.FC = () => {
     .filter(Boolean)
     .join(" · ");
 
+  const handleCopyLink = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
+  const handleCopyBrief = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    const brief = formatProgramShareBrief(data, {
+      shareUrl: shareUrl || undefined,
+      stateFilter: selectedMarket || undefined,
+    });
+    try {
+      await navigator.clipboard.writeText(brief);
+      setCopiedBrief(true);
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedBrief(false), 2000);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
   return (
     <>
       <RecapDocument
@@ -216,7 +269,45 @@ const PublicProgram: React.FC = () => {
         brandName={data.brand}
         status="APPROVED"
         actions={
-          <div className="no-print print:hidden flex items-center gap-2 shrink-0">
+          <div className="no-print print:hidden flex items-center gap-2 flex-wrap shrink-0">
+            <button
+              type="button"
+              data-testid="public-program-copy-link-btn"
+              onClick={() => void handleCopyLink()}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              style={{
+                background: "#ffffff",
+                color: text,
+                border: `1px solid ${border}`,
+              }}
+              title="Copy link to this field program page"
+            >
+              {copiedLink ? (
+                <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+              ) : (
+                <Link2 size={13} strokeWidth={1.9} aria-hidden="true" />
+              )}
+              <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="public-program-copy-brief-btn"
+              onClick={() => void handleCopyBrief()}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              style={{
+                background: "#ffffff",
+                color: text,
+                border: `1px solid ${border}`,
+              }}
+              title="Copy a plain-text executive summary of this program"
+            >
+              {copiedBrief ? (
+                <Check size={13} strokeWidth={2.1} aria-hidden="true" />
+              ) : (
+                <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
+              )}
+              <span>{copiedBrief ? "Brief copied" : "Copy brief"}</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -309,7 +400,10 @@ const PublicProgram: React.FC = () => {
                     From the field
                   </h2>
                   <span className="text-xs tab-num" style={{ color: muted }}>
-                    {data.photos.length} {data.photos.length === 1 ? "photo" : "photos"} · click to zoom
+                    {activePhotos.length} {activePhotos.length === 1 ? "photo" : "photos"}
+                    {selectedMarket && !marketPhotosFallback ? ` in ${selectedMarket}` : ""}
+                    {marketPhotosFallback ? ` · showing all (captions untagged for ${selectedMarket})` : ""}
+                    {" · click to zoom"}
                   </span>
                 </div>
                 {overflowPhotoCount > 0 ? (
@@ -323,7 +417,7 @@ const PublicProgram: React.FC = () => {
                       border: `1px solid ${border}`,
                     }}
                   >
-                    View all {data.photos.length} photos
+                    View all {activePhotos.length} photos
                   </button>
                 ) : null}
               </div>
@@ -405,7 +499,7 @@ const PublicProgram: React.FC = () => {
                     "inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 24px -18px rgba(20,22,15,0.12)",
                 }}
               >
-              <div className="flex items-baseline justify-between gap-2 mb-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
                 <h2
                   className="display text-lg font-semibold m-0"
                   style={{ letterSpacing: "-0.02em", color: text }}
@@ -413,9 +507,56 @@ const PublicProgram: React.FC = () => {
                   Where we activated
                 </h2>
                 <span className="text-xs tab-num" style={{ color: muted }}>
-                  Top {topMarkets.length} {topMarkets.length === 1 ? "market" : "markets"}
+                  {selectedMarket
+                    ? `Focused on ${selectedMarket}`
+                    : `Top ${topMarkets.length} ${topMarkets.length === 1 ? "market" : "markets"}`}
                 </span>
               </div>
+              {topMarkets.length > 1 ? (
+                <div
+                  className="no-print print:hidden flex flex-wrap items-center gap-1.5 mb-4"
+                  role="group"
+                  aria-label="Filter program by state"
+                  data-testid="public-program-market-pills"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMarket("")}
+                    aria-pressed={!selectedMarket}
+                    className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition"
+                    style={{
+                      background: !selectedMarket ? "#14160f" : "#ffffff",
+                      color: !selectedMarket ? "#f6f6f2" : text,
+                      border: `1px solid ${!selectedMarket ? "#14160f" : border}`,
+                    }}
+                  >
+                    All markets
+                  </button>
+                  {topMarkets.map((m) => {
+                    const active = selectedMarket === m.state;
+                    return (
+                      <button
+                        key={m.state}
+                        type="button"
+                        onClick={() =>
+                          setSelectedMarket((prev) =>
+                            prev === m.state ? "" : m.state,
+                          )
+                        }
+                        aria-pressed={active}
+                        className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition tab-num"
+                        style={{
+                          background: active ? "#14160f" : "#ffffff",
+                          color: active ? "#f6f6f2" : text,
+                          border: `1px solid ${active ? "#14160f" : border}`,
+                        }}
+                      >
+                        {m.state} ({m.activations})
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
               <ul className="grid sm:grid-cols-2 gap-x-8 gap-y-3 text-sm list-none p-0 m-0">
                 {topMarkets.map((m) => {
                   const barPct = Math.min(
@@ -425,32 +566,51 @@ const PublicProgram: React.FC = () => {
                   const sharePct = Math.round(
                     (m.activations / totalMarketActs) * 100,
                   );
+                  const isSelected = selectedMarket === m.state;
+                  const dimmed = Boolean(selectedMarket && !isSelected);
                   return (
-                    <li key={m.state} className="space-y-1">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-semibold" style={{ color: text }}>
-                          {m.state}
-                        </span>
-                        <span className="tab-num text-xs" style={{ color: muted }}>
-                          <strong className="font-semibold text-sm" style={{ color: text }}>
-                            {m.activations.toLocaleString("en-US")}
-                          </strong>
-                          {sharePct > 0 ? ` · ${sharePct}%` : ""}
-                        </span>
-                      </div>
-                      <div
-                        className="h-1.5 rounded-sm overflow-hidden"
-                        style={{ background: "rgba(20, 22, 15, 0.06)" }}
-                        aria-hidden
+                    <li
+                      key={m.state}
+                      className="space-y-1 transition-opacity"
+                      style={{ opacity: dimmed ? 0.42 : 1 }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedMarket((prev) =>
+                            prev === m.state ? "" : m.state,
+                          )
+                        }
+                        className="w-full text-left bg-transparent border-0 p-0 cursor-pointer space-y-1"
+                        title={`Highlight ${m.state}`}
                       >
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="font-semibold" style={{ color: text }}>
+                            {m.state}
+                          </span>
+                          <span className="tab-num text-xs" style={{ color: muted }}>
+                            <strong className="font-semibold text-sm" style={{ color: text }}>
+                              {m.activations.toLocaleString("en-US")}
+                            </strong>
+                            {sharePct > 0 ? ` · ${sharePct}%` : ""}
+                          </span>
+                        </div>
                         <div
-                          className="h-full rounded-sm"
-                          style={{
-                            width: `${barPct}%`,
-                            background: "rgba(20, 22, 15, 0.72)",
-                          }}
-                        />
-                      </div>
+                          className="h-1.5 rounded-sm overflow-hidden"
+                          style={{ background: "rgba(20, 22, 15, 0.06)" }}
+                          aria-hidden
+                        >
+                          <div
+                            className="h-full rounded-sm"
+                            style={{
+                              width: `${barPct}%`,
+                              background: isSelected
+                                ? "#3f5c12"
+                                : "rgba(20, 22, 15, 0.72)",
+                            }}
+                          />
+                        </div>
+                      </button>
                     </li>
                   );
                 })}

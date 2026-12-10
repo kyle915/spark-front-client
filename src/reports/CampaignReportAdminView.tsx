@@ -12,6 +12,14 @@ import type { CampaignReportAiAnswerQuery as CampaignReportAiAnswerQueryType } f
 import CampaignReportView from "./CampaignReportView";
 import { RecapDocument } from "@/recap/RecapDocument";
 import type { CampaignReportData } from "./CampaignReportView";
+import {
+  buildCampaignActivationsCsv,
+  formatCampaignExecutiveBrief,
+} from "./campaignReportBriefHelpers";
+import {
+  downloadCsvFile,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
 import AiMarkdown from "@/components/ai/LazyAiMarkdown";
 import AiChartView, { type AiChart } from "@/components/ai/AiChartView";
 import { campaignReportPublicUrl } from "@/utils/publicHosts";
@@ -187,6 +195,7 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [copied, setCopied] = useState(false);
+  const [copiedBrief, setCopiedBrief] = useState(false);
 
   const data = useLazyLoadQuery<CampaignReportQueryType>(
     CampaignReportQuery,
@@ -232,6 +241,30 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
       showAlert("Couldn't reach the clipboard — copy the link manually.", "warning");
     }
   }, [shareUrl, showAlert]);
+
+  const copyExecutiveBrief = useCallback(async () => {
+    if (!viewData) return;
+    const text = formatCampaignExecutiveBrief(viewData, {
+      shareUrl: shareUrl || undefined,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedBrief(true);
+      showAlert("Executive brief copied.", "success");
+      window.setTimeout(() => setCopiedBrief(false), 2000);
+    } catch {
+      showAlert("Couldn't reach the clipboard — copy manually.", "warning");
+    }
+  }, [viewData, shareUrl, showAlert]);
+
+  const downloadActivationsCsv = useCallback(() => {
+    if (!viewData || viewData.events.length === 0) return;
+    const csv = buildCampaignActivationsCsv(viewData);
+    downloadCsvFile(
+      sanitizeCsvFilename(viewData.title || viewData.brandName, "activations"),
+      csv,
+    );
+  }, [viewData]);
 
   if (!report || !viewData) {
     return (
@@ -286,6 +319,36 @@ const ReportLoaded: React.FC<{ requestId: string }> = ({ requestId }) => {
           >
             {copied ? "✓ Copied public link" : "Copy public link"}
           </button>
+          <button
+            type="button"
+            data-testid="admin-report-copy-brief-btn"
+            onClick={() => void copyExecutiveBrief()}
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold transition"
+            style={
+              copiedBrief
+                ? {
+                    background: "rgba(var(--spark-ok-rgb),0.14)",
+                    color: "var(--spark-ok-ink)",
+                    border: "1px solid rgba(var(--spark-ok-rgb),0.35)",
+                  }
+                : ghostBtn
+            }
+            title="Copy a plain-text executive brief of KPIs, rebates, highlights, and share link"
+          >
+            {copiedBrief ? "✓ Copied brief" : "Copy executive brief"}
+          </button>
+          {viewData.events.length > 0 ? (
+            <button
+              type="button"
+              data-testid="admin-report-activations-csv-btn"
+              onClick={downloadActivationsCsv}
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold transition"
+              style={ghostBtn}
+              title="Download activations table as CSV"
+            >
+              Activations CSV
+            </button>
+          ) : null}
           <a
             href={pdfUrl}
             target="_blank"

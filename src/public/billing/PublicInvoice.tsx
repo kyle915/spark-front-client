@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { Check, Copy, Download, Link2 } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { RecapDocument } from "@/recap/RecapDocument";
+import {
+  buildSingleInvoiceLineItemsCsv,
+  formatInvoiceApSummary,
+  sanitizeInvoiceCsvFilename,
+} from "@/components/pages/billing/billingApHelpers";
 
 /**
  * Public, no-login invoice — /invoice/:token.
@@ -169,6 +175,15 @@ const PublicInvoice: React.FC = () => {
   const [invoice, setInvoice] = useState<PublicInvoiceData | null>(null);
   const [loadErr, setLoadErr] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedAp, setCopiedAp] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -233,10 +248,45 @@ const PublicInvoice: React.FC = () => {
   if (loading) {
     return (
       <RecapDocument page status="Invoice">
-        <main className="recap-doc-body">
-          <p className="text-sm py-8 text-center" style={{ color: MUTED }}>
-            Loading invoice…
-          </p>
+        <main
+          className="recap-doc-body space-y-6"
+          aria-busy="true"
+          aria-label="Loading invoice"
+        >
+          <div
+            className="rounded-xl p-6 sm:p-8 space-y-6"
+            style={{ background: "#ffffff", border: `1px solid ${BORDER}` }}
+          >
+            <div className="flex items-start justify-between gap-4 flex-wrap">
+              <div className="space-y-2">
+                <div className="skeleton-block rounded" style={{ height: 11, width: 72 }} />
+                <div className="skeleton-block rounded-lg" style={{ height: 34, width: 196 }} />
+                <div className="skeleton-block rounded" style={{ height: 14, width: 164 }} />
+              </div>
+              <div className="space-y-2 flex flex-col items-end">
+                <div className="skeleton-block rounded-md" style={{ height: 26, width: 74 }} />
+                <div className="skeleton-block rounded" style={{ height: 12, width: 124 }} />
+                <div className="skeleton-block rounded" style={{ height: 12, width: 116 }} />
+              </div>
+            </div>
+            <div
+              className="rounded-xl p-4 space-y-3"
+              style={{ border: `1px solid ${BORDER}` }}
+            >
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center justify-between gap-4">
+                  <div className="skeleton-block rounded" style={{ height: 14, width: "54%" }} />
+                  <div className="skeleton-block rounded" style={{ height: 14, width: 88 }} />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <div className="w-full sm:w-72 space-y-2">
+                <div className="skeleton-block rounded ml-auto" style={{ height: 14, width: 180 }} />
+                <div className="skeleton-block rounded ml-auto" style={{ height: 22, width: 220 }} />
+              </div>
+            </div>
+          </div>
         </main>
       </RecapDocument>
     );
@@ -261,13 +311,108 @@ const PublicInvoice: React.FC = () => {
   const badge = statusBadgeStyle(invoice.status);
   const currency = invoice.currency || "USD";
 
+  const handleCopyLink = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
+  const handleCopyApSummary = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    const text = formatInvoiceApSummary(invoice, {
+      shareUrl: shareUrl || undefined,
+      pdfUrl: pdfUrl || undefined,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedAp(true);
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedAp(false), 2000);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
+  const handleDownloadLineItemsCsv = () => {
+    const csv = buildSingleInvoiceLineItemsCsv(invoice);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = sanitizeInvoiceCsvFilename(invoice.number);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <RecapDocument
       page
       brandName={invoice.clientName}
       status={badge.label}
       actions={
-        <div className="no-print print:hidden flex items-center gap-2">
+        <div className="no-print print:hidden flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            data-testid="public-invoice-copy-link-btn"
+            onClick={() => void handleCopyLink()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+            style={{
+              background: "#ffffff",
+              color: INK,
+              border: `1px solid ${BORDER}`,
+            }}
+            title="Copy this invoice URL"
+          >
+            {copiedLink ? (
+              <Check size={13} strokeWidth={2.1} aria-hidden />
+            ) : (
+              <Link2 size={13} strokeWidth={1.85} aria-hidden />
+            )}
+            <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="public-invoice-copy-ap-btn"
+            onClick={() => void handleCopyApSummary()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+            style={{
+              background: "#ffffff",
+              color: INK,
+              border: `1px solid ${BORDER}`,
+            }}
+            title="Copy an AP remittance summary with line items, dates, and total"
+          >
+            {copiedAp ? (
+              <Check size={13} strokeWidth={2.1} aria-hidden />
+            ) : (
+              <Copy size={13} strokeWidth={1.85} aria-hidden />
+            )}
+            <span>{copiedAp ? "AP summary copied" : "Copy AP summary"}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="public-invoice-csv-btn"
+            onClick={handleDownloadLineItemsCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer"
+            style={{
+              background: "#ffffff",
+              color: INK,
+              border: `1px solid ${BORDER}`,
+            }}
+            title="Download line items as CSV for QuickBooks, Bill.com, or NetSuite"
+          >
+            <Download size={13} strokeWidth={1.85} aria-hidden />
+            <span>Line items CSV</span>
+          </button>
           <button
             type="button"
             onClick={() => window.print()}

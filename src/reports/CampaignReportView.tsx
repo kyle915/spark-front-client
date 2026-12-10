@@ -1,21 +1,6 @@
-import { useMemo, useState } from "react";
-import { InfoWindow, Map as GMap } from "@vis.gl/react-google-maps";
+import { lazy, Suspense, useMemo, useState } from "react";
 import CampaignPhotoHighlights from "./CampaignPhotoHighlights";
-import { MapCamera } from "@/shared/map/MapCamera";
-import { FIT_PADDING, fitTarget, US_DEFAULT } from "@/shared/map/mapFit";
-import { PIN_INK, dotPinSvg } from "@/shared/map/markerIcons";
-import {
-  SparkGoogleClusters,
-  type SparkGooglePin,
-} from "@/shared/map/SparkGoogleClusters";
-import {
-  SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
-  SparkMapProvider,
-  getGoogleMapsApiKey,
-  useMapsAuthFailure,
-} from "@/shared/map/SparkMapProvider";
-import { sparkMapBackground, sparkMapStyle } from "@/shared/map/sparkMapStyle";
-import { STATUS_COLOR } from "@/shared/map/sparkMapTokens";
+import { getGoogleMapsApiKey } from "@/shared/map/mapsApiKey";
 import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
 import {
   buildCampaignFunnel,
@@ -28,6 +13,8 @@ import {
   filterCampaignReportHighlights,
   filterCampaignReportPhotos,
 } from "./campaignReportFilter";
+
+const LazyCampaignActivationMap = lazy(() => import("./CampaignActivationMap"));
 
 export type CampaignReportKpis = CampaignFunnelInput;
 
@@ -139,10 +126,6 @@ const locationLabel = (e: CampaignReportEventRow): string => {
   return [e.locationName, place].filter(Boolean).join(" · ") || "—";
 };
 
-const activationPinSvg = dotPinSvg(STATUS_COLOR.recent, 18);
-const LIGHT_MAP_STYLES = sparkMapStyle("light");
-const LIGHT_MAP_BG = sparkMapBackground("light");
-
 const SectionHeading: React.FC<{
   title: string;
   subtitle?: string;
@@ -166,45 +149,13 @@ const ActivationMap: React.FC<{
   events: ReadonlyArray<CampaignReportEventRow>;
   apiKey?: string;
 }> = ({ events, apiKey }) => {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const authFailed = useMapsAuthFailure();
   const resolvedApiKey = apiKey ?? getGoogleMapsApiKey();
-  const hasAuthFailure = Boolean(resolvedApiKey && authFailed);
-
-  const points = useMemo(
-    () =>
-      events
-        .map((e) => ({ event: e, pos: parseCoords(e.coordinates) }))
-        .filter(
-          (
-            p,
-          ): p is {
-            event: CampaignReportEventRow;
-            pos: { lat: number; lng: number };
-          } => p.pos !== null,
-        ),
+  const hasGeocodedPoints = useMemo(
+    () => events.some((e) => parseCoords(e.coordinates) !== null),
     [events],
   );
 
-  const pins = useMemo<SparkGooglePin[]>(
-    () =>
-      points.map(({ event, pos }) => ({
-        id: event.id,
-        position: pos,
-        svg: activationPinSvg,
-        size: 18,
-        title: event.name || event.locationName || "Activation",
-      })),
-    [points],
-  );
-
-  const latLngs = useMemo(() => points.map((p) => p.pos), [points]);
-  const fitKey = useMemo(
-    () => points.map((p) => p.event.id).join(","),
-    [points],
-  );
-
-  if (points.length === 0 || !resolvedApiKey || hasAuthFailure) {
+  if (!hasGeocodedPoints || !resolvedApiKey) {
     return (
       <div style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -260,90 +211,19 @@ const ActivationMap: React.FC<{
     );
   }
 
-  const initial = fitTarget(latLngs);
-  const selectedPoint = selectedId
-    ? (points.find((p) => p.event.id === selectedId) ?? null)
-    : null;
-
   return (
-    <div
-      style={{
-        ...cardStyle,
-        padding: 0,
-        overflow: "hidden",
-        position: "relative",
-        height: 340,
-      }}
-    >
-      <SparkMapProvider apiKey={resolvedApiKey}>
-        <GMap
-          {...(initial.kind === "bounds"
-            ? {
-                defaultBounds: {
-                  north: initial.north,
-                  south: initial.south,
-                  east: initial.east,
-                  west: initial.west,
-                  padding: FIT_PADDING,
-                },
-              }
-            : {
-                defaultCenter:
-                  initial.kind === "single"
-                    ? initial.center
-                    : US_DEFAULT.center,
-                defaultZoom: points.length === 1 ? 11 : US_DEFAULT.zoom,
-              })}
-          internalUsageAttributionIds={SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS}
-          styles={LIGHT_MAP_STYLES as never}
-          backgroundColor={LIGHT_MAP_BG}
-          gestureHandling="cooperative"
-          scrollwheel={false}
-          mapTypeControl={false}
-          streetViewControl={false}
-          clickableIcons={false}
-          style={{ width: "100%", height: "100%" }}
-        >
-          <SparkGoogleClusters
-            pins={pins}
-            onSelect={setSelectedId}
-            groupNoun="activations"
-          />
-          {selectedPoint && (
-            <InfoWindow
-              key={`act-${selectedPoint.event.id}`}
-              position={selectedPoint.pos}
-              pixelOffset={[0, -10]}
-              onCloseClick={() => setSelectedId(null)}
-            >
-              <div style={{ minWidth: 140, color: PIN_INK, fontSize: 13 }}>
-                <p style={{ margin: 0, fontWeight: 700 }}>
-                  {selectedPoint.event.name ||
-                    selectedPoint.event.locationName ||
-                    "Activation"}
-                </p>
-                <p style={{ margin: "2px 0 0", fontSize: 12 }}>
-                  {locationLabel(selectedPoint.event)}
-                </p>
-                <p style={{ margin: "4px 0 0", fontSize: 12 }}>
-                  {formatEventDate(selectedPoint.event.date)} ·{" "}
-                  {selectedPoint.event.recapCount} recap
-                  {selectedPoint.event.recapCount === 1 ? "" : "s"}
-                </p>
-              </div>
-            </InfoWindow>
-          )}
-        </GMap>
-        <MapCamera
-          points={latLngs}
-          fitKey={fitKey}
-          scope="campaign-report"
-          focus={null}
-          focusZoom={11}
-          showAllLabel="Show all activations"
+    <Suspense
+      fallback={
+        <div
+          style={{ ...cardStyle, height: 340 }}
+          className="skeleton-block"
+          aria-busy="true"
+          aria-label="Loading activation map"
         />
-      </SparkMapProvider>
-    </div>
+      }
+    >
+      <LazyCampaignActivationMap events={events} apiKey={resolvedApiKey} />
+    </Suspense>
   );
 };
 

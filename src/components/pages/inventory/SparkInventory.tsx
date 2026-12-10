@@ -1,4 +1,4 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   AlertTriangle,
@@ -7,6 +7,8 @@ import {
   BellRing,
   Box,
   CheckCircle2,
+  Copy,
+  Download,
   ExternalLink,
   History,
   Package,
@@ -21,13 +23,13 @@ import {
 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
-import SparkConfirm from "@/shared/SparkConfirm";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkSheet from "@/shared/SparkSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuthStore } from "@/store/authStore";
+import { downloadCsvFile, sanitizeCsvFilename } from "@/public/pitch/pitchCsvExport";
 import { InventoryWorkspaceQuery } from "@/api/queries/InventoryQueries";
 import type { InventoryQueriesWorkspaceQuery as InventoryWorkspaceQueryType } from "@/api/queries/__generated__/InventoryQueriesWorkspaceQuery.graphql";
 import {
@@ -48,7 +50,22 @@ import type { InventoryMutationsDeleteDemoKitMutation } from "@/api/mutations/__
 import type { InventoryMutationsNudgeOverdueDemoKitMutation } from "@/api/mutations/__generated__/InventoryMutationsNudgeOverdueDemoKitMutation.graphql";
 import { AmbassadorsListQuery } from "@/api/queries/AmbassadorsListQuery";
 import type { AmbassadorsListQuery as AmbassadorsListQueryType } from "@/api/queries/__generated__/AmbassadorsListQuery.graphql";
-import { RequestRestockSheet } from "./RequestRestockSheet";
+import {
+  computeRunwayBarMeta,
+  format3plRestockBrief,
+} from "./sampleStockRunwayHelpers";
+import {
+  buildAdminStockCsv,
+  buildDemoKitsCsv,
+  buildInventoryMovementsCsv,
+  countDemoKitFilters,
+  filterDemoKits,
+  formatOverdueKitChaseBrief,
+  type DemoKitQuickFilter,
+} from "./inventoryOpsHelpers";
+
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
+const LazyRequestRestockSheet = lazy(() => import("./RequestRestockSheet"));
 
 type InventoryTab = "stock" | "kits" | "movements";
 type StockItemRow = NonNullable<
@@ -198,7 +215,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [marketFilter, setMarketFilter] = useState("all");
   const [lowOnly, setLowOnly] = useState(false);
   const [lowRunwayOnly, setLowRunwayOnly] = useState(false);
-  const [overdueKitsOnly, setOverdueKitsOnly] = useState(false);
+  const [kitFilter, setKitFilter] = useState<DemoKitQuickFilter>("all");
   const [nudgingKitUuid, setNudgingKitUuid] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
   const [deletePrompt, setDeletePrompt] = useState<DeletePrompt | null>(null);
@@ -344,21 +361,18 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       .sort((a, b) => b.overdueDays - a.overdueDays);
   }, [ws?.kits]);
 
-  const overdueKitCount = useMemo(
-    () => kitsWithOverdue.filter((x) => x.overdueDays > 0).length,
+  const kitFilterCounts = useMemo(
+    () => countDemoKitFilters(kitsWithOverdue),
     [kitsWithOverdue],
   );
+  const overdueKitCount = kitFilterCounts.overdue;
   const visibleKits = useMemo(
     () =>
-      kitsWithOverdue.filter(({ kit, overdueDays }) => {
-        if (overdueKitsOnly && overdueDays <= 0) return false;
-        if (normalizedSearch) {
-          const hay = `${kit.kitName} ${kit.kitCode} ${kit.market} ${kit.contents} ${kit.ambassadorName ?? ""} ${kit.trackingNumber} ${kit.notes}`.toLowerCase();
-          if (!hay.includes(normalizedSearch)) return false;
-        }
-        return true;
+      filterDemoKits(kitsWithOverdue, {
+        filter: kitFilter,
+        normalizedSearch,
       }),
-    [kitsWithOverdue, overdueKitsOnly, normalizedSearch],
+    [kitsWithOverdue, kitFilter, normalizedSearch],
   );
 
   const visibleMovements = useMemo(() => {
@@ -1016,36 +1030,95 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             </form>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select
-              value={marketFilter}
-              onChange={(e) => setMarketFilter(e.target.value)}
-              className="rounded-lg px-3 py-1.5"
-              style={FIELD_STYLE}
-            >
-              <option value="all">All markets ({markets.length})</option>
-              {markets.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer px-2 py-1">
-              <input
-                type="checkbox"
-                checked={lowOnly}
-                onChange={(e) => setLowOnly(e.target.checked)}
-              />
-              <span>Low stock only</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer px-2 py-1">
-              <input
-                type="checkbox"
-                checked={lowRunwayOnly}
-                onChange={(e) => setLowRunwayOnly(e.target.checked)}
-              />
-              <span>Low runway (≤2w)</span>
-            </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={marketFilter}
+                onChange={(e) => setMarketFilter(e.target.value)}
+                className="rounded-lg px-3 py-1.5"
+                style={FIELD_STYLE}
+              >
+                <option value="all">All markets ({markets.length})</option>
+                {markets.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer px-2 py-1">
+                <input
+                  type="checkbox"
+                  checked={lowOnly}
+                  onChange={(e) => setLowOnly(e.target.checked)}
+                />
+                <span>Low stock only</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer px-2 py-1">
+                <input
+                  type="checkbox"
+                  checked={lowRunwayOnly}
+                  onChange={(e) => setLowRunwayOnly(e.target.checked)}
+                />
+                <span>Low runway (≤2w)</span>
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="admin-inventory-copy-3pl-btn"
+                disabled={ws.stockItems.length === 0}
+                onClick={async () => {
+                  const brief = format3plRestockBrief({
+                    brandName: ws.tenantName,
+                    items: filteredStock.map((item) => ({
+                      market: item.market,
+                      skuLabel: item.skuLabel,
+                      productName: item.productName,
+                      quantityOnHand: item.quantityOnHand,
+                      unitType: item.unitType,
+                      lowStockThreshold: item.lowStockThreshold,
+                      isLowStock: item.isLowStock,
+                      upcomingDemosInMarket: item.upcomingDemosInMarket ?? 0,
+                      estimatedCasesNeeded: item.estimatedCasesNeeded,
+                      estimatedWeeksOfSupply: item.estimatedWeeksOfSupply,
+                      projectedRunoutDate: item.projectedRunoutDate,
+                    })),
+                  });
+                  try {
+                    await navigator.clipboard.writeText(brief);
+                    setBanner({ ok: true, text: "3PL restock brief copied." });
+                  } catch {
+                    setBanner({
+                      ok: false,
+                      text: "Couldn't copy 3PL restock brief to clipboard.",
+                    });
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold cursor-pointer disabled:opacity-45"
+                style={FIELD_STYLE}
+                title="Copy priority low-stock & <4w runway restock quantities for your 3PL or brand ops team"
+              >
+                <Copy size={12} aria-hidden="true" />
+                Copy 3PL Restock Brief
+              </button>
+              <button
+                type="button"
+                data-testid="admin-inventory-export-stock-csv"
+                disabled={filteredStock.length === 0}
+                onClick={() => {
+                  const csv = buildAdminStockCsv(filteredStock);
+                  downloadCsvFile(
+                    sanitizeCsvFilename(ws.tenantName, "sample-stock"),
+                    csv,
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold cursor-pointer disabled:opacity-45"
+                style={FIELD_STYLE}
+              >
+                <Download size={12} aria-hidden="true" />
+                Export Stock CSV
+              </button>
+            </div>
           </div>
 
           {filteredStock.length === 0 ? (
@@ -1145,32 +1218,46 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                               ? `${item.estimatedCasesNeeded.toFixed(1)} cases`
                               : "—"}
                           </td>
-                          <td className="p-3">
-                            {item.estimatedWeeksOfSupply != null ? (
-                              <div>
-                                <span
-                                  className={`chip chip-sm tab-num ${
-                                    item.estimatedWeeksOfSupply <= 2
-                                      ? "chip-orange"
-                                      : item.estimatedWeeksOfSupply <= 4
-                                        ? "chip-gold"
-                                        : "chip-lime"
-                                  }`}
-                                >
-                                  {item.estimatedWeeksOfSupply.toFixed(1)}w
-                                </span>
-                                {item.projectedRunoutDate ? (
-                                  <span
-                                    className="block text-[10.5px] mt-0.5 tab-num"
-                                    style={{ color: "var(--spark-text-meta)" }}
+                          <td className="p-3 min-w-[132px]">
+                            {(() => {
+                              const meta = computeRunwayBarMeta(
+                                item.estimatedWeeksOfSupply,
+                                item.isLowStock,
+                              );
+                              return (
+                                <div className="space-y-1">
+                                  <div className="flex items-baseline justify-between gap-2">
+                                    <span
+                                      className="font-semibold text-xs tab-num"
+                                      style={{ color: meta.textCss }}
+                                    >
+                                      {meta.label}
+                                    </span>
+                                    {item.projectedRunoutDate ? (
+                                      <span
+                                        className="text-[10.5px] tab-num"
+                                        style={{ color: "var(--spark-text-meta)" }}
+                                      >
+                                        Out ~{item.projectedRunoutDate}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <div
+                                    className="h-1.5 rounded-full overflow-hidden"
+                                    style={{ background: "var(--spark-surface-2)" }}
+                                    aria-hidden
                                   >
-                                    Out ~{item.projectedRunoutDate}
-                                  </span>
-                                ) : null}
-                              </div>
-                            ) : (
-                              <span style={{ color: "var(--spark-text-meta)" }}>—</span>
-                            )}
+                                    <div
+                                      className="h-full rounded-full transition-all"
+                                      style={{
+                                        width: `${meta.pct}%`,
+                                        background: meta.fillCss,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="p-3">
                             {item.isLowStock ? (
@@ -1475,39 +1562,106 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             />
           ) : (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setOverdueKitsOnly(false)}
-                  className={`chip chip-sm cursor-pointer ${!overdueKitsOnly ? "chip-lime" : "chip-muted"}`}
-                >
-                  All kits ({ws.kits.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOverdueKitsOnly(true)}
-                  className={`chip chip-sm cursor-pointer ${
-                    overdueKitsOnly
-                      ? "chip-orange"
-                      : overdueKitCount > 0
-                        ? "chip-orange"
-                        : "chip-muted"
-                  }`}
-                >
-                  Overdue returns ({overdueKitCount})
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter demo kits by custody status">
+                  {(
+                    [
+                      { id: "all", label: "All kits", count: kitFilterCounts.all, activeClass: "chip-lime" },
+                      { id: "with_ba", label: "Held by BA", count: kitFilterCounts.with_ba, activeClass: "chip-lime" },
+                      { id: "overdue", label: "Overdue return", count: kitFilterCounts.overdue, activeClass: "chip-orange" },
+                      { id: "return_requested", label: "Return requested", count: kitFilterCounts.return_requested, activeClass: "chip-orange" },
+                      { id: "in_storage", label: "In storage", count: kitFilterCounts.in_storage, activeClass: "chip-lime" },
+                    ] as ReadonlyArray<{
+                      id: DemoKitQuickFilter;
+                      label: string;
+                      count: number;
+                      activeClass: string;
+                    }>
+                  ).map((pill) => {
+                    const active = kitFilter === pill.id;
+                    const highlightOverdue =
+                      pill.id === "overdue" && overdueKitCount > 0;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setKitFilter(pill.id)}
+                        className={`chip chip-sm tab-num cursor-pointer ${
+                          active
+                            ? pill.activeClass
+                            : highlightOverdue
+                              ? "chip-orange"
+                              : "chip-muted"
+                        }`}
+                      >
+                        {pill.label} ({pill.count})
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="admin-inventory-copy-kit-chase-btn"
+                    onClick={async () => {
+                      const brief = formatOverdueKitChaseBrief({
+                        brandName: ws.tenantName,
+                        kits: kitsWithOverdue,
+                      });
+                      try {
+                        await navigator.clipboard.writeText(brief);
+                        setBanner({
+                          ok: true,
+                          text:
+                            overdueKitCount > 0
+                              ? `Overdue kit chase list copied (${overdueKitCount}).`
+                              : "Kit status summary copied (zero overdue).",
+                        });
+                      } catch {
+                        setBanner({
+                          ok: false,
+                          text: "Couldn't copy overdue kit chase list.",
+                        });
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold cursor-pointer"
+                    style={FIELD_STYLE}
+                    title="Copy a plain-text list of overdue demo kits with custodian phone and due dates"
+                  >
+                    <Copy size={12} aria-hidden="true" />
+                    Copy Overdue Chase List
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="admin-inventory-export-kits-csv"
+                    disabled={visibleKits.length === 0}
+                    onClick={() => {
+                      const csv = buildDemoKitsCsv(visibleKits);
+                      downloadCsvFile(
+                        sanitizeCsvFilename(ws.tenantName, "demo-kits"),
+                        csv,
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold cursor-pointer disabled:opacity-45"
+                    style={FIELD_STYLE}
+                  >
+                    <Download size={12} aria-hidden="true" />
+                    Export Kits CSV
+                  </button>
+                </div>
               </div>
               {visibleKits.length === 0 ? (
                 <SparkEmptyState
                   illustration="inventory"
                   title="No demo kits match these filters"
-                  body="Reset your search or overdue filter to view all registered demo kits."
+                  body="Reset your search or status filter to view all registered demo kits."
                   action={
                     <button
                       type="button"
                       onClick={() => {
                         setSearchQuery("");
-                        setOverdueKitsOnly(false);
+                        setKitFilter("all");
                       }}
                       className="rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer"
                       style={FIELD_STYLE}
@@ -1724,7 +1878,26 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             }
           />
         ) : (
-          <div className="spark-card overflow-x-auto">
+          <div className="space-y-3">
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                data-testid="admin-inventory-export-movements-csv"
+                onClick={() => {
+                  const csv = buildInventoryMovementsCsv(visibleMovements);
+                  downloadCsvFile(
+                    sanitizeCsvFilename(ws.tenantName, "inventory-movements"),
+                    csv,
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                style={FIELD_STYLE}
+              >
+                <Download size={12} aria-hidden="true" />
+                Export Movements CSV
+              </button>
+            </div>
+            <div className="spark-card overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr
@@ -1810,6 +1983,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         )
       ) : null}
@@ -2080,40 +2254,46 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         </form>
       </SparkSheet>
 
-      <RequestRestockSheet
-        item={restockItem}
-        tenantId={tenantId}
-        onClose={() => setRestockItem(null)}
-        onSuccess={(msg) => {
-          setBanner({ ok: true, text: msg });
-          refresh();
-        }}
-      />
+      {restockItem ? (
+        <Suspense fallback={null}>
+          <LazyRequestRestockSheet
+            item={restockItem}
+            tenantId={tenantId}
+            onClose={() => setRestockItem(null)}
+            onSuccess={(msg) => {
+              setBanner({ ok: true, text: msg });
+              refresh();
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       {/* Delete confirmation guardrail */}
       {deletePrompt ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Delete"
-          title={
-            deletePrompt.kind === "stock"
-              ? "Delete stock item?"
-              : "Delete demo kit?"
-          }
-          body={
-            deletePrompt.kind === "stock"
-              ? `This permanently removes ${deletePrompt.label} from market storage tracking.`
-              : `This permanently removes demo kit ${deletePrompt.label} from custody tracking.`
-          }
-          confirmLabel={
-            deletePrompt.kind === "stock" ? "Delete stock item" : "Delete demo kit"
-          }
-          busy={deletingStock || deletingKit}
-          onConfirm={confirmDelete}
-          onCancel={() => {
-            if (!deletingStock && !deletingKit) setDeletePrompt(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker="Delete"
+            title={
+              deletePrompt.kind === "stock"
+                ? "Delete stock item?"
+                : "Delete demo kit?"
+            }
+            body={
+              deletePrompt.kind === "stock"
+                ? `This permanently removes ${deletePrompt.label} from market storage tracking.`
+                : `This permanently removes demo kit ${deletePrompt.label} from custody tracking.`
+            }
+            confirmLabel={
+              deletePrompt.kind === "stock" ? "Delete stock item" : "Delete demo kit"
+            }
+            busy={deletingStock || deletingKit}
+            onConfirm={confirmDelete}
+            onCancel={() => {
+              if (!deletingStock && !deletingKit) setDeletePrompt(null);
+            }}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s23o",
+    date: "December 10, 2026",
+    title: "Field Plans Filters & RMM Brief, Billing AP Exports, Report Briefs, Missing Recaps Triage, Admin Inventory Parity & Deferred Maps",
+    staffOnly: true,
+    items: [
+      "Added instant search, 5 quick-filter pills (`All`, `Draft / Unbooked`, `Booked`, `Needs Results`, `Missing Address`), `formatRmmFieldPlanBrief` (`Copy RMM Brief`), and lazy sub-panels (`FieldMarketingCalendar`, `FieldMarketingPlanForm`, `JobBoardPanel`, `PlanResultsSheet`, `SparkConfirm`) to `FieldMarketing.tsx`.",
+      "Added `billingApHelpers.ts` (AP remittance summaries, payment follow-up copy, formula-safe single-invoice line-item CSVs) and paper loading skeletons across `PublicInvoice.tsx` and `SparkBilling.tsx`; added `campaignReportBriefHelpers.ts`, interactive market pills, Copy Brief, and Activations CSV across `PublicProgram.tsx`, `PublicCampaignReport.tsx`, and `CampaignReportAdminView.tsx`.",
+      "Added search, 5 overdue tier pills (`72h+ Critical`, `24h+ Overdue`, `Unassigned BA`, `Walk-up Match`), per-BA `Copy chase note`, and lazy `DismissedRecapsList`/`ImportConnecteamButton` to `SparkRecapsMissing.tsx`; brought Weeks-of-Supply runway progress bars, `Copy 3PL Restock Brief`, 5 Demo Kit custody filter pills, `Copy Overdue Chase List`, per-tab CSV exports, and lazy `RequestRestockSheet`/`SparkConfirm` to `SparkInventory.tsx`; and deferred the 134 kB `vendor-geo` Google Maps chunk behind `CampaignActivationMap.tsx` and lazy `LiveShiftMapPanel` across `CampaignReportView.tsx`, `SparkClientLive.tsx`, and `SparkLiveBoard.tsx`.",
+    ],
+  },
+  {
     id: "2026-12-10s22o",
     date: "December 10, 2026",
     title: "Approvals Split-Pane Triage, Store Dossier Briefs, Buyer Report Filters, Home Cold-Boot Diet & Deferred Charts/QR",
@@ -301,6 +312,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s23o",
+  "2026-12-10s23",
   "2026-12-10s22o",
   "2026-12-10s22",
   "2026-12-10s21o",

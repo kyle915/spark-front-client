@@ -131,9 +131,8 @@ vi.mock("@vis.gl/react-google-maps", () => {
 
 import ShiftReplayPanel from "@/requests/ShiftReplayPanel";
 import TodayMapView from "@/components/pages/today/TodayMapView";
-import CampaignReportView, {
-  type CampaignReportData,
-} from "@/reports/CampaignReportView";
+import CampaignActivationMap from "@/reports/CampaignActivationMap";
+import type { CampaignReportData } from "@/reports/CampaignReportView";
 import EditableLocationMap from "@/shared/EditableLocationMap";
 import InteractiveMap from "@/shared/InteractiveMap";
 import LocationMap from "@/shared/LocationMap";
@@ -563,7 +562,7 @@ describe("Google Maps components with mocked @vis.gl/react-google-maps", () => {
 
   it("renders CampaignReportView ActivationMap with light Google Map styling and attribution ID", () => {
     const html = renderToStaticMarkup(
-      <CampaignReportView report={SAMPLE_REPORT} mapApiKey="test-key" />,
+      <CampaignActivationMap events={SAMPLE_REPORT.events} apiKey="test-key" />,
     );
     expect(html).toContain('data-mock="gmap"');
     expect(captured.mapCalls[0]?.internalUsageAttributionIds).toEqual([

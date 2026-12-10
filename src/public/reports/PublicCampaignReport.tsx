@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { ArrowDownToLine, ImageDown } from "lucide-react";
+import { ArrowDownToLine, Download, ImageDown } from "lucide-react";
 import CampaignReportView from "@/reports/CampaignReportView";
 import type { CampaignReportData } from "@/reports/CampaignReportView";
 import { buildCampaignFunnel } from "@/reports/campaignFunnel";
+import {
+  buildCampaignActivationsCsv,
+  formatCampaignExecutiveBrief,
+} from "@/reports/campaignReportBriefHelpers";
+import {
+  downloadCsvFile,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { TenantBrandedRecap } from "@/recap/TenantBrandedRecap";
@@ -364,6 +372,16 @@ const PublicCampaignReport: React.FC = () => {
   }
 
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+  const executiveBriefText = formatCampaignExecutiveBrief(report, {
+    shareUrl: shareUrl || undefined,
+  });
+  const handleDownloadActivationsCsv = () => {
+    const csv = buildCampaignActivationsCsv(report);
+    downloadCsvFile(
+      sanitizeCsvFilename(report.title || report.brandName, "activations"),
+      csv,
+    );
+  };
   const jumpSections = buildReportJumpSections(report);
   const brandLogoUrl = report.brandName
     ? (tenantLogoCandidates({ name: report.brandName })[0] ?? null)
@@ -427,6 +445,38 @@ const PublicCampaignReport: React.FC = () => {
               color: "var(--recap-text, #14160f)",
             }}
           />
+          <span data-testid="public-report-copy-brief-btn" className="inline-flex">
+            <CopyMorphButton
+              text={executiveBriefText}
+              label="Copy brief"
+              copiedLabel="Brief copied"
+              title="Copy a plain-text executive summary of KPIs, rebates, and highlights"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={{
+                border: "1px solid var(--recap-border, #e2e4d8)",
+                background: "transparent",
+                color: "var(--recap-text, #14160f)",
+              }}
+            />
+          </span>
+          {report.events.length > 0 ? (
+            <button
+              type="button"
+              data-testid="public-report-activations-csv-btn"
+              onClick={handleDownloadActivationsCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-[0.98] cursor-pointer"
+              style={{
+                border: "1px solid var(--recap-border, #e2e4d8)",
+                background: "transparent",
+                color: "var(--recap-text, #14160f)",
+                transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1)",
+              }}
+              title="Download activations table as CSV"
+            >
+              <Download size={13} strokeWidth={1.6} aria-hidden />
+              <span>Activations CSV</span>
+            </button>
+          ) : null}
           {report.photos.length > 0 ? (
             <button
               type="button"

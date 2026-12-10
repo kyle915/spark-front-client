@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s23",
+    date: "December 10, 2026",
+    title: "Field Plan Search & Briefs, Invoice AP Summaries, Report Executive Briefs & Faster Maps",
+    items: [
+      "Search Field Marketing plans by venue, market lead, SKU, or request code, filter with quick status pills (Draft / Unbooked, Booked, Needs Results, Missing Address), and copy a ready-to-share RMM Plan Brief in one click.",
+      "Shared invoices and Billing & Invoices now include 1-click Copy Link, Copy AP Summary, and Line Items CSV exports for accounting teams, plus a smooth paper loading state.",
+      "Shared Field Program pages and Campaign Reports now offer 1-click Copy Brief, interactive market filter pills, and Activations CSV downloads — alongside faster first-paint loading on campaign reports and live field views.",
+    ],
+  },
+  {
     id: "2026-12-10s22",
     date: "December 10, 2026",
     title: "Docked Approval Inspector, Upgraded Store Dossiers, Buyer Report Filters & Faster Home Loading",
