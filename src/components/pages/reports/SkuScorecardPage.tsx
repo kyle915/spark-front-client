@@ -1564,7 +1564,7 @@ export default function SkuScorecardPage() {
             <SparkPageHeader
               eyebrow={`Reports · ${headerRange.label}`}
               title="Flavor & SKU Scorecard"
-              infoTip="Computed from approved, client-visible recaps. Multi-SKU totals are never split unless per-SKU counts are logged."
+              infoTip="Computed from approved, client-visible recaps. Direct Sold counts never split combined multi-SKU totals; Conv % weights combined-total demos by each SKU’s sample share."
               action={
                 <div className="flex flex-wrap items-center gap-2">
                   {isPending ? (

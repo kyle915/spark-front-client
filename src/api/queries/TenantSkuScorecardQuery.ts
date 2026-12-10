@@ -24,6 +24,14 @@ export const TenantSkuScorecardQuery = graphql`
       totalSamples
       totalUnitsSold
       unattributedUnitsSold
+      retailers {
+        retailerName
+        demosCount
+        samplesCount
+        unitsSold
+        unitsPerDemo
+        conversionPct
+      }
       startDate
       endDate
       items {
@@ -57,6 +65,7 @@ export const TenantSkuScorecardQuery = graphql`
           samplesCount
           unitsSold
           unitsPerDemo
+          conversionPct
         }
         feedbackThemes {
           category

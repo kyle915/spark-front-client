@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s25o",
+    date: "December 10, 2026",
+    title: "Full-Catalog SKU Conversion Attribution, Choice-Field SKU Discovery & Window Retailer Rollup",
+    staffOnly: true,
+    items: [
+      "Updated `recaps/sku_scorecard.py` (`tenant_sku_scorecard_v2`) to discover sampled SKUs from `Products Sampled`, `Cases Dropped by SKU`, `What flavors were available to taste?`, and catalog product-choice fields (excluding out-of-stock pickers) alongside `CustomRecapProductSample` / `ProductSamples`, plus extra container sold-field patterns (`bottles`/`cases`/`units`).",
+      "Fixed per-SKU `conversionPct` (current window, weekly trend, per-retailer, and prior-period delta) to weight multi-SKU combined-total demos by each SKU's sample share (`_float_conversion_pct`, never `>100%`) while keeping strict direct `unitsSold` and `unattributedUnitsSold` unsplit, and added a window-level `TenantSkuScorecard.retailers` rollup across all approved recaps.",
+      "Updated `TenantSkuScorecardQuery.ts`, `programPerformanceHelpers.ts`, `ProgramPerformanceStage.tsx`, and `SkuScorecardPage.tsx` so `Conversion %` renders all active SKUs (including combined-total multi-SKU demos), blocks `>100%` shelf-can fallbacks, displays sample-share methodology copy, and powers `Top Retailers` from `scorecard.retailers`.",
+    ],
+  },
+  {
     id: "2026-12-10s24o",
     date: "December 10, 2026",
     title: "Self-Healing HEIC Thumbnails, Special-Character GCS Keys & Unified RecapPhotoImg Fallback",
@@ -323,6 +334,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s25o",
+  "2026-12-10s25",
   "2026-12-10s24o",
   "2026-12-10s24",
   "2026-12-10s23o",

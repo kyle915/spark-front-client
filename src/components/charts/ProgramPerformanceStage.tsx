@@ -41,6 +41,7 @@ import {
   normalizeDeltaSublabel,
   sliceBreakdownRowsWithToggle,
   stageHeaderCopy,
+  unattributedConversionNoteCopy,
   unattributedSoldNoteCopy,
   type ActivityStageView,
   type PerformanceKpiTabKey,
@@ -157,9 +158,15 @@ const SalesAndConversionStageBody: React.FC<{
     () =>
       aggregateSkuSalesBreakdown(scorecard?.items ?? [], {
         unattributedUnitsSold: scorecard?.unattributedUnitsSold ?? 0,
-        totalReportedSold: mode === "sold" ? reportedSold : undefined,
+        totalReportedSold: reportedSold,
+        retailers: scorecard?.retailers ?? undefined,
       }),
-    [scorecard?.items, scorecard?.unattributedUnitsSold, mode, reportedSold],
+    [
+      scorecard?.items,
+      scorecard?.unattributedUnitsSold,
+      scorecard?.retailers,
+      reportedSold,
+    ],
   );
 
   const rows =
@@ -205,7 +212,12 @@ const SalesAndConversionStageBody: React.FC<{
 
   const categoryHeader = view === "retailers" ? "Retailer" : "Product";
   const valueHeader = isConversion ? "Conversion %" : "Units sold";
-  const secondaryHeader = isConversion ? "Units sold" : "Samples";
+  const secondaryHeader =
+    isConversion && view === "products" && aggregated.attributedSold === 0
+      ? "Samples"
+      : isConversion
+        ? "Units sold"
+        : "Samples";
   const blockTitle = isConversion
     ? view === "retailers"
       ? "Conversion rate by retailer"
@@ -223,6 +235,15 @@ const SalesAndConversionStageBody: React.FC<{
   const unattributedNote =
     mode === "sold" && view === "products"
       ? unattributedSoldNoteCopy({
+          attributedSold: aggregated.attributedSold,
+          unattributedSold: aggregated.unattributedSold,
+          productSoldTotal: aggregated.productSoldTotal,
+        })
+      : null;
+
+  const conversionNote =
+    mode === "conversion" && view === "products"
+      ? unattributedConversionNoteCopy({
           attributedSold: aggregated.attributedSold,
           unattributedSold: aggregated.unattributedSold,
           productSoldTotal: aggregated.productSoldTotal,
@@ -325,6 +346,20 @@ const SalesAndConversionStageBody: React.FC<{
           ) : null}
         </div>
       </ChartBlock>
+
+      {conversionNote ? (
+        <div
+          data-unattributed-conversion-note="true"
+          className="rounded-lg px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2.5"
+          style={{
+            background: "rgba(var(--spark-ink-rgb), 0.025)",
+            border: "1px solid var(--spark-hairline, var(--spark-border))",
+            color: "var(--spark-text-secondary)",
+          }}
+        >
+          <p className="m-0 leading-relaxed min-w-0 flex-1">{conversionNote}</p>
+        </div>
+      ) : null}
 
       {unattributedNote ? (
         <div

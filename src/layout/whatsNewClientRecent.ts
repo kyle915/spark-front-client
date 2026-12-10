@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s25",
+    date: "December 10, 2026",
+    title: "Full-Catalog SKU & Retailer Conversion Tracking",
+    items: [
+      "Sample-to-sale conversion by product now pulls in every active SKU sampled across your approved demos — including multi-SKU events logged as combined totals and recaps that record flavors through product-selection lists.",
+      "Fixed an issue where a SKU sampled across both solo and multi-SKU activations could appear alone with an understated conversion rate; each SKU now weights combined-total demos by its share of samples poured while keeping direct per-SKU unit counts unsplit.",
+      "Top Retailers under Units Sold and Conversion % now rolls up all approved activations across the full date window so every retail banner is represented accurately.",
+    ],
+  },
+  {
     id: "2026-12-10s24",
     date: "December 10, 2026",
     title: "Reliable Recap Photo Loading, Automatic iPhone Photo Conversion & Full-Screen Recovery",

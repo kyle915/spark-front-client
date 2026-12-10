@@ -7,6 +7,7 @@ import {
   sliceBreakdownRowsWithToggle,
   UNATTRIBUTED_SOLD_ROW_KEY,
   UNATTRIBUTED_SOLD_ROW_LABEL,
+  unattributedConversionNoteCopy,
   unattributedSoldNoteCopy,
   type SkuSalesSourceItem,
 } from "./programPerformanceHelpers";
@@ -177,9 +178,117 @@ describe("aggregateSkuSalesBreakdown reconciliation & full-catalog support", () 
     expect(stageSrc).toContain("unattributedUnitsSold");
     expect(stageSrc).toContain("sliceBreakdownRowsWithToggle");
     expect(stageSrc).toContain("data-unattributed-sold-note");
+    expect(stageSrc).toContain("data-unattributed-conversion-note");
     expect(stageSrc).toContain("data-sampled-skus-companion");
     expect(stageSrc).toContain("View Samples by Product");
     expect(stageSrc).toContain('to="/reports/sku-scorecard"');
     expect(stageSrc).not.toContain('to="/reports/skus"');
+  });
+
+  it("pulls all active SKUs into conversionPct even on multi-SKU combined-total demos and guards >100% shelf-can fallbacks", () => {
+    const items: SkuSalesSourceItem[] = [
+      makeSku(1, {
+        productName: "Peach",
+        unitsSold: 5,
+        samplesCount: 147,
+        demosCount: 16,
+        conversionPct: 38.3,
+      }),
+      makeSku(2, {
+        productName: "Black Cherry",
+        unitsSold: 0,
+        samplesCount: 320,
+        demosCount: 14,
+        conversionPct: 41.2,
+      }),
+      makeSku(3, {
+        productName: "Mango Chill",
+        unitsSold: 0,
+        samplesCount: 280,
+        demosCount: 12,
+        conversionPct: 39.6,
+      }),
+      // Choice-only SKU with valid backend conversionPct even if samplesCount is 0.
+      makeSku(4, {
+        productName: "Severed Lime",
+        unitsSold: 0,
+        samplesCount: 0,
+        demosCount: 3,
+        conversionPct: 35.0,
+      }),
+      // Shelf-can outlier: backend returned conversionPct: null because sold > samplesCount.
+      makeSku(5, {
+        productName: "Over-100 Shelf Can",
+        unitsSold: 5,
+        samplesCount: 2,
+        demosCount: 1,
+        conversionPct: null,
+      }),
+    ];
+
+    const agg = aggregateSkuSalesBreakdown(items, {
+      unattributedUnitsSold: 669,
+      totalReportedSold: 674,
+      retailers: [
+        {
+          retailerName: "Kroger",
+          demosCount: 18,
+          samplesCount: 620,
+          unitsSold: 248,
+          conversionPct: 40.0,
+        },
+        {
+          retailerName: "Total Wine & More",
+          demosCount: 15,
+          samplesCount: 540,
+          unitsSold: 216,
+          conversionPct: 40.0,
+        },
+        {
+          retailerName: "Sprouts",
+          demosCount: 15,
+          samplesCount: 555,
+          unitsSold: 210,
+          conversionPct: 37.8,
+        },
+      ],
+    });
+
+    // All 4 valid SKUs appear in Conversion % (ranked highest first); shelf-can >100% is blocked.
+    expect(agg.byProductConversion.map((r) => [r.label, r.value])).toEqual([
+      ["Black Cherry", 41.2],
+      ["Mango Chill", 39.6],
+      ["Peach", 38.3],
+      ["Severed Lime", 35.0],
+    ]);
+    expect(agg.byProductConversion[0]?.sublabel).toBe("14 demos");
+    expect(agg.byProductConversion[2]?.sublabel).toBeUndefined();
+
+    // Window-level retailers power both Top Retailers Sold and Top Retailers Conversion %.
+    expect(agg.byRetailerSold.map((r) => [r.label, r.value])).toEqual([
+      ["Kroger", 248],
+      ["Total Wine & More", 216],
+      ["Sprouts", 210],
+    ]);
+    expect(agg.byRetailerConversion.map((r) => [r.label, r.value])).toEqual([
+      ["Kroger", 40.0],
+      ["Total Wine & More", 40.0],
+      ["Sprouts", 37.8],
+    ]);
+
+    const convNote = unattributedConversionNoteCopy({
+      attributedSold: agg.attributedSold,
+      unattributedSold: agg.unattributedSold,
+      productSoldTotal: agg.productSoldTotal,
+    });
+    expect(convNote).toContain("669 of 679 units sold (98.5%)");
+    expect(convNote).toContain("sample share");
+
+    const allCombinedNote = unattributedConversionNoteCopy({
+      attributedSold: 0,
+      unattributedSold: 420,
+      productSoldTotal: 420,
+    });
+    expect(allCombinedNote).toContain("Multi-SKU demos logged 420 units sold");
   });
 });

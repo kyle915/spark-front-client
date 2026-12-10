@@ -8,6 +8,14 @@ export type PerformanceKpiTabKey =
 export type ActivityStageView = "velocity" | "stores" | "states" | "products";
 export type SalesStageView = "products" | "retailers";
 
+export interface SkuRetailerSourceItem {
+  retailerName: string;
+  unitsSold: number;
+  samplesCount: number;
+  demosCount: number;
+  conversionPct?: number | null;
+}
+
 export interface SkuSalesSourceItem {
   productId: string;
   productName: string;
@@ -15,12 +23,7 @@ export interface SkuSalesSourceItem {
   samplesCount: number;
   conversionPct?: number | null;
   demosCount: number;
-  topRetailers: ReadonlyArray<{
-    retailerName: string;
-    unitsSold: number;
-    samplesCount: number;
-    demosCount: number;
-  }>;
+  topRetailers: ReadonlyArray<SkuRetailerSourceItem>;
 }
 
 export const DEFAULT_VISIBLE_BREAKDOWN_ROWS = 12;
@@ -42,6 +45,8 @@ export interface AggregateSkuSalesOptions {
   unattributedUnitsSold?: number | null;
   /** Optional KPI header band sold total to reconcile any remaining combined-total gap. */
   totalReportedSold?: number | null;
+  /** Optional window-level retailer rollup across all approved recaps (including combined-total multi-SKU demos). */
+  retailers?: ReadonlyArray<SkuRetailerSourceItem> | null;
 }
 
 export interface AggregatedSkuSalesBreakdown {
@@ -330,46 +335,95 @@ export function aggregateSkuSalesBreakdown(
   );
 
   const byProductConversion: SalesBreakdownRow[] = items
-    .filter(
-      (item) =>
-        item.samplesCount > 0 &&
-        item.unitsSold > 0 &&
-        item.productName.trim().length > 0,
-    )
-    .map((item) => {
-      const rate =
+    .map((item): SalesBreakdownRow | null => {
+      const label = item.productName.trim();
+      if (!label) return null;
+      let rate: number | null = null;
+      if (
         typeof item.conversionPct === "number" &&
         Number.isFinite(item.conversionPct)
-          ? Math.round(item.conversionPct * 10) / 10
-          : Math.round((item.unitsSold / item.samplesCount) * 1000) / 10;
+      ) {
+        rate = Math.round(item.conversionPct * 10) / 10;
+      } else if (
+        item.conversionPct == null &&
+        item.unitsSold > 0 &&
+        item.samplesCount >= item.unitsSold
+      ) {
+        rate = Math.round((item.unitsSold / item.samplesCount) * 1000) / 10;
+      }
+      if (rate === null || rate <= 0) return null;
+      const sublabel =
+        item.unitsSold === 0 && item.demosCount > 0
+          ? item.demosCount === 1
+            ? "1 demo"
+            : `${item.demosCount.toLocaleString("en-US")} demos`
+          : undefined;
       return {
         key: `sku-conv-${item.productId}`,
-        label: item.productName.trim(),
+        label,
         value: rate,
-        secondary: item.unitsSold,
+        secondary: item.unitsSold > 0 ? item.unitsSold : item.samplesCount,
+        ...(sublabel ? { sublabel } : {}),
       };
     })
-    .sort((a, b) => b.value - a.value || (b.secondary ?? 0) - (a.secondary ?? 0));
+    .filter((row): row is SalesBreakdownRow => row !== null)
+    .sort(
+      (a, b) =>
+        b.value - a.value ||
+        (b.secondary ?? 0) - (a.secondary ?? 0) ||
+        a.label.localeCompare(b.label),
+    );
 
   const retailerMap = new Map<
     string,
-    { label: string; unitsSold: number; samplesCount: number }
+    {
+      label: string;
+      unitsSold: number;
+      samplesCount: number;
+      explicitConversionPct: number | null;
+    }
   >();
-  for (const item of items) {
-    for (const r of item.topRetailers) {
+  if (options?.retailers && options.retailers.length > 0) {
+    for (const r of options.retailers) {
       const clean = r.retailerName.trim();
       if (!clean || ["—", "–", "-", "−"].includes(clean)) continue;
       const norm = clean.toLowerCase();
       const existing = retailerMap.get(norm);
+      const explicitConv =
+        typeof r.conversionPct === "number" && Number.isFinite(r.conversionPct)
+          ? Math.round(r.conversionPct * 10) / 10
+          : null;
       if (existing) {
         existing.unitsSold += Math.max(0, r.unitsSold);
         existing.samplesCount += Math.max(0, r.samplesCount);
+        existing.explicitConversionPct = null;
       } else {
         retailerMap.set(norm, {
           label: clean,
           unitsSold: Math.max(0, r.unitsSold),
           samplesCount: Math.max(0, r.samplesCount),
+          explicitConversionPct: explicitConv,
         });
+      }
+    }
+  } else {
+    for (const item of items) {
+      for (const r of item.topRetailers) {
+        const clean = r.retailerName.trim();
+        if (!clean || ["—", "–", "-", "−"].includes(clean)) continue;
+        const norm = clean.toLowerCase();
+        const existing = retailerMap.get(norm);
+        if (existing) {
+          existing.unitsSold += Math.max(0, r.unitsSold);
+          existing.samplesCount += Math.max(0, r.samplesCount);
+        } else {
+          retailerMap.set(norm, {
+            label: clean,
+            unitsSold: Math.max(0, r.unitsSold),
+            samplesCount: Math.max(0, r.samplesCount),
+            explicitConversionPct: null,
+          });
+        }
       }
     }
   }
@@ -391,14 +445,30 @@ export function aggregateSkuSalesBreakdown(
   );
 
   const byRetailerConversion: SalesBreakdownRow[] = retailers
-    .filter(([, r]) => r.samplesCount > 0 && r.unitsSold > 0)
-    .map(([norm, r]) => ({
-      key: `ret-conv-${norm}`,
-      label: r.label,
-      value: Math.round((r.unitsSold / r.samplesCount) * 1000) / 10,
-      secondary: r.unitsSold,
-    }))
-    .sort((a, b) => b.value - a.value || (b.secondary ?? 0) - (a.secondary ?? 0));
+    .map(([norm, r]): SalesBreakdownRow | null => {
+      let rate: number | null = r.explicitConversionPct;
+      if (
+        rate === null &&
+        r.unitsSold > 0 &&
+        r.samplesCount >= r.unitsSold
+      ) {
+        rate = Math.round((r.unitsSold / r.samplesCount) * 1000) / 10;
+      }
+      if (rate === null || rate <= 0) return null;
+      return {
+        key: `ret-conv-${norm}`,
+        label: r.label,
+        value: rate,
+        secondary: r.unitsSold,
+      };
+    })
+    .filter((row): row is SalesBreakdownRow => row !== null)
+    .sort(
+      (a, b) =>
+        b.value - a.value ||
+        (b.secondary ?? 0) - (a.secondary ?? 0) ||
+        a.label.localeCompare(b.label),
+    );
 
   return {
     byProductSold,
@@ -457,4 +527,19 @@ export function unattributedSoldNoteCopy(args: {
     return `All ${unattributedSold.toLocaleString("en-US")} units sold came from multi-SKU demos logged as a combined total without a per-SKU split.`;
   }
   return `${unattributedSold.toLocaleString("en-US")} of ${productSoldTotal.toLocaleString("en-US")} units sold (${pct}%) came from combined-total recaps without a per-SKU split; ${attributedSold.toLocaleString("en-US")} were logged per SKU.`;
+}
+
+/** Plain-English note explaining sample-share weighting on multi-SKU conversion bars. */
+export function unattributedConversionNoteCopy(args: {
+  attributedSold: number;
+  unattributedSold: number;
+  productSoldTotal: number;
+}): string | null {
+  const { attributedSold, unattributedSold, productSoldTotal } = args;
+  if (unattributedSold <= 0 || productSoldTotal <= 0) return null;
+  const pct = ((unattributedSold / productSoldTotal) * 100).toFixed(1);
+  if (attributedSold <= 0) {
+    return `Multi-SKU demos logged ${unattributedSold.toLocaleString("en-US")} units sold as combined event totals; each SKU’s conversion rate weights those activations by its share of samples poured.`;
+  }
+  return `${unattributedSold.toLocaleString("en-US")} of ${productSoldTotal.toLocaleString("en-US")} units sold (${pct}%) came from multi-SKU demos logged as combined totals; conversion weights those activations by each SKU’s sample share alongside ${attributedSold.toLocaleString("en-US")} per-SKU units.`;
 }
