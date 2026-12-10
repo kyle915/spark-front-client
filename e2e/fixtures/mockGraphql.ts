@@ -3137,7 +3137,7 @@ export async function installMockGraphql(
         available: true,
         configured: true,
         dailyCapExceeded: false,
-        model: "gemini-nano-banana-2.1",
+        model: "gpt-image-1.5",
         idealSetupImageUrl: null,
         idealSetupNote: "",
         reason: null,

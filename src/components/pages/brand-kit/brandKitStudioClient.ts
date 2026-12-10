@@ -1,5 +1,5 @@
 /**
- * Authenticated REST client for Spark's live in-app Nano Banana Brand Kit
+ * Authenticated REST client for Spark's live in-app OpenAI Brand Kit Visual
  * Studio tools:
  * - GET  `/api/brand-kit/studio/status?tenantId=<id>`
  * - POST `/api/brand-kit/studio/sku-packshot`

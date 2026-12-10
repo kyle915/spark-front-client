@@ -9,6 +9,15 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s11o",
+    date: "December 9, 2026",
+    title: "Brand Kit Visual Studio Powered Directly by Spark's OpenAI Account (gpt-image-1.5)",
+    staffOnly: true,
+    items: [
+      "Switched `/api/brand-kit/studio/*` (`tenants/brand_kit_studio.py`) to OpenAI's native Images REST API (`gpt-image-1.5` with automatic `gpt-image-1` fallback, native `background=\"transparent\"` PNG cutouts, and multi-image `image[]` SKU referencing on `/v1/images/edits`) so 1-click SKU Studio Packshots and Ideal Tasting Table Setup cards run live immediately on Spark's existing `OPENAI_API_KEY` and shared daily AI spend cap with zero extra provider setup.",
+    ],
+  },
+  {
     id: "2026-12-09s10o",
     date: "December 9, 2026",
     title: "Public /sandbox Demo Route, Live Nano Banana Brand Kit Studio APIs & Playwright Workbench E2E Suite",
@@ -1065,6 +1074,7 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s11o",
   "2026-12-09s10o",
   "2026-12-09s10",
   "2026-12-09s9o",

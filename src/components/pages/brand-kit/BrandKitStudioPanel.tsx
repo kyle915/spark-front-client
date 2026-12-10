@@ -239,7 +239,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
           <div className="flex items-center gap-2 flex-wrap">
             <Sparkles size={16} strokeWidth={2} />
             <h2 className="text-base font-bold m-0">
-              Brand Visual Studio · Nano Banana
+              Brand Visual Studio
             </h2>
             {statusLoading ? (
               <span className="chip chip-sm chip-muted">Checking status…</span>
@@ -296,12 +296,12 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                 ? "Visual Studio status check failed"
                 : status?.dailyCapExceeded
                   ? "Daily AI spend cap reached"
-                  : "Live generation waiting for GEMINI_API_KEY"}
+                  : "Live generation waiting for OPENAI_API_KEY"}
             </p>
             <p className="m-0 leading-relaxed">
               {statusError ||
                 status?.reason ||
-                "Set GEMINI_API_KEY on the Spark API service to unlock live 1-click studio packshots and tasting setup reference cards."}
+                "Configure OPENAI_API_KEY on the Spark API service to unlock live 1-click studio packshots and tasting setup reference cards."}
             </p>
           </div>
         </div>
