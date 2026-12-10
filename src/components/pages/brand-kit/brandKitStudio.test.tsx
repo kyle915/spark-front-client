@@ -41,7 +41,7 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
           available: true,
           configured: true,
           dailyCapExceeded: false,
-          model: "gpt-image-1.5",
+          model: "gpt-image-2.6-sunburst",
           idealSetupImageUrl: "https://cdn.example.com/setup.jpg",
           idealSetupNote: "Chilled display on matte charcoal cloth",
           reason: null,
@@ -52,7 +52,7 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
 
     const status = await fetchBrandKitStudioStatus("42");
     expect(status.available).toBe(true);
-    expect(status.model).toBe("gpt-image-1.5");
+    expect(status.model).toBe("gpt-image-2.6-sunburst");
     expect(status.idealSetupImageUrl).toBe("https://cdn.example.com/setup.jpg");
 
     const [url, init] = fetchSpy.mock.calls[0];
@@ -72,7 +72,7 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
           productName: "Yuzu Ginger 12oz",
           blobName: "products/studio/42/sku_7.png",
           imageUrl: "https://cdn.example.com/products/studio/42/sku_7.png",
-          model: "gpt-image-1.5",
+          model: "gpt-image-2.6-sunburst",
           estimatedCostUsd: 0.08,
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },

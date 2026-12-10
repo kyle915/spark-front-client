@@ -9,6 +9,15 @@ export { CLIENT_WHATS_NEW } from "./whatsNewClient";
  */
 const STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s12o",
+    date: "December 9, 2026",
+    title: "Upgraded Brand Kit Visual Studio to OpenAI GPT-Image-2.6 Sunburst",
+    staffOnly: true,
+    items: [
+      "Upgraded `OPENAI_IMAGE_MODEL` in `spark-api` (`tenants/brand_kit_studio.py`, `config/settings.py`, `utils/ai_telemetry.py`) to OpenAI's flagship `gpt-image-2.6-sunburst` with an automatic fallback cascade (`gpt-image-2.6-flare` → `gpt-image-1.5` → `gpt-image-1`) and token-metered spend telemetry (`$8 / 1M` input, `$30 / 1M` output) for sharper packaging typography and multi-SKU fidelity.",
+    ],
+  },
+  {
     id: "2026-12-09s11o",
     date: "December 9, 2026",
     title: "Brand Kit Visual Studio Powered Directly by Spark's OpenAI Account (gpt-image-1.5)",
@@ -1074,6 +1083,7 @@ const STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 const WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s12o",
   "2026-12-09s11o",
   "2026-12-09s10o",
   "2026-12-09s10",

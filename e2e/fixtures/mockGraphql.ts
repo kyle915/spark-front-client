@@ -3137,7 +3137,7 @@ export async function installMockGraphql(
         available: true,
         configured: true,
         dailyCapExceeded: false,
-        model: "gpt-image-1.5",
+        model: "gpt-image-2.6-sunburst",
         idealSetupImageUrl: null,
         idealSetupNote: "",
         reason: null,
