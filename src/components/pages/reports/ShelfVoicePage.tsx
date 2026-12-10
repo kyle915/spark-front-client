@@ -12,16 +12,19 @@ import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import {
   AlertTriangle,
+  ArrowUpDown,
   Camera,
   CheckCircle2,
   Copy,
   Download,
+  FileText,
   Search,
   Tag,
   TrendingUp,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { useBuyerPackStore } from "@/store/buyerPackStore";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -53,8 +56,9 @@ import {
   KpiDeltaBadge,
   StudioKpiSkeleton,
 } from "@/motion/StudioKpiCard";
-import SparkThumb from "@/shared/SparkThumb";
-import { directThumbUrl, thumbSources } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
+import { directThumbUrl } from "@/utils/thumb";
 import ChartBlock from "@/components/charts/ChartBlock";
 import { CompetitorMentions } from "@/components/charts/CommentInsights";
 import PilotPeriodBar from "@/pilot/PilotPeriodBar";
@@ -68,14 +72,20 @@ import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMen
 import {
   aggregateOsaByMarket,
   computePriceDrift,
+  computeShelfProgramBenchmark,
+  derivePrimaryShelfRetailer,
   filterShelfPhotos,
   filterShelfStores,
+  formatShelfMerchandisingBrief,
   parseMsrpTarget,
   shelfLevelLabel,
+  sortShelfStores,
   storeHasShelfAttention,
   trendBadgeMeta,
   type ShelfPhotoFilter,
+  type ShelfSortDir,
   type ShelfStoreFilter,
+  type ShelfStoreSortKey,
 } from "./shelfVoiceHelpers";
 import {
   buildDistributorShelfFixCsv,
@@ -200,6 +210,23 @@ const ShelfVoiceBody: React.FC<{
 
   const [photoFilter, setPhotoFilter] = useState<ShelfPhotoFilter>("all");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [storeSortKey, setStoreSortKey] = useState<ShelfStoreSortKey>("attention");
+  const [storeSortDir, setStoreSortDir] = useState<ShelfSortDir>("desc");
+  const [beforeAfterMode, setBeforeAfterMode] = useState<"slider" | "side_by_side">(
+    "slider",
+  );
+
+  const toggleStoreSort = useCallback(
+    (nextKey: ShelfStoreSortKey, defaultDir: ShelfSortDir = "desc") => {
+      if (storeSortKey === nextKey) {
+        setStoreSortDir((d) => (d === "desc" ? "asc" : "desc"));
+      } else {
+        setStoreSortKey(nextKey);
+        setStoreSortDir(defaultDir);
+      }
+    },
+    [storeSortKey],
+  );
 
   const targetMsrp = useMemo(
     () => parseMsrpTarget(msrpInput, hub?.medianPrice),
@@ -247,8 +274,24 @@ const ShelfVoiceBody: React.FC<{
   }, [stores, targetMsrp]);
 
   const visibleStores = useMemo(
-    () => filterShelfStores(stores, storeFilter, storeQuery, targetMsrp),
-    [stores, storeFilter, storeQuery, targetMsrp],
+    () =>
+      sortShelfStores(
+        filterShelfStores(stores, storeFilter, storeQuery, targetMsrp),
+        storeSortKey,
+        storeSortDir,
+        targetMsrp,
+      ),
+    [stores, storeFilter, storeQuery, targetMsrp, storeSortKey, storeSortDir],
+  );
+
+  const shelfBenchmark = useMemo(
+    () => computeShelfProgramBenchmark(visibleStores, targetMsrp),
+    [visibleStores, targetMsrp],
+  );
+
+  const primaryShelfRetailer = useMemo(
+    () => derivePrimaryShelfRetailer(visibleStores),
+    [visibleStores],
   );
 
   const fixPackRows = useMemo(
@@ -673,6 +716,57 @@ const ShelfVoiceBody: React.FC<{
             </button>
             <button
               type="button"
+              data-testid="shelf-copy-merchandising-brief-btn"
+              disabled={visibleStores.length === 0}
+              onClick={() => {
+                const brief = formatShelfMerchandisingBrief({
+                  brandName: tenantSlug || "Brand",
+                  startDate: effectiveStart,
+                  endDate: effectiveEnd,
+                  targetMsrp,
+                  stores: visibleStores,
+                  beforeAfterCount: beforeAfterPairs.length,
+                });
+                void navigator.clipboard
+                  ?.writeText(brief)
+                  .then(() => {
+                    showAlert("Merchandising & pricing brief copied.", "success");
+                  })
+                  .catch(() => {
+                    showAlert("Could not copy brief to clipboard.", "warning");
+                  });
+              }}
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+              title="Copy executive shelf compliance and pricing summary"
+            >
+              <Copy size={12.5} aria-hidden="true" />
+              <span>Copy Merchandising Brief</span>
+            </button>
+            <button
+              type="button"
+              data-testid="shelf-build-buyer-deck-btn"
+              disabled={visibleStores.length === 0}
+              onClick={() =>
+                useBuyerPackStore.getState().openBuyerPack({
+                  tenantId: String(tenantId),
+                  retailer: primaryShelfRetailer || undefined,
+                  market: scope.states.length === 1 ? scope.states[0] : undefined,
+                  startDate: effectiveStart || undefined,
+                  endDate: effectiveEnd || undefined,
+                })
+              }
+              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+              title="Package shelf compliance and pricing proof into a Retail Buyer Deck"
+            >
+              <FileText size={12.5} aria-hidden="true" />
+              <span>
+                {primaryShelfRetailer
+                  ? `Buyer Deck · ${primaryShelfRetailer}`
+                  : "Package into Buyer Deck"}
+              </span>
+            </button>
+            <button
+              type="button"
               disabled={visibleStores.length === 0}
               onClick={() =>
                 downloadShelfCsv(
@@ -761,13 +855,52 @@ const ShelfVoiceBody: React.FC<{
             <table className="w-full text-left text-xs">
               <thead>
                 <tr style={META}>
-                  <th className="py-2 pr-3">Store / Market</th>
-                  <th className="py-2 pr-3">Latest Shelf Status</th>
-                  <th className="py-2 pr-3 text-right">OSA %</th>
-                  <th className="py-2 pr-3 text-right">Facings</th>
-                  <th className="py-2 pr-3 text-right">Shelf Price & Drift</th>
-                  <th className="py-2 pr-3 text-right">Missing Tags</th>
-                  <th className="py-2 text-right">Signals</th>
+                  {(
+                    [
+                      { key: "store" as const, label: "Store / Market", align: "left", defaultDir: "asc" as const },
+                      { key: "last_audited" as const, label: "Last Audited & Status", align: "left", defaultDir: "desc" as const },
+                      { key: "osa" as const, label: "OSA %", align: "right", defaultDir: "asc" as const },
+                      { key: "facings" as const, label: "Facings", align: "right", defaultDir: "desc" as const },
+                      { key: "price" as const, label: "Shelf Price", align: "right", defaultDir: "desc" as const },
+                      { key: "msrp_drift" as const, label: "MSRP Drift %", align: "right", defaultDir: "desc" as const },
+                      { key: "missing_tags" as const, label: "Missing Tags", align: "right", defaultDir: "desc" as const },
+                      { key: "oos_visits" as const, label: "OOS & Signals", align: "right", defaultDir: "desc" as const },
+                    ]
+                  ).map((col) => {
+                    const active = storeSortKey === col.key;
+                    const ariaSort = active
+                      ? storeSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none";
+                    return (
+                      <th
+                        key={col.key}
+                        aria-sort={ariaSort}
+                        className={`py-2 ${col.align === "right" ? "text-right" : ""} ${
+                          col.key === "oos_visits" ? "" : "pr-3"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleStoreSort(col.key, col.defaultDir)}
+                          className={`inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 font-semibold whitespace-nowrap ${
+                            col.align === "right" ? "justify-end" : ""
+                          }`}
+                          style={{
+                            color: active ? "var(--spark-text)" : "var(--spark-text-meta)",
+                          }}
+                        >
+                          <span>{col.label}</span>
+                          <ArrowUpDown
+                            size={11}
+                            strokeWidth={active ? 2.2 : 1.6}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
@@ -801,17 +934,23 @@ const ShelfVoiceBody: React.FC<{
                         </button>
                         <div className="text-[11px] tab-num" style={META}>
                           {row.market} · {row.visitCount}{" "}
-                          {row.visitCount === 1 ? "visit" : "visits"} ·{" "}
-                          {row.latestDate}
+                          {row.visitCount === 1 ? "visit" : "visits"}
                         </div>
                       </td>
                       <td className="py-2.5 pr-3">
-                        <span
-                          className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap"
-                          style={statusBadge.style}
-                        >
-                          {statusBadge.label}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap"
+                            style={statusBadge.style}
+                          >
+                            {statusBadge.label}
+                          </span>
+                          {row.latestDate ? (
+                            <span className="text-[11px] tab-num" style={META}>
+                              {row.latestDate}
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="py-2.5 pr-3 text-right tab-num font-semibold">
                         {row.osaRatePct != null ? `${row.osaRatePct}%` : "—"}
@@ -831,20 +970,20 @@ const ShelfVoiceBody: React.FC<{
                       </td>
                       <td className="py-2.5 pr-3 text-right tab-num">
                         {row.latestPrice ? (
-                          <div className="inline-flex items-center gap-1.5 justify-end flex-wrap">
-                            <span className="font-semibold">
-                              ${row.latestPrice}
-                            </span>
-                            {drift ? (
-                              <span
-                                className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
-                                style={drift.isDrift ? WARN_PILL : OK_PILL}
-                              >
-                                {drift.deltaPct > 0 ? "+" : ""}
-                                {drift.deltaPct}%
-                              </span>
-                            ) : null}
-                          </div>
+                          <span className="font-semibold">${row.latestPrice}</span>
+                        ) : (
+                          <span style={META}>—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tab-num">
+                        {drift ? (
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                            style={drift.isDrift ? WARN_PILL : OK_PILL}
+                          >
+                            {drift.deltaPct > 0 ? "+" : ""}
+                            {drift.deltaPct}%
+                          </span>
                         ) : (
                           <span style={META}>—</span>
                         )}
@@ -868,7 +1007,7 @@ const ShelfVoiceBody: React.FC<{
                               className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
                               style={WARN_PILL}
                             >
-                              OOS gap
+                              OOS gap ({row.oosGapVisits})
                             </span>
                           ) : null}
                           {row.stockoutSignal ? (
@@ -929,6 +1068,49 @@ const ShelfVoiceBody: React.FC<{
                   );
                 })}
               </tbody>
+              <tfoot
+                data-testid="shelf-benchmark-footer"
+                style={{
+                  borderTop: "2px solid var(--spark-border)",
+                  background: "var(--spark-surface-2)",
+                }}
+              >
+                <tr className="font-semibold tab-num" style={TEXT}>
+                  <td className="py-2.5 pr-3">
+                    Program Shelf Benchmark ({shelfBenchmark.totalStores}{" "}
+                    {shelfBenchmark.totalStores === 1 ? "door" : "doors"})
+                  </td>
+                  <td className="py-2.5 pr-3" style={META}>
+                    {shelfBenchmark.totalVisits} audits · {shelfBenchmark.flaggedDoors} flagged
+                  </td>
+                  <td className="py-2.5 pr-3 text-right">
+                    {shelfBenchmark.weightedOsaPct != null
+                      ? `${shelfBenchmark.weightedOsaPct}%`
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right">
+                    {shelfBenchmark.avgFacings != null
+                      ? `${shelfBenchmark.avgFacings} avg`
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right">
+                    {shelfBenchmark.medianPrice
+                      ? `$${shelfBenchmark.medianPrice} med`
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right">
+                    {shelfBenchmark.avgAbsDriftPct != null
+                      ? `±${shelfBenchmark.avgAbsDriftPct}% avg`
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right">
+                    {shelfBenchmark.totalMissingTags}
+                  </td>
+                  <td className="py-2.5 text-right">
+                    {shelfBenchmark.totalOosGaps} OOS / not found
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
@@ -944,8 +1126,31 @@ const ShelfVoiceBody: React.FC<{
               </h2>
               <p className="text-xs mt-0.5" style={META}>
                 Earliest vs latest audited shelf photos at repeat-visit doors —
-                click any photo to inspect full-screen.
+                drag the scrub slider or switch to Side-by-Side.
               </p>
+            </div>
+            <div
+              className="pill-group"
+              role="group"
+              data-testid="shelf-before-after-mode-toggle"
+              aria-label="Before and after comparison mode"
+            >
+              <button
+                type="button"
+                aria-pressed={beforeAfterMode === "slider"}
+                onClick={() => setBeforeAfterMode("slider")}
+                className={`pill-btn ${beforeAfterMode === "slider" ? "on" : ""}`}
+              >
+                Scrub Slider
+              </button>
+              <button
+                type="button"
+                aria-pressed={beforeAfterMode === "side_by_side"}
+                onClick={() => setBeforeAfterMode("side_by_side")}
+                className={`pill-btn ${beforeAfterMode === "side_by_side" ? "on" : ""}`}
+              >
+                Side-by-Side
+              </button>
             </div>
           </div>
 
@@ -977,77 +1182,106 @@ const ShelfVoiceBody: React.FC<{
                       {pair.market} · {pair.photoCount} audited shelf photos
                     </p>
                   </div>
-                  {pair.beforePhoto.facings != null &&
-                  pair.afterPhoto.facings != null ? (
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[11px] font-semibold tab-num"
-                      style={
-                        pair.afterPhoto.facings >= pair.beforePhoto.facings
-                          ? OK_PILL
-                          : WARN_PILL
-                      }
-                    >
-                      Facings {pair.beforePhoto.facings} →{" "}
-                      {pair.afterPhoto.facings}
-                    </span>
-                  ) : null}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {pair.beforePhoto.facings != null &&
+                    pair.afterPhoto.facings != null ? (
+                      <span
+                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold tab-num"
+                        style={
+                          pair.afterPhoto.facings >= pair.beforePhoto.facings
+                            ? OK_PILL
+                            : WARN_PILL
+                        }
+                      >
+                        Facings {pair.beforePhoto.facings} →{" "}
+                        {pair.afterPhoto.facings}
+                      </span>
+                    ) : null}
+                    {beforeAfterMode === "slider" ? (
+                      <button
+                        type="button"
+                        onClick={() => openPhotoInLightbox(pair.afterPhoto.fileId)}
+                        className="spark-btn-ghost !py-0.5 !px-2 !text-[11px] cursor-pointer"
+                      >
+                        Zoom
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  {(
-                    [
-                      ["Before", pair.beforePhoto],
-                      ["Latest", pair.afterPhoto],
-                    ] as const
-                  ).map(([tag, photo]) => {
-                    const badge = shelfStatusBadge(photo.productOnShelf);
-                    return (
-                      <button
-                        key={`${tag}-${photo.fileId}`}
-                        type="button"
-                        onClick={() => openPhotoInLightbox(photo.fileId)}
-                        className="rounded-lg overflow-hidden text-left cursor-pointer transition hover:opacity-95"
-                        style={{ ...BORDER, background: "var(--spark-surface)" }}
-                      >
-                        <div className="relative aspect-[4/3] overflow-hidden">
-                          <div className="absolute inset-0 w-full h-full">
-                            <SparkThumb
-                              sources={thumbSources(photo.photoUrl, 400)}
-                              alt={`${tag} shelf at ${pair.storeName}`}
-                            />
+                {beforeAfterMode === "slider" ? (
+                  <BeforeAfterPhotoSlider
+                    beforeUrl={pair.beforePhoto.photoUrl}
+                    afterUrl={pair.afterPhoto.photoUrl}
+                    beforeDate={pair.beforePhoto.eventDate}
+                    afterDate={pair.afterPhoto.eventDate}
+                    storeName={pair.storeName}
+                    firstFacings={pair.beforePhoto.facings}
+                    latestFacings={pair.afterPhoto.facings}
+                    visitCount={pair.photoCount}
+                  />
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        ["Before", pair.beforePhoto],
+                        ["Latest", pair.afterPhoto],
+                      ] as const
+                    ).map(([tag, photo]) => {
+                      const badge = shelfStatusBadge(photo.productOnShelf);
+                      return (
+                        <button
+                          key={`${tag}-${photo.fileId}`}
+                          type="button"
+                          onClick={() => openPhotoInLightbox(photo.fileId)}
+                          className="rounded-lg overflow-hidden text-left cursor-pointer transition hover:opacity-95"
+                          style={{ ...BORDER, background: "var(--spark-surface)" }}
+                        >
+                          <div className="relative aspect-[4/3] overflow-hidden">
+                            <div className="absolute inset-0 w-full h-full">
+                              <RecapPhotoImg
+                                displayUrl={photo.photoUrl}
+                                rawUrl={photo.photoUrl}
+                                width={400}
+                                preferDirectThumb
+                                eager
+                                alt={`${tag} shelf at ${pair.storeName}`}
+                                className="w-full h-full"
+                              />
+                            </div>
+                            <span
+                              className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[10px] font-semibold"
+                              style={{
+                                background: "rgba(20, 22, 15, 0.8)",
+                                color: "#ffffff",
+                              }}
+                            >
+                              {tag} · {photo.eventDate}
+                            </span>
                           </div>
-                          <span
-                            className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[10px] font-semibold"
-                            style={{
-                              background: "rgba(20, 22, 15, 0.8)",
-                              color: "#ffffff",
-                            }}
-                          >
-                            {tag} · {photo.eventDate}
-                          </span>
-                        </div>
-                        <div className="p-2 flex flex-wrap items-center gap-1.5 text-[11px] tab-num">
-                          <span
-                            className="px-1.5 py-0.5 rounded font-semibold"
-                            style={badge.style}
-                          >
-                            {badge.label}
-                          </span>
-                          {photo.facings != null ? (
-                            <span style={SECONDARY}>
-                              {photo.facings} facings
+                          <div className="p-2 flex flex-wrap items-center gap-1.5 text-[11px] tab-num">
+                            <span
+                              className="px-1.5 py-0.5 rounded font-semibold"
+                              style={badge.style}
+                            >
+                              {badge.label}
                             </span>
-                          ) : null}
-                          {photo.price ? (
-                            <span className="font-semibold" style={TEXT}>
-                              ${photo.price}
-                            </span>
-                          ) : null}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                            {photo.facings != null ? (
+                              <span style={SECONDARY}>
+                                {photo.facings} facings
+                              </span>
+                            ) : null}
+                            {photo.price ? (
+                              <span className="font-semibold" style={TEXT}>
+                                ${photo.price}
+                              </span>
+                            ) : null}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </article>
             ))}
           </div>
@@ -1104,9 +1338,14 @@ const ShelfVoiceBody: React.FC<{
                     style={{ background: "var(--spark-surface-2)" }}
                   >
                     <div className="absolute inset-0 w-full h-full">
-                      <SparkThumb
-                        sources={thumbSources(p.photoUrl, 400)}
+                      <RecapPhotoImg
+                        displayUrl={p.photoUrl}
+                        rawUrl={p.photoUrl}
+                        width={400}
+                        preferDirectThumb
+                        eager={idx < 12}
                         alt={`Shelf photo at ${p.storeName}`}
+                        className="w-full h-full"
                       />
                     </div>
                     <span

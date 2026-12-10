@@ -37,6 +37,7 @@ import { formatEventDateLong } from "@/utils/eventLabel";
 import RecapPhotoImg from "./RecapPhotoImg";
 
 const RecapReceiptsPanel = lazy(() => import("./RecapReceiptsPanel"));
+const RecapQuickFixPanel = lazy(() => import("./RecapQuickFixPanel"));
 
 const QUICK_PEEK_PDF_MUTATION = `
   mutation QuickPeekRecapPdf($input: GenerateCampaignReportPdfInput!) {
@@ -119,6 +120,7 @@ export function RecapQuickPeekSheet({
   onOpenRequest,
   reviewFlags,
   needsEyesWhy,
+  onRecapUpdated,
 }: {
   recap: RecapQuickPeekItem | null;
   nextRecap?: RecapQuickPeekItem | null;
@@ -149,6 +151,7 @@ export function RecapQuickPeekSheet({
   onOpenRequest?: (requestUuid: string) => void;
   reviewFlags?: readonly ReviewFlagSummary[] | null;
   needsEyesWhy?: string | null;
+  onRecapUpdated?: (recap: RecapQuickPeekItem) => void;
 }) {
   const baLabel = useBaLabel();
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -448,6 +451,34 @@ export function RecapQuickPeekSheet({
               <RecapReviewFlagBadges flags={reviewFlags} />
               <NeedsEyesWhy text={needsEyesWhy ?? null} />
             </div>
+          ) : !isClient &&
+            !emptyShell &&
+            (reviewFlags ?? []).some((f) => f.code === "out_of_template_skus") ? (
+            <div>
+              <RecapReviewFlagBadges flags={reviewFlags} />
+            </div>
+          ) : null}
+
+          {!isClient && !emptyShell && recap.kind === "custom" && recap.uuid && open ? (
+            <ErrorBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <RecapQuickFixPanel
+                  recapUuid={recap.uuid}
+                  recapId={recap.id}
+                  hasUnlistedFlag={Boolean(
+                    (reviewFlags ?? []).some(
+                      (f) => f.code === "out_of_template_skus",
+                    ),
+                  )}
+                  hasSalesMathFlag={Boolean(
+                    (reviewFlags ?? []).some(
+                      (f) => f.code === "sales_exceed_sampled",
+                    ),
+                  )}
+                  onSaved={() => onRecapUpdated?.(recap)}
+                />
+              </Suspense>
+            </ErrorBoundary>
           ) : null}
 
           {!isClient && !emptyShell && recap.id ? (

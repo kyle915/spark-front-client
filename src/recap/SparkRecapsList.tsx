@@ -1387,7 +1387,8 @@ const RecapsListInner: React.FC<{
   reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
   triageFilter?: RecapTriageFilter;
   triageById?: Map<string, RecapTriageSummary>;
-}> = ({ search, retailerFilter, stateFilter, rmmFilter, baName, statusFilter, activationFilter, dateFrom, dateTo, sortKey, onMeta, onVisibleRecapsChange, onTriageBaseRecapsChange, selectedIds, onToggleSelected, selectMode, queueEmpty, filterChips, onClearFilters, justApprovedIds, refreshKey, density, focusedId, needsStoreMap, targetPage, onPageChange, returnFilters, onOpenRecap, reviewFlagsById, triageFilter = "all", triageById }) => {
+  unlistedSkusOnly?: boolean;
+}> = ({ search, retailerFilter, stateFilter, rmmFilter, baName, statusFilter, activationFilter, dateFrom, dateTo, sortKey, onMeta, onVisibleRecapsChange, onTriageBaseRecapsChange, selectedIds, onToggleSelected, selectMode, queueEmpty, filterChips, onClearFilters, justApprovedIds, refreshKey, density, focusedId, needsStoreMap, targetPage, onPageChange, returnFilters, onOpenRecap, reviewFlagsById, triageFilter = "all", triageById, unlistedSkusOnly = false }) => {
   const { tenantId } = useAuthStore();
   // Client view (an Ignite admin toggled into client mode, or a genuine
   // client login) must NOT see unapproved drafts — only approved recaps.
@@ -1506,6 +1507,7 @@ const RecapsListInner: React.FC<{
     reviewFlagsById,
     triageFilter,
     triageById,
+    unlistedSkusOnly,
   } as const;
 
   return (
@@ -1626,6 +1628,7 @@ const RecapsBothContent: React.FC<{
   reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
   triageFilter?: RecapTriageFilter;
   triageById?: Map<string, RecapTriageSummary>;
+  unlistedSkusOnly?: boolean;
 }> = ({ legacyRef, customRef, ...rest }) => {
   const data = usePreloadedQuery<RecapsListQueryType>(
     RecapsListQuery,
@@ -1692,6 +1695,7 @@ const RecapsBothLive: React.FC<{
   reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
   triageFilter?: RecapTriageFilter;
   triageById?: Map<string, RecapTriageSummary>;
+  unlistedSkusOnly?: boolean;
 }> = ({ legacyVariables, customVariables, fetchPolicy, fetchKey, ...rest }) => {
   // Fire both legacy + custom page queries in parallel via useQueryLoader so
   // the first query suspending never blocks the second request from starting.
@@ -1767,6 +1771,7 @@ const RecapsListFetched: React.FC<{
   reviewFlagsById?: Map<string, ReviewFlagSummary[]>;
   triageFilter?: RecapTriageFilter;
   triageById?: Map<string, RecapTriageSummary>;
+  unlistedSkusOnly?: boolean;
 }> = ({
   data,
   customData,
@@ -1813,6 +1818,7 @@ const RecapsListFetched: React.FC<{
   reviewFlagsById,
   triageFilter = "all",
   triageById,
+  unlistedSkusOnly = false,
 }) => {
   const territoryScope = useActiveTerritoryScope();
   const navigate = useNavigate();
@@ -2063,7 +2069,7 @@ const RecapsListFetched: React.FC<{
     // full base set (loading). Once the map has data, only explicit labels
     // match — missing/pending never default to Clean.
     const triageReady = Boolean(triageById && triageById.size > 0);
-    const matched =
+    let matched =
       isClient || triageFilter === "all" || !triageReady
         ? triageBase
         : triageBase.filter((r) =>
@@ -2072,6 +2078,14 @@ const RecapsListFetched: React.FC<{
               resolvedRecapTriageLabel(triageById, r.id),
             ),
           );
+
+    if (!isClient && unlistedSkusOnly && reviewFlagsById && reviewFlagsById.size > 0) {
+      matched = matched.filter((r) =>
+        (reviewFlagsById.get(r.id) ?? []).some(
+          (f) => f.code === "out_of_template_skus",
+        ),
+      );
+    }
 
     // Sort strictly by the user's selected sortKey so async triage loads never
     // reshuffle cards out of event-date order. Needs Eyes sorting is opt-in.
@@ -2083,7 +2097,7 @@ const RecapsListFetched: React.FC<{
         (pipeline === "needs_review" || pipeline === "draft") &&
         triageFilter === "all",
     });
-  }, [triageBase, sortKey, isClient, pipeline, triageFilter, triageById]);
+  }, [triageBase, sortKey, isClient, pipeline, triageFilter, triageById, unlistedSkusOnly, reviewFlagsById]);
 
   // `filtered` is the display set (may be triage-narrowed). `triageBase`
   // feeds staff triage queries so Clean filter never shrinks the fetch set.
@@ -2788,27 +2802,43 @@ export default function SparkRecapsList() {
     (item) => !item.approved && !item.archived,
   ).length;
 
+  // Staff-only Clean / Needs Eyes & Unlisted SKUs hygiene filter. Never enable for client chrome.
+  const [unlistedSkusOnly, setUnlistedSkusOnly] = useState(false);
+  const [flagsRefreshKey, setFlagsRefreshKey] = useState(0);
+
   // Flag + triage targets come from the unfiltered triage base so switching
-  // Clean/Needs Eyes never shrinks the query set (Codex P2).
+  // Clean/Needs Eyes never shrinks the query set (Codex P2). When the admin
+  // toggles Unlisted SKUs, scan approved recaps too so historical polluted
+  // recaps surface on any tab.
   const flagTargets = useMemo(
     () =>
       triageBaseRecaps
-        .filter(
-          (r) =>
-            !r.approved &&
-            !justApprovedIds.has(r.id) &&
-            !recapIsEmptyShell(r),
-        )
+        .filter((r) => {
+          if (recapIsEmptyShell(r)) return false;
+          if (unlistedSkusOnly) return true;
+          return !r.approved && !justApprovedIds.has(r.id);
+        })
         .map((r) => ({ id: r.id, kind: r.kind })),
-    [triageBaseRecaps, justApprovedIds],
+    [triageBaseRecaps, justApprovedIds, unlistedSkusOnly],
   );
-  const flagsEnabled =
+  const triageEnabled =
     !isClient &&
     (statusFilter === "needs_review" || statusFilter === "draft");
-  const reviewFlagsById = useRecapReviewFlags(flagTargets, flagsEnabled);
-  // Staff-only Clean / Needs Eyes. Never enable for client chrome.
+  const flagsEnabled = !isClient && (triageEnabled || unlistedSkusOnly);
+  const reviewFlagsById = useRecapReviewFlags(
+    flagTargets,
+    flagsEnabled,
+    flagsRefreshKey,
+  );
+  const unlistedSkuCount = useMemo(() => {
+    let n = 0;
+    for (const flags of reviewFlagsById.values()) {
+      if (flags.some((f) => f.code === "out_of_template_skus")) n += 1;
+    }
+    return n;
+  }, [reviewFlagsById]);
   const [triageFilter, setTriageFilter] = useState<RecapTriageFilter>("all");
-  const triage = useRecapReviewTriage(flagTargets, flagsEnabled);
+  const triage = useRecapReviewTriage(flagTargets, triageEnabled);
   const triageById = triage.byId;
   const triageCounts = useMemo(
     () =>
@@ -2819,11 +2849,11 @@ export default function SparkRecapsList() {
     [flagTargets, triageById],
   );
   const triageReady =
-    flagsEnabled && flagTargets.length > 0 && triageCounts.complete;
+    triageEnabled && flagTargets.length > 0 && triageCounts.complete;
   useEffect(() => {
-    if (!flagsEnabled && triageFilter !== "all") setTriageFilter("all");
-    if (!flagsEnabled && sortKey === "needs-eyes") setSortKey("date-desc");
-  }, [flagsEnabled, triageFilter, sortKey]);
+    if (!triageEnabled && triageFilter !== "all") setTriageFilter("all");
+    if (!triageEnabled && sortKey === "needs-eyes") setSortKey("date-desc");
+  }, [triageEnabled, triageFilter, sortKey]);
 
   useEffect(() => {
     if (isClient || queueItems.length === 0) return;
@@ -3594,6 +3624,7 @@ export default function SparkRecapsList() {
       setStatusFilterState(isClient ? "approved" : "all");
       setActivationFilterState("all");
       setNeedsStoreMap(false);
+      setUnlistedSkusOnly(false);
       setDateFrom("");
       setDateTo("");
       setPage(1);
@@ -3655,6 +3686,13 @@ export default function SparkRecapsList() {
       key: "store-map",
       label: "Needs store mapping",
       onRemove: () => setNeedsStoreMap(false),
+    });
+  }
+  if (!isClient && unlistedSkusOnly) {
+    removableChips.push({
+      key: "unlisted-skus",
+      label: "Unlisted SKUs",
+      onRemove: () => setUnlistedSkusOnly(false),
     });
   }
   if (!isClient && triageFilter !== "all") {
@@ -3793,9 +3831,39 @@ export default function SparkRecapsList() {
             />
           )}
 
+          {!isClient && (
+            <button
+              type="button"
+              data-testid="recaps-unlisted-skus-chip"
+              aria-pressed={unlistedSkusOnly}
+              onClick={() => setUnlistedSkusOnly((prev) => !prev)}
+              title="Surface recaps carrying out-of-template SKU selections across the active tab"
+              className="rounded-xl px-2.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer transition tab-num"
+              style={
+                unlistedSkusOnly
+                  ? {
+                      ...ghostBtn,
+                      borderColor: "var(--spark-orange)",
+                      color: "var(--spark-orange)",
+                      background: "rgba(239, 90, 42, 0.1)",
+                    }
+                  : unlistedSkuCount > 0
+                    ? {
+                        ...ghostBtn,
+                        borderColor: "rgba(239, 90, 42, 0.45)",
+                        color: "var(--spark-flag-ink, var(--spark-orange))",
+                      }
+                    : ghostBtn
+              }
+            >
+              Unlisted SKUs
+              {unlistedSkuCount > 0 ? ` (${unlistedSkuCount})` : ""}
+            </button>
+          )}
+
           {!isClient &&
             pipelineKey === "needs_review" &&
-            flagsEnabled &&
+            triageEnabled &&
             triageReady &&
             (triageCounts.clean > 0 || triageCounts.needsEyes > 0) && (
               <div
@@ -4577,6 +4645,7 @@ export default function SparkRecapsList() {
                   reviewFlagsById={reviewFlagsById}
                   triageFilter={isClient ? "all" : triageFilter}
                   triageById={isClient ? undefined : triageById}
+                  unlistedSkusOnly={!isClient && unlistedSkusOnly}
                   focusedId={
                     focusedIdx >= 0 ? visibleRecaps[focusedIdx]?.uuid ?? null : null
                   }
@@ -4619,6 +4688,10 @@ export default function SparkRecapsList() {
                     }
                   }}
                   isClient={isClient}
+                  onRecapUpdated={() => {
+                    setRefreshKey((k) => k + 1);
+                    setFlagsRefreshKey((k) => k + 1);
+                  }}
                   forceApproved={
                     dockedRecap ? justApprovedIds.has(dockedRecap.id) : false
                   }
@@ -4854,6 +4927,10 @@ export default function SparkRecapsList() {
                 }
               }}
               isClient={isClient}
+              onRecapUpdated={() => {
+                    setRefreshKey((k) => k + 1);
+                    setFlagsRefreshKey((k) => k + 1);
+                  }}
               forceApproved={
                 peekRecap ? justApprovedIds.has(peekRecap.id) : false
               }

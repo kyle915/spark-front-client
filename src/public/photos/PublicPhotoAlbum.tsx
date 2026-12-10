@@ -8,7 +8,8 @@ import {
   downloadRecapPhotosZip,
 } from "@/recap/recapPhotosZip";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { directThumbUrl } from "@/utils/thumb";
 import {
   normalizePhotoAlbumPayload,
   type NormalizedPhotoAlbum,
@@ -441,12 +442,14 @@ export const PublicPhotoAlbum: React.FC = () => {
                   className="block w-full text-left cursor-zoom-in p-0 border-0"
                   style={{ background: "#f2f3ec" }}
                 >
-                  <img
-                    src={directThumbUrl(p.url, 800)}
-                    onError={(e) => handleThumbError(e.currentTarget, p.url, 800)}
+                  <RecapPhotoImg
+                    displayUrl={p.url}
+                    rawUrl={p.url}
+                    width={800}
+                    preferDirectThumb
+                    eager={idx < 9}
                     alt={p.caption || p.store || p.retailer || "Field photo"}
-                    loading="lazy"
-                    className="w-full aspect-[4/3] object-cover block"
+                    className="w-full aspect-[4/3]"
                   />
                 </button>
                 <div

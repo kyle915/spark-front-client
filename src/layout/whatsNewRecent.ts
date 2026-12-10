@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s29o",
+    date: "December 10, 2026",
+    title: "Pre-Approval Out-of-Template SKU & Sales-Math Checks, Quick-Peek Inline Cleanup, Full-App Photo Fallback & Shelf/Map Upgrades",
+    staffOnly: true,
+    items: [
+      "Added deterministic `out_of_template_skus` and `sales_exceed_sampled` review checks in `spark-api` (`recaps/recap_review_checks.py` and `recaps/flag_explanation.py`, zero migrations), surfaced `Unlisted SKU` and `Sold > Sampled` badges in `reviewCheckDisplay.ts`, added an admin-only `Unlisted SKUs` audit chip in `SparkRecapsList.tsx` (scanning approved recaps too), and embedded a lazy `RecapQuickFixPanel.tsx` inside `RecapQuickPeekSheet.tsx` for 1-click unlisted-SKU removal and inline count fixes before `⇧A` (`Approve & next`).",
+      "Rolled out `RecapPhotoImg` (pure-WASM `libheif-js` HEIC fallback, `#`/space URL normalization, eager top tiles, and Retry recovery) across `SparkPhotoGallery.tsx`, `PhotoLibrarySearch.tsx`, `PhotoWallPage.tsx`, `PublicPhotoAlbum.tsx`, `BeforeAfterPhotoSlider.tsx`, and `ShelfVoicePage.tsx`.",
+      "Upgraded `ShelfVoicePage.tsx` (`shelfVoiceHelpers.ts`) with 8 clickable `aria-sort` columns, a sticky `Program Shelf Benchmark` `<tfoot>`, an interactive Before/After `Scrub Slider` / `Side-by-Side` toggle, `Copy Merchandising Brief`, and 1-click `Package into Buyer Deck`; upgraded `SparkAccountMap.tsx` (`storeMapPolish.ts`) with store-rail sort pills (`Most Overdue`, `Needs Attention`, `Recent Demo`, `A–Z`), `Copy Territory Coverage Brief`, contextual Buyer Deck launch, and enriched CSV exports.",
+    ],
+  },
+  {
     id: "2026-12-10s28o",
     date: "December 10, 2026",
     title: "Removable Out-of-Template Selections in Edit Recap & Multi-Brand Line Scoping on Check-In",
@@ -367,6 +378,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s29o",
+  "2026-12-10s29",
   "2026-12-10s28o",
   "2026-12-10s27o",
   "2026-12-10s27",

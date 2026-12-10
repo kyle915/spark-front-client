@@ -93,6 +93,8 @@ export function reviewCheckTint(status: ReviewCheckStatus): {
  * the list only needs a glanceable code (GPS / Photos / Hours / …).
  */
 const REVIEW_FLAG_BADGE_LABEL: Record<string, string> = {
+  out_of_template_skus: "Unlisted SKU",
+  sales_exceed_sampled: "Sold > Sampled",
   engagements_rate: "Hours",
   gps_distance: "GPS",
   photo_buckets: "Photos",

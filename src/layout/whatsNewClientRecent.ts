@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s29",
+    date: "December 10, 2026",
+    title: "Full-App Resilient Photo Loading, Interactive Shelf & Voice Hub & Account Map Territory Tools",
+    items: [
+      "Photo Gallery, Photo Library Search, Photo Wall, shared Curated Photo Albums, Before/After shelf sliders, and Shelf & Voice photo grids now use Spark's resilient photo loader with automatic iPhone HEIC decoding, special-character filename handling, eager top tiles, and click-to-retry recovery.",
+      "Shelf & Voice Intelligence adds clickable sorting across every compliance and pricing column (Store, Last Audited, OSA %, Facings, Shelf Price, MSRP Drift %, Missing Tags, and OOS Visits), a sticky Program Shelf Benchmark summary footer, an interactive Before & After scrub slider (with a Side-by-Side toggle), 1-click Copy Merchandising Brief, and Package into Buyer Deck handoff.",
+      "Account Map adds instant store-rail sort pills (Most Overdue, Needs Attention, Recent Demo, and A–Z), 1-click Copy Territory Coverage Brief, a contextual Buyer Deck button when filtered to a banner or market, and enriched CSV exports with Retailer Banner, Visit Count, Days Since Last Demo, and Active Field Signals.",
+    ],
+  },
+  {
     id: "2026-12-10s27",
     date: "December 10, 2026",
     title: "Chart Distribution Summaries & PNG Export, Rebate Retail Return & Multi-Brand Velocity Compare",

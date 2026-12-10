@@ -19,6 +19,7 @@ const MAX_BATCH = 50;
 export function useRecapReviewFlags(
   targets: readonly FlagTarget[],
   enabled: boolean,
+  refreshKey = 0,
 ): Map<string, ReviewFlagSummary[]> {
   const environment = useRelayEnvironment();
   const [byId, setById] = useState<Map<string, ReviewFlagSummary[]>>(
@@ -26,11 +27,11 @@ export function useRecapReviewFlags(
   );
   const signature = useMemo(() => {
     if (!enabled) return "";
-    return targets
+    return `${refreshKey}#${targets
       .slice(0, MAX_BATCH * 2)
       .map((t) => `${t.kind}:${t.id}`)
-      .join("|");
-  }, [enabled, targets]);
+      .join("|")}`;
+  }, [enabled, refreshKey, targets]);
   const lastSig = useRef("");
   const targetsRef = useRef(targets);
   targetsRef.current = targets;

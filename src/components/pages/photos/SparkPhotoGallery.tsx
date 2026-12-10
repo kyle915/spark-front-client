@@ -29,7 +29,7 @@ import { PitchDeckMutationsTogglePinMutation } from "@/api/mutations/PitchDeckMu
 import type { PitchDeckMutationsTogglePinMutation as TogglePinType } from "@api/mutations/__generated__/PitchDeckMutationsTogglePinMutation.graphql";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
-import CalmImg from "@/shared/CalmImg";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import {
   useActiveTerritoryScope,
   useTerritoryStore,
@@ -38,7 +38,7 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import { directThumbUrl } from "@/utils/thumb";
 import { photoAlbumPublicUrl } from "@/utils/publicHosts";
 import {
   DATE_RANGES,
@@ -259,13 +259,15 @@ const Grid: React.FC<{
                   aria-label={`Inspect photo: ${p.caption || p.category || "field photo"}`}
                   className="block w-full text-left cursor-zoom-in"
                 >
-                  <CalmImg
-                    src={directThumbUrl(p.url, 400)}
-                    onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                  <RecapPhotoImg
+                    displayUrl={p.url}
+                    rawUrl={p.url}
+                    width={400}
+                    preferDirectThumb
+                    eager={idx < 12}
                     alt={p.caption || p.category || "Field photo"}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full aspect-[4/3] object-cover block group-hover:scale-[1.02]"
+                    className="w-full aspect-[4/3]"
+                    imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden
@@ -589,13 +591,15 @@ const TerritoryPhotoGrid: React.FC<{
                   aria-label={`Inspect photo: ${p.caption || p.category || "field photo"}`}
                   className="block w-full text-left cursor-zoom-in"
                 >
-                  <CalmImg
-                    src={directThumbUrl(p.url, 400)}
-                    onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                  <RecapPhotoImg
+                    displayUrl={p.url}
+                    rawUrl={p.url}
+                    width={400}
+                    preferDirectThumb
+                    eager={idx < 12}
                     alt={p.caption || p.category || "Field photo"}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full aspect-[4/3] object-cover block group-hover:scale-[1.02]"
+                    className="w-full aspect-[4/3]"
+                    imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden
@@ -1589,14 +1593,14 @@ const SparkPhotoGallery: React.FC = () => {
                     className="block w-full h-full cursor-zoom-in"
                     aria-label={`Preview selected photo ${idx + 1}`}
                   >
-                    <img
-                      src={directThumbUrl(p.url, 400)}
-                      onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
-                      alt={p.caption || p.category || "Selected photo"}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover block"
-                    />
+                  <RecapPhotoImg
+                    displayUrl={p.url}
+                    rawUrl={p.url}
+                    width={400}
+                    preferDirectThumb
+                    alt={p.caption || p.category || "Selected photo"}
+                    className="w-full h-full"
+                  />
                   </button>
                   <span
                     aria-hidden
@@ -1681,13 +1685,14 @@ const SparkPhotoGallery: React.FC = () => {
                       className="rounded-xl overflow-hidden"
                       style={{ border: "1px solid var(--spark-border)", background: "var(--spark-surface-2)" }}
                     >
-                      <img
-                        src={directThumbUrl(photo.url, 800) || photo.url}
-                        onError={(e) => handleThumbError(e.currentTarget, photo.url, 800)}
+                      <RecapPhotoImg
+                        displayUrl={photo.url}
+                        rawUrl={photo.url}
+                        width={800}
+                        preferDirectThumb
+                        eager
                         alt={photo.caption || photo.category || `Comparison photo ${idx + 1}`}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full aspect-[4/3] object-cover block"
+                        className="w-full aspect-[4/3]"
                       />
                     </div>
                     <figcaption className="text-xs space-y-0.5">

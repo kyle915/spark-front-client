@@ -5,10 +5,16 @@ import { hoveredCoveragePinSvg } from "@/shared/map/markerIcons";
 import {
   computeAccountCoverageSummary,
   computeMapPopoverPlacement,
+  daysSinceIsoDate,
+  formatAccountMapCoverageBrief,
   shouldDismissSwipeDown,
+  sortAccountMapListStores,
   stepStorePinKey,
+  summarizeStoreSignalText,
   summarizeWaveIsland,
 } from "./storeMapPolish";
+import type { Store } from "./accountStores";
+import type { StoreSignalRow } from "./storeSignals";
 
 describe("stepStorePinKey ([ and ] keyboard pin stepping)", () => {
   const pins = [{ key: "e10" }, { key: "s20" }, { key: "list:abc" }];
@@ -99,5 +105,126 @@ describe("mobile sheet swipe and hover halo pin SVG", () => {
       }).visitedPct,
     ).toBe(50);
     expect(summarizeWaveIsland([{ market: "Portland, OR", state: "OR" }]).storeCount).toBe(1);
+  });
+
+  it("sorts store rail by most overdue, attention, recent demo, and A-Z and formats territory coverage brief", () => {
+    const nowMs = Date.parse("2026-12-10T12:00:00Z");
+    const mkStore = (over: Partial<Store>): Store => ({
+      key: over.key ?? "k1",
+      name: over.name ?? "Store A",
+      market: over.market ?? "Austin, TX",
+      state: over.state ?? "TX",
+      address: over.address ?? "100 Main St",
+      coverage: over.coverage ?? "sampled",
+      visitCount: over.visitCount ?? 1,
+      planned: over.planned ?? false,
+      position: { lat: 30.2, lng: -97.7 },
+      lastRequestDate: over.lastVisitDate ?? null,
+      lastVisitDate: over.lastVisitDate ?? null,
+      city: "Austin",
+      source: "requests",
+      onList: true,
+      positionStatus: "ok",
+    });
+
+    const recent = mkStore({
+      key: "s-recent",
+      name: "Whole Foods #1",
+      lastVisitDate: "2026-12-01",
+      coverage: "repeat",
+      visitCount: 3,
+    });
+    const overdue = mkStore({
+      key: "s-overdue",
+      name: "Total Wine #42",
+      lastVisitDate: "2026-09-15",
+      coverage: "sampled",
+      visitCount: 1,
+    });
+    const dark = mkStore({
+      key: "s-dark",
+      name: "Binny's #12",
+      lastVisitDate: null,
+      coverage: "never_visited",
+      visitCount: 0,
+      planned: true,
+    });
+
+    const signals: StoreSignalRow[] = [
+      {
+        recapUuid: "r1",
+        storeKey: "s-recent",
+        storeName: "Whole Foods #1",
+        address: "100 Main St",
+        city: "Austin",
+        stateCode: "TX",
+        eventDate: "2026-12-01",
+        stockoutRisk: "Endcap empty",
+        reorderOpportunity: "Buyer wants 10 cases",
+        managerContact: "",
+        managerNote: "",
+        competitorBrand: "",
+        competitorPromo: "",
+        rmmEmail: "",
+        distributorName: "",
+      },
+    ];
+
+    expect(daysSinceIsoDate("2026-09-15", nowMs)).toBe(86);
+    expect(summarizeStoreSignalText(recent, signals)).toContain("OOS: Endcap empty");
+
+    const byOverdue = sortAccountMapListStores([recent, dark, overdue], "most_overdue", {
+      signalKeys: new Set(["s-recent"]),
+      overdueKeys: new Set(["s-overdue"]),
+      nowMs,
+    });
+    expect(byOverdue.map((s) => s.key)).toEqual(["s-overdue", "s-dark", "s-recent"]);
+
+    const byAttention = sortAccountMapListStores([dark, overdue, recent], "attention", {
+      signalKeys: new Set(["s-recent"]),
+      overdueKeys: new Set(["s-overdue"]),
+      nowMs,
+    });
+    expect(byAttention.map((s) => s.key)).toEqual(["s-recent", "s-overdue", "s-dark"]);
+
+    const byRecent = sortAccountMapListStores([dark, overdue, recent], "recent_demo", {
+      signalKeys: new Set(),
+      overdueKeys: new Set(),
+      nowMs,
+    });
+    expect(byRecent.map((s) => s.key)).toEqual(["s-recent", "s-overdue", "s-dark"]);
+
+    const byAlpha = sortAccountMapListStores([recent, overdue, dark], "name_asc", {
+      signalKeys: new Set(),
+      overdueKeys: new Set(),
+      nowMs,
+    });
+    expect(byAlpha.map((s) => s.name)).toEqual([
+      "Binny's #12",
+      "Total Wine #42",
+      "Whole Foods #1",
+    ]);
+
+    const brief = formatAccountMapCoverageBrief({
+      brandName: "Meadowlark",
+      filterLabel: "TX",
+      stores: [recent, overdue, dark],
+      overdueKeys: new Set(["s-overdue"]),
+      signalKeys: new Set(["s-recent"]),
+      signals,
+      nowMs,
+    });
+    expect(brief).toContain("Meadowlark — Territory Coverage Brief (TX)");
+    expect(brief).toContain("3 doors · 2 activated (67%");
+    expect(brief).toContain("1 unvisited dark doors · 1 overdue (>45d");
+    expect(brief).toContain("Whole Foods #1");
+
+    const mapSrc = readFileSync(
+      path.join(path.resolve(import.meta.dirname, "../../../.."), "src/components/pages/map/SparkAccountMap.tsx"),
+      "utf8",
+    );
+    expect(mapSrc).toContain("account-map-rail-sort-pills");
+    expect(mapSrc).toContain("account-map-copy-brief-btn");
+    expect(mapSrc).toContain("account-map-rail-buyer-deck-btn");
   });
 });

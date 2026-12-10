@@ -19,8 +19,8 @@ import { CreatePhotoAlbumShareLinkMutation } from "@/api/mutations/DataPortabili
 import type { DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation as CreateAlbumType } from "@api/mutations/__generated__/DataPortabilityMutationsCreatePhotoAlbumShareLinkMutation.graphql";
 import { photoAlbumPublicUrl } from "@/utils/publicHosts";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
-import { directThumbUrl, thumbSources } from "@/utils/thumb";
-import SparkThumb from "@/shared/SparkThumb";
+import { directThumbUrl } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { cleanEventName, formatEventDate, joinDistinct } from "@/utils/eventLabel";
 import {
   buildRecapPhotosZipFilename,
@@ -457,10 +457,15 @@ const PhotoWallBody: React.FC<{
                   onClick={() => setLightboxIndex(idx)}
                   aria-label={`Inspect photo from ${photoTitle(photo)}`}
                 >
-                  <SparkThumb
-                    sources={thumbSources(photo.url, 400)}
+                  <RecapPhotoImg
+                    displayUrl={photo.url}
+                    rawUrl={photo.url}
+                    width={400}
+                    preferDirectThumb
+                    eager={idx < 12}
                     alt={photo.caption || photo.store || "In-store photo"}
-                    className="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                    className="w-full h-full"
+                    imgClassName="object-[center_28%] transition-transform duration-300 ease-out group-hover:scale-[1.02]"
                   />
                 </button>
                 <div className="absolute top-2 right-2 z-10 flex items-center gap-1">

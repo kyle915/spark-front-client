@@ -1,3 +1,7 @@
+import type { Store } from "./accountStores";
+import type { StoreSignalRow } from "./storeSignals";
+import { extractRetailerBannerName } from "@/store/buyerPackStore";
+
 export interface CoverageInput {
   all: number;
   sampled: number;
@@ -203,4 +207,192 @@ export function shouldDismissSwipeDown(
 ): boolean {
   if (!Number.isFinite(deltaY) || deltaY <= 0) return false;
   return deltaY >= 48 || (deltaY >= 24 && velocityPxPerMs >= 0.45);
+}
+
+export type AccountMapListSortKey =
+  | "default"
+  | "most_overdue"
+  | "attention"
+  | "recent_demo"
+  | "name_asc";
+
+const DAY_MS = 86_400_000;
+
+/** Whole calendar days elapsed since an ISO date string, or null when missing/invalid. */
+export function daysSinceIsoDate(
+  iso: string | null | undefined,
+  nowMs: number = Date.now(),
+): number | null {
+  if (!iso) return null;
+  const trimmed = iso.trim();
+  if (!trimmed) return null;
+  const ts = Date.parse(trimmed.length === 10 ? `${trimmed}T12:00:00Z` : trimmed);
+  if (!Number.isFinite(ts)) return null;
+  return Math.max(0, Math.floor((nowMs - ts) / DAY_MS));
+}
+
+/** Find active field signals for one store and render a concise single-line summary. */
+export function summarizeStoreSignalText(
+  store: { key: string; name: string; state?: string | null },
+  signals: ReadonlyArray<StoreSignalRow>,
+): string {
+  const normName = store.name.trim().toLowerCase();
+  const normState = (store.state ?? "").trim().toUpperCase();
+  const matched = signals.filter((sig) => {
+    if (sig.storeKey && sig.storeKey === store.key) return true;
+    const sigName = sig.storeName.trim().toLowerCase();
+    const sigState = sig.stateCode.trim().toUpperCase();
+    return Boolean(
+      sigName &&
+        sigName === normName &&
+        (!sigState || !normState || sigState === normState),
+    );
+  });
+  if (matched.length === 0) return "";
+  const parts: string[] = [];
+  for (const sig of matched.slice(0, 2)) {
+    if (sig.stockoutRisk.trim()) parts.push(`OOS: ${sig.stockoutRisk.trim()}`);
+    if (sig.reorderOpportunity.trim()) {
+      parts.push(`Reorder: ${sig.reorderOpportunity.trim()}`);
+    }
+    if (sig.competitorPromo.trim()) {
+      const comp = sig.competitorBrand.trim()
+        ? `${sig.competitorBrand.trim()}: ${sig.competitorPromo.trim()}`
+        : sig.competitorPromo.trim();
+      parts.push(`Promo: ${comp}`);
+    }
+  }
+  return Array.from(new Set(parts)).join(" · ");
+}
+
+/** Sort the Account Map right-hand store rail cleanly without mutating the source list. */
+export function sortAccountMapListStores<T extends Store>(
+  stores: readonly T[],
+  sortKey: AccountMapListSortKey,
+  opts: {
+    signalKeys: ReadonlySet<string>;
+    overdueKeys: ReadonlySet<string>;
+    nowMs?: number;
+  },
+): T[] {
+  if (sortKey === "default") return [...stores];
+  const nowMs = opts.nowMs ?? Date.now();
+  return [...stores].sort((a, b) => {
+    if (sortKey === "name_asc") {
+      return a.name.localeCompare(b.name);
+    }
+    if (sortKey === "recent_demo") {
+      const ad = a.lastVisitDate || "";
+      const bd = b.lastVisitDate || "";
+      if (!ad && !bd) return a.name.localeCompare(b.name);
+      if (!ad) return 1;
+      if (!bd) return -1;
+      const cmp = bd.localeCompare(ad);
+      return cmp !== 0 ? cmp : a.name.localeCompare(b.name);
+    }
+    if (sortKey === "most_overdue") {
+      const aDays = daysSinceIsoDate(a.lastVisitDate, nowMs);
+      const bDays = daysSinceIsoDate(b.lastVisitDate, nowMs);
+      // Visited doors overdue >45d rise to the top, followed by never-visited dark doors,
+      // then recently visited doors.
+      const rank = (s: Store, d: number | null) => {
+        if (d != null && d >= 45) return 0;
+        if (s.coverage === "never_visited") return 1;
+        if (d != null) return 2;
+        return 3;
+      };
+      const rDiff = rank(a, aDays) - rank(b, bDays);
+      if (rDiff !== 0) return rDiff;
+      if (aDays != null && bDays != null && aDays !== bDays) {
+        return bDays - aDays;
+      }
+      return a.name.localeCompare(b.name);
+    }
+    // "attention": active OOS/reorder signals first, then overdue >45d, then dark doors.
+    const aSig = opts.signalKeys.has(a.key) ? 1 : 0;
+    const bSig = opts.signalKeys.has(b.key) ? 1 : 0;
+    if (aSig !== bSig) return bSig - aSig;
+    const aOver = opts.overdueKeys.has(a.key) ? 1 : 0;
+    const bOver = opts.overdueKeys.has(b.key) ? 1 : 0;
+    if (aOver !== bOver) return bOver - aOver;
+    const aDark = a.coverage === "never_visited" ? 1 : 0;
+    const bDark = b.coverage === "never_visited" ? 1 : 0;
+    if (aDark !== bDark) return bDark - aDark;
+    const aDays = daysSinceIsoDate(a.lastVisitDate, nowMs) ?? -1;
+    const bDays = daysSinceIsoDate(b.lastVisitDate, nowMs) ?? -1;
+    if (aDays !== bDays) return bDays - aDays;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export function formatAccountMapCoverageBrief(opts: {
+  brandName: string;
+  filterLabel?: string;
+  stores: readonly Store[];
+  overdueKeys: ReadonlySet<string>;
+  signalKeys: ReadonlySet<string>;
+  signals: ReadonlyArray<StoreSignalRow>;
+  nowMs?: number;
+}): string {
+  const { brandName, filterLabel, stores, overdueKeys, signalKeys, signals } = opts;
+  const nowMs = opts.nowMs ?? Date.now();
+  let sampled = 0;
+  let repeat = 0;
+  let planned = 0;
+  let neverVisited = 0;
+  let overdue45 = 0;
+  let activeSignals = 0;
+
+  for (const s of stores) {
+    if (s.coverage === "sampled") sampled += 1;
+    else if (s.coverage === "repeat") repeat += 1;
+    else if (s.coverage === "never_visited") neverVisited += 1;
+    if (s.planned) planned += 1;
+    const days = daysSinceIsoDate(s.lastVisitDate, nowMs);
+    if ((days != null && days >= 45) || overdueKeys.has(s.key)) overdue45 += 1;
+    if (signalKeys.has(s.key)) activeSignals += 1;
+  }
+
+  const visited = sampled + repeat;
+  const visitedPct = stores.length > 0 ? Math.round((visited / stores.length) * 100) : 0;
+  const scopeTitle = filterLabel ? `${brandName} — Territory Coverage Brief (${filterLabel})` : `${brandName} — Territory Coverage Brief`;
+
+  const lines: string[] = [
+    scopeTitle,
+    `• Footprint: ${stores.length.toLocaleString("en-US")} doors · ${visited.toLocaleString("en-US")} activated (${visitedPct}%: ${sampled} sampled, ${repeat} repeat) · ${planned} visit planned`,
+    `• Whitespace & urgency: ${neverVisited.toLocaleString("en-US")} unvisited dark doors · ${overdue45.toLocaleString("en-US")} overdue (>45d since last demo)${
+      activeSignals > 0 ? ` · ${activeSignals} active shelf/reorder signal${activeSignals === 1 ? "" : "s"}` : ""
+    }`,
+  ];
+
+  const priority = sortAccountMapListStores(stores, "attention", {
+    signalKeys,
+    overdueKeys,
+    nowMs,
+  }).slice(0, 5);
+
+  if (priority.length > 0) {
+    lines.push("", "Top priority doors to book next:");
+    for (const s of priority) {
+      const days = daysSinceIsoDate(s.lastVisitDate, nowMs);
+      const banner = extractRetailerBannerName(s.name);
+      const sigText = summarizeStoreSignalText(s, signals);
+      const statusNote = sigText
+        ? sigText
+        : days != null
+          ? `${days}d since last demo`
+          : s.planned
+            ? "Visit planned"
+            : "Never visited";
+      lines.push(
+        `- ${s.name}${s.market ? ` (${s.market})` : ""}${
+          banner && !s.name.toLowerCase().startsWith(banner.toLowerCase())
+            ? ` [${banner}]`
+            : ""
+        }: ${statusNote}`,
+      );
+    }
+  }
+
+  return lines.join("\n");
 }

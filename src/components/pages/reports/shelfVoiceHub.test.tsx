@@ -4,9 +4,13 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateOsaByMarket,
   computePriceDrift,
+  computeShelfProgramBenchmark,
+  derivePrimaryShelfRetailer,
   filterShelfPhotos,
   filterShelfStores,
+  formatShelfMerchandisingBrief,
   parseMsrpTarget,
+  sortShelfStores,
   storeHasShelfAttention,
   trendBadgeMeta,
   type ShelfPhotoLike,
@@ -148,5 +152,60 @@ describe("Shelf Compliance, Pricing & Competitor Voice Hub", () => {
 
     const layout = readFileSync(resolve(__dirname, "../../../layout/Layout.tsx"), "utf8");
     expect(layout).toContain("location.pathname}:${tenantId");
+  });
+
+  it("sorts shelf stores with null-sinking, computes program benchmark, derives primary retailer, and formats merchandising brief", () => {
+    const withNullPrice: ShelfStoreLike[] = [
+      ...SAMPLE_STORES,
+      {
+        ...SAMPLE_STORES[0],
+        storeKey: "wholefoods:9",
+        storeName: "Whole Foods Market #9",
+        latestPrice: null,
+        priceDriftPct: null,
+        latestFacings: null,
+        avgFacings: null,
+      },
+    ];
+
+    const byPriceAsc = sortShelfStores(withNullPrice, "price", "asc", 2.49);
+    expect(byPriceAsc.map((s) => s.storeName)).toEqual([
+      "HEB #725",
+      "Kroger #11",
+      "Whole Foods Market #9",
+    ]);
+
+    const byDriftDesc = sortShelfStores(withNullPrice, "msrp_drift", "desc", 2.49);
+    expect(byDriftDesc[0].storeName).toBe("Kroger #11");
+    expect(byDriftDesc[2].storeName).toBe("Whole Foods Market #9");
+
+    const bench = computeShelfProgramBenchmark(SAMPLE_STORES, 2.49);
+    expect(bench.totalStores).toBe(2);
+    expect(bench.totalVisits).toBe(5);
+    expect(bench.weightedOsaPct).toBe(80);
+    expect(bench.avgFacings).toBe(3);
+    expect(bench.medianPrice).toBe("2.74");
+    expect(bench.flaggedDoors).toBe(1);
+
+    expect(derivePrimaryShelfRetailer([SAMPLE_STORES[0], { ...SAMPLE_STORES[0], storeName: "HEB #402" }])).toBe("HEB");
+    expect(derivePrimaryShelfRetailer(withNullPrice)).toBe("");
+
+    const brief = formatShelfMerchandisingBrief({
+      brandName: "Meadowlark",
+      startDate: "2026-10-01",
+      endDate: "2026-12-10",
+      targetMsrp: 2.49,
+      stores: SAMPLE_STORES,
+      beforeAfterCount: 1,
+    });
+    expect(brief).toContain("Meadowlark — Shelf Compliance & Pricing Brief");
+    expect(brief).toContain("80% weighted OSA");
+    expect(brief).toContain("Kroger #11");
+
+    const pageSrc = readFileSync(resolve(__dirname, "./ShelfVoicePage.tsx"), "utf8");
+    expect(pageSrc).toContain("BeforeAfterPhotoSlider");
+    expect(pageSrc).toContain("shelf-benchmark-footer");
+    expect(pageSrc).toContain("shelf-build-buyer-deck-btn");
+    expect(pageSrc).toContain("RecapPhotoImg");
   });
 });

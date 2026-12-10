@@ -12,7 +12,7 @@ import type { ClientRecapDraftQuery as DraftQueryType } from "@api/queries/__gen
 import type { ClientRecapDraftQueryListQuery as DraftsQueryType } from "@api/queries/__generated__/ClientRecapDraftQueryListQuery.graphql";
 import { UpdateClientRecapDraftMutation } from "@/api/mutations/ClientRecapDraftMutations";
 import type { ClientRecapDraftMutationsUpdateMutation as UpdateType } from "@api/mutations/__generated__/ClientRecapDraftMutationsUpdateMutation.graphql";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import { photoCaption, type GalleryPhoto } from "./photoGallery";
 import {
@@ -371,12 +371,15 @@ export const LibraryGrid: React.FC<{
                   aria-label={`Inspect photo: ${p.caption || tags || "field photo"}`}
                   className="block w-full text-left cursor-zoom-in"
                 >
-                  <img
-                    src={directThumbUrl(p.url, 400)}
-                    onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                  <RecapPhotoImg
+                    displayUrl={p.url}
+                    rawUrl={p.url}
+                    width={400}
+                    preferDirectThumb
+                    eager={i < 12}
                     alt={p.caption || tags || "Field photo"}
-                    loading="lazy"
-                    className="w-full aspect-[4/3] object-cover block transition duration-200 group-hover:scale-[1.02]"
+                    className="w-full aspect-[4/3]"
+                    imgClassName="transition duration-200 group-hover:scale-[1.02]"
                   />
                   <span
                     aria-hidden

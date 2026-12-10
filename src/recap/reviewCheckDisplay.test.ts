@@ -71,6 +71,8 @@ describe("reviewFlagBadges", () => {
 
 describe("reviewFlagShortLabel", () => {
   it("maps known codes to short list badges", () => {
+    expect(reviewFlagShortLabel("out_of_template_skus")).toBe("Unlisted SKU");
+    expect(reviewFlagShortLabel("sales_exceed_sampled")).toBe("Sold > Sampled");
     expect(reviewFlagShortLabel("gps_distance")).toBe("GPS");
     expect(reviewFlagShortLabel("photo_buckets")).toBe("Photos");
     expect(reviewFlagShortLabel("engagements_rate")).toBe("Hours");

@@ -12,7 +12,9 @@ import {
 import {
   ChevronDown,
   Compass,
+  Copy,
   Download,
+  FileText,
   List as ListIcon,
   Map as MapIcon,
   MapPin,
@@ -81,8 +83,13 @@ import {
 } from "./accountStores";
 import {
   computeAccountCoverageSummary,
+  daysSinceIsoDate,
+  formatAccountMapCoverageBrief,
+  sortAccountMapListStores,
   stepStorePinKey,
+  summarizeStoreSignalText,
   summarizeWaveIsland,
+  type AccountMapListSortKey,
 } from "./storeMapPolish";
 import {
   matchWaveTargetStores,
@@ -142,7 +149,11 @@ function shortDay(iso: string | null): string | null {
 
 const LIST_ROWS = 200;
 
-function downloadAccountMapCsv(stores: readonly Store[]) {
+function downloadAccountMapCsv(
+  stores: readonly Store[],
+  signals: ReadonlyArray<StoreSignalRow>,
+  nowMs: number = Date.now(),
+) {
   const esc = (v: string | number | boolean | null | undefined) => {
     const s = v == null ? "" : String(v);
     const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
@@ -150,23 +161,31 @@ function downloadAccountMapCsv(stores: readonly Store[]) {
   };
   const headers = [
     "Store Name",
+    "Retailer Banner",
     "Coverage Status",
+    "Visit Count",
     "Visit Planned",
     "Market",
     "State",
     "Address",
     "Last Demo Date",
+    "Days Since Last Demo",
+    "Active Field Signal",
     "Latitude",
     "Longitude",
   ];
   const rows = stores.map((s) => [
     s.name,
+    extractRetailerBannerName(s.name),
     COVERAGE_MARK[s.coverage].label,
+    s.visitCount,
     s.planned ? "Yes" : "No",
     s.market ?? "",
     s.state ?? "",
     s.address ?? "",
     s.lastVisitDate ?? "",
+    daysSinceIsoDate(s.lastVisitDate, nowMs) ?? "",
+    summarizeStoreSignalText(s, signals),
     s.position?.lat ?? "",
     s.position?.lng ?? "",
   ]);
@@ -979,12 +998,31 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return set;
   }, [filtered, overdue60CutoffMs]);
 
+  const [listSortKey, setListSortKey] = useState<AccountMapListSortKey>("default");
+
+  const overdue45Keys = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of filtered) {
+      const days = daysSinceIsoDate(s.lastVisitDate);
+      if (days != null && days >= 45) set.add(s.key);
+    }
+    return set;
+  }, [filtered]);
+
   const listStores = useMemo(
     () =>
       activeMapBounds
         ? filtered.filter((s) => storeInsideBounds(s, activeMapBounds))
         : filtered,
     [filtered, activeMapBounds],
+  );
+  const sortedListStores = useMemo(
+    () =>
+      sortAccountMapListStores(listStores, listSortKey, {
+        signalKeys: signalStoreKeys,
+        overdueKeys: overdue45Keys,
+      }),
+    [listStores, listSortKey, signalStoreKeys, overdue45Keys],
   );
   const listShown = useMemo(() => storeCounts(listStores), [listStores]);
   const secondaryFilterCount =
@@ -2154,18 +2192,109 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   </span>
                 ) : null}
                 {listStores.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => downloadAccountMapCsv(listStores)}
-                    title={`Export ${listStores.length.toLocaleString("en-US")} filtered stores as CSV`}
-                    className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Download size={11.5} aria-hidden="true" />
-                    <span>CSV</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      data-testid="account-map-copy-brief-btn"
+                      onClick={() => {
+                        const filterLabel = [
+                          selectedRetailerLabel,
+                          selectedMarketLabel,
+                          activeMapBounds ? "Map Area" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        const brief = formatAccountMapCoverageBrief({
+                          brandName: mapBrandName,
+                          filterLabel: filterLabel || undefined,
+                          stores: sortedListStores,
+                          overdueKeys: overdue45Keys,
+                          signalKeys: signalStoreKeys,
+                          signals: scopedStoreSignals,
+                        });
+                        void navigator.clipboard
+                          ?.writeText(brief)
+                          .then(() => {
+                            showAlert("Territory coverage brief copied.", "success");
+                          })
+                          .catch(() => {
+                            showAlert("Could not copy brief to clipboard.", "warning");
+                          });
+                      }}
+                      title="Copy territory coverage and priority rebook brief"
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy size={11.5} aria-hidden="true" />
+                      <span>Brief</span>
+                    </button>
+                    {Boolean(
+                      selectedRetailerLabel ||
+                        selectedMarketLabel ||
+                        activeMapBounds,
+                    ) && tenantId ? (
+                      <button
+                        type="button"
+                        data-testid="account-map-rail-buyer-deck-btn"
+                        onPointerEnter={() => {
+                          void loadBuyerProofPackSheet().catch(() => {});
+                        }}
+                        onFocus={() => {
+                          void loadBuyerProofPackSheet().catch(() => {});
+                        }}
+                        onClick={() => setBuyerPackOpen(true)}
+                        title="Build a Buyer Deck scoped to this filtered banner or territory"
+                        className="spark-btn-ghost !py-1 !px-2 !text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <FileText size={11.5} aria-hidden="true" />
+                        <span>Deck</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadAccountMapCsv(sortedListStores, scopedStoreSignals)
+                      }
+                      title={`Export ${sortedListStores.length.toLocaleString("en-US")} filtered stores as CSV`}
+                      className="spark-btn-ghost !py-1 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download size={11.5} aria-hidden="true" />
+                      <span>CSV</span>
+                    </button>
+                  </>
                 ) : null}
               </div>
             </div>
+
+            {listStores.length > 1 ? (
+              <div
+                data-testid="account-map-rail-sort-pills"
+                className="flex items-center gap-1 flex-wrap"
+                role="group"
+                aria-label="Sort store list"
+              >
+                {(
+                  [
+                    ["default", "Default"],
+                    ["most_overdue", "Most Overdue"],
+                    ["attention", "Needs Attention"],
+                    ["recent_demo", "Recent Demo"],
+                    ["name_asc", "A–Z"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={listSortKey === key}
+                    onClick={() => setListSortKey(key)}
+                    className={`pill-btn !py-0.5 !px-2 !text-[10.5px] cursor-pointer ${
+                      listSortKey === key ? "on" : ""
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
 
             {coverageSummary.totalStores > 0 ? (
               <div className="space-y-1">
@@ -2207,7 +2336,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
             </div>
           ) : (
             <ul className="overflow-y-auto flex-1">
-              {listStores.slice(0, visibleListCount).map((s) => (
+              {sortedListStores.slice(0, visibleListCount).map((s) => (
                 <StoreRow
                   key={s.key}
                   store={s}

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { MoveHorizontal } from "lucide-react";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 
 export interface BeforeAfterPhotoSliderProps {
   beforeUrl: string;
@@ -61,21 +62,31 @@ export const BeforeAfterPhotoSlider: React.FC<BeforeAfterPhotoSliderProps> = ({
           background: "#14160F",
         }}
       >
-        <img
-          src={afterUrl}
+        <RecapPhotoImg
+          displayUrl={afterUrl}
+          rawUrl={afterUrl}
+          width={800}
+          preferDirectThumb
+          eager
+          fit="contain"
+          darkSurface
           alt={`Latest shelf at ${storeName}${afterShort ? ` (${afterShort})` : ""}`}
-          className="absolute inset-0 w-full h-full object-contain"
-          loading="lazy"
+          className="absolute inset-0 w-full h-full"
         />
         <div
           className="absolute inset-0 overflow-hidden"
           style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
         >
-          <img
-            src={beforeUrl}
+          <RecapPhotoImg
+            displayUrl={beforeUrl}
+            rawUrl={beforeUrl}
+            width={800}
+            preferDirectThumb
+            eager
+            fit="contain"
+            darkSurface
             alt={`Earlier shelf at ${storeName}${beforeShort ? ` (${beforeShort})` : ""}`}
-            className="w-full h-full object-contain"
-            loading="lazy"
+            className="w-full h-full"
           />
         </div>
         <div
