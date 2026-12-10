@@ -164,7 +164,7 @@ export default function ProductSelector({
             ) : (
               <>
                 {/* GRID */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {pageItems.map((p) => {
                     const active = selected.includes(p.id);
 
@@ -173,24 +173,26 @@ export default function ProductSelector({
                         key={p.id}
                         onClick={() => toggle(p.id)}
                         className={`
-                          cursor-pointer rounded-2xl border 
-                          p-5 flex flex-col items-center space-y-3
-                          transition-all duration-150 shadow-sm hover:shadow-xl hover:scale-[1.02] active:scale-[0.98]
+                          cursor-pointer rounded-xl border
+                          p-4 flex flex-col items-center gap-3
+                          transition-colors duration-150
                           ${
                             active
-                              ? "border-primary bg-primary/10"
-                              : "border-base-300"
+                              ? "border-primary bg-primary/[0.06] ring-1 ring-primary/30"
+                              : "border-base-300 bg-base-100 hover:border-base-content/30"
                           }
                         `}
                       >
                         {p.image ? (
-                          <img
-                            src={p.image}
-                            alt={p.name}
-                            className="h-24 object-contain transition-transform duration-150 hover:scale-110"
-                          />
+                          <div className="w-full h-28 rounded-lg bg-base-200/60 border border-base-300/60 flex items-center justify-center p-2.5">
+                            <img
+                              src={p.image}
+                              alt={p.name}
+                              className="max-h-24 w-auto object-contain"
+                            />
+                          </div>
                         ) : (
-                          <div className="h-24 w-24 flex items-center justify-center rounded-xl bg-base-200 text-xs opacity-60">
+                          <div className="w-full h-28 flex items-center justify-center rounded-lg bg-base-200/60 border border-base-300/60 text-xs opacity-60">
                             No image
                           </div>
                         )}
@@ -206,7 +208,7 @@ export default function ProductSelector({
                           type="checkbox"
                           readOnly
                           checked={active}
-                          className="checkbox checkbox-primary"
+                          className="checkbox checkbox-sm checkbox-primary"
                         />
 
                         {error && (

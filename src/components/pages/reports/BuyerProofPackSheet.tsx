@@ -33,6 +33,7 @@ import { buyerProofReadoutUrl, pitchPublicUrl } from "@/utils/publicHosts";
 import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
 import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
 import { inputColorScheme } from "@/theme/inputColorScheme";
+import { fetchBrandKitStudioStatus } from "@/components/pages/brand-kit/brandKitStudioClient";
 import { formatDeckOpenStatus } from "./programReportHelpers";
 
 const BUYER_PACK_BOOTSTRAP_QUERY = `
@@ -238,6 +239,7 @@ const CUSTOMIZABLE_SLIDES = [
   { id: "halo", label: "2–4 Week POS Lift Halo" },
   { id: "shelf", label: "Shelf OSA & Price Compliance" },
   { id: "merchandising", label: "Merchandising & Promo Lift" },
+  { id: "shelf-concept", label: "Proposed Shelf & Cold-Box Concept" },
   { id: "stores", label: "Top Performing Doors" },
   { id: "skus", label: "Winning SKUs Scorecard" },
   { id: "voice", label: "Shopper Voice & Quotes" },
@@ -388,6 +390,7 @@ export interface BuyerProofPackSheetProps {
   initialEndDate?: string;
   initialRetailer?: string;
   initialMarket?: string;
+  initialSkuFocus?: readonly string[];
   knownRetailers?: readonly string[];
   knownMarkets?: readonly string[];
   /** Auto-package immediately on open for 1-click "Build Buyer Pack" triggers. */
@@ -403,6 +406,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   initialEndDate,
   initialRetailer = "",
   initialMarket = "",
+  initialSkuFocus,
   knownRetailers = [],
   knownMarkets = [],
   autoGenerate = false,
@@ -455,6 +459,11 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
   const [liftPreview, setLiftPreview] = useState<LiftSignalsPreview | null>(
     null,
   );
+  const [studioShelfConcept, setStudioShelfConcept] = useState<{
+    imageUrl: string;
+    format?: string | null;
+    note?: string | null;
+  } | null>(null);
   const autoGenFiredKeyRef = useRef<string | null>(null);
   const wasOpenRef = useRef(false);
 
@@ -468,11 +477,18 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
       initialRetailer && initialRetailer !== "all" ? initialRetailer.trim() : "";
     const cleanInitMkt =
       initialMarket && initialMarket !== "all" ? initialMarket.trim() : "";
+    const cleanSkuFocus = (initialSkuFocus ?? [])
+      .map((s) => s.trim())
+      .filter(Boolean);
     setRetailer(cleanInitRet);
     setCustomRetailer("");
     setMarket(cleanInitMkt);
     if (initialStartDate) setStartDate(initialStartDate);
     if (initialEndDate) setEndDate(initialEndDate);
+    setSkuFocusInput(cleanSkuFocus.join(", "));
+    if (cleanSkuFocus.length > 0) {
+      setShowSlideCustomizer(true);
+    }
     setTitleTouched(false);
     setTitle(defaultTitleFor(cleanInitRet, brandName));
     setCreatedDeck(null);
@@ -482,6 +498,7 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     initialMarket,
     initialStartDate,
     initialEndDate,
+    initialSkuFocus,
     brandName,
   ]);
 
@@ -541,6 +558,21 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
     } finally {
       setLoadingBootstrap(false);
     }
+    fetchBrandKitStudioStatus(tenantId)
+      .then((studio) => {
+        if (studio?.shelfConceptImageUrl) {
+          setStudioShelfConcept({
+            imageUrl: studio.shelfConceptImageUrl,
+            format: studio.shelfConceptFormat ?? null,
+            note: studio.shelfConceptNote ?? null,
+          });
+        } else {
+          setStudioShelfConcept(null);
+        }
+      })
+      .catch(() => {
+        setStudioShelfConcept(null);
+      });
   }, [open, tenantId]);
 
   useEffect(() => {
@@ -1427,6 +1459,81 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                             </button>
                           </div>
                         </div>
+                        {id === "shelf-concept" ? (
+                          studioShelfConcept?.imageUrl ? (
+                            <div
+                              data-testid="buyer-pack-shelf-concept-status"
+                              className="flex items-center justify-between gap-2.5 rounded-md px-2 py-1.5"
+                              style={{
+                                background: "var(--spark-surface-2)",
+                                border: "1px solid var(--spark-border)",
+                              }}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <img
+                                  src={studioShelfConcept.imageUrl}
+                                  alt="Proposed shelf concept preview"
+                                  className="w-16 aspect-video rounded object-cover shrink-0"
+                                  style={{ border: "1px solid var(--spark-border)" }}
+                                />
+                                <div className="min-w-0">
+                                  <p
+                                    className="text-[11px] font-semibold m-0"
+                                    style={{ color: "var(--spark-ok-ink)" }}
+                                  >
+                                    Studio concept ready
+                                  </p>
+                                  {studioShelfConcept.format ? (
+                                    <p
+                                      className="text-[10.5px] truncate m-0"
+                                      style={{ color: "var(--spark-text-meta)" }}
+                                    >
+                                      {studioShelfConcept.format}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onOpenChange(false);
+                                  navigate("/brand-kit");
+                                }}
+                                className="text-[11px] font-medium bg-transparent border-0 p-0 cursor-pointer hover:underline shrink-0"
+                                style={{ color: "var(--spark-text-secondary)" }}
+                              >
+                                Brand Kit →
+                              </button>
+                            </div>
+                          ) : (
+                            <div
+                              data-testid="buyer-pack-shelf-concept-empty"
+                              className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5"
+                              style={{
+                                background: "var(--spark-surface-2)",
+                                border: "1px dashed var(--spark-border)",
+                              }}
+                            >
+                              <span
+                                className="text-[11px]"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                No 16:9 shelf concept generated yet.
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onOpenChange(false);
+                                  navigate("/brand-kit");
+                                }}
+                                className="text-[11px] font-semibold bg-transparent border-0 p-0 cursor-pointer hover:underline shrink-0"
+                                style={{ color: "var(--spark-text)" }}
+                              >
+                                Generate 16:9 concept in Brand Kit → Visual Studio
+                              </button>
+                            </div>
+                          )
+                        ) : null}
                         {checked ? (
                           <input
                             type="text"

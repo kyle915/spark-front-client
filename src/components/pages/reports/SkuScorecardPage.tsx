@@ -11,9 +11,11 @@ import {
   ArrowDownUp,
   Award,
   Check,
+  Copy,
   Download,
   MessageSquareQuote,
   Palette,
+  Presentation,
   Search,
   Store,
   X,
@@ -32,6 +34,8 @@ import { SavedViewsDigestBar } from "@/pilot/SavedViewsDigestBar";
 import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import type { TenantSkuScorecardQuery as TenantSkuScorecardQueryType } from "@api/queries/__generated__/TenantSkuScorecardQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
+import { useBuyerPackStore } from "@/store/buyerPackStore";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -47,6 +51,7 @@ import {
   buildSkuScorecardCsv,
   computeDeckWinners,
   filterSkuScorecardItems,
+  formatSkuLineReviewBrief,
   pickDefaultComparisonIds,
   sortSkuScorecardItems,
   toggleComparisonSku,
@@ -1197,6 +1202,8 @@ const SkuScorecardBody: React.FC<{
   const [sortDir, setSortDir] = useState<SkuSortDir>("desc");
   const [skuSearch, setSkuSearch] = useState("");
   const [showRateColors, setShowRateColors] = useState(true);
+  const [briefCopied, setBriefCopied] = useState(false);
+  const showAlert = useAlertStore((s) => s.showAlert);
 
   const activeComparisonIds = useMemo(() => {
     const validIds = new Set(items.map((i) => i.productId));
@@ -1265,6 +1272,45 @@ const SkuScorecardBody: React.FC<{
     scope.active,
     scope.summaryLabel,
   ]);
+
+  const handleCopyLineReviewBrief = useCallback(async () => {
+    const brief = formatSkuLineReviewBrief(comparisonItems, {
+      brandName,
+      rangeLabel: range.label,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      territoryLabel: scope.active ? scope.summaryLabel : undefined,
+    });
+    if (!brief) return;
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 2000);
+      showAlert("SKU line-review brief copied.", "success");
+    } catch {
+      showAlert("Could not copy brief to clipboard.", "warning");
+    }
+  }, [
+    comparisonItems,
+    brandName,
+    range.label,
+    range.startDate,
+    range.endDate,
+    scope.active,
+    scope.summaryLabel,
+    showAlert,
+  ]);
+
+  const handleBuildFocusedDeck = useCallback(() => {
+    if (comparisonItems.length === 0) return;
+    useBuyerPackStore.getState().openBuyerPack({
+      tenantId,
+      brandName,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      skuFocus: comparisonItems.map((i) => i.productName),
+    });
+  }, [comparisonItems, tenantId, brandName, range.startDate, range.endDate]);
 
   useEffect(() => {
     onExportReady(sortedItems.length > 0 ? handleExportCsv : null);
@@ -1360,6 +1406,41 @@ const SkuScorecardBody: React.FC<{
                   retailers, and shopper taste feedback.
                 </p>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {comparisonItems.length > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="sku-copy-line-review-brief-btn"
+                      onClick={() => void handleCopyLineReviewBrief()}
+                      className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs cursor-pointer"
+                    >
+                      {briefCopied ? (
+                        <>
+                          <Check size={12} strokeWidth={2} />
+                          Copied brief
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={12} strokeWidth={1.75} />
+                          Copy Line-Review Brief
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="sku-build-focused-deck-btn"
+                      onClick={handleBuildFocusedDeck}
+                      className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold cursor-pointer"
+                    >
+                      <Presentation size={12} strokeWidth={1.75} />
+                      Build Buyer Deck for Selected SKUs
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div
                 className="flex flex-wrap items-center gap-1.5"
                 role="group"

@@ -331,3 +331,62 @@ export function buildSkuScorecardCsv(
 
   return lines.join("\n");
 }
+
+export function formatSkuLineReviewBrief(
+  items: readonly SkuScorecardItemLike[],
+  meta: {
+    brandName: string;
+    rangeLabel: string;
+    startDate: string;
+    endDate: string;
+    territoryLabel?: string;
+  },
+): string {
+  if (items.length === 0) return "";
+  const brand = (meta.brandName || "Brand").trim();
+  const scopePart = meta.territoryLabel ? ` · ${meta.territoryLabel}` : "";
+  const totalDemos = items.reduce((sum, i) => sum + i.demosCount, 0);
+  const totalSamples = items.reduce((sum, i) => sum + i.samplesCount, 0);
+  const totalUnits = items.reduce((sum, i) => sum + i.unitsSold, 0);
+
+  const lines: string[] = [
+    `${brand} — SKU Line-Review Brief (${meta.rangeLabel}: ${meta.startDate} to ${meta.endDate}${scopePart})`,
+    `Selected SKUs (${items.length}): ${totalUnits.toLocaleString("en-US")} units sold across ${totalDemos.toLocaleString("en-US")} demos (${totalSamples.toLocaleString("en-US")} samples).`,
+    "",
+  ];
+
+  for (const item of items) {
+    const upd =
+      item.unitsPerDemo != null && Number.isFinite(item.unitsPerDemo)
+        ? `${item.unitsPerDemo.toFixed(1)} u/demo`
+        : "— u/demo";
+    const conv =
+      item.conversionPct != null && Number.isFinite(item.conversionPct)
+        ? `${item.conversionPct.toFixed(1)}% conv`
+        : "— conv";
+    const firstTime =
+      item.firstTimePct != null && Number.isFinite(item.firstTimePct)
+        ? ` · ${item.firstTimePct.toFixed(0)}% first-time`
+        : "";
+    const catPart = item.category ? ` (${item.category})` : "";
+    lines.push(
+      `• ${item.productName}${catPart}: ${upd} · ${conv}${firstTime} · ${item.unitsSold.toLocaleString("en-US")} units / ${item.demosCount.toLocaleString("en-US")} demos`,
+    );
+    const topDoor = item.topRetailers[0];
+    if (topDoor) {
+      lines.push(
+        `  Top banner: ${topDoor.retailerName} (${topDoor.unitsSold.toLocaleString("en-US")} units across ${topDoor.demosCount} demos)`,
+      );
+    }
+    const topTheme =
+      item.feedbackThemes.find((t) => t.sentiment.toLowerCase() === "positive") ??
+      item.feedbackThemes[0];
+    if (topTheme) {
+      lines.push(
+        `  Shopper signal: ${topTheme.label} (${topTheme.mentionCount} mentions)`,
+      );
+    }
+  }
+
+  return lines.join("\n");
+}

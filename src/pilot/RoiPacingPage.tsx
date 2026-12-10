@@ -1,8 +1,6 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Bar } from "react-chartjs-2";
 import { Download } from "lucide-react";
-import "@/lib/sparkChartRegister";
 import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
 import {
   DeleteDemoBudgetTargetMutation,
@@ -31,6 +29,7 @@ import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
 import { syncedTargetEditorAmount } from "./roiPacingHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const FIELD_STYLE = {
   border: "1px solid var(--spark-border)",
@@ -431,32 +430,34 @@ const PacingBody: React.FC<{
               secondary: pt.targetAmount ? money(pt.targetAmount) : "—",
             }))}
           >
-            <Bar
-              data={{
-                labels: (pacing.monthlyTrend ?? []).map((pt) => pt.label),
-                datasets: [
-                  barSeries({
-                    label: "Spent",
-                    data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.spentAmount || 0)),
-                    color: seriesColor(0),
-                  }),
-                  barSeries({
-                    label: "Committed",
-                    data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.committedAmount || 0)),
-                    color: seriesColor(3),
-                  }),
-                  barSeries({
-                    label: "Target",
-                    data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.targetAmount || 0)),
-                    color: seriesColor(1),
-                  }),
-                ],
-              }}
-              options={chartOptions<"bar">({
-                legend: true,
-                format: (v) => `$${Math.round(v).toLocaleString("en-US")}`,
-              })}
-            />
+            <Suspense fallback={null}>
+              <LazyBarCanvas
+                data={{
+                  labels: (pacing.monthlyTrend ?? []).map((pt) => pt.label),
+                  datasets: [
+                    barSeries({
+                      label: "Spent",
+                      data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.spentAmount || 0)),
+                      color: seriesColor(0),
+                    }),
+                    barSeries({
+                      label: "Committed",
+                      data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.committedAmount || 0)),
+                      color: seriesColor(3),
+                    }),
+                    barSeries({
+                      label: "Target",
+                      data: (pacing.monthlyTrend ?? []).map((pt) => Number(pt.targetAmount || 0)),
+                      color: seriesColor(1),
+                    }),
+                  ],
+                }}
+                options={chartOptions<"bar">({
+                  legend: true,
+                  format: (v) => `$${Math.round(v).toLocaleString("en-US")}`,
+                })}
+              />
+            </Suspense>
           </ChartBlock>
           <p className="text-xs" style={META}>
             Rolling 6-month actual spend, committed demos, and monthly budget targets.

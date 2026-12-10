@@ -1,4 +1,5 @@
 import React, {
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -9,7 +10,6 @@ import React, {
 import { Link } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
-import { Bar, Line } from "react-chartjs-2";
 import {
   AlertTriangle,
   Camera,
@@ -20,7 +20,6 @@ import {
   Tag,
   TrendingUp,
 } from "lucide-react";
-import "@/lib/sparkChartRegister";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import {
@@ -32,6 +31,9 @@ import {
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAppearance } from "@/theme/appearance";
+
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
+const LazyLineCanvas = lazy(() => import("@/components/charts/LazyLineCanvas"));
 import {
   barSeries,
   chartOptions,
@@ -521,28 +523,30 @@ const ShelfVoiceBody: React.FC<{
               secondary: w.priceTagRatePct != null ? `${w.priceTagRatePct}%` : "—",
             }))}
           >
-            <Line
-              data={{
-                labels: (hub.weeklyTrend ?? []).map((w) => w.weekStart),
-                datasets: [
-                  lineSeries({
-                    label: "OSA %",
-                    data: (hub.weeklyTrend ?? []).map((w) => w.osaRatePct ?? null),
-                    color: seriesColor(0),
-                  }),
-                  lineSeries({
-                    label: "Price tag %",
-                    data: (hub.weeklyTrend ?? []).map((w) => w.priceTagRatePct ?? null),
-                    color: seriesColor(3),
-                  }),
-                ],
-              }}
-              options={chartOptions<"line">({
-                legend: true,
-                format: percentLabel,
-              })}
-              plugins={[hoverCrosshairPlugin]}
-            />
+            <Suspense fallback={null}>
+              <LazyLineCanvas
+                data={{
+                  labels: (hub.weeklyTrend ?? []).map((w) => w.weekStart),
+                  datasets: [
+                    lineSeries({
+                      label: "OSA %",
+                      data: (hub.weeklyTrend ?? []).map((w) => w.osaRatePct ?? null),
+                      color: seriesColor(0),
+                    }),
+                    lineSeries({
+                      label: "Price tag %",
+                      data: (hub.weeklyTrend ?? []).map((w) => w.priceTagRatePct ?? null),
+                      color: seriesColor(3),
+                    }),
+                  ],
+                }}
+                options={chartOptions<"line">({
+                  legend: true,
+                  format: percentLabel,
+                })}
+                plugins={[hoverCrosshairPlugin]}
+              />
+            </Suspense>
           </ChartBlock>
           <p className="text-xs" style={META}>
             Weekly compliance trajectory across audited shelf visits in this date window.
@@ -562,20 +566,22 @@ const ShelfVoiceBody: React.FC<{
               value: m.osaRatePct,
             }))}
           >
-            <Bar
-              data={{
-                labels: marketOsaRows.slice(0, 10).map((m) => m.market),
-                datasets: [
-                  barSeries({
-                    label: "OSA %",
-                    data: marketOsaRows.slice(0, 10).map((m) => m.osaRatePct),
-                    horizontal: true,
-                  }),
-                ],
-              }}
-              options={chartOptions<"bar">({ horizontal: true })}
-              plugins={[everyValue]}
-            />
+            <Suspense fallback={null}>
+              <LazyBarCanvas
+                data={{
+                  labels: marketOsaRows.slice(0, 10).map((m) => m.market),
+                  datasets: [
+                    barSeries({
+                      label: "OSA %",
+                      data: marketOsaRows.slice(0, 10).map((m) => m.osaRatePct),
+                      horizontal: true,
+                    }),
+                  ],
+                }}
+                options={chartOptions<"bar">({ horizontal: true })}
+                plugins={[everyValue]}
+              />
+            </Suspense>
           </ChartBlock>
           <p className="text-xs" style={META}>
             Lowest-compliance markets listed first — switch to Table to copy rows.

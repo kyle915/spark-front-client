@@ -45,24 +45,35 @@ export default function FormWizard({
     <div className="w-full max-w-[760px] mx-auto space-y-6">
       <WizardProgressBar step={current} total={total} />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] opacity-55 mb-1 tab-num">
+            Step {current + 1} of {total}
+          </p>
+          <h1 className="editorial-serif text-xl sm:text-2xl font-semibold tracking-tight">
             {steps[current].title}
           </h1>
           {steps[current].description && (
-            <p className="opacity-60 text-xs sm:text-sm">
+            <p className="opacity-65 text-xs sm:text-sm mt-0.5">
               {steps[current].description}
             </p>
           )}
         </div>
 
-        <div className="flex gap-2 flex-wrap sm:justify-end">
+        <div
+          className="flex items-center gap-1.5 flex-wrap sm:justify-end"
+          aria-label={`Step ${current + 1} of ${total}`}
+        >
           {steps.map((_, i) => (
             <div
               key={i}
-              className={`w-3 h-3 rounded-full transition-all duration-300
-                ${i === current ? "bg-primary scale-110" : "bg-base-300"}`}
+              className={`h-1.5 rounded-full transition-all duration-200 ${
+                i === current
+                  ? "w-6 bg-primary"
+                  : i < current
+                    ? "w-2.5 bg-primary/45"
+                    : "w-2.5 bg-base-300"
+              }`}
             />
           ))}
         </div>
@@ -71,7 +82,7 @@ export default function FormWizard({
       <div className="relative min-h-60 sm:min-h-[300px]">
         <div
           key={current}
-          className="spark-wizard-step-enter card bg-base-100 p-5 sm:p-6 md:p-8 shadow-xl rounded-2xl border border-base-300/50"
+          className="spark-wizard-step-enter spark-card p-5 sm:p-6 md:p-8"
         >
           {steps[current].content}
         </div>

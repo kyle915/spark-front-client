@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s21",
+    date: "December 10, 2026",
+    title: "Shelf Concept Customization in Buyer Decks, Store Drawer Quick Actions, POS & SKU Briefs & Faster Charts",
+    items: [
+      "Toggle, reorder, and annotate the Proposed Shelf & Cold-Box Concept slide directly inside the Buyer Proof Pack builder — complete with a live thumbnail preview when your studio concept is ready or a quick shortcut to Brand Kit → Visual Studio.",
+      "Turn side-by-side flavor comparisons and register results into buyer-ready materials in one click with Copy Line-Review Brief and Build Buyer Deck for Selected SKUs on Flavor & SKU Scorecard, plus Copy POS Velocity Brief and Package into Buyer Deck on Retailer POS.",
+      "Share a door's public Store Dossier or launch a pre-filled Book Repeat Demo request straight from the slide-over store profile drawer across every report, schedule, and recap view, alongside refreshed editorial styling on shared visit links and faster chart loading.",
+    ],
+  },
+  {
     id: "2026-12-10s20",
     date: "December 10, 2026",
     title: "Cleaner Pre-Shift Stock Check Ledger on Home & Live Schedule",

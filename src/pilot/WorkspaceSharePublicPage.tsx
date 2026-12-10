@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import { Check, Copy, Printer } from "lucide-react";
+import { RecapDocument } from "@/recap/RecapDocument";
+import PublicDeadLink from "@/public/PublicDeadLink";
+import { formatEventDate } from "@/utils/eventLabel";
 
 interface SharedVisitPayload {
   ok: boolean;
@@ -26,10 +30,16 @@ function apiBaseUrl(): string {
   }
 }
 
+function formatStat(val: number | null | undefined): string {
+  if (val == null || !Number.isFinite(val)) return "—";
+  return val.toLocaleString("en-US");
+}
+
 export const WorkspaceSharePublicPage: React.FC = () => {
   const { token = "" } = useParams<{ token: string }>();
   const [data, setData] = useState<SharedVisitPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,97 +66,203 @@ export const WorkspaceSharePublicPage: React.FC = () => {
     };
   }, [token]);
 
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* ignore clipboard error on restricted origins */
+    }
+  };
+
+  if (loading) {
+    return (
+      <RecapDocument page>
+        <div
+          className="space-y-6 py-4"
+          aria-busy="true"
+          aria-label="Loading shared field recap"
+        >
+          <div className="space-y-2.5">
+            <div className="skeleton-block" style={{ height: 11, width: 150 }} />
+            <div className="skeleton-block" style={{ height: 36, width: "62%" }} />
+            <div className="skeleton-block" style={{ height: 14, width: "38%" }} />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="skeleton-block"
+                style={{ height: 82, borderRadius: 10 }}
+              />
+            ))}
+          </div>
+        </div>
+      </RecapDocument>
+    );
+  }
+
+  if (!data?.ok) {
+    return (
+      <PublicDeadLink
+        eyebrow="Shared Field Recap"
+        title="This shared recap link is unavailable"
+        message={
+          data?.message ||
+          "This link has expired or was revoked by the brand workspace."
+        }
+      />
+    );
+  }
+
+  const visit = data.visit;
+  const formattedDate = visit?.visitDate
+    ? formatEventDate(visit.visitDate) || visit.visitDate
+    : null;
+
   return (
-    <div
-      className="min-h-[100dvh] py-10 px-4"
-      style={{ background: "#faf7f1", color: "#1c1917" }}
+    <RecapDocument
+      page
+      status="APPROVED"
+      brandName={data.brandName}
+      actions={
+        <div className="flex items-center gap-1.5 print:hidden">
+          <button
+            type="button"
+            onClick={() => void handleCopyLink()}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {copied ? (
+              <>
+                <Check size={12} strokeWidth={2.2} />
+                <span>Copied link</span>
+              </>
+            ) : (
+              <>
+                <Copy size={12} strokeWidth={1.85} />
+                <span>Copy link</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Printer size={12} strokeWidth={1.85} />
+            <span>Print / Save PDF</span>
+          </button>
+        </div>
+      }
     >
       <div
-        className="max-w-xl mx-auto rounded-2xl p-6 md:p-8 shadow-sm space-y-5"
-        style={{ background: "#ffffff", border: "1px solid #e7e5e4" }}
+        data-testid="workspace-share-public-doc"
+        className="space-y-6"
       >
-        {loading ? (
-          <p className="text-sm" style={{ color: "#57534e" }}>
-            Loading shared field recap…
+        <div
+          className="pb-5 space-y-2"
+          style={{ borderBottom: "1px solid var(--spark-border)" }}
+        >
+          <p
+            className="mono text-[10px] font-semibold uppercase tracking-[0.18em] m-0"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            Approved Field Activation Recap
           </p>
-        ) : !data?.ok ? (
-          <div className="space-y-2">
-            <p
-              className="text-xs font-semibold uppercase tracking-wider"
-              style={{ color: "#991b1b" }}
+          <h1
+            className="editorial-serif text-3xl sm:text-4xl font-semibold tracking-tight m-0"
+            style={{ color: "var(--spark-text)" }}
+          >
+            {visit?.storeLabel || data.brandName || "Field Activation"}
+          </h1>
+          <p
+            className="text-xs tab-num m-0"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            {[
+              data.brandName || null,
+              formattedDate ? `Visit date: ${formattedDate}` : null,
+              "Verified Visit",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+
+        {visit ? (
+          <dl
+            className="grid grid-cols-1 sm:grid-cols-3 rounded-xl overflow-hidden m-0"
+            style={{
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <div
+              className="p-4 sm:p-5"
+              style={{ borderBottom: "1px solid var(--spark-border)" }}
             >
-              Link Unavailable
-            </p>
-            <h1 className="text-xl font-bold" style={{ color: "#1c1917" }}>
-              This shared recap link is unavailable
-            </h1>
-            <p className="text-sm" style={{ color: "#57534e" }}>
-              {data?.message || "This link has expired or was revoked by the brand workspace."}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-3 border-b pb-4" style={{ borderColor: "#e7e5e4" }}>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "#57534e" }}>
-                  Approved Field Activation Recap
-                </p>
-                <h1 className="text-2xl font-bold mt-1" style={{ color: "#1c1917" }}>
-                  {data.brandName}
-                </h1>
-              </div>
-              <span
-                className="px-3 py-1 rounded-full text-xs font-bold"
-                style={{ background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0" }}
+              <dt
+                className="label-mini"
+                style={{ color: "var(--spark-text-meta)" }}
               >
-                Verified Visit
-              </span>
+                Samples distributed
+              </dt>
+              <dd
+                className="m-0 mt-1.5 text-2xl sm:text-3xl font-semibold tab-num"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {formatStat(visit.samplesDistributed)}
+              </dd>
             </div>
+            <div
+              className="p-4 sm:p-5 sm:border-l"
+              style={{
+                borderColor: "var(--spark-border)",
+                borderBottom: "1px solid var(--spark-border)",
+              }}
+            >
+              <dt
+                className="label-mini"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Shoppers sampled
+              </dt>
+              <dd
+                className="m-0 mt-1.5 text-2xl sm:text-3xl font-semibold tab-num"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {formatStat(visit.consumersSampled)}
+              </dd>
+            </div>
+            <div
+              className="p-4 sm:p-5 sm:border-l"
+              style={{ borderColor: "var(--spark-border)" }}
+            >
+              <dt
+                className="label-mini"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Observed units sold
+              </dt>
+              <dd
+                className="m-0 mt-1.5 text-2xl sm:text-3xl font-semibold tab-num"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {formatStat(visit.repObservedUnits)}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
 
-            {data.visit ? (
-              <div className="space-y-4">
-                <div>
-                  <p className="text-xs uppercase tracking-wider" style={{ color: "#78716c" }}>
-                    Account / Store
-                  </p>
-                  <p className="text-lg font-semibold" style={{ color: "#1c1917" }}>
-                    {data.visit.storeLabel}
-                  </p>
-                  <p className="text-xs mt-0.5" style={{ color: "#57534e" }}>
-                    Visit Date: {data.visit.visitDate}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-xl p-3" style={{ background: "#fafaf9", border: "1px solid #e7e5e4" }}>
-                    <p className="text-xs" style={{ color: "#78716c" }}>Samples</p>
-                    <p className="text-xl font-bold mt-1" style={{ color: "#1c1917" }}>
-                      {data.visit.samplesDistributed ?? "—"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl p-3" style={{ background: "#fafaf9", border: "1px solid #e7e5e4" }}>
-                    <p className="text-xs" style={{ color: "#78716c" }}>Shoppers</p>
-                    <p className="text-xl font-bold mt-1" style={{ color: "#1c1917" }}>
-                      {data.visit.consumersSampled ?? "—"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl p-3" style={{ background: "#fafaf9", border: "1px solid #e7e5e4" }}>
-                    <p className="text-xs" style={{ color: "#78716c" }}>Observed Units</p>
-                    <p className="text-xl font-bold mt-1" style={{ color: "#1c1917" }}>
-                      {data.visit.repObservedUnits ?? "—"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            <p className="text-xs pt-2" style={{ color: "#78716c" }}>
-              Shared from {data.brandName}&apos;s Spark workspace · Revocable read-only link
-            </p>
-          </>
-        )}
+        <p
+          className="text-xs pt-2 m-0"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          Shared from {data.brandName}&apos;s Spark workspace · Revocable read-only link
+        </p>
       </div>
-    </div>
+    </RecapDocument>
   );
 };
 

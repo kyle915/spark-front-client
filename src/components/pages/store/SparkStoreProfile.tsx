@@ -1,4 +1,5 @@
 import {
+  lazy,
   Suspense,
   useEffect,
   useMemo,
@@ -9,7 +10,6 @@ import {
 } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Bar } from "react-chartjs-2";
 import {
   Camera,
   Check,
@@ -22,7 +22,6 @@ import {
   MoreHorizontal,
   RotateCcw,
 } from "lucide-react";
-import "@/lib/sparkChartRegister";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import ChartBlock from "@/components/charts/ChartBlock";
@@ -70,6 +69,7 @@ const COMMENT_KIND: Record<string, string> = {
 
 const CONTACT_SHEET_MAX = 4;
 const haloLabels = valueLabels("all");
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 
 function downloadStoreCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
   const esc = (v: string | number | null | undefined) => {
@@ -175,13 +175,28 @@ function formatSavedTimestamp(iso: string | null | undefined): string {
   });
 }
 
+export interface ResolvedStoreMeta {
+  shareToken: string | null;
+  address: string | null;
+  state: string | null;
+  topSkus: string[];
+}
+
 export const StoreProfileContent: React.FC<{
   tenantId: string;
   storeKey: string;
   inDrawer?: boolean;
   onNavigateAway?: () => void;
   onResolvedTitle?: (title: string) => void;
-}> = ({ tenantId, storeKey, inDrawer = false, onNavigateAway, onResolvedTitle }) => {
+  onResolvedStoreMeta?: (meta: ResolvedStoreMeta) => void;
+}> = ({
+  tenantId,
+  storeKey,
+  inDrawer = false,
+  onNavigateAway,
+  onResolvedTitle,
+  onResolvedStoreMeta,
+}) => {
   useAppearance();
   const navigate = useNavigate();
   const { isAdmin, isClient, canToggleRole } = useSparkRole();
@@ -221,6 +236,21 @@ export const StoreProfileContent: React.FC<{
       onResolvedTitle(store.name);
     }
   }, [store?.name, onResolvedTitle]);
+
+  useEffect(() => {
+    if (!store || !onResolvedStoreMeta) return;
+    const topSkus = [...(store.products ?? [])]
+      .sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0))
+      .map((p) => p.label.trim())
+      .filter(Boolean)
+      .slice(0, 5);
+    onResolvedStoreMeta({
+      shareToken: store.shareToken ?? null,
+      address: store.address ?? null,
+      state: store.state ?? null,
+      topSkus,
+    });
+  }, [store, onResolvedStoreMeta]);
 
   useEffect(() => {
     setLightboxIndex(null);
@@ -706,15 +736,17 @@ export const StoreProfileContent: React.FC<{
                 value: metricMeta.isPct ? `${p.conversion}%` : p[visitChartMetric],
               }))}
             >
-              <Bar
-                data={{
-                  labels: pts.map((p) => p.label),
-                  datasets: [barSeries({ label: metricMeta.header, data: vals })],
-                }}
-                options={chartOptions<"bar">({
-                  format: metricMeta.isPct ? percentLabel : undefined,
-                })}
-              />
+              <Suspense fallback={null}>
+                <LazyBarCanvas
+                  data={{
+                    labels: pts.map((p) => p.label),
+                    datasets: [barSeries({ label: metricMeta.header, data: vals })],
+                  }}
+                  options={chartOptions<"bar">({
+                    format: metricMeta.isPct ? percentLabel : undefined,
+                  })}
+                />
+              </Suspense>
             </ChartBlock>
           );
         })()}
@@ -1051,20 +1083,22 @@ export const StoreProfileContent: React.FC<{
             secondary: w.liftPct != null ? `${w.liftPct > 0 ? "+" : ""}${w.liftPct}%` : "—",
           }))}
         >
-          <Bar
-            data={{
-              labels: store.posHalo.weeks.map((w) => w.label),
-              datasets: [
-                barSeries({
-                  label: "Avg POS units",
-                  data: store.posHalo.weeks.map((w) => w.avgUnits),
-                  emphasis: peakIndex(store.posHalo.weeks.map((w) => w.avgUnits)),
-                }),
-              ],
-            }}
-            options={chartOptions<"bar">()}
-            plugins={[haloLabels]}
-          />
+          <Suspense fallback={null}>
+            <LazyBarCanvas
+              data={{
+                labels: store.posHalo.weeks.map((w) => w.label),
+                datasets: [
+                  barSeries({
+                    label: "Avg POS units",
+                    data: store.posHalo.weeks.map((w) => w.avgUnits),
+                    emphasis: peakIndex(store.posHalo.weeks.map((w) => w.avgUnits)),
+                  }),
+                ],
+              }}
+              options={chartOptions<"bar">()}
+              plugins={[haloLabels]}
+            />
+          </Suspense>
         </ChartBlock>
       </Section>
     ) : null;

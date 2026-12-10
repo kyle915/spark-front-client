@@ -1,9 +1,7 @@
-import React, { Suspense, useMemo, useRef, useState, useTransition } from "react";
+import React, { lazy, Suspense, useMemo, useRef, useState, useTransition } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { Bar } from "react-chartjs-2";
 import { QRCodeCanvas } from "qrcode.react";
 import { Check, Copy, Download, QrCode, Search, Ticket, X } from "lucide-react";
-import "@/lib/sparkChartRegister";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -29,6 +27,7 @@ import {
 } from "./clientRebatesHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const FIELD_STYLE = {
   border: "1px solid var(--spark-border)",
@@ -520,24 +519,26 @@ const RebatesBody: React.FC<{
               secondary: w.submitted,
             }))}
           >
-            <Bar
-              data={{
-                labels: weeklyTrend.map((w) => w.weekStart),
-                datasets: [
-                  barSeries({
-                    label: "Submitted",
-                    data: weeklyTrend.map((w) => w.submitted),
-                    color: seriesColor(0),
-                  }),
-                  barSeries({
-                    label: "Validated",
-                    data: weeklyTrend.map((w) => w.validated),
-                    color: seriesColor(3),
-                  }),
-                ],
-              }}
-              options={chartOptions<"bar">({ legend: true })}
-            />
+            <Suspense fallback={null}>
+              <LazyBarCanvas
+                data={{
+                  labels: weeklyTrend.map((w) => w.weekStart),
+                  datasets: [
+                    barSeries({
+                      label: "Submitted",
+                      data: weeklyTrend.map((w) => w.submitted),
+                      color: seriesColor(0),
+                    }),
+                    barSeries({
+                      label: "Validated",
+                      data: weeklyTrend.map((w) => w.validated),
+                      color: seriesColor(3),
+                    }),
+                  ],
+                }}
+                options={chartOptions<"bar">({ legend: true })}
+              />
+            </Suspense>
           </ChartBlock>
         </section>
       ) : null}

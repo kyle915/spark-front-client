@@ -107,6 +107,7 @@ function BuyerPackHost() {
         initialMarket={target?.market ?? ""}
         initialStartDate={target?.startDate}
         initialEndDate={target?.endDate}
+        initialSkuFocus={target?.skuFocus}
         autoGenerate={Boolean(target?.autoGenerate)}
       />
     </Suspense>

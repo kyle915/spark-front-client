@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s21o",
+    date: "December 10, 2026",
+    title: "Pitch Shelf-Concept Customizer, StoreSheet Quick Actions, Walk-Up Split Triage, POS/SKU Deck Handoffs & Deferred Chart.js",
+    staffOnly: true,
+    items: [
+      "Added `shelf-concept` to `CUSTOMIZABLE_SLIDES` in `BuyerProofPackSheet.tsx` with live `fetchBrandKitStudioStatus` thumbnail/Visual Studio shortcut, extended `BuyerPackTarget` (`buyerPackStore.ts` + `Layout.tsx`) with `skuFocus?: string[]`, and added `formatSkuLineReviewBrief` + 1-click Copy Line-Review Brief and Build Buyer Deck for Selected SKUs on `SkuScorecardPage.tsx`.",
+      "Wired `onResolvedStoreMeta` from `SparkStoreProfile.tsx` into `StoreSheet.tsx` for universal 1-click Copy Dossier and Book Repeat Demo header actions; added `formatPosVelocityBrief` / `derivePrimaryPosRetailer` and Copy POS Velocity Brief + Package into Buyer Deck on `RetailerPosPage.tsx`.",
+      "Built `WalkupQuickInspectPane.tsx` docked Split-Pane inspector with `j`/`k`/`c`/`r`/`Escape` keyboard triage shortcuts and lazy-loaded `SparkConfirm` in `SparkWalkups.tsx`; completed Wave 3 editorial/anti-AI parity across `WorkspaceSharePublicPage.tsx` (`RecapDocument` + `PublicDeadLink`), `FormWizard.tsx`, `ProductSelector.tsx`, and `IndependentContractorAgreement.tsx`; and deferred `vendor-charts` (`171 kB`) off first paint via `LazyBarCanvas.tsx` / `LazyLineCanvas.tsx` across `SparkStoreProfile`, `ClientRebatesPage`, `ShelfVoicePage`, `RetailerPosPage`, and `RoiPacingPage`.",
+    ],
+  },
+  {
     id: "2026-12-10s20o",
     date: "December 10, 2026",
     title: "Studio Dispatch Ledger Redesign for 72h Pre-Shift Guardrail & Wave Schedule Callouts",
@@ -279,6 +290,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s21o",
+  "2026-12-10s21",
   "2026-12-10s20o",
   "2026-12-10s20",
   "2026-12-10s19o",

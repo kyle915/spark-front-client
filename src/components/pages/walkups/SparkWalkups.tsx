@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { ArrowUpRight, Check, Search, X } from "lucide-react";
+import { ArrowUpRight, Check, PanelRight, Search, X } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { WalkupShiftsQuery } from "@/api/queries/WalkupShiftsQuery";
 import type { WalkupShiftsQuery as WalkupShiftsQueryType } from "@api/queries/__generated__/WalkupShiftsQuery.graphql";
@@ -15,12 +15,14 @@ import type { WalkupMutationsRejectMutation as RejectType } from "@api/mutations
 import type { WalkupMutationsBulkConfirmMutation as BulkConfirmType } from "@api/mutations/__generated__/WalkupMutationsBulkConfirmMutation.graphql";
 import type { WalkupMutationsBulkRejectMutation as BulkRejectType } from "@api/mutations/__generated__/WalkupMutationsBulkRejectMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
-import SparkConfirm from "@/shared/SparkConfirm";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SidebarTabCount from "@/shared/SidebarTabCount";
 import StandingCheckinStudio from "./StandingCheckinStudio";
 import CheckinIssuesCard from "./CheckinIssuesCard";
 import ClockLinks from "./ClockLinks";
+import WalkupQuickInspectPane from "./WalkupQuickInspectPane";
+
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import { programChangeNote } from "./walkupProgramChange";
 import { createdStoreLink, storeChangeNote, storeChangeOverrideNote } from "./walkupStoreChange";
 import {
@@ -109,6 +111,26 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   );
   const busy = confirming || rejecting || bulkConfirming || bulkRejecting;
   const [rejectPrompt, setRejectPrompt] = useState<RejectPrompt | null>(null);
+  const [splitInspect, setSplitInspect] = useState(false);
+  const [inspectUuid, setInspectUuid] = useState<string | null>(null);
+
+  const inspectedIndex = useMemo(() => {
+    if (rows.length === 0) return -1;
+    if (!inspectUuid) return 0;
+    const idx = rows.findIndex((r) => r.ambassadorEventUuid === inspectUuid);
+    return idx >= 0 ? idx : 0;
+  }, [rows, inspectUuid]);
+  const inspectedRow = inspectedIndex >= 0 ? rows[inspectedIndex] : null;
+
+  const stepInspect = useCallback(
+    (delta: number) => {
+      if (rows.length === 0) return;
+      const cur = inspectedIndex >= 0 ? inspectedIndex : 0;
+      const nextIdx = Math.max(0, Math.min(rows.length - 1, cur + delta));
+      setInspectUuid(rows[nextIdx].ambassadorEventUuid);
+    },
+    [rows, inspectedIndex],
+  );
 
   // Bulk triage: select pending walk-ups and confirm/reject them in one go.
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -154,25 +176,102 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
     });
   };
 
-  const onConfirm = (r: Row) => {
-    commitConfirm({
-      variables: { input: { ambassadorEventUuid: r.ambassadorEventUuid } },
-      onCompleted: (resp) => {
-        const ok = resp.confirmWalkupShift?.success;
-        showAlert(
-          resp.confirmWalkupShift?.message ||
-            (ok ? "Confirmed." : "Couldn't confirm."),
-          ok ? "success" : "error",
-        );
-        if (ok) bump();
-      },
-      onError: (e) => showAlert(e.message, "error"),
-    });
-  };
+  const onConfirm = useCallback(
+    (r: Row, advanceToUuid?: string | null) => {
+      commitConfirm({
+        variables: { input: { ambassadorEventUuid: r.ambassadorEventUuid } },
+        onCompleted: (resp) => {
+          const ok = resp.confirmWalkupShift?.success;
+          showAlert(
+            resp.confirmWalkupShift?.message ||
+              (ok ? "Confirmed." : "Couldn't confirm."),
+            ok ? "success" : "error",
+          );
+          if (ok) {
+            if (advanceToUuid !== undefined) {
+              setInspectUuid(advanceToUuid);
+            }
+            bump();
+          }
+        },
+        onError: (e) => showAlert(e.message, "error"),
+      });
+    },
+    [commitConfirm, showAlert, bump],
+  );
 
-  const onReject = (r: Row) => {
+  const onConfirmAndNext = useCallback(
+    (r: Row) => {
+      const idx = rows.findIndex((item) => item.ambassadorEventUuid === r.ambassadorEventUuid);
+      const nextRow =
+        idx >= 0 && idx + 1 < rows.length
+          ? rows[idx + 1]
+          : idx > 0
+            ? rows[idx - 1]
+            : null;
+      onConfirm(r, nextRow ? nextRow.ambassadorEventUuid : null);
+    },
+    [rows, onConfirm],
+  );
+
+  const onReject = useCallback((r: Row) => {
     setRejectPrompt({ kind: "one", row: r });
-  };
+  }, []);
+
+  useEffect(() => {
+    if (rows.length === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (rejectPrompt) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? "";
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === "j") {
+        e.preventDefault();
+        if (!splitInspect) {
+          setSplitInspect(true);
+          setInspectUuid(rows[0].ambassadorEventUuid);
+        } else {
+          stepInspect(1);
+        }
+      } else if (key === "k") {
+        e.preventDefault();
+        if (!splitInspect) {
+          setSplitInspect(true);
+          setInspectUuid(rows[0].ambassadorEventUuid);
+        } else {
+          stepInspect(-1);
+        }
+      } else if (key === "c" && splitInspect && inspectedRow && !inspectedRow.isApproved && !busy) {
+        e.preventDefault();
+        onConfirmAndNext(inspectedRow);
+      } else if (key === "r" && splitInspect && inspectedRow && !busy) {
+        e.preventDefault();
+        onReject(inspectedRow);
+      } else if (e.key === "Escape" && splitInspect) {
+        setSplitInspect(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    rows,
+    rejectPrompt,
+    splitInspect,
+    inspectedRow,
+    busy,
+    stepInspect,
+    onConfirmAndNext,
+    onReject,
+  ]);
 
   const confirmReject = () => {
     if (!rejectPrompt || busy) return;
@@ -307,6 +406,38 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
           ))}
         </div>
 
+        <button
+          type="button"
+          data-testid="walkups-split-inspect-toggle"
+          onClick={() => {
+            setSplitInspect((prev) => {
+              const next = !prev;
+              if (next && !inspectUuid && rows.length > 0) {
+                setInspectUuid(rows[0].ambassadorEventUuid);
+              }
+              return next;
+            });
+          }}
+          aria-pressed={splitInspect}
+          aria-label="Split inspect pane"
+          title="Dock Quick Inspect side-by-side while triaging (j/k navigate, c confirm, r reject)"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+          style={{
+            background: splitInspect
+              ? "var(--spark-selected-bg)"
+              : "var(--spark-surface)",
+            color: splitInspect
+              ? "var(--spark-selected-ink)"
+              : "var(--spark-text-secondary)",
+            border: splitInspect
+              ? "1px solid transparent"
+              : "1px solid var(--spark-border)",
+          }}
+        >
+          <PanelRight size={13} strokeWidth={1.85} aria-hidden="true" />
+          <span>Split</span>
+        </button>
+
         {hasActiveFilters ? (
           <button
             type="button"
@@ -389,13 +520,32 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
           </div>
         </div>
       )}
+      <div
+        className={
+          splitInspect && inspectedRow
+            ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-4 items-start"
+            : "flex flex-col gap-3"
+        }
+      >
+      <div className="flex flex-col gap-3 min-w-0">
       {rows.map((r) => {
         const isSelected = !r.isApproved && selected.has(r.ambassadorEventUuid);
+        const isInspected =
+          splitInspect && inspectedRow?.ambassadorEventUuid === r.ambassadorEventUuid;
         return (
         <div
           key={r.ambassadorEventUuid}
-          className={`spark-card p-4 ${isSelected ? "spark-row-selected" : ""}`}
-          style={{ borderRadius: 16 }}
+          onClick={(e) => {
+            if (!splitInspect) return;
+            const target = e.target as HTMLElement | null;
+            if (target?.closest("button, a, input, select, textarea")) return;
+            setInspectUuid(r.ambassadorEventUuid);
+          }}
+          className={`spark-card p-4 ${isSelected ? "spark-row-selected" : ""} ${splitInspect ? "cursor-pointer" : ""}`}
+          style={{
+            borderRadius: 16,
+            borderColor: isInspected ? "var(--spark-text)" : undefined,
+          }}
         >
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -571,27 +721,54 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
         </div>
         );
       })}
-      {rejectPrompt ? (
-        <SparkConfirm
-          tone="danger"
-          kicker="Reject"
-          title={
-            rejectPrompt.kind === "bulk"
-              ? `Reject ${selectedList.length} walk-up${selectedList.length === 1 ? "" : "s"}`
-              : `Reject ${rejectPrompt.row.ambassadorName}`
-          }
-          body={
-            rejectPrompt.kind === "bulk"
-              ? "This removes their clock-ins."
-              : `This removes the clock-in for ${rejectPrompt.row.eventName}.`
-          }
-          confirmLabel="Reject"
+      </div>
+      {splitInspect && inspectedRow ? (
+        <WalkupQuickInspectPane
+          row={inspectedRow}
+          index={inspectedIndex}
+          total={rows.length}
           busy={busy}
-          onConfirm={confirmReject}
-          onCancel={() => {
-            if (!busy) setRejectPrompt(null);
+          onPrev={() => stepInspect(-1)}
+          onNext={() => stepInspect(1)}
+          onConfirmAndNext={(row) => {
+            const match = rows.find(
+              (item) => item.ambassadorEventUuid === row.ambassadorEventUuid,
+            );
+            if (match) onConfirmAndNext(match);
           }}
+          onReject={(row) => {
+            const match = rows.find(
+              (item) => item.ambassadorEventUuid === row.ambassadorEventUuid,
+            );
+            if (match) onReject(match);
+          }}
+          onClose={() => setSplitInspect(false)}
         />
+      ) : null}
+      </div>
+      {rejectPrompt ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker="Reject"
+            title={
+              rejectPrompt.kind === "bulk"
+                ? `Reject ${selectedList.length} walk-up${selectedList.length === 1 ? "" : "s"}`
+                : `Reject ${rejectPrompt.row.ambassadorName}`
+            }
+            body={
+              rejectPrompt.kind === "bulk"
+                ? "This removes their clock-ins."
+                : `This removes the clock-in for ${rejectPrompt.row.eventName}.`
+            }
+            confirmLabel="Reject"
+            busy={busy}
+            onConfirm={confirmReject}
+            onCancel={() => {
+              if (!busy) setRejectPrompt(null);
+            }}
+          />
+        </Suspense>
       ) : null}
       {selectedList.length > 0 ? (
         <div

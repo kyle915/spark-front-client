@@ -386,12 +386,12 @@ export default function IndependentContractorAgreementPage() {
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
         <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:gap-8">
           <aside className="lg:sticky lg:top-6 lg:self-start">
-            <div className="rounded-3xl border border-base-300 bg-base-100 shadow-sm">
+            <div className="rounded-2xl border border-base-300 bg-base-100">
               <div className="border-b border-base-300 p-5">
-                <div className="badge badge-primary badge-outline mb-3">
+                <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-base-content/60 mb-2">
                   Spark by Ignite
-                </div>
-                <h1 className="text-xl font-bold leading-tight text-base-content">
+                </p>
+                <h1 className="editorial-serif text-lg font-semibold leading-tight text-base-content">
                   Table of Contents
                 </h1>
               </div>
@@ -408,10 +408,10 @@ export default function IndependentContractorAgreementPage() {
                             setManualScroll,
                           )
                         }
-                        className={`w-full rounded-xl px-3 py-2 text-left text-sm font-semibold leading-snug transition
+                        className={`w-full rounded-lg px-3 py-2 text-left text-sm font-semibold leading-snug transition
                         ${
                           activeSection === section.id
-                            ? "bg-primary text-primary-content"
+                            ? "bg-base-content text-base-100"
                             : "text-base-content hover:bg-base-200"
                         }`}
                       >
@@ -450,36 +450,30 @@ export default function IndependentContractorAgreementPage() {
           </aside>
 
           <main className="space-y-6">
-            <section className="hero overflow-hidden rounded-3xl border border-primary/20 bg-linear-to-br from-primary/10 via-base-100 to-base-100 shadow-sm">
-              <div className="hero-content w-full max-w-none px-6 py-10 sm:px-8 lg:px-10">
-                <div className="w-full">
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                    <div className="max-w-3xl">
-                      <div className="badge badge-primary badge-outline mb-4">
-                        Legal Document View
-                      </div>
-                      <h1 className="text-3xl font-black leading-tight text-base-content sm:text-4xl lg:text-5xl">
-                        Ignite Productions LLC Independent Contractor Agreement
-                      </h1>
-                      <p className="mt-4 max-w-3xl text-sm leading-7 text-base-content/75 sm:text-base">
-                        Effective Date: See Signature Block. This Agreement is
-                        between Ignite Productions LLC, a Nevada limited
-                        liability company and Veteran-Owned Small Business, and
-                        the contractor whose name, contact information, and
-                        signature appear in the signature block.
-                      </p>
-                      <p className="mt-4 max-w-3xl text-sm leading-7 text-base-content/75 sm:text-base">
-                        By signing this Agreement or accepting an Activation
-                        through the Spark by Ignite platform, the contractor
-                        agrees to all terms below.
-                      </p>
-                    </div>
-                  </div>
-                </div>
+            <section className="rounded-2xl border border-base-300 bg-base-100 px-6 py-8 sm:px-8 lg:px-10">
+              <div className="max-w-3xl">
+                <p className="mono text-[10px] font-semibold uppercase tracking-[0.2em] text-base-content/60 mb-3">
+                  Legal Document View
+                </p>
+                <h1 className="editorial-serif text-3xl font-semibold tracking-tight leading-tight text-base-content sm:text-4xl">
+                  Ignite Productions LLC Independent Contractor Agreement
+                </h1>
+                <p className="mt-4 max-w-3xl text-sm leading-7 text-base-content/75 sm:text-base">
+                  Effective Date: See Signature Block. This Agreement is
+                  between Ignite Productions LLC, a Nevada limited
+                  liability company and Veteran-Owned Small Business, and
+                  the contractor whose name, contact information, and
+                  signature appear in the signature block.
+                </p>
+                <p className="mt-3 max-w-3xl text-sm leading-7 text-base-content/75 sm:text-base">
+                  By signing this Agreement or accepting an Activation
+                  through the Spark by Ignite platform, the contractor
+                  agrees to all terms below.
+                </p>
               </div>
             </section>
 
-            <div className="alert border border-info/20 bg-info/10 text-sm leading-6 text-base-content">
+            <div className="rounded-xl border border-base-300 border-l-2 border-l-base-content/40 bg-base-100 px-4 py-3 text-sm leading-6 text-base-content/80">
               <span>
                 This page is a structured web presentation of the Independent
                 Contractor Agreement content for Spark by Ignite.

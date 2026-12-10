@@ -7,6 +7,8 @@ export interface BuyerPackTarget {
   endDate?: string;
   tenantId?: string | null;
   brandName?: string;
+  /** Optional SKU names to pre-populate the Pitch Deck Builder's SKU Focus filter. */
+  skuFocus?: string[];
   /** When true + retailer is non-empty, immediately packages the chain's Buyer Pack on open. */
   autoGenerate?: boolean;
 }

@@ -1,10 +1,12 @@
 import { Suspense, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { CalendarPlus, Check, Link2 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkSheet from "@/shared/SparkSheet";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore, type StoreSheetTarget } from "@/store/storeSheetStore";
 import {
   extractRetailerBannerName,
@@ -12,8 +14,13 @@ import {
 } from "@/store/buyerPackStore";
 import { ResolveStoreKeyQuery } from "@/api/queries/ResolveStoreKeyQuery";
 import type { ResolveStoreKeyQuery as ResolveStoreKeyQueryType } from "@api/queries/__generated__/ResolveStoreKeyQuery.graphql";
-import { StoreProfileContent } from "@/components/pages/store/SparkStoreProfile";
+import {
+  StoreProfileContent,
+  type ResolvedStoreMeta,
+} from "@/components/pages/store/SparkStoreProfile";
 import { buildStoreScheduleHref, isStoreKey, storeHref } from "@/lib/storeProfile";
+import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
+import { storeDossierPublicUrl } from "@/utils/publicHosts";
 import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
 
 const UnresolvedStoreCard: React.FC<{
@@ -90,7 +97,15 @@ const ResolvedStoreLoader: React.FC<{
   onClose: () => void;
   onResolvedStoreKey: (key: string | null) => void;
   onResolvedTitle: (title: string) => void;
-}> = ({ tenantId, target, onClose, onResolvedStoreKey, onResolvedTitle }) => {
+  onResolvedStoreMeta: (meta: ResolvedStoreMeta) => void;
+}> = ({
+  tenantId,
+  target,
+  onClose,
+  onResolvedStoreKey,
+  onResolvedTitle,
+  onResolvedStoreMeta,
+}) => {
   const directKey = isStoreKey(target.storeKey) ? target.storeKey.trim() : null;
   const data = useLazyLoadQuery<ResolveStoreKeyQueryType>(
     ResolveStoreKeyQuery,
@@ -124,6 +139,7 @@ const ResolvedStoreLoader: React.FC<{
       inDrawer
       onNavigateAway={onClose}
       onResolvedTitle={onResolvedTitle}
+      onResolvedStoreMeta={onResolvedStoreMeta}
     />
   );
 };
@@ -134,12 +150,16 @@ const ResolvedStoreLoader: React.FC<{
  * and Account Map without losing scroll position or active filters.
  */
 export const StoreSheet: React.FC = () => {
+  const navigate = useNavigate();
   const { tenantId } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const target = useStoreSheetStore((s) => s.target);
   const closeStoreSheet = useStoreSheetStore((s) => s.closeStoreSheet);
 
   const [resolvedKey, setResolvedKey] = useState<string | null>(null);
   const [resolvedTitle, setResolvedTitle] = useState<string>("");
+  const [resolvedMeta, setResolvedMeta] = useState<ResolvedStoreMeta | null>(null);
+  const [dossierCopied, setDossierCopied] = useState(false);
 
   // Close drawer if the active tenant switches while open.
   const [openedTenantId, setOpenedTenantId] = useState<string | null>(null);
@@ -147,6 +167,8 @@ export const StoreSheet: React.FC = () => {
     if (!target) {
       setResolvedKey(null);
       setResolvedTitle("");
+      setResolvedMeta(null);
+      setDossierCopied(false);
       setOpenedTenantId(tenantId ? String(tenantId) : null);
       return;
     }
@@ -158,6 +180,8 @@ export const StoreSheet: React.FC = () => {
     setOpenedTenantId(current);
     setResolvedKey(isStoreKey(target.storeKey) ? target.storeKey.trim() : null);
     setResolvedTitle("");
+    setResolvedMeta(null);
+    setDossierCopied(false);
   }, [target, tenantId, openedTenantId, closeStoreSheet]);
 
   const open = Boolean(target);
@@ -165,6 +189,30 @@ export const StoreSheet: React.FC = () => {
   const fullPageHref = storeHref(resolvedKey ?? target?.storeKey ?? null);
   const displayTitle =
     resolvedTitle || target?.fallbackTitle || target?.storeName || "Store profile";
+  const repeatDemoHref = tenant
+    ? buildRepeatDemoHref({
+        isAuthenticated: true,
+        storeName: displayTitle !== "Store profile" ? displayTitle : target?.storeName,
+        address: resolvedMeta?.address ?? target?.address ?? null,
+        state: resolvedMeta?.state ?? target?.state ?? null,
+        skuNames: resolvedMeta?.topSkus ?? [],
+        sourceLabel: "store profile drawer",
+      })
+    : null;
+
+  const handleCopyDossier = async () => {
+    const shareToken = resolvedMeta?.shareToken?.trim();
+    if (!shareToken) return;
+    const url = storeDossierPublicUrl(shareToken);
+    try {
+      await navigator.clipboard.writeText(url);
+      setDossierCopied(true);
+      showAlert("Shareable Store Dossier link copied.", "success");
+      window.setTimeout(() => setDossierCopied(false), 2200);
+    } catch {
+      showAlert("Could not copy Store Dossier link.", "warning");
+    }
+  };
 
   useEffect(() => {
     const key = resolvedKey ?? target?.storeKey ?? null;
@@ -199,7 +247,38 @@ export const StoreSheet: React.FC = () => {
       eyebrow="Store profile"
       title={displayTitle}
       headerActions={
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {resolvedMeta?.shareToken ? (
+            <button
+              type="button"
+              data-testid="store-sheet-copy-dossier-btn"
+              onClick={() => void handleCopyDossier()}
+              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              title="Copy shareable buyer Store Dossier link"
+            >
+              {dossierCopied ? (
+                <Check size={12} strokeWidth={2.2} />
+              ) : (
+                <Link2 size={12} strokeWidth={1.85} />
+              )}
+              <span>{dossierCopied ? "Copied" : "Copy Dossier"}</span>
+            </button>
+          ) : null}
+          {repeatDemoHref ? (
+            <button
+              type="button"
+              data-testid="store-sheet-book-repeat-btn"
+              onClick={() => {
+                closeStoreSheet();
+                navigate(repeatDemoHref);
+              }}
+              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              title="Open pre-filled request form for a repeat demo at this door"
+            >
+              <CalendarPlus size={12} strokeWidth={1.85} />
+              <span>Book Repeat Demo</span>
+            </button>
+          ) : null}
           {tenant && extractRetailerBannerName(displayTitle) ? (
             <button
               type="button"
@@ -208,7 +287,7 @@ export const StoreSheet: React.FC = () => {
                 closeStoreSheet();
                 useBuyerPackStore.getState().openBuyerPack({
                   retailer: chain,
-                  market: target?.state ?? "",
+                  market: resolvedMeta?.state ?? target?.state ?? "",
                   tenantId: tenant,
                   autoGenerate: true,
                 });
@@ -263,6 +342,7 @@ export const StoreSheet: React.FC = () => {
               onClose={closeStoreSheet}
               onResolvedStoreKey={setResolvedKey}
               onResolvedTitle={setResolvedTitle}
+              onResolvedStoreMeta={setResolvedMeta}
             />
           </Suspense>
         </ErrorBoundary>

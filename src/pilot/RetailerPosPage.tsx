@@ -1,9 +1,11 @@
-import React, { Suspense, useCallback, useMemo, useState, useTransition } from "react";
+import React, { lazy, Suspense, useCallback, useMemo, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Bar } from "react-chartjs-2";
-import { Download } from "lucide-react";
-import "@/lib/sparkChartRegister";
+import { Check, Copy, Download, Presentation } from "lucide-react";
 import { formatCoveragePercent, formatHonestMoney } from "./pilotHelpers";
+import {
+  derivePrimaryPosRetailer,
+  formatPosVelocityBrief,
+} from "./retailerPosBriefHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -15,6 +17,8 @@ import { barSeries, chartOptions, peakIndex, valueLabels } from "@/lib/sparkChar
 import { useAppearance } from "@/theme/appearance";
 import { REPORTS_HUB_TABS, STORE_BUYER_SUBTABS } from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import { useBuyerPackStore } from "@/store/buyerPackStore";
+import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import {
   territoryFilterArgs,
@@ -67,6 +71,7 @@ const OK_BANNER_STYLE = {
 } as const;
 
 const haloValueLabels = valueLabels("all");
+const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 
 function downloadPosCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
   const esc = (v: string | number | null | undefined) => {
@@ -85,14 +90,18 @@ function downloadPosCsv(filename: string, headers: string[], rows: (string | num
 }
 
 const PosBody: React.FC<{
+  tenantId: string | null;
+  brandName: string;
   scope: ActiveTerritoryScope;
   periodStart: string | null;
   periodEnd: string | null;
   fetchKey: string | number;
   bump: () => void;
-}> = ({ scope, periodStart, periodEnd, fetchKey, bump }) => {
+}> = ({ tenantId, brandName, scope, periodStart, periodEnd, fetchKey, bump }) => {
   useAppearance();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const [briefCopied, setBriefCopied] = useState(false);
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<PosQueryType>(
     PilotQueriesRetailerPosPageQuery,
@@ -189,6 +198,37 @@ const PosBody: React.FC<{
     setCsvText(await f.text());
   };
 
+  const handleCopyVelocityBrief = async () => {
+    const brief = formatPosVelocityBrief(pos, {
+      brandName,
+      periodStart,
+      periodEnd,
+      territoryLabel: scope.active ? scope.summaryLabel : undefined,
+    });
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 2000);
+      showAlert("POS velocity & halo brief copied.", "success");
+    } catch {
+      showAlert("Could not copy POS brief to clipboard.", "warning");
+    }
+  };
+
+  const handleOpenBuyerDeck = () => {
+    const retailer = derivePrimaryPosRetailer(pos, scope.chains);
+    const market =
+      scope.active && scope.states.length === 1 ? scope.states[0] : "";
+    useBuyerPackStore.getState().openBuyerPack({
+      tenantId,
+      brandName,
+      retailer,
+      market,
+      startDate: periodStart ?? undefined,
+      endDate: periodEnd ?? undefined,
+    });
+  };
+
   return (
     <div className="space-y-6 max-w-7xl">
       {pos.planGated ? (
@@ -231,7 +271,42 @@ const PosBody: React.FC<{
           </div>
         </section>
       ) : (
-        <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs m-0" style={META}>
+              Share verified register velocity &amp; halo lift directly with retail buyers.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="pos-copy-velocity-brief-btn"
+                onClick={() => void handleCopyVelocityBrief()}
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {briefCopied ? (
+                  <>
+                    <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Copied brief</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={12} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Copy POS Velocity Brief</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                data-testid="pos-open-buyer-deck-btn"
+                onClick={handleOpenBuyerDeck}
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Presentation size={12} strokeWidth={1.85} aria-hidden="true" />
+                <span>Package into Buyer Deck</span>
+              </button>
+            </div>
+          </div>
+          <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="spark-card p-4">
             <p className="text-xs font-medium" style={META}>
               Feed Coverage
@@ -312,6 +387,7 @@ const PosBody: React.FC<{
             </p>
           </div>
         </section>
+        </div>
       )}
 
       {/* Live 2–4 Week POS Halo & Lift Trajectory */}
@@ -361,20 +437,22 @@ const PosBody: React.FC<{
                   : `${w.storeWeeks} store-wks`,
             }))}
           >
-            <Bar
-              data={{
-                labels: pos.halo.weeks.map((w) => w.label),
-                datasets: [
-                  barSeries({
-                    label: "Avg register units",
-                    data: pos.halo.weeks.map((w) => w.avgUnits),
-                    emphasis: peakIndex(pos.halo.weeks.map((w) => w.avgUnits)),
-                  }),
-                ],
-              }}
-              options={chartOptions<"bar">()}
-              plugins={[haloValueLabels]}
-            />
+            <Suspense fallback={null}>
+              <LazyBarCanvas
+                data={{
+                  labels: pos.halo.weeks.map((w) => w.label),
+                  datasets: [
+                    barSeries({
+                      label: "Avg register units",
+                      data: pos.halo.weeks.map((w) => w.avgUnits),
+                      emphasis: peakIndex(pos.halo.weeks.map((w) => w.avgUnits)),
+                    }),
+                  ],
+                }}
+                options={chartOptions<"bar">()}
+                plugins={[haloValueLabels]}
+              />
+            </Suspense>
           </ChartBlock>
         </section>
       ) : null}
@@ -1332,6 +1410,8 @@ export const RetailerPosPage: React.FC = () => {
         <Suspense fallback={<PanelSkeleton label="Loading POS analytics" />}>
           <PosBody
             key={tenantId ?? "none"}
+            tenantId={tenantId ? String(tenantId) : null}
+            brandName={tenantName}
             scope={scope}
             periodStart={periodStart}
             periodEnd={periodEnd}
