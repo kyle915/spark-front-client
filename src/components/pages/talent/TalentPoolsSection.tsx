@@ -271,6 +271,7 @@ export const TalentPoolsSection: React.FC<{
 
       {pools.length === 0 ? (
         <SparkEmptyState
+          illustration="talent"
           title="No talent pools yet"
           body="Create your first regional or certified BA pool to speed up job invitations."
         />

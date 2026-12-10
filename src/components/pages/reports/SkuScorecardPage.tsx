@@ -1321,6 +1321,7 @@ const SkuScorecardBody: React.FC<{
 
       {items.length === 0 ? (
         <SparkEmptyState
+          illustration="reports-pos"
           title="No SKU-level counts in this window"
           body={
             scope.active
@@ -1605,6 +1606,7 @@ export default function SkuScorecardPage() {
           </>
         ) : (
           <SparkEmptyState
+            illustration="reports-pos"
             title="Select a workspace"
             body="Choose a brand workspace to compare flavor and SKU launch performance."
           />

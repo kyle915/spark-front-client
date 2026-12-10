@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s15o",
+    date: "December 9, 2026",
+    title: "Illustration Pack Wave 2 (<20 kB Transparent WebPs) & Complete /sandbox Meadowlark Studio Pack",
+    staffOnly: true,
+    items: [
+      "Generated and chroma-cut 5 Wave 2 transparent 4:3 WebP spot illustrations (<20 kB each under `public/illustrations/`): `empty-inventory.webp`, `empty-billing.webp`, `empty-talent.webp`, `empty-reports-pos.webp`, and `empty-brand-setup.webp`, wired across `ClientSampleStockPage`, `SparkInventory`, `SparkBilling`, `SparkTalent`, `TalentPoolsSection`, `RetailerPosPage`, `SkuScorecardPage`, `ClientRebatesPage`, `BuyerReportPage`, `BrandOnboardingWizard`, and `BrandOnboardingProgressCard`.",
+      "Pre-generated the complete Meadowlark Botanicals Visual Studio pack under `public/sandbox-media/` (3 transparent 640×640 RGBA SKU PNG cutouts + casual raw phone before photo, 4:3 Ideal Tasting Table Setup, 16:9 Buyer Pitch Cover, and 16:9 chilled Cold-Box Concept), exposed `studioPack` on `GET /api/public/sandbox-brand` (`pilot/sandbox.py`), wired the new interactive `Visual Studio` tab with Before/After slider and 1-click `.zip` pack export into `SandboxBrandPage.tsx`, and embedded the 16:9 Pitch Cover into `/sandbox` Buyer QBR `.pptx` Slide 1 exports.",
+    ],
+  },
+  {
     id: "2026-12-09s14o",
     date: "December 9, 2026",
     title: "Shelf Concept Studio API, .pptx Slide 1 Cover Embedding, Visual Pack .zip, Offline Check-In Photo Cache & Shell Bundle Trim",
@@ -216,6 +226,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s15o",
+  "2026-12-09s15",
   "2026-12-09s14o",
   "2026-12-09s14",
   "2026-12-09s13o",

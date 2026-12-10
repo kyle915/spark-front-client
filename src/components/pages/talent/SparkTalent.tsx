@@ -8,6 +8,7 @@ import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import { TalentRosterQuery } from "@/api/queries/TalentRosterQuery";
 import type { TalentRosterQuery as TalentRosterQueryType } from "@api/queries/__generated__/TalentRosterQuery.graphql";
 import { isWalkupPlaceholderEmail } from "@/utils/clientSafeBaName";
@@ -847,6 +848,9 @@ const TalentInner: React.FC = () => {
               className="spark-card p-10 text-center text-sm space-y-3"
               style={{ color: "var(--spark-text-meta)" }}
             >
+              {!readinessLoading ? (
+                <SparkIllustration kind="talent" size="sm" className="mx-auto" />
+              ) : null}
               <p className="m-0">
                 {all.length === 0
                   ? "No BAs match these filters."

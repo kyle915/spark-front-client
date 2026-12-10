@@ -1051,6 +1051,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           {filteredStock.length === 0 ? (
             ws.stockItems.length > 0 ? (
               <SparkEmptyState
+                illustration="inventory"
                 title="No stock items match these filters"
                 body="Clear your search, market, or low-stock filter to see all tracked market inventory."
                 action={
@@ -1071,6 +1072,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               />
             ) : (
               <SparkEmptyState
+                illustration="inventory"
                 title="No sample stock tracked yet"
                 body="Add your first market storage unit SKU above so Spark can track inbound replenishments, auto-decrement approved recaps, and warn ops before a market runs dry."
               />
@@ -1467,6 +1469,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
           {ws.kits.length === 0 ? (
             <SparkEmptyState
+              illustration="inventory"
               title="No demo kits registered yet"
               body="Track tables, coolers, canopies, shirts, and POSM signage held by Brand Ambassadors — Smart BA Match automatically prioritizes BAs who already hold this brand's kit."
             />
@@ -1496,6 +1499,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </div>
               {visibleKits.length === 0 ? (
                 <SparkEmptyState
+                  illustration="inventory"
                   title="No demo kits match these filters"
                   body="Reset your search or overdue filter to view all registered demo kits."
                   action={
@@ -1699,11 +1703,13 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       {tab === "movements" ? (
         ws.recentMovements.length === 0 ? (
           <SparkEmptyState
+            illustration="inventory"
             title="No movements logged yet"
             body="Inbound shipments, recap auto-decrements, and manual balance adjustments appear here automatically."
           />
         ) : visibleMovements.length === 0 ? (
           <SparkEmptyState
+            illustration="inventory"
             title="No movements match your search"
             body="Clear your search to inspect the full inventory movement ledger."
             action={

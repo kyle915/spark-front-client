@@ -6,6 +6,7 @@ import {
   buildSandboxPitchPayload,
   computeSandboxMsrpDrift,
   filterSandboxStores,
+  resolveSandboxStudioPack,
   type SandboxPayload,
 } from "./sandboxHelpers";
 import { buildBuyerDeckPptxZip } from "@/public/pitch/buyerDeckPptx";
@@ -179,6 +180,13 @@ describe("Interactive Sample Brand Sandbox, Saved Views & Webhooks", () => {
 
   it("adapts Sandbox payload to a valid native Buyer QBR PowerPoint (.pptx)", async () => {
     const pitch = buildSandboxPitchPayload(SAMPLE_PAYLOAD);
+    expect(pitch.brand?.pitchCoverImageUrl).toBe(
+      "/sandbox-media/meadowlark-pitch-cover-16x9.jpg",
+    );
+    expect(pitch.winningSkus?.length).toBe(3);
+    expect(pitch.winningSkus?.[0]?.imageUrl).toBe(
+      "/sandbox-media/sku-yuzu-ginger.png",
+    );
     const { zip, slideCount } = await buildBuyerDeckPptxZip(pitch, {
       fetchPhotos: false,
     });
@@ -287,6 +295,42 @@ describe("Interactive Sample Brand Sandbox, Saved Views & Webhooks", () => {
       const rule = site?.headers?.find((h) => h.source === "/sandbox-media/**");
       expect(rule, `${target} should cache /sandbox-media/**`).toBeTruthy();
       expect(rule?.headers[0]?.value).toContain("max-age=604800");
+    }
+
+    const studio = resolveSandboxStudioPack(SAMPLE_PAYLOAD);
+    expect(studio.skuPackshots).toHaveLength(3);
+    const studioPngs = [
+      "sku-yuzu-ginger.png",
+      "sku-blood-orange-hibiscus.png",
+      "sku-meyer-lemon-rosemary.png",
+    ];
+    for (const png of studioPngs) {
+      const abs = resolve(root, "public/sandbox-media", png);
+      const stat = statSync(abs);
+      expect(stat.size, `${png} should be a compact RGBA PNG (<180 kB)`).toBeLessThan(
+        180 * 1024,
+      );
+      expect(stat.size, `${png} should be non-empty`).toBeGreaterThan(8 * 1024);
+      const magic = readFileSync(abs).subarray(0, 4);
+      expect([magic[0], magic[1], magic[2], magic[3]]).toEqual([
+        0x89, 0x50, 0x4e, 0x47,
+      ]);
+    }
+    const studioJpgs = [
+      "sku-yuzu-ginger-raw.jpg",
+      "meadowlark-ideal-table-setup.jpg",
+      "meadowlark-pitch-cover-16x9.jpg",
+      "meadowlark-shelf-concept-16x9.jpg",
+    ];
+    for (const jpg of studioJpgs) {
+      const abs = resolve(root, "public/sandbox-media", jpg);
+      const stat = statSync(abs);
+      expect(stat.size, `${jpg} should be a compact JPEG (<200 kB)`).toBeLessThan(
+        200 * 1024,
+      );
+      expect(stat.size, `${jpg} should be non-empty`).toBeGreaterThan(10 * 1024);
+      const magic = readFileSync(abs).subarray(0, 3);
+      expect([magic[0], magic[1], magic[2]]).toEqual([0xff, 0xd8, 0xff]);
     }
   });
 });

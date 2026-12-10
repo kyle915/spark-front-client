@@ -17,22 +17,36 @@ const ROOT = path.resolve(__dirname, "../..");
 describe("Spark transparent editorial illustration pack", () => {
   const kinds = Object.keys(SPARK_ILLUSTRATIONS) as SparkIllustrationKind[];
 
-  it("ships all 5 lightweight (<25 kB) WebP assets under public/illustrations/", () => {
+  it("ships all 10 lightweight WebP assets under public/illustrations/ (Wave 2 strictly <20 kB)", () => {
+    const wave2 = new Set<SparkIllustrationKind>([
+      "inventory",
+      "billing",
+      "talent",
+      "reports-pos",
+      "brand-setup",
+    ]);
     expect(kinds).toEqual([
       "inbox-zero",
       "calendar",
       "photos",
       "map",
       "dead-link",
+      "inventory",
+      "billing",
+      "talent",
+      "reports-pos",
+      "brand-setup",
     ]);
 
     for (const kind of kinds) {
       const spec = SPARK_ILLUSTRATIONS[kind];
       const absPath = path.join(ROOT, "public", spec.src.replace(/^\//, ""));
       const stat = statSync(absPath);
-      expect(stat.size, `${spec.src} should stay under 25 kB`).toBeLessThan(
-        25 * 1024,
-      );
+      const maxBytes = wave2.has(kind) ? 20 * 1024 : 25 * 1024;
+      expect(
+        stat.size,
+        `${spec.src} should stay under ${maxBytes / 1024} kB`,
+      ).toBeLessThan(maxBytes);
       expect(stat.size, `${spec.src} should be non-empty`).toBeGreaterThan(
         1024,
       );

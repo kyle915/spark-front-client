@@ -8,6 +8,7 @@ import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import ChartBlock from "@/components/charts/ChartBlock";
 import { barSeries, chartOptions, peakIndex, valueLabels } from "@/lib/sparkChart";
@@ -210,21 +211,24 @@ const PosBody: React.FC<{
       {/* Honest Empty State when no POS feed exists */}
       {!pos.available ? (
         <section
-          className="spark-card p-6 space-y-2"
+          className="spark-card p-6 flex flex-col sm:flex-row items-start sm:items-center gap-5"
           style={{ border: "1px solid var(--spark-border)" }}
         >
-          <p
-            className="text-xs uppercase font-semibold tracking-wider"
-            style={{ color: "var(--spark-warn-badge-ink)" }}
-          >
-            Retailer sales unavailable
-          </p>
-          <h2 className="display text-lg font-bold">
-            {pos.unavailableMessage ?? "Retailer sales unavailable"}
-          </h2>
-          <p className="text-xs" style={META}>
-            Upload a permissioned retailer POS CSV below (Store × SKU × Week) to unlock register sales coverage, crew-purchase adjusted velocity, and baseline-gated ROI.
-          </p>
+          <SparkIllustration kind="reports-pos" size="sm" className="shrink-0" />
+          <div className="space-y-2 min-w-0">
+            <p
+              className="text-xs uppercase font-semibold tracking-wider m-0"
+              style={{ color: "var(--spark-warn-badge-ink)" }}
+            >
+              Retailer sales unavailable
+            </p>
+            <h2 className="display text-lg font-bold m-0">
+              {pos.unavailableMessage ?? "Retailer sales unavailable"}
+            </h2>
+            <p className="text-xs m-0" style={META}>
+              Upload a permissioned retailer POS CSV below (Store × SKU × Week) to unlock register sales coverage, crew-purchase adjusted velocity, and baseline-gated ROI.
+            </p>
+          </div>
         </section>
       ) : (
         <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">

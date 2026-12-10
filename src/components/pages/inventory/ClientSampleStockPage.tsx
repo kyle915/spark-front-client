@@ -160,6 +160,7 @@ const SampleStockBody: React.FC<{
   if (!ws || stockItems.length === 0) {
     return (
       <SparkEmptyState
+        illustration="inventory"
         title="No market sample stock tracked yet"
         body="Once your Ignite field team sets up regional storage inventory for your brand, you will see live cases on hand, weeks of supply against upcoming demos, and inbound replenishment tracking here."
       />
@@ -679,6 +680,7 @@ export const ClientSampleStockPage: React.FC = () => {
           </ErrorBoundary>
         ) : (
           <SparkEmptyState
+            illustration="inventory"
             title="Select a workspace"
             body="Choose a brand workspace to view regional sample stock and supply runway."
           />

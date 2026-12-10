@@ -12,6 +12,7 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   addBrandOnboardingFaq,
   addBrandOnboardingSku,
@@ -226,22 +227,30 @@ export const BrandOnboardingWizard: React.FC = () => {
       className="spark-card p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="mono text-[10px] uppercase tracking-[0.16em]" style={META}>
-            LIVE WORKSPACE ONBOARDING ·{" "}
-            {snapshot?.tenantName?.toUpperCase() || "BRAND SETUP"}
-          </p>
-          <h2
-            className="display text-lg sm:text-xl font-bold"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            {summary?.isComplete
-              ? "Your brand workspace is launch-ready"
-              : "Finish setting up your brand workspace"}
-          </h2>
-          <p className="text-xs sm:text-sm" style={SECONDARY}>
-            Each step syncs live with your real Brand Kit, product catalog, and workspace team.
-          </p>
+        <div className="flex items-start gap-4 min-w-0">
+          <SparkIllustration
+            kind="brand-setup"
+            size="sm"
+            className="hidden sm:block shrink-0"
+            style={{ width: 112, height: 84 }}
+          />
+          <div className="space-y-1 min-w-0">
+            <p className="mono text-[10px] uppercase tracking-[0.16em]" style={META}>
+              LIVE WORKSPACE ONBOARDING ·{" "}
+              {snapshot?.tenantName?.toUpperCase() || "BRAND SETUP"}
+            </p>
+            <h2
+              className="display text-lg sm:text-xl font-bold"
+              style={{ letterSpacing: "-0.02em" }}
+            >
+              {summary?.isComplete
+                ? "Your brand workspace is launch-ready"
+                : "Finish setting up your brand workspace"}
+            </h2>
+            <p className="text-xs sm:text-sm" style={SECONDARY}>
+              Each step syncs live with your real Brand Kit, product catalog, and workspace team.
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

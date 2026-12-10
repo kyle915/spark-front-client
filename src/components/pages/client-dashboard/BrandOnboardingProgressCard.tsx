@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight, X } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import { fetchBrandOnboardingSnapshot } from "@/components/pages/help/brandOnboardingClient";
 import {
   brandOnboardingDismissKey,
@@ -91,21 +92,29 @@ export const BrandOnboardingProgressCard: React.FC<{
       className="spark-card p-4 sm:p-5 space-y-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <p
-            className="mono text-[10px] uppercase tracking-[0.16em] m-0"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            WORKSPACE SETUP · {summary.doneCount} OF {summary.totalCount} COMPLETE
-          </p>
-          <h2
-            className="display text-base sm:text-lg font-bold m-0"
-            style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
-          >
-            {brandName
-              ? `Finish setting up ${brandName}`
-              : "Finish setting up your brand workspace"}
-          </h2>
+        <div className="flex items-center gap-3 min-w-0">
+          <SparkIllustration
+            kind="brand-setup"
+            size="sm"
+            className="hidden md:block shrink-0"
+            style={{ width: 92, height: 69 }}
+          />
+          <div className="min-w-0 space-y-0.5">
+            <p
+              className="mono text-[10px] uppercase tracking-[0.16em] m-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              WORKSPACE SETUP · {summary.doneCount} OF {summary.totalCount} COMPLETE
+            </p>
+            <h2
+              className="display text-base sm:text-lg font-bold m-0"
+              style={{ color: "var(--spark-text)", letterSpacing: "-0.02em" }}
+            >
+              {brandName
+                ? `Finish setting up ${brandName}`
+                : "Finish setting up your brand workspace"}
+            </h2>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

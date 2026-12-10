@@ -13,6 +13,7 @@ import {
 } from "./pilotHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
+import SparkEmptyState from "@/shared/SparkEmptyState";
 import {
   PilotQueriesBuyerReportPageQuery,
   PilotQueriesExportBuyerReportQuery,
@@ -295,9 +296,12 @@ const BuyerReportBody: React.FC<{
           ) : null}
         </div>
         {reportRows.length === 0 ? (
-          <p className="text-xs" style={META}>
-            No store visits or published recommendations in this period yet.
-          </p>
+          <SparkEmptyState
+            illustration="reports-pos"
+            illustrationSize="sm"
+            title="No store visits in this period yet"
+            body="No store visits or published recommendations matched this date window."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">

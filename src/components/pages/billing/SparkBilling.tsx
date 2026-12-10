@@ -1527,6 +1527,7 @@ const BillingLedgerBody: React.FC<{
       {filteredInvoices.length === 0 ? (
         allInvoices.length === 0 ? (
           <SparkEmptyState
+            illustration="billing"
             title="No invoices yet."
             body={
               readOnly
@@ -1536,6 +1537,7 @@ const BillingLedgerBody: React.FC<{
           />
         ) : (
           <SparkEmptyState
+            illustration="billing"
             title={
               searchQuery.trim()
                 ? "No invoices match your search."

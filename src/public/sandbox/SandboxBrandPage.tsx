@@ -42,13 +42,21 @@ import {
   computeSandboxMsrpDrift,
   fetchSandboxBrand,
   filterSandboxStores,
+  resolveSandboxStudioPack,
   SANDBOX_SUGGESTED_QUESTIONS,
   type SandboxAskAnswer,
   type SandboxPayload,
   type SandboxStore,
 } from "./sandboxHelpers";
 
-type SandboxTab = "program" | "stores" | "shelf" | "photos" | "deck";
+type SandboxTab = "program" | "stores" | "shelf" | "photos" | "studio" | "deck";
+
+const STUDIO_CHECKER_BG: React.CSSProperties = {
+  backgroundImage:
+    "linear-gradient(45deg, rgba(20,22,15,0.08) 25%, transparent 25%), linear-gradient(-45deg, rgba(20,22,15,0.08) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(20,22,15,0.08) 75%), linear-gradient(-45deg, transparent 75%, rgba(20,22,15,0.08) 75%)",
+  backgroundSize: "16px 16px",
+  backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
+};
 
 const CARD = {
   background: "#ffffff",
@@ -80,6 +88,7 @@ const TABS: ReadonlyArray<{
   { id: "stores", label: "Stores & StoreSheet", icon: <Store size={14} /> },
   { id: "shelf", label: "Shelf & Voice", icon: <Tag size={14} /> },
   { id: "photos", label: "Photo Wall", icon: <Camera size={14} /> },
+  { id: "studio", label: "Visual Studio", icon: <Sparkles size={14} /> },
   { id: "deck", label: "Buyer QBR Deck", icon: <Presentation size={14} /> },
 ];
 
@@ -105,6 +114,17 @@ export const SandboxBrandPage: React.FC = () => {
   const [selectedStore, setSelectedStore] = useState<SandboxStore | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [downloadingPptx, setDownloadingPptx] = useState(false);
+
+  // Visual Studio showcase tab state
+  const [activeStudioSkuId, setActiveStudioSkuId] = useState("ml-sku-1");
+  const [studioComparePct, setStudioComparePct] = useState(46);
+  const [packingVisualZip, setPackingVisualZip] = useState(false);
+  const [visualZipStatus, setVisualZipStatus] = useState<string | null>(null);
+  const [studioZoomAsset, setStudioZoomAsset] = useState<{
+    title: string;
+    url: string;
+    note: string;
+  } | null>(null);
 
   // Ask Spark Sandbox drawer state
   const [askOpen, setAskOpen] = useState(false);
@@ -137,6 +157,9 @@ export const SandboxBrandPage: React.FC = () => {
     priority: LAYER_PRIORITY.SHEET,
   });
   useEscapeClose(askOpen, () => setAskOpen(false), {
+    priority: LAYER_PRIORITY.SHEET,
+  });
+  useEscapeClose(Boolean(studioZoomAsset), () => setStudioZoomAsset(null), {
     priority: LAYER_PRIORITY.SHEET,
   });
 
@@ -205,6 +228,17 @@ export const SandboxBrandPage: React.FC = () => {
     () => (payload ? buildSandboxPitchPayload(payload) : null),
     [payload],
   );
+  const studioPack = useMemo(
+    () => resolveSandboxStudioPack(payload),
+    [payload],
+  );
+  const activeStudioSku = useMemo(
+    () =>
+      studioPack.skuPackshots.find((s) => s.id === activeStudioSkuId) ??
+      studioPack.skuPackshots[0] ??
+      null,
+    [studioPack.skuPackshots, activeStudioSkuId],
+  );
 
   const runAskQuestion = (rawQ: string) => {
     const q = rawQ.trim();
@@ -236,6 +270,44 @@ export const SandboxBrandPage: React.FC = () => {
       await downloadBuyerDeckPptx(pitchData);
     } finally {
       setDownloadingPptx(false);
+    }
+  };
+
+  const handleDownloadSandboxVisualPack = async () => {
+    if (!payload || packingVisualZip) return;
+    setPackingVisualZip(true);
+    setVisualZipStatus("Packing 6 brand visuals…");
+    try {
+      const { downloadBrandVisualPackZip } = await import(
+        "@/components/pages/brand-kit/brandVisualPackZip"
+      );
+      const res = await downloadBrandVisualPackZip(
+        {
+          tenantName: payload.brand.name,
+          activeSkus: studioPack.skuPackshots.map((s) => ({
+            id: s.id,
+            name: s.name,
+            imageUrl: s.imageUrl,
+          })),
+          idealSetupImageUrl: studioPack.idealSetup.imageUrl,
+          pitchCoverImageUrl: studioPack.pitchCover.imageUrl,
+          shelfConceptImageUrl: studioPack.shelfConcept.imageUrl,
+        },
+        {
+          onProgress: (completed, total) => {
+            setVisualZipStatus(`Packing ${completed}/${total}…`);
+          },
+        },
+      );
+      setVisualZipStatus(
+        `Downloaded ${res.filename} (${res.includedCount} visuals)`,
+      );
+      window.setTimeout(() => setVisualZipStatus(null), 4000);
+    } catch {
+      setVisualZipStatus("Could not bundle visuals right now.");
+      window.setTimeout(() => setVisualZipStatus(null), 4000);
+    } finally {
+      setPackingVisualZip(false);
     }
   };
 
@@ -365,8 +437,33 @@ export const SandboxBrandPage: React.FC = () => {
             </h1>
             <p className="text-xs sm:text-sm" style={META}>
               {payload.brand.tagline} · Click any store to inspect StoreSheet,
-              adjust Target MSRP, or export the Buyer QBR Deck.
+              explore pre-generated Visual Studio assets, or export the Buyer QBR Deck.
             </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setTab("studio")}
+                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition hover:opacity-90"
+                style={CARD}
+              >
+                <span className="inline-flex items-center -space-x-1">
+                  {studioPack.skuPackshots.map((sku) => (
+                    <img
+                      key={sku.id}
+                      src={sku.imageUrl}
+                      alt={sku.name}
+                      width={20}
+                      height={20}
+                      className="w-5 h-5 object-contain"
+                    />
+                  ))}
+                </span>
+                <span>
+                  {studioPack.skuPackshots.length} SKU packshots · Table Setup · 16:9 Pitch Cover &amp; Cold-Box Concept
+                </span>
+                <span style={{ color: "#2b4c08" }}>Open Studio →</span>
+              </button>
+            </div>
           </div>
 
           {/* Saved Views Quick-Apply Strip */}
@@ -1179,7 +1276,382 @@ export const SandboxBrandPage: React.FC = () => {
           </section>
         )}
 
-        {/* TAB 5: BUYER QBR DECK */}
+        {/* TAB 5: BRAND VISUAL STUDIO SHOWCASE */}
+        {tab === "studio" && (
+          <div data-testid="sandbox-visual-studio-tab" className="space-y-5">
+            {/* Studio Header + 1-Click Visual Pack Download */}
+            <section
+              className="rounded-xl p-5 flex flex-wrap items-center justify-between gap-4"
+              style={CARD}
+            >
+              <div className="space-y-1 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Sparkles size={15} style={{ color: "#2b4c08" }} />
+                  <h2 className="display text-lg font-bold m-0">
+                    Brand Visual Studio · Complete Meadowlark Pack
+                  </h2>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold mono"
+                    style={OK_PILL}
+                  >
+                    Instant Demo · Pre-Generated
+                  </span>
+                </div>
+                <p className="text-xs m-0 leading-relaxed" style={META}>
+                  Every asset below is generated from a single real can photo and
+                  auto-wired across Brand Kit, BA Check-In &amp; Training, shared
+                  Buyer Proof Packs, and downloadable 16:9 PowerPoint decks.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="sandbox-download-visual-pack-btn"
+                  disabled={packingVisualZip}
+                  onClick={() => void handleDownloadSandboxVisualPack()}
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  style={{ background: "#14160f", color: "#ffffff" }}
+                >
+                  <Download size={14} />
+                  {packingVisualZip
+                    ? visualZipStatus || "Packing .zip…"
+                    : "Download Visual Pack (.zip · 6 assets)"}
+                </button>
+                {visualZipStatus && !packingVisualZip ? (
+                  <span
+                    className="text-xs font-semibold"
+                    style={{ color: "#2b4c08" }}
+                  >
+                    {visualZipStatus}
+                  </span>
+                ) : null}
+              </div>
+            </section>
+
+            {/* Row 1: Tool 1 (Transparent SKU Packshots + Before/After Slider) & Tool 2 (4:3 Ideal Table Setup) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* Tool 1 */}
+              <section
+                data-testid="sandbox-studio-skus"
+                className="lg:col-span-6 rounded-xl p-5 space-y-4"
+                style={CARD}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="mono text-[10px] uppercase tracking-wider" style={META}>
+                      Tool 1 · Transparent RGBA PNG Cutouts
+                    </p>
+                    <h3 className="display text-base font-bold mt-0.5">
+                      1-Click SKU Studio Packshots
+                    </h3>
+                  </div>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    style={SOFT}
+                  >
+                    640×640 Transparent PNG
+                  </span>
+                </div>
+
+                {/* SKU Selector Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {studioPack.skuPackshots.map((sku) => {
+                    const active = activeStudioSku?.id === sku.id;
+                    return (
+                      <button
+                        key={sku.id}
+                        type="button"
+                        onClick={() => setActiveStudioSkuId(sku.id)}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                        style={
+                          active
+                            ? { background: "#14160f", color: "#ffffff" }
+                            : SOFT
+                        }
+                      >
+                        {sku.name}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Interactive Before / After Comparison Slider (when raw phone photo exists) */}
+                {activeStudioSku?.beforeImageUrl ? (
+                  <div className="rounded-xl p-3 space-y-2.5" style={SOFT}>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold" style={{ color: "#2b4c08" }}>
+                        Drag to compare Phone Photo vs. Transparent Studio Cutout
+                      </span>
+                      <span className="mono tab-num" style={META}>
+                        {studioComparePct}%
+                      </span>
+                    </div>
+                    <div
+                      className="relative aspect-square w-full max-w-[320px] mx-auto rounded-lg overflow-hidden select-none"
+                      style={{
+                        ...STUDIO_CHECKER_BG,
+                        border: "1px solid #dcddd5",
+                      }}
+                    >
+                      <img
+                        src={activeStudioSku.imageUrl}
+                        alt={`${activeStudioSku.name} transparent studio packshot`}
+                        className="w-full h-full object-contain p-3"
+                      />
+                      <div
+                        className="absolute inset-0 overflow-hidden"
+                        style={{
+                          clipPath: `inset(0 ${100 - studioComparePct}% 0 0)`,
+                          background: "#ffffff",
+                        }}
+                      >
+                        <img
+                          src={activeStudioSku.beforeImageUrl}
+                          alt={`${activeStudioSku.name} casual phone photo before studio cleanup`}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div
+                        aria-hidden
+                        className="absolute top-0 bottom-0 w-0.5 pointer-events-none"
+                        style={{
+                          left: `${studioComparePct}%`,
+                          background: "#14160f",
+                        }}
+                      />
+                      <span
+                        className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-semibold"
+                        style={{ background: "rgba(20,22,15,0.78)", color: "#ffffff" }}
+                      >
+                        Phone Photo
+                      </span>
+                      <span
+                        className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-semibold"
+                        style={{ background: "rgba(43,76,8,0.88)", color: "#ffffff" }}
+                      >
+                        Studio Cutout
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={studioComparePct}
+                      onChange={(e) => setStudioComparePct(Number(e.target.value))}
+                      aria-label="Compare raw phone photo against studio packshot"
+                      className="w-full cursor-ew-resize"
+                    />
+                  </div>
+                ) : activeStudioSku ? (
+                  <div
+                    className="rounded-xl p-4 flex flex-col items-center gap-2"
+                    style={SOFT}
+                  >
+                    <div
+                      className="aspect-square w-full max-w-[260px] rounded-lg overflow-hidden flex items-center justify-center p-4"
+                      style={{
+                        ...STUDIO_CHECKER_BG,
+                        border: "1px solid #dcddd5",
+                      }}
+                    >
+                      <img
+                        src={activeStudioSku.imageUrl}
+                        alt={`${activeStudioSku.name} transparent studio packshot`}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <p className="text-xs text-center m-0" style={META}>
+                      {activeStudioSku.note}
+                    </p>
+                  </div>
+                ) : null}
+
+                {/* 3-Up Transparent Lineup Strip */}
+                <div className="grid grid-cols-3 gap-2.5">
+                  {studioPack.skuPackshots.map((sku) => (
+                    <button
+                      key={sku.id}
+                      type="button"
+                      onClick={() => setActiveStudioSkuId(sku.id)}
+                      className="rounded-xl p-2.5 text-center space-y-1.5 cursor-pointer transition"
+                      style={{
+                        ...STUDIO_CHECKER_BG,
+                        border:
+                          activeStudioSku?.id === sku.id
+                            ? "1.5px solid #14160f"
+                            : "1px solid #dcddd5",
+                      }}
+                    >
+                      <img
+                        src={sku.imageUrl}
+                        alt={sku.name}
+                        className="w-full aspect-square object-contain"
+                      />
+                      <span
+                        className="block text-[11px] font-semibold truncate rounded px-1 py-0.5"
+                        style={{ background: "rgba(255,255,255,0.9)", color: "#14160f" }}
+                      >
+                        {sku.name.replace(" 12oz", "")}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {/* Tool 2: 4:3 Ideal Tasting Table Setup */}
+              <section
+                data-testid="sandbox-studio-ideal-setup"
+                className="lg:col-span-6 rounded-xl p-5 space-y-4"
+                style={CARD}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="mono text-[10px] uppercase tracking-wider" style={META}>
+                      Tool 2 · Mobile Check-In &amp; Training Blueprint
+                    </p>
+                    <h3 className="display text-base font-bold mt-0.5">
+                      Ideal Tasting Table Setup Card (4:3)
+                    </h3>
+                  </div>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    style={OK_PILL}
+                  >
+                    Offline-Cached in Check-In
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStudioZoomAsset({
+                      title: "Ideal Tasting Table Setup — Meadowlark Botanicals",
+                      url: studioPack.idealSetup.imageUrl,
+                      note: studioPack.idealSetup.note,
+                    })
+                  }
+                  className="block w-full rounded-xl overflow-hidden border cursor-pointer p-0 bg-transparent"
+                  style={{ borderColor: "#dcddd5" }}
+                >
+                  <img
+                    src={studioPack.idealSetup.imageUrl}
+                    alt="Meadowlark Botanicals Ideal Tasting Table Setup reference"
+                    className="w-full aspect-[4/3] object-cover block"
+                  />
+                </button>
+                <div className="rounded-xl p-3.5 space-y-1.5" style={SOFT}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">
+                      Ambassador Merchandising Blueprint
+                    </span>
+                    <span className="text-[11px] font-semibold" style={{ color: "#2b4c08" }}>
+                      Tap photo to zoom
+                    </span>
+                  </div>
+                  <p className="text-xs m-0 leading-relaxed" style={META}>
+                    {studioPack.idealSetup.note}
+                  </p>
+                </div>
+              </section>
+            </div>
+
+            {/* Row 2: Tool 3 (16:9 Buyer Pitch Cover) & Tool 4 (16:9 Retailer Cold-Box Concept) */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Tool 3 */}
+              <section
+                data-testid="sandbox-studio-pitch-cover"
+                className="rounded-xl p-5 space-y-3.5"
+                style={CARD}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="mono text-[10px] uppercase tracking-wider" style={META}>
+                      Tool 3 · Auto-Embedded on Slide 1 &amp; .pptx Export
+                    </p>
+                    <h3 className="display text-base font-bold mt-0.5">
+                      Buyer Proof Pack &amp; Pitch Cover (16:9)
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab("deck")}
+                    className="text-xs font-semibold inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+                    style={{ color: "#2b4c08" }}
+                  >
+                    Open Buyer QBR Deck →
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStudioZoomAsset({
+                      title: "16:9 Buyer Proof Pack & Pitch Cover — Meadowlark Botanicals",
+                      url: studioPack.pitchCover.imageUrl,
+                      note: studioPack.pitchCover.note,
+                    })
+                  }
+                  className="block w-full rounded-xl overflow-hidden border cursor-pointer p-0 bg-transparent"
+                  style={{ borderColor: "#dcddd5" }}
+                >
+                  <img
+                    src={studioPack.pitchCover.imageUrl}
+                    alt="Meadowlark Botanicals 16:9 Buyer Proof Pack editorial cover"
+                    className="w-full aspect-[16/9] object-cover block"
+                  />
+                </button>
+                <p className="text-xs m-0 leading-relaxed" style={META}>
+                  {studioPack.pitchCover.note}
+                </p>
+              </section>
+
+              {/* Tool 4 */}
+              <section
+                data-testid="sandbox-studio-shelf-concept"
+                className="rounded-xl p-5 space-y-3.5"
+                style={CARD}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="mono text-[10px] uppercase tracking-wider" style={META}>
+                      Tool 4 · Line-Review Endcap &amp; Cold-Box Visualizer
+                    </p>
+                    <h3 className="display text-base font-bold mt-0.5">
+                      Retailer Cold-Box Placement Concept (16:9)
+                    </h3>
+                  </div>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    style={SOFT}
+                  >
+                    12-Facing Brand Block
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStudioZoomAsset({
+                      title: "16:9 Retailer Cold-Box Concept — Meadowlark Botanicals",
+                      url: studioPack.shelfConcept.imageUrl,
+                      note: studioPack.shelfConcept.note,
+                    })
+                  }
+                  className="block w-full rounded-xl overflow-hidden border cursor-pointer p-0 bg-transparent"
+                  style={{ borderColor: "#dcddd5" }}
+                >
+                  <img
+                    src={studioPack.shelfConcept.imageUrl}
+                    alt="Meadowlark Botanicals 16:9 chilled retail cold-box placement concept"
+                    className="w-full aspect-[16/9] object-cover block"
+                  />
+                </button>
+                <p className="text-xs m-0 leading-relaxed" style={META}>
+                  {studioPack.shelfConcept.note}
+                </p>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: BUYER QBR DECK */}
         {tab === "deck" && pitchData && (
           <div className="space-y-5">
             <section
@@ -1217,8 +1689,20 @@ export const SandboxBrandPage: React.FC = () => {
               {/* Slide Preview 1 */}
               <div className="rounded-xl p-5 space-y-3" style={CARD}>
                 <p className="mono text-[10px] uppercase tracking-wider" style={META}>
-                  Slide 1 · Executive Story & Footprint
+                  Slide 1 · Executive Story, Hero Cover &amp; Footprint
                 </p>
+                {pitchData.brand?.pitchCoverImageUrl ? (
+                  <div
+                    className="rounded-lg overflow-hidden border"
+                    style={{ borderColor: "#dcddd5" }}
+                  >
+                    <img
+                      src={pitchData.brand.pitchCoverImageUrl}
+                      alt={`${payload.brand.name} Buyer QBR Slide 1 hero cover`}
+                      className="w-full aspect-[16/9] object-cover block"
+                    />
+                  </div>
+                ) : null}
                 <h3 className="display text-lg font-bold">
                   {payload.brand.name} · Regional Velocity Proof
                 </h3>
@@ -1563,6 +2047,47 @@ export const SandboxBrandPage: React.FC = () => {
           onStep={setLightboxIndex}
           loop
         />
+      )}
+
+      {studioZoomAsset && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={studioZoomAsset.title}
+          onClick={() => setStudioZoomAsset(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(20, 22, 15, 0.84)" }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-4xl rounded-2xl overflow-hidden"
+            style={{ background: "#ffffff", color: "#14160f" }}
+          >
+            <div
+              className="px-4 py-3 flex items-center justify-between gap-2 border-b"
+              style={{ borderColor: "#dcddd5" }}
+            >
+              <strong className="text-sm">{studioZoomAsset.title}</strong>
+              <button
+                type="button"
+                onClick={() => setStudioZoomAsset(null)}
+                className="px-3 py-1 rounded-full text-xs font-semibold cursor-pointer"
+                style={SOFT}
+              >
+                Close
+              </button>
+            </div>
+            <img
+              src={studioZoomAsset.url}
+              alt={studioZoomAsset.title}
+              className="w-full max-h-[72vh] object-contain block"
+              style={{ background: "#14160f" }}
+            />
+            <p className="px-4 py-3 text-xs m-0" style={META}>
+              {studioZoomAsset.note}
+            </p>
+          </div>
+        </div>
       )}
     </div>
   );

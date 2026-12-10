@@ -85,6 +85,92 @@ export interface SandboxSavedView {
   schedule: string;
 }
 
+export interface SandboxStudioSkuPackshot {
+  id: string;
+  name: string;
+  category: string;
+  msrp: string;
+  imageUrl: string;
+  beforeImageUrl?: string | null;
+  note: string;
+}
+
+export interface SandboxStudioPack {
+  model: string;
+  skuPackshots: SandboxStudioSkuPackshot[];
+  idealSetup: {
+    imageUrl: string;
+    note: string;
+    tableStyle: string;
+  };
+  pitchCover: {
+    imageUrl: string;
+    note: string;
+    style: string;
+  };
+  shelfConcept: {
+    imageUrl: string;
+    note: string;
+    retailFormat: string;
+  };
+}
+
+export const DEFAULT_SANDBOX_STUDIO_PACK: SandboxStudioPack = {
+  model: "gpt-image-2.6-sunburst",
+  skuPackshots: [
+    {
+      id: "ml-sku-1",
+      name: "Yuzu Ginger 12oz",
+      category: "Botanical Sparkling Tonic",
+      msrp: "2.49",
+      imageUrl: "/sandbox-media/sku-yuzu-ginger.png",
+      beforeImageUrl: "/sandbox-media/sku-yuzu-ginger-raw.jpg",
+      note: "Transparent 640×640 RGBA studio cutout with chilled specular highlights.",
+    },
+    {
+      id: "ml-sku-2",
+      name: "Blood Orange Hibiscus 12oz",
+      category: "Botanical Sparkling Tonic",
+      msrp: "2.49",
+      imageUrl: "/sandbox-media/sku-blood-orange-hibiscus.png",
+      beforeImageUrl: null,
+      note: "Transparent 640×640 RGBA studio cutout preserving botanical label etching.",
+    },
+    {
+      id: "ml-sku-3",
+      name: "Meyer Lemon Rosemary 12oz",
+      category: "Botanical Sparkling Tonic",
+      msrp: "2.49",
+      imageUrl: "/sandbox-media/sku-meyer-lemon-rosemary.png",
+      beforeImageUrl: null,
+      note: "Transparent 640×640 RGBA studio cutout calibrated for light and dark decks.",
+    },
+  ],
+  idealSetup: {
+    imageUrl: "/sandbox-media/meadowlark-ideal-table-setup.jpg",
+    note: "Matte charcoal cloth, stainless ice bucket on right, 3 forward-facing hero SKUs, clear 2oz cups on tray & $2.49 MSRP callout.",
+    tableStyle:
+      "Upscale specialty grocery aisle (warm natural light, matte charcoal cloth)",
+  },
+  pitchCover: {
+    imageUrl: "/sandbox-media/meadowlark-pitch-cover-16x9.jpg",
+    note: "Editorial honed limestone hero lineup with morning daylight and subtle chilled condensation.",
+    style: "Editorial light limestone studio",
+  },
+  shelfConcept: {
+    imageUrl: "/sandbox-media/meadowlark-shelf-concept-16x9.jpg",
+    note: "Greenway Market · Chilled grab-and-go cold-box brand block (4 facings per flavor at eye level, $2.49 shelf tag).",
+    retailFormat:
+      "Natural grocer chilled cold-box (eye-level grab-and-go shelf, crisp LED lighting)",
+  },
+};
+
+export function resolveSandboxStudioPack(
+  payload?: SandboxPayload | null,
+): SandboxStudioPack {
+  return payload?.studioPack ?? DEFAULT_SANDBOX_STUDIO_PACK;
+}
+
 export interface SandboxPayload {
   brand: {
     name: string;
@@ -95,6 +181,7 @@ export interface SandboxPayload {
     periodStart: string;
     periodEnd: string;
   };
+  studioPack?: SandboxStudioPack;
   kpis: {
     activations: number;
     activeDoors: number;
@@ -323,6 +410,26 @@ export function answerSandboxQuestion(
     };
   }
 
+  if (
+    q.includes("studio") ||
+    q.includes("packshot") ||
+    q.includes("tasting table") ||
+    q.includes("visual pack") ||
+    q.includes("endcap") ||
+    q.includes("pitch cover")
+  ) {
+    const studio = resolveSandboxStudioPack(payload);
+    return {
+      headline: `${payload.brand.name} Visual Studio has all ${studio.skuPackshots.length} transparent SKU packshots, Ideal Table Setup, 16:9 Buyer Pitch Cover, and Cold-Box Shelf Concept ready.`,
+      bullets: [
+        `Transparent SKU packshots: ${studio.skuPackshots.map((s) => s.name).join(", ")} (with interactive phone-photo Before/After comparison).`,
+        `Field & Buyer visuals: 4:3 Ideal Tasting Table Setup card for ambassadors + 16:9 Buyer Proof Pack cover auto-embedded on Slide 1 of downloaded PowerPoint (.pptx) decks.`,
+        `Retailer placement concept: ${studio.shelfConcept.note} — download all 6 assets together from the Visual Studio tab.`,
+      ],
+      recommendedStoreKeys: payload.stores.slice(0, 2).map((s) => s.storeKey),
+    };
+  }
+
   // Executive QBR / Greenway Market summary default
   const gw = payload.stores.filter((s) =>
     s.retailerBanner.toLowerCase().includes("greenway"),
@@ -377,6 +484,49 @@ export function buildSandboxPitchPayload(
     byRetailer.set(s.retailerBanner, cur);
   }
 
+  const studio = resolveSandboxStudioPack(payload);
+  const skuBreakdown = [
+    {
+      skuName: studio.skuPackshots[0]?.name ?? "Yuzu Ginger 12oz",
+      category: "Botanical Sparkling Tonic",
+      imageUrl: studio.skuPackshots[0]?.imageUrl ?? null,
+      demosCount: 38,
+      samplesCount: 1612,
+      unitsSold: 544,
+      unitsPerDemo: 14.3,
+      conversionPct: 33.7,
+      firstTimePct: 74,
+      sharePct: 45.5,
+      topQuote: "Crisp citrus finish without stevia aftertaste — 4-packs moved fastest.",
+    },
+    {
+      skuName: studio.skuPackshots[1]?.name ?? "Blood Orange Hibiscus 12oz",
+      category: "Botanical Sparkling Tonic",
+      imageUrl: studio.skuPackshots[1]?.imageUrl ?? null,
+      demosCount: 34,
+      samplesCount: 1248,
+      unitsSold: 382,
+      unitsPerDemo: 11.2,
+      conversionPct: 30.6,
+      firstTimePct: 68,
+      sharePct: 31.9,
+      topQuote: "Weekend brunch crowd loved it as a craft mocktail spritz over ice.",
+    },
+    {
+      skuName: studio.skuPackshots[2]?.name ?? "Meyer Lemon Rosemary 12oz",
+      category: "Botanical Sparkling Tonic",
+      imageUrl: studio.skuPackshots[2]?.imageUrl ?? null,
+      demosCount: 28,
+      samplesCount: 980,
+      unitsSold: 270,
+      unitsPerDemo: 9.6,
+      conversionPct: 27.6,
+      firstTimePct: 71,
+      sharePct: 22.6,
+      topQuote: "Resonated strongly with culinary and afternoon wellness shoppers.",
+    },
+  ];
+
   return {
     ok: true,
     title: `${payload.brand.name} — Retail Buyer QBR`,
@@ -392,7 +542,10 @@ export function buildSandboxPitchPayload(
     brand: {
       name: payload.brand.name,
       primary: "#2B4C08",
+      pitchCoverImageUrl: studio.pitchCover.imageUrl,
+      pitchCoverNote: studio.pitchCover.note,
     },
+    winningSkus: skuBreakdown,
     kpis: {
       visits: payload.kpis.activations,
       stores: payload.kpis.activeDoors,

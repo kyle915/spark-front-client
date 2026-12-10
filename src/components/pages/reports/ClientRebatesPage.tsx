@@ -235,6 +235,7 @@ const RebatesBody: React.FC<{
   if (campaigns.length === 0 && analytics.submitted === 0) {
     return (
       <SparkEmptyState
+        illustration="reports-pos"
         title="No consumer rebate campaigns yet"
         body="When Ignite launches a receipt-rebate trial campaign for your brand, anonymized shopper redemptions, verified retail spend, and QR share links will appear here automatically."
       />
@@ -567,6 +568,7 @@ export const ClientRebatesPage: React.FC = () => {
           </div>
         ) : (
           <SparkEmptyState
+            illustration="reports-pos"
             title="Select a workspace"
             body="Choose a brand workspace to view consumer rebate performance."
           />

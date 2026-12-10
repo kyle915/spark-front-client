@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s15",
+    date: "December 9, 2026",
+    title: "Expanded Empty-State & Setup Illustrations and Full Meadowlark Visual Studio Demo",
+    items: [
+      "Added five new lightweight transparent illustrations matching Spark's Light and Dark editorial look across Sample Stock, Billing & Invoices, Retailer POS & Reports, SKU Scorecards, and the Brand Setup Wizard.",
+      "Upgraded the interactive Meadowlark Botanicals live demo with a complete Brand Visual Studio tab — inspect all three transparent SKU packshots with a live Before/After phone-photo comparison slider, a 4:3 Ideal Tasting Table Setup guide, a 16:9 Buyer Proof Pack cover embedded into exported PowerPoint (.pptx) decks, a 16:9 chilled cold-box placement concept, and a 1-click Brand Visual Pack (.zip) download.",
+    ],
+  },
+  {
     id: "2026-12-09s14",
     date: "December 9, 2026",
     title: "Retailer Shelf Concept Mockups, Brand Visual Pack (.zip) & Cover-Embedded PowerPoint Decks",
