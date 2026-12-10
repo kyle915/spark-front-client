@@ -7,6 +7,7 @@ import React, {
   useTransition,
 } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
+import { useSearchParams } from "react-router";
 import {
   ArrowDownUp,
   Award,
@@ -1197,20 +1198,44 @@ const SkuScorecardBody: React.FC<{
   const scorecard = data.tenantSkuScorecard;
   const items = scorecard.items;
 
+  const [searchParams] = useSearchParams();
+  const initialSkuParam = (
+    searchParams.get("sku") ||
+    searchParams.get("q") ||
+    ""
+  ).trim();
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
   const [sortKey, setSortKey] = useState<SkuSortKey>("unitsSold");
   const [sortDir, setSortDir] = useState<SkuSortDir>("desc");
-  const [skuSearch, setSkuSearch] = useState("");
+  const [skuSearch, setSkuSearch] = useState(initialSkuParam);
   const [showRateColors, setShowRateColors] = useState(true);
   const [briefCopied, setBriefCopied] = useState(false);
   const showAlert = useAlertStore((s) => s.showAlert);
+
+  useEffect(() => {
+    if (initialSkuParam) {
+      setSkuSearch(initialSkuParam);
+    }
+  }, [initialSkuParam]);
 
   const activeComparisonIds = useMemo(() => {
     const validIds = new Set(items.map((i) => i.productId));
     const cleaned = (selectedIds ?? []).filter((id) => validIds.has(id));
     if (cleaned.length > 0) return cleaned;
-    return pickDefaultComparisonIds(items, 3);
-  }, [items, selectedIds]);
+    const defaults = pickDefaultComparisonIds(items, 3);
+    if (initialSkuParam) {
+      const needle = initialSkuParam.toLowerCase();
+      const matched = items.find(
+        (i) =>
+          i.productName.toLowerCase() === needle ||
+          i.productName.toLowerCase().includes(needle),
+      );
+      if (matched && !defaults.includes(matched.productId)) {
+        return [matched.productId, ...defaults.slice(0, 2)];
+      }
+    }
+    return defaults;
+  }, [items, selectedIds, initialSkuParam]);
 
   const comparisonItems = useMemo(() => {
     const byId = new Map(items.map((i) => [i.productId, i]));

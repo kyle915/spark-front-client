@@ -1,6 +1,14 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Download } from "lucide-react";
+import {
+  ArrowDownUp,
+  Check,
+  Copy,
+  Download,
+  Presentation,
+  Search,
+  X,
+} from "lucide-react";
 import { RoiPacingPageQuery } from "@/api/queries/RoiPacingQueries";
 import {
   DeleteDemoBudgetTargetMutation,
@@ -10,7 +18,12 @@ import type { RoiPacingQueriesPageQuery as PacingQueryType } from "@/api/queries
 import type { RoiPacingMutationsUpsertDemoBudgetTargetMutation as UpsertMutationType } from "@/api/mutations/__generated__/RoiPacingMutationsUpsertDemoBudgetTargetMutation.graphql";
 import type { RoiPacingMutationsDeleteDemoBudgetTargetMutation as DeleteMutationType } from "@/api/mutations/__generated__/RoiPacingMutationsDeleteDemoBudgetTargetMutation.graphql";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
+import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
 import {
   territoryFilterArgs,
   useActiveTerritoryScope,
@@ -26,7 +39,17 @@ import { useAppearance } from "@/theme/appearance";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
-import { syncedTargetEditorAmount } from "./roiPacingHelpers";
+import {
+  computeMonthEndVarianceReadout,
+  computeRowEfficiencyIndex,
+  computeWorkspaceEfficiencyBaseline,
+  formatRoiGroupDisplayLabel,
+  formatRoiReallocationBrief,
+  sortAndFilterRoiLeaderboard,
+  syncedTargetEditorAmount,
+  type RoiSortColumn,
+  type RoiSortDir,
+} from "./roiPacingHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
@@ -176,6 +199,20 @@ const PacingBody: React.FC<{
   const [capAmount, setCapAmount] = useState("");
   const [capNotes, setCapNotes] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [tableSortKey, setTableSortKey] = useState<RoiSortColumn>(
+    sortBy === "revenue_per_dollar" ? "revenuePerDollar" : "unitsPerDollar",
+  );
+  const [tableSortDir, setTableSortDir] = useState<RoiSortDir>("desc");
+  const [briefCopied, setBriefCopied] = useState(false);
+  const showAlert = useAlertStore((s) => s.showAlert);
+
+  useEffect(() => {
+    setTableSortKey(
+      sortBy === "revenue_per_dollar" ? "revenuePerDollar" : "unitsPerDollar",
+    );
+    setTableSortDir("desc");
+  }, [sortBy]);
 
   useEffect(() => {
     setAmount(
@@ -186,6 +223,85 @@ const PacingBody: React.FC<{
       }),
     );
   }, [month, pacing?.month, pacing?.targetAmount]);
+
+  const varianceReadout = useMemo(
+    () =>
+      pacing
+        ? computeMonthEndVarianceReadout({
+            targetAmount: pacing.targetAmount,
+            spentAmount: pacing.spentAmount,
+            committedAmount: pacing.committedAmount,
+            projectedAmount: pacing.projectedAmount,
+            expectedSpendToDate: pacing.expectedSpendToDate,
+            elapsedDays: pacing.elapsedDays,
+            daysInMonth: pacing.daysInMonth,
+          })
+        : null,
+    [pacing],
+  );
+
+  const efficiencyBaseline = useMemo(
+    () =>
+      computeWorkspaceEfficiencyBaseline(
+        pacing?.leaderboard ?? [],
+        sortBy === "revenue_per_dollar"
+          ? "revenue_per_dollar"
+          : "units_per_dollar",
+      ),
+    [pacing?.leaderboard, sortBy],
+  );
+
+  const visibleLeaderboard = useMemo(
+    () =>
+      sortAndFilterRoiLeaderboard(
+        pacing?.leaderboard ?? [],
+        searchQuery,
+        tableSortKey,
+        tableSortDir,
+      ),
+    [pacing?.leaderboard, searchQuery, tableSortKey, tableSortDir],
+  );
+
+  const handleSortColumn = useCallback(
+    (col: RoiSortColumn) => {
+      if (tableSortKey === col) {
+        setTableSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
+      } else {
+        setTableSortKey(col);
+        setTableSortDir(
+          col === "groupLabel" || col === "costPerNtbTrier" ? "asc" : "desc",
+        );
+      }
+    },
+    [tableSortKey],
+  );
+
+  const handleCopyRoiBrief = useCallback(async () => {
+    if (!pacing) return;
+    const text = formatRoiReallocationBrief({
+      month: pacing.month || month,
+      groupBy,
+      targetAmount: pacing.targetAmount,
+      spentAmount: pacing.spentAmount,
+      committedAmount: pacing.committedAmount,
+      projectedAmount: pacing.projectedAmount,
+      expectedSpendToDate: pacing.expectedSpendToDate,
+      elapsedDays: pacing.elapsedDays,
+      daysInMonth: pacing.daysInMonth,
+      ntbSharePct: pacing.ntbSharePct,
+      costPerNtbTrier: pacing.costPerNtbTrier,
+      rows: pacing.leaderboard,
+      baseline: efficiencyBaseline,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 2000);
+      showAlert("ROI & Reallocation brief copied.", "success");
+    } catch {
+      showAlert("Could not copy brief to clipboard.", "warning");
+    }
+  }, [pacing, month, groupBy, efficiencyBaseline, showAlert]);
 
   if (!pacing) {
     return (
@@ -302,6 +418,55 @@ const PacingBody: React.FC<{
           {pacing.elapsedDays}/{pacing.daysInMonth} days). Visits counted:{" "}
           {pacing.visitCount}.
         </p>
+
+        {varianceReadout ? (
+          <div
+            data-testid="roi-eom-variance-strip"
+            className="rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+            style={{
+              background:
+                varianceReadout.direction === "over"
+                  ? "var(--spark-danger-bg, #fde8e8)"
+                  : varianceReadout.direction === "under"
+                    ? "var(--spark-warn-bg, #fff4e0)"
+                    : "var(--spark-ok-bg, #e6f4ea)",
+              border:
+                varianceReadout.direction === "over"
+                  ? "1px solid var(--spark-danger-border, #e8b4b4)"
+                  : varianceReadout.direction === "under"
+                    ? "1px solid var(--spark-warn-border, #e8c98a)"
+                    : "1px solid var(--spark-ok-border, #86efac)",
+            }}
+          >
+            <div className="min-w-0">
+              <p
+                className="text-[11px] font-semibold uppercase tracking-wider m-0"
+                style={{
+                  color:
+                    varianceReadout.direction === "over"
+                      ? "var(--spark-danger-ink, #7a1f1f)"
+                      : varianceReadout.direction === "under"
+                        ? "var(--spark-warn-ink, #6b3b00)"
+                        : "var(--spark-ok-ink, #14532d)",
+                }}
+              >
+                Projected Month-End Variance
+              </p>
+              <p
+                className="text-sm font-bold tab-num m-0 mt-0.5"
+                style={{ color: "var(--spark-text)" }}
+              >
+                {varianceReadout.headline}{" "}
+                <span className="text-xs font-medium" style={META}>
+                  ({varianceReadout.sublabel})
+                </span>
+              </p>
+            </div>
+            <p className="text-xs tab-num m-0" style={META}>
+              {varianceReadout.paceNote}
+            </p>
+          </div>
+        ) : null}
 
         {(pacing.ntbSharePct != null ||
           pacing.leaderboard.some((r) => r.ntbSharePct != null)) ? (
@@ -678,45 +843,113 @@ const PacingBody: React.FC<{
       })()}
 
       <section className="spark-card spark-panel" style={BORDER}>
-        <div className="spark-panel-head flex flex-wrap items-center justify-between gap-2">
-          <h2 className="spark-panel-title">ROI leaderboard</h2>
+        <div className="spark-panel-head flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+            <h2 className="spark-panel-title">ROI leaderboard</h2>
+            {efficiencyBaseline.baselineAvg > 0 ? (
+              <span className="text-xs tab-num" style={META}>
+                Workspace avg:{" "}
+                {efficiencyBaseline.activeBasis === "revenue_per_dollar"
+                  ? `$${efficiencyBaseline.revenuePerDollarAvg.toFixed(2)} rev/$`
+                  : `${efficiencyBaseline.unitsPerDollarAvg.toFixed(2)} units/$`}
+              </span>
+            ) : null}
+          </div>
           {pacing.leaderboard.length > 0 ? (
-            <button
-              type="button"
-              onClick={() =>
-                downloadPacingCsv(
-                  `roi-leaderboard-${month}-${groupBy}.csv`,
-                  [
-                    "Group",
-                    "Visits",
-                    "Demo Spend ($)",
-                    "Units Sold",
-                    "Sales ($)",
-                    "Units / $",
-                    "Revenue / $",
-                    "NTB Share (%)",
-                    "Cost / NTB Trier ($)",
-                    "Note",
-                  ],
-                  pacing.leaderboard.map((row) => [
-                    row.groupLabel,
-                    row.visitCount,
-                    row.demoDollars,
-                    row.units,
-                    row.salesDollars,
-                    row.unitsPerDollar,
-                    row.revenuePerDollar,
-                    row.ntbSharePct,
-                    row.costPerNtbTrier,
-                    row.note,
-                  ]),
-                )
-              }
-              className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download size={12.5} aria-hidden="true" />
-              <span>Export CSV</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex items-center">
+                <Search
+                  size={13}
+                  strokeWidth={1.85}
+                  className="pointer-events-none absolute left-2.5"
+                  style={META}
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={`Filter ${groupBy === "market" ? "markets" : groupBy === "sku" ? "SKUs" : "retailers"}…`}
+                  aria-label="Filter ROI leaderboard"
+                  className="rounded-lg pl-8 pr-7 py-1 text-xs w-44 sm:w-52 outline-none"
+                  style={FIELD_STYLE}
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear ROI filter"
+                    className="absolute right-2 inline-flex items-center justify-center cursor-pointer bg-transparent border-0 p-0"
+                    style={META}
+                  >
+                    <X size={12.5} strokeWidth={2} />
+                  </button>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                data-testid="roi-copy-reallocation-brief-btn"
+                onClick={() => void handleCopyRoiBrief()}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                {briefCopied ? (
+                  <>
+                    <Check size={12.5} aria-hidden="true" />
+                    <span>Copied brief</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={12.5} aria-hidden="true" />
+                    <span>Copy ROI &amp; Reallocation Brief</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  downloadPacingCsv(
+                    `roi-leaderboard-${month}-${groupBy}.csv`,
+                    [
+                      "Group",
+                      "Efficiency vs Avg",
+                      "Visits",
+                      "Demo Spend ($)",
+                      "Units Sold",
+                      "Sales ($)",
+                      "Units / $",
+                      "Revenue / $",
+                      "NTB Share (%)",
+                      "Cost / NTB Trier ($)",
+                      "Note",
+                    ],
+                    visibleLeaderboard.map((row) => {
+                      const eff = computeRowEfficiencyIndex(
+                        row,
+                        efficiencyBaseline,
+                      );
+                      return [
+                        formatRoiGroupDisplayLabel(row.groupLabel),
+                        eff.badgeLabel ?? "",
+                        row.visitCount,
+                        row.demoDollars,
+                        row.units,
+                        row.salesDollars,
+                        row.unitsPerDollar,
+                        row.revenuePerDollar,
+                        row.ntbSharePct,
+                        row.costPerNtbTrier,
+                        row.note,
+                      ];
+                    }),
+                  )
+                }
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Download size={12.5} aria-hidden="true" />
+                <span>Export CSV</span>
+              </button>
+            </div>
           ) : null}
         </div>
         {pacing.leaderboard.length === 0 ? (
@@ -728,60 +961,212 @@ const PacingBody: React.FC<{
             <table className="w-full text-sm">
               <thead>
                 <tr style={META}>
-                  <th className="text-left font-medium py-2">Group</th>
-                  <th className="text-right font-medium py-2">Visits</th>
-                  <th className="text-right font-medium py-2">Demo $</th>
-                  <th className="text-right font-medium py-2">Units</th>
-                  <th className="text-right font-medium py-2">Sales $</th>
-                  <th className="text-right font-medium py-2">Units/$</th>
-                  <th className="text-right font-medium py-2">Rev/$</th>
-                  <th className="text-right font-medium py-2">NTB %</th>
-                  <th className="text-right font-medium py-2">Cost / NTB</th>
+                  {(
+                    [
+                      {
+                        key: "groupLabel",
+                        label:
+                          groupBy === "market"
+                            ? "Market"
+                            : groupBy === "sku"
+                              ? "SKU"
+                              : "Retailer",
+                        align: "left",
+                      },
+                      { key: "visitCount", label: "Visits", align: "right" },
+                      { key: "demoDollars", label: "Demo $", align: "right" },
+                      { key: "units", label: "Units", align: "right" },
+                      { key: "salesDollars", label: "Sales $", align: "right" },
+                      { key: "unitsPerDollar", label: "Units/$", align: "right" },
+                      { key: "revenuePerDollar", label: "Rev/$", align: "right" },
+                      { key: "ntbSharePct", label: "NTB %", align: "right" },
+                      {
+                        key: "costPerNtbTrier",
+                        label: "Cost / NTB",
+                        align: "right",
+                      },
+                    ] as const
+                  ).map((col) => {
+                    const active = tableSortKey === col.key;
+                    return (
+                      <th
+                        key={col.key}
+                        aria-sort={
+                          active
+                            ? tableSortDir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                        className={`${
+                          col.align === "right"
+                            ? "text-right pl-2"
+                            : "text-left pr-3"
+                        } font-medium py-2 whitespace-nowrap`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSortColumn(col.key)}
+                          className={`inline-flex items-center gap-1 cursor-pointer hover:underline bg-transparent border-0 p-0 text-xs font-semibold ${
+                            col.align === "right" ? "flex-row-reverse" : ""
+                          }`}
+                          style={{
+                            color: active
+                              ? "var(--spark-text)"
+                              : "var(--spark-text-meta)",
+                          }}
+                        >
+                          <span>{col.label}</span>
+                          <ArrowDownUp size={11} strokeWidth={1.85} aria-hidden />
+                        </button>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
-                {(() => {
-                  const maxVisits = Math.max(
-                    1,
-                    ...pacing.leaderboard.map((r) => r.visitCount || 0),
-                  );
-                  return pacing.leaderboard.map((row) => {
-                    const displayGroup =
-                      row.groupLabel.trim().toLowerCase() === "unknown"
-                        ? "Unassigned / Direct"
-                        : row.groupLabel;
-                    const visitSharePct = Math.min(
-                      100,
-                      Math.round(((row.visitCount || 0) / maxVisits) * 100),
+                {visibleLeaderboard.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="py-6 text-center text-xs"
+                      style={META}
+                    >
+                      No rows match “{searchQuery.trim()}”.{" "}
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery("")}
+                        className="underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        Clear filter
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  visibleLeaderboard.map((row) => {
+                    const displayGroup = formatRoiGroupDisplayLabel(
+                      row.groupLabel,
                     );
+                    const eff = computeRowEfficiencyIndex(
+                      row,
+                      efficiencyBaseline,
+                    );
+                    const isNamedGroup =
+                      displayGroup !== "Unassigned / Direct" &&
+                      displayGroup.trim().length > 0;
+                    const isTopEfficiency =
+                      eff.ratio != null && eff.ratio >= 1.0;
                     return (
                       <tr
                         key={row.groupKey}
                         style={{ borderTop: "1px solid var(--spark-border)" }}
                       >
                         <td className="py-2.5 pr-4">
-                          <div className="font-medium" style={{ color: "var(--spark-text)" }}>
-                            {displayGroup}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className="font-medium"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              {displayGroup}
+                            </span>
+                            {eff.badgeLabel ? (
+                              <span
+                                data-efficiency-badge="true"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold tab-num whitespace-nowrap"
+                                style={
+                                  eff.tone === "positive"
+                                    ? {
+                                        background: "var(--spark-ok-bg)",
+                                        color: "var(--spark-ok-ink)",
+                                        border: "1px solid var(--spark-ok-border)",
+                                      }
+                                    : eff.tone === "below"
+                                      ? {
+                                          background: "var(--spark-warn-bg)",
+                                          color: "var(--spark-warn-ink)",
+                                          border: "1px solid var(--spark-warn-border)",
+                                        }
+                                      : {
+                                          background: "var(--spark-surface-2)",
+                                          color: "var(--spark-text-secondary)",
+                                          border: "1px solid var(--spark-border)",
+                                        }
+                                }
+                              >
+                                {eff.badgeLabel}
+                              </span>
+                            ) : null}
+                            {isNamedGroup &&
+                            (groupBy === "retailer" ||
+                              groupBy === "sku" ||
+                              groupBy === "market") &&
+                            (isTopEfficiency || eff.ratio == null) ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (groupBy === "retailer") {
+                                    const bannerName =
+                                      extractRetailerBannerName(
+                                        row.groupLabel,
+                                      ) || row.groupLabel;
+                                    useBuyerPackStore.getState().openBuyerPack({
+                                      retailer: bannerName,
+                                      startDate: pacing.month,
+                                      endDate: pacing.monthEnd,
+                                      autoGenerate: true,
+                                    });
+                                  } else if (groupBy === "sku") {
+                                    useBuyerPackStore.getState().openBuyerPack({
+                                      skuFocus: [row.groupLabel],
+                                      startDate: pacing.month,
+                                      endDate: pacing.monthEnd,
+                                    });
+                                  } else {
+                                    useBuyerPackStore.getState().openBuyerPack({
+                                      market: row.groupLabel,
+                                      startDate: pacing.month,
+                                      endDate: pacing.monthEnd,
+                                    });
+                                  }
+                                }}
+                                className="spark-btn-ghost !py-0.5 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                title={`Build Buyer Deck for ${displayGroup}`}
+                              >
+                                <Presentation size={11} aria-hidden="true" />
+                                <span>Build Buyer Deck</span>
+                              </button>
+                            ) : null}
                           </div>
-                          <div
-                            className="mt-1 h-1.5 rounded-sm overflow-hidden max-w-[160px]"
-                            style={{ background: "rgba(var(--spark-ink-rgb),0.07)" }}
-                          >
+                          {eff.barPct > 0 ? (
                             <div
-                              className="h-full rounded-sm"
+                              className="mt-1.5 h-1.5 rounded-sm overflow-hidden max-w-[160px]"
                               style={{
-                                width: `${visitSharePct}%`,
-                                background: "var(--spark-lime)",
+                                background: "rgba(var(--spark-ink-rgb),0.07)",
                               }}
-                            />
-                          </div>
+                              title={`Efficiency index: ${eff.badgeLabel ?? ""}`}
+                            >
+                              <div
+                                className="h-full rounded-sm"
+                                style={{
+                                  width: `${eff.barPct}%`,
+                                  background:
+                                    eff.tone === "below"
+                                      ? "var(--spark-orange, #d97706)"
+                                      : "var(--spark-lime)",
+                                }}
+                              />
+                            </div>
+                          ) : null}
                           {row.note ? (
                             <div className="text-xs mt-1" style={META}>
                               {row.note}
                             </div>
                           ) : null}
                         </td>
-                        <td className="text-right tab-num py-2">{row.visitCount}</td>
+                        <td className="text-right tab-num py-2">
+                          {row.visitCount}
+                        </td>
                         <td className="text-right tab-num py-2">
                           {money(row.demoDollars)}
                         </td>
@@ -791,10 +1176,10 @@ const PacingBody: React.FC<{
                         <td className="text-right tab-num py-2">
                           {money(row.salesDollars)}
                         </td>
-                        <td className="text-right tab-num py-2">
+                        <td className="text-right tab-num py-2 font-medium">
                           {rate(row.unitsPerDollar)}
                         </td>
-                        <td className="text-right tab-num py-2">
+                        <td className="text-right tab-num py-2 font-medium">
                           {rate(row.revenuePerDollar)}
                         </td>
                         <td className="text-right tab-num py-2">
@@ -807,8 +1192,8 @@ const PacingBody: React.FC<{
                         </td>
                       </tr>
                     );
-                  });
-                })()}
+                  })
+                )}
               </tbody>
             </table>
           </div>

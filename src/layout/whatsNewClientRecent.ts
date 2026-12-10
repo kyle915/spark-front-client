@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s26",
+    date: "December 10, 2026",
+    title: "Interactive Report Cross-Filtering, Upgraded ROI Leaderboard & Sortable Cohort Benchmarks",
+    items: [
+      "Clicking any state in Program Reports or any market row in the Cohort Matrix now cross-filters the entire report in place so every chart and breakdown updates together (with a direct Map shortcut on each row), while product bars and SKU quadrant cards link straight to the Flavor & SKU Scorecard and launch a SKU Buyer Pack in one click.",
+      "Budget Pacing & ROI now highlights Projected Month-End Variance against elapsed-month pace, adds an Efficiency Index vs. Workspace Avg badge on every leaderboard row, supports instant search and clickable sorting across all 9 columns, and adds 1-click Copy ROI & Reallocation Brief plus per-retailer Build Buyer Deck handoffs.",
+      "The Cohort Matrix adds inline banner and market search, clickable sorting across all 11 columns, and a sticky Program Benchmark & Totals baseline row; the Repeat-Visit Curve turns every 1-Visit Winner pill into a clickable store profile drawer and adds Export Repeat Curve CSV plus Copy Cohort & Cadence Brief.",
+    ],
+  },
+  {
     id: "2026-12-10s25",
     date: "December 10, 2026",
     title: "Full-Catalog SKU & Retailer Conversion Tracking",

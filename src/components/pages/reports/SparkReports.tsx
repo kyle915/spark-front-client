@@ -50,9 +50,11 @@ import { InkSwitch } from "@/motion/InkSwitch";
 import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import { useAuthStore } from "@/store/authStore";
 import {
+  TerritoryScopeOverrideProvider,
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
+import { normalizeCrossFilterStateCode } from "./cohortAndRepeatHelpers";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
 import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { fetchQuery } from "relay-runtime";
@@ -1213,6 +1215,22 @@ export function ProgramReportBody({
     },
     [startTransition],
   );
+  const toggleCrossState = useCallback(
+    (rawState: string) => {
+      const code = normalizeCrossFilterStateCode(rawState);
+      if (!code) return;
+      startTransition(() => {
+        setCrossState((prev) =>
+          prev.toUpperCase() === code ? "" : code,
+        );
+      });
+    },
+    [startTransition],
+  );
+  const reportScopeOverride = useMemo(
+    () => (crossChain.trim() || crossState.trim() ? territoryArgs : null),
+    [crossChain, crossState, territoryArgs],
+  );
   const filters: DashboardFilters & { states?: string[]; chains?: string[] } = useMemo(
     () => ({
       distributorIds: [],
@@ -1519,6 +1537,7 @@ export function ProgramReportBody({
 
   return (
       <ReportsRangeContext.Provider value={range}>
+        <TerritoryScopeOverrideProvider value={reportScopeOverride}>
         <div className="space-y-6 w-full spark-fade-in spark-scale">
           {/* Print-only executive masthead */}
           <header
@@ -2755,6 +2774,7 @@ export function ProgramReportBody({
                         startDate={startYmd}
                         endDate={endYmd}
                         metric={chartMetric}
+                        onCrossFilterState={toggleCrossState}
                       />
                     )}
                   </Suspense>
@@ -2916,6 +2936,7 @@ export function ProgramReportBody({
                 extraChains={territoryArgs.chains}
                 extraStates={territoryArgs.states}
                 onCrossFilterChain={toggleCrossChain}
+                onCrossFilterState={toggleCrossState}
               />
             </Suspense>
           ) : null}
@@ -3086,6 +3107,7 @@ export function ProgramReportBody({
             />
           </Suspense>
         ) : null}
+        </TerritoryScopeOverrideProvider>
       </ReportsRangeContext.Provider>
   );
 }

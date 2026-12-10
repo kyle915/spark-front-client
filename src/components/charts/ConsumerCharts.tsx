@@ -17,6 +17,7 @@ import {
   extractRetailerBannerName,
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
+import { extractCleanSkuFocusName } from "@/components/pages/reports/cohortAndRepeatHelpers";
 import { useConsumerBreakdown, type ConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 import {
   territoryFilterArgs,
@@ -1167,11 +1168,14 @@ const StoreInner: React.FC<Window> = ({
   );
 };
 
-const StateInner: React.FC<Window> = ({
+const StateInner: React.FC<
+  Window & { onCrossFilterState?: (stateLabel: string) => void }
+> = ({
   tenantId,
   startDate,
   endDate,
   metric = "sampled",
+  onCrossFilterState,
 }) => {
   const navigate = useNavigate();
   const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
@@ -1196,13 +1200,34 @@ const StateInner: React.FC<Window> = ({
       where="in"
       showFoldedTailNote={metric !== "avg"}
       onBarSelect={(bar) => {
-        navigate(`/account-map?state=${encodeURIComponent(bar.label)}`);
+        if (bar.context || bar.venue) return;
+        if (onCrossFilterState) {
+          onCrossFilterState(bar.label);
+        } else {
+          navigate(`/account-map?state=${encodeURIComponent(bar.label)}`);
+        }
+      }}
+      renderBarAction={(bar) => {
+        if (bar.context || bar.venue) return null;
+        return (
+          <button
+            type="button"
+            onClick={() =>
+              navigate(`/account-map?state=${encodeURIComponent(bar.label)}`)
+            }
+            className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+            title={`Open ${bar.label} on Account Map`}
+          >
+            Map ↗
+          </button>
+        );
       }}
     />
   );
 };
 
 const ProductInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const navigate = useNavigate();
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantSkuPulseQueryType>(
@@ -1224,6 +1249,34 @@ const ProductInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
       noun="product"
       ask={{ tenantId, startDate, endDate, chart: "samples_by_product" }}
       where="were"
+      onBarSelect={(bar) => {
+        if (bar.context) return;
+        const skuName = extractCleanSkuFocusName(bar.label);
+        if (!skuName) return;
+        navigate(`/reports/sku-scorecard?sku=${encodeURIComponent(skuName)}`);
+      }}
+      renderBarAction={(bar) => {
+        if (bar.context) return null;
+        const skuName = extractCleanSkuFocusName(bar.label);
+        if (!skuName) return null;
+        return (
+          <button
+            type="button"
+            onClick={() =>
+              useBuyerPackStore.getState().openBuyerPack({
+                tenantId,
+                startDate,
+                endDate,
+                skuFocus: [skuName],
+              })
+            }
+            className="spark-btn-ghost !py-1 !px-2 !text-[11px] whitespace-nowrap cursor-pointer"
+            title={`Build a SKU-focused Buyer Pack for ${skuName}`}
+          >
+            Build SKU Buyer Pack
+          </button>
+        );
+      }}
     />
   );
 };
@@ -1349,7 +1402,9 @@ export const ConsumersByRetailer: React.FC<
   </Guard>
 );
 
-export const ConsumersByState: React.FC<Window> = (props) => (
+export const ConsumersByState: React.FC<
+  Window & { onCrossFilterState?: (stateLabel: string) => void }
+> = (props) => (
   <Guard
     title={metricAxisTitle("state", props.metric ?? "sampled").title}
     height={splitHeight(6)}

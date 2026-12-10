@@ -303,7 +303,19 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
   funnel: InsightsData["funnel"];
   skuQuadrant: InsightsData["skuQuadrant"];
   periodLabel: string;
-}> = ({ funnel, skuQuadrant, periodLabel }) => {
+  tenantId?: string;
+  startDate?: string;
+  endDate?: string;
+  onCrossFilterChain?: (chain: string) => void;
+}> = ({
+  funnel,
+  skuQuadrant,
+  periodLabel,
+  tenantId,
+  startDate,
+  endDate,
+  onCrossFilterChain,
+}) => {
   const [activeQuad, setActiveQuad] = useState<string>("all");
   const skuItems = skuQuadrant.items ?? [];
   const hasFunnel =
@@ -559,36 +571,72 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
               {visibleSkus.slice(0, 8).map((sku) => {
                 const qInfo =
                   QUADRANT_META[sku.quadrant] ?? QUADRANT_META.slow_mover;
+                const scorecardHref = `/reports/sku-scorecard?sku=${encodeURIComponent(sku.productName)}`;
                 return (
                   <div
                     key={sku.productId}
-                    className="rounded-xl px-3 py-2.5 flex items-start justify-between gap-2"
+                    className="rounded-xl px-3 py-2.5 flex flex-col justify-between gap-2"
                     style={{
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
                       background: "var(--spark-surface)",
                     }}
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold truncate m-0">
-                        {sku.productName}
-                      </p>
-                      <p className="text-[11px] mt-0.5 m-0 tab-num" style={metaStyle}>
-                        {fmtInt(sku.samplesCount)} samples · {fmtInt(sku.unitsSold)}{" "}
-                        sold
-                        {sku.conversionPct != null
-                          ? ` · ${sku.conversionPct.toFixed(1)}% conv`
-                          : ""}
-                        {sku.firstTimePct != null
-                          ? ` · ${sku.firstTimePct.toFixed(0)}% NTB`
-                          : ""}
-                      </p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to={scorecardHref}
+                          className="block text-xs font-semibold truncate no-underline hover:underline"
+                          style={{ color: "var(--spark-text)" }}
+                          title={`Inspect ${sku.productName} in Flavor & SKU Scorecard`}
+                        >
+                          {sku.productName}
+                        </Link>
+                        <p className="text-[11px] mt-0.5 m-0 tab-num" style={metaStyle}>
+                          {fmtInt(sku.samplesCount)} samples · {fmtInt(sku.unitsSold)}{" "}
+                          sold
+                          {sku.conversionPct != null
+                            ? ` · ${sku.conversionPct.toFixed(1)}% conv`
+                            : ""}
+                          {sku.firstTimePct != null
+                            ? ` · ${sku.firstTimePct.toFixed(0)}% NTB`
+                            : ""}
+                        </p>
+                      </div>
+                      <span
+                        className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                        style={{ background: qInfo.bg, color: qInfo.color }}
+                      >
+                        {qInfo.label.split(" ")[0]}
+                      </span>
                     </div>
-                    <span
-                      className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                      style={{ background: qInfo.bg, color: qInfo.color }}
+                    <div
+                      className="flex items-center justify-between gap-2 pt-1.5"
+                      style={hairlineBorder}
                     >
-                      {qInfo.label.split(" ")[0]}
-                    </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          useBuyerPackStore.getState().openBuyerPack({
+                            tenantId: tenantId ?? undefined,
+                            startDate,
+                            endDate,
+                            skuFocus: [sku.productName],
+                          })
+                        }
+                        className="spark-btn-ghost !py-0.5 !px-2 !text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                        title={`Build a SKU-focused Buyer Pack for ${sku.productName}`}
+                      >
+                        <Briefcase size={11} aria-hidden />
+                        <span>Build SKU Buyer Pack</span>
+                      </button>
+                      <Link
+                        to={scorecardHref}
+                        className="inline-flex items-center gap-0.5 text-[11px] font-medium no-underline hover:underline whitespace-nowrap"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        <span>Scorecard ↗</span>
+                      </Link>
+                    </div>
                   </div>
                 );
               })}
@@ -615,23 +663,44 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                 Top New-to-Brand Recruiting Retailers
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {(funnel.topNtbRetailers ?? []).slice(0, 4).map((r) => (
-                  <span
-                    key={r.retailer}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num"
-                    style={{
-                      background: "var(--spark-surface)",
-                      border: "1px solid var(--spark-border)",
-                      color: "var(--spark-text)",
-                    }}
-                  >
-                    <span className="font-semibold">{r.retailer}</span>
-                    <span style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}>
-                      {r.ntbSharePct.toFixed(0)}% new
+                {(funnel.topNtbRetailers ?? []).slice(0, 4).map((r) =>
+                  onCrossFilterChain ? (
+                    <button
+                      key={r.retailer}
+                      type="button"
+                      onClick={() => onCrossFilterChain(r.retailer)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num cursor-pointer transition hover:opacity-85"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                      title={`Filter Program Report to ${r.retailer}`}
+                    >
+                      <span className="font-semibold">{r.retailer}</span>
+                      <span style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}>
+                        {r.ntbSharePct.toFixed(0)}% new
+                      </span>
+                      <span style={metaStyle}>({fmtInt(r.firstTimeConsumers)})</span>
+                    </button>
+                  ) : (
+                    <span
+                      key={r.retailer}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    >
+                      <span className="font-semibold">{r.retailer}</span>
+                      <span style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}>
+                        {r.ntbSharePct.toFixed(0)}% new
+                      </span>
+                      <span style={metaStyle}>({fmtInt(r.firstTimeConsumers)})</span>
                     </span>
-                    <span style={metaStyle}>({fmtInt(r.firstTimeConsumers)})</span>
-                  </span>
-                ))}
+                  ),
+                )}
               </div>
             </div>
           ) : null}
@@ -654,20 +723,22 @@ export const FunnelAndSkuQuadrantPanel: React.FC<{
                   )
                   .slice(0, 4)
                   .map((s) => (
-                    <span
+                    <Link
                       key={s.productId}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num"
+                      to={`/reports/sku-scorecard?sku=${encodeURIComponent(s.productName)}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium tab-num no-underline transition hover:opacity-85"
                       style={{
                         background: "var(--spark-surface)",
                         border: "1px solid var(--spark-border)",
                         color: "var(--spark-text)",
                       }}
+                      title={`Inspect ${s.productName} in Flavor & SKU Scorecard`}
                     >
                       <span className="font-semibold">{s.productName}</span>
                       <span style={{ color: "var(--spark-ok-ink, var(--spark-text))" }}>
                         {s.firstTimePct!.toFixed(0)}% new
                       </span>
-                    </span>
+                    </Link>
                   ))}
               </div>
             </div>
@@ -1746,6 +1817,10 @@ const ProgramInsightsBandInner: React.FC<{
         funnel={insights.funnel}
         skuQuadrant={insights.skuQuadrant}
         periodLabel={periodLabel}
+        tenantId={tenantId}
+        startDate={startDate}
+        endDate={endDate}
+        onCrossFilterChain={onCrossFilterChain}
       />
     );
   }

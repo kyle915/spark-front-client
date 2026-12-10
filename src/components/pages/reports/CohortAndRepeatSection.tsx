@@ -1,9 +1,31 @@
-import React, { lazy, Suspense, useMemo, useState } from "react";
+import React, { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import type { Plugin } from "chart.js";
-import { CalendarPlus, Download, Layers, Repeat } from "lucide-react";
+import {
+  ArrowDownUp,
+  CalendarPlus,
+  Check,
+  Copy,
+  Download,
+  Layers,
+  Repeat,
+  Search,
+  X,
+} from "lucide-react";
 import { buildRebookOneVisitWinnersUrl } from "./repeatWinnersUrl";
+import { useAlertStore } from "@/store/alertStore";
+import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  buildRepeatCurveCsv,
+  computeCohortBenchmarkSummary,
+  escapeCsvFormulaCell,
+  formatCohortAndCadenceBrief,
+  normalizeCrossFilterStateCode,
+  sortAndFilterCohortRows,
+  type CohortSortDir,
+  type CohortSortKey,
+} from "./cohortAndRepeatHelpers";
 
 const LazyBarCanvas = lazy(() => import("@/components/charts/LazyBarCanvas"));
 import {
@@ -33,20 +55,26 @@ const TEXT = { color: "var(--spark-text)" } as const;
 const BORDER = { border: "1px solid var(--spark-border)" } as const;
 const allLabels = valueLabels("all");
 
-function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
-  const esc = (v: string | number | null | undefined) => {
-    const s = v == null ? "" : String(v);
-    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+function downloadCsvText(filename: string, csvText: string) {
+  const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number | null | undefined)[][],
+) {
+  const csv = [
+    headers.map(escapeCsvFormulaCell).join(","),
+    ...rows.map((r) => r.map(escapeCsvFormulaCell).join(",")),
+  ].join("\n");
+  downloadCsvText(filename, csv);
 }
 
 const CohortMatrixBody: React.FC<{
@@ -57,6 +85,7 @@ const CohortMatrixBody: React.FC<{
   extraChains?: string[];
   extraStates?: string[];
   onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
 }> = ({
   tenantId,
   startDate,
@@ -65,8 +94,10 @@ const CohortMatrixBody: React.FC<{
   extraChains,
   extraStates,
   onCrossFilterChain,
+  onCrossFilterState,
 }) => {
   const scope = useActiveTerritoryScope();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const territoryArgs = useMemo(() => {
     const base = territoryFilterArgs(scope);
     return {
@@ -82,7 +113,10 @@ const CohortMatrixBody: React.FC<{
           : {}),
     };
   }, [scope, extraChains, extraStates]);
-  const [sortBy, setSortBy] = useState<"unitsSold" | "conversionPct" | "visits" | "osaRatePct">("unitsSold");
+  const [search, setSearch] = useState("");
+  const [sortKey, setSortKey] = useState<CohortSortKey>("unitsSold");
+  const [sortDir, setSortDir] = useState<CohortSortDir>("desc");
+  const [briefCopied, setBriefCopied] = useState(false);
 
   const data = useLazyLoadQuery<CohortQueryType>(
     TenantCohortMatrixQuery,
@@ -97,18 +131,59 @@ const CohortMatrixBody: React.FC<{
   );
 
   const matrix = data.tenantCohortMatrix;
-  const rows = useMemo(() => {
-    const list = [...(matrix?.rows ?? [])];
-    list.sort((a, b) => {
-      const av = a[sortBy] ?? -1;
-      const bv = b[sortBy] ?? -1;
-      if (av !== bv) return Number(bv) - Number(av);
-      return b.visits - a.visits;
-    });
-    return list;
-  }, [matrix?.rows, sortBy]);
+  const allRows = useMemo(() => matrix?.rows ?? [], [matrix?.rows]);
+  const rows = useMemo(
+    () => sortAndFilterCohortRows(allRows, search, sortKey, sortDir),
+    [allRows, search, sortKey, sortDir],
+  );
+  const benchmark = useMemo(
+    () =>
+      matrix
+        ? computeCohortBenchmarkSummary({
+            rows: allRows,
+            totalVisits: matrix.totalVisits,
+            totalConsumers: matrix.totalConsumers,
+            totalUnitsSold: matrix.totalUnitsSold,
+            overallConversionPct: matrix.overallConversionPct,
+            targetMsrp: matrix.targetMsrp,
+          })
+        : null,
+    [matrix, allRows],
+  );
 
-  if (!matrix || rows.length === 0) {
+  const handleSort = useCallback(
+    (nextKey: CohortSortKey) => {
+      if (sortKey === nextKey) {
+        setSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
+      } else {
+        setSortKey(nextKey);
+        setSortDir(
+          nextKey === "label" || nextKey === "costPerUnit" ? "asc" : "desc",
+        );
+      }
+    },
+    [sortKey],
+  );
+
+  const handleCopyBrief = useCallback(async () => {
+    if (!matrix) return;
+    const text = formatCohortAndCadenceBrief({
+      startDate,
+      endDate,
+      groupBy,
+      matrix,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 2000);
+      showAlert("Cohort & Cadence brief copied.", "success");
+    } catch {
+      showAlert("Could not copy brief to clipboard.", "warning");
+    }
+  }, [matrix, startDate, endDate, groupBy, showAlert]);
+
+  if (!matrix || allRows.length === 0) {
     return (
       <p className="text-sm" style={META}>
         No approved recaps in this date window to compare cohorts yet.
@@ -150,39 +225,102 @@ const CohortMatrixBody: React.FC<{
     );
   };
 
+  const columns: ReadonlyArray<{
+    key: CohortSortKey;
+    label: string;
+    align: "left" | "right";
+  }> = [
+    {
+      key: "label",
+      label: groupBy === "market" ? "Market" : "Retailer banner",
+      align: "left",
+    },
+    { key: "visits", label: "Demos", align: "right" },
+    { key: "uniqueStores", label: "Stores", align: "right" },
+    { key: "consumers", label: "Sampled", align: "right" },
+    { key: "unitsSold", label: "Units sold", align: "right" },
+    { key: "conversionPct", label: "Conv %", align: "right" },
+    { key: "avgUnitsPerDemo", label: "Units/demo", align: "right" },
+    { key: "osaRatePct", label: "OSA %", align: "right" },
+    { key: "avgShelfPrice", label: "Avg price", align: "right" },
+    { key: "posLiftPct", label: "POS lift", align: "right" },
+    { key: "costPerUnit", label: "Cost/unit", align: "right" },
+  ];
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs m-0 tab-num" style={META}>
-          {rows.length} {groupBy === "market" ? "markets" : "retailer banners"} ·{" "}
+          {search.trim()
+            ? `${rows.length} of ${allRows.length}`
+            : allRows.length}{" "}
+          {groupBy === "market" ? "markets" : "retailer banners"} ·{" "}
           {matrix.totalVisits.toLocaleString("en-US")} demos ·{" "}
           {matrix.totalUnitsSold.toLocaleString("en-US")} units sold
-          {matrix.overallConversionPct != null ? ` · ${matrix.overallConversionPct}% overall conversion` : ""}
-          {matrix.targetMsrp != null ? ` · Target MSRP $${matrix.targetMsrp.toFixed(2)}` : ""}
+          {matrix.overallConversionPct != null
+            ? ` · ${matrix.overallConversionPct}% overall conversion`
+            : ""}
+          {matrix.targetMsrp != null
+            ? ` · Target MSRP $${matrix.targetMsrp.toFixed(2)}`
+            : ""}
         </p>
         <div className="flex items-center gap-2 flex-wrap">
-          <label className="inline-flex items-center gap-1.5 text-xs" style={META}>
-            <span>Sort:</span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="rounded-lg px-2 py-1 text-xs"
+          <div className="relative flex items-center">
+            <Search
+              size={12.5}
+              strokeWidth={1.85}
+              className="pointer-events-none absolute left-2.5"
+              style={META}
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                groupBy === "market" ? "Filter markets…" : "Filter banners…"
+              }
+              aria-label={`Filter ${groupBy === "market" ? "markets" : "retailer banners"}`}
+              className="rounded-lg pl-7 pr-6 py-1 text-xs w-40 sm:w-48 outline-none"
               style={{
                 border: "1px solid var(--spark-border)",
                 background: "var(--spark-field-bg, var(--spark-surface))",
                 color: "var(--spark-text)",
               }}
-            >
-              <option value="unitsSold">Units sold</option>
-              <option value="conversionPct">Conversion %</option>
-              <option value="visits">Demos run</option>
-              <option value="osaRatePct">OSA %</option>
-            </select>
-          </label>
+            />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear cohort filter"
+                className="absolute right-1.5 inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
+                style={META}
+              >
+                <X size={12} strokeWidth={2} />
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            data-testid="cohort-copy-brief-btn"
+            onClick={() => void handleCopyBrief()}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            {briefCopied ? (
+              <>
+                <Check size={12.5} aria-hidden="true" />
+                <span>Copied brief</span>
+              </>
+            ) : (
+              <>
+                <Copy size={12.5} aria-hidden="true" />
+                <span>Copy Cohort &amp; Cadence Brief</span>
+              </>
+            )}
+          </button>
           <button
             type="button"
             onClick={handleExport}
-            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Download size={12.5} aria-hidden="true" />
             <span>Export CSV</span>
@@ -190,8 +328,11 @@ const CohortMatrixBody: React.FC<{
         </div>
       </div>
 
-      <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
-        <table className="w-full text-xs sm:text-sm" style={{ borderCollapse: "collapse" }}>
+      <div className="overflow-x-auto max-h-[440px] overflow-y-auto">
+        <table
+          className="w-full text-xs sm:text-sm"
+          style={{ borderCollapse: "collapse" }}
+        >
           <thead>
             <tr
               className="sticky top-0 z-[2]"
@@ -200,76 +341,293 @@ const CohortMatrixBody: React.FC<{
                 background: "var(--spark-surface)",
               }}
             >
-              <th className="text-left py-2.5 pr-3 font-medium whitespace-nowrap" style={META}>
-                {groupBy === "market" ? "Market" : "Retailer banner"}
-              </th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>Demos</th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>Stores</th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>Sampled</th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>Units sold</th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>Conv %</th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>Units/demo</th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>OSA %</th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>Avg price</th>
-              <th className="text-right py-2.5 px-2.5 font-medium whitespace-nowrap" style={META}>POS lift</th>
-              <th className="text-right py-2.5 pl-2.5 font-medium whitespace-nowrap" style={META}>Cost/unit</th>
+              {columns.map((col, idx) => {
+                const active = sortKey === col.key;
+                const pad =
+                  idx === 0
+                    ? "pr-3"
+                    : idx === columns.length - 1
+                      ? "pl-2.5"
+                      : "px-2.5";
+                return (
+                  <th
+                    key={col.key}
+                    aria-sort={
+                      active
+                        ? sortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                    className={`${
+                      col.align === "right" ? "text-right" : "text-left"
+                    } py-2.5 ${pad} font-medium whitespace-nowrap`}
+                    style={META}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSort(col.key)}
+                      className={`inline-flex items-center gap-1 cursor-pointer hover:underline bg-transparent border-0 p-0 text-xs font-semibold ${
+                        col.align === "right" ? "flex-row-reverse" : ""
+                      }`}
+                      style={{
+                        color: active
+                          ? "var(--spark-text)"
+                          : "var(--spark-text-meta)",
+                      }}
+                    >
+                      <span>{col.label}</span>
+                      <ArrowDownUp size={10.5} strokeWidth={1.85} aria-hidden />
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, idx) => (
-              <tr
-                key={r.cohortKey}
-                style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
-              >
-                <td className="py-2.5 pr-3 font-medium max-w-[200px] truncate" style={TEXT} title={r.label}>
-                  {groupBy === "retailer" && onCrossFilterChain ? (
-                    <button
-                      type="button"
-                      onClick={() => onCrossFilterChain(r.label)}
-                      className="text-left font-medium truncate hover:underline bg-transparent border-0 p-0 cursor-pointer max-w-full"
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={11}
+                  className="py-6 text-center text-xs"
+                  style={META}
+                >
+                  No {groupBy === "market" ? "markets" : "retailer banners"} match “
+                  {search.trim()}”.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
+                    style={TEXT}
+                  >
+                    Clear filter
+                  </button>
+                </td>
+              </tr>
+            ) : (
+              rows.map((r, idx) => {
+                const marketStateCode =
+                  groupBy === "market"
+                    ? normalizeCrossFilterStateCode(r.label)
+                    : null;
+                return (
+                  <tr
+                    key={r.cohortKey}
+                    style={
+                      idx > 0
+                        ? { borderTop: "1px solid var(--spark-hairline)" }
+                        : undefined
+                    }
+                  >
+                    <td
+                      className="py-2.5 pr-3 font-medium max-w-[220px]"
                       style={TEXT}
-                      title={`Filter Program Report to ${r.label}`}
+                      title={r.label}
                     >
-                      {r.label}
-                    </button>
-                  ) : (
-                    r.label
-                  )}
-                </td>
-                <td className="py-2.5 px-2.5 text-right tab-num">{r.visits}</td>
-                <td className="py-2.5 px-2.5 text-right tab-num" style={META}>{r.uniqueStores}</td>
-                <td className="py-2.5 px-2.5 text-right tab-num">{r.consumers.toLocaleString("en-US")}</td>
-                <td className="py-2.5 px-2.5 text-right tab-num font-semibold">{r.unitsSold.toLocaleString("en-US")}</td>
-                <td className="py-2.5 px-2.5 text-right tab-num font-semibold" style={{ color: r.conversionPct != null && (matrix.overallConversionPct == null || r.conversionPct >= matrix.overallConversionPct) ? "var(--spark-ok-ink)" : "var(--spark-text)" }}>
-                  {r.conversionPct != null ? `${r.conversionPct}%` : "—"}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {groupBy === "retailer" && onCrossFilterChain ? (
+                          <button
+                            type="button"
+                            onClick={() => onCrossFilterChain(r.label)}
+                            className="text-left font-medium truncate hover:underline bg-transparent border-0 p-0 cursor-pointer min-w-0"
+                            style={TEXT}
+                            title={`Filter Program Report to ${r.label}`}
+                          >
+                            {r.label}
+                          </button>
+                        ) : groupBy === "market" &&
+                          onCrossFilterState &&
+                          marketStateCode ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onCrossFilterState(marketStateCode)
+                              }
+                              className="text-left font-medium truncate hover:underline bg-transparent border-0 p-0 cursor-pointer min-w-0"
+                              style={TEXT}
+                              title={`Filter Program Report to ${marketStateCode}`}
+                            >
+                              {r.label}
+                            </button>
+                            <Link
+                              to={`/account-map?state=${encodeURIComponent(marketStateCode)}`}
+                              className="shrink-0 text-[10.5px] font-medium no-underline hover:underline"
+                              style={META}
+                              title={`Open ${marketStateCode} on Account Map`}
+                            >
+                              Map ↗
+                            </Link>
+                          </>
+                        ) : (
+                          <span className="truncate">{r.label}</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right tab-num">
+                      {r.visits}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right tab-num" style={META}>
+                      {r.uniqueStores}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right tab-num">
+                      {r.consumers.toLocaleString("en-US")}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right tab-num font-semibold">
+                      {r.unitsSold.toLocaleString("en-US")}
+                    </td>
+                    <td
+                      className="py-2.5 px-2.5 text-right tab-num font-semibold"
+                      style={{
+                        color:
+                          r.conversionPct != null &&
+                          (benchmark?.conversionPct == null ||
+                            r.conversionPct >= benchmark.conversionPct)
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {r.conversionPct != null ? `${r.conversionPct}%` : "—"}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right tab-num">
+                      {r.avgUnitsPerDemo != null
+                        ? r.avgUnitsPerDemo.toFixed(1)
+                        : "—"}
+                    </td>
+                    <td
+                      className="py-2.5 px-2.5 text-right tab-num"
+                      style={{
+                        color:
+                          r.osaRatePct != null &&
+                          benchmark?.osaRatePct != null &&
+                          r.osaRatePct >= benchmark.osaRatePct
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {r.osaRatePct != null ? `${r.osaRatePct}%` : "—"}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right tab-num whitespace-nowrap">
+                      {r.avgShelfPrice != null ? (
+                        <>
+                          <span>${r.avgShelfPrice.toFixed(2)}</span>
+                          {r.priceVariancePct != null &&
+                          Math.abs(r.priceVariancePct) >= 1 ? (
+                            <span className="ml-1 text-[11px]" style={META}>
+                              ({r.priceVariancePct > 0 ? "+" : ""}
+                              {r.priceVariancePct}%)
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td
+                      className="py-2.5 px-2.5 text-right tab-num"
+                      style={{
+                        color:
+                          r.posLiftPct != null && r.posLiftPct > 0
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text-meta)",
+                      }}
+                    >
+                      {r.posLiftPct != null
+                        ? `${r.posLiftPct > 0 ? "+" : ""}${r.posLiftPct}%`
+                        : "—"}
+                    </td>
+                    <td
+                      className="py-2.5 pl-2.5 text-right tab-num"
+                      style={{
+                        color:
+                          r.costPerUnit != null &&
+                          benchmark?.costPerUnit != null &&
+                          r.costPerUnit <= benchmark.costPerUnit
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text)",
+                      }}
+                    >
+                      {r.costPerUnit != null
+                        ? `$${r.costPerUnit.toFixed(2)}`
+                        : "—"}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+          {benchmark ? (
+            <tfoot data-testid="cohort-benchmark-footer">
+              <tr
+                className="sticky bottom-0 z-[2] font-semibold"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderTop: "2px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <td className="py-2.5 pr-3 whitespace-nowrap">
+                  Program Benchmark &amp; Totals
+                  <span className="ml-1.5 text-[11px] font-normal" style={META}>
+                    ({benchmark.cohortCount})
+                  </span>
                 </td>
                 <td className="py-2.5 px-2.5 text-right tab-num">
-                  {r.avgUnitsPerDemo != null ? r.avgUnitsPerDemo.toFixed(1) : "—"}
+                  {benchmark.visits.toLocaleString("en-US")}
+                </td>
+                <td className="py-2.5 px-2.5 text-right tab-num" style={META}>
+                  {benchmark.uniqueStores.toLocaleString("en-US")}
                 </td>
                 <td className="py-2.5 px-2.5 text-right tab-num">
-                  {r.osaRatePct != null ? `${r.osaRatePct}%` : "—"}
+                  {benchmark.consumers.toLocaleString("en-US")}
+                </td>
+                <td className="py-2.5 px-2.5 text-right tab-num">
+                  {benchmark.unitsSold.toLocaleString("en-US")}
+                </td>
+                <td className="py-2.5 px-2.5 text-right tab-num">
+                  {benchmark.conversionPct != null
+                    ? `${benchmark.conversionPct}%`
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2.5 text-right tab-num">
+                  {benchmark.avgUnitsPerDemo != null
+                    ? benchmark.avgUnitsPerDemo.toFixed(1)
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2.5 text-right tab-num">
+                  {benchmark.osaRatePct != null
+                    ? `${benchmark.osaRatePct}%`
+                    : "—"}
                 </td>
                 <td className="py-2.5 px-2.5 text-right tab-num whitespace-nowrap">
-                  {r.avgShelfPrice != null ? (
+                  {benchmark.avgShelfPrice != null ? (
                     <>
-                      <span>${r.avgShelfPrice.toFixed(2)}</span>
-                      {r.priceVariancePct != null && Math.abs(r.priceVariancePct) >= 1 ? (
-                        <span className="ml-1 text-[11px]" style={META}>
-                          ({r.priceVariancePct > 0 ? "+" : ""}{r.priceVariancePct}%)
+                      <span>${benchmark.avgShelfPrice.toFixed(2)}</span>
+                      {benchmark.priceVariancePct != null &&
+                      Math.abs(benchmark.priceVariancePct) >= 1 ? (
+                        <span className="ml-1 text-[11px] font-normal" style={META}>
+                          ({benchmark.priceVariancePct > 0 ? "+" : ""}
+                          {benchmark.priceVariancePct}%)
                         </span>
                       ) : null}
                     </>
-                  ) : "—"}
+                  ) : (
+                    "—"
+                  )}
                 </td>
-                <td className="py-2.5 px-2.5 text-right tab-num" style={{ color: r.posLiftPct != null && r.posLiftPct > 0 ? "var(--spark-ok-ink)" : "var(--spark-text-meta)" }}>
-                  {r.posLiftPct != null ? `${r.posLiftPct > 0 ? "+" : ""}${r.posLiftPct}%` : "—"}
+                <td className="py-2.5 px-2.5 text-right tab-num">
+                  {benchmark.posLiftPct != null
+                    ? `${benchmark.posLiftPct > 0 ? "+" : ""}${benchmark.posLiftPct}%`
+                    : "—"}
                 </td>
                 <td className="py-2.5 pl-2.5 text-right tab-num">
-                  {r.costPerUnit != null ? `$${r.costPerUnit.toFixed(2)}` : "—"}
+                  {benchmark.costPerUnit != null
+                    ? `$${benchmark.costPerUnit.toFixed(2)}`
+                    : "—"}
                 </td>
               </tr>
-            ))}
-          </tbody>
+            </tfoot>
+          ) : null}
         </table>
       </div>
     </div>
@@ -283,7 +641,10 @@ const RepeatVisitBody: React.FC<{
 }> = ({ tenantId, startDate, endDate }) => {
   useAppearance();
   const scope = useActiveTerritoryScope();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
+  const [showAllWinners, setShowAllWinners] = useState(false);
+  const [briefCopied, setBriefCopied] = useState(false);
 
   const data = useLazyLoadQuery<RepeatQueryType>(
     TenantRepeatVisitCurveQuery,
@@ -300,6 +661,32 @@ const RepeatVisitBody: React.FC<{
   const ordinals = curve?.byVisitOrdinal ?? [];
   const cadences = curve?.byCadence ?? [];
   const oneVisitWinners = curve?.oneVisitWinners ?? [];
+
+  const handleCopyCadenceBrief = useCallback(async () => {
+    if (!curve) return;
+    const text = formatCohortAndCadenceBrief({
+      startDate,
+      endDate,
+      groupBy: "retailer",
+      curve,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 2000);
+      showAlert("Cohort & Cadence brief copied.", "success");
+    } catch {
+      showAlert("Could not copy brief to clipboard.", "warning");
+    }
+  }, [curve, startDate, endDate, showAlert]);
+
+  const handleExportRepeatCsv = useCallback(() => {
+    if (!curve) return;
+    downloadCsvText(
+      `spark-repeat-visit-curve-${startDate}-to-${endDate}.csv`,
+      buildRepeatCurveCsv(curve),
+    );
+  }, [curve, startDate, endDate]);
 
   if (!curve || ordinals.length === 0) {
     return (
@@ -324,8 +711,51 @@ const RepeatVisitBody: React.FC<{
     ],
   };
 
+  const visibleWinners = showAllWinners
+    ? oneVisitWinners
+    : oneVisitWinners.slice(0, 6);
+
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs m-0 tab-num" style={META}>
+          {curve.repeatStoreCount} repeat stores · {curve.totalVisits} approved
+          demos
+          {oneVisitWinners.length > 0
+            ? ` · ${oneVisitWinners.length} 1-Visit ${oneVisitWinners.length === 1 ? "Winner" : "Winners"}`
+            : ""}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="repeat-copy-brief-btn"
+            onClick={() => void handleCopyCadenceBrief()}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            {briefCopied ? (
+              <>
+                <Check size={12.5} aria-hidden="true" />
+                <span>Copied brief</span>
+              </>
+            ) : (
+              <>
+                <Copy size={12.5} aria-hidden="true" />
+                <span>Copy Cohort &amp; Cadence Brief</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            data-testid="repeat-export-csv-btn"
+            onClick={handleExportRepeatCsv}
+            className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Download size={12.5} aria-hidden="true" />
+            <span>Export Repeat Curve CSV</span>
+          </button>
+        </div>
+      </div>
+
       {(curve.sweetSpotCallout || oneVisitWinners.length > 0) ? (
         <div
           className="rounded-xl p-3.5 space-y-2.5"
@@ -372,15 +802,28 @@ const RepeatVisitBody: React.FC<{
 
           {oneVisitWinners.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
-              {oneVisitWinners.slice(0, 6).map((w) => (
-                <span
+              {visibleWinners.map((w) => (
+                <button
                   key={w.storeKey}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium tab-num"
+                  type="button"
+                  data-winner-pill="true"
+                  onClick={() =>
+                    useStoreSheetStore.getState().openStoreSheet({
+                      storeKey: w.storeKey,
+                      storeName: w.storeName,
+                      address:
+                        [w.address, w.city].filter(Boolean).join(", ") || null,
+                      state: w.state ?? null,
+                      fallbackTitle: w.storeName,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium tab-num cursor-pointer transition hover:opacity-85"
                   style={{
                     background: "var(--spark-surface)",
                     border: "1px solid var(--spark-border)",
                     color: "var(--spark-text)",
                   }}
+                  title={`Open store profile for ${w.storeName}`}
                 >
                   <span className="font-semibold">{w.storeName}</span>
                   {w.state ? <span style={META}>({w.state})</span> : null}
@@ -393,15 +836,19 @@ const RepeatVisitBody: React.FC<{
                       · {w.unitsSold} units
                     </span>
                   )}
-                </span>
+                </button>
               ))}
               {oneVisitWinners.length > 6 ? (
-                <span
-                  className="inline-flex items-center px-2 py-1 text-[11px] tab-num"
+                <button
+                  type="button"
+                  onClick={() => setShowAllWinners((v) => !v)}
+                  className="inline-flex items-center px-2 py-1 text-[11px] font-medium tab-num cursor-pointer bg-transparent border-0 hover:underline"
                   style={META}
                 >
-                  +{oneVisitWinners.length - 6} more doors
-                </span>
+                  {showAllWinners
+                    ? "Show fewer"
+                    : `+${oneVisitWinners.length - 6} more doors`}
+                </button>
               ) : null}
             </div>
           ) : null}
@@ -547,6 +994,7 @@ export const CohortAndRepeatSection: React.FC<{
   extraChains?: string[];
   extraStates?: string[];
   onCrossFilterChain?: (chain: string) => void;
+  onCrossFilterState?: (state: string) => void;
 }> = ({
   tenantId,
   startDate,
@@ -554,6 +1002,7 @@ export const CohortAndRepeatSection: React.FC<{
   extraChains,
   extraStates,
   onCrossFilterChain,
+  onCrossFilterState,
 }) => {
   const [tab, setTab] = useState<"cohort" | "repeat">("cohort");
   const [groupBy, setGroupBy] = useState<"retailer" | "market">("retailer");
@@ -655,6 +1104,7 @@ export const CohortAndRepeatSection: React.FC<{
               extraChains={extraChains}
               extraStates={extraStates}
               onCrossFilterChain={onCrossFilterChain}
+              onCrossFilterState={onCrossFilterState}
             />
           ) : (
             <RepeatVisitBody

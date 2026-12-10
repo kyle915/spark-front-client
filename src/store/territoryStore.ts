@@ -1,4 +1,11 @@
-import { useEffect, useMemo } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { commitMutation, fetchQuery } from "react-relay";
 import { create } from "zustand";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
@@ -28,6 +35,25 @@ export interface ActiveTerritoryScope {
   chains: string[];
   mode: TerritoryMode;
   summaryLabel: string;
+}
+
+export interface TerritoryScopeOverride {
+  states?: readonly string[];
+  chains?: readonly string[];
+}
+
+export const TerritoryScopeOverrideContext =
+  createContext<TerritoryScopeOverride | null>(null);
+
+export function TerritoryScopeOverrideProvider(props: {
+  value: TerritoryScopeOverride | null;
+  children: ReactNode;
+}) {
+  return createElement(
+    TerritoryScopeOverrideContext.Provider,
+    { value: props.value },
+    props.children,
+  );
 }
 
 export const EMPTY_TERRITORY: TerritoryConfig = {
@@ -398,20 +424,58 @@ export function useTerritory() {
 export function useActiveTerritoryScope(): ActiveTerritoryScope {
   const { isClient } = useSparkRole();
   const { territory, hasSaved, summaryLabel } = useTerritory();
+  const override = useContext(TerritoryScopeOverrideContext);
   const active = isClient && hasSaved && territory.mode === "territory";
-  const statesKey = active ? territory.states.join("\u001f") : "";
-  const chainsKey = active ? territory.chains.join("\u001f") : "";
+
+  const overrideStatesKey = override?.states
+    ? normalizeTerritoryStates(override.states).join("\u001f")
+    : "";
+  const overrideChainsKey = override?.chains
+    ? normalizeTerritoryChains(override.chains).join("\u001f")
+    : "";
+  const hasOverride =
+    overrideStatesKey.length > 0 || overrideChainsKey.length > 0;
+
+  const baseStatesKey = active ? territory.states.join("\u001f") : "";
+  const baseChainsKey = active ? territory.chains.join("\u001f") : "";
 
   return useMemo<ActiveTerritoryScope>(() => {
+    if (hasOverride) {
+      const states = overrideStatesKey
+        ? overrideStatesKey.split("\u001f")
+        : baseStatesKey
+          ? baseStatesKey.split("\u001f")
+          : [];
+      const chains = overrideChainsKey
+        ? overrideChainsKey.split("\u001f")
+        : baseChainsKey
+          ? baseChainsKey.split("\u001f")
+          : [];
+      return {
+        active: true,
+        states,
+        chains,
+        mode: "territory",
+        summaryLabel: formatTerritorySummary(states, chains),
+      };
+    }
     if (!active) return INACTIVE_TERRITORY_SCOPE;
     return {
       active: true,
-      states: statesKey ? statesKey.split("\u001f") : [],
-      chains: chainsKey ? chainsKey.split("\u001f") : [],
+      states: baseStatesKey ? baseStatesKey.split("\u001f") : [],
+      chains: baseChainsKey ? baseChainsKey.split("\u001f") : [],
       mode: "territory",
       summaryLabel,
     };
-  }, [active, statesKey, chainsKey, summaryLabel]);
+  }, [
+    hasOverride,
+    overrideStatesKey,
+    overrideChainsKey,
+    active,
+    baseStatesKey,
+    baseChainsKey,
+    summaryLabel,
+  ]);
 }
 
 export function territoryFilterArgs(scope: ActiveTerritoryScope): {

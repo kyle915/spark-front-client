@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s26o",
+    date: "December 10, 2026",
+    title: "Unified TerritoryScopeOverride Cross-Filtering, Actionable SKU Bars, ROI Efficiency Leaderboard & Cohort Benchmark Footer",
+    staffOnly: true,
+    items: [
+      "Added `TerritoryScopeOverrideContext` in `src/store/territoryStore.ts` so `SparkReports.tsx` state and retailer cross-filters propagate through `useActiveTerritoryScope()` to every child chart and panel (`useConsumerBreakdown`, `ConsumersSummary`, `ConsumersPerWeek`, `ConsumersByStore`, `ConsumersByRetailer`, `ConsumersByState`, `SamplesByProduct`, `SalesConversionVelocityPanel`, `RepeatVisitBody`, `FeedbackThemes`, `OnShelfSummary`). Wired `ConsumersByState` and Cohort Matrix market rows to cross-filter in place (keeping `Map ↗` links) and wired `SamplesByProduct` + `ProgramInsightsPanels.tsx` SKU cards to `/reports/sku-scorecard?sku=...` (read via `useSearchParams` in `SkuScorecardPage.tsx`) and 1-click `Build SKU Buyer Pack` (`skuFocus`).",
+      "Extended `src/pilot/roiPacingHelpers.ts` and `RoiPacingPage.tsx` with Projected Month-End Variance (`computeMonthEndVarianceReadout`), Efficiency Index vs. Workspace Avg badges and bars (`computeWorkspaceEfficiencyBaseline` / `computeRowEfficiencyIndex`), instant search and 9-column `aria-sort` headers (`sortAndFilterRoiLeaderboard`), `Copy ROI & Reallocation Brief` (`formatRoiReallocationBrief`), an `Efficiency vs Avg` CSV column, and per-row `Build Buyer Deck` triggers on top-efficiency banners, SKUs, and markets.",
+      "Added `src/components/pages/reports/cohortAndRepeatHelpers.ts` and upgraded `CohortAndRepeatSection.tsx` with 11-column sorting (nulls sink last), inline banner/market search, a sticky weighted `Program Benchmark & Totals` `<tfoot>`, clickable `1-Visit Winner` pills opening `useStoreSheetStore`, formula-safe `Export Repeat Curve CSV`, and `Copy Cohort & Cadence Brief`.",
+    ],
+  },
+  {
     id: "2026-12-10s25o",
     date: "December 10, 2026",
     title: "Full-Catalog SKU Conversion Attribution, Choice-Field SKU Discovery & Window Retailer Rollup",
@@ -334,6 +345,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s26o",
+  "2026-12-10s26",
   "2026-12-10s25o",
   "2026-12-10s25",
   "2026-12-10s24o",
