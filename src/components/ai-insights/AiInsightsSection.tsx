@@ -214,11 +214,16 @@ function AiInsightsWithAggregates({
           p-0
         "
       >
-        <div className="flex items-center gap-3 px-6 pt-6 transition-colors duration-300">
-          <h2 className="text-2xl font-extrabold">AI-Powered Insights</h2>
-          <span className="ml-3 badge badge-primary badge-lg font-semibold gap-1 rounded-full">
-            {totalNewInsights} New
-          </span>
+        <div className="px-6 pt-6 transition-colors duration-300">
+          <div className="flex items-center gap-3">
+            <h2 className="text-2xl font-extrabold">Customer Feedback Synthesis</h2>
+            <span className="ml-1 badge badge-primary badge-lg font-semibold gap-1 rounded-full">
+              {totalNewInsights} New
+            </span>
+          </div>
+          <p className="text-xs text-base-content/70 mt-1">
+            Structured synthesis of shopper feedback, service quality, and recurring store notes.
+          </p>
         </div>
 
         <div className="mt-6 px-6 transition-colors duration-300">
@@ -281,7 +286,7 @@ export function AiInsightsSection({
       <div className="w-full relative rounded-2xl p-0.5 overflow-hidden">
         <div className="relative rounded-2xl bg-base-100 border border-base-300/60 shadow-lg p-6">
           <div className="rounded-xl border border-dashed border-base-300 bg-base-200/60 p-6 text-center text-base-content/70">
-            Please select a tenant to view AI insights.
+            Please select a brand workspace to view customer feedback synthesis.
           </div>
         </div>
       </div>

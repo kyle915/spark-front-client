@@ -67,8 +67,10 @@ function formatRelativeViewed(iso: string | null): string {
  */
 export function SharedDeckEngagementStrip({
   tenantId,
+  embedded = false,
 }: {
   tenantId: string;
+  embedded?: boolean;
 }) {
   const decksData = useLazyLoadQuery<BuyerPitchDecksQueryType>(
     PitchDeckQueriesBuyerPitchDecksQuery,
@@ -221,7 +223,21 @@ export function SharedDeckEngagementStrip({
     return out;
   }, [decksData.buyerPitchDecks, inquiries, programData.programShareLink]);
 
-  if (items.length === 0 && inquiries.length === 0) return null;
+  if (items.length === 0 && inquiries.length === 0) {
+    if (!embedded) return null;
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+        <span>No buyer deck opens or retail buyer inquiries recorded yet.</span>
+        <Link
+          to="/buyer-report?deck=1"
+          className="font-medium underline underline-offset-2"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          Open Buyer Decks
+        </Link>
+      </div>
+    );
+  }
 
   const totalViews = items.reduce((sum, item) => sum + item.views, 0);
   const topItems = items.slice(0, 3);
@@ -241,11 +257,15 @@ export function SharedDeckEngagementStrip({
   return (
     <section
       aria-label="Shared deck engagement"
-      className="rounded-2xl p-4 sm:p-5 space-y-3"
-      style={{
-        background: "var(--spark-surface)",
-        border: "1px solid var(--spark-border)",
-      }}
+      className={embedded ? "space-y-3" : "rounded-2xl p-4 sm:p-5 space-y-3"}
+      style={
+        embedded
+          ? undefined
+          : {
+              background: "var(--spark-surface)",
+              border: "1px solid var(--spark-border)",
+            }
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">

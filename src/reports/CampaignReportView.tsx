@@ -421,12 +421,12 @@ const CampaignReportView: React.FC<{
           {` · ${nf(kpis.recaps)} filed ${kpis.recaps === 1 ? "recap" : "recaps"}`}
         </p>
         <h1
-          className="display font-semibold mt-1"
+          className="editorial-serif font-medium mt-1"
           style={{
-            fontSize: "clamp(1.65rem, 3.5vw, 2.25rem)",
+            fontSize: "clamp(1.7rem, 3.6vw, 2.35rem)",
             margin: 0,
-            letterSpacing: "-0.03em",
-            lineHeight: 1.1,
+            letterSpacing: "-0.02em",
+            lineHeight: 1.12,
           }}
         >
           {report.title}
@@ -810,10 +810,11 @@ const CampaignReportView: React.FC<{
                 }}
               >
                 <p
+                  className="editorial-serif italic"
                   style={{
                     margin: 0,
-                    fontSize: 14,
-                    lineHeight: 1.5,
+                    fontSize: 15,
+                    lineHeight: 1.55,
                     color: C.text,
                   }}
                 >

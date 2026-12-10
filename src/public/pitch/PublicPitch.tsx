@@ -1044,11 +1044,11 @@ const PublicPitch: React.FC = () => {
                         {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
                       </p>
                       <h1
-                        className="display text-3xl sm:text-4xl font-bold"
+                        className="editorial-serif text-3xl sm:text-4xl font-medium"
                         style={{
                           color: ink,
-                          letterSpacing: "-0.035em",
-                          lineHeight: 1.06,
+                          letterSpacing: "-0.02em",
+                          lineHeight: 1.08,
                         }}
                       >
                         {data.title || "Buyer Pitch Deck"}
@@ -1082,7 +1082,7 @@ const PublicPitch: React.FC = () => {
                   <div className="lg:col-span-5 space-y-2">
                     <div
                       data-testid="public-pitch-deck-cover-hero"
-                      className="aspect-[16/9] w-full rounded-xl overflow-hidden"
+                      className="aspect-[16/9] w-full rounded-xl overflow-hidden editorial-photo-frame"
                       style={{
                         background: "#14160f",
                         border: `1px solid ${border}`,
@@ -1113,11 +1113,11 @@ const PublicPitch: React.FC = () => {
                       {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
                     </p>
                     <h1
-                      className="display text-3xl sm:text-5xl font-bold"
+                      className="editorial-serif text-3xl sm:text-5xl font-medium"
                       style={{
                         color: ink,
-                        letterSpacing: "-0.035em",
-                        lineHeight: 1.05,
+                        letterSpacing: "-0.02em",
+                        lineHeight: 1.08,
                       }}
                     >
                       {data.title || "Buyer Pitch Deck"}
@@ -2152,7 +2152,7 @@ const PublicPitch: React.FC = () => {
                             {q.label || sectionLabel(q.section)}
                           </p>
                           <p
-                            className="text-sm leading-relaxed"
+                            className="editorial-serif italic text-[15px] leading-relaxed"
                             style={{ color: ink }}
                           >
                             “{q.quote}”
@@ -2431,7 +2431,7 @@ const PublicPitch: React.FC = () => {
             {data.brand?.pitchCoverImageUrl ? (
               <div
                 data-testid="public-pitch-hero-cover"
-                className="relative w-full aspect-[16/9] max-h-[340px] print:max-h-56 overflow-hidden"
+                className="relative w-full aspect-[16/9] max-h-[340px] print:max-h-56 overflow-hidden editorial-photo-frame"
                 style={{
                   background: "#14160f",
                   borderBottom: `1px solid ${border}`,
@@ -2480,8 +2480,8 @@ const PublicPitch: React.FC = () => {
                   ) : null}
                 </div>
                 <h1
-                  className="display text-2xl sm:text-4xl font-bold"
-                  style={{ color: ink, letterSpacing: "-0.03em", lineHeight: 1.08 }}
+                  className="editorial-serif text-2xl sm:text-4xl font-medium"
+                  style={{ color: ink, letterSpacing: "-0.02em", lineHeight: 1.1 }}
                 >
                   {data.title || "Retail Buyer Proof Pack"}
                 </h1>
@@ -3016,7 +3016,7 @@ const PublicPitch: React.FC = () => {
                               }}
                             >
                               <p
-                                className="text-sm leading-snug"
+                                className="editorial-serif italic text-[15px] leading-snug"
                                 style={{ color: ink }}
                               >
                                 “{q.quote}”
@@ -3088,7 +3088,7 @@ const PublicPitch: React.FC = () => {
                                 p.store ||
                                 "In-store activation photo"
                           }
-                          className="rounded-lg overflow-hidden text-left transition hover:opacity-95 cursor-pointer break-inside-avoid"
+                          className="rounded-lg overflow-hidden editorial-photo-frame text-left transition hover:opacity-95 cursor-pointer break-inside-avoid"
                           style={{
                             border: `1px solid ${border}`,
                             background: "#ffffff",

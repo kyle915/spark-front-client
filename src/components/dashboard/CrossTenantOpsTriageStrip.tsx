@@ -176,12 +176,12 @@ export const CrossTenantOpsTriageStrip: React.FC<{
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <p
-              className="mono text-[10px] font-semibold uppercase m-0"
-              style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+            <h2
+              className="text-sm font-semibold m-0"
+              style={{ color: "var(--spark-text)" }}
             >
               Morning Ops Triage · All Active Brands
-            </p>
+            </h2>
             <span
               className="chip chip-sm tab-num"
               style={{
@@ -244,7 +244,10 @@ export const CrossTenantOpsTriageStrip: React.FC<{
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+      <div
+        className="divide-y"
+        style={{ borderTop: "1px solid var(--spark-border)" }}
+      >
         {visibleBrands.map((brand) => {
           const isCurrent =
             Boolean(currentTenantUuid) &&
@@ -255,48 +258,41 @@ export const CrossTenantOpsTriageStrip: React.FC<{
           return (
             <div
               key={brand.uuid}
-              className="rounded-xl p-3 flex flex-col justify-between gap-2.5"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: isCurrent
-                  ? "1px solid var(--spark-lime)"
-                  : "1px solid var(--spark-border)",
-              }}
+              className="py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+              style={{ borderColor: "var(--spark-border)" }}
             >
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  {brand.logo ? (
-                    <img
-                      src={brand.logo}
-                      alt=""
-                      className="w-5 h-5 rounded object-contain shrink-0 bg-white/90 p-0.5"
-                    />
-                  ) : (
-                    <span
-                      className="w-5 h-5 rounded grid place-items-center text-[10px] font-bold shrink-0"
-                      style={{
-                        background: "var(--spark-surface)",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text-secondary)",
-                      }}
-                    >
-                      {(brand.name || "?").slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
+              <div className="flex items-center gap-2.5 min-w-0">
+                {brand.logo ? (
+                  <img
+                    src={brand.logo}
+                    alt=""
+                    className="w-5 h-5 rounded object-contain shrink-0 bg-white/90 p-0.5"
+                  />
+                ) : (
                   <span
-                    className="text-xs font-semibold truncate"
-                    style={{ color: "var(--spark-text)" }}
-                    title={brand.name ?? undefined}
+                    className="w-5 h-5 rounded grid place-items-center text-[10px] font-bold shrink-0"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text-secondary)",
+                    }}
                   >
-                    {brand.name}
+                    {(brand.name || "?").slice(0, 1).toUpperCase()}
                   </span>
-                </div>
+                )}
+                <span
+                  className="text-xs font-semibold truncate"
+                  style={{ color: "var(--spark-text)" }}
+                  title={brand.name ?? undefined}
+                >
+                  {brand.name}
+                </span>
                 {isCurrent && (
                   <span
-                    className="mono text-[9px] uppercase px-1.5 py-0.5 rounded shrink-0"
+                    className="text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0"
                     style={{
-                      background: "var(--spark-surface)",
-                      color: "var(--spark-text-meta)",
+                      background: "var(--spark-ok-bg)",
+                      color: "var(--spark-ok-ink)",
                     }}
                   >
                     Active

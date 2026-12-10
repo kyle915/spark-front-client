@@ -18,7 +18,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -511,7 +510,7 @@ const KnowledgeConsoleBody: React.FC<{
                           color: "var(--spark-on-accent)",
                         }}
                       >
-                        <Sparkles size={12} />
+                        <BookOpen size={12} strokeWidth={1.65} />
                         Answer &amp; Teach Spark
                       </button>
                       <button

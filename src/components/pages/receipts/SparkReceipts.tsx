@@ -449,26 +449,25 @@ const QrPanel: React.FC<{
 // Compact overlay: title + one sentence + stacked lime/orange + cancel.
 const ConfirmDialog = SparkConfirm;
 
-// ─── Count tile ────────────────────────────────────────────────────────
+// ─── Count tile (fused hairline cell) ──────────────────────────────────
 const CountTile: React.FC<{
   label: string;
   value: number;
   tone?: string;
 }> = ({ label, value, tone }) => (
-  <div
-    className="rounded-xl px-3 py-2 text-center"
-    style={{
-      background: inkRgba(0.03),
-      border: "1px solid var(--spark-border)",
-    }}
-  >
+  <div className="px-2.5 py-2 text-center" style={{ borderColor: "var(--spark-border)" }}>
     <p
-      className="display text-xl font-bold"
+      className="display text-xl font-bold tab-num"
       style={{ color: tone ?? "var(--spark-text)", lineHeight: 1.1 }}
     >
       {value}
     </p>
-    <p className="label-mini mt-0.5">{label}</p>
+    <p
+      className="text-[11px] font-medium mt-0.5"
+      style={{ color: "var(--spark-text-meta)" }}
+    >
+      {label}
+    </p>
   </div>
 );
 
@@ -609,7 +608,13 @@ const CampaignCard: React.FC<{
         <ShareLink slug={campaign.slug} />
       </div>
 
-      <div className="grid grid-cols-4 gap-2 mt-4">
+      <div
+        className="grid grid-cols-4 divide-x rounded-xl overflow-hidden mt-4"
+        style={{
+          background: inkRgba(0.025),
+          border: "1px solid var(--spark-border)",
+        }}
+      >
         <CountTile label="Total" value={campaign.receiptsCount} />
         <CountTile
           label="Pending"

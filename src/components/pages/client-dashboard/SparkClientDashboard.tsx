@@ -90,12 +90,8 @@ const BrandOnboardingProgressCard = lazy(
   () => import("./BrandOnboardingProgressCard"),
 );
 const HappeningTodayBanner = lazy(() => import("./HappeningTodayBanner"));
-const FieldReorderLeadsCard = lazy(() => import("./FieldReorderLeadsCard"));
-const SharedDeckEngagementStrip = lazy(
-  () => import("./SharedDeckEngagementStrip"),
-);
-const ShelfOosRadarCard = lazy(
-  () => import("@/components/reports/ShelfOosRadarCard"),
+const ClientFieldSignalsLedger = lazy(
+  () => import("./ClientFieldSignalsLedger"),
 );
 const StoreInsightsCards = lazy(
   () => import("@/components/ai/StoreInsightsCards"),
@@ -877,11 +873,11 @@ const ClientInner: React.FC = () => {
           />
         ) : null}
 
-        {/* Unified live shift, pre-shift low-stock guardrail, shelf OOS radar & reorder alerts band */}
+        {/* Unified live shift banner + calm 3-tab field signals & buyer activity ledger */}
         {tenantId ? (
           <section
             aria-label="Live activity and stock alerts"
-            className="space-y-3.5 has-[.client-alert-slot-live:empty]:has-[.client-alert-slot-oos:empty]:has-[.client-alert-slot-leads:empty]:hidden"
+            className="space-y-3.5"
           >
             <div className="client-alert-slot-live empty:hidden">
               <ErrorBoundary fallback={null}>
@@ -890,41 +886,17 @@ const ClientInner: React.FC = () => {
                 </Suspense>
               </ErrorBoundary>
             </div>
-            <div className="grid grid-cols-1 gap-3.5 items-start xl:has-[.client-alert-slot-oos:not(:empty)]:has-[.client-alert-slot-leads:not(:empty)]:grid-cols-2 has-[.client-alert-slot-oos:empty]:has-[.client-alert-slot-leads:empty]:hidden">
-              <div className="client-alert-slot-oos min-w-0 empty:hidden">
-                <ErrorBoundary fallback={null}>
-                  <Suspense fallback={null}>
-                    <ShelfOosRadarCard
-                      tenantId={tenantId}
-                      brandName={brandLabel}
-                      startDate={horizonWindow.startDate}
-                      endDate={horizonWindow.endDate}
-                    />
-                  </Suspense>
-                </ErrorBoundary>
-              </div>
-              <div className="client-alert-slot-leads min-w-0 empty:hidden">
-                <ErrorBoundary fallback={null}>
-                  <Suspense fallback={null}>
-                    <FieldReorderLeadsCard
-                      tenantId={tenantId}
-                      brandName={brandLabel}
-                    />
-                  </Suspense>
-                </ErrorBoundary>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {tenantId ? (
-          <div className="empty:hidden">
             <ErrorBoundary fallback={null}>
               <Suspense fallback={null}>
-                <SharedDeckEngagementStrip tenantId={tenantId} />
+                <ClientFieldSignalsLedger
+                  tenantId={tenantId}
+                  brandName={brandLabel}
+                  startDate={horizonWindow.startDate}
+                  endDate={horizonWindow.endDate}
+                />
               </Suspense>
             </ErrorBoundary>
-          </div>
+          </section>
         ) : null}
 
       {program === "field" ? null : (

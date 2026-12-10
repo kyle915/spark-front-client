@@ -13,6 +13,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
   AlertTriangle,
+  Aperture,
   ArrowRight,
   BarChart3,
   Bookmark,
@@ -21,10 +22,10 @@ import {
   Download,
   ExternalLink,
   MapPin,
+  MessageSquare,
   Presentation,
   Search,
   Send,
-  Sparkles,
   Store,
   Tag,
   TrendingUp,
@@ -51,11 +52,10 @@ import {
 
 type SandboxTab = "program" | "stores" | "shelf" | "photos" | "studio" | "deck";
 
-const STUDIO_CHECKER_BG: React.CSSProperties = {
-  backgroundImage:
-    "linear-gradient(45deg, rgba(20,22,15,0.08) 25%, transparent 25%), linear-gradient(-45deg, rgba(20,22,15,0.08) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(20,22,15,0.08) 75%), linear-gradient(-45deg, transparent 75%, rgba(20,22,15,0.08) 75%)",
-  backgroundSize: "16px 16px",
-  backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
+const STUDIO_PAPER_MAT_BG: React.CSSProperties = {
+  background:
+    "radial-gradient(circle at 50% 35%, #ffffff 0%, #f5f3ec 72%, #ece9df 100%)",
+  boxShadow: "inset 0 0 0 1px rgba(20, 22, 15, 0.06)",
 };
 
 const CARD = {
@@ -88,7 +88,7 @@ const TABS: ReadonlyArray<{
   { id: "stores", label: "Stores & StoreSheet", icon: <Store size={14} /> },
   { id: "shelf", label: "Shelf & Voice", icon: <Tag size={14} /> },
   { id: "photos", label: "Photo Wall", icon: <Camera size={14} /> },
-  { id: "studio", label: "Visual Studio", icon: <Sparkles size={14} /> },
+  { id: "studio", label: "Visual Studio", icon: <Aperture size={14} strokeWidth={1.65} /> },
   { id: "deck", label: "Buyer QBR Deck", icon: <Presentation size={14} /> },
 ];
 
@@ -372,10 +372,14 @@ export const SandboxBrandPage: React.FC = () => {
           <div className="flex items-center gap-2.5 min-w-0">
             <SparkMark height={18} onDark />
             <span
-              className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mono shrink-0"
-              style={{ background: "#2b4c08", color: "#eef6e3" }}
+              className="px-2 py-0.5 rounded-md text-[11px] font-medium shrink-0"
+              style={{
+                background: "rgba(246, 246, 242, 0.1)",
+                color: "#e6e7df",
+                border: "1px solid rgba(246, 246, 242, 0.16)",
+              }}
             >
-              Live Demo · Sandbox
+              Sample workspace
             </span>
             <span className="text-xs truncate" style={{ color: "#d4d6cc" }}>
               Interactive sample workspace:{" "}
@@ -394,7 +398,7 @@ export const SandboxBrandPage: React.FC = () => {
                 border: "1px solid #3c4033",
               }}
             >
-              <Sparkles size={13} />
+              <MessageSquare size={13} strokeWidth={1.65} />
               Ask Spark
             </button>
             <a
@@ -436,8 +440,7 @@ export const SandboxBrandPage: React.FC = () => {
               {payload.brand.name}
             </h1>
             <p className="text-xs sm:text-sm" style={META}>
-              {payload.brand.tagline} · Click any store to inspect StoreSheet,
-              explore pre-generated Visual Studio assets, or export the Buyer QBR Deck.
+              {payload.brand.tagline}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
@@ -549,8 +552,12 @@ export const SandboxBrandPage: React.FC = () => {
         {/* TAB 1: PROGRAM REPORT */}
         {tab === "program" && (
           <div className="space-y-6">
-            {/* KPI Strip */}
-            <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {/* Fused Hairline KPI Band */}
+            <section
+              aria-label="Program KPI summary"
+              className="rounded-xl overflow-hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px"
+              style={{ background: "#dcddd5", border: "1px solid #dcddd5" }}
+            >
               {[
                 {
                   label: "Activations",
@@ -584,17 +591,21 @@ export const SandboxBrandPage: React.FC = () => {
                   sub: `${payload.kpis.oosGapsCount} OOS · ${payload.kpis.missingTagCount} missing tags`,
                 },
               ].map((k) => (
-                <div key={k.label} className="rounded-xl p-4 space-y-1" style={CARD}>
-                  <p className="text-[11px] font-medium" style={META}>
+                <div
+                  key={k.label}
+                  className="p-4 space-y-1"
+                  style={{ background: "#ffffff" }}
+                >
+                  <p className="text-[11px] font-medium m-0" style={META}>
                     {k.label}
                   </p>
                   <p
-                    className="display text-2xl font-bold tab-num"
+                    className="display text-2xl font-bold tab-num m-0"
                     style={k.ok ? { color: "#2b4c08" } : INK}
                   >
                     {k.value}
                   </p>
-                  <p className="text-[11px] tab-num" style={META}>
+                  <p className="text-[11px] tab-num m-0" style={META}>
                     {k.sub}
                   </p>
                 </div>
@@ -662,7 +673,7 @@ export const SandboxBrandPage: React.FC = () => {
                   className="w-full py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   style={{ background: "#14160f", color: "#ffffff" }}
                 >
-                  <Sparkles size={13} />
+                  <MessageSquare size={13} strokeWidth={1.65} />
                   Ask Spark a question about {payload.brand.name}
                 </button>
               </section>
@@ -1286,7 +1297,7 @@ export const SandboxBrandPage: React.FC = () => {
             >
               <div className="space-y-1 max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Sparkles size={15} style={{ color: "#2b4c08" }} />
+                  <Aperture size={15} strokeWidth={1.65} style={{ color: "#2b4c08" }} />
                   <h2 className="display text-lg font-bold m-0">
                     Brand Visual Studio · Complete Meadowlark Pack
                   </h2>
@@ -1338,8 +1349,8 @@ export const SandboxBrandPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="mono text-[10px] uppercase tracking-wider" style={META}>
-                      Tool 1 · Transparent RGBA PNG Cutouts
+                    <p className="text-[11px] font-medium m-0" style={META}>
+                      Plate 01 · Transparent RGBA PNG cutouts
                     </p>
                     <h3 className="display text-base font-bold mt-0.5">
                       1-Click SKU Studio Packshots
@@ -1389,7 +1400,7 @@ export const SandboxBrandPage: React.FC = () => {
                     <div
                       className="relative aspect-square w-full max-w-[320px] mx-auto rounded-lg overflow-hidden select-none"
                       style={{
-                        ...STUDIO_CHECKER_BG,
+                        ...STUDIO_PAPER_MAT_BG,
                         border: "1px solid #dcddd5",
                       }}
                     >
@@ -1450,7 +1461,7 @@ export const SandboxBrandPage: React.FC = () => {
                     <div
                       className="aspect-square w-full max-w-[260px] rounded-lg overflow-hidden flex items-center justify-center p-4"
                       style={{
-                        ...STUDIO_CHECKER_BG,
+                        ...STUDIO_PAPER_MAT_BG,
                         border: "1px solid #dcddd5",
                       }}
                     >
@@ -1475,7 +1486,7 @@ export const SandboxBrandPage: React.FC = () => {
                       onClick={() => setActiveStudioSkuId(sku.id)}
                       className="rounded-xl p-2.5 text-center space-y-1.5 cursor-pointer transition"
                       style={{
-                        ...STUDIO_CHECKER_BG,
+                        ...STUDIO_PAPER_MAT_BG,
                         border:
                           activeStudioSku?.id === sku.id
                             ? "1.5px solid #14160f"
@@ -1506,8 +1517,8 @@ export const SandboxBrandPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="mono text-[10px] uppercase tracking-wider" style={META}>
-                      Tool 2 · Mobile Check-In &amp; Training Blueprint
+                    <p className="text-[11px] font-medium m-0" style={META}>
+                      Plate 02 · Mobile Check-In &amp; Training blueprint
                     </p>
                     <h3 className="display text-base font-bold mt-0.5">
                       Ideal Tasting Table Setup Card (4:3)
@@ -1529,7 +1540,7 @@ export const SandboxBrandPage: React.FC = () => {
                       note: studioPack.idealSetup.note,
                     })
                   }
-                  className="block w-full rounded-xl overflow-hidden border cursor-pointer p-0 bg-transparent"
+                  className="block w-full rounded-xl overflow-hidden editorial-photo-frame cursor-pointer p-0 bg-transparent"
                   style={{ borderColor: "#dcddd5" }}
                 >
                   <img
@@ -1564,8 +1575,8 @@ export const SandboxBrandPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="mono text-[10px] uppercase tracking-wider" style={META}>
-                      Tool 3 · Auto-Embedded on Slide 1 &amp; .pptx Export
+                    <p className="text-[11px] font-medium m-0" style={META}>
+                      Plate 03 · Embedded on Slide 1 &amp; .pptx export
                     </p>
                     <h3 className="display text-base font-bold mt-0.5">
                       Buyer Proof Pack &amp; Pitch Cover (16:9)
@@ -1589,7 +1600,7 @@ export const SandboxBrandPage: React.FC = () => {
                       note: studioPack.pitchCover.note,
                     })
                   }
-                  className="block w-full rounded-xl overflow-hidden border cursor-pointer p-0 bg-transparent"
+                  className="block w-full rounded-xl overflow-hidden editorial-photo-frame cursor-pointer p-0 bg-transparent"
                   style={{ borderColor: "#dcddd5" }}
                 >
                   <img
@@ -1611,8 +1622,8 @@ export const SandboxBrandPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="mono text-[10px] uppercase tracking-wider" style={META}>
-                      Tool 4 · Line-Review Endcap &amp; Cold-Box Visualizer
+                    <p className="text-[11px] font-medium m-0" style={META}>
+                      Plate 04 · Endcap &amp; cold-box fixture schematic
                     </p>
                     <h3 className="display text-base font-bold mt-0.5">
                       Retailer Cold-Box Placement Concept (16:9)
@@ -1634,7 +1645,7 @@ export const SandboxBrandPage: React.FC = () => {
                       note: studioPack.shelfConcept.note,
                     })
                   }
-                  className="block w-full rounded-xl overflow-hidden border cursor-pointer p-0 bg-transparent"
+                  className="block w-full rounded-xl overflow-hidden editorial-photo-frame cursor-pointer p-0 bg-transparent"
                   style={{ borderColor: "#dcddd5" }}
                 >
                   <img
@@ -1659,8 +1670,8 @@ export const SandboxBrandPage: React.FC = () => {
               style={CARD}
             >
               <div>
-                <p className="mono text-[11px] uppercase tracking-wider" style={META}>
-                  One-Click Retail Buyer QBR / Line-Review Deck
+                <p className="text-[11px] font-medium m-0" style={META}>
+                  Retail Buyer QBR &amp; Line-Review Deck
                 </p>
                 <h2 className="display text-xl font-bold mt-0.5">
                   {pitchData.title}
@@ -1688,8 +1699,8 @@ export const SandboxBrandPage: React.FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* Slide Preview 1 */}
               <div className="rounded-xl p-5 space-y-3" style={CARD}>
-                <p className="mono text-[10px] uppercase tracking-wider" style={META}>
-                  Slide 1 · Executive Story, Hero Cover &amp; Footprint
+                <p className="text-[11px] font-medium m-0" style={META}>
+                  Slide 1 · Executive story, hero cover &amp; footprint
                 </p>
                 {pitchData.brand?.pitchCoverImageUrl ? (
                   <div
@@ -1716,8 +1727,8 @@ export const SandboxBrandPage: React.FC = () => {
 
               {/* Slide Preview 2 */}
               <div className="rounded-xl p-5 space-y-4" style={CARD}>
-                <p className="mono text-[10px] uppercase tracking-wider" style={META}>
-                  Slide 2 · 4-Week POS Lift Halo & Top Store Wins
+                <p className="text-[11px] font-medium m-0" style={META}>
+                  Slide 2 · 4-week POS lift halo &amp; top store wins
                 </p>
                 <div className="grid grid-cols-3 gap-2.5">
                   <div className="rounded-lg p-3" style={SOFT}>
@@ -1790,7 +1801,7 @@ export const SandboxBrandPage: React.FC = () => {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="mono text-[10px] uppercase tracking-wider" style={META}>
+                <p className="text-[11px] font-medium m-0" style={META}>
                   StoreSheet · {selectedStore.retailerBanner}
                 </p>
                 <h2 className="display text-xl font-bold mt-0.5">
@@ -1869,8 +1880,8 @@ export const SandboxBrandPage: React.FC = () => {
             )}
 
             <div className="space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider mono" style={META}>
-                Shopper Voice at This Door
+              <h3 className="text-xs font-semibold m-0" style={META}>
+                Shopper voice at this door
               </h3>
               {selectedStore.quotes.map((q) => (
                 <p
@@ -1897,7 +1908,7 @@ export const SandboxBrandPage: React.FC = () => {
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 style={{ background: "#14160f", color: "#ffffff" }}
               >
-                <Sparkles size={12} />
+                <MessageSquare size={12} strokeWidth={1.65} />
                 Ask Spark about this store
               </button>
             </div>

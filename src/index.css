@@ -126,15 +126,25 @@ html[color-scheme="light"] .app-logo-public-default {
  * ====================================================================== */
 
 body {
-  font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body, 'Geist', 'Geist Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Display headings tighten letter-spacing for that Apple-keynote feel */
+/* Display headings keep Space Grotesk; UI prose/tables use Geist. */
 h1, h2, h3, h4, h5, h6, .display {
   font-family: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, sans-serif;
   letter-spacing: -0.02em;
+}
+
+.editorial-serif {
+  font-family: var(--font-editorial, 'Newsreader', 'Newsreader Fallback', Georgia, "Times New Roman", serif);
+  letter-spacing: -0.022em;
+  font-weight: 500;
+}
+
+.editorial-photo-frame {
+  box-shadow: inset 0 0 0 1px rgba(20, 22, 15, 0.09);
 }
 
 /* Mono for labels, mono numbers, and small tracking-widest meta text */
@@ -174,15 +184,31 @@ code, kbd, samp, pre, .mono-code {
   color: rgba(var(--spark-ink-rgb), 0.55);
 }
 
-/* Mono micro-label used on metric cards: "RECAPS · 90D", etc.
-   Quieter so ALL-CAPS mono stays secondary, not the page hero. */
+/* Quiet masthead eyebrow — refined tracking instead of wide-spaced mono caps. */
 .label-mini {
-  font-family: inherit; /* captions use the UI typeface; mono is for numbers and code */
+  font-family: var(--font-body, inherit);
   font-size: 11px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: rgba(var(--spark-ink-rgb), 0.5);
   font-weight: 500;
+}
+
+.spark-section-kicker {
+  font-family: var(--font-body, inherit);
+  font-size: 12px;
+  letter-spacing: -0.005em;
+  color: var(--spark-text-meta);
+  font-weight: 500;
+}
+
+/* Single-surface fused KPI band — hairline cell dividers, zero nested card boxes. */
+.spark-kpi-band {
+  background: var(--spark-surface);
+  border: 1px solid var(--spark-border);
+  border-radius: var(--spark-radius-card, 12px);
+  box-shadow: var(--spark-card-shadow);
+  overflow: hidden;
 }
 
 /* Subtle hover lift used on clickable cards */
@@ -309,9 +335,10 @@ code, kbd, samp, pre, .mono-code {
   --spark-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --spark-spring-duration: 0.35s;
   --spark-hit: 44px;
-  /* Type tokens matching the Spark Login Creative design file. */
+  /* Type tokens: Space Grotesk display/KPIs + Geist UI body + Newsreader editorial serif. */
   --font-display: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-body: 'Space Grotesk', 'Space Grotesk Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: 'Geist', 'Geist Fallback', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-editorial: 'Newsreader', 'Newsreader Fallback', Georgia, "Times New Roman", serif;
   --font-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', 'SF Mono', Menlo, Consolas, monospace;
   --font-stencil: 'Bungee', 'Impact', sans-serif;
   /* Milestone 2 standalone onboarding & subscription tokens (WCAG AA+ >= 4.5:1; zero neon lime) */
@@ -1343,17 +1370,17 @@ a.spark-upcoming-row:focus-visible {
 .spark-stat-value.is-lime { color: var(--spark-lime); }
 .spark-stat-value.is-orange { color: var(--spark-orange); }
 .spark-stat-label {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-body);
   font-size: 0.75rem;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   font-weight: 500;
-  color: rgba(var(--spark-ink-rgb), 0.45);
+  color: rgba(var(--spark-ink-rgb), 0.5);
 }
 .spark-stat-hint {
-  font-family: "Space Grotesk", system-ui, sans-serif;
-  font-size: 0.7rem;
-  letter-spacing: -0.005em;
-  color: var(--spark-text-meta, rgba(var(--spark-ink-rgb), 0.48));
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  color: var(--spark-text-meta, rgba(var(--spark-ink-rgb), 0.52));
   margin-top: 6px;
 }
 
@@ -1836,11 +1863,11 @@ a.spark-upcoming-row:focus-visible {
   min-width: 0;
 }
 .spark-kpi-label {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: -0.01em;
-  color: rgba(var(--spark-ink-rgb), 0.56);
+  letter-spacing: -0.005em;
+  color: rgba(var(--spark-ink-rgb), 0.58);
   margin: 0;
   line-height: 1.25;
 }
@@ -2150,25 +2177,25 @@ body { background: var(--spark-bg); }
 /* Shareable recap / campaign report — white field document.
    Admin sidebar, Jump, and Today stay on dark spark chrome. */
 .recap-doc {
-  --spark-bg: #f6f6f2;
+  --spark-bg: #f8f7f2;
   --spark-surface: #ffffff;
   --spark-surface-2: #ffffff;
-  --spark-border: #e2e4d8;
+  --spark-border: #e0e1d7;
   --spark-text: #14160f;
   --spark-lime: #3f5c12;
-  --spark-on-accent: #f6f6f2;
+  --spark-on-accent: #f8f7f2;
   --spark-ink-rgb: 20, 22, 15;
   --spark-accent-rgb: 20, 22, 15;
   --spark-field-bg: #ffffff;
-  --recap-bg: #f6f6f2;
+  --recap-bg: #f8f7f2;
   --recap-surface: #ffffff;
   --recap-text: #14160f;
   --recap-muted: #5c6154;
   --recap-faint: #7a7f70;
   --recap-heading: #3f5c12;
   --recap-brand: #3f5c12;
-  --recap-brand-ink: #f6f6f2;
-  --recap-border: #e2e4d8;
+  --recap-brand-ink: #f8f7f2;
+  --recap-border: #e0e1d7;
   background: var(--recap-bg);
   color: var(--recap-text);
   border-radius: 12px;
@@ -2205,7 +2232,12 @@ body { background: var(--spark-bg); }
   flex-wrap: wrap;
   margin-bottom: 1.25rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid var(--recap-border);
+  border-bottom: 1.5px solid #14160f;
+  box-shadow: 0 3px 0 0 var(--recap-bg, #f8f7f2), 0 4px 0 0 var(--recap-border, #e0e1d7);
+}
+.recap-doc h1.editorial-serif {
+  line-height: 1.08;
+  letter-spacing: -0.022em;
 }
 .recap-doc-badge {
   display: inline-flex;
@@ -2665,11 +2697,11 @@ body { background: var(--spark-bg); }
   display: none;
 }
 .recap-kpi-label {
-  font-size: 0.6875rem;
+  font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   color: var(--spark-text-meta, rgba(var(--spark-ink-rgb), 0.56));
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-body);
 }
 .recap-kpi-value {
   margin-top: 0.25rem;

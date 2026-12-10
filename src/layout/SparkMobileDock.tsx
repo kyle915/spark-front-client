@@ -5,7 +5,7 @@ import {
   CalendarRange,
   FileText,
   LayoutDashboard,
-  Sparkles,
+  MessageSquare,
 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -28,7 +28,7 @@ const DOCK_ICONS: Record<
   schedule: CalendarRange,
   recaps: FileText,
   reports: BarChart3,
-  ask: Sparkles,
+  ask: MessageSquare,
 };
 
 export const SparkMobileDock: React.FC = () => {

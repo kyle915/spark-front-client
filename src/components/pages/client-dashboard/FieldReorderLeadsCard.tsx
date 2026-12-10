@@ -21,11 +21,13 @@ import {
 export interface FieldReorderLeadsCardProps {
   tenantId: string;
   brandName?: string | null;
+  embedded?: boolean;
 }
 
 export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
   tenantId,
   brandName,
+  embedded = false,
 }) => {
   const [filter, setFilter] = useState<FieldLeadFilterKey>("all");
   const [expanded, setExpanded] = useState(false);
@@ -83,7 +85,21 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
     [allRows, filter, scope],
   );
 
-  if (scopedAll.length === 0) return null;
+  if (scopedAll.length === 0) {
+    if (!embedded) return null;
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+        <span>No reorder leads or competitor shelf promos captured yet.</span>
+        <Link
+          to="/account-map"
+          className="font-medium underline underline-offset-2"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          Open Account Map
+        </Link>
+      </div>
+    );
+  }
 
   const visibleRows = expanded ? filteredRows : filteredRows.slice(0, 5);
   const allPills: Array<{ key: FieldLeadFilterKey; label: string; count: number }> = [
@@ -96,7 +112,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
 
   return (
     <section
-      className="spark-card p-4 sm:p-5 space-y-3.5"
+      className={embedded ? "space-y-3.5" : "spark-card p-4 sm:p-5 space-y-3.5"}
       aria-label="Reorder and competitor promo leads"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

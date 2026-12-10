@@ -24,6 +24,7 @@ import { fetchQuery } from "relay-runtime";
 import {
   BarChart3,
   CalendarDays,
+  CalendarRange,
   Check,
   CheckCheck,
   ChevronDown,
@@ -41,7 +42,6 @@ import {
   Pencil,
   Plus,
   QrCode,
-  Sparkles,
   Trash2,
   Truck,
   Users,
@@ -2534,11 +2534,11 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
-                  style={{ color: "var(--plan-faint)" }}
+                  className="text-xs font-semibold inline-flex items-center gap-1.5"
+                  style={{ color: "var(--spark-text-secondary)" }}
                 >
-                  <Users size={12} strokeWidth={2} aria-hidden="true" />
-                  BA Staffing Brief
+                  <Users size={12} strokeWidth={1.75} aria-hidden="true" />
+                  BA staffing brief
                 </span>
                 {planStaffing.needsBas ? (
                   <span
@@ -2612,7 +2612,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 {planStaffing.attireAndRequirements ? (
                   <div>
                     <span
-                      className="block text-[10px] font-semibold uppercase tracking-[0.06em]"
+                      className="block text-[11px] font-medium"
                       style={{ color: "var(--plan-faint)" }}
                     >
                       Dress code &amp; requirements
@@ -2625,7 +2625,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 {planStaffing.assetsAndGear ? (
                   <div>
                     <span
-                      className="block text-[10px] font-semibold uppercase tracking-[0.06em]"
+                      className="block text-[11px] font-medium"
                       style={{ color: "var(--plan-faint)" }}
                     >
                       Gear &amp; event assets
@@ -2638,7 +2638,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 {planStaffing.staffingScope ? (
                   <div>
                     <span
-                      className="block text-[10px] font-semibold uppercase tracking-[0.06em]"
+                      className="block text-[11px] font-medium"
                       style={{ color: "var(--plan-faint)" }}
                     >
                       BA role &amp; scope
@@ -2798,7 +2798,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                     className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm spark-row-hover no-underline"
                     style={{ color: "var(--spark-text)" }}
                   >
-                    <Sparkles size={14} aria-hidden="true" />
+                    <CalendarRange size={14} strokeWidth={1.65} aria-hidden="true" />
                     AI / Paste wave builder
                   </Link>
                   <button

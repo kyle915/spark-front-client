@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle, Check, Copy, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, Copy, SlidersHorizontal } from "lucide-react";
 import SparkSheet from "@/shared/SparkSheet";
 import TimeSlotSelect from "@/components/inputs/TimeSlotSelect";
 import { RequestTypesQuery } from "@/api/queries/RequestTypesQuery";
@@ -669,7 +669,7 @@ const WaveScheduleSheetBody: React.FC<{
         >
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-1.5">
-              <Sparkles size={13.5} style={{ color: "var(--spark-ok-ink)" }} />
+              <SlidersHorizontal size={13.5} strokeWidth={1.65} style={{ color: "var(--spark-ok-ink)" }} />
               <span
                 className="text-xs font-semibold"
                 style={{ color: "var(--spark-ok-ink)" }}
@@ -694,7 +694,7 @@ const WaveScheduleSheetBody: React.FC<{
               border: "1px solid var(--spark-text)",
             }}
           >
-            {presetApplied ? <Check size={12.5} /> : <Sparkles size={12.5} />}
+            {presetApplied ? <Check size={12.5} /> : <SlidersHorizontal size={12.5} strokeWidth={1.65} />}
             <span>
               {presetApplied
                 ? "Preset Applied"

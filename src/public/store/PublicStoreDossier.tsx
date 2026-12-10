@@ -795,11 +795,11 @@ export const PublicStoreDossier: React.FC = () => {
               ) : null}
             </div>
             <h1
-              className="display font-semibold m-0"
+              className="editorial-serif font-medium m-0"
               style={{
-                fontSize: "clamp(1.65rem, 4vw, 2.4rem)",
-                letterSpacing: "-0.03em",
-                lineHeight: 1.08,
+                fontSize: "clamp(1.75rem, 4.1vw, 2.5rem)",
+                letterSpacing: "-0.02em",
+                lineHeight: 1.1,
                 color: ink,
               }}
             >
@@ -1090,7 +1090,7 @@ export const PublicStoreDossier: React.FC = () => {
                           ? `View all ${allPhotos.length} photos (+${overflowPhotoCount} more)`
                           : caption || "Store photo"
                       }
-                      className="group relative rounded-xl overflow-hidden text-left cursor-zoom-in block p-0 bg-transparent"
+                      className="group relative rounded-xl overflow-hidden editorial-photo-frame text-left cursor-zoom-in block p-0 bg-transparent"
                       style={{ border: `1px solid ${border}` }}
                     >
                       <div className="relative">

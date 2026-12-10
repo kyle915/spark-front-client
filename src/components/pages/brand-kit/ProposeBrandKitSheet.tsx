@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useMutation } from "react-relay/hooks";
-import { Globe, Info, Plus, Sparkles, Trash2, Upload } from "lucide-react";
+import { FileEdit, Globe, Info, Plus, Trash2, Upload } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import SparkSheet from "@/shared/SparkSheet";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
@@ -321,7 +321,7 @@ export const ProposeBrandKitSheet: React.FC<{
             className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer shrink-0 disabled:opacity-50"
             style={FIELD_STYLE}
           >
-            <Sparkles size={13} />
+            <FileEdit size={13} strokeWidth={1.65} />
             {draftingAi ? "Drafting…" : "Draft FAQs & Pitch with AI"}
           </button>
         </div>
@@ -358,7 +358,7 @@ export const ProposeBrandKitSheet: React.FC<{
                 color: "var(--spark-on-accent)",
               }}
             >
-              <Sparkles size={12} />
+              <FileEdit size={12} strokeWidth={1.65} />
               {draftingWebsite ? "Researching…" : "Draft from Website"}
             </button>
           </div>

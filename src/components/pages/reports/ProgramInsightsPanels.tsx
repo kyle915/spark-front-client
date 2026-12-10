@@ -6,7 +6,6 @@ import {
   Briefcase,
   Camera,
   MoveHorizontal,
-  Sparkles,
   Tag,
   TrendingUp,
 } from "lucide-react";
@@ -1934,7 +1933,7 @@ export const ProgramInsightsBand: React.FC<{
         className="mt-5 pt-4 flex items-center gap-2 text-xs"
         style={{ ...hairlineBorder, ...metaStyle }}
       >
-        <Sparkles size={13} aria-hidden />
+        <TrendingUp size={13} strokeWidth={1.65} aria-hidden />
         Loading program intelligence…
       </div>
     }

@@ -1,6 +1,6 @@
 import React, { Suspense, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { AlertTriangle, Check, Copy, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, Copy, MessageSquare } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { RecapAiQaQuery } from "@/api/queries/RecapAiQaQueries";
 import type { RecapAiQaQueriesSummaryQuery as QaQueryType } from "@api/queries/__generated__/RecapAiQaQueriesSummaryQuery.graphql";
@@ -72,7 +72,7 @@ const RecapAiQaInner: React.FC<{
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-          <Sparkles size={13} style={{ color: "var(--spark-lime)" }} />
+          <MessageSquare size={13} strokeWidth={1.65} style={{ color: "var(--spark-lime)" }} />
           <span>AI QA Check</span>
           {qa ? (
             <span className="chip chip-sm chip-muted">
@@ -88,7 +88,7 @@ const RecapAiQaInner: React.FC<{
             onClick={handleRun}
             className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
           >
-            <Sparkles size={12} />
+            <MessageSquare size={12} strokeWidth={1.65} />
             {summarizing ? "Analyzing…" : "Run AI QA"}
           </button>
         ) : null}

@@ -9,11 +9,11 @@ import React, {
 import { useMutation } from "react-relay/hooks";
 import {
   Calendar,
+  CalendarRange,
   Check,
   MapPin,
   Package,
   RotateCcw,
-  Sparkles,
   Store,
   Users,
 } from "lucide-react";
@@ -69,7 +69,7 @@ const PRESET_LABEL_SET = new Set(PLAN_TEMPLATE_PRESETS.map((p) => p.label));
 
 const CHANNEL_ICONS: Record<PlanChannelKey, React.ReactNode> = {
   retail: <Store size={15} strokeWidth={2} />,
-  event_activation: <Sparkles size={15} strokeWidth={2} />,
+  event_activation: <CalendarRange size={15} strokeWidth={1.65} />,
   field_sampling: <Users size={15} strokeWidth={2} />,
   product_seeding: <Package size={15} strokeWidth={2} />,
 };
@@ -737,7 +737,7 @@ export const PlanFormSheet: React.FC<PlanFormSheetProps> = ({
                 className="text-[11px] font-semibold uppercase tracking-[0.06em] inline-flex items-center gap-1.5"
                 style={META_STYLE}
               >
-                <Sparkles size={12} aria-hidden="true" />
+                <CalendarRange size={12} strokeWidth={1.65} aria-hidden="true" />
                 Start from template
               </span>
               {activeTemplateKey ? (

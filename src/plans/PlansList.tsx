@@ -8,11 +8,11 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import {
+  CalendarRange,
   ChevronDown,
   LayoutGrid,
   List,
   Plus,
-  Sparkles,
   Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -872,7 +872,7 @@ export default function PlansList() {
                     aria-haspopup="menu"
                   >
                     <span className="inline-flex items-center gap-1.5">
-                      <Sparkles size={14} aria-hidden="true" />
+                      <CalendarRange size={14} strokeWidth={1.65} aria-hidden="true" />
                       Templates
                       <ChevronDown size={13} aria-hidden="true" />
                     </span>

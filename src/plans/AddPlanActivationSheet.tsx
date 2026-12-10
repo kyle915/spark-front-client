@@ -16,12 +16,12 @@ import React, {
 } from "react";
 import { useMutation } from "react-relay/hooks";
 import {
+  CalendarRange,
   Check,
   ClipboardList,
   MapPin,
   Package,
   Search,
-  Sparkles,
   Store,
   Users,
   X,
@@ -83,7 +83,7 @@ const LABEL =
 
 const CHANNEL_ICON: Record<PlanChannelKey, React.ReactNode> = {
   retail: <Store size={13} strokeWidth={2} />,
-  event_activation: <Sparkles size={13} strokeWidth={2} />,
+  event_activation: <CalendarRange size={13} strokeWidth={1.65} />,
   field_sampling: <Users size={13} strokeWidth={2} />,
   product_seeding: <Package size={13} strokeWidth={2} />,
 };

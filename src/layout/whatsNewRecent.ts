@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s18o",
+    date: "December 10, 2026",
+    title: "Anti-AI Design System Pass: Self-Hosted Geist & Newsreader, Zero Sparkles Sweep, Hairline Ledgers & Lookbook Leave-Behinds",
+    staffOnly: true,
+    items: [
+      "Self-hosted Geist (UI body, tables, forms) and Newsreader (normal + italic editorial serif) WOFF2 fonts in `public/fonts/` alongside Space Grotesk display/KPI numerals, and added `.editorial-serif`, `.editorial-photo-frame`, and warm `#f8f7f2` `.recap-doc` print masthead rules across `/r/:token`, `/pitch/:token`, `/report/:token`, and `/store-dossier/:token`.",
+      "Completed a full 23-file `<Sparkles />` icon sweep across production code (outside `src/auth/*`) using `strokeWidth={1.65}` domain icons, renamed `AI-Powered Insights` to `Customer Feedback Synthesis`, and fused nested card boxes into hairline ledgers in `CrossTenantOpsTriageStrip.tsx`, `SparkReceipts.tsx`, `SandboxBrandPage.tsx`, and `ClientRebatesPage.tsx`.",
+      "Upgraded `BrandKitStudioPanel.tsx` with `{ label, value }` art-direction presets, `STUDIO_MAT_BG` + Alpha grid toggle, and lookbook figure plates; consolidated Client Home's OOS, reorder lead, and buyer deck strips into `ClientFieldSignalsLedger.tsx`; and added `computeRebateFunnelBenchmarks` + inline store/SKU search to `ClientRebatesPage.tsx`.",
+    ],
+  },
+  {
     id: "2026-12-09s17o",
     date: "December 9, 2026",
     title: "Cross-Tenant Morning Ops Triage, Split-Pane Receipt Inspector, 1-Request Rebate Claims & Bundle Splitting",
@@ -247,6 +258,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s18o",
+  "2026-12-10s18",
   "2026-12-09s17o",
   "2026-12-09s17",
   "2026-12-09s16o",

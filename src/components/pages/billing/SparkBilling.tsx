@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  FileCheck2,
   FileDown,
   FileText,
   Link2,
@@ -26,7 +27,6 @@ import {
   RotateCcw,
   Search,
   Send,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -1819,7 +1819,7 @@ const UnbilledRevenueRollupCard: React.FC<{
                     className="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
                     style={primaryButton}
                   >
-                    <Sparkles size={12.5} aria-hidden />
+                    <FileCheck2 size={12.5} strokeWidth={1.65} aria-hidden />
                     <span>Generate Draft</span>
                   </button>
                 </div>
@@ -2003,7 +2003,7 @@ const GenerateFromEventsModal: React.FC<{
               className="px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               style={primaryButton}
             >
-              <Sparkles size={13.5} aria-hidden />
+              <FileCheck2 size={13.5} strokeWidth={1.65} aria-hidden />
               <span>{generating ? "Generating…" : "Generate draft"}</span>
             </button>
           </div>
@@ -2101,7 +2101,7 @@ export default function SparkBilling() {
                   className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85"
                   style={ghostButton}
                 >
-                  <Sparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <FileCheck2 size={13.5} strokeWidth={1.65} aria-hidden="true" />
                   <span>Generate from events</span>
                 </button>
               ) : null}

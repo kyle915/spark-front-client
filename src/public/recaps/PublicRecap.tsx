@@ -614,10 +614,10 @@ const PublicRecap: React.FC = () => {
           {/* Editorial title + venue/date dateline (co-branded mark sits in sticky header) */}
           <header className="px-1 pt-1">
             <h1
-              className="display font-semibold"
+              className="editorial-serif font-medium"
               style={{
-                letterSpacing: "-0.03em",
-                fontSize: "clamp(1.5rem, 3.2vw, 2.125rem)",
+                letterSpacing: "-0.02em",
+                fontSize: "clamp(1.6rem, 3.4vw, 2.25rem)",
                 lineHeight: 1.12,
                 margin: 0,
                 color: "var(--recap-text, #14160f)",
@@ -715,7 +715,7 @@ const PublicRecap: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setLightboxIndex(0)}
-                        className="block w-full overflow-hidden rounded-2xl text-left"
+                        className="block w-full overflow-hidden rounded-2xl editorial-photo-frame text-left"
                         style={{
                           border: "1px solid var(--recap-border, #e2e4d8)",
                           background: "var(--recap-surface, #fff)",
@@ -743,7 +743,7 @@ const PublicRecap: React.FC = () => {
                             key={p.url}
                             type="button"
                             onClick={() => setLightboxIndex(i + 1)}
-                            className="block overflow-hidden rounded-xl text-left"
+                            className="block overflow-hidden rounded-xl editorial-photo-frame text-left"
                             style={{
                               border: "1px solid var(--recap-border, #e2e4d8)",
                               padding: 0,

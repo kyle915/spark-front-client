@@ -18,9 +18,9 @@ import {
   Link2,
   MapPin,
   Maximize2,
+  MessageSquare,
   MoreHorizontal,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import "@/lib/sparkChartRegister";
 import Layout from "@/layout/Layout";
@@ -471,7 +471,7 @@ export const StoreProfileContent: React.FC<{
               className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left transition cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.05)]"
               style={INK}
             >
-              <Sparkles size={13} strokeWidth={1.85} aria-hidden="true" />
+              <MessageSquare size={13} strokeWidth={1.65} aria-hidden="true" />
               <span>Ask Spark</span>
             </button>
 

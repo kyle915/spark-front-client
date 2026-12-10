@@ -37,6 +37,7 @@ export const ShelfOosRadarCard: React.FC<{
   retailerFilter?: string;
   marketFilter?: string;
   maxVisible?: number;
+  embedded?: boolean;
 }> = ({
   tenantId,
   brandName,
@@ -45,6 +46,7 @@ export const ShelfOosRadarCard: React.FC<{
   retailerFilter,
   marketFilter,
   maxVisible = 6,
+  embedded = false,
 }) => {
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const scope = useActiveTerritoryScope();
@@ -82,7 +84,21 @@ export const ShelfOosRadarCard: React.FC<{
     caption: string;
   } | null>(null);
 
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    if (!embedded) return null;
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs" style={{ color: "var(--spark-text-meta)" }}>
+        <span>No out-of-stock or low-stock alerts in this window.</span>
+        <Link
+          to="/shelf-voice"
+          className="font-medium underline underline-offset-2"
+          style={{ color: "var(--spark-text-secondary)" }}
+        >
+          Open Shelf &amp; Voice
+        </Link>
+      </div>
+    );
+  }
 
   const origin =
     typeof window !== "undefined"
@@ -114,7 +130,7 @@ export const ShelfOosRadarCard: React.FC<{
   return (
     <section
       aria-label="Shelf out-of-stock radar"
-      className="spark-card p-5 sm:p-6 space-y-4"
+      className={embedded ? "space-y-4" : "spark-card p-5 sm:p-6 space-y-4"}
     >
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>

@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import {
+  Aperture,
   BookOpen,
   Clock,
   Download,
@@ -14,7 +15,6 @@ import {
   Loader2,
   Package,
   PencilLine,
-  Sparkles,
   Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -137,7 +137,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
 
   const tabs: Array<{ id: BrandKitTab; label: string; icon: React.ReactNode }> = [
     { id: "kit", label: "Pitch, SKUs & FAQs", icon: <BookOpen size={14} /> },
-    { id: "studio", label: "Visual Studio", icon: <Sparkles size={14} /> },
+    { id: "studio", label: "Visual Studio", icon: <Aperture size={14} strokeWidth={1.65} /> },
     { id: "training", label: "Training & Quiz", icon: <GraduationCap size={14} /> },
     { id: "qa", label: "BA Q&A & Gaps", icon: <HelpCircle size={14} /> },
     { id: "roster", label: "Readiness Roster", icon: <Users size={14} /> },
@@ -511,7 +511,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                           className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
                           style={{ color: "var(--spark-text-secondary)" }}
                         >
-                          <Sparkles size={11} />
+                          <Aperture size={11} strokeWidth={1.65} />
                           {sku.imageUrl ? "Refresh studio packshot" : "Create studio packshot"}
                         </button>
                       </div>
@@ -529,9 +529,9 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           <section className="spark-card p-6 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sparkles
+                <Aperture
                   size={16}
-                  strokeWidth={1.85}
+                  strokeWidth={1.65}
                   style={{ color: "var(--spark-text-secondary)" }}
                 />
                 <h2 className="text-base font-semibold">

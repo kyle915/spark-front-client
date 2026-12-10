@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s18",
+    date: "December 10, 2026",
+    title: "Refined Workspace Typography, Unified Home Field Signals, Lookbook Visual Studio & Rebate ROI Benchmarks",
+    items: [
+      "Refreshed Spark's workspace typography and shared buyer leave-behinds (Buyer Proof Packs, Campaign Reports, Shared Recaps, and Store Dossiers) with crisper body legibility, editorial serif titles and shopper quotes on warm archival paper, and subtle lookbook photo framing.",
+      "Home now combines Restock & OOS alerts, Reorder & Promo Leads, and Buyer Deck Activity into one calm 3-tab panel, while Brand Kit → Visual Studio replaces raw style strings with clean art-direction presets and a neutral studio paper preview mat (with an optional alpha-grid toggle).",
+      "Reports & ROI → Rebates now adds a Funnel & Retail Basket ROI strip (Submitted → Verified %, Verified → Paid %, Avg Verified Basket, and Retail Basket per $1 Rebate), per-row approval rates, and instant search across Top Redeeming Stores and SKUs.",
+    ],
+  },
+  {
     id: "2026-12-09s17",
     date: "December 9, 2026",
     title: "Faster Consumer Rebate Claims, Printable Table-Tent QR Signs & 1-Click Repeat Demo Booking",

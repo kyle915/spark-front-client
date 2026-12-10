@@ -11,6 +11,7 @@ import environment from "@/api/relay/environment";
 import { JumpSearchQuery } from "@/api/queries/JumpSearchQuery";
 import type { JumpSearchQuery as JumpSearchQueryType } from "@api/queries/__generated__/JumpSearchQuery.graphql";
 import {
+  Aperture,
   ArrowLeftRight,
   Building2,
   LayoutDashboard,
@@ -34,7 +35,7 @@ import {
   AlertCircle,
   Sun,
   Store,
-  Sparkles,
+  MessageSquare,
   CalendarPlus,
   Download,
   BookOpen,
@@ -575,7 +576,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: "Brand Kit Visual Studio & Asset Pack",
         hint: "Action · Generate SKU cutouts, table setups, pitch covers & ZIP pack",
         to: "",
-        Icon: Sparkles,
+        Icon: Aperture,
         keywords: "studio packshots cutouts zip pitch cover table setup brand kit visual assets",
         actionBadge: "↵ STUDIO",
         run: () => navigate("/brand-kit"),
@@ -901,7 +902,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ? "Open docked Ask Spark side-panel · grounded in your program data"
           : "Select a brand workspace first to ask Spark",
         to: "",
-        Icon: Sparkles,
+        Icon: MessageSquare,
         keywords: `ask spark ai question ${trimmedPrompt}`,
         actionBadge: "↵ Ask",
         run: () => {

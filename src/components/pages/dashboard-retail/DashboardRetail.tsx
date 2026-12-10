@@ -385,8 +385,8 @@ export default function DashboardRetail() {
                 <span className="loading loading-spinner loading-xs" />
               ) : null}
               {isGeneratingInsights
-                ? "Regenerating Insights..."
-                : "Regenerate AI-Powered Insights"}
+                ? "Refreshing Synthesis..."
+                : "Refresh Feedback Synthesis"}
             </button>
           </div>
 

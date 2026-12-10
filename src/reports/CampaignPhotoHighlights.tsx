@@ -115,7 +115,7 @@ const CampaignPhotoHighlights: React.FC<{
       {photos.length === 1 ? (
         <figure
           style={{ ...frameStyle, margin: 0, padding: 0, overflow: "hidden" }}
-          className="group"
+          className="group editorial-photo-frame"
         >
           <button
             type="button"
@@ -153,7 +153,7 @@ const CampaignPhotoHighlights: React.FC<{
               under the supporting 2x2 cards. */}
           <figure
             style={{ ...frameStyle, margin: 0, padding: 0, overflow: "hidden" }}
-            className="group flex flex-col"
+            className="group flex flex-col editorial-photo-frame"
           >
             <button
               type="button"
@@ -211,7 +211,7 @@ const CampaignPhotoHighlights: React.FC<{
                     padding: 0,
                     overflow: "hidden",
                   }}
-                  className="group flex flex-col"
+                  className="group flex flex-col editorial-photo-frame"
                 >
                   <button
                     type="button"

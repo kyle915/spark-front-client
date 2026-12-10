@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
+  BookOpen,
   Check,
   Copy,
   ExternalLink,
@@ -9,7 +10,6 @@ import {
   Link2,
   Plus,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
   Video,
@@ -673,7 +673,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
                 </p>
               </div>
               <SparkGhostButton onClick={handleGenerateQuizAi} disabled={draftingQuiz}>
-                <Sparkles size={14} />
+                <BookOpen size={14} strokeWidth={1.65} />
                 {draftingQuiz ? "Drafting…" : "Generate Quiz with AI"}
               </SparkGhostButton>
             </div>

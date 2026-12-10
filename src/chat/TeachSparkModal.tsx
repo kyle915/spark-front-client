@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BookOpen, Sparkles, X } from "lucide-react";
+import { BookMarked, BookOpen, X } from "lucide-react";
 import { commitMutation } from "relay-runtime";
 import environment from "@/api/relay/environment";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -142,7 +142,7 @@ export const TeachSparkModal: React.FC<{
               className="mono text-[10px] uppercase inline-flex items-center gap-1.5"
               style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
             >
-              <Sparkles size={12} /> ADMIN ONLY · TEACH SPARK
+              <BookMarked size={12} strokeWidth={1.65} /> ADMIN ONLY · TEACH SPARK
             </p>
             <h2 className="display text-xl font-bold mt-0.5">
               Save answer to Spark Knowledge

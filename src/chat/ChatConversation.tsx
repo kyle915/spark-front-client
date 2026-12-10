@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Paperclip, Sparkles, X } from "lucide-react";
+import { BookOpen, MessageSquare, Paperclip, X } from "lucide-react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
@@ -579,7 +579,7 @@ const ChatConversation: React.FC<{
             <div className="space-y-0.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-semibold inline-flex items-center gap-1">
-                  <Sparkles size={12} /> AI draft ready — review before sending
+                  <MessageSquare size={12} strokeWidth={1.65} /> AI draft ready — review before sending
                 </span>
                 {(() => {
                   const meta = confidenceBadgeMeta(aiDraftMeta.confidence);
@@ -670,7 +670,7 @@ const ChatConversation: React.FC<{
                 color: "var(--spark-text)",
               }}
             >
-              <Sparkles size={13} />
+              <MessageSquare size={13} strokeWidth={1.65} />
               {draftingAi ? "Drafting…" : "Draft AI"}
             </button>
           ) : null}

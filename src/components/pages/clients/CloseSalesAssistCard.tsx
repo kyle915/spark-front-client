@@ -6,7 +6,6 @@ import {
   Copy,
   Link2,
   Mail,
-  Sparkles,
   Unlink,
 } from "lucide-react";
 import SparkConfirm from "@/shared/SparkConfirm";
@@ -328,7 +327,7 @@ export const CloseSalesAssistCard: React.FC<{
             className="mono text-[10px] inline-flex items-center gap-1.5"
             style={{ letterSpacing: "0.14em", color: "var(--spark-text-meta)" }}
           >
-            <Sparkles size={11} /> RECENT AI RENEWAL &amp; QBR DRAFTS ({brandDrafts.length})
+            <Briefcase size={11} strokeWidth={1.65} /> RECENT AI RENEWAL &amp; QBR DRAFTS ({brandDrafts.length})
           </p>
           <div className="space-y-2">
             {brandDrafts.slice(0, 5).map((d) => (

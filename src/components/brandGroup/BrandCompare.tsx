@@ -12,7 +12,7 @@ import {
   MapPin,
   Printer,
   Receipt,
-  Sparkles,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
@@ -778,16 +778,15 @@ export function BrandComparePanel({
               className="spark-card p-4 sm:p-5 space-y-2.5"
               style={{
                 background: "var(--spark-surface)",
-                borderLeft: "3px solid var(--spark-ok-ink)",
               }}
             >
               <div className="flex items-center gap-1.5">
-                <Sparkles size={13.5} style={{ color: "var(--spark-ok-ink)" }} />
+                <TrendingUp size={13.5} strokeWidth={1.65} style={{ color: "var(--spark-ok-ink)" }} />
                 <p
-                  className="mono text-[10px] uppercase tracking-[0.16em] m-0 font-semibold"
+                  className="text-xs font-semibold m-0"
                   style={{ color: "var(--spark-ok-ink)" }}
                 >
-                  QBR EXECUTIVE HIGHLIGHTS
+                  QBR executive highlights
                 </p>
               </div>
               <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 m-0 pl-4 list-disc text-xs sm:text-sm">
@@ -984,12 +983,12 @@ export function BrandComparePanel({
                 {/* Upcoming Shifts Timeline */}
                 <section className="spark-card p-5 xl:col-span-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <p
-                      className="mono text-[10px] uppercase tracking-[0.16em] m-0"
-                      style={META}
+                    <h3
+                      className="text-xs font-semibold m-0"
+                      style={{ color: "var(--spark-text)" }}
                     >
-                      UPCOMING SHIFTS TIMELINE
-                    </p>
+                      Upcoming shifts timeline
+                    </h3>
                     <span className="text-xs tab-num" style={META}>
                       {filteredUpcomingEvents.length} scheduled
                     </span>
@@ -1061,12 +1060,12 @@ export function BrandComparePanel({
                 {/* Store Footprint Table */}
                 <section className="spark-card p-5 xl:col-span-7 overflow-x-auto space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <p
-                      className="mono text-[10px] uppercase tracking-[0.16em] m-0"
-                      style={META}
+                    <h3
+                      className="text-xs font-semibold m-0"
+                      style={{ color: "var(--spark-text)" }}
                     >
-                      STORE FOOTPRINT &amp; MAP PINS
-                    </p>
+                      Store footprint &amp; map pins
+                    </h3>
                     <span className="text-xs tab-num" style={META}>
                       {filteredStores.length} door{filteredStores.length === 1 ? "" : "s"}
                     </span>
@@ -1388,7 +1387,7 @@ export function BrandComparePanel({
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="mono text-[10px] uppercase tracking-[0.14em]" style={META}>
+                <p className="text-xs font-medium m-0" style={META}>
                   {activePhoto.brandName} · {activePhoto.eventDate}
                 </p>
                 <h3 className="text-base font-bold m-0">{activePhoto.storeName}</h3>

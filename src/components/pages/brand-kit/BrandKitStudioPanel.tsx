@@ -1,18 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Aperture,
   Camera,
   CheckCircle2,
   Copy,
   Download,
   ExternalLink,
+  Frame,
   Image as ImageIcon,
   Layers,
   Loader2,
   Presentation,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Square,
   Store,
   Upload,
@@ -56,26 +57,83 @@ interface BrandKitStudioPanelProps {
   onAssetUpdated: () => void;
 }
 
-const TABLE_STYLE_PRESETS = [
-  "Upscale specialty grocery aisle (warm natural light, matte charcoal cloth)",
-  "Neighborhood wine & craft beverage shop (wood accents, stainless ice bucket)",
-  "Club store endcap demo station (crisp white cloth, high-visibility stack)",
-  "Outdoor farmer's market / festival tasting booth (bright daylight, chilled cooler)",
+interface StudioPresetOption {
+  readonly label: string;
+  readonly value: string;
+}
+
+const TABLE_STYLE_PRESETS: readonly StudioPresetOption[] = [
+  {
+    label: "Specialty Grocer · Matte Charcoal",
+    value:
+      "Upscale specialty grocery aisle (warm natural light, matte charcoal cloth)",
+  },
+  {
+    label: "Craft Bottle Shop · Warm Oak",
+    value:
+      "Neighborhood wine & craft beverage shop (wood accents, stainless ice bucket)",
+  },
+  {
+    label: "Club Store Endcap · Crisp White",
+    value:
+      "Club store endcap demo station (crisp white cloth, high-visibility stack)",
+  },
+  {
+    label: "Outdoor Market · Bright Daylight",
+    value:
+      "Outdoor farmer's market / festival tasting booth (bright daylight, chilled cooler)",
+  },
 ] as const;
 
-const PITCH_COVER_STYLE_PRESETS = [
-  "Editorial light limestone studio (bright daylight, crisp shadow, subtle condensation)",
-  "Modern cold-case retail hero (chilled architectural backdrop, premium beverage lighting)",
-  "Warm hospitality lifestyle (brushed oak surface, golden hour rim lighting)",
-  "Clean minimalist buyer lineup (high-contrast gallery aesthetic, balanced negative space)",
+const PITCH_COVER_STYLE_PRESETS: readonly StudioPresetOption[] = [
+  {
+    label: "Limestone Studio · Daylight",
+    value:
+      "Editorial light limestone studio (bright daylight, crisp shadow, subtle condensation)",
+  },
+  {
+    label: "Cold-Case Architectural · Chilled",
+    value:
+      "Modern cold-case retail hero (chilled architectural backdrop, premium beverage lighting)",
+  },
+  {
+    label: "Hospitality Oak · Golden Hour",
+    value:
+      "Warm hospitality lifestyle (brushed oak surface, golden hour rim lighting)",
+  },
+  {
+    label: "Gallery Minimalist · High Contrast",
+    value:
+      "Clean minimalist buyer lineup (high-contrast gallery aesthetic, balanced negative space)",
+  },
 ] as const;
 
-const SHELF_CONCEPT_FORMAT_PRESETS = [
-  "Natural grocer chilled cold-box (eye-level grab-and-go shelf, crisp LED lighting)",
-  "Specialty grocery aisle endcap (stacked multi-SKU brand block, warm overhead spotlight)",
-  "Club store pallet endcap display (high-impact bulk stack, crisp warehouse lighting)",
-  "Neighborhood bottle shop / craft market cooler door (glass-front chilled display)",
-  "Checkout impulse cooler & grab-and-go front-end rack (high-visibility front-facing)",
+const SHELF_CONCEPT_FORMAT_PRESETS: readonly StudioPresetOption[] = [
+  {
+    label: "Natural Grocer · Eye-Level Cold-Box",
+    value:
+      "Natural grocer chilled cold-box (eye-level grab-and-go shelf, crisp LED lighting)",
+  },
+  {
+    label: "Specialty Grocer · Aisle Endcap",
+    value:
+      "Specialty grocery aisle endcap (stacked multi-SKU brand block, warm overhead spotlight)",
+  },
+  {
+    label: "Club Store · Pallet Endcap",
+    value:
+      "Club store pallet endcap display (high-impact bulk stack, crisp warehouse lighting)",
+  },
+  {
+    label: "Craft Market · Cooler Door",
+    value:
+      "Neighborhood bottle shop / craft market cooler door (glass-front chilled display)",
+  },
+  {
+    label: "Front-End · Impulse Cooler Rack",
+    value:
+      "Checkout impulse cooler & grab-and-go front-end rack (high-visibility front-facing)",
+  },
 ] as const;
 
 type BatchSkuStatus = "queued" | "running" | "done" | "error" | "stopped";
@@ -93,7 +151,13 @@ const FIELD_STYLE: React.CSSProperties = {
   color: "var(--spark-text)",
 };
 
-const CHECKER_BG: React.CSSProperties = {
+const STUDIO_MAT_BG: React.CSSProperties = {
+  background:
+    "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.92), rgba(242,240,234,0.88) 72%, rgba(232,229,221,0.9))",
+  boxShadow: "inset 0 0 0 1px rgba(var(--spark-ink-rgb), 0.08)",
+};
+
+const ALPHA_GRID_BG: React.CSSProperties = {
   backgroundImage:
     "linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%)",
   backgroundSize: "16px 16px",
@@ -131,6 +195,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
     useState<SkuPackshotResult | null>(null);
   const [compareBeforeUrl, setCompareBeforeUrl] = useState<string | null>(null);
   const [compareSplitPct, setCompareSplitPct] = useState(50);
+  const [showAlphaGrid, setShowAlphaGrid] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Batch Polish All SKUs runner
@@ -139,7 +204,9 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
   const batchStopRef = useRef(false);
 
   // Tool 2: Ideal Tasting Table Setup Reference Card
-  const [tableStyle, setTableStyle] = useState<string>(TABLE_STYLE_PRESETS[0]);
+  const [tableStyle, setTableStyle] = useState<string>(
+    TABLE_STYLE_PRESETS[0].value,
+  );
   const [setupNotes, setSetupNotes] = useState("");
   const [generatingSetup, setGeneratingSetup] = useState(false);
   const [setupResult, setSetupResult] =
@@ -147,7 +214,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
 
   // Tool 3: Buyer Proof Pack / Pitch Cover Banner (16:9)
   const [coverStyle, setCoverStyle] = useState<string>(
-    PITCH_COVER_STYLE_PRESETS[0],
+    PITCH_COVER_STYLE_PRESETS[0].value,
   );
   const [coverNotes, setCoverNotes] = useState("");
   const [generatingCover, setGeneratingCover] = useState(false);
@@ -156,7 +223,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
 
   // Tool 4: Retailer Endcap / Cold-Box Concept Visualizer (16:9)
   const [shelfFormat, setShelfFormat] = useState<string>(
-    SHELF_CONCEPT_FORMAT_PRESETS[0],
+    SHELF_CONCEPT_FORMAT_PRESETS[0].value,
   );
   const [targetRetailer, setTargetRetailer] = useState("");
   const [shelfNotes, setShelfNotes] = useState("");
@@ -587,7 +654,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
       >
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <Sparkles size={16} strokeWidth={2} />
+            <Aperture size={16} strokeWidth={1.65} />
             <h2 className="text-base font-bold m-0">
               Brand Visual Studio
             </h2>
@@ -833,12 +900,20 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className="text-[10px] font-semibold uppercase tracking-wider mono"
+                      className="text-xs font-medium"
                       style={{ color: "var(--spark-ok-ink)" }}
                     >
-                      Before / After Studio Comparison
+                      Before / after studio comparison
                     </span>
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowAlphaGrid((v) => !v)}
+                        aria-pressed={showAlphaGrid}
+                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer"
+                      >
+                        {showAlphaGrid ? "Studio mat" : "Alpha grid"}
+                      </button>
                       {packshotResult.previousBlobName ? (
                         <button
                           type="button"
@@ -857,7 +932,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   <div
                     className="relative aspect-square w-full max-w-[340px] mx-auto rounded-lg overflow-hidden select-none"
                     style={{
-                      ...CHECKER_BG,
+                      ...(showAlphaGrid ? ALPHA_GRID_BG : STUDIO_MAT_BG),
                       border: "1px solid var(--spark-border)",
                     }}
                   >
@@ -936,10 +1011,10 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     }}
                   >
                     <span
-                      className="block text-[10px] font-semibold uppercase tracking-wider mono"
+                      className="block text-[11px] font-medium"
                       style={{ color: "var(--spark-text-meta)" }}
                     >
-                      {pickedPreviewUrl ? "Uploaded Source" : "Current SKU Image"}
+                      {pickedPreviewUrl ? "Uploaded source" : "Current SKU photo"}
                     </span>
                     <div
                       className="aspect-square rounded-lg overflow-hidden flex items-center justify-center p-2"
@@ -983,22 +1058,33 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         : "1px solid var(--spark-border)",
                     }}
                   >
-                    <span
-                      className="block text-[10px] font-semibold uppercase tracking-wider mono"
-                      style={{
-                        color: packshotResult?.imageUrl
-                          ? "var(--spark-ok-ink)"
-                          : "var(--spark-text-meta)",
-                      }}
-                    >
-                      {packshotResult?.imageUrl
-                        ? "Saved Studio Packshot"
-                        : "Transparent Cutout"}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="text-[11px] font-medium"
+                        style={{
+                          color: packshotResult?.imageUrl
+                            ? "var(--spark-ok-ink)"
+                            : "var(--spark-text-meta)",
+                        }}
+                      >
+                        {packshotResult?.imageUrl
+                          ? "Saved studio packshot"
+                          : "Transparent cutout"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowAlphaGrid((v) => !v)}
+                        aria-pressed={showAlphaGrid}
+                        className="text-[11px] font-medium underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {showAlphaGrid ? "Studio mat" : "Alpha grid"}
+                      </button>
+                    </div>
                     <div
                       className="aspect-square rounded-lg overflow-hidden flex items-center justify-center p-2"
                       style={{
-                        ...CHECKER_BG,
+                        ...(showAlphaGrid ? ALPHA_GRID_BG : STUDIO_MAT_BG),
                         border: "1px solid var(--spark-border)",
                       }}
                     >
@@ -1034,7 +1120,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     </>
                   ) : (
                     <>
-                      <Sparkles size={14} />
+                      <Aperture size={14} strokeWidth={1.65} />
                       {pickedFile
                         ? "Generate & Save Studio Packshot"
                         : "Clean Existing Photo into Packshot"}
@@ -1087,7 +1173,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         onClick={() => void handlePolishAllSkus()}
                         className="spark-btn-ghost px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
-                        <Sparkles size={12} />
+                        <Layers size={12} strokeWidth={1.65} />
                         Polish All {polishableSkus.length} SKUs
                       </button>
                     )}
@@ -1172,33 +1258,41 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
           </div>
 
           {currentIdealSetupUrl ? (
-            <div
-              className="rounded-xl overflow-hidden"
+            <figure
+              className="m-0 rounded-xl overflow-hidden"
               style={{
                 background: "var(--spark-surface-2)",
                 border: "1px solid var(--spark-border)",
               }}
             >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-black/5">
+              <div className="aspect-[4/3] w-full overflow-hidden editorial-photo-frame bg-black/5">
                 <img
                   src={currentIdealSetupUrl}
                   alt={`Ideal Tasting Table Setup for ${tenantName}`}
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="p-3 flex flex-wrap items-center justify-between gap-2">
-                <p
-                  className="text-xs m-0 leading-snug flex-1 min-w-[180px]"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  {currentIdealSetupNote ||
-                    "Active BA reference photo on Training Hub and walk-up Check-In."}
-                </p>
+              <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex-1 min-w-[180px] space-y-0.5">
+                  <span
+                    className="block mono text-[10px] tab-num"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Fig. 01 · Tasting Table Blueprint
+                  </span>
+                  <p
+                    className="text-xs m-0 leading-snug"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    {currentIdealSetupNote ||
+                      "Active BA reference photo on Training Hub and walk-up Check-In."}
+                  </p>
+                </div>
                 <span className="chip chip-sm chip-lime shrink-0">
                   Live on Training Hub
                 </span>
-              </div>
-            </div>
+              </figcaption>
+            </figure>
           ) : (
             <div
               className="rounded-xl p-5 text-center space-y-1.5"
@@ -1236,8 +1330,8 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                 style={FIELD_STYLE}
               >
                 {TABLE_STYLE_PRESETS.map((preset) => (
-                  <option key={preset} value={preset}>
-                    {preset}
+                  <option key={preset.value} value={preset.value}>
+                    {preset.label}
                   </option>
                 ))}
               </select>
@@ -1280,7 +1374,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   </>
                 ) : (
                   <>
-                    <Sparkles size={14} />
+                    <Frame size={14} strokeWidth={1.65} />
                     Generate Ideal Setup Reference Card
                   </>
                 )}
@@ -1335,28 +1429,36 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <div className="lg:col-span-7">
               {currentPitchCoverUrl ? (
-                <div
-                  className="rounded-xl overflow-hidden"
+                <figure
+                  className="m-0 rounded-xl overflow-hidden"
                   style={{
                     background: "var(--spark-surface-2)",
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <div className="aspect-[16/9] w-full overflow-hidden bg-black/5">
+                  <div className="aspect-[16/9] w-full overflow-hidden editorial-photo-frame bg-black/5">
                     <img
                       src={currentPitchCoverUrl}
                       alt={`${tenantName} buyer proof pack cover`}
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="p-3 flex flex-wrap items-center justify-between gap-2">
-                    <p
-                      className="text-xs m-0 leading-snug flex-1 min-w-[180px]"
-                      style={{ color: "var(--spark-text-secondary)" }}
-                    >
-                      {currentPitchCoverNote ||
-                        "Active 16:9 editorial hero cover on shared Buyer Pitch Decks."}
-                    </p>
+                  <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex-1 min-w-[180px] space-y-0.5">
+                      <span
+                        className="block mono text-[10px] tab-num"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Fig. 02 · Buyer Cover Plate (16:9)
+                      </span>
+                      <p
+                        className="text-xs m-0 leading-snug"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {currentPitchCoverNote ||
+                          "Active 16:9 editorial hero cover on shared Buyer Pitch Decks."}
+                      </p>
+                    </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
@@ -1370,8 +1472,8 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         Live on Buyer Decks
                       </span>
                     </div>
-                  </div>
-                </div>
+                  </figcaption>
+                </figure>
               ) : (
                 <div
                   className="aspect-[16/9] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-1.5"
@@ -1412,8 +1514,8 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   style={FIELD_STYLE}
                 >
                   {PITCH_COVER_STYLE_PRESETS.map((preset) => (
-                    <option key={preset} value={preset}>
-                      {preset}
+                    <option key={preset.value} value={preset.value}>
+                      {preset.label}
                     </option>
                   ))}
                 </select>
@@ -1456,7 +1558,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     </>
                   ) : (
                     <>
-                      <Sparkles size={14} />
+                      <Frame size={14} strokeWidth={1.65} />
                       Generate 16:9 Buyer Pitch Cover
                     </>
                   )}
@@ -1515,28 +1617,36 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <div className="lg:col-span-7">
               {currentShelfConceptUrl ? (
-                <div
-                  className="rounded-xl overflow-hidden"
+                <figure
+                  className="m-0 rounded-xl overflow-hidden"
                   style={{
                     background: "var(--spark-surface-2)",
                     border: "1px solid var(--spark-border)",
                   }}
                 >
-                  <div className="aspect-[16/9] w-full overflow-hidden bg-black/5">
+                  <div className="aspect-[16/9] w-full overflow-hidden editorial-photo-frame bg-black/5">
                     <img
                       src={currentShelfConceptUrl}
                       alt={`${tenantName} retailer shelf placement concept`}
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="p-3 flex flex-wrap items-center justify-between gap-2">
-                    <p
-                      className="text-xs m-0 leading-snug flex-1 min-w-[180px]"
-                      style={{ color: "var(--spark-text-secondary)" }}
-                    >
-                      {currentShelfConceptNote ||
-                        "Active 16:9 retail shelf placement concept saved to your Brand Visual Pack."}
-                    </p>
+                  <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex-1 min-w-[180px] space-y-0.5">
+                      <span
+                        className="block mono text-[10px] tab-num"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        Fig. 03 · Retail Fixture Schematic (16:9)
+                      </span>
+                      <p
+                        className="text-xs m-0 leading-snug"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {currentShelfConceptNote ||
+                          "Active 16:9 retail shelf placement concept saved to your Brand Visual Pack."}
+                      </p>
+                    </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
@@ -1550,8 +1660,8 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         Live in Visual Pack
                       </span>
                     </div>
-                  </div>
-                </div>
+                  </figcaption>
+                </figure>
               ) : (
                 <div
                   className="aspect-[16/9] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-1.5"
@@ -1594,8 +1704,8 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   style={FIELD_STYLE}
                 >
                   {SHELF_CONCEPT_FORMAT_PRESETS.map((preset) => (
-                    <option key={preset} value={preset}>
-                      {preset}
+                    <option key={preset.value} value={preset.value}>
+                      {preset.label}
                     </option>
                   ))}
                 </select>
@@ -1664,7 +1774,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     </>
                   ) : (
                     <>
-                      <Sparkles size={14} />
+                      <Frame size={14} strokeWidth={1.65} />
                       Generate 16:9 Shelf Concept
                     </>
                   )}

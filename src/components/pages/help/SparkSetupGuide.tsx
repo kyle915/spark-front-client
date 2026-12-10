@@ -23,9 +23,9 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Compass,
   Copy,
   Search,
-  Sparkles,
   Terminal,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -469,7 +469,7 @@ export const SparkSetupGuide: React.FC = () => {
                   className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 no-underline"
                   style={FIELD}
                 >
-                  <Sparkles size={13} />
+                  <Compass size={13} strokeWidth={1.65} />
                   Open Sandbox
                 </Link>
               ) : null}

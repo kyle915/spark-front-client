@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { Activity, RefreshCw } from "lucide-react";
 import {
   fetchAdminAiTelemetry,
   type AdminAiTelemetrySnapshot,
@@ -83,7 +83,7 @@ const AdminAiSpendCard: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <Sparkles size={15} strokeWidth={2} />
+            <Activity size={15} strokeWidth={1.65} />
             <h3 className="text-sm font-semibold m-0">
               AI Usage &amp; Spend Breakdown
             </h3>
