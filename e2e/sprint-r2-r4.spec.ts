@@ -1342,7 +1342,7 @@ test.describe("F26: R1-Ported-Polish (.spark-card/Space Grotesk/signed-out redir
     });
   }
 
-  test("dropped R1 items (SparkLoginCreative, fantajia/bijinesu themes, SVG favicon, apple-touch-icon, OG tags) stay absent", () => {
+  test("dropped R1 items (SparkLoginCreative, fantajia/bijinesu themes, legacy og.svg) stay absent while production social & icon tags are wired", () => {
     const indexHtml = readFileSync(path.join(REPO_ROOT, "index.html"), "utf8");
     const indexCss = readFileSync(path.join(REPO_ROOT, "src/index.css"), "utf8");
     const loginSrc = readFileSync(path.join(REPO_ROOT, "src/auth/Login.tsx"), "utf8");
@@ -1351,9 +1351,10 @@ test.describe("F26: R1-Ported-Polish (.spark-card/Space Grotesk/signed-out redir
       "utf8",
     );
 
-    expect(indexHtml).not.toMatch(/rel=["']apple-touch-icon["']/i);
-    expect(indexHtml).not.toMatch(/property=["']og:/i);
-    expect(indexHtml).not.toMatch(/favicon\.svg/i);
+    expect(indexHtml).not.toMatch(/og\.svg/i);
+    expect(indexHtml).toMatch(/href=["']\/favicon\.svg["']/i);
+    expect(indexHtml).toMatch(/rel=["']apple-touch-icon["']/i);
+    expect(indexHtml).toContain("https://client.igniteproductions.co/og-spark.jpg");
     expect(indexCss).not.toMatch(/@plugin\s+"daisyui\/theme"\s*\{[^}]*name:\s*"(?:fantajia|bijinesu)"/i);
     expect(loginSrc).not.toContain("SparkLoginCreative");
     expect(appRoutesSrc).not.toContain("SparkLoginCreative");

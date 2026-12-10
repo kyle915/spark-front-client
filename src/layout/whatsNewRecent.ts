@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s16o",
+    date: "December 9, 2026",
+    title: "Editorial 1200×630 Open Graph Preview Cards & Authentic Vector Favicon / Apple Touch Icon",
+    staffOnly: true,
+    items: [
+      "Generated and composited 1200×630 Open Graph and Twitter large-image social preview cards (`public/og-spark.jpg` and `public/og-showcase.jpg`) and wired full `og:*` and `twitter:*` metadata across `index.html` (preserving the pinned inline-script CSP SHA-256) and `public/showcase/index.html`.",
+      "Extracted the authentic calligraphic Spark `S` glyph into pure-vector `public/favicon.svg` and 180×180 opaque `public/apple-touch-icon.png`, fixing the missing `/favicon.svg` reference on `/showcase/` and commented-out icon tag in `index.html`.",
+    ],
+  },
+  {
     id: "2026-12-09s15o",
     date: "December 9, 2026",
     title: "Illustration Pack Wave 2 (<20 kB Transparent WebPs) & Complete /sandbox Meadowlark Studio Pack",
@@ -226,6 +236,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s16o",
+  "2026-12-09s16",
   "2026-12-09s15o",
   "2026-12-09s15",
   "2026-12-09s14o",

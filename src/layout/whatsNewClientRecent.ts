@@ -14,6 +14,15 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s16",
+    date: "December 9, 2026",
+    title: "Rich Link Previews & Crisp Browser Icons Across Shared Spark Links",
+    items: [
+      "Shared links to your Buyer Proof Packs, Recap Reports, Store Dossiers, Live Demo workspace, and the Spark Product Showcase now unfurl with crisp editorial preview cards across iMessage, Slack, LinkedIn, and email.",
+      "Added dedicated vector browser-tab and iOS Home Screen icons across Spark and the Product Showcase so pinned tabs and mobile bookmarks stay instantly recognizable.",
+    ],
+  },
+  {
     id: "2026-12-09s15",
     date: "December 9, 2026",
     title: "Expanded Empty-State & Setup Illustrations and Full Meadowlark Visual Studio Demo",
