@@ -43,6 +43,73 @@ export function sampleQtyLabels(layout: unknown): { perSku: string; total: strin
   return { perSku, total };
 }
 
+/**
+ * Extracts `layout.productsSampledProductTypes` from a template layout JSON
+ * (object or serialized string), e.g. `["The Finnish Long Drink"]` on Mark
+ * Anthony Brands' Retail Sampling template. Returns `null` when unset.
+ */
+export function extractProductsSampledTypes(layout: unknown): string[] | null {
+  let obj: unknown = layout;
+  if (typeof obj === "string") {
+    try {
+      obj = JSON.parse(obj);
+    } catch {
+      obj = null;
+    }
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+    return null;
+  }
+  const raw = (obj as Record<string, unknown>).productsSampledProductTypes;
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const cleaned = raw
+    .map((entry) => (typeof entry === "string" ? entry.trim() : String(entry ?? "").trim()))
+    .filter(Boolean);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+/**
+ * Scopes a tenant product list to `allowedTypes` (matching `category`
+ * case-insensitively). Falls back to the full list when `allowedTypes` is
+ * empty or matches zero products so stale type filters never blank out a form.
+ */
+export function filterProductsByAllowedTypes<T extends { category?: string | null }>(
+  products: readonly T[],
+  allowedTypes: readonly string[] | null | undefined,
+): T[] {
+  if (!allowedTypes || allowedTypes.length === 0) return [...products];
+  const wanted = new Set(
+    allowedTypes.map((t) => t.trim().toLowerCase()).filter(Boolean),
+  );
+  if (wanted.size === 0) return [...products];
+  const scoped = products.filter((p) =>
+    wanted.has((p.category ?? "").trim().toLowerCase()),
+  );
+  return scoped.length > 0 ? scoped : [...products];
+}
+
+/**
+ * Splits a choice field's template options from any currently-selected stored
+ * values that are no longer in `options` (e.g. legacy SKUs or cross-line
+ * selections from a multi-brand tenant) so edit forms always render removable
+ * chips for them.
+ */
+export function splitChoiceOptionsWithUnlisted(
+  options: readonly string[],
+  selected: readonly string[],
+): { listedOptions: string[]; unlistedSelected: string[] } {
+  const listedSet = new Set(options);
+  const seenUnlisted = new Set<string>();
+  const unlistedSelected: string[] = [];
+  for (const s of selected) {
+    if (!s || !s.trim()) continue;
+    if (listedSet.has(s) || seenUnlisted.has(s)) continue;
+    seenUnlisted.add(s);
+    unlistedSelected.push(s);
+  }
+  return { listedOptions: [...options], unlistedSelected };
+}
+
 /** True when a custom field is the LD-style Products Sampled multiselect. */
 export function isProductsSampledMultiselect(field: {
   name?: string | null;
@@ -126,6 +193,24 @@ export function catalogSampleOptions(
 }
 
 /**
+ * Category / brand-line prefix from an option label like
+ * `The Finnish Long Drink — Pineapple` -> `The Finnish Long Drink`.
+ * Returns `null` for bare SKU names without a separator.
+ */
+export function optionCategoryPrefix(option: string): string | null {
+  const trimmed = option.trim();
+  const dashParts = trimmed.split(/\s+[—–]\s+/);
+  if (dashParts.length >= 2) {
+    return dashParts[0]?.trim() || null;
+  }
+  const hyphenParts = trimmed.split(/\s+-\s+/);
+  if (hyphenParts.length >= 2) {
+    return hyphenParts[0]?.trim() || null;
+  }
+  return null;
+}
+
+/**
  * SKU name from an option label. LD uses an em dash (`—`); also accept en
  * dash / spaced hyphen so hand-edited options still match.
  */
@@ -142,15 +227,25 @@ function norm(s: string): string {
   return s.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-/** True when `selected` already contains this pill (exact or same SKU name). */
+/**
+ * True when `selected` already contains this pill (exact match or legacy bare
+ * SKU name). Two labels carrying DIFFERENT explicit category prefixes (e.g.
+ * `White Claw — Pineapple` vs `The Finnish Long Drink — Pineapple`) never match.
+ */
 export function sampleOptionSelected(
   option: string,
   selected: readonly string[],
 ): boolean {
   if (selected.includes(option)) return true;
+  const optNorm = norm(option);
+  const optCat = optionCategoryPrefix(option);
   const sku = norm(optionSkuName(option));
   return selected.some((s) => {
-    if (s === option) return true;
+    if (s === option || norm(s) === optNorm) return true;
+    const sCat = optionCategoryPrefix(s);
+    if (optCat && sCat && norm(optCat) !== norm(sCat)) {
+      return false;
+    }
     return norm(optionSkuName(s)) === sku || norm(s) === sku;
   });
 }

@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s28o",
+    date: "December 10, 2026",
+    title: "Removable Out-of-Template Selections in Edit Recap & Multi-Brand Line Scoping on Check-In",
+    staffOnly: true,
+    items: [
+      "Updated `RecapCustomView.tsx` so editing any multiselect or single-select field (such as `Products Sampled`) surfaces stored values outside the template's current option list with individual click-to-unmark `×` pills and a 1-click `Remove unlisted` button (also clearing matching `CustomRecapProductSample` rows), and scoped `ProductSamplesEditor` to `layout.productsSampledProductTypes` while surfacing out-of-template quantities with a 1-click clear action.",
+      "Hardened `spark-api` (`ambassadors/checkin_web.py` and `tenants/management/commands/onboard_mab_products.py`) so BA check-in `serialize_template`, `_event_products`, submit `allowed_product_ids`, and MAB catalog sync all enforce `layout.productsSampledProductTypes` (preventing Cayman Jack / White Claw / Mike's SKUs from leaking onto Long Drink Retail Sampling check-ins while keeping On-Premise & Event Activation full-catalog).",
+      "Updated `liveShiftCounter.ts`, `RecapForm.tsx`, `SparkRecapCreate.tsx`, and `productsSampledQty.ts` to scope live shift counter SKUs and create-recap pills to the template's allowed product types, keep unlisted selections visible to deselect, and prevent cross-brand flavor-name collisions in `sampleOptionSelected`.",
+    ],
+  },
+  {
     id: "2026-12-10s27o",
     date: "December 10, 2026",
     title: "Universal ChartBlock Distribution Stats & PNG Export, Rebate ROAS Brief & Sortable Multi-Brand Velocity Compare",
@@ -356,6 +367,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s28o",
   "2026-12-10s27o",
   "2026-12-10s27",
   "2026-12-10s26o",

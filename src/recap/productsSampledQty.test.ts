@@ -1,14 +1,20 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   catalogSampleOptions,
+  extractProductsSampledTypes,
+  filterProductsByAllowedTypes,
   isProductsSampledMultiselect,
   matchProductForSampleOption,
+  optionCategoryPrefix,
   sampleQtyLabels,
   optionSkuName,
   productSampleQtyHelper,
   productSampleQtyUnit,
   productSamplesFromSelections,
   sampleOptionSelected,
+  splitChoiceOptionsWithUnlisted,
 } from "./productsSampledQty";
 
 describe("productSampleQtyHelper", () => {
@@ -146,6 +152,107 @@ describe("sampleOptionSelected", () => {
     expect(
       sampleOptionSelected("Sparkling Water — Mt. Death", ["Mt. Death"]),
     ).toBe(true);
+  });
+
+  it("never collides across different brand lines that share a flavor name", () => {
+    expect(optionCategoryPrefix("White Claw — Pineapple")).toBe("White Claw");
+    expect(optionCategoryPrefix("The Finnish Long Drink — Pineapple")).toBe(
+      "The Finnish Long Drink",
+    );
+    expect(optionCategoryPrefix("Mt. Death")).toBeNull();
+    expect(
+      sampleOptionSelected("White Claw — Pineapple", [
+        "The Finnish Long Drink — Pineapple",
+      ]),
+    ).toBe(false);
+    expect(
+      sampleOptionSelected("The Finnish Long Drink — Pineapple", [
+        "The Finnish Long Drink — Pineapple",
+      ]),
+    ).toBe(true);
+  });
+});
+
+describe("extractProductsSampledTypes, filterProductsByAllowedTypes & splitChoiceOptionsWithUnlisted", () => {
+  it("extracts productsSampledProductTypes from template layout objects and JSON strings", () => {
+    expect(
+      extractProductsSampledTypes({
+        productsSampledProductTypes: ["The Finnish Long Drink"],
+      }),
+    ).toEqual(["The Finnish Long Drink"]);
+    expect(
+      extractProductsSampledTypes(
+        JSON.stringify({ productsSampledProductTypes: ["  The Finnish Long Drink  ", ""] }),
+      ),
+    ).toEqual(["The Finnish Long Drink"]);
+    expect(extractProductsSampledTypes({})).toBeNull();
+    expect(extractProductsSampledTypes(null)).toBeNull();
+  });
+
+  it("scopes multi-brand tenant catalogs to allowedTypes with safe fallback when empty", () => {
+    const mabProducts = [
+      { id: "1", name: "Grilled Pineapple Margarita", category: "Cayman Jack" },
+      { id: "2", name: "Traditional Citrus", category: "The Finnish Long Drink" },
+      { id: "3", name: "Pineapple", category: "The Finnish Long Drink" },
+    ];
+    expect(
+      filterProductsByAllowedTypes(mabProducts, ["The Finnish Long Drink"]).map(
+        (p) => p.id,
+      ),
+    ).toEqual(["2", "3"]);
+    // Unset allowedTypes returns all products (e.g. On-Premise full MAB catalog)
+    expect(filterProductsByAllowedTypes(mabProducts, null)).toHaveLength(3);
+    // Stale filter matching zero products falls back safely
+    expect(filterProductsByAllowedTypes(mabProducts, ["Unknown Line"])).toHaveLength(3);
+  });
+
+  it("surfaces stored out-of-template selections so admins can unmark Cayman Jack on Long Drink recaps", () => {
+    const templateOptions = [
+      "The Finnish Long Drink — Cranberry",
+      "The Finnish Long Drink — Pineapple",
+      "The Finnish Long Drink — Traditional Citrus",
+    ];
+    const storedSelected = [
+      "Cayman Jack — Grilled Pineapple Margarita",
+      "Cayman Jack — Mango Margarita",
+      "Cayman Jack — Mexican Sunrise",
+      "The Finnish Long Drink — Traditional Citrus",
+      "The Finnish Long Drink — Pineapple",
+    ];
+    expect(
+      splitChoiceOptionsWithUnlisted(templateOptions, storedSelected),
+    ).toEqual({
+      listedOptions: templateOptions,
+      unlistedSelected: [
+        "Cayman Jack — Grilled Pineapple Margarita",
+        "Cayman Jack — Mango Margarita",
+        "Cayman Jack — Mexican Sunrise",
+      ],
+    });
+  });
+
+  it("wires unlisted choice removal and template product-line scoping across RecapCustomView, SparkRecapCreate, and RecapForm", () => {
+    const customView = readFileSync(
+      resolve(__dirname, "./RecapCustomView.tsx"),
+      "utf8",
+    );
+    expect(customView).toContain('data-testid="recap-unlisted-choices-box"');
+    expect(customView).toContain('data-testid="recap-remove-unlisted-choices-btn"');
+    expect(customView).toContain('data-testid="recap-clear-unlisted-samples-btn"');
+    expect(customView).toContain("extractProductsSampledTypes");
+
+    const createView = readFileSync(
+      resolve(__dirname, "./SparkRecapCreate.tsx"),
+      "utf8",
+    );
+    expect(createView).toContain("filterProductsByAllowedTypes");
+    expect(createView).toContain("splitChoiceOptionsWithUnlisted");
+
+    const checkinForm = readFileSync(
+      resolve(__dirname, "../components/pages/checkin/RecapForm.tsx"),
+      "utf8",
+    );
+    expect(checkinForm).toContain("unlistedSelected");
   });
 });
 

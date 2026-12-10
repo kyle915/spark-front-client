@@ -34,11 +34,14 @@ import {
 } from "./engagementsFromSamples";
 import {
   catalogSampleOptions,
+  extractProductsSampledTypes,
+  filterProductsByAllowedTypes,
   isProductsSampledMultiselect,
   matchProductForSampleOption,
   productSampleQtyHelper,
   productSampleQtyUnit,
   sampleOptionSelected,
+  splitChoiceOptionsWithUnlisted,
 } from "./productsSampledQty";
 import {
   DropOffLocationsField,
@@ -1722,6 +1725,7 @@ const CustomTemplateFields: React.FC<{
                           quantities={sampleQtys}
                           onQtyChange={onSampleQtyChange}
                           qtyContextName={template.name}
+                          allowedProductTypes={extractProductsSampledTypes(template.layout)}
                         />
                       </Suspense>
                     </div>
@@ -1870,6 +1874,7 @@ const ProductsSampledPillsField: React.FC<{
   quantities: Record<string, string>;
   onQtyChange: (productId: string, v: string) => void;
   qtyContextName?: string | null;
+  allowedProductTypes?: readonly string[] | null;
 }> = ({
   label,
   options,
@@ -1879,26 +1884,33 @@ const ProductsSampledPillsField: React.FC<{
   quantities,
   onQtyChange,
   qtyContextName,
+  allowedProductTypes,
 }) => {
   const productNodes = useTenantProducts(tenantId);
   const products = useMemo(
     () =>
-      productNodes
-        .map((p) => ({
+      filterProductsByAllowedTypes(
+        productNodes.map((p) => ({
           id: String(p.id),
           name: p.name,
           category: p.productType?.name ?? null,
           image: p.image ?? null,
         })),
-    [productNodes],
+        allowedProductTypes,
+      ),
+    [productNodes, allowedProductTypes],
   );
 
-  // Live catalog wins over frozen CustomField.options so a SKU added in
-  // /products shows on the pills without a second seed (API does the same).
+  // Live catalog (scoped by template layout.productsSampledProductTypes when
+  // set) wins over frozen CustomField.options so new SKUs appear without a
+  // second seed, while any out-of-template selected strings remain visible to
+  // deselect cleanly.
   const pillOptions = useMemo(() => {
     const fromCatalog = catalogSampleOptions(products);
-    return fromCatalog.length > 0 ? fromCatalog : [...options];
-  }, [products, options]);
+    const base = fromCatalog.length > 0 ? fromCatalog : [...options];
+    const { unlistedSelected } = splitChoiceOptionsWithUnlisted(base, selected);
+    return unlistedSelected.length > 0 ? [...unlistedSelected, ...base] : base;
+  }, [products, options, selected]);
 
   const [skuFilter, setSkuFilter] = useState("");
   const searchable = pillOptions.length > 24;

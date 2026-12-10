@@ -316,6 +316,83 @@ describe("liveShiftCounter offline persistence & recap pre-population", () => {
     expect(skus[0]?.name).toBe("Black Cherry 5mg 12oz");
     expect(skus[0]?.category).toBe("Seltzer 5mg Lite");
   });
+
+  it("scopes live counter SKUs and synced Products Sampled options to the template's filtered product line on multi-brand workspaces", () => {
+    const mabLongDrinkTemplate: Template = {
+      id: "tpl-mab-ld",
+      name: "Mark Anthony Brands-Retail Sampling",
+      productSamples: true,
+      products: [
+        {
+          id: "cj-1",
+          name: "Grilled Pineapple Margarita",
+          category: "Cayman Jack",
+          imageUrl: null,
+        },
+        {
+          id: "ld-1",
+          name: "Traditional Citrus",
+          category: "The Finnish Long Drink",
+          imageUrl: null,
+        },
+        {
+          id: "ld-2",
+          name: "Pineapple",
+          category: "The Finnish Long Drink",
+          imageUrl: null,
+        },
+      ],
+      sections: [
+        {
+          id: "sec-1",
+          name: "Products Sampled",
+          fields: [
+            {
+              id: "f-products",
+              name: "Products Sampled",
+              type: "multiselect",
+              required: true,
+              options: [
+                "The Finnish Long Drink — Pineapple",
+                "The Finnish Long Drink — Traditional Citrus",
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const skus = resolveActiveCounterSkus(mabLongDrinkTemplate);
+    expect(skus.map((s) => s.id)).toEqual(["ld-2", "ld-1"]);
+    expect(skus.some((s) => s.category === "Cayman Jack")).toBe(false);
+
+    // Even if an older local counter state had a Cayman Jack tap, syncing to
+    // the recap draft NEVER injects Cayman Jack into Products Sampled.
+    const storage = memStorage();
+    writeLiveShiftCounter(
+      CODE,
+      TOKEN,
+      {
+        consumersSampled: 12,
+        skus: {
+          "cj-1": { samples: 5, sold: 1 },
+          "ld-1": { samples: 7, sold: 2 },
+        },
+        quotes: [],
+      },
+      storage,
+    );
+    syncLiveCounterToRecapDraft({
+      code: CODE,
+      token: TOKEN,
+      template: mabLongDrinkTemplate,
+      storage,
+    });
+    const draft = readDraft(CODE, TOKEN, "shift", storage)!;
+    expect(draft.values["f-products"]).toEqual([
+      "The Finnish Long Drink — Traditional Citrus",
+    ]);
+  });
 });
 
 describe("LiveShiftCounterCard SSR markup", () => {

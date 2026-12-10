@@ -3197,18 +3197,27 @@ function MultiselectFieldInput({
   qtyTotalLabel?: string | null;
 }) {
   const [skuFilter, setSkuFilter] = useState("");
-  const arr = Array.isArray(value) ? value : [];
+  const arr = useMemo(() => (Array.isArray(value) ? value : []), [value]);
   const qtyMode =
     isProductsSampledMultiselect(field) &&
     Boolean(onSampleQtyChange) &&
     products.length > 0;
   const qtyUnit = productSampleQtyUnit(qtyContextName ?? field.name, qtyLabel);
-  const searchable = field.options.length > 24;
+  const allChoiceOptions = useMemo(() => {
+    const listedSet = new Set(field.options);
+    const unlistedSelected = arr.filter(
+      (s) => Boolean(s && s.trim()) && !listedSet.has(s),
+    );
+    return unlistedSelected.length > 0
+      ? [...unlistedSelected, ...field.options]
+      : field.options;
+  }, [field.options, arr]);
+  const searchable = allChoiceOptions.length > 24;
   const visibleOptions = useMemo(() => {
     const q = skuFilter.trim().toLowerCase();
-    if (!q) return field.options;
-    return field.options.filter((o) => o.toLowerCase().includes(q));
-  }, [field.options, skuFilter]);
+    if (!q) return allChoiceOptions;
+    return allChoiceOptions.filter((o) => o.toLowerCase().includes(q));
+  }, [allChoiceOptions, skuFilter]);
 
   const toggle = (o: string) => {
     const next = arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o];

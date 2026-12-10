@@ -50,7 +50,13 @@ import {
   parseDropOffLocations,
   productSamplesFromDropOffs,
 } from "./dropOffLocations";
-import { sampleQtyLabels } from "./productsSampledQty";
+import {
+  extractProductsSampledTypes,
+  isProductsSampledMultiselect,
+  optionSkuName,
+  sampleQtyLabels,
+  splitChoiceOptionsWithUnlisted,
+} from "./productsSampledQty";
 import { SpendAmountInput } from "./SpendAmountInput";
 import {
   isSpendAmountField,
@@ -458,20 +464,62 @@ const ProductSamplesEditor = ({
   tenantId,
   quantities,
   onChange,
+  allowedProductTypes,
 }: {
   tenantId: string | null;
   quantities: Record<string, string>;
   onChange: (productId: string, v: string) => void;
+  allowedProductTypes?: readonly string[] | null;
 }) => {
   const productNodes = useTenantProducts(tenantId, { includeArchived: true });
+  const allowedTypeSet = useMemo(() => {
+    if (!allowedProductTypes || allowedProductTypes.length === 0) return null;
+    const set = new Set(
+      allowedProductTypes.map((t) => t.trim().toLowerCase()).filter(Boolean),
+    );
+    return set.size > 0 ? set : null;
+  }, [allowedProductTypes]);
+
+  const hasMatchingAllowedType = useMemo(() => {
+    if (!allowedTypeSet) return false;
+    return productNodes.some(
+      (p) =>
+        !p.isArchived &&
+        allowedTypeSet.has((p.productType?.name ?? "").trim().toLowerCase()),
+    );
+  }, [productNodes, allowedTypeSet]);
+
+  const isOutsideTemplate = useCallback(
+    (p: (typeof productNodes)[number]) =>
+      Boolean(
+        allowedTypeSet &&
+          hasMatchingAllowedType &&
+          !allowedTypeSet.has((p.productType?.name ?? "").trim().toLowerCase()),
+      ),
+    [allowedTypeSet, hasMatchingAllowedType],
+  );
+
   const products = useMemo(
     () =>
       productNodes.filter((p) => {
-        if (!p.isArchived) return true;
         const n = parseLocaleNumber(quantities[String(p.id)] ?? "");
-        return n != null && Number.isFinite(n) && n > 0;
+        const hasPositiveQty = n != null && Number.isFinite(n) && n > 0;
+        if (hasPositiveQty) return true;
+        if (p.isArchived) return false;
+        return !isOutsideTemplate(p);
       }),
-    [productNodes, quantities],
+    [productNodes, quantities, isOutsideTemplate],
+  );
+  const outOfTemplateIdsWithQty = useMemo(
+    () =>
+      products
+        .filter((p) => {
+          if (!isOutsideTemplate(p)) return false;
+          const n = parseLocaleNumber(quantities[String(p.id)] ?? "");
+          return n != null && Number.isFinite(n) && n > 0;
+        })
+        .map((p) => String(p.id)),
+    [products, quantities, isOutsideTemplate],
   );
   const totalUnits = useMemo(
     () =>
@@ -495,9 +543,39 @@ const ProductSamplesEditor = ({
 
   return (
     <>
+      {outOfTemplateIdsWithQty.length > 0 && (
+        <div
+          className="mb-3 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+          style={{
+            background: "var(--spark-warn-bg, rgba(239, 90, 42, 0.08))",
+            border: "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.28))",
+            color: "var(--spark-warn-ink, var(--spark-text))",
+          }}
+        >
+          <span>
+            {outOfTemplateIdsWithQty.length} product sample
+            {outOfTemplateIdsWithQty.length === 1 ? "" : "s"} outside this
+            template&apos;s product line
+          </span>
+          <button
+            type="button"
+            data-testid="recap-clear-unlisted-samples-btn"
+            onClick={() => {
+              for (const pid of outOfTemplateIdsWithQty) {
+                onChange(pid, "");
+              }
+            }}
+            className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+            style={dangerBtn}
+          >
+            Clear out-of-template quantities ({outOfTemplateIdsWithQty.length})
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {products.map((p) => {
           const id = String(p.id);
+          const outside = isOutsideTemplate(p);
           return (
             <div
               key={id}
@@ -532,6 +610,7 @@ const ProductSamplesEditor = ({
                     style={muted}
                   >
                     {p.productType.name}
+                    {outside ? " · not in template" : ""}
                   </p>
                 )}
               </div>
@@ -1681,6 +1760,10 @@ const RecapCustomViewInner = ({
     () => sampleQtyLabels(recap?.customRecapTemplate?.layout),
     [recap?.customRecapTemplate?.layout],
   );
+  const allowedSampleProductTypes = useMemo(
+    () => extractProductsSampledTypes(recap?.customRecapTemplate?.layout),
+    [recap?.customRecapTemplate?.layout],
+  );
   const unitsSampled = useMemo(
     () =>
       (recap?.customRecapProductSample ?? []).reduce(
@@ -2561,6 +2644,7 @@ const RecapCustomViewInner = ({
                   <ProductSamplesEditor
                     tenantId={tenantId}
                     quantities={editedSampleQtys}
+                    allowedProductTypes={allowedSampleProductTypes}
                     onChange={(productId, v) =>
                       setEditedSampleQtys((prev) => ({
                         ...prev,
@@ -2943,6 +3027,63 @@ const RecapCustomViewInner = ({
                     if (kind === "select" || kind === "multiselect") {
                       const options = field.options ?? [];
                       const selected = parseChoiceList(displayValue);
+                      const { unlistedSelected } =
+                        splitChoiceOptionsWithUnlisted(options, selected);
+                      const isSampledField = isProductsSampledMultiselect({
+                        name: field.name,
+                        type: field.customFieldType?.name,
+                      });
+                      const applyNextMultiselect = (
+                        next: string[],
+                        removedOpts: string[],
+                      ) => {
+                        setEditedValues((prev) => ({
+                          ...prev,
+                          [fieldId]: JSON.stringify(next),
+                        }));
+                        if (isSampledField && removedOpts.length > 0) {
+                          const remainingSkus = new Set(
+                            next.map((s) =>
+                              optionSkuName(s).trim().toLowerCase(),
+                            ),
+                          );
+                          const removedSkus = new Set(
+                            removedOpts.map((s) =>
+                              optionSkuName(s).trim().toLowerCase(),
+                            ),
+                          );
+                          const matchingIds = (
+                            recap?.customRecapProductSample ?? []
+                          )
+                            .filter((s) => {
+                              const sku = (s?.product?.name ?? "")
+                                .trim()
+                                .toLowerCase();
+                              return (
+                                Boolean(s?.product?.id) &&
+                                Boolean(sku) &&
+                                removedSkus.has(sku) &&
+                                !remainingSkus.has(sku)
+                              );
+                            })
+                            .map((s) => String(s.product!.id));
+                          if (matchingIds.length > 0) {
+                            setEditedSampleQtys((prev) => {
+                              const updated = { ...prev };
+                              for (const pid of matchingIds) {
+                                updated[pid] = "";
+                              }
+                              return updated;
+                            });
+                          }
+                        }
+                      };
+                      const staleSingle =
+                        kind === "select" &&
+                        Boolean(selected[0]) &&
+                        !options.includes(selected[0])
+                          ? selected[0]
+                          : null;
                       return (
                         <div
                           key={field.id}
@@ -2965,6 +3106,11 @@ const RecapCustomViewInner = ({
                                 className="spark-input w-full text-sm md:text-base"
                               >
                                 <option value="">— Select —</option>
+                                {staleSingle ? (
+                                  <option value={staleSingle}>
+                                    {staleSingle} (not in template)
+                                  </option>
+                                ) : null}
                                 {options.map((opt) => (
                                   <option key={opt} value={opt}>
                                     {opt}
@@ -2972,29 +3118,99 @@ const RecapCustomViewInner = ({
                                 ))}
                               </select>
                             ) : (
-                              <div className="flex flex-wrap gap-2">
-                                {options.map((opt) => {
-                                  const isOn = selected.includes(opt);
-                                  return (
-                                    <button
-                                      key={opt}
-                                      type="button"
-                                      aria-pressed={isOn}
-                                      onClick={() => {
-                                        const next = isOn
-                                          ? selected.filter((s) => s !== opt)
-                                          : [...selected, opt];
-                                        setEditedValues((prev) => ({
-                                          ...prev,
-                                          [fieldId]: JSON.stringify(next),
-                                        }));
-                                      }}
-                                      className={`recap-option-chip${isOn ? " is-selected" : ""}`}
-                                    >
-                                      {opt}
-                                    </button>
-                                  );
-                                })}
+                              <div className="space-y-2.5">
+                                {unlistedSelected.length > 0 ? (
+                                  <div
+                                    data-testid="recap-unlisted-choices-box"
+                                    className="rounded-lg p-3 space-y-2"
+                                    style={{
+                                      background:
+                                        "var(--spark-warn-bg, rgba(239, 90, 42, 0.08))",
+                                      border:
+                                        "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.28))",
+                                    }}
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span
+                                        className="text-xs font-semibold"
+                                        style={{
+                                          color:
+                                            "var(--spark-warn-ink, var(--spark-text))",
+                                        }}
+                                      >
+                                        Selected outside this template (
+                                        {unlistedSelected.length}) — click to
+                                        unmark
+                                      </span>
+                                      <button
+                                        type="button"
+                                        data-testid="recap-remove-unlisted-choices-btn"
+                                        onClick={() =>
+                                          applyNextMultiselect(
+                                            selected.filter((s) =>
+                                              options.includes(s),
+                                            ),
+                                            unlistedSelected,
+                                          )
+                                        }
+                                        className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+                                        style={dangerBtn}
+                                      >
+                                        Remove unlisted (
+                                        {unlistedSelected.length})
+                                      </button>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                      {unlistedSelected.map((unlistedOpt) => (
+                                        <button
+                                          key={unlistedOpt}
+                                          type="button"
+                                          aria-pressed={true}
+                                          title={`Remove ${unlistedOpt}`}
+                                          onClick={() =>
+                                            applyNextMultiselect(
+                                              selected.filter(
+                                                (s) => s !== unlistedOpt,
+                                              ),
+                                              [unlistedOpt],
+                                            )
+                                          }
+                                          className="recap-option-chip is-selected inline-flex items-center gap-1.5"
+                                        >
+                                          <span>{unlistedOpt}</span>
+                                          <XIcon
+                                            className="w-3.5 h-3.5 shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ) : null}
+                                <div className="flex flex-wrap gap-2">
+                                  {options.map((opt) => {
+                                    const isOn = selected.includes(opt);
+                                    return (
+                                      <button
+                                        key={opt}
+                                        type="button"
+                                        aria-pressed={isOn}
+                                        onClick={() => {
+                                          const next = isOn
+                                            ? selected.filter((s) => s !== opt)
+                                            : [...selected, opt];
+                                          applyNextMultiselect(
+                                            next,
+                                            isOn ? [opt] : [],
+                                          );
+                                        }}
+                                        className={`recap-option-chip${isOn ? " is-selected" : ""}`}
+                                      >
+                                        {opt}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
                             )
                           ) : selected.length > 0 ? (

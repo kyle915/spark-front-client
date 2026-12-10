@@ -73,9 +73,35 @@ export function resolveActiveCounterSkus(
   template: Template | null | undefined,
 ): CounterSkuItem[] {
   const products: TemplateProduct[] = template?.products ?? [];
+  const allFields = (template?.sections ?? []).flatMap((s) => s.fields ?? []);
+  const multi = allFields.find((f) => isProductsSampledMultiselect(f));
+  const multiOpts = Array.isArray(multi?.options)
+    ? multi.options.map((o) => (o ?? "").trim()).filter(Boolean)
+    : [];
+
   if (products.length > 0) {
-    return [...products]
-      .filter((p) => Boolean((p.name ?? "").trim()))
+    const namedProducts = products.filter((p) => Boolean((p.name ?? "").trim()));
+    // When `Products Sampled` narrows a multi-line tenant catalog (e.g. Mark
+    // Anthony Brands Long Drink Retail Sampling), scope the live counter to
+    // the products matching those options so sister-brand SKUs never appear.
+    const scopedProducts =
+      multiOpts.length > 0
+        ? namedProducts.filter((p) =>
+            multiOpts.some(
+              (opt) =>
+                matchProductForSampleOption(opt, [
+                  {
+                    id: String(p.id),
+                    name: p.name,
+                    category: (p.category ?? "").trim() || null,
+                  },
+                ]) !== null,
+            ),
+          )
+        : namedProducts;
+    const effectiveProducts =
+      scopedProducts.length > 0 ? scopedProducts : namedProducts;
+    return [...effectiveProducts]
       .sort((a, b) => {
         const ca = (a.category ?? "").localeCompare(b.category ?? "");
         if (ca !== 0) return ca;
@@ -88,15 +114,11 @@ export function resolveActiveCounterSkus(
       }));
   }
 
-  const allFields = (template?.sections ?? []).flatMap((s) => s.fields ?? []);
-  const multi = allFields.find((f) => isProductsSampledMultiselect(f));
-  if (!multi || !Array.isArray(multi.options)) return [];
+  if (!multi || multiOpts.length === 0) return [];
 
   const seen = new Set<string>();
   const out: CounterSkuItem[] = [];
-  for (const opt of multi.options) {
-    const raw = (opt ?? "").trim();
-    if (!raw) continue;
+  for (const raw of multiOpts) {
     const key = raw.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -261,10 +283,28 @@ export function syncLiveCounterToRecapDraft({
 
   const sampledMultiselect = allFields.find((f) => isProductsSampledMultiselect(f));
   if (sampledMultiselect) {
+    const templateOpts = (sampledMultiselect.options ?? [])
+      .map((o) => (o ?? "").trim())
+      .filter(Boolean);
+    const scopedCatalogProducts =
+      products.length > 0 && templateOpts.length > 0
+        ? products.filter((p) =>
+            templateOpts.some(
+              (opt) =>
+                matchProductForSampleOption(opt, [
+                  {
+                    id: String(p.id),
+                    name: p.name,
+                    category: (p.category ?? "").trim() || null,
+                  },
+                ]) !== null,
+            ),
+          )
+        : products;
     const availableOptions =
-      products.length > 0
-        ? catalogSampleOptions(products)
-        : (sampledMultiselect.options ?? []);
+      scopedCatalogProducts.length > 0
+        ? catalogSampleOptions(scopedCatalogProducts)
+        : templateOpts;
     const existingSelection = Array.isArray(values[sampledMultiselect.id])
       ? [...(values[sampledMultiselect.id] as string[])]
       : [];
