@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import SparkOverlay from "@/shared/SparkOverlay";
 import { TOPBAR_SHORTCUTS } from "./topbarShortcuts";
-import type { WhatsNewEntry } from "./whatsNewClient";
+import type { WhatsNewEntry } from "./whatsNewClientRecent";
 
 export interface TopbarInfoModalProps {
   panel: "whatsNew" | "shortcuts";
@@ -12,12 +12,16 @@ export interface TopbarInfoModalProps {
 
 const WhatsNewContent: React.FC<{ isClient: boolean }> = ({ isClient }) => {
   const [entries, setEntries] = useState<WhatsNewEntry[] | null>(null);
+  const [archiveLoaded, setArchiveLoaded] = useState(false);
+  const [loadingArchive, setLoadingArchive] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setArchiveLoaded(false);
+    setLoadingArchive(false);
     const loader = isClient
-      ? import("./whatsNewClient").then((mod) => mod.CLIENT_WHATS_NEW)
-      : import("./whatsNew").then((mod) => mod.whatsNewFor(false));
+      ? import("./whatsNewClientRecent").then((mod) => mod.RECENT_CLIENT_WHATS_NEW)
+      : import("./whatsNewRecent").then((mod) => mod.recentWhatsNewFor(false));
     void loader
       .then((list) => {
         if (!cancelled) setEntries(list);
@@ -29,6 +33,25 @@ const WhatsNewContent: React.FC<{ isClient: boolean }> = ({ isClient }) => {
       cancelled = true;
     };
   }, [isClient]);
+
+  const handleLoadEarlier = () => {
+    if (archiveLoaded || loadingArchive) return;
+    setLoadingArchive(true);
+    const loader = isClient
+      ? import("./whatsNewClient").then((mod) => mod.CLIENT_WHATS_NEW)
+      : import("./whatsNew").then((mod) => mod.whatsNewFor(false));
+    void loader
+      .then((fullList) => {
+        setEntries(fullList);
+        setArchiveLoaded(true);
+      })
+      .catch(() => {
+        /* keep recent entries visible */
+      })
+      .finally(() => {
+        setLoadingArchive(false);
+      });
+  };
 
   if (entries === null) {
     return (
@@ -57,6 +80,21 @@ const WhatsNewContent: React.FC<{ isClient: boolean }> = ({ isClient }) => {
           </ul>
         </section>
       ))}
+      {!archiveLoaded ? (
+        <div className="mt-5 pt-4" style={{ borderTop: "1px solid var(--spark-border)" }}>
+          <button
+            type="button"
+            data-testid="whats-new-load-archive-btn"
+            disabled={loadingArchive}
+            onClick={handleLoadEarlier}
+            className="spark-btn-ghost px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {loadingArchive
+              ? "Loading earlier release notes…"
+              : "Show earlier release notes"}
+          </button>
+        </div>
+      ) : null}
     </>
   );
 };

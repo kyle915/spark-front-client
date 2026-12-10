@@ -18,7 +18,11 @@ const PREVIEW_CACHE = "spark-checkin-preview-v1";
 // Public training hub API answers (GET /api/public/training/<code>), kept so
 // a BA can reopen their brand guide offline inside a store.
 const TRAINING_CACHE = "spark-checkin-training-v1";
-const KEEP = [CACHE, PREVIEW_CACHE, TRAINING_CACHE];
+// Prep Kit visual reference photos (e.g. Ideal Tasting Table Setup), pre-cached
+// when a BA opens their check-in card so tap-to-zoom works in dead-zone basements.
+const MEDIA_CACHE = "spark-checkin-media-v1";
+const MEDIA_CACHE_LIMIT = 16;
+const KEEP = [CACHE, PREVIEW_CACHE, TRAINING_CACHE, MEDIA_CACHE];
 // A navigation that has not answered by now falls back to the cached shell.
 // Network-first with no deadline meant one bar of signal held a reload on a
 // blank white page for as long as the browser cared to wait — exactly when a
@@ -185,6 +189,120 @@ function isShellAsset(url) {
   );
 }
 
+function isPrepMediaImage(request, url) {
+  if (request.method !== "GET") return false;
+  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  if (/\/brand-kit\/setup\/[^?#]*\.(?:jpe?g|png|webp)$/i.test(url.pathname)) {
+    return true;
+  }
+  if (request.destination === "image" && url.origin !== self.location.origin) {
+    return /\.(?:jpe?g|png|webp|avif)$/i.test(url.pathname);
+  }
+  return false;
+}
+
+/** Only keep real images (or opaque cross-origin image responses from no-cors
+ *  fallback) — never a captive-portal HTML login page or a 4xx/5xx error. */
+function cacheableImage(res) {
+  if (!res) return false;
+  if (res.type === "opaque") return true;
+  if (!res.ok || res.redirected) return false;
+  const ct = (res.headers && res.headers.get("content-type")) || "";
+  if (ct && !ct.toLowerCase().startsWith("image/")) return false;
+  return true;
+}
+
+async function trimMediaCache(cache) {
+  if (!cache || typeof cache.keys !== "function" || typeof cache.delete !== "function") {
+    return;
+  }
+  try {
+    const keys = await cache.keys();
+    if (keys.length > MEDIA_CACHE_LIMIT) {
+      const excess = keys.slice(0, keys.length - MEDIA_CACHE_LIMIT);
+      await Promise.all(excess.map((k) => cache.delete(k)));
+    }
+  } catch {
+    /* ignore cache trim errors */
+  }
+}
+
+function cachedMediaRequest(request) {
+  return caches.open(MEDIA_CACHE).then(async (cache) => {
+    const hit = await cache.match(request);
+    const refresh = fetch(request)
+      .then((res) => {
+        if (cacheableImage(res)) {
+          const copy = res.clone();
+          void cache
+            .put(request, copy)
+            .then(() => trimMediaCache(cache))
+            .catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => null);
+    if (hit) {
+      void refresh;
+      return hit;
+    }
+    const net = await refresh;
+    if (net) return net;
+    return Response.error();
+  });
+}
+
+async function precachePrepMedia(urls) {
+  if (!Array.isArray(urls) || urls.length === 0) return;
+  const unique = [];
+  for (const raw of urls) {
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed, self.location.origin);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+      const normalized = parsed.toString();
+      if (!unique.includes(normalized)) unique.push(normalized);
+    } catch {
+      continue;
+    }
+    if (unique.length >= 6) break;
+  }
+  if (unique.length === 0) return;
+  const cache = await caches.open(MEDIA_CACHE);
+  for (const targetUrl of unique) {
+    try {
+      const existing = await cache.match(targetUrl);
+      if (existing) continue;
+      let res = null;
+      let corsThrew = false;
+      try {
+        res = await fetch(
+          new Request(targetUrl, { mode: "cors", credentials: "omit" }),
+        );
+      } catch {
+        corsThrew = true;
+      }
+      if (corsThrew) {
+        try {
+          res = await fetch(
+            new Request(targetUrl, { mode: "no-cors", credentials: "omit" }),
+          );
+        } catch {
+          res = null;
+        }
+      }
+      if (res && cacheableImage(res)) {
+        await cache.put(targetUrl, res.clone());
+      }
+    } catch {
+      /* fail open per media URL */
+    }
+  }
+  await trimMediaCache(cache);
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -208,6 +326,11 @@ self.addEventListener("fetch", (event) => {
 
   if (isTrainingApi(request, url)) {
     event.respondWith(cachedJsonRequest(request, TRAINING_CACHE));
+    return;
+  }
+
+  if (isPrepMediaImage(request, url)) {
+    event.respondWith(cachedMediaRequest(request));
     return;
   }
 
@@ -267,6 +390,9 @@ self.addEventListener("message", (event) => {
     void self.skipWaiting();
   } else if (data.type === "SPARK_CHECKIN_PING_SYNC") {
     const p = notifyCheckinClientsToSync(SYNC_TAG);
+    if (typeof event.waitUntil === "function") event.waitUntil(p);
+  } else if (data.type === "SPARK_CHECKIN_PRECACHE_MEDIA") {
+    const p = precachePrepMedia(data.urls);
     if (typeof event.waitUntil === "function") event.waitUntil(p);
   }
 });

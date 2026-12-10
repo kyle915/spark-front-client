@@ -1,0 +1,150 @@
+/**
+ * Recent client-visible "What's new" release notes (latest releases).
+ * Loaded first when a brand user opens "What's new"; older history stays in
+ * `whatsNewClientArchive.ts` until the user expands earlier notes.
+ */
+export type WhatsNewEntry = {
+  id: string;
+  date: string;
+  title: string;
+  items: string[];
+  /** Ignite staff only: hidden in client view (brand users read this panel too). */
+  staffOnly?: boolean;
+};
+
+export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: "2026-12-09s14",
+    date: "December 9, 2026",
+    title: "Retailer Shelf Concept Mockups, Brand Visual Pack (.zip) & Cover-Embedded PowerPoint Decks",
+    items: [
+      "Generate 16:9 Retailer Endcap & Cold-Box shelf placement mockups inside Brand Kit → Visual Studio using your real product photos and target MSRP so category buyers can picture how your brand block looks stocked in-store.",
+      "Download all of your SKU packshots, tasting setup guide, buyer pitch cover, and shelf placement concepts in one organized archive using the new Download Visual Pack (.zip) button in Brand Kit and Visual Studio.",
+      "Your 16:9 Buyer Proof Pack cover banner now embeds directly onto Slide 1 of downloaded PowerPoint (.pptx) decks and Deck-mode presentations, while slimmer navigation and release-note loading make every workspace page open faster.",
+    ],
+  },
+  {
+    id: "2026-12-09s13",
+    date: "December 9, 2026",
+    title: "Brand Visual Studio Upgrades: Before/After Slider, Batch SKU Polish & Buyer Deck Cover Banners",
+    items: [
+      "Compare any generated SKU studio packshot against the original photo with an interactive Before/After split slider, plus a 1-click Undo button to restore the previous product image anytime.",
+      "Clean up your full active product lineup in one click using the new Batch Polish All SKUs runner with live per-SKU progress inside Brand Kit → Visual Studio.",
+      "Generate a 16:9 Buyer Proof Pack & Pitch Cover banner featuring your real product lineup — automatically displayed at the top of shared Retail Buyer Pitch Decks.",
+    ],
+  },
+  {
+    id: "2026-12-09s10",
+    date: "December 9, 2026",
+    title: "Brand Kit Visual Studio (SKU Packshots & Ideal Tasting Table Setup) & Public Live Demo",
+    items: [
+      "Added a new Visual Studio tab inside Brand Kit (plus quick links on every SKU card and the Brand Setup Wizard) — upload a phone photo of any bottle or can to generate a clean transparent studio packshot that immediately upgrades your Brand Kit, SKU Launch Scorecards, Store Dossiers, Buyer QBR Decks, and ambassador training guides.",
+      "Generate a brand-specific Ideal Tasting Table Setup visual reference card directly from your active SKUs, target MSRP, and setup notes so field teams replicate your exact table, ice, cup, and product layout on every shift.",
+      "Opened the interactive Meadowlark Botanicals live demo workspace directly from the Spark Showcase (Explore Live Demo) so prospective brands and partners can explore Program Reports, Store Profiles, Photo Wall, and Buyer QBR Decks with no sign-in required.",
+    ],
+  },
+  {
+    id: "2026-12-09s7",
+    date: "December 9, 2026",
+    title: "Editorial Empty-State & 404 Illustrations Across Spark",
+    items: [
+      "Added a cohesive set of lightweight transparent illustrations across Inbox Zero, Approvals, Upcoming & Schedule empty states, Photo Wall & Recaps, Account Map empty lists, and 404 / expired link pages — tuned to look crisp in both Light and Dark mode with zero layout shift.",
+    ],
+  },
+  {
+    id: "2026-12-09s6",
+    date: "December 9, 2026",
+    title: "Split-Pane Inbox Triage & Faster Home and Account Map Loads",
+    items: [
+      "Upgraded Inbox on desktop into a two-pane triage workspace — filter by All, Unread, or Needs Action in the left queue while reviewing full store details, approving or declining requests, marking items read, and advancing with j / k keys in the right pane without losing your place.",
+      "Cut initial page download weight by over a third on Client Home and Account Map so core KPIs, field proof photos, and store maps render immediately while secondary sheets and filters load on demand.",
+    ],
+  },
+  {
+    id: "2026-12-09s5",
+    date: "December 9, 2026",
+    title: "Interactive Spark Product Showcase & Faster Recaps & Mobile Loads",
+    items: [
+      "Launched a public 4K scroll-driven Spark product showcase at /welcome and /showcase/ walking prospective brands through retail tastings, live shelf proof, and buyer reorder decks with direct workspace launch and walkthrough booking.",
+      "Cut initial download weight by roughly a third on Event Recaps and mobile field links, and added database query indexes so large recap histories and event lists load faster.",
+    ],
+  },
+  {
+    id: "2026-12-08s4",
+    date: "December 8, 2026",
+    title: "Faster Reports, Activation Plans & Recap Page Loads",
+    items: [
+      "Cut initial download weight by more than half across Program Reports, Activation Plans, and Recap detail pages so headline metrics and tables open immediately while maps, charts, calendars, and secondary drawers stream in on demand.",
+      "Reduced background downloads on sign-in and sped up large Recap list queries for snappier workspace navigation.",
+    ],
+  },
+  {
+    id: "2026-12-08s2",
+    date: "December 8, 2026",
+    title: "Live Calendar Feeds, Brand Setup Wizard, Portfolio Portal, Slack/Teams Alerts & Light/Dark Polish",
+    items: [
+      "Subscribe to your live activation schedule in Apple Calendar, Outlook, or Google Calendar using a private .ics / webcal feed directly from Calendar (with territory-aware filtering, 1-click link reset, and per-event Add to Calendar downloads).",
+      "Brand admins now get an interactive 4-step Brand Setup Wizard (brand identity, SKUs, shopper FAQs, and team invites) paired with a dismissible progress card on Client Home, plus an upgraded multi-brand Portfolio Portal with unified schedules, store footprints, a cross-brand photo proof wall, billing rollups, CSV export, and printable QBR highlights.",
+      "Scope weekly digests and recap emails by state or retailer in Email Preferences, connect Slack or Microsoft Teams channel webhooks with 1-click test cards, schedule recurring weekly or biweekly activation series in one step, and enjoy crisp Light and Dark mode contrast across date pickers, reports, plans, and dashboards.",
+    ],
+  },
+  {
+    id: "2026-12-08fm",
+    date: "December 8, 2026",
+    title: "Cleaner, Higher-Contrast Plans & Scorecard Layout",
+    items: [
+      "Redesigned the Field Marketing Plans table, monthly Scorecard cards, Calendar view, and Event Recaps list so status badges, recap pills, targets, and row details stay crisp and legible in both Light and Dark mode.",
+      "Expanded the Plans table to full width with wider Activity and Event Name columns, aligned row actions onto one clean horizontal line without a floating overlay column, and tucked scorecard calculation rules into per-card info icons and an expandable helper.",
+    ],
+  },
+  {
+    id: "2026-12-08op",
+    date: "December 8, 2026",
+    title: "Faster App Loading, Direct Store Dossier Inquiries, Pipeline Tracking, Restock Requests & Workspace Sharing",
+    items: [
+      "Faster page loads across Client Home, Store Profiles, Program Reports, and Brand Kit, smoother dark and light theme consistency across popovers and menus, and clearer error recovery across the portal.",
+      "Retail buyers can now submit inquiries directly inside Public Store Dossiers (with automatic inbox alerts), and your team can track every buyer inquiry from New through Contacted, Wave Booked, and Won on Client Home and inside Buyer Proof Packs.",
+      "Request sample restock shipments in one click directly from Sample Stock with pre-filled case quantities and storage addresses, complete Rebook outcome tracking on Buyer Reports, split shared co-activation visit costs on Demo Costs, accept Workspace Invitations directly in Spark, and mint or revoke Shared Workspace Links from Brand Workspace.",
+    ],
+  },
+  {
+    id: "2026-12-08ux",
+    date: "December 8, 2026",
+    title: "Faster Store Profiles & Account Map, Upgraded Store Dossiers, Cleaner Reports & Billing, and Vision & POS Intelligence",
+    items: [
+      "Streamlined Store Profiles and Account Map so store KPIs and the interactive map open right at the top, with a single More actions menu on Store Profiles, a Search this area filter on Account Map, per-card Pin for Deck buttons in Photo Gallery, and cleaner 2×2 proof cards on Client Home.",
+      "Upgraded Public Store Dossiers onto the same editorial paper layout as Buyer Proof Packs — complete with your brand logo, SKU performance breakdown, full photo lightbox, CSV export, and buyer inquiry follow-up — plus mobile swipe gestures, fullscreen Present mode, and expanded Executive Readout visuals on Buyer Proof Packs.",
+      "Aligned Program Reports, Buyer Reports, and Budget Pacing to full width with a slimmer sticky filter bar, moved Buyer Digest scheduling into a slide-over drawer, redesigned Billing & Invoices with Open/Overdue/Paid summary cards and search, promoted Sample Stock, Billing, and Brand Kit into your main sidebar, and added Photo Vision Insights (setting lift, crowd size, and SKU visual verification) plus automatic Excel (.xlsx) POS email imports.",
+    ],
+  },
+  {
+    id: "2026-12-08cl",
+    date: "December 8, 2026",
+    title: "Buyer Inquiries & 1-Click Expansion Waves, Merchandising Lift Decks, Smart Wave Presets, NTB Economics & 72h Stock Alerts",
+    items: [
+      "Track inbound retail buyer inquiries from shared Buyer Proof Packs and Live Program Links right on Client Home and inside the Buyer Proof Pack drawer — complete with instant inbox alerts and a 1-click Plan Expansion Wave button pre-scoped to that retailer, plus a new Merchandising & Promo Lift slide in both live web decks and downloaded PowerPoint (.pptx) files.",
+      "Book smarter demo waves with a 1-click Apply Best Converting Window & Top SKUs preset powered by your brand's highest-converting day/time slots and winning SKUs, paired with a Restock First wave check and a proactive 72-hour pre-shift low-stock alert (with 1-click copyable distributor restock notes) before upcoming demos.",
+      "Measure New-to-Brand customer acquisition (% New-to-Brand Shoppers, Cost / New-to-Brand Trier, and top new-customer recruiting retailers and SKUs) across Budget Pacing and Program Reports, inspect interactive Before / After shelf comparison sliders and captured field intelligence on every Store Profile and Store Dossier, rebook high-converting 1-Visit Winners in one click from the Repeat-Visit Curve, and get Units Sold, Conversion %, approved field photos, and reorder leads in the Monday Weekly Executive Summary email.",
+    ],
+  },
+  {
+    id: "2026-12-08mb",
+    date: "December 8, 2026",
+    title: "Above-the-Fold Home Proof Grid, Dual-Metric Reports, Reorder Leads & Shelf / POS Lift Charts",
+    items: [
+      "Upgraded Client Home so your headline KPIs and weekly written summary sit together on the left beside an above-the-fold 2×2 recent field photo grid on the right, plus a new Reorder & Promo Leads card with 1-click copyable buyer and distributor follow-up notes.",
+      "Streamlined Program Reports with a fused KPI and dual-metric weekly trend chart (overlay Units sold, Conversion %, Activations, or Avg / demo on a second axis), side-by-side tabbed breakdowns (Stores · Retailers · States and SKUs · Trial-to-Sale Funnel), and a unified two-row report header.",
+      "Added Shelf Placement & Promo-Tag Conversion Lift (including adjacent shelf neighbors), Price-Point Elasticity tiers, Pre / During / Post-Demo POS Halo Lift curves, and live Buyer Proof Pack open tracking with inbox alerts.",
+    ],
+  },
+  {
+    id: "2026-12-08pd",
+    date: "December 8, 2026",
+    title: "Richer Program Report Visualizations, Focus Lenses, Cross-Filtering & 1-Click Slide Cards",
+    items: [
+      "Added four new Program Report visualizations: Retailer Price Dispersion & MSRP strip, Trial-to-Sale Funnel & SKU Performance Quadrant, Store Action Matrix (Scale / Rebook vs. Restock First vs. Fix Placement) with 1-click Buyer Proof Pack launch, and Repeat-Visit Before/After Shelf Facings trend with an interactive photo comparison slider.",
+      "Added shareable URL filters, Focus Lenses (All, Overview, Stores & Velocity, Shopper & Shelf, Photos & Proof), live scroll-spy section highlighting, and in-place chain cross-filtering across Program Reports.",
+      "Added 1-click Slide Card PNG downloads across Program KPIs, Day × Time Heatmaps, MSRP Price Strips, and SKU Quadrants, dashed average benchmark & peak callouts on velocity charts, faster Command Palette (⌘K) shortcuts, and a tighter above-the-fold Client Home summary.",
+    ],
+  },
+];

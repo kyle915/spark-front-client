@@ -626,6 +626,10 @@ async function buildSlideXml(
 
   if (descriptor.id === "cover") {
     const sellStory = clip(data.sellStory || data.introNote || "", 340);
+    const coverUrl = (data.brand?.pitchCoverImageUrl || "").trim();
+    const coverImg =
+      fetchPhotos && coverUrl ? await fetchImageForSlide(coverUrl) : null;
+    const coverNote = clip(data.brand?.pitchCoverNote || "", 120);
     const statCards = [
       { label: "VISITS", value: fmtPitchNum(kpis.totalVisits) },
       { label: "STORES ACTIVATED", value: fmtPitchNum(kpis.storesActivated) },
@@ -653,80 +657,197 @@ async function buildSlideXml(
         h: 0.14,
         fill: accent,
       }),
-      textBox({
-        id: nextId(),
-        name: "CoverEyebrow",
-        x: 0.85,
-        y: 0.85,
-        w: 11.6,
-        h: 0.35,
-        text: `${brandName.toUpperCase()} · RETAIL BUYER QBR & LINE-REVIEW DECK${
-          data.buyerName ? ` · PREPARED FOR ${data.buyerName.toUpperCase()}` : ""
-        }`,
-        fontSize: 10.5,
-        bold: true,
-        color: MUTED_HEX,
-      }),
-      textBox({
-        id: nextId(),
-        name: "CoverTitle",
-        x: 0.85,
-        y: 1.35,
-        w: 11.6,
-        h: 1.25,
-        text: clip(data.title || `${brandName} Buyer Pitch Deck`, 90),
-        fontSize: 38,
-        bold: true,
-        color: INK_HEX,
-      }),
-      textBox({
-        id: nextId(),
-        name: "CoverMeta",
-        x: 0.85,
-        y: 2.6,
-        w: 11.6,
-        h: 0.45,
-        text: [data.subtitle, period, ...scopeBits].filter(Boolean).join("  ·  "),
-        fontSize: 13.5,
-        color: MUTED_HEX,
-      }),
     ];
 
-    if (sellStory) {
+    if (coverImg) {
+      const rId = registerMedia(ctx, slideImages, coverImg.data, coverImg.ext);
       parts.push(
+        textBox({
+          id: nextId(),
+          name: "CoverEyebrow",
+          x: 0.85,
+          y: 0.72,
+          w: 6.45,
+          h: 0.35,
+          text: `${brandName.toUpperCase()} · RETAIL BUYER QBR & LINE-REVIEW DECK${
+            data.buyerName ? ` · PREPARED FOR ${data.buyerName.toUpperCase()}` : ""
+          }`,
+          fontSize: 10,
+          bold: true,
+          color: MUTED_HEX,
+        }),
+        textBox({
+          id: nextId(),
+          name: "CoverTitle",
+          x: 0.85,
+          y: 1.12,
+          w: 6.45,
+          h: 1.35,
+          text: clip(data.title || `${brandName} Buyer Pitch Deck`, 90),
+          fontSize: 32,
+          bold: true,
+          color: INK_HEX,
+        }),
+        textBox({
+          id: nextId(),
+          name: "CoverMeta",
+          x: 0.85,
+          y: 2.52,
+          w: 6.45,
+          h: 0.42,
+          text: [data.subtitle, period, ...scopeBits].filter(Boolean).join("  ·  "),
+          fontSize: 12.5,
+          color: MUTED_HEX,
+        }),
         rectShape({
           id: nextId(),
-          name: "ThesisCard",
-          x: 0.85,
-          y: 3.3,
-          w: 11.63,
-          h: 1.35,
+          name: "CoverHeroFrame",
+          x: 7.52,
+          y: 0.72,
+          w: 5.02,
+          h: 2.94,
           fill: CARD_HEX,
           border: BORDER_HEX,
           rounded: true,
         }),
-        rectShape({
+        picShape({
           id: nextId(),
-          name: "ThesisBar",
+          name: "CoverHeroBanner",
+          rId,
+          x: 7.58,
+          y: 0.78,
+          w: 4.9,
+          h: 2.76,
+        }),
+      );
+      if (coverNote) {
+        parts.push(
+          textBox({
+            id: nextId(),
+            name: "CoverHeroCaption",
+            x: 7.52,
+            y: 3.74,
+            w: 5.02,
+            h: 0.42,
+            text: coverNote,
+            fontSize: 9.5,
+            color: MUTED_HEX,
+          }),
+        );
+      }
+      if (sellStory) {
+        parts.push(
+          rectShape({
+            id: nextId(),
+            name: "ThesisCard",
+            x: 0.85,
+            y: 3.08,
+            w: 6.45,
+            h: 1.55,
+            fill: CARD_HEX,
+            border: BORDER_HEX,
+            rounded: true,
+          }),
+          rectShape({
+            id: nextId(),
+            name: "ThesisBar",
+            x: 0.85,
+            y: 3.08,
+            w: 0.08,
+            h: 1.55,
+            fill: accent,
+          }),
+          textBox({
+            id: nextId(),
+            name: "ThesisText",
+            x: 1.1,
+            y: 3.2,
+            w: 6.0,
+            h: 1.3,
+            text: sellStory,
+            fontSize: 12,
+            color: INK_HEX,
+            valign: "ctr",
+          }),
+        );
+      }
+    } else {
+      parts.push(
+        textBox({
+          id: nextId(),
+          name: "CoverEyebrow",
           x: 0.85,
-          y: 3.3,
-          w: 0.08,
-          h: 1.35,
-          fill: accent,
+          y: 0.85,
+          w: 11.6,
+          h: 0.35,
+          text: `${brandName.toUpperCase()} · RETAIL BUYER QBR & LINE-REVIEW DECK${
+            data.buyerName ? ` · PREPARED FOR ${data.buyerName.toUpperCase()}` : ""
+          }`,
+          fontSize: 10.5,
+          bold: true,
+          color: MUTED_HEX,
         }),
         textBox({
           id: nextId(),
-          name: "ThesisText",
-          x: 1.15,
-          y: 3.45,
-          w: 11.1,
-          h: 1.05,
-          text: sellStory,
-          fontSize: 13.5,
+          name: "CoverTitle",
+          x: 0.85,
+          y: 1.35,
+          w: 11.6,
+          h: 1.25,
+          text: clip(data.title || `${brandName} Buyer Pitch Deck`, 90),
+          fontSize: 38,
+          bold: true,
           color: INK_HEX,
-          valign: "ctr",
+        }),
+        textBox({
+          id: nextId(),
+          name: "CoverMeta",
+          x: 0.85,
+          y: 2.6,
+          w: 11.6,
+          h: 0.45,
+          text: [data.subtitle, period, ...scopeBits].filter(Boolean).join("  ·  "),
+          fontSize: 13.5,
+          color: MUTED_HEX,
         }),
       );
+
+      if (sellStory) {
+        parts.push(
+          rectShape({
+            id: nextId(),
+            name: "ThesisCard",
+            x: 0.85,
+            y: 3.3,
+            w: 11.63,
+            h: 1.35,
+            fill: CARD_HEX,
+            border: BORDER_HEX,
+            rounded: true,
+          }),
+          rectShape({
+            id: nextId(),
+            name: "ThesisBar",
+            x: 0.85,
+            y: 3.3,
+            w: 0.08,
+            h: 1.35,
+            fill: accent,
+          }),
+          textBox({
+            id: nextId(),
+            name: "ThesisText",
+            x: 1.15,
+            y: 3.45,
+            w: 11.1,
+            h: 1.05,
+            text: sellStory,
+            fontSize: 13.5,
+            color: INK_HEX,
+            valign: "ctr",
+          }),
+        );
+      }
     }
 
     const cardW = 2.75;

@@ -4,12 +4,14 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import {
   BookOpen,
   Clock,
+  Download,
   ExternalLink,
   FileText,
   GraduationCap,
   HelpCircle,
   Image as ImageIcon,
   Link2,
+  Loader2,
   Package,
   PencilLine,
   Sparkles,
@@ -23,6 +25,7 @@ import SparkThumb from "@/shared/SparkThumb";
 import { directThumbUrl } from "@/utils/thumb";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import { BrandKitQuery } from "@/api/queries/BrandKitQuery";
 import type { BrandKitQuery as BrandKitQueryType } from "@api/queries/__generated__/BrandKitQuery.graphql";
 const ProposeBrandKitSheet = lazy(() => import("./ProposeBrandKitSheet"));
@@ -95,6 +98,7 @@ type BrandKitTab = "kit" | "studio" | "training" | "qa" | "roster";
 
 const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const { isAdmin } = useSparkRole();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = (searchParams.get("tab") || "kit").toLowerCase();
   const activeTab: BrandKitTab =
@@ -118,6 +122,7 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   };
   const [fetchKey, setFetchKey] = useState(0);
   const [proposeOpen, setProposeOpen] = useState(false);
+  const [packingVisualZip, setPackingVisualZip] = useState(false);
 
   const data = useLazyLoadQuery<BrandKitQueryType>(
     BrandKitQuery,
@@ -145,6 +150,44 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         link.label.trim().toLowerCase().includes("tasting table")),
   );
 
+  const handleDownloadBrandVisualPack = async () => {
+    if (packingVisualZip) return;
+    setPackingVisualZip(true);
+    try {
+      const [{ fetchBrandKitStudioStatus }, { downloadBrandVisualPackZip }] =
+        await Promise.all([
+          import("./brandKitStudioClient"),
+          import("./brandVisualPackZip"),
+        ]);
+      const studioStatus = await fetchBrandKitStudioStatus(tenantId).catch(
+        () => null,
+      );
+      const res = await downloadBrandVisualPackZip({
+        tenantName: kit.tenantName,
+        activeSkus: kit.activeSkus,
+        idealSetupImageUrl:
+          studioStatus?.idealSetupImageUrl ?? idealSetupResource?.url ?? null,
+        pitchCoverImageUrl: studioStatus?.pitchCoverImageUrl ?? null,
+        shelfConceptImageUrl: studioStatus?.shelfConceptImageUrl ?? null,
+      });
+      showAlert(
+        res.skippedCount > 0
+          ? `Downloaded ${res.filename} (${res.includedCount} visuals packed, ${res.skippedCount} skipped).`
+          : `Downloaded ${res.filename} with ${res.includedCount} brand visual${res.includedCount === 1 ? "" : "s"}.`,
+        res.skippedCount > 0 ? "warning" : "success",
+      );
+    } catch (err) {
+      showAlert(
+        err instanceof Error
+          ? err.message
+          : "Could not download Brand Visual Pack.",
+        "error",
+      );
+    } finally {
+      setPackingVisualZip(false);
+    }
+  };
+
   return (
     <>
       <SparkPageHeader
@@ -152,10 +195,31 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         title="Brand Kit & Training"
         support="One source of truth for talking points, shopper FAQs, training media, readiness checks, and BA certification status."
         action={
-          <SparkPrimaryButton onClick={() => setProposeOpen(true)}>
-            <PencilLine size={14} strokeWidth={1.9} />
-            Propose kit update
-          </SparkPrimaryButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="brand-kit-visual-pack-btn"
+              disabled={packingVisualZip}
+              onClick={() => void handleDownloadBrandVisualPack()}
+              className="spark-btn-ghost px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {packingVisualZip ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  Packing .zip…
+                </>
+              ) : (
+                <>
+                  <Download size={14} strokeWidth={1.9} />
+                  Visual Pack (.zip)
+                </>
+              )}
+            </button>
+            <SparkPrimaryButton onClick={() => setProposeOpen(true)}>
+              <PencilLine size={14} strokeWidth={1.9} />
+              Propose kit update
+            </SparkPrimaryButton>
+          </div>
         }
       />
 

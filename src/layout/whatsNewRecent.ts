@@ -1,0 +1,267 @@
+import {
+  RECENT_CLIENT_WHATS_NEW,
+  type WhatsNewEntry,
+} from "./whatsNewClientRecent";
+
+export type { WhatsNewEntry } from "./whatsNewClientRecent";
+export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
+
+/**
+ * Recent staff-only "What's new" entries. Loaded first when Ignite staff open
+ * "What's new"; older history stays in `whatsNewStaffArchive.ts` until expanded.
+ */
+export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: "2026-12-09s14o",
+    date: "December 9, 2026",
+    title: "Shelf Concept Studio API, .pptx Slide 1 Cover Embedding, Visual Pack .zip, Offline Check-In Photo Cache & Shell Bundle Trim",
+    staffOnly: true,
+    items: [
+      "Added zero-migration Visual Studio Tool #4 (`POST /api/brand-kit/studio/shelf-concept` + `shelfConceptImageUrl`/`shelfConceptNote`/`shelfConceptFormat` on `/api/brand-kit/studio/status`, stored in `TenantCommentInsight(kind='studio_shelf_concept')`) and wired a lazy `jszip` Brand Visual Pack exporter (`brandVisualPackZip.ts`) across `BrandKitStudioPanel` and `BrandKitPage`.",
+      "Embedded `brand.pitchCoverImageUrl` into OOXML Slide 1 (`buyerDeckPptx.ts` `CoverHeroBanner`) and Deck-mode Slide 1 + mini-slide filmstrip previews (`PublicPitch.tsx`), and added offline media pre-caching (`spark-checkin-media-v1` + `SPARK_CHECKIN_PRECACHE_MEDIA`) in `public/checkin/sw.js` and `StorePrepKitCard.tsx` so BA Ideal Table Setup photos zoom offline in dead-zone basements.",
+      "Trimmed the persistent `Layout` shell and `whatsNew` changelog chunks by lazy-loading `TenantPicker` in `SparkSidebar.tsx`, splitting `NotificationBellPopover.tsx` out of `NotificationBell.tsx`, and splitting recent vs. archived changelog chunks (`whatsNewClientRecent.ts` / `whatsNewRecent.ts`) with on-demand history expansion in `TopbarInfoModal.tsx`.",
+    ],
+  },
+  {
+    id: "2026-12-09s13o",
+    date: "December 9, 2026",
+    title: "Check-In Ideal Setup Blueprint, Admin 24h/7d/30d AI Spend, Cloud Run Mirror + xdist CI & Workflow Cleanup",
+    staffOnly: true,
+    items: [
+      "Piped `idealSetupImageUrl` and `idealSetupNote` through `recaps/store_prep_kit.py` into mobile BA Check-In (`StorePrepKitCard.tsx`) with a tap-to-zoom full-screen blueprint modal (automatically skipped on minimal clock-in links).",
+      "Added zero-migration SKU packshot undo/revert (`POST /api/brand-kit/studio/sku-packshot/revert`), 16:9 Buyer Pitch Cover generation (`POST /api/brand-kit/studio/pitch-cover` stored in `TenantCommentInsight` and rendered on `PublicPitch.tsx`), and the Ignite-admin-only `GET /api/admin/ai-telemetry?hours=24|168|720` endpoint backing the new Settings AI Spend card (`AdminAiSpendCard.tsx`) and 24h/7d/30d selector on `/system-health`.",
+      "Eliminated Docker Hub rate-limit deploy flakes by switching `Dockerfile` to `mirror.gcr.io/library/python:3.13-slim` + pinned `ghcr.io/astral-sh/uv:0.12.5` with a single-retry guard in `deploy-cloud-run.yml`, enabled `pytest-xdist` (`-n 2 --dist loadscope`) + `tenants_role` PK sequence sync in `conftest.py`, and archived 137 legacy `.disabled` and one-off workflows out of `.github/workflows/` into `docs/retired_workflows/`.",
+    ],
+  },
+  {
+    id: "2026-12-09s12o",
+    date: "December 9, 2026",
+    title: "Upgraded Brand Kit Visual Studio to OpenAI GPT-Image-2.6 Sunburst",
+    staffOnly: true,
+    items: [
+      "Upgraded `OPENAI_IMAGE_MODEL` in `spark-api` (`tenants/brand_kit_studio.py`, `config/settings.py`, `utils/ai_telemetry.py`) to OpenAI's flagship `gpt-image-2.6-sunburst` with an automatic fallback cascade (`gpt-image-2.6-flare` → `gpt-image-1.5` → `gpt-image-1`) and token-metered spend telemetry (`$8 / 1M` input, `$30 / 1M` output) for sharper packaging typography and multi-SKU fidelity.",
+    ],
+  },
+  {
+    id: "2026-12-09s11o",
+    date: "December 9, 2026",
+    title: "Brand Kit Visual Studio Powered Directly by Spark's OpenAI Account (gpt-image-1.5)",
+    staffOnly: true,
+    items: [
+      "Switched `/api/brand-kit/studio/*` (`tenants/brand_kit_studio.py`) to OpenAI's native Images REST API (`gpt-image-1.5` with automatic `gpt-image-1` fallback, native `background=\"transparent\"` PNG cutouts, and multi-image `image[]` SKU referencing on `/v1/images/edits`) so 1-click SKU Studio Packshots and Ideal Tasting Table Setup cards run live immediately on Spark's existing `OPENAI_API_KEY` and shared daily AI spend cap with zero extra provider setup.",
+    ],
+  },
+  {
+    id: "2026-12-09s10o",
+    date: "December 9, 2026",
+    title: "Public /sandbox Demo Route, Live Nano Banana Brand Kit Studio APIs & Playwright Workbench E2E Suite",
+    staffOnly: true,
+    items: [
+      "Opened `GET /api/public/sandbox-brand` (zero DB queries, IP rate-limited, 5-minute public CDN caching) and `/sandbox` (`isPublic: true`) with Explore Live Demo CTAs on `/showcase/`, leaving `src/auth/*` untouched.",
+      "Shipped zero-migration Gemini Nano Banana (`gemini-nano-banana-2.1` via Interactions API `/v1/interactions`, gated behind `GEMINI_API_KEY`, tenant JWT auth, hourly per-tenant rate limits, and Spark's shared daily AI spend cap) endpoints at `/api/brand-kit/studio/*` for 1-click transparent 640×640 SKU packshots (`Product.image`) and multimodal 4:3 Ideal Tasting Table Setup cards (`Tenant.checkin_resources` → `/brand-kit`, `/checkin/:code`, and `/training/:code`).",
+      "Added `e2e/ops-workbenches-and-showcase.spec.ts` locking in Playwright WCAG AA contrast, mobile fit, and interactive checks across `/calendar` (By BA + Coverage rail), `/talent` (Table/Cards + compliance pills + Bulk Actions), `/inbox` (split-pane triage + mobile slide-over), `/brand-kit?tab=studio`, `/showcase/` → `/sandbox` (all 8 `/sandbox-media/*.jpg` photos), and transparent `/illustrations/*.webp` assets in Light & Dark mode.",
+    ],
+  },
+  {
+    id: "2026-12-09s9o",
+    date: "December 9, 2026",
+    title: "Zero Open Dependabot Security Alerts Across Both Spark Repositories",
+    staffOnly: true,
+    items: [
+      "Upgraded the final 9 vulnerable transitive Python dependencies in `spark-api` `uv.lock` (`anyio 4.14.2/4.16.0`, `sqlparse 0.6.1`, `protobuf 6.33.6`, `httplib2 0.32.1`, `requests 2.34.2`, `h2 4.4.1`, `idna 3.21`, `pygments 2.21.0`, `pytest 9.2.0`) and synced `uv.lock` onto `main`, bringing both `spark-api` (down from 204) and `spark-front-client` to 0 open Dependabot alerts.",
+    ],
+  },
+  {
+    id: "2026-12-09s8o",
+    date: "December 9, 2026",
+    title: "Photorealistic Meadowlark Botanicals Retail Field-Proof Suite for /sandbox",
+    staffOnly: true,
+    items: [
+      "Replaced the placeholder inline SVGs in `/sandbox` (`pilot/sandbox.py`) with 8 consistent, Nano Banana-generated `Meadowlark Botanicals` retail audit photographs served from `/sandbox-media/*.jpg` — including two camera-locked Before/After restock shelf pairs (`3 → 6 facings` at Greenway Barton Creek and `2 + OOS gap → 4 facings` at Sunbelt #218 Oakridge), an OOS gap + missing tag audit, a missing shelf-tag co-op audit, an endcap display, and a live tasting table + cooler shot.",
+      "Added same-origin `/sandbox-media/**` CDN caching across `admin` and `client` Firebase Hosting targets so PhotoLightbox, Before/After sliders, and 16:9 Buyer QBR `.pptx` exports embed the real JPEG retail proof seamlessly.",
+    ],
+  },
+  {
+    id: "2026-12-09s6o",
+    date: "December 9, 2026",
+    title: "Calendar By-BA Staffing Grid & Coverage Rail, Selectable Talent Table & Bulk Nudges, Strawberry Cleanup & Route Splits",
+    staffOnly: true,
+    items: [
+      "Added an admin-only By BA weekly staffing grid on /calendar (backed by `calendarStaffingWeek`) with a pinned Open shifts lane, weekly hours, estimated labor totals, compliance readiness badges, and daily labor rollups, paired with a collapsible right-hand Coverage rail showing live shifts, open rescue/cover requests with 1-click Assign BA, and upcoming US retail holidays.",
+      "Upgraded /talent with a Table / Cards view toggle, segment tabs (All, Ready to Book, Missing Compliance, Brand Certified, In College), batched live compliance readiness columns (`ambassadorsReadiness`) and inferred US timezones, plus a floating bulk bar for Add to Talent Pool, Send Readiness Nudge (`sendBulkReadinessNudge`), and CSV export.",
+      "Eliminated Strawberry 0.345 deprecation warnings across guardrail extensions and `cssVariables` scalar mapping, synced upgraded `pyproject.toml` and `uv.lock` onto `spark-api` `main` to clear Dependabot alerts, and lazy-split `SparkAccountMap` (111 kB → 70 kB), `SparkClientDashboard` (108 kB → 67 kB), and `MasterTracker` (108 kB → 67 kB).",
+    ],
+  },
+  {
+    id: "2026-12-09s5o",
+    date: "December 9, 2026",
+    title: "Pre-Shift BA Readiness Nudges, Suppressed-Email Admin Panel, Composite DB Indexes, Dependabot Sweep & Mobile Check-In Split",
+    staffOnly: true,
+    items: [
+      "Extended `send_document_expiry_reminders` with a batched 72-hour pre-shift BA readiness pass (`documents/readiness.py`) that catches booked ambassadors missing an ICA, Wingspan/W-9 setup, or required brand/state certs, and added compact readiness pills (`Missing ICA`, `No Wingspan`, `Cert needed`) on `SparkLiveBoard` and `SmartBaMatchList`.",
+      "Added admin-only `suppressedEmails`, `unsuppressEmail`, and `emailDeliveryConfigHealth` GraphQL APIs paired with a new Email Delivery & Suppressed Addresses card (webhook/secret status pills + 1-click Unsuppress) on `/system-health`.",
+      "Added additive composite PostgreSQL indexes on `Recap`, `CustomRecap`, and `AmbassadorEvent`, upgraded 18 vulnerable Python dependencies (`Django 5.2.20`, `Pillow 13`, `PyJWT 2.15`, `WeasyPrint 70`, `cryptography 51`, `strawberry-graphql 0.345`, `pypdf 7.3`, `urllib3 2.8`, `brotli`, `certifi`, `oauthlib`), and lazy-split `SparkCheckin` (137 kB → 89 kB) and `SparkRecapsList` (118 kB → 83 kB) while keeping offline check-in pre-warming intact.",
+    ],
+  },
+  {
+    id: "2026-12-08s4o",
+    date: "December 8, 2026",
+    title: "Lazy Route Splitting, Recap DataLoader Batching, Resend Bounce Auto-Suppression & Playwright CI",
+    staffOnly: true,
+    items: [
+      "Lazy-split `SparkReports` (292 kB → 72 kB), `PlanDetail` (140 kB → 78 kB), and `RecapCustomView` (125 kB → 92 kB) — deferring `d3-geo`/`us-atlas`, Google Maps, `qrcode.react`, `DayPicker`, and heavy drawers — and trimmed oversized non-home chunks from idle login prefetch (`AppRoutes.tsx`).",
+      "Added request-scoped Strawberry DataLoader batching for `_retailer_proposal_for_admin` and `_metric_edits_for_admin` plus `_prefetched_objects_cache` reuse on `CustomRecap.custom_field` in `recaps/types.py` (zero DB migrations), and added Svix-verified `POST /api/webhooks/resend` bounce/complaint auto-suppression wired into `utils/mailer.py`.",
+      "Wired all 5 Playwright E2E specs into frontend `.github/workflows/ci.yml`, added 41 unit tests across `billing`, `insights`, `pnl`, and `upcoming`, and tightened backend Ruff CI checks to enforce `E7,E9,F402,F403,F541,F601,F63,F7,F811,F82,B006,B011,B015,B018` with zero violations.",
+    ],
+  },
+  {
+    id: "2026-12-08s3o",
+    date: "December 8, 2026",
+    title: "Cross-Tenant BA Conflict Guards, Clock-In GPS Geofencing, Bulk Date-Shift Reschedule & Light/Dark Polish",
+    staffOnly: true,
+    items: [
+      "Added cross-tenant BA double-booking and same-day drive-time turnaround conflict checks across Smart BA Matching (`staffing/conflicts.py`), `inviteAmbassadorToShift` (with explicit double-book override confirmation), and self-serve Job Board bookings, plus 1-click `.ics` downloads on confirmed Job Board shifts.",
+      "Added clock-in GPS geofence verification (`>0.5 mi` confirmation prompt on web check-in and mobile clock-in) with live-computed `Out of range (X.X mi)` badges across Live Board, Timesheets, Payroll, and Recap Quick Peek.",
+      "Added multi-event `Shift dates` bulk rescheduling (`bulkRescheduleEvents` — shift by ±N days or move to a target date with one consolidated notice) on Master Tracker, weekly/biweekly recurring series creation (`createRecurringRequestSeries`), wider Walk-ups / Clock Links layout, modernized `DataTableRelay` styling across Users/Events/Goals/Catalogs, and full Light/Dark contrast fixes across `FormDatePicker`, `TodayAttentionStrip`, `ImportConnecteamPdfModal`, `ProgramInsightsPanels`, `PlanDetail`, and `BAProfileModal`.",
+    ],
+  },
+  {
+    id: "2026-12-08opo",
+    date: "December 8, 2026",
+    title: "Security & Cost Hardening, Full Payroll/Margin Close-Out, Multi-Brand Job Boards & Cold-Boot Speed",
+    staffOnly: true,
+    items: [
+      "Closed 4 cross-tenant/role leaks (`record_public_buyer_inquiry` role filter, `multiBrandPortfolio` BA/agency block + bulk N+1 fix, BA scoping on `Distributor`/`Retailer`/`RequestType`/`ProductType`/`Product` queries + public email redaction, and `eventDashboard` `Goal` IDOR + per-user `goalsProgress` cache isolation), wired `POS_INBOUND_EMAIL_SECRET` fail-closed auth, hardened `public_provider_submission_view` & webhook HTML escaping/atomic counters, and fixed hardcoded `year = 2026` dashboard quarters.",
+      "Enforced `is_daily_spend_cap_exceeded()` centrally in `utils/ai_text.py`, added tight rate limits + 10-minute PDF caching on public receipt/PDF endpoints, switched 7 batch OpenAI callers to `service_tier='flex'`, fixed `recap_quality.py` transient-error cache poisoning & race, set Cloud Run `--timeout=900`, registered `send-overdue-invoice-reminders`, `generate-faq-proposals`, `check-pilot-lifecycle`, `refresh-product-knowledge` (`action=refresh_all`), and `sales-assist` renewals in Cloud Scheduler + `check_cron_health`, added Postgres `pg_try_advisory_lock` on long AI/billing crons, and backed `pilot/lifecycle.py` dedupe in `WorkspaceAuditLog`.",
+      "Fixed 24h Shift Confirmations (SMS/email 1-tap `/api/public/confirm-shift/<token>`), `evaluate_noshow_cascades` `confirmation_requested_at` guard, and `PublicRescueClaimView` (`AmbassadorJob` rate, `EventConfirmation`, and no-show unapproval); wired all 15 `PayrollTimesheet` close-out fields + Wingspan CSV/auto-reconciliation into `/timesheet`, live Gross Margin into `/pnl` & `/campaign-cost`, agency-wide Unbilled Revenue Rollup into `/billing`, cross-brand Ops Clean Queue on `/approvals`, `mergeRetailers`, `RecapReceiptsPanel` in Quick Peek, multi-brand + retail `/jobs/:token` (pay rates, backup waitlist, `?ref=` referrals), and `Mark Ready & Notify Client` on recap decks.",
+      "Scoped `report_cache` & `sidebar_counts_cache` by mutated `tenant_id`, fixed dead `tenants/dashboard/signals.py` keys, converted `brand_chat_stream` and cached `thumb_views` to async ASGI + cache-backed media rate limits, stopped mid-request JWT DB disconnects, batched `hours_check` & `submit_checkin_recap`, cut ~500+ KB from frontend cold boot/detail bundles (removing `framer-motion`/`react-color`, splitting `whatsNewClient.ts` out of staff notes, parallelizing serial Relay waterfalls), added native iOS HEIC decode before the 1.46 MB WASM fallback, pre-warmed offline check-in chunks, revoked `RecapForm` blob URLs, and fixed root `<ErrorBoundary>` + Tailwind dark-mode sync.",
+    ],
+  },
+  {
+    id: "2026-12-08uxo",
+    date: "December 8, 2026",
+    title: "Ops AI Copilot Rescue, POS Auto-De-Inflation, Billing/Payroll Engine & Mobbin UX Polish",
+    staffOnly: true,
+    items: [
+      "Fixed all 4 Admin Ops AI tools (`admin_ops_tools.py` `deleted_at` FieldErrors), `brand_chat/service.py` tenant/source/recap link bugs, `get_rebates_summary` (`amount`/`ocr_amount`), daily ops digest `CustomRecap` blindspot, weekly digest cancelled-event exclusions, cache invalidation (`AuditLogEntry` + high-churn ignores + 5s stamp memo), saved-view filter forwarding, Cloud Scheduler sync parity, and DB-mirrored AI spend caps.",
+      "Added `.xlsx` POS email ingestion (`openpyxl`) with automatic high-confidence AI alias resolution, automatic OCR `CrewPurchaseAdjustment` staging from brand receipt line items, 1-click `generateDraftInvoiceFromEvents` + PDF invoice emails + overdue AR reminders, two-way staffing/brand-kit handoff alerts, 6 new webhook events with Slack/Teams CTA buttons, GPS `far_override` `hours_check` rules, web check-in referral completion, expanded payroll close-out, `AmbassadorRating` + photo quality scoring in Smart BA Matching, and `BaProductQuestion` FAQ + pilot lifecycle crons.",
+      "Eliminated the 60s `SparkLiveBoard` Suspense flash, cleared mobile floating bulk bars above `SparkMobileDock`, gated `SparkInventory` deletes behind `SparkConfirm`, fixed `SparkApprovals` filter dead-ends and `ClientFieldProofStrip` `recapShareOrigin()`, lifted Clock In above the fold on `SparkCheckin`, unified `/today` and `/live-board` triage controls, and added `VisionTelemetry` (`RecapPhotoTag` setting/crowd/SKU verification) plus `get_voice_intelligence` and `get_activation_plan_pacing` MCP tools.",
+    ],
+  },
+  {
+    id: "2026-12-08wdo",
+    date: "December 8, 2026",
+    title: "Weekly Brand Intelligence Detector Payload Hardening",
+    staffOnly: true,
+    items: [
+      "Fixed `KeyError: 'bucket'` in `brand_insights.weekly_detectors.detect_store_fatigue_rebook` by indexing `build_repeat_visit_curve.by_visit_ordinal` rows on their canonical `key` field (with `bucket` fallback) and cleaning trailing punctuation on `recommended_cadence`.",
+      "Hardened `detect_msrp_price_drift` to parse string `median_price` / `latest_price` values and `store_name` labels from `build_shelf_voice_hub`, and updated `detect_sku_retailer_mismatch` to read `SkuRetailerPerformance.retailer_name` so weekly cron runs resolve real store and banner names cleanly.",
+    ],
+  },
+  {
+    id: "2026-12-08clo",
+    date: "December 8, 2026",
+    title: "Closed-Loop Buyer Inquiry Audit Logs, 72h OOS Pre-Shift Guardrail, NTB Economics & Digest Durable Media",
+    staffOnly: true,
+    items: [
+      "Persisted public `/pitch/:token` and `/program/:token` buyer inquiries in `WorkspaceAuditLog(category='buyer_inquiry')` with instant `PushNotification(kind='buyer_inquiry')` fanout, `buyerInquiries(tenantId)` + `inquiryCount` GraphQL fields, canonical `pitchPublicUrl` links on `SharedDeckEngagementStrip`, and `openSheet=1` wave auto-open on `SparkAccountMap`.",
+      "Added `merchandisingLift` (cooler/endcap multiplier, promo-tag lift, price tiers, and repeat-visit before/after shelf pairs) to `/pitch/:token` and OOXML `.pptx` exports (`buyerDeckPptx.ts`), smart heatmap shift + quadrant SKU presets and restock guardrails in `WaveScheduleSheet`, and `upcomingLowStockShifts` / `ClientLiveSummary.lowStockAlerts` 72-hour pre-shift OOS checks.",
+      "Upgraded Monday `ExecutiveSummaryMailer` with `units_sold`, `conversion_pct`, durable private-media photo thumbnails (`media_url(..., durable=True)`), reorder/stockout leads, and `client.igniteproductions.co` client deep links; added NTB CAC fields across `demoBudgetPacingAndLeaderboard` & `TrialToSaleFunnel`, `shelfBeforeAfter` + `fieldSignals` on `storeProfile` & `/store-dossier/:token`, and `oneVisitWinners` + `sweetSpotCallout` on `tenantRepeatVisitCurve`.",
+    ],
+  },
+  {
+    id: "2026-12-08upo",
+    date: "December 8, 2026",
+    title: "Unbranded Clock + Photos-Only Standing Check-In Mode (`photosOnly`)",
+    staffOnly: true,
+    items: [
+      "Added `is_unbranded_photos_only_checkin` and `strip_for_photos_only` in `ambassadors/checkin_web.py` (plus preview, SMS, and shift-history scrubbing) so unbranded standing check-in links strip all brand names, colors, logos, and recap questions from public responses.",
+      "Updated `setup_kalshi_checkin` to configure a 0-field `Shift Photos` template and neutral `Photos` bucket on `KA-FE8ZXR` while safely archiving any legacy recap template with historical submissions onto a non-default event type.",
+      "Streamlined `SparkCheckin`, `TimesheetIdentify`, `RecapForm`, `checkinSteps`, and `ShiftReceiptCard` for `photosOnly` links so field staff see only neutral Spark chrome, clock in/out controls, and photo upload.",
+    ],
+  },
+  {
+    id: "2026-12-08mbo",
+    date: "December 8, 2026",
+    title: "Top-Bar Clean Recap Fast-Triage Pills, Shelf Telemetry Lift Builders & Throttled Deck Open Alerts",
+    staffOnly: true,
+    items: [
+      "Surfaced 1-click `Clean to approve (N)` and `Needs Eyes (N)` triage filter pills directly beside `Approve Clean (N)` in the Recaps top bar so ops can review or batch-approve zero-flag recaps without opening `+ More`.",
+      "Added `shelfPlacementLift`, `priceElasticity`, `posHaloCurve`, and Monday-aligned `weeklyUnits` builders on `tenantProgramDashboardInsights`, plus `chain` and non-paperwork shelf `photoUrl` enrichment on `accountMapStoreSignals`.",
+      "Wired 4-hour throttled brand-only `PushNotification` (`buyer_deck_opened`) alerts in `record_pitch_deck_view` whenever a shared Buyer Proof Pack is opened.",
+    ],
+  },
+  {
+    id: "2026-12-08pdo",
+    date: "December 8, 2026",
+    title: "Logged-In Multi-Receipt Gate Parity, Check-In Sticky Section Bar & Pinned Recap Presets",
+    staffOnly: true,
+    items: [
+      "Extended server-side multi-receipt enforcement parity (`_assert_ba_recap_no_multiple_receipts`) to logged-in `createCustomRecap` / `updateCustomRecap` and forwarded `blobName` on `readReceiptPhoto`.",
+      "Upgraded mobile check-in (`RecapForm` & `RecapPhotoStep`) with a compact sticky section jump bar (`Details · Samples · Photos` + live `N left ↓` / `Ready ✓` pill) and a prominent 1-tap `Retake 1 receipt` button on blocked receipt tiles.",
+      "Surfaced pinned filter view chips and `+ Pin view` directly beside the Recaps filter bar (fixing tenant-switch refresh and adding a 1-click `Needs review · 14d` starter preset for staff).",
+    ],
+  },
+  {
+    id: "2026-12-08mr",
+    date: "December 8, 2026",
+    title: "Tightened One-Receipt-Per-Photo Enforcement (Server Gate, Draft Persistence & OCR Fallback)",
+    staffOnly: true,
+    items: [
+      "Hardened walk-up check-in so multi-receipt photos can no longer slip past the one-receipt-per-photo gate via fast submits, page reloads, or OCR fallbacks.",
+      "Raised the client submit OCR wait to 9s (matching the 8s backend deadline), persisted `multipleReceiptsCount` flags in localStorage + server `WalkupRecapDraft` so iOS tab discards and refreshes keep the red blocker badge, and forwarded `blobName` on `/receipt-read`.",
+      "Added a corroborated GCP Cloud Vision dual-receipt heuristic fallback (`estimate_ocr_receipt_count`), a 24-hour server verdict cache keyed by both `blobName` and `sha256`, and a server-side `RecapMultipleReceipts` 400 gate on `POST /api/public/checkin/<code>/recap` with fast low-detail checks for uncached receipt blobs.",
+    ],
+  },
+];
+
+export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s14o",
+  "2026-12-09s14",
+  "2026-12-09s13o",
+  "2026-12-09s13",
+  "2026-12-09s12o",
+  "2026-12-09s11o",
+  "2026-12-09s10o",
+  "2026-12-09s10",
+  "2026-12-09s9o",
+  "2026-12-09s8o",
+  "2026-12-09s7",
+  "2026-12-09s6o",
+  "2026-12-09s6",
+  "2026-12-09s5o",
+  "2026-12-09s5",
+  "2026-12-08s4o",
+  "2026-12-08s4",
+  "2026-12-08s3o",
+  "2026-12-08s2",
+  "2026-12-08fm",
+  "2026-12-08opo",
+  "2026-12-08op",
+  "2026-12-08uxo",
+  "2026-12-08ux",
+  "2026-12-08wdo",
+  "2026-12-08clo",
+  "2026-12-08cl",
+  "2026-12-08upo",
+  "2026-12-08mbo",
+  "2026-12-08mb",
+  "2026-12-08pdo",
+  "2026-12-08pd",
+  "2026-12-08mr",
+];
+
+const RECENT_BY_ID = new Map<string, WhatsNewEntry>(
+  [...RECENT_STAFF_WHATS_NEW, ...RECENT_CLIENT_WHATS_NEW].map((entry) => [
+    entry.id,
+    entry,
+  ]),
+);
+
+export const RECENT_WHATS_NEW: WhatsNewEntry[] = RECENT_WHATS_NEW_ORDER.map(
+  (id) => RECENT_BY_ID.get(id),
+).filter((entry): entry is WhatsNewEntry => entry !== undefined);
+
+export function recentWhatsNewFor(isClient: boolean): WhatsNewEntry[] {
+  return isClient ? RECENT_CLIENT_WHATS_NEW : RECENT_WHATS_NEW;
+}

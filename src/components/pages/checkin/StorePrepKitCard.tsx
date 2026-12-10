@@ -253,6 +253,31 @@ export function StorePrepKitCard({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [setupZoomOpen]);
+  const precacheSetupUrl = (kit?.idealSetupImageUrl ?? "").trim();
+  useEffect(() => {
+    if (!precacheSetupUrl) return;
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    const payload = {
+      type: "SPARK_CHECKIN_PRECACHE_MEDIA",
+      urls: [precacheSetupUrl],
+    };
+    try {
+      const ctrl = navigator.serviceWorker.controller;
+      if (ctrl) {
+        ctrl.postMessage(payload);
+        return;
+      }
+      void navigator.serviceWorker.ready
+        .then((reg) => {
+          reg.active?.postMessage(payload);
+        })
+        .catch(() => {});
+    } catch {
+      /* ignore SW messaging failures in restricted webviews */
+    }
+  }, [precacheSetupUrl]);
   if (!storePrepKitHasContent(kit) || !kit) return null;
 
   const canPlayAudio = Boolean(origin && code && session);

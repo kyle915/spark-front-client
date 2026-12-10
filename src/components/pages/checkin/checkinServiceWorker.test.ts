@@ -6,7 +6,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-type Handler = (event: { request: Request; respondWith: (p: Promise<Response>) => void; waitUntil?: (p: Promise<unknown>) => void }) => void;
+type SwEvent = {
+  request?: Request;
+  data?: unknown;
+  respondWith?: (p: Promise<Response>) => void;
+  waitUntil?: (p: Promise<unknown>) => void;
+};
+type Handler = (event: SwEvent) => void;
 
 function loadWorker(fetchImpl: (req: Request) => Promise<Response>) {
   const store = new Map<string, Map<string, Response>>();
@@ -19,6 +25,9 @@ function loadWorker(fetchImpl: (req: Request) => Promise<Response>) {
       },
       match: async (req: Request | string) =>
         map.get(typeof req === "string" ? req : req.url)?.clone(),
+      keys: async () => [...map.keys()],
+      delete: async (req: Request | string) =>
+        map.delete(typeof req === "string" ? req : req.url),
       addAll: async () => {},
     };
   };
@@ -49,7 +58,17 @@ function loadWorker(fetchImpl: (req: Request) => Promise<Response>) {
     });
     return out;
   };
-  return { dispatch, store };
+  const postMessage = async (data: unknown) => {
+    let pending: Promise<unknown> | undefined;
+    handlers.message?.({
+      data,
+      waitUntil: (p) => {
+        pending = p;
+      },
+    });
+    if (pending) await pending;
+  };
+  return { dispatch, postMessage, store };
 }
 
 const API = "https://api.example.test/api/public/checkin/LD-1/preview?program=7";
@@ -206,5 +225,71 @@ describe("check-in service worker: recap preview", () => {
     await pending;
 
     expect(deleted).toEqual(["spark-checkin-shell-v3", "spark-checkin-shell-v4"]);
+  });
+
+  it("pre-caches Ideal Tasting Table Setup photo via SPARK_CHECKIN_PRECACHE_MEDIA and serves it offline", async () => {
+    const setupUrl =
+      "https://storage.googleapis.com/spark-media/brand-kit/setup/42/ideal_setup_123.jpg";
+    let online = true;
+    const w = loadWorker(async () => {
+      if (!online) throw new Error("network offline");
+      return withType(
+        new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        }),
+        "cors",
+      );
+    });
+
+    await w.postMessage({
+      type: "SPARK_CHECKIN_PRECACHE_MEDIA",
+      urls: [setupUrl],
+    });
+    expect(w.store.get("spark-checkin-media-v1")?.has(setupUrl)).toBe(true);
+
+    // Go offline and verify cached photo is still served cleanly.
+    online = false;
+    const cachedResp = await w.dispatch(setupUrl);
+    expect(cachedResp).toBeDefined();
+    const res = await cachedResp!;
+    expect(res.ok).toBe(true);
+    expect(res.headers.get("content-type")).toBe("image/jpeg");
+  });
+
+  it("never caches captive-portal HTML or 500 errors in spark-checkin-media-v1", async () => {
+    const setupUrl =
+      "https://storage.googleapis.com/spark-media/brand-kit/setup/42/ideal_setup_999.jpg";
+    const portal = loadWorker(async () =>
+      withType(
+        new Response("<html>Captive Wi-Fi Login</html>", {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        }),
+        "cors",
+      ),
+    );
+    await portal.postMessage({
+      type: "SPARK_CHECKIN_PRECACHE_MEDIA",
+      urls: [setupUrl],
+    });
+    expect(portal.store.get("spark-checkin-media-v1")?.has(setupUrl) ?? false).toBe(
+      false,
+    );
+
+    const errWorker = loadWorker(async () =>
+      withType(
+        new Response("internal error", {
+          status: 500,
+          headers: { "content-type": "text/plain" },
+        }),
+        "cors",
+      ),
+    );
+    await (await errWorker.dispatch(setupUrl))!;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(
+      errWorker.store.get("spark-checkin-media-v1")?.has(setupUrl) ?? false,
+    ).toBe(false);
   });
 });

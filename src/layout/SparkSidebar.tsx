@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { fetchQuery } from "react-relay";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
@@ -22,7 +22,7 @@ import { useAuthStore } from "@/store/authStore";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
 import useSparkRole from "@/hooks/useSparkRole";
-import TenantPicker from "./TenantPicker";
+const TenantPicker = lazy(() => import("./TenantPicker"));
 import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import useSidebarCounts from "@/hooks/useSidebarCounts";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -53,7 +53,6 @@ import {
   Settings,
   CalendarClock,
   HelpCircle,
-  Radio,
   CalendarRange,
   Inbox,
   Plus,
@@ -64,10 +63,7 @@ import {
   Truck,
   Tags,
   ClipboardList,
-  Route,
   QrCode,
-  LayoutGrid,
-  MailCheck,
   Plug,
   BookOpen,
   Palette,
@@ -402,11 +398,6 @@ const SECTIONS: NavSection[] = [
     ],
   },
 ];
-
-void Radio;
-void Route;
-void LayoutGrid;
-void MailCheck;
 
 // Icons referenced for future expansion / future Billing page — kept
 // imported so the linter doesn't strip them before we wire those entries.

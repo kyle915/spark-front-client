@@ -4,6 +4,7 @@ import {
   Camera,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   Image as ImageIcon,
   Layers,
@@ -13,6 +14,7 @@ import {
   RotateCcw,
   Sparkles,
   Square,
+  Store,
   Upload,
 } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
@@ -22,13 +24,19 @@ import {
   fetchBrandKitStudioStatus,
   generateIdealTastingSetup,
   generatePitchCoverBanner,
+  generateRetailShelfConcept,
   generateSkuStudioPackshot,
   revertSkuStudioPackshot,
   type BrandKitStudioStatus,
   type IdealTastingSetupResult,
   type PitchCoverResult,
+  type ShelfConceptResult,
   type SkuPackshotResult,
 } from "./brandKitStudioClient";
+import {
+  collectBrandVisualPackEntries,
+  downloadBrandVisualPackZip,
+} from "./brandVisualPackZip";
 
 export interface StudioSkuOption {
   readonly id: string;
@@ -60,6 +68,14 @@ const PITCH_COVER_STYLE_PRESETS = [
   "Modern cold-case retail hero (chilled architectural backdrop, premium beverage lighting)",
   "Warm hospitality lifestyle (brushed oak surface, golden hour rim lighting)",
   "Clean minimalist buyer lineup (high-contrast gallery aesthetic, balanced negative space)",
+] as const;
+
+const SHELF_CONCEPT_FORMAT_PRESETS = [
+  "Natural grocer chilled cold-box (eye-level grab-and-go shelf, crisp LED lighting)",
+  "Specialty grocery aisle endcap (stacked multi-SKU brand block, warm overhead spotlight)",
+  "Club store pallet endcap display (high-impact bulk stack, crisp warehouse lighting)",
+  "Neighborhood bottle shop / craft market cooler door (glass-front chilled display)",
+  "Checkout impulse cooler & grab-and-go front-end rack (high-visibility front-facing)",
 ] as const;
 
 type BatchSkuStatus = "queued" | "running" | "done" | "error" | "stopped";
@@ -137,6 +153,22 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
   const [generatingCover, setGeneratingCover] = useState(false);
   const [coverResult, setCoverResult] = useState<PitchCoverResult | null>(null);
   const [copiedCoverUrl, setCopiedCoverUrl] = useState(false);
+
+  // Tool 4: Retailer Endcap / Cold-Box Concept Visualizer (16:9)
+  const [shelfFormat, setShelfFormat] = useState<string>(
+    SHELF_CONCEPT_FORMAT_PRESETS[0],
+  );
+  const [targetRetailer, setTargetRetailer] = useState("");
+  const [shelfNotes, setShelfNotes] = useState("");
+  const [generatingShelf, setGeneratingShelf] = useState(false);
+  const [shelfResult, setShelfResult] = useState<ShelfConceptResult | null>(
+    null,
+  );
+  const [copiedShelfUrl, setCopiedShelfUrl] = useState(false);
+
+  // 1-Click Brand Visual Pack (.zip) exporter
+  const [packingZip, setPackingZip] = useState(false);
+  const [zipProgress, setZipProgress] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialSkuId && activeSkus.some((s) => s.id === initialSkuId)) {
@@ -386,6 +418,57 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
     }
   };
 
+  const canGenerateShelf = Boolean(status?.available) && !generatingShelf;
+
+  const handleGenerateShelfConcept = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canGenerateShelf) return;
+    setGeneratingShelf(true);
+    try {
+      const res = await generateRetailShelfConcept({
+        tenantId,
+        retailFormat: shelfFormat,
+        targetRetailer,
+        conceptNotes: shelfNotes,
+      });
+      setShelfResult(res);
+      setStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              shelfConceptImageUrl: res.imageUrl,
+              shelfConceptNote: res.note,
+              shelfConceptFormat: res.retailFormat ?? shelfFormat,
+            }
+          : prev,
+      );
+      showAlert(
+        "Generated 16:9 retailer shelf placement concept and saved it to your Brand Visual Pack.",
+        "success",
+      );
+      onAssetUpdated();
+    } catch (err) {
+      showAlert(
+        err instanceof Error
+          ? err.message
+          : "Could not generate retailer shelf placement concept.",
+        "error",
+      );
+    } finally {
+      setGeneratingShelf(false);
+    }
+  };
+
+  const handleCopyShelfUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedShelfUrl(true);
+      window.setTimeout(() => setCopiedShelfUrl(false), 1800);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+
   const canGenerateSetup = Boolean(status?.available) && !generatingSetup;
 
   const handleGenerateIdealSetup = async (e: React.FormEvent) => {
@@ -433,7 +516,67 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
     coverResult?.imageUrl ?? status?.pitchCoverImageUrl ?? null;
   const currentPitchCoverNote =
     coverResult?.note ?? status?.pitchCoverNote ?? "";
+  const currentShelfConceptUrl =
+    shelfResult?.imageUrl ?? status?.shelfConceptImageUrl ?? null;
+  const currentShelfConceptNote =
+    shelfResult?.note ?? status?.shelfConceptNote ?? "";
   const skuWithPhotosCount = activeSkus.filter((s) => Boolean(s.imageUrl)).length;
+
+  const visualPackEntries = useMemo(
+    () =>
+      collectBrandVisualPackEntries({
+        tenantName,
+        activeSkus,
+        idealSetupImageUrl: currentIdealSetupUrl,
+        pitchCoverImageUrl: currentPitchCoverUrl,
+        shelfConceptImageUrl: currentShelfConceptUrl,
+      }),
+    [
+      tenantName,
+      activeSkus,
+      currentIdealSetupUrl,
+      currentPitchCoverUrl,
+      currentShelfConceptUrl,
+    ],
+  );
+
+  const handleDownloadVisualPack = async () => {
+    if (packingZip || visualPackEntries.length === 0) return;
+    setPackingZip(true);
+    setZipProgress(`Packing 0/${visualPackEntries.length}…`);
+    try {
+      const res = await downloadBrandVisualPackZip(
+        {
+          tenantName,
+          activeSkus,
+          idealSetupImageUrl: currentIdealSetupUrl,
+          pitchCoverImageUrl: currentPitchCoverUrl,
+          shelfConceptImageUrl: currentShelfConceptUrl,
+        },
+        {
+          onProgress: (completed, total) => {
+            setZipProgress(`Packing ${completed}/${total}…`);
+          },
+        },
+      );
+      showAlert(
+        res.skippedCount > 0
+          ? `Downloaded ${res.filename} (${res.includedCount} assets packed, ${res.skippedCount} skipped).`
+          : `Downloaded ${res.filename} with ${res.includedCount} brand visual${res.includedCount === 1 ? "" : "s"}.`,
+        res.skippedCount > 0 ? "warning" : "success",
+      );
+    } catch (err) {
+      showAlert(
+        err instanceof Error
+          ? err.message
+          : "Could not download Brand Visual Pack.",
+        "error",
+      );
+    } finally {
+      setPackingZip(false);
+      setZipProgress(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -470,17 +613,48 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
           </p>
         </div>
 
-        {trainingUrl ? (
-          <a
-            href={trainingUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="spark-btn-ghost px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 no-underline shrink-0"
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="download-brand-visual-pack-btn"
+            disabled={packingZip || visualPackEntries.length === 0}
+            onClick={() => void handleDownloadVisualPack()}
+            className="spark-btn-ghost px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title={
+              visualPackEntries.length > 0
+                ? `Bundle ${visualPackEntries.length} brand visuals into an organized .zip archive`
+                : "Add a SKU photo or generate a visual first"
+            }
           >
-            Preview BA Training Hub
-            <ExternalLink size={13} />
-          </a>
-        ) : null}
+            {packingZip ? (
+              <>
+                <Loader2 size={13} className="animate-spin" />
+                {zipProgress || "Packing .zip…"}
+              </>
+            ) : (
+              <>
+                <Download size={13} />
+                Download Visual Pack (.zip)
+                {visualPackEntries.length > 0 ? (
+                  <span className="chip chip-sm chip-muted ml-0.5">
+                    {visualPackEntries.length}
+                  </span>
+                ) : null}
+              </>
+            )}
+          </button>
+          {trainingUrl ? (
+            <a
+              href={trainingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="spark-btn-ghost px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 no-underline shrink-0"
+            >
+              Preview BA Training Hub
+              <ExternalLink size={13} />
+            </a>
+          ) : null}
+        </div>
       </div>
 
       {statusError || (status && !status.available) ? (
@@ -1296,6 +1470,214 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                     {coverResult.skuCountReferenced > 0
                       ? `Referenced ${coverResult.skuCountReferenced} SKU photo${coverResult.skuCountReferenced === 1 ? "" : "s"}`
                       : "Published to Buyer Decks"}
+                  </span>
+                ) : null}
+              </div>
+            </form>
+          </div>
+        </section>
+
+        {/* TOOL 4: Retailer Endcap / Cold-Box Shelf Concept Visualizer (16:9) */}
+        <section
+          data-testid="studio-shelf-concept-card"
+          className="spark-card p-6 lg:col-span-12 space-y-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1 max-w-2xl">
+              <div className="flex items-center gap-2">
+                <Store
+                  size={17}
+                  strokeWidth={1.85}
+                  style={{ color: "var(--spark-text-secondary)" }}
+                />
+                <h3 className="text-base font-semibold m-0">
+                  Retailer Endcap &amp; Cold-Box Concept Visualizer
+                </h3>
+              </div>
+              <p
+                className="text-xs m-0 leading-relaxed"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Show retail buyers exactly how {tenantName}&apos;s brand block
+                will look stocked on their shelves or cold boxes
+                {skuWithPhotosCount > 0
+                  ? ` (auto-referencing up to ${Math.min(4, skuWithPhotosCount)} real SKU packshots)`
+                  : ""}
+                {targetMsrp ? ` with a $${targetMsrp.replace(/^\$/, "")} shelf tag` : ""}
+                . Saves straight into your downloadable Brand Visual Pack.
+              </p>
+            </div>
+            <span className="chip chip-sm chip-muted">
+              16:9 Line-Review Concept
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7">
+              {currentShelfConceptUrl ? (
+                <div
+                  className="rounded-xl overflow-hidden"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <div className="aspect-[16/9] w-full overflow-hidden bg-black/5">
+                    <img
+                      src={currentShelfConceptUrl}
+                      alt={`${tenantName} retailer shelf placement concept`}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="p-3 flex flex-wrap items-center justify-between gap-2">
+                    <p
+                      className="text-xs m-0 leading-snug flex-1 min-w-[180px]"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {currentShelfConceptNote ||
+                        "Active 16:9 retail shelf placement concept saved to your Brand Visual Pack."}
+                    </p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyShelfUrl(currentShelfConceptUrl)}
+                        className="spark-btn-ghost px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Copy size={12} />
+                        {copiedShelfUrl ? "Copied URL" : "Copy URL"}
+                      </button>
+                      <span className="chip chip-sm chip-lime">
+                        Live in Visual Pack
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className="aspect-[16/9] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-1.5"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px dashed var(--spark-border)",
+                  }}
+                >
+                  <p className="text-xs font-semibold m-0">
+                    No retailer shelf placement concept generated yet
+                  </p>
+                  <p
+                    className="text-[11px] m-0 max-w-md"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Generate a photorealistic 16:9 cold-box or endcap mockup
+                    with your real SKU labels so category buyers can picture
+                    your brand block on day one.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => void handleGenerateShelfConcept(e)}
+              className="lg:col-span-5 space-y-3.5"
+            >
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="studio-shelf-format"
+                  className="block text-xs font-semibold"
+                >
+                  Retail fixture &amp; placement format
+                </label>
+                <select
+                  id="studio-shelf-format"
+                  value={shelfFormat}
+                  onChange={(e) => setShelfFormat(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2 text-xs"
+                  style={FIELD_STYLE}
+                >
+                  {SHELF_CONCEPT_FORMAT_PRESETS.map((preset) => (
+                    <option key={preset} value={preset}>
+                      {preset}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="studio-shelf-retailer"
+                  className="block text-xs font-semibold"
+                >
+                  Optional target retailer aesthetic
+                </label>
+                <input
+                  id="studio-shelf-retailer"
+                  type="text"
+                  maxLength={80}
+                  value={targetRetailer}
+                  onChange={(e) => setTargetRetailer(e.target.value)}
+                  placeholder="e.g. Sprouts, Erewhon, Whole Foods, Total Wine"
+                  className="w-full rounded-xl px-3 py-2 text-xs"
+                  style={FIELD_STYLE}
+                />
+                <p
+                  className="text-[11px] m-0"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Guides fixture materials and lighting only — never prints
+                  third-party store logos.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="studio-shelf-notes"
+                  className="block text-xs font-semibold"
+                >
+                  Optional merchandising direction
+                </label>
+                <textarea
+                  id="studio-shelf-notes"
+                  rows={3}
+                  maxLength={280}
+                  value={shelfNotes}
+                  onChange={(e) => setShelfNotes(e.target.value)}
+                  placeholder="e.g. 4 facings per flavor at eye level, clean chilled glass doors, subtle promo neck-hanger callout."
+                  className="w-full rounded-xl px-3 py-2 text-xs resize-y"
+                  style={FIELD_STYLE}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <button
+                  type="submit"
+                  disabled={!canGenerateShelf}
+                  className="spark-btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {generatingShelf ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      Generating Shelf Concept…
+                    </>
+                  ) : currentShelfConceptUrl ? (
+                    <>
+                      <RefreshCw size={14} />
+                      Regenerate 16:9 Shelf Concept
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} />
+                      Generate 16:9 Shelf Concept
+                    </>
+                  )}
+                </button>
+                {shelfResult?.ok ? (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs font-semibold"
+                    style={{ color: "var(--spark-ok-ink)" }}
+                  >
+                    <CheckCircle2 size={14} />
+                    {shelfResult.skuCountReferenced > 0
+                      ? `Referenced ${shelfResult.skuCountReferenced} SKU photo${shelfResult.skuCountReferenced === 1 ? "" : "s"}`
+                      : "Saved to Brand Visual Pack"}
                   </span>
                 ) : null}
               </div>

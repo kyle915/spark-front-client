@@ -102,9 +102,11 @@ function buildPitchGalleryItems(
 function MiniSlidePreview({
   slide,
   accentHex,
+  coverImageUrl,
 }: {
   slide: PitchSlideDescriptor;
   accentHex: string;
+  coverImageUrl?: string | null;
 }) {
   if (slide.id.startsWith("photos-") && "photos" in slide) {
     const thumbs = slide.photos.slice(0, 3);
@@ -125,6 +127,42 @@ function MiniSlidePreview({
   }
 
   if (slide.id === "cover") {
+    if (coverImageUrl) {
+      return (
+        <div className="grid grid-cols-12 gap-1.5 h-10 items-center">
+          <div className="col-span-7 space-y-1.5">
+            <div
+              className="h-2 w-full rounded-sm"
+              style={{ background: "#14160f", opacity: 0.85 }}
+            />
+            <div
+              className="h-1.5 w-3/4 rounded-sm"
+              style={{ background: "#c8ccbe" }}
+            />
+            <div className="grid grid-cols-4 gap-0.5 pt-0.5">
+              {[0, 1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="h-2 rounded-[2px]"
+                  style={{
+                    background: n === 3 ? accentHex : "#eeefe8",
+                    opacity: n === 3 ? 0.85 : 1,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="col-span-5 h-full rounded-[4px] overflow-hidden bg-[#14160f]">
+            <img
+              src={coverImageUrl}
+              alt=""
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="space-y-1.5 h-10 flex flex-col justify-center">
         <div
@@ -264,6 +302,7 @@ export function PitchSlideFilmstrip({
   activeSlide,
   onSelect,
   accentHex,
+  coverImageUrl,
   presenting = false,
   onTogglePresent,
 }: {
@@ -271,6 +310,7 @@ export function PitchSlideFilmstrip({
   activeSlide: number;
   onSelect: (index: number) => void;
   accentHex: string;
+  coverImageUrl?: string | null;
   presenting?: boolean;
   onTogglePresent?: () => void;
 }) {
@@ -392,7 +432,11 @@ export function PitchSlideFilmstrip({
               >
                 <div className="h-1 w-full shrink-0" style={{ background: accentHex }} />
                 <div className="p-2 flex-1 flex flex-col justify-between gap-2">
-                  <MiniSlidePreview slide={s} accentHex={accentHex} />
+                  <MiniSlidePreview
+                    slide={s}
+                    accentHex={accentHex}
+                    coverImageUrl={coverImageUrl}
+                  />
                   <div className="flex items-baseline justify-between gap-1.5">
                     <span
                       className="text-[11px] font-semibold truncate"
@@ -988,50 +1032,124 @@ const PublicPitch: React.FC = () => {
         <div className="p-6 sm:p-8 space-y-6">
           {slide.id === "cover" ? (
             <div className="space-y-6">
-              <div className="space-y-2.5">
-                <p
-                  className="mono text-[11px] font-semibold uppercase tracking-widest"
-                  style={{ color: muted }}
-                >
-                  {brandDisplayName || "Brand"} · Retail Buyer QBR
-                  {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
-                </p>
-                <h1
-                  className="display text-3xl sm:text-5xl font-bold"
-                  style={{
-                    color: ink,
-                    letterSpacing: "-0.035em",
-                    lineHeight: 1.05,
-                  }}
-                >
-                  {data.title || "Buyer Pitch Deck"}
-                </h1>
-                {data.subtitle ? (
-                  <p className="text-lg" style={{ color: muted }}>
-                    {data.subtitle}
-                  </p>
-                ) : null}
-                <p className="text-sm tab-num" style={{ color: muted }}>
-                  {[periodLabel, scopeLabel].filter(Boolean).join(" · ")}
-                </p>
-              </div>
-
-              {sellStory ? (
-                <div
-                  className="rounded-xl p-5"
-                  style={{
-                    background: "#f8f8f4",
-                    border: `1px solid ${border}`,
-                  }}
-                >
-                  <p
-                    className="text-[15px] sm:text-base leading-relaxed"
-                    style={{ color: ink }}
-                  >
-                    {sellStory}
-                  </p>
+              {data.brand?.pitchCoverImageUrl ? (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="space-y-2.5">
+                      <p
+                        className="mono text-[11px] font-semibold uppercase tracking-widest"
+                        style={{ color: muted }}
+                      >
+                        {brandDisplayName || "Brand"} · Retail Buyer QBR
+                        {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
+                      </p>
+                      <h1
+                        className="display text-3xl sm:text-4xl font-bold"
+                        style={{
+                          color: ink,
+                          letterSpacing: "-0.035em",
+                          lineHeight: 1.06,
+                        }}
+                      >
+                        {data.title || "Buyer Pitch Deck"}
+                      </h1>
+                      {data.subtitle ? (
+                        <p className="text-base sm:text-lg" style={{ color: muted }}>
+                          {data.subtitle}
+                        </p>
+                      ) : null}
+                      <p className="text-sm tab-num" style={{ color: muted }}>
+                        {[periodLabel, scopeLabel].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    {sellStory ? (
+                      <div
+                        className="rounded-xl p-4"
+                        style={{
+                          background: "#f8f8f4",
+                          border: `1px solid ${border}`,
+                        }}
+                      >
+                        <p
+                          className="text-sm sm:text-[15px] leading-relaxed"
+                          style={{ color: ink }}
+                        >
+                          {sellStory}
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="lg:col-span-5 space-y-2">
+                    <div
+                      data-testid="public-pitch-deck-cover-hero"
+                      className="aspect-[16/9] w-full rounded-xl overflow-hidden"
+                      style={{
+                        background: "#14160f",
+                        border: `1px solid ${border}`,
+                        boxShadow: "0 8px 24px -14px rgba(20, 22, 15, 0.25)",
+                      }}
+                    >
+                      <img
+                        src={data.brand.pitchCoverImageUrl}
+                        alt={`${brandDisplayName || "Brand"} buyer pitch cover`}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    {data.brand.pitchCoverNote ? (
+                      <p className="text-xs leading-snug" style={{ color: muted }}>
+                        {data.brand.pitchCoverNote}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
-              ) : null}
+              ) : (
+                <>
+                  <div className="space-y-2.5">
+                    <p
+                      className="mono text-[11px] font-semibold uppercase tracking-widest"
+                      style={{ color: muted }}
+                    >
+                      {brandDisplayName || "Brand"} · Retail Buyer QBR
+                      {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
+                    </p>
+                    <h1
+                      className="display text-3xl sm:text-5xl font-bold"
+                      style={{
+                        color: ink,
+                        letterSpacing: "-0.035em",
+                        lineHeight: 1.05,
+                      }}
+                    >
+                      {data.title || "Buyer Pitch Deck"}
+                    </h1>
+                    {data.subtitle ? (
+                      <p className="text-lg" style={{ color: muted }}>
+                        {data.subtitle}
+                      </p>
+                    ) : null}
+                    <p className="text-sm tab-num" style={{ color: muted }}>
+                      {[periodLabel, scopeLabel].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+
+                  {sellStory ? (
+                    <div
+                      className="rounded-xl p-5"
+                      style={{
+                        background: "#f8f8f4",
+                        border: `1px solid ${border}`,
+                      }}
+                    >
+                      <p
+                        className="text-[15px] sm:text-base leading-relaxed"
+                        style={{ color: ink }}
+                      >
+                        {sellStory}
+                      </p>
+                    </div>
+                  ) : null}
+                </>
+              )}
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                 {[
@@ -3211,6 +3329,7 @@ const PublicPitch: React.FC = () => {
                     activeSlide={clampedSlide}
                     onSelect={setActiveSlide}
                     accentHex={accentHex}
+                    coverImageUrl={data.brand?.pitchCoverImageUrl}
                     presenting={presenting}
                     onTogglePresent={handleTogglePresent}
                   />

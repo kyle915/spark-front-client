@@ -5,9 +5,18 @@ import {
   fetchBrandKitStudioStatus,
   generateIdealTastingSetup,
   generatePitchCoverBanner,
+  generateRetailShelfConcept,
   generateSkuStudioPackshot,
   revertSkuStudioPackshot,
 } from "./brandKitStudioClient";
+import {
+  buildBrandVisualPackFilename,
+  buildBrandVisualPackZip,
+  collectBrandVisualPackEntries,
+  detectImageExtension,
+} from "./brandVisualPackZip";
+import { buildBuyerDeckPptxZip } from "@/public/pitch/buyerDeckPptx";
+import type { PitchPayload } from "@/public/pitch/pitchDeckTypes";
 import { fetchAdminAiTelemetry } from "@/components/settings/adminAiTelemetryClient";
 import {
   parseStorePrepKit,
@@ -160,12 +169,35 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
     expect(studioPanelSrc).toContain("studio-packshot-compare-slider");
     expect(studioPanelSrc).toContain("studio-batch-polish-panel");
     expect(studioPanelSrc).toContain("studio-pitch-cover-card");
+    expect(studioPanelSrc).toContain("studio-shelf-concept-card");
+    expect(studioPanelSrc).toContain("download-brand-visual-pack-btn");
+    expect(brandKitSrc).toContain("brand-kit-visual-pack-btn");
 
     const pitchSrc = readFileSync(
       resolve(__dirname, "../../../public/pitch/PublicPitch.tsx"),
       "utf8",
     );
     expect(pitchSrc).toContain("public-pitch-hero-cover");
+    expect(pitchSrc).toContain("public-pitch-deck-cover-hero");
+
+    const topbarModalSrc = readFileSync(
+      resolve(__dirname, "../../../layout/TopbarInfoModal.tsx"),
+      "utf8",
+    );
+    expect(topbarModalSrc).toContain("whatsNewClientRecent");
+    expect(topbarModalSrc).toContain("whats-new-load-archive-btn");
+
+    const bellSrc = readFileSync(
+      resolve(__dirname, "../../../layout/NotificationBell.tsx"),
+      "utf8",
+    );
+    expect(bellSrc).toContain("NotificationBellPopover");
+
+    const sidebarSrc = readFileSync(
+      resolve(__dirname, "../../../layout/SparkSidebar.tsx"),
+      "utf8",
+    );
+    expect(sidebarSrc).toContain('lazy(() => import("./TenantPicker"))');
 
     const settingsSrc = readFileSync(
       resolve(__dirname, "../settings/SparkSettings.tsx"),
@@ -280,5 +312,155 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
     expect(parsedKit?.idealSetupImageUrl).toBe("https://cdn.example.com/setup.jpg");
     expect(parsedKit?.idealSetupNote).toBe("Forward-facing chilled lineup");
     expect(storePrepKitHasContent(parsedKit)).toBe(true);
+  });
+
+  it("posts JSON for Retailer Shelf Concept and builds an organized Brand Visual Pack .zip", async () => {
+    localStorage.setItem("@token", "jwt-shelf");
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const jpgBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const webpBytes = new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+    ]);
+
+    expect(detectImageExtension(pngBytes)).toBe("png");
+    expect(detectImageExtension(jpgBytes)).toBe("jpg");
+    expect(detectImageExtension(webpBytes)).toBe("webp");
+    expect(
+      buildBrandVisualPackFilename(
+        "Meadowlark Botanicals!",
+        new Date(2026, 11, 9),
+      ),
+    ).toBe("Meadowlark_Botanicals_Visual_Pack_2026-12-09.zip");
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            blobName: "brand-kit/shelf-concept/42/shelf.jpg",
+            imageUrl: "https://cdn.example.com/brand-kit/shelf-concept/42/shelf.jpg",
+            note: "Sprouts · Eye-level cold box",
+            retailFormat: "Natural grocer chilled cold-box",
+            model: "gpt-image-2.6-sunburst",
+            skuCountReferenced: 2,
+            estimatedCostUsd: 0.08,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    const shelf = await generateRetailShelfConcept({
+      tenantId: "42",
+      retailFormat: "Natural grocer chilled cold-box",
+      targetRetailer: "Sprouts",
+      conceptNotes: "4 facings per flavor",
+    });
+    expect(shelf.ok).toBe(true);
+    expect(shelf.skuCountReferenced).toBe(2);
+    expect(String(fetchSpy.mock.calls[0][0])).toContain(
+      "/api/brand-kit/studio/shelf-concept",
+    );
+
+    const entries = collectBrandVisualPackEntries({
+      tenantName: "Meadowlark Botanicals",
+      activeSkus: [
+        { id: "1", name: "Yuzu Ginger 12oz", imageUrl: "https://cdn.example.com/sku1.png" },
+        { id: "2", name: "No Photo SKU", imageUrl: null },
+      ],
+      idealSetupImageUrl: "https://cdn.example.com/setup.jpg",
+      pitchCoverImageUrl: "https://cdn.example.com/cover.jpg",
+      shelfConceptImageUrl: shelf.imageUrl,
+    });
+    expect(entries).toHaveLength(4);
+
+    const pack = await buildBrandVisualPackZip(
+      {
+        tenantName: "Meadowlark Botanicals",
+        activeSkus: [
+          { id: "1", name: "Yuzu Ginger 12oz", imageUrl: "https://cdn.example.com/sku1.png" },
+        ],
+        idealSetupImageUrl: "https://cdn.example.com/setup.jpg",
+        pitchCoverImageUrl: "https://cdn.example.com/cover.jpg",
+        shelfConceptImageUrl: shelf.imageUrl,
+      },
+      {
+        now: new Date("2026-12-09T18:00:00Z"),
+        fetcher: async (input) => {
+          const u = String(input);
+          if (u.includes("sku1.png")) {
+            return new Response(pngBytes, {
+              status: 200,
+              headers: { "Content-Type": "image/png" },
+            });
+          }
+          if (u.includes("cover.jpg")) {
+            return new Response("missing", { status: 404 });
+          }
+          return new Response(jpgBytes, {
+            status: 200,
+            headers: { "Content-Type": "image/jpeg" },
+          });
+        },
+      },
+    );
+
+    expect(pack.includedCount).toBe(3);
+    expect(pack.skippedCount).toBe(1);
+    expect(pack.includedPaths).toEqual([
+      "01_SKU_Packshots/Yuzu_Ginger_12oz.png",
+      "02_Field_Merchandising/Ideal_Tasting_Table_Setup.jpg",
+      "03_Buyer_Pitch_Assets/Retailer_Shelf_Placement_Concept_16x9.jpg",
+    ]);
+    const readme = await pack.zip.file("README.txt")?.async("string");
+    expect(readme).toContain("Meadowlark Botanicals — Spark Brand Visual Pack");
+    expect(readme).toContain("01_SKU_Packshots/Yuzu_Ginger_12oz.png");
+    expect(readme).toContain("Buyer Proof Pack Cover (16:9) (HTTP 404)");
+  });
+
+  it("embeds the 16:9 Buyer Pitch Cover into exported PowerPoint (.pptx) Slide 1", async () => {
+    const jpgBytes = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46,
+      0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0xff, 0xd9,
+    ]);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(jpgBytes, {
+        status: 200,
+        headers: { "Content-Type": "image/jpeg" },
+      }),
+    );
+
+    const payload: PitchPayload = {
+      title: "Meadowlark Q4 Retail Buyer Pitch",
+      brandName: "Meadowlark Botanicals",
+      retailerFilter: "Greenway Market",
+      marketFilter: "TX",
+      periodStart: "2026-09-01",
+      periodEnd: "2026-12-01",
+      sellStory: "Strong velocity across specialty grocery cold boxes.",
+      brand: {
+        name: "Meadowlark Botanicals",
+        primary: "#2B4C08",
+        pitchCoverImageUrl: "https://cdn.example.com/brand-kit/pitch-cover/42/cover.jpg",
+        pitchCoverNote: "Editorial limestone lineup",
+      },
+      kpis: {
+        totalVisits: 18,
+        storesActivated: 9,
+        totalSamplesDistributed: 2400,
+        repObservedUnits: 620,
+      },
+      photos: [],
+    };
+
+    const { zip } = await buildBuyerDeckPptxZip(payload, { fetchPhotos: true });
+    const slide1Xml = await zip.file("ppt/slides/slide1.xml")?.async("string");
+    const slide1Rels = await zip
+      .file("ppt/slides/_rels/slide1.xml.rels")
+      ?.async("string");
+    expect(slide1Xml).toContain('name="CoverHeroBanner"');
+    expect(slide1Xml).toContain("Editorial limestone lineup");
+    expect(slide1Rels).toContain("../media/image1.jpeg");
+    expect(zip.file("ppt/media/image1.jpeg")).not.toBeNull();
   });
 });

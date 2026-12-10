@@ -6,6 +6,7 @@
  * - POST `/api/brand-kit/studio/sku-packshot/revert`
  * - POST `/api/brand-kit/studio/ideal-setup`
  * - POST `/api/brand-kit/studio/pitch-cover`
+ * - POST `/api/brand-kit/studio/shelf-concept`
  */
 
 export interface BrandKitStudioStatus {
@@ -18,6 +19,9 @@ export interface BrandKitStudioStatus {
   idealSetupNote: string;
   pitchCoverImageUrl?: string | null;
   pitchCoverNote?: string;
+  shelfConceptImageUrl?: string | null;
+  shelfConceptNote?: string;
+  shelfConceptFormat?: string;
   reason: string | null;
 }
 
@@ -58,6 +62,17 @@ export interface PitchCoverResult {
   imageUrl: string;
   note: string;
   style?: string;
+  model: string;
+  skuCountReferenced: number;
+  estimatedCostUsd: number;
+}
+
+export interface ShelfConceptResult {
+  ok: boolean;
+  blobName: string;
+  imageUrl: string;
+  note: string;
+  retailFormat?: string;
   model: string;
   skuCountReferenced: number;
   estimatedCostUsd: number;
@@ -250,4 +265,36 @@ export async function generatePitchCoverBanner(args: {
     );
   }
   return (await resp.json()) as PitchCoverResult;
+}
+
+export async function generateRetailShelfConcept(args: {
+  tenantId: string;
+  retailFormat?: string;
+  targetRetailer?: string;
+  conceptNotes?: string;
+}): Promise<ShelfConceptResult> {
+  const url = `${apiOrigin()}/api/brand-kit/studio/shelf-concept`;
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...authHeader(),
+    },
+    body: JSON.stringify({
+      tenantId: args.tenantId,
+      retailFormat: args.retailFormat?.trim() || "",
+      targetRetailer: args.targetRetailer?.trim() || "",
+      conceptNotes: args.conceptNotes?.trim() || "",
+    }),
+  });
+  if (!resp.ok) {
+    throw new Error(
+      await parseErrorMessage(
+        resp,
+        "Retailer shelf placement concept generation failed",
+      ),
+    );
+  }
+  return (await resp.json()) as ShelfConceptResult;
 }
