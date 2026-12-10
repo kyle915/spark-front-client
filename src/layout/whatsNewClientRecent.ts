@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s30",
+    date: "December 10, 2026",
+    title: "Filtered Schedule Summary Strip, Recap Filter & 1-Click Schedule Brief in My Requests",
+    items: [
+      "Added a compact filtered-slice summary strip above the My Requests table showing booked vs. pending counts, upcoming events awaiting staffing within 72 hours, and overdue recaps for the active filter slice.",
+      "Added a Recap status filter (Recap due, Recap submitted, No recap owed yet) alongside 1-click summary pills to isolate upcoming unstaffed events or overdue recaps instantly.",
+      "Added a 1-click Copy Schedule Brief button (also available in Actions) to copy a clean, paste-ready summary of booked, pending, awaiting-staffing, and overdue-recap events for team updates.",
+    ],
+  },
+  {
     id: "2026-12-10s29",
     date: "December 10, 2026",
     title: "Full-App Resilient Photo Loading, Interactive Shelf & Voice Hub & Account Map Territory Tools",

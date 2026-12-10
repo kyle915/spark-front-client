@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s30o",
+    date: "December 10, 2026",
+    title: "Master Tracker Filtered Summary Strip, Recap Due Slice & 1-Click Staffing & Dispatch Brief",
+    staffOnly: true,
+    items: [
+      "Added a zero-extra-network-request filtered-slice summary strip (`trackerDispatchBrief.ts` + `MasterTracker.tsx`) showing live slice scope, booked vs. pending counts, unstaffed shifts within the next 72 hours (excluding drop-only seeding tactics), and overdue recaps.",
+      "Added a `Recap` filter popover (`Recap due`, `Recap submitted`, `No recap owed yet`) wired into `TrackerSavedViews.tsx`, plus interactive 1-click `unstaffed ≤72h` and `overdue recaps` filter pills directly inside the hairline summary bar.",
+      "Added 1-click `Copy Dispatch Brief` (in both the summary strip and the Actions menu) that copies a paste-ready ops/RMM thread brief covering pipeline totals, next-72h unstaffed priority shifts with RMM tags, open shift swaps, awaiting-approval requests, and overdue recaps.",
+    ],
+  },
+  {
     id: "2026-12-10s29o",
     date: "December 10, 2026",
     title: "Pre-Approval Out-of-Template SKU & Sales-Math Checks, Quick-Peek Inline Cleanup, Full-App Photo Fallback & Shelf/Map Upgrades",
@@ -378,6 +389,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s30o",
+  "2026-12-10s30",
   "2026-12-10s29o",
   "2026-12-10s29",
   "2026-12-10s28o",

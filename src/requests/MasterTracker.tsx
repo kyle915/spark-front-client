@@ -115,6 +115,14 @@ import {
 import ProgramSwitch from "@/field/ProgramSwitch";
 import { isTorchTenant } from "@/field/torch";
 import { isRecapDue } from "../lib/recapDue";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import {
+  computeTrackerSliceSummary,
+  formatTrackerDispatchBrief,
+  formatTrackerFilterContextLabel,
+  VALID_TRACKER_RECAP_FILTERS,
+  type TrackerRecapFilter,
+} from "./trackerDispatchBrief";
 
 /**
  * Spark v2 — Master Tracker
@@ -2114,6 +2122,7 @@ const MasterTrackerInner: React.FC<{
   sortMode: "date-desc" | "date-asc" | "venue" | "status";
   marketFilter: string;
   schedulingFilter: string;
+  recapFilter: TrackerRecapFilter;
   planId: string | null;
   mentionables: Mentionable[];
   listRefreshKey: number;
@@ -2142,6 +2151,7 @@ const MasterTrackerInner: React.FC<{
   sortMode,
   marketFilter,
   schedulingFilter,
+  recapFilter,
   planId,
   mentionables,
   listRefreshKey,
@@ -2413,15 +2423,19 @@ const MasterTrackerInner: React.FC<{
     onTypesChange([...set].sort((a, b) => a.localeCompare(b)));
   }, [allRows, onTypesChange]);
 
-  // REQ-number search and activation-type filter apply over loaded rows.
+  // REQ-number search, activation-type, and recap-status filters apply over loaded rows.
   const rows = useMemo(() => {
     const byReq = reqNeedle
       ? allRows.filter((r) => reqCodeOf(r.id).includes(reqNeedle))
       : allRows;
-    const base =
+    const byType =
       typeFilter !== "all"
         ? byReq.filter((r) => r.type === typeFilter)
         : byReq;
+    const base =
+      recapFilter !== "all"
+        ? byType.filter((r) => r.recapStatus === recapFilter)
+        : byType;
     const out = [...base];
     if (reqNeedle) return out;
     switch (sortMode) {
@@ -2471,7 +2485,7 @@ const MasterTrackerInner: React.FC<{
       });
     }
     return out;
-  }, [allRows, sortMode, reqNeedle, groupBy, typeFilter]);
+  }, [allRows, sortMode, reqNeedle, groupBy, typeFilter, recapFilter]);
 
   const patchedRows = useMemo(() => {
     if (!rowEdits || Object.keys(rowEdits).length === 0) return rows;
@@ -2658,6 +2672,17 @@ export default function MasterTracker() {
   const [markets, setMarkets] = useState<string[]>([]);
   // Scheduling-status filter — server-side via schedulingStatus.
   const [schedulingFilter, setSchedulingFilter] = useState<string>("all");
+  // Recap-status filter — client-side over loaded rows (due / submitted / none).
+  const [recapFilter, setRecapFilter] = useState<TrackerRecapFilter>("all");
+  const [briefCopied, setBriefCopied] = useState(false);
+  const briefCopiedTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (briefCopiedTimerRef.current != null) {
+        window.clearTimeout(briefCopiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const updateStatusFilter = (nextStatus: string) => {
     startFilterTransition(() => {
@@ -2735,6 +2760,7 @@ export default function MasterTracker() {
       sortMode,
       marketFilter,
       schedulingFilter,
+      recapFilter,
     }),
     [
       activeStatus,
@@ -2745,6 +2771,7 @@ export default function MasterTracker() {
       sortMode,
       marketFilter,
       schedulingFilter,
+      recapFilter,
     ],
   );
   const applyView = (v: TrackerViewSnapshot) => {
@@ -2755,6 +2782,8 @@ export default function MasterTracker() {
     // "custom" would have no range to apply — fall back to all dates.
     const nextRange = foundRange === "custom" ? "all" : foundRange;
     const nextMarket = v.marketFilter ?? "all";
+    const nextRecap =
+      VALID_TRACKER_RECAP_FILTERS.find((r) => r === v.recapFilter) ?? "all";
     setSearchInput(v.search ?? "");
     startFilterTransition(() => {
       setActiveStatus(nextStatus);
@@ -2772,6 +2801,7 @@ export default function MasterTracker() {
       setMarketFilter(nextMarket);
       setCustomRange(null);
       setSchedulingFilter(v.schedulingFilter ?? "all");
+      setRecapFilter(nextRecap);
     });
     setSearchParams(
       buildTrackerUrlParams(searchParams, {
@@ -2830,6 +2860,7 @@ export default function MasterTracker() {
     dateRange,
     marketFilter,
     schedulingFilter,
+    recapFilter,
   ]);
   const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => {
@@ -3045,6 +3076,101 @@ export default function MasterTracker() {
     trackerStatusCount(activeStatus, counts, total),
   );
   const exportScope = trackerExportScope(visibleRows.length, exportMatching);
+  const sliceSummary = useMemo(
+    () => computeTrackerSliceSummary(visibleRows),
+    [visibleRows],
+  );
+  const trackerBrandName = useMemo(
+    () => tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || "Brand",
+    [tenantMeta?.requestUrlName, tenantSlug],
+  );
+  const activePlanName = useMemo(
+    () => (planId ? (planList.find((p) => p.id === planId)?.name ?? null) : null),
+    [planId, planList],
+  );
+  const activeRmmName = useMemo(
+    () =>
+      rmmFilter !== "all"
+        ? (rmmList.find((r) => r.id === rmmFilter)?.name ?? null)
+        : null,
+    [rmmFilter, rmmList],
+  );
+  const hasClientSideNarrowing = typeFilter !== "all" || recapFilter !== "all";
+  const sliceScopeText = useMemo(() => {
+    if (visibleRows.length === 0) return "0 rows";
+    if (!hasClientSideNarrowing && exportMatching > visibleRows.length) {
+      return `${visibleRows.length.toLocaleString("en-US")} of ${exportMatching.toLocaleString("en-US")} loaded`;
+    }
+    return `${visibleRows.length.toLocaleString("en-US")} ${visibleRows.length === 1 ? "row" : "rows"}`;
+  }, [visibleRows.length, hasClientSideNarrowing, exportMatching]);
+  const copyDispatchBrief = useCallback(async () => {
+    if (visibleRows.length === 0) {
+      useAlertStore.getState().showAlert("Nothing loaded to brief.", "info");
+      return;
+    }
+    const filterLabel = formatTrackerFilterContextLabel({
+      activeStatus,
+      dateRange,
+      customRange,
+      marketFilter,
+      schedulingFilter,
+      recapFilter,
+      rmmLabel: activeRmmName,
+      typeFilter,
+      planName: activePlanName,
+      search,
+      isClient,
+    });
+    const brief = formatTrackerDispatchBrief({
+      brandName: trackerBrandName,
+      filterLabel,
+      rows: visibleRows,
+      matchingCount: hasClientSideNarrowing ? undefined : exportMatching,
+      isClient,
+    });
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      if (briefCopiedTimerRef.current != null) {
+        window.clearTimeout(briefCopiedTimerRef.current);
+      }
+      briefCopiedTimerRef.current = window.setTimeout(
+        () => setBriefCopied(false),
+        2000,
+      );
+      useAlertStore
+        .getState()
+        .showAlert(
+          isClient
+            ? "Schedule & recap brief copied."
+            : "Staffing & dispatch brief copied.",
+          "success",
+        );
+    } catch {
+      useAlertStore
+        .getState()
+        .showAlert(
+          "Couldn't access the clipboard. Please copy from a secure browser tab.",
+          "warning",
+        );
+    }
+  }, [
+    visibleRows,
+    activeStatus,
+    dateRange,
+    customRange,
+    marketFilter,
+    schedulingFilter,
+    recapFilter,
+    activeRmmName,
+    typeFilter,
+    activePlanName,
+    search,
+    isClient,
+    trackerBrandName,
+    hasClientSideNarrowing,
+    exportMatching,
+  ]);
   const exportTitle =
     visibleRows.length === 0
       ? "Nothing to export"
@@ -3154,6 +3280,7 @@ export default function MasterTracker() {
     dateRange !== "all" || customRange !== null,
     marketFilter !== "all",
     schedulingFilter !== "all",
+    recapFilter !== "all",
     sortMode !== "date-desc",
     Boolean(planId),
     rmmFilter !== "all",
@@ -3171,6 +3298,7 @@ export default function MasterTracker() {
       setCustomRange(null);
       setMarketFilter("all");
       setSchedulingFilter("all");
+      setRecapFilter("all");
       setRmmFilter("all");
       setTypeFilter("all");
       setSortMode("date-desc");
@@ -3346,6 +3474,28 @@ export default function MasterTracker() {
                       ? `Export scope: ${exportScope}. Not the full tracker unless every matching row is loaded.`
                       : "Nothing loaded to export."}
                   </p>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="px-3 py-2 rounded-xl text-sm font-semibold text-left spark-row-hover disabled:opacity-50 cursor-pointer"
+                    style={{ color: "var(--spark-text)", background: "transparent" }}
+                    disabled={visibleRows.length === 0}
+                    title={
+                      isClient
+                        ? "Copy a paste-ready schedule and recap status summary for this filtered view"
+                        : "Copy a paste-ready staffing, 72h coverage, and overdue recap brief for ops or RMM threads"
+                    }
+                    onClick={() => {
+                      void copyDispatchBrief();
+                      setSheetMenuOpen(false);
+                    }}
+                  >
+                    {briefCopied
+                      ? "Brief copied"
+                      : isClient
+                        ? "Copy Schedule Brief"
+                        : "Copy Dispatch Brief"}
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -3615,6 +3765,21 @@ export default function MasterTracker() {
                   { value: STAFFING_STAFFED, label: "Ambassador assigned" },
                 ]}
               />
+              <TrackerFilterPopover
+                label="Recap"
+                value={recapFilter}
+                onChange={(v) =>
+                  startFilterTransition(() =>
+                    setRecapFilter(v as TrackerRecapFilter),
+                  )
+                }
+                options={[
+                  { value: "all", label: "All recaps" },
+                  { value: "due", label: "Recap due" },
+                  { value: "submitted", label: "Recap submitted" },
+                  { value: "none", label: "No recap owed yet" },
+                ]}
+              />
               {tenantId ? (
                 <TrackerFilterPopover
                   label="RMM"
@@ -3762,6 +3927,171 @@ export default function MasterTracker() {
           </Suspense>
         )}
 
+        {rowsReady &&
+        (visibleRows.length > 0 ||
+          recapFilter !== "all" ||
+          schedulingFilter === STAFFING_UNSTAFFED) ? (
+          <div
+            data-testid="tracker-slice-summary-strip"
+            role="region"
+            aria-label="Filtered schedule summary"
+            className="spark-tracker-slice-bar"
+          >
+            <div className="spark-tracker-slice-metrics">
+              <span
+                className="mono text-[10px] uppercase tracking-[0.14em]"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Slice · {sliceScopeText}
+              </span>
+              <span className="spark-tracker-slice-sep" aria-hidden="true" />
+              <span
+                data-testid="tracker-slice-booked-pending"
+                className="inline-flex flex-wrap items-center gap-1.5"
+              >
+                <span>
+                  <strong
+                    className="tab-num font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {sliceSummary.bookedCount.toLocaleString("en-US")}
+                  </strong>{" "}
+                  booked
+                </span>
+                <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
+                  ·
+                </span>
+                <span>
+                  <strong
+                    className="tab-num font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {sliceSummary.pendingCount.toLocaleString("en-US")}
+                  </strong>{" "}
+                  pending
+                </span>
+                {sliceSummary.completedCount > 0 ? (
+                  <>
+                    <span aria-hidden="true" style={{ color: "var(--spark-text-meta)" }}>
+                      ·
+                    </span>
+                    <span>
+                      <strong
+                        className="tab-num font-semibold"
+                        style={{ color: "var(--spark-text)" }}
+                      >
+                        {sliceSummary.completedCount.toLocaleString("en-US")}
+                      </strong>{" "}
+                      done
+                    </span>
+                  </>
+                ) : null}
+              </span>
+              <span className="spark-tracker-slice-sep" aria-hidden="true" />
+              <button
+                type="button"
+                data-testid="tracker-slice-unstaffed-btn"
+                aria-pressed={schedulingFilter === STAFFING_UNSTAFFED}
+                onClick={() =>
+                  startFilterTransition(() =>
+                    setSchedulingFilter((prev) =>
+                      prev === STAFFING_UNSTAFFED ? "all" : STAFFING_UNSTAFFED,
+                    ),
+                  )
+                }
+                title={
+                  schedulingFilter === STAFFING_UNSTAFFED
+                    ? "Show all staffing states"
+                    : "Filter tracker to shifts with no ambassador assigned"
+                }
+                className={[
+                  "spark-tracker-slice-pill",
+                  schedulingFilter === STAFFING_UNSTAFFED
+                    ? "is-active"
+                    : sliceSummary.unstaffed72hCount > 0
+                      ? "is-alert"
+                      : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <strong className="tab-num font-semibold">
+                  {sliceSummary.unstaffed72hCount.toLocaleString("en-US")}
+                </strong>
+                <span>
+                  {isClient
+                    ? "awaiting staffing ≤72h"
+                    : "unstaffed ≤72h"}
+                  {!isClient &&
+                  sliceSummary.unstaffedUpcomingCount >
+                    sliceSummary.unstaffed72hCount
+                    ? ` (${sliceSummary.unstaffedUpcomingCount.toLocaleString("en-US")} upcoming)`
+                    : ""}
+                </span>
+              </button>
+              <button
+                type="button"
+                data-testid="tracker-slice-recap-due-btn"
+                aria-pressed={recapFilter === "due"}
+                onClick={() =>
+                  startFilterTransition(() =>
+                    setRecapFilter((prev) => (prev === "due" ? "all" : "due")),
+                  )
+                }
+                title={
+                  recapFilter === "due"
+                    ? "Show all recap states"
+                    : "Filter loaded slice to past activations with an overdue recap"
+                }
+                className={[
+                  "spark-tracker-slice-pill",
+                  recapFilter === "due"
+                    ? "is-active"
+                    : sliceSummary.overdueRecapsCount > 0
+                      ? "is-alert"
+                      : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <strong className="tab-num font-semibold">
+                  {sliceSummary.overdueRecapsCount.toLocaleString("en-US")}
+                </strong>
+                <span>
+                  {sliceSummary.overdueRecapsCount === 1
+                    ? "overdue recap"
+                    : "overdue recaps"}
+                </span>
+              </button>
+            </div>
+            <button
+              type="button"
+              data-testid="tracker-copy-dispatch-brief-btn"
+              disabled={visibleRows.length === 0}
+              onClick={() => void copyDispatchBrief()}
+              title={
+                isClient
+                  ? "Copy a paste-ready schedule and recap status summary for this filtered view"
+                  : "Copy a paste-ready staffing, 72h coverage, and overdue recap brief for ops or RMM threads"
+              }
+              className="spark-tracker-slice-brief-btn"
+            >
+              {briefCopied ? (
+                <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
+              ) : (
+                <Copy size={12.5} strokeWidth={1.9} aria-hidden="true" />
+              )}
+              <span>
+                {briefCopied
+                  ? "Brief copied"
+                  : isClient
+                    ? "Copy Schedule Brief"
+                    : "Copy Dispatch Brief"}
+              </span>
+            </button>
+          </div>
+        ) : null}
+
         {/* Table */}
         <Suspense
           fallback={
@@ -3784,6 +4114,7 @@ export default function MasterTracker() {
             sortMode={sortMode}
             marketFilter={marketFilter}
             schedulingFilter={schedulingFilter}
+            recapFilter={recapFilter}
             planId={planId}
             selectedIds={selectedIds}
             onToggleSelect={toggleSelect}

@@ -28,6 +28,7 @@ export type TrackerViewSnapshot = {
   sortMode?: string;
   marketFilter?: string;
   schedulingFilter?: string;
+  recapFilter?: string;
 };
 
 type SavedView = { name: string; v: TrackerViewSnapshot };
