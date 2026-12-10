@@ -14,10 +14,8 @@ import {
 import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkEmptyState from "@/shared/SparkEmptyState";
-import {
-  PilotQueriesBuyerReportPageQuery,
-  PilotQueriesExportBuyerReportQuery,
-} from "@/api/queries/PilotQueries";
+import { PilotQueriesBuyerReportPageQuery } from "@/api/queries/PilotQueriesBuyerReportPageQuery";
+import { PilotQueriesExportBuyerReportQuery } from "@/api/queries/PilotQueriesExportBuyerReportQuery";
 import {
   PilotMutationsCompleteRebookMutation,
   PilotMutationsReassignStoreActionMutation,

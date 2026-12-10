@@ -25,7 +25,7 @@ import type { BrandChatMutationsAskMutation } from "@api/mutations/__generated__
 import type { BrandChatMutationsClearMutation } from "@api/mutations/__generated__/BrandChatMutationsClearMutation.graphql";
 import type { BrandChatMutationsReportUnhelpfulMutation } from "@api/mutations/__generated__/BrandChatMutationsReportUnhelpfulMutation.graphql";
 import type { JumpOrigin } from "@/motion/opsMotion";
-import AiMarkdown from "./AiMarkdown";
+import AiMarkdown from "./LazyAiMarkdown";
 import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
 import {

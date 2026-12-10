@@ -12,7 +12,7 @@ import type { CampaignReportAiAnswerQuery as CampaignReportAiAnswerQueryType } f
 import CampaignReportView from "./CampaignReportView";
 import { RecapDocument } from "@/recap/RecapDocument";
 import type { CampaignReportData } from "./CampaignReportView";
-import AiMarkdown from "@/components/ai/AiMarkdown";
+import AiMarkdown from "@/components/ai/LazyAiMarkdown";
 import AiChartView, { type AiChart } from "@/components/ai/AiChartView";
 import { campaignReportPublicUrl } from "@/utils/publicHosts";
 

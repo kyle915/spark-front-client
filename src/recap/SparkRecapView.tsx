@@ -18,7 +18,8 @@ import {
 import { isRecapBodyTab } from "@/recap/recapDetailTabs";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
-import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
 import { RecapPhotoReusePanel } from "./RecapPhotoReusePanel";
@@ -1174,6 +1175,30 @@ const SparkRecapInner: React.FC<{
             </p>
           </div>
           <div className="flex gap-2 flex-wrap">
+            {(() => {
+              const repeatHref = buildRepeatDemoHref({
+                isAuthenticated: true,
+                storeName:
+                  event?.request?.retailer?.name ??
+                  event?.name ??
+                  recap.name,
+                address: event?.address,
+                sourceLabel: "recap",
+              });
+              return repeatHref ? (
+                <Link
+                  to={repeatHref}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap no-underline inline-flex items-center"
+                  style={{
+                    background: "transparent",
+                    color: "var(--spark-text)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  + Book repeat demo
+                </Link>
+              ) : null;
+            })()}
             <DownloadRingButton
               busy={isPdfRunning}
               idleLabel={existingPdfUrl ? "Download PDF" : "PDF"}

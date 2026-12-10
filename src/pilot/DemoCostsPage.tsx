@@ -25,7 +25,7 @@ import {
 } from "@/store/territoryStore";
 import PilotPeriodBar from "./PilotPeriodBar";
 import { resolvePilotPeriod, type PilotRangeKey } from "./pilotPeriodFilter";
-import { PilotQueriesDemoCostsPageQuery } from "@/api/queries/PilotQueries";
+import { PilotQueriesDemoCostsPageQuery } from "@/api/queries/PilotQueriesDemoCostsPageQuery";
 import {
   PilotMutationsUpsertAgreementMutation,
   PilotMutationsUpsertCostLineMutation,

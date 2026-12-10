@@ -10,7 +10,7 @@ import {
   type FinanceExceptionStatusKind,
 } from "./pilotHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
-import { PilotQueriesFinanceQueuePageQuery } from "@/api/queries/PilotQueries";
+import { PilotQueriesFinanceQueuePageQuery } from "@/api/queries/PilotQueriesFinanceQueuePageQuery";
 import {
   PilotMutationsAssignExceptionMutation,
   PilotMutationsAttachExceptionProofMutation,

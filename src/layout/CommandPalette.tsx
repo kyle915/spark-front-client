@@ -526,7 +526,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       hint: "Action · Package a retailer-ready PDF & proof deck",
       to: "",
       Icon: Briefcase,
-      keywords: "buyer proof pack deck pdf retailer pitch readout",
+      keywords: "buyer proof pack deck pdf pptx powerpoint qbr presentation slides retailer pitch readout",
       actionBadge: "↵ BUILD",
       run: () => {
         if (!tenantId) {
@@ -567,6 +567,56 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     };
     if (q.length >= 2 && score(exportReportCsvEntry, q) > 0) {
       out.push(exportReportCsvEntry);
+    }
+
+    const powerActions: CommandEntry[] = [
+      {
+        id: "action-brand-kit-studio",
+        label: "Brand Kit Visual Studio & Asset Pack",
+        hint: "Action · Generate SKU cutouts, table setups, pitch covers & ZIP pack",
+        to: "",
+        Icon: Sparkles,
+        keywords: "studio packshots cutouts zip pitch cover table setup brand kit visual assets",
+        actionBadge: "↵ STUDIO",
+        run: () => navigate("/brand-kit"),
+      },
+      {
+        id: "action-book-repeat-demo",
+        label: "Book Store Tasting / Repeat Demo",
+        hint: "Action · Start a new store activation or repeat demo request",
+        to: "",
+        Icon: CalendarPlus,
+        keywords: "book demo repeat tasting request store activation schedule visit",
+        actionBadge: "↵ BOOK",
+        run: () => navigate("/request/create"),
+      },
+      {
+        id: "action-approved-recaps-csv",
+        label: "Approved Recaps & Export CSV",
+        hint: "Action · Browse approved field recaps, photos & CSV export",
+        to: "",
+        Icon: FileText,
+        keywords: "approved recaps export csv photos proof field reports",
+        actionBadge: "↵ OPEN",
+        run: () => navigate("/recaps/list?status=approved"),
+      },
+      {
+        id: "action-consumer-rebates-qr",
+        label: "Consumer Rebates & Table-Tent QR Sign",
+        hint: isClient
+          ? "Action · View verified trial redemptions & download 4×6 table-tent QR"
+          : "Action · Review consumer receipt claims & download 4×6 table-tent QR",
+        to: "",
+        Icon: QrCode,
+        keywords: "rebates receipts qr table tent sign coupon trial cash back",
+        actionBadge: "↵ QR",
+        run: () => navigate(isClient ? "/reports/rebates" : "/receipts"),
+      },
+    ];
+    for (const entry of powerActions) {
+      if (q.length >= 2 && score(entry, q) > 0) {
+        out.push(entry);
+      }
     }
 
     if (canToggleRole && setRole) {

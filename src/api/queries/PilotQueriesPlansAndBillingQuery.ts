@@ -1,0 +1,121 @@
+import { graphql } from "react-relay";
+
+export const PilotQueriesPlansAndBillingQuery = graphql`
+  query PilotQueriesPlansAndBillingQuery {
+    plansAndBillingOverview {
+      billingEnabled
+      stripeMode
+      stripeConfiguredRemotely
+      tenantUuid
+      tenantName
+      workspaceMode
+      businessTimezone
+      canManageBilling
+      isIgniteAdmin
+      configuredPlanCode
+      effectivePlanCode
+      planDisplayName
+      subscriptionStatus
+      pendingPlanCode
+      addonPlanCode
+      monthlyPriceUsd
+      isManagedSow
+      isPilot
+      pilotFeeUsd
+      pilotStartsAt
+      pilotEndsAt
+      currentPeriodStart
+      currentPeriodEnd
+      paidThroughAt
+      cancelAtPeriodEnd
+      hasPaymentFailure
+      paymentFailureMessage
+      recurringBillingAccepted
+      viewerAndContributorSeatsFree
+      billingSeparationNotice
+      usage {
+        monthKey
+        businessTimezone
+        completedVisitsUsed
+        includedVisits
+        effectiveVisitCap
+        remainingVisits
+        atOrOverCap
+        overageUnits
+        overageAgreementApproved
+        canBookNewVisit
+        inProgressFieldworkAlwaysAllowed
+        historicalExcludedCount
+        inProgressOrPendingCount
+        cancelledOrReversedCount
+        coBrandedVisitCount
+        nextUpgradePlan
+        countedVisits {
+          visitUuid
+          storeLabel
+          visitDate
+          completionLocalDate
+          providerName
+          submissionCount
+          coBrandSharePct
+        }
+      }
+      availablePlans {
+        planCode
+        displayName
+        tagline
+        monthlyPriceUsd
+        includedCompletedVisits
+        isQuoteOnly
+        isSelfServeSelectable
+        isCurrent
+        maxActivePrograms
+        maxOperatingProviders
+        maxPosRetailers
+        allowsBrandedForms
+        allowsApprovalsAndReminders
+        allowsExportsAndWeeklyReporting
+        allowsStoreRecommendations
+        allowsProviderCsvImports
+        allowsBrandCostTracking
+        allowsFinanceReviewQueue
+        allowsRetailerPosMeasurement
+        allowsTrackedStoreActions
+      }
+      openCheckouts {
+        stripeSessionId
+        targetPlanCode
+        quotedMonthlyPriceUsd
+        checkoutUrl
+        status
+        effectiveSummary
+      }
+    }
+    billingReadiness {
+      billingMode
+      billingEnabled
+      clientBillingHidden
+      secretKeyConfigured
+      publishableKeyConfigured
+      webhookSecretConfigured
+      corePriceConfigured
+      proPriceConfigured
+      scalePriceConfigured
+      testSimulationActive
+      webhookEndpointUrl
+      recentWebhookCount
+      failedWebhookCount
+      lastWebhookAt
+      lastWebhookEventType
+      lastWebhookStatus
+      recentWebhooks {
+        stripeEventId
+        eventType
+        processingStatus
+        livemode
+        processedAt
+        note
+      }
+    }
+  }
+`;

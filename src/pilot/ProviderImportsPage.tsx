@@ -1,7 +1,7 @@
 import React, { Suspense, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { useAuthStore } from "@/store/authStore";
-import { PilotQueriesImportsPageQuery } from "@/api/queries/PilotQueries";
+import { PilotQueriesImportsPageQuery } from "@/api/queries/PilotQueriesImportsPageQuery";
 import {
   PilotMutationsCommitCsvImportMutation,
   PilotMutationsPreviewCsvImportMutation,

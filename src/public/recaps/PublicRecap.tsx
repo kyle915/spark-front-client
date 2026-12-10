@@ -28,6 +28,7 @@ import {
   buildRecapPhotosZipFilename,
   downloadRecapPhotosZip,
 } from "@/recap/recapPhotosZip";
+import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { directThumbUrl, handleThumbError } from "@/utils/thumb";
 import { recapFileKind, recapVideoPlayUrl } from "@/utils/recapFileUrl";
 import type { CssVariablesMap } from "@/utils/tenantThemeConfig";
@@ -133,6 +134,8 @@ type PublicBrand = {
   colorScheme: string | null;
   primary: string | null;
   cssVariables: CssVariablesMap | null;
+  requestUrlName?: string | null;
+  tenantSlug?: string | null;
 };
 type PublicSignoff = {
   status: SignoffStatus | string;
@@ -921,6 +924,46 @@ const PublicRecap: React.FC = () => {
               {zipBusy ? "Zipping…" : `Photos (${photos.length})`}
             </button>
           )}
+          {(() => {
+            const repeatHref = buildRepeatDemoHref({
+              isAuthenticated: false,
+              requestUrlName: recap.brand?.requestUrlName,
+              tenantSlug: recap.brand?.tenantSlug,
+              storeName: recap.venue || recap.retailer || recap.name,
+              address: recap.address,
+              skuNames: (recap.samples ?? [])
+                .map((s) => s.name)
+                .filter((n): n is string => Boolean(n)),
+              sourceLabel: recap.date || "shared recap",
+            });
+            return repeatHref ? (
+              <a
+                href={repeatHref}
+                className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold no-underline transition hover:opacity-85"
+                style={{
+                  background: "transparent",
+                  border: "1px solid var(--recap-border, #e2e4d8)",
+                  color: "var(--recap-text, #14160f)",
+                }}
+                title="Request a follow-up demo at this store pre-filled with store and SKU details"
+              >
+                Book Repeat Demo
+              </a>
+            ) : null;
+          })()}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
+            style={{
+              background: "transparent",
+              border: "1px solid var(--recap-border, #e2e4d8)",
+              color: "var(--recap-text, #14160f)",
+            }}
+            title="Print a clean 1-page buyer summary"
+          >
+            Print 1-Pager
+          </button>
           <DownloadRingButton
             busy={pdfBusy}
             idleLabel="Download PDF"

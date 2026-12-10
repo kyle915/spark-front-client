@@ -167,7 +167,7 @@ function ExpressFormBody() {
       .filter((d) => d.name.toLowerCase().includes(q))
       .slice(0, 8);
   }, [distributorQ, distributors]);
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(searchParams.get("notes") ?? "");
   // Required scheduling choice — whether the visit is already on the
   // account's books or Ignite still needs to book it. Plain metadata,
   // no approval-flow impact. "" until the requestor picks one.

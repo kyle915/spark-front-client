@@ -49,6 +49,8 @@ type CampaignInfo = {
   name?: string;
   brandName?: string;
   tenantRequestUrlName?: string;
+  brandLogoUrl?: string | null;
+  brandVars?: Record<string, string> | null;
   headline?: string;
   description?: string;
   product?: string;
@@ -57,6 +59,28 @@ type CampaignInfo = {
   isActive?: boolean;
   heroImage?: string | null;
   productImage?: string | null;
+};
+
+type PrecheckResult = {
+  status?: string;
+  summary?: string;
+  storeName?: string;
+  purchaseDate?: string;
+  amount?: string;
+  matchedProduct?: string;
+};
+
+type ClaimStatus = {
+  receiptCode?: string;
+  stage?: "received" | "validated" | "paid" | "rejected";
+  status?: string;
+  rewardLabel?: string;
+  payoutMethod?: string;
+  maskedHandle?: string;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  paidAt?: string | null;
+  reviewNote?: string;
 };
 
 type ApiError = {
@@ -107,9 +131,19 @@ const CampaignUpload: React.FC = () => {
   const infoEndpoint = slug
     ? `${origin}/api/public/campaigns/${encodeURIComponent(slug)}`
     : "";
+  const precheckEndpoint = slug
+    ? `${origin}/api/public/campaigns/${encodeURIComponent(slug)}/precheck`
+    : "";
   const submitEndpoint = slug
     ? `${origin}/api/public/campaigns/${encodeURIComponent(slug)}/submit`
     : "";
+  const claimEndpointFor = useCallback(
+    (token: string) =>
+      slug
+        ? `${origin}/api/public/campaigns/${encodeURIComponent(slug)}/claim/${encodeURIComponent(token)}`
+        : "",
+    [origin, slug],
+  );
 
   const [campaign, setCampaign] = useState<CampaignInfo | null>(null);
   const [loadErr, setLoadErr] = useState<ApiError | null>(null);
@@ -119,7 +153,11 @@ const CampaignUpload: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const [prechecking, setPrechecking] = useState(false);
+  const [precheckInfo, setPrecheckInfo] = useState<PrecheckResult | null>(null);
+  const [precheckAutoFilled, setPrecheckAutoFilled] = useState(false);
   const pickGenRef = useRef(0);
+  const touchedFieldsRef = useRef<Set<string>>(new Set());
   const [brandVars, setBrandVars] = useState<Record<string, string> | null>(
     null,
   );
@@ -133,20 +171,35 @@ const CampaignUpload: React.FC = () => {
   const [consumerEmail, setConsumerEmail] = useState("");
   const [consumerPhone, setConsumerPhone] = useState("");
 
-  // Optional demo-attribution query params (?eventToken=... or ?eventId=...)
-  // carried on QR codes printed for a specific in-store demo.
-  const attributionParams = useMemo(() => {
-    if (typeof window === "undefined") return { eventToken: "", eventId: "" };
+  // Optional demo-attribution & stateless claim-status query params.
+  const initialQuery = useMemo(() => {
+    if (typeof window === "undefined") {
+      return { eventToken: "", eventId: "", claim: "" };
+    }
     const qs = new URLSearchParams(window.location.search);
     return {
       eventToken: (qs.get("eventToken") || qs.get("event_token") || "").trim(),
       eventId: (qs.get("eventId") || qs.get("event_id") || "").trim(),
+      claim: (qs.get("claim") || "").trim(),
     };
   }, []);
+  const attributionParams = useMemo(
+    () => ({
+      eventToken: initialQuery.eventToken,
+      eventId: initialQuery.eventId,
+    }),
+    [initialQuery.eventId, initialQuery.eventToken],
+  );
+
+  const [claimToken, setClaimToken] = useState<string>(initialQuery.claim);
+  const [claimStatus, setClaimStatus] = useState<ClaimStatus | null>(null);
+  const [claimLoading, setClaimLoading] = useState(false);
+  const [claimErr, setClaimErr] = useState<string | null>(null);
+  const [copiedStatusLink, setCopiedStatusLink] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(Boolean(initialQuery.claim));
 
   // Load campaign details on mount. A missing OR inactive campaign 404s.
   useEffect(() => {
@@ -185,14 +238,24 @@ const CampaignUpload: React.FC = () => {
     };
   }, [infoEndpoint]);
 
-  // Brand theming — only fires once the campaign resolves and we know its
-  // tenant's request_url_name. See the module docstring for why this fetch
-  // is local (into `brandVars`, applied on the Shell's own root node) rather
-  // than routed through the shared useTenantThemePublic hook.
+  // Brand theming — prefer the inline brandLogoUrl + brandVars returned on
+  // the single GET /api/public/campaigns/:slug response (1-request LTE load),
+  // falling back to GraphQL only for older payloads without inline branding.
+  const hasInlineTheme =
+    campaign?.brandVars != null && Object.keys(campaign.brandVars).length > 0;
+  const hasInlineLogo = Boolean(campaign?.brandLogoUrl);
   const tenantSlug = campaign?.tenantRequestUrlName || undefined;
-  const { tenant, hasImage } = useTenantPublic({ slug: tenantSlug });
+  const { tenant, hasImage } = useTenantPublic({
+    slug: hasInlineLogo ? undefined : tenantSlug,
+  });
+  const resolvedLogoUrl =
+    campaign?.brandLogoUrl || (hasImage ? tenant?.image : null) || null;
 
   useEffect(() => {
+    if (hasInlineTheme && campaign?.brandVars) {
+      setBrandVars(campaign.brandVars);
+      return;
+    }
     if (!tenantSlug) {
       setBrandVars(null);
       return;
@@ -222,33 +285,161 @@ const CampaignUpload: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [tenantSlug]);
+  }, [campaign?.brandVars, hasInlineTheme, tenantSlug]);
 
-  // Transcode HEIC → JPEG + downscale for LTE, then build/revoke preview URL.
-  const onPickFile = useCallback((rawFile: File | null) => {
-    const gen = ++pickGenRef.current;
-    setSubmitErr(null);
-    if (!rawFile) {
-      setPreparing(false);
-      setFile(null);
-      setPreview((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return null;
-      });
-      return;
+  const fetchClaimStatus = useCallback(
+    async (token: string) => {
+      const url = claimEndpointFor(token);
+      if (!url) return;
+      setClaimLoading(true);
+      setClaimErr(null);
+      try {
+        const res = await fetch(url);
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setClaimErr(
+            (json as ApiError).message ||
+              "We couldn't find that rebate status link.",
+          );
+          setClaimStatus(null);
+        } else {
+          setClaimStatus((json as { claim?: ClaimStatus }).claim ?? null);
+          setClaimErr(null);
+        }
+      } catch {
+        setClaimErr(
+          "We couldn't refresh your rebate status. Check your connection and try again.",
+        );
+      } finally {
+        setClaimLoading(false);
+      }
+    },
+    [claimEndpointFor],
+  );
+
+  useEffect(() => {
+    if (!claimToken) return;
+    void fetchClaimStatus(claimToken);
+  }, [claimToken, fetchClaimStatus]);
+
+  const syncClaimUrlParam = useCallback((token: string | null) => {
+    if (typeof window === "undefined") return;
+    try {
+      const url = new URL(window.location.href);
+      if (token) {
+        url.searchParams.set("claim", token);
+      } else {
+        url.searchParams.delete("claim");
+      }
+      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // Ignore history API restrictions in embedded webviews.
     }
-    setPreparing(true);
-    void (async () => {
-      const prepared = await prepareImageForUpload(rawFile, RECEIPT_UPLOAD_PREP);
-      if (pickGenRef.current !== gen) return;
-      setFile(prepared);
-      setPreview((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return URL.createObjectURL(prepared);
-      });
-      setPreparing(false);
-    })();
   }, []);
+
+  const resetForNewReceipt = useCallback(() => {
+    setDone(false);
+    setClaimToken("");
+    setClaimStatus(null);
+    setClaimErr(null);
+    setSubmitErr(null);
+    setPrecheckInfo(null);
+    setPrecheckAutoFilled(false);
+    touchedFieldsRef.current.clear();
+    setFile(null);
+    setPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setStoreName("");
+    setPurchaseDate("");
+    setAmount("");
+    setProduct("");
+    syncClaimUrlParam(null);
+  }, [syncClaimUrlParam]);
+
+  // Transcode HEIC → JPEG + downscale for LTE, build preview, then fire a
+  // non-blocking receipt pre-check to auto-fill untouched fields immediately.
+  const onPickFile = useCallback(
+    (rawFile: File | null) => {
+      const gen = ++pickGenRef.current;
+      setSubmitErr(null);
+      setPrecheckInfo(null);
+      setPrecheckAutoFilled(false);
+      if (!rawFile) {
+        setPreparing(false);
+        setPrechecking(false);
+        setFile(null);
+        setPreview((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return null;
+        });
+        return;
+      }
+      setPreparing(true);
+      void (async () => {
+        const prepared = await prepareImageForUpload(
+          rawFile,
+          RECEIPT_UPLOAD_PREP,
+        );
+        if (pickGenRef.current !== gen) return;
+        setFile(prepared);
+        setPreview((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(prepared);
+        });
+        setPreparing(false);
+
+        if (!precheckEndpoint) return;
+        setPrechecking(true);
+        try {
+          const form = new FormData();
+          form.append("image", prepared);
+          const res = await fetch(precheckEndpoint, {
+            method: "POST",
+            body: form,
+          });
+          if (pickGenRef.current !== gen) return;
+          if (!res.ok) return;
+          const json = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            precheck?: PrecheckResult;
+          };
+          if (pickGenRef.current !== gen || !json.ok || !json.precheck) return;
+          const pc = json.precheck;
+          setPrecheckInfo(pc);
+          let filledAny = false;
+          if (pc.storeName && !touchedFieldsRef.current.has("storeName")) {
+            setStoreName(pc.storeName);
+            filledAny = true;
+          }
+          if (
+            pc.purchaseDate &&
+            !touchedFieldsRef.current.has("purchaseDate")
+          ) {
+            setPurchaseDate(pc.purchaseDate);
+            filledAny = true;
+          }
+          if (pc.amount && !touchedFieldsRef.current.has("amount")) {
+            setAmount(pc.amount);
+            filledAny = true;
+          }
+          if (pc.matchedProduct && !touchedFieldsRef.current.has("product")) {
+            setProduct(pc.matchedProduct);
+            filledAny = true;
+          }
+          setPrecheckAutoFilled(filledAny);
+        } catch {
+          // Advisory only — never block submission if precheck fails on weak LTE.
+        } finally {
+          if (pickGenRef.current === gen) {
+            setPrechecking(false);
+          }
+        }
+      })();
+    },
+    [precheckEndpoint],
+  );
   useEffect(() => {
     return () => {
       if (preview) URL.revokeObjectURL(preview);
@@ -299,6 +490,25 @@ const CampaignUpload: React.FC = () => {
         const code = (json as ApiError).error || "upload_failed";
         setSubmitErr(errorCopy(code, (json as ApiError).message));
       } else if ((json as { ok?: boolean }).ok) {
+        const resp = json as {
+          ok: true;
+          claimToken?: string;
+          receiptCode?: string;
+        };
+        if (resp.claimToken) {
+          setClaimToken(resp.claimToken);
+          syncClaimUrlParam(resp.claimToken);
+          setClaimStatus({
+            receiptCode: resp.receiptCode,
+            stage: "received",
+            status: "pending",
+            rewardLabel:
+              campaign?.rewardLabel || formatReward(campaign?.rewardAmount),
+            payoutMethod,
+            maskedHandle: payoutHandle.trim(),
+            submittedAt: new Date().toISOString(),
+          });
+        }
         setDone(true);
       } else {
         setSubmitErr(errorCopy("upload_failed"));
@@ -324,6 +534,9 @@ const CampaignUpload: React.FC = () => {
     purchaseDate,
     amount,
     product,
+    campaign?.rewardAmount,
+    campaign?.rewardLabel,
+    syncClaimUrlParam,
   ]);
 
   // ── render ────────────────────────────────────────────────────────────
@@ -352,32 +565,261 @@ const CampaignUpload: React.FC = () => {
   }
 
   if (done) {
+    const stage = claimStatus?.stage ?? "received";
+    const isRejected = stage === "rejected";
+    const stepIndex =
+      stage === "paid" ? 2 : stage === "validated" ? 1 : 0;
+    const steps = [
+      {
+        label: "Receipt received",
+        detail: claimStatus?.submittedAt
+          ? formatShortDateTime(claimStatus.submittedAt)
+          : "Just now",
+      },
+      {
+        label: "Purchase verified",
+        detail:
+          stepIndex >= 1
+            ? claimStatus?.reviewedAt
+              ? formatShortDateTime(claimStatus.reviewedAt)
+              : "Approved"
+            : "Usually within 1–2 business days",
+      },
+      {
+        label: "Rebate sent",
+        detail:
+          stepIndex >= 2
+            ? claimStatus?.paidAt
+              ? formatShortDateTime(claimStatus.paidAt)
+              : "Sent"
+            : claimStatus?.rewardLabel
+              ? `${claimStatus.rewardLabel} via ${
+                  (claimStatus.payoutMethod || payoutMethod) === "venmo"
+                    ? "Venmo"
+                    : "PayPal"
+                }`
+              : "Pending verification",
+      },
+    ];
+
+    const copyStatusLink = async () => {
+      if (typeof window === "undefined") return;
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        setCopiedStatusLink(true);
+        window.setTimeout(() => setCopiedStatusLink(false), 2000);
+      } catch {
+        // Ignore clipboard denial.
+      }
+    };
+
     return (
       <Shell
-        logoUrl={hasImage ? tenant?.image : null}
+        logoUrl={resolvedLogoUrl}
         brand={campaign?.brandName}
         brandVars={brandVars}
         heroImageUrl={campaign?.heroImage}
       >
-        <p
-          className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-2"
-          style={{ color: pick(brandVars, "--color-success", "#2b4c08") }}
-        >
-          Receipt received
-        </p>
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <p
+            className="mono text-[10px] font-semibold uppercase tracking-[0.18em]"
+            style={{
+              color: isRejected
+                ? "#a8340f"
+                : pick(brandVars, "--color-success", "#2b4c08"),
+            }}
+          >
+            {isRejected
+              ? "Action needed"
+              : stage === "paid"
+                ? "Rebate paid"
+                : stage === "validated"
+                  ? "Purchase verified"
+                  : "Receipt received"}
+          </p>
+          {claimStatus?.receiptCode && (
+            <span
+              className="mono text-[11px] font-semibold px-2 py-0.5 rounded"
+              style={{
+                background: "#f2f3ec",
+                color: "#4a4e42",
+              }}
+            >
+              {claimStatus.receiptCode}
+            </span>
+          )}
+        </div>
+
         <h1
-          className="display text-2xl font-bold mb-3"
+          className="display text-2xl font-bold mb-2"
           style={{ letterSpacing: "-0.025em" }}
         >
-          Thanks — you're all set.
+          {isRejected
+            ? "We couldn't verify this receipt."
+            : stage === "paid"
+              ? "Your rebate has been sent!"
+              : stage === "validated"
+                ? "Verified — payout is on the way."
+                : "Thanks — you're all set."}
         </h1>
-        <p className="text-sm" style={{ opacity: 0.78 }}>
-          We've got your receipt. Once it's verified we'll send your reward
-          {payoutHandle.trim()
-            ? ` to ${payoutHandle.trim()} via ${payoutMethod === "venmo" ? "Venmo" : "PayPal"}`
-            : ""}
-          . You can safely close this tab.
-        </p>
+
+        {claimErr ? (
+          <div
+            className="rounded-xl p-3 text-sm mb-4"
+            style={{
+              background: "rgba(210, 72, 27, 0.08)",
+              border: "1px solid rgba(210, 72, 27, 0.25)",
+              color: "#a8340f",
+            }}
+          >
+            {claimErr}
+          </div>
+        ) : isRejected ? (
+          <div
+            className="rounded-xl p-3.5 text-sm mb-4"
+            style={{
+              background: "rgba(210, 72, 27, 0.08)",
+              border: "1px solid rgba(210, 72, 27, 0.25)",
+              color: "#a8340f",
+            }}
+          >
+            <p className="font-semibold mb-1">Review note</p>
+            <p>
+              {claimStatus?.reviewNote ||
+                "Please upload a clearer photo showing the store, date, and eligible product."}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm mb-5" style={{ opacity: 0.78 }}>
+            {stage === "paid"
+              ? `We sent ${claimStatus?.rewardLabel || "your rebate"}`
+              : "We've got your receipt. Once verified, we'll send your reward"}
+            {claimStatus?.maskedHandle || payoutHandle.trim()
+              ? ` to ${claimStatus?.maskedHandle || payoutHandle.trim()} via ${
+                  (claimStatus?.payoutMethod || payoutMethod) === "venmo"
+                    ? "Venmo"
+                    : "PayPal"
+                }`
+              : ""}
+            . Bookmark this page to check your status anytime.
+          </p>
+        )}
+
+        {!isRejected && !claimErr && (
+          <ol
+            data-testid="claim-status-tracker"
+            className="space-y-3 mb-5 rounded-xl p-4"
+            style={{
+              background: "#f6f6f2",
+              border: "1px solid #e4e5dd",
+            }}
+          >
+            {steps.map((st, idx) => {
+              const complete = idx <= stepIndex;
+              return (
+                <li key={st.label} className="flex items-start gap-3">
+                  <span
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5"
+                    style={
+                      complete
+                        ? {
+                            background: pick(
+                              brandVars,
+                              "--color-primary",
+                              "#14160f",
+                            ),
+                            color: pick(
+                              brandVars,
+                              "--color-primary-content",
+                              "#ffffff",
+                            ),
+                          }
+                        : {
+                            background: "#ffffff",
+                            color: "#858a7c",
+                            border: "1px solid #cfd2c7",
+                          }
+                    }
+                  >
+                    {complete ? "✓" : idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p
+                      className="text-sm font-semibold leading-tight"
+                      style={{
+                        color: complete ? "#14160f" : "rgba(20, 22, 15, 0.56)",
+                      }}
+                    >
+                      {st.label}
+                    </p>
+                    <p
+                      className="text-xs mt-0.5"
+                      style={{ color: "rgba(20, 22, 15, 0.6)" }}
+                    >
+                      {st.detail}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {claimToken && (
+            <>
+              <button
+                type="button"
+                onClick={() => void fetchClaimStatus(claimToken)}
+                disabled={claimLoading}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #dcddd5",
+                  color: "#14160f",
+                  opacity: claimLoading ? 0.6 : 1,
+                }}
+              >
+                {claimLoading ? "Refreshing…" : "Refresh status"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyStatusLink()}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #dcddd5",
+                  color: "#14160f",
+                }}
+              >
+                {copiedStatusLink ? "Status link copied ✓" : "Copy status link"}
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={resetForNewReceipt}
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+            style={
+              isRejected
+                ? {
+                    background: pick(brandVars, "--color-primary", "#14160f"),
+                    color: pick(
+                      brandVars,
+                      "--color-primary-content",
+                      "#ffffff",
+                    ),
+                  }
+                : {
+                    background: "transparent",
+                    border: "1px solid #dcddd5",
+                    color: "#4a4e42",
+                  }
+            }
+          >
+            {isRejected ? "Upload a clearer photo →" : "Submit another receipt"}
+          </button>
+        </div>
       </Shell>
     );
   }
@@ -395,7 +837,7 @@ const CampaignUpload: React.FC = () => {
 
   return (
     <Shell
-      logoUrl={hasImage ? tenant?.image : null}
+      logoUrl={resolvedLogoUrl}
       brand={brand}
       brandVars={brandVars}
       heroImageUrl={campaign?.heroImage}
@@ -527,14 +969,50 @@ const CampaignUpload: React.FC = () => {
             </div>
           )}
           {preview && (
-            <button
-              type="button"
-              onClick={() => onPickFile(null)}
-              className="mt-2 text-sm underline cursor-pointer"
-              style={{ color: "rgba(20, 22, 15, 0.72)" }}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => onPickFile(null)}
+                className="text-sm underline cursor-pointer"
+                style={{ color: "rgba(20, 22, 15, 0.72)" }}
+              >
+                Choose a different photo
+              </button>
+              {prechecking ? (
+                <span
+                  role="status"
+                  className="mono text-[10px] uppercase tracking-[0.12em] px-2 py-1 rounded-md"
+                  style={{ background: "#f0f1ea", color: "#4a4e42" }}
+                >
+                  Reading receipt details…
+                </span>
+              ) : precheckAutoFilled ? (
+                <span
+                  role="status"
+                  className="mono text-[10px] uppercase tracking-[0.12em] px-2 py-1 rounded-md font-semibold"
+                  style={{
+                    background: "rgba(43, 76, 8, 0.1)",
+                    color: "#2b4c08",
+                  }}
+                >
+                  ✓ Auto-filled from receipt
+                </span>
+              ) : null}
+            </div>
+          )}
+          {!prechecking && precheckInfo?.status === "needs_eyes" && (
+            <div
+              role="status"
+              className="mt-2 rounded-lg px-3 py-2 text-xs leading-relaxed"
+              style={{
+                background: "rgba(217, 119, 6, 0.09)",
+                border: "1px solid rgba(217, 119, 6, 0.28)",
+                color: "#92400e",
+              }}
             >
-              Choose a different photo
-            </button>
+              Quick tip: double-check the store, date, and amount below — or
+              retake in brighter lighting so we can approve faster.
+            </div>
           )}
         </div>
 
@@ -595,7 +1073,10 @@ const CampaignUpload: React.FC = () => {
         <TextField
           label="Store"
           value={storeName}
-          onChange={setStoreName}
+          onChange={(v) => {
+            touchedFieldsRef.current.add("storeName");
+            setStoreName(v);
+          }}
           placeholder="Where did you buy it?"
         />
         <div className="grid grid-cols-2 gap-3">
@@ -603,21 +1084,30 @@ const CampaignUpload: React.FC = () => {
             <input
               type="date"
               value={purchaseDate}
-              onChange={(e) => setPurchaseDate(e.target.value)}
+              onChange={(e) => {
+                touchedFieldsRef.current.add("purchaseDate");
+                setPurchaseDate(e.target.value);
+              }}
               className={CONTROL_CLS}
             />
           </Field>
           <TextField
             label="Amount"
             value={amount}
-            onChange={setAmount}
+            onChange={(v) => {
+              touchedFieldsRef.current.add("amount");
+              setAmount(v);
+            }}
             placeholder="$0.00"
           />
         </div>
         <TextField
           label="Product"
           value={product}
-          onChange={setProduct}
+          onChange={(v) => {
+            touchedFieldsRef.current.add("product");
+            setProduct(v);
+          }}
           placeholder="What did you buy?"
         />
 
@@ -701,6 +1191,21 @@ function rebateDescription(
     return GIRLBEER_REBATE_COPY;
   }
   return text;
+}
+
+function formatShortDateTime(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
 }
 
 // Fallback reward label when the backend doesn't send a preformatted one.

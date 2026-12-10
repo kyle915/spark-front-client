@@ -4,6 +4,7 @@ import { useLazyLoadQuery } from "react-relay/hooks";
 import { ShelfOosRadarQuery } from "@/api/queries/ShelfOosRadarQuery";
 import type { ShelfOosRadarQuery as ShelfOosRadarQueryType } from "@/api/queries/__generated__/ShelfOosRadarQuery.graphql";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
+import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import SparkThumb from "@/shared/SparkThumb";
 import { directThumbUrl, thumbSources } from "@/utils/thumb";
@@ -279,6 +280,28 @@ export const ShelfOosRadarCard: React.FC<{
                       border: "none",
                     }}
                   />
+                  {(() => {
+                    const visitHref = buildRepeatDemoHref({
+                      isAuthenticated: true,
+                      storeName: item.storeName,
+                      address: item.locationLabel || null,
+                      skuNames: item.skus,
+                      sourceLabel: "out-of-stock alert",
+                    });
+                    return visitHref ? (
+                      <Link
+                        to={visitHref}
+                        className="px-2.5 py-1 rounded-md text-[11px] font-semibold no-underline transition hover:opacity-85"
+                        style={{
+                          border: "1px solid var(--spark-border)",
+                          background: "var(--spark-surface)",
+                          color: "var(--spark-text)",
+                        }}
+                      >
+                        Book visit
+                      </Link>
+                    ) : null;
+                  })()}
                   {item.latestRecapUuid ? (
                     <Link
                       to={`/recap/view-custom/${item.latestRecapUuid}`}

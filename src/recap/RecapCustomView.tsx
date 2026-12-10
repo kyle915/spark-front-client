@@ -10,6 +10,7 @@ import {
   buildRecapPhotosZipFilename,
   downloadRecapPhotosZip,
 } from "@/recap/recapPhotosZip";
+import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { GetCustomRecapQuery } from "@/api/queries/CustomRecapsQuery";
 import type { CustomRecapsQueryDetailsQuery as CustomRecapsQueryDetailsQueryType } from "@/api/queries/__generated__/CustomRecapsQueryDetailsQuery.graphql";
 import { FileRecapCategoriesQuery } from "@/api/queries/FileRecapCategoriesQuery";
@@ -3927,6 +3928,35 @@ const RecapCustomViewInner = ({
               {recap.name ? ` / ${recap.name}` : ""}
             </Link>
             <div className="flex items-center gap-2 flex-wrap">
+              {(() => {
+                const repeatHref = buildRepeatDemoHref({
+                  isAuthenticated: true,
+                  storeName:
+                    recap.eventRetailer ??
+                    recap.retailer?.name ??
+                    recap.eventVenue ??
+                    recap.location?.name ??
+                    recap.event?.name ??
+                    recap.name,
+                  address:
+                    recap.typedStoreAddress ??
+                    [recap.eventCity, recap.eventState ?? recap.state?.name]
+                      .filter(Boolean)
+                      .join(", ") ??
+                    null,
+                  state: recap.eventState ?? recap.state?.name ?? null,
+                  sourceLabel: "recap",
+                });
+                return repeatHref ? (
+                  <Link
+                    to={repeatHref}
+                    className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap no-underline inline-flex items-center"
+                    style={ghostBtn}
+                  >
+                    + Book repeat demo
+                  </Link>
+                ) : null;
+              })()}
               <DownloadRingButton
                 onClick={handleGeneratePdf}
                 busy={isGeneratingPdf}

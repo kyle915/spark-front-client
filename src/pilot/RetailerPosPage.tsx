@@ -25,7 +25,7 @@ import {
 import PilotPeriodBar from "./PilotPeriodBar";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import { resolvePilotPeriod, type PilotRangeKey } from "./pilotPeriodFilter";
-import { PilotQueriesRetailerPosPageQuery } from "@/api/queries/PilotQueries";
+import { PilotQueriesRetailerPosPageQuery } from "@/api/queries/PilotQueriesRetailerPosPageQuery";
 import {
   PilotMutationsImportPosMutation,
   PilotMutationsLinkCrewPurchaseMutation,

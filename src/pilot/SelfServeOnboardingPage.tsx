@@ -26,10 +26,8 @@ import {
 import { StepTrack, StrokeCheckBadge } from "@/motion/ProgressMoments";
 import { PasswordStrengthMeter } from "@/motion/PasswordStrengthMeter";
 import { PlanPickerCard } from "@/motion/PlanAndTideMoments";
-import {
-  PilotQueriesOnboardingStateQuery,
-  PilotQueriesStarterCatalogQuery,
-} from "@/api/queries/PilotQueries";
+import { PilotQueriesOnboardingStateQuery } from "@/api/queries/PilotQueriesOnboardingStateQuery";
+import { PilotQueriesStarterCatalogQuery } from "@/api/queries/PilotQueriesStarterCatalogQuery";
 import {
   PilotMutationsApproveCanonicalVisitMutation,
   PilotMutationsOnboardingInviteContributorMutation,

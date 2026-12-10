@@ -9,7 +9,7 @@ import {
   workspaceSharePublicUrl,
 } from "@/utils/publicHosts";
 import { workspaceRoleLabel } from "./pilotHelpers";
-import { PilotQueriesWorkspaceOverviewQuery } from "@/api/queries/PilotQueries";
+import { PilotQueriesWorkspaceOverviewQuery } from "@/api/queries/PilotQueriesWorkspaceOverviewQuery";
 import {
   PilotMutationsAssignWorkMutation,
   PilotMutationsCreateWorkspaceSharedLinkMutation,

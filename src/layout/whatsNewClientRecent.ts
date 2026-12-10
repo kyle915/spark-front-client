@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s17",
+    date: "December 9, 2026",
+    title: "Faster Consumer Rebate Claims, Printable Table-Tent QR Signs & 1-Click Repeat Demo Booking",
+    items: [
+      "Shoppers scanning your consumer rebate QR links now get faster single-request mobile loading, automatic receipt detail pre-filling on photo upload, and a live 3-step claim status tracker link they can bookmark anytime.",
+      "Download print-ready 4×6 tasting-table QR tent signs directly from Reports & ROI → Rebates so in-store shoppers can scan and claim trial offers right at the table.",
+      "Shared and workspace recaps now include 1-click Book Repeat Demo links pre-filled with the store, address, and sampled SKUs (plus a Print 1-Pager action on shared recaps), alongside direct Email rep, Book demo, and Book visit buttons on Home leads and new ⌘K Jump shortcuts.",
+    ],
+  },
+  {
     id: "2026-12-09s16",
     date: "December 9, 2026",
     title: "Rich Link Previews & Crisp Browser Icons Across Shared Spark Links",

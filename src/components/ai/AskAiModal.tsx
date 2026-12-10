@@ -19,7 +19,7 @@ import type { BrandChatQuery as BrandChatQueryType } from "@api/queries/__genera
 import { ClearBrandChatMutation } from "@/api/mutations/BrandChatMutations";
 import type { BrandChatMutationsClearMutation } from "@api/mutations/__generated__/BrandChatMutationsClearMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
-import AiMarkdown from "./AiMarkdown";
+import AiMarkdown from "./LazyAiMarkdown";
 import AiChartView from "./AiChartView";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
 import {

@@ -418,11 +418,11 @@ describe("whatsNewFor", () => {
       expect(WHATS_NEW.find((e) => e.id === staffId)?.staffOnly).toBe(true);
     }
 
-    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-09s16");
-    expect(WHATS_NEW[0]?.id).toBe("2026-12-09s16o");
-    expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-09s16");
-    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-09s16o");
-    expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-09s16");
+    expect(whatsNewFor(true)[0]?.id).toBe("2026-12-09s17");
+    expect(WHATS_NEW[0]?.id).toBe("2026-12-09s17o");
+    expect(RECENT_CLIENT_WHATS_NEW[0]?.id).toBe("2026-12-09s17");
+    expect(recentWhatsNewFor(false)[0]?.id).toBe("2026-12-09s17o");
+    expect(recentWhatsNewFor(true)[0]?.id).toBe("2026-12-09s17");
     expect(LATEST_CLIENT_WHATS_NEW_ID).toBe(whatsNewFor(true)[0]?.id);
     expect(LATEST_STAFF_WHATS_NEW_ID).toBe(whatsNewFor(false)[0]?.id);
     expect(WHATS_NEW.findIndex((e) => e.id === "2026-12-06p1")).toBeLessThan(
@@ -699,8 +699,12 @@ describe("whatsNewFor", () => {
     expect(staffIds.has("2026-12-09s16")).toBe(true);
     expect(clientIds.has("2026-12-09s16o")).toBe(false);
     expect(staffIds.has("2026-12-09s16o")).toBe(true);
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-09s16");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-09s16o");
+    expect(clientIds.has("2026-12-09s17")).toBe(true);
+    expect(staffIds.has("2026-12-09s17")).toBe(true);
+    expect(clientIds.has("2026-12-09s17o")).toBe(false);
+    expect(staffIds.has("2026-12-09s17o")).toBe(true);
+    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-09s17");
+    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-09s17o");
     for (const entry of whatsNewFor(true)) {
       const text = `${entry.title}\n${entry.items.join("\n")}`;
       expect(text).not.toMatch(/Listen \(60s\)|Weekly Audio Brief/i);

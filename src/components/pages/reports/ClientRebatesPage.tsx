@@ -18,6 +18,7 @@ import type { ClientRebatesQueriesReceiptCampaignAnalyticsQuery as RebatesQueryT
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { receiptCampaignPublicUrl } from "@/utils/publicHosts";
+import { downloadRebateTableTentPng } from "@/utils/rebateTableTent";
 import { barSeries, chartOptions, seriesColor } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -88,6 +89,7 @@ const CampaignQrCard: React.FC<{
   paid,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const qrWrapRef = useRef<HTMLDivElement | null>(null);
@@ -114,6 +116,25 @@ const CampaignQrCard: React.FC<{
     a.href = url;
     a.download = `rebate-qr-${slug || "campaign"}.png`;
     a.click();
+  };
+
+  const downloadTableTent = () => {
+    const canvas = qrWrapRef.current?.querySelector("canvas");
+    if (!canvas) return;
+    const brandLabel = tenantSlug ? tenantSlug.replace(/[-_]+/g, " ") : null;
+    const ok = downloadRebateTableTentPng({
+      qrCanvas: canvas,
+      slug,
+      brandName: brandLabel,
+      campaignName: name,
+      rewardLabel: fmtUsd(rewardAmount),
+      shareUrl,
+    });
+    if (ok) {
+      showAlert("Printable 4×6 table-tent QR sign downloaded.", "success");
+    } else {
+      showAlert("Couldn't generate the printable table-tent sign.", "error");
+    }
   };
 
   return (
@@ -192,14 +213,24 @@ const CampaignQrCard: React.FC<{
             <p className="mono text-[11px] break-all m-0" style={META}>
               {shareUrl}
             </p>
-            <button
-              type="button"
-              onClick={downloadQr}
-              className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Download size={12} />
-              <span>Download QR PNG</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={downloadQr}
+                className="spark-btn-ghost !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Download size={12} />
+                <span>Download QR PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={downloadTableTent}
+                className="spark-btn-primary !py-1 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Download size={12} />
+                <span>Download Table Tent</span>
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

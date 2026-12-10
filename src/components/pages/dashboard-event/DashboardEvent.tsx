@@ -22,6 +22,9 @@ const loadInsightsBody = () =>
     default: m.InsightsBody,
   }));
 const LazyInsightsBody = lazy(loadInsightsBody);
+const LazyCrossTenantOpsTriageStrip = lazy(
+  () => import("@/components/dashboard/CrossTenantOpsTriageStrip"),
+);
 import DashboardProgramSwitch from "@/field/DashboardProgramSwitch";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { isTorchTenant } from "@/field/torch";
@@ -371,6 +374,13 @@ function DashboardInner() {
                 className="space-y-5 lg:space-y-6"
                 style={{ scrollMarginTop: 84 }}
               >
+                {!isClient ? (
+                  <ErrorBoundary fallback={null}>
+                    <Suspense fallback={null}>
+                      <LazyCrossTenantOpsTriageStrip />
+                    </Suspense>
+                  </ErrorBoundary>
+                ) : null}
                 <Suspense
                   fallback={
                     <CompactSkeletonStrip

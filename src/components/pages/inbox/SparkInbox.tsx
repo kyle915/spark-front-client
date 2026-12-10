@@ -1,4 +1,5 @@
 import {
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -82,6 +83,10 @@ import {
   RecentActivityStream,
 } from "./InboxActivityStreams";
 import InboxDetailPane, { type InboxActionItem } from "./InboxDetailPane";
+
+const LazyCrossTenantOpsTriageStrip = lazy(
+  () => import("@/components/dashboard/CrossTenantOpsTriageStrip"),
+);
 
 function commitApproveRequest(
   environment: IEnvironment,
@@ -1247,6 +1252,14 @@ const Inner: React.FC = () => {
           </>
         }
       />
+
+      {!isClient ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <LazyCrossTenantOpsTriageStrip compact />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
 
       {/* Primary 3-stream hub switch: Needs You · Recent Activity · Client Feedback */}
       <div className="flex items-center justify-between gap-3 flex-wrap">

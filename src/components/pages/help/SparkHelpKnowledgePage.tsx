@@ -29,7 +29,7 @@ import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
-import AiMarkdown from "@/components/ai/AiMarkdown";
+import AiMarkdown from "@/components/ai/LazyAiMarkdown";
 import {
   DeleteSparkHelpArticleMutation,
   DismissSparkHelpGapMutation,

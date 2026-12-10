@@ -43,6 +43,7 @@ import { UploadUrlQuery } from "@/api/queries/UploadUrlQuery";
 import type { UploadUrlQuery as UploadUrlQueryType } from "@/api/queries/__generated__/UploadUrlQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { downloadRebateTableTentPng } from "@/utils/rebateTableTent";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
 import { receiptCampaignPublicUrl } from "@/utils/publicHosts";
@@ -338,9 +339,16 @@ const ShareLink: React.FC<{ slug: string }> = ({ slug }) => {
 
 // ─── Rendered QR + PNG download ────────────────────────────────────────
 // Renders the public campaign URL as a scannable QR on a white rounded
-// background and exports the underlying <canvas> to a downloadable PNG.
-const QrPanel: React.FC<{ slug: string }> = ({ slug }) => {
+// background and exports either the bare QR PNG or a 4×6 printable table tent.
+const QrPanel: React.FC<{
+  slug: string;
+  campaignName?: string;
+  headline?: string | null;
+  rewardLabel?: string;
+  product?: string | null;
+}> = ({ slug, campaignName, headline, rewardLabel, product }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const url = campaignShareUrl(slug);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -363,6 +371,31 @@ const QrPanel: React.FC<{ slug: string }> = ({ slug }) => {
       a.remove();
     } catch {
       showAlert("Couldn't export the QR image.", "error");
+    }
+  };
+
+  const downloadTableTent = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const canvas = wrapRef.current?.querySelector("canvas");
+    if (!canvas) {
+      showAlert("QR isn't ready yet — try again in a moment.", "warning");
+      return;
+    }
+    const brandLabel = tenantSlug ? tenantSlug.replace(/[-_]+/g, " ") : null;
+    const ok = downloadRebateTableTentPng({
+      qrCanvas: canvas,
+      slug,
+      brandName: brandLabel,
+      campaignName: campaignName || slug,
+      headline: headline || null,
+      rewardLabel: rewardLabel || "",
+      product: product || null,
+      shareUrl: url,
+    });
+    if (ok) {
+      showAlert("Printable 4×6 table-tent QR sign downloaded.", "success");
+    } else {
+      showAlert("Couldn't export the table-tent sign.", "error");
     }
   };
 
@@ -389,14 +422,24 @@ const QrPanel: React.FC<{ slug: string }> = ({ slug }) => {
         >
           Scan to open the public page
         </p>
-        <button
-          type="button"
-          onClick={download}
-          className="mt-2 px-3 py-2 rounded-xl text-xs font-semibold"
-          style={ghostButton}
-        >
-          ⬇ Download QR
-        </button>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={download}
+            className="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+            style={ghostButton}
+          >
+            ⬇ Download QR
+          </button>
+          <button
+            type="button"
+            onClick={downloadTableTent}
+            className="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+            style={ghostButton}
+          >
+            ⬇ Download Table Tent
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -553,7 +596,13 @@ const CampaignCard: React.FC<{
       )}
 
       <div className="mt-4" onClick={(e) => e.stopPropagation()}>
-        <QrPanel slug={campaign.slug} />
+        <QrPanel
+          slug={campaign.slug}
+          campaignName={campaign.name}
+          headline={campaign.headline}
+          rewardLabel={formatMoney(campaign.rewardAmount)}
+          product={campaign.product}
+        />
       </div>
 
       <div className="mt-4">
@@ -1330,6 +1379,544 @@ const ReceiptCard: React.FC<{
   );
 };
 
+const ReceiptSplitInspector: React.FC<{
+  receipts: Receipt[];
+  tab: TabKey;
+  busy: boolean;
+  busyId: string | null;
+  ocrBusyId: string | null;
+  modalOpen: boolean;
+  onReview: (receipt: Receipt, status: "validated" | "rejected", note: string) => void;
+  onMarkPaid: (receipt: Receipt) => void;
+  onOcr: (receipt: Receipt) => void;
+}> = ({
+  receipts,
+  tab,
+  busy,
+  busyId,
+  ocrBusyId,
+  modalOpen,
+  onReview,
+  onMarkPaid,
+  onOcr,
+}) => {
+  const [selectedUuid, setSelectedUuid] = useState<string>(
+    () => receipts[0]?.uuid ?? "",
+  );
+  const [zoomed, setZoomed] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectNote, setRejectNote] = useState("");
+  const rejectInputRef = useRef<HTMLInputElement | null>(null);
+
+  const activeIdx = useMemo(() => {
+    const idx = receipts.findIndex((r) => r.uuid === selectedUuid);
+    return idx >= 0 ? idx : 0;
+  }, [receipts, selectedUuid]);
+
+  const active = receipts[activeIdx] ?? null;
+
+  useEffect(() => {
+    if (!active) return;
+    if (active.uuid !== selectedUuid) {
+      setSelectedUuid(active.uuid);
+    }
+    setRejectOpen(false);
+    setRejectNote("");
+    setZoomed(false);
+  }, [active?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (rejectOpen) {
+      window.setTimeout(() => rejectInputRef.current?.focus(), 0);
+    }
+  }, [rejectOpen]);
+
+  useEffect(() => {
+    if (!active || modalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase() ?? "";
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      if (key === "j" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = receipts[Math.min(receipts.length - 1, activeIdx + 1)];
+        if (next) setSelectedUuid(next.uuid);
+      } else if (key === "k" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const prev = receipts[Math.max(0, activeIdx - 1)];
+        if (prev) setSelectedUuid(prev.uuid);
+      } else if (key === "z") {
+        e.preventDefault();
+        setZoomed((z) => !z);
+      } else if (key === "o") {
+        e.preventDefault();
+        if (ocrBusyId !== active.id) onOcr(active);
+      } else if (key === "a" && active.status === "pending") {
+        e.preventDefault();
+        if (!busy) onReview(active, "validated", "");
+      } else if (key === "r" && active.status === "pending") {
+        e.preventDefault();
+        setRejectOpen(true);
+      } else if (
+        key === "p" &&
+        active.status === "validated" &&
+        !active.paidAt
+      ) {
+        e.preventDefault();
+        if (!busy) onMarkPaid(active);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    active,
+    activeIdx,
+    busy,
+    modalOpen,
+    ocrBusyId,
+    onMarkPaid,
+    onOcr,
+    onReview,
+    receipts,
+  ]);
+
+  if (!active) return null;
+
+  const isRowBusy = busy && busyId === active.id;
+  const isOcrBusy = ocrBusyId === active.id;
+  const activeChip = statusChip(active.status);
+  const activeBadge = precheckBadgeMeta(active.precheckStatus);
+
+  const subStore = active.storeName ?? "";
+  const ocrStoreVal = active.ocrStore ?? "";
+  const subDate = active.purchaseDate ?? "";
+  const ocrDateVal = active.ocrDate ?? "";
+  const subAmount = active.amount ?? "";
+  const ocrAmountVal = active.ocrAmount ?? "";
+
+  const compareRows = [
+    {
+      label: "Store",
+      submitted: subStore || "—",
+      ocr: ocrStoreVal || "—",
+      mismatch:
+        Boolean(subStore && ocrStoreVal) &&
+        !ocrStoreVal.toLowerCase().includes(subStore.toLowerCase().slice(0, 4)) &&
+        !subStore.toLowerCase().includes(ocrStoreVal.toLowerCase().slice(0, 4)),
+    },
+    {
+      label: "Date",
+      submitted: subDate ? formatDate(subDate) : "—",
+      ocr: ocrDateVal ? formatDate(ocrDateVal) : "—",
+      mismatch:
+        Boolean(subDate && ocrDateVal) &&
+        subDate.slice(0, 10) !== ocrDateVal.slice(0, 10),
+    },
+    {
+      label: "Amount",
+      submitted: subAmount ? formatMoney(subAmount) : "—",
+      ocr: ocrAmountVal ? formatMoney(ocrAmountVal) : "—",
+      mismatch:
+        Boolean(subAmount && ocrAmountVal) &&
+        Math.abs(Number(subAmount) - Number(ocrAmountVal)) > 0.05,
+    },
+    {
+      label: "Product",
+      submitted: active.product || "—",
+      ocr: active.matchedProduct || "—",
+      mismatch: false,
+    },
+  ];
+
+  return (
+    <div
+      data-testid="receipts-split-triage"
+      className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-4 items-start"
+    >
+      {/* Left compact queue rail */}
+      <div
+        className="spark-card overflow-hidden divide-y max-h-[72vh] overflow-y-auto"
+        style={{ borderColor: "var(--spark-border)" }}
+        role="listbox"
+        aria-label="Receipts queue"
+      >
+        {receipts.map((r, idx) => {
+          const isSelected = r.uuid === active.uuid;
+          const badge = precheckBadgeMeta(r.precheckStatus);
+          return (
+            <button
+              key={r.uuid}
+              type="button"
+              role="option"
+              aria-selected={isSelected}
+              onClick={() => setSelectedUuid(r.uuid)}
+              className="w-full text-left px-3.5 py-3 transition cursor-pointer flex items-start justify-between gap-2.5 border-0"
+              style={{
+                background: isSelected
+                  ? "rgba(var(--spark-accent-rgb), 0.12)"
+                  : "transparent",
+                borderLeft: isSelected
+                  ? "3px solid var(--spark-lime)"
+                  : "3px solid transparent",
+              }}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="mono text-[10px]"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {idx + 1}. RC-{r.uuid.slice(-4).toUpperCase()}
+                  </span>
+                  {r.isFlagged && (
+                    <span
+                      className="mono text-[9px] px-1.5 py-0.2 rounded font-semibold"
+                      style={{
+                        background: "rgba(217, 119, 6, 0.16)",
+                        color: "var(--spark-orange)",
+                      }}
+                    >
+                      FLAG
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs font-semibold truncate mt-0.5">
+                  {r.consumerName || r.consumerEmail || "Anonymous"}
+                </p>
+                <p
+                  className="text-[11px] truncate"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {r.storeName || r.ocrStore || "Unknown store"}
+                  {r.amount || r.ocrAmount
+                    ? ` · ${formatMoney(r.amount || r.ocrAmount)}`
+                    : ""}
+                </p>
+              </div>
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0 mt-1"
+                style={{ background: badge.color }}
+                title={badge.label}
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Right sticky keyboard inspector */}
+      <div className="spark-card p-5 lg:sticky lg:top-4 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className="mono text-[11px] font-semibold"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                RC-{active.uuid.slice(-4).toUpperCase()} ({activeIdx + 1}/
+                {receipts.length})
+              </span>
+              <span className={activeChip.cls}>{activeChip.label}</span>
+              <span
+                className="mono inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px]"
+                style={{
+                  background: activeBadge.bg,
+                  border: `1px solid ${activeBadge.border}`,
+                  color: activeBadge.color,
+                }}
+              >
+                {isOcrBusy ? (
+                  <>
+                    <Spinner /> Scanning…
+                  </>
+                ) : (
+                  activeBadge.label
+                )}
+              </span>
+            </div>
+            <h3 className="text-base font-bold mt-1">
+              {active.consumerName || "Anonymous shopper"}
+            </h3>
+            <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+              {[active.consumerEmail, active.consumerPhone]
+                .filter(Boolean)
+                .join(" · ") || "No contact info"}
+            </p>
+          </div>
+          <p
+            className="hidden sm:block mono text-[10px]"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            j/k move · z zoom · o OCR
+            {tab === "pending" ? " · a validate · r reject" : ""}
+            {tab === "awaiting" ? " · p mark paid" : ""}
+          </p>
+        </div>
+
+        {active.isFlagged && active.flagReason && (
+          <div
+            className="rounded-xl px-3.5 py-2.5 text-xs font-medium"
+            style={{
+              background: "rgba(217, 119, 6, 0.12)",
+              border: "1px solid rgba(217, 119, 6, 0.35)",
+              color: "var(--spark-orange)",
+            }}
+          >
+            ⚠ {active.flagReason}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 items-start">
+          {/* Zoomable receipt photo */}
+          <div className="space-y-2">
+            <div
+              className="rounded-xl overflow-auto relative"
+              style={{
+                maxHeight: 420,
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              {active.publicUrl ? (
+                <img
+                  src={active.publicUrl}
+                  alt="Receipt photo"
+                  onClick={() => setZoomed((z) => !z)}
+                  className={`block transition-transform duration-150 ${
+                    zoomed
+                      ? "w-[185%] max-w-none cursor-zoom-out"
+                      : "w-full h-auto max-h-[410px] object-contain cursor-zoom-in"
+                  }`}
+                />
+              ) : (
+                <div className="h-56 grid place-items-center text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                  No receipt image
+                </div>
+              )}
+            </div>
+            {active.publicUrl && (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setZoomed((z) => !z)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                  style={ghostButton}
+                >
+                  {zoomed ? "1× Fit photo (z)" : "2× Zoom photo (z)"}
+                </button>
+                <a
+                  href={active.publicUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline text-xs"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  Open original ↗
+                </a>
+              </div>
+            )}
+          </div>
+
+          {/* Side-by-side Submitted vs OCR table + actions */}
+          <div className="space-y-3.5">
+            <div
+              className="rounded-xl overflow-hidden"
+              style={{ border: "1px solid var(--spark-border)" }}
+            >
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      color: "var(--spark-text-meta)",
+                    }}
+                  >
+                    <th className="text-left px-3 py-2 font-semibold">Field</th>
+                    <th className="text-left px-3 py-2 font-semibold">Submitted</th>
+                    <th className="text-left px-3 py-2 font-semibold">OCR Read</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: "var(--spark-border)" }}>
+                  {compareRows.map((row) => (
+                    <tr
+                      key={row.label}
+                      style={
+                        row.mismatch
+                          ? { background: "rgba(217, 119, 6, 0.1)" }
+                          : undefined
+                      }
+                    >
+                      <td
+                        className="px-3 py-2 font-semibold"
+                        style={{ color: "var(--spark-text-meta)" }}
+                      >
+                        {row.label}
+                      </td>
+                      <td className="px-3 py-2">{row.submitted}</td>
+                      <td
+                        className="px-3 py-2 font-medium"
+                        style={
+                          row.mismatch
+                            ? { color: "var(--spark-orange)" }
+                            : undefined
+                        }
+                      >
+                        {row.ocr}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {active.precheckSummary && (
+              <p className="text-xs" style={{ color: "var(--spark-text-secondary)" }}>
+                {active.precheckSummary}
+              </p>
+            )}
+
+            <div
+              className="rounded-xl px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <div>
+                <span style={{ color: "var(--spark-text-meta)" }}>Payout: </span>
+                <strong className="font-semibold">
+                  {active.payoutHandle || "No handle"}
+                </strong>
+                {active.rewardAmount && (
+                  <span className="ml-1.5 tab-num">
+                    ({formatMoney(active.rewardAmount)})
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onOcr(active)}
+                disabled={isOcrBusy}
+                className="mono text-[10px] font-semibold cursor-pointer bg-transparent border-0 p-0 disabled:opacity-50"
+                style={{ color: "var(--spark-sky)" }}
+              >
+                {isOcrBusy ? "READING…" : active.ocrRanAt ? "RE-RUN OCR (o)" : "RUN OCR (o)"}
+              </button>
+            </div>
+
+            {active.status === "pending" && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isRowBusy}
+                    onClick={() => onReview(active, "validated", "")}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45"
+                    style={limeButton}
+                  >
+                    {isRowBusy ? "Saving…" : "✓ Validate (a)"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isRowBusy}
+                    onClick={() => setRejectOpen((v) => !v)}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45"
+                    style={ghostButton}
+                  >
+                    ✕ Reject (r)
+                  </button>
+                </div>
+
+                {rejectOpen && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      onReview(active, "rejected", rejectNote);
+                    }}
+                    className="flex flex-wrap items-center gap-2 pt-1"
+                  >
+                    <input
+                      ref={rejectInputRef}
+                      type="text"
+                      value={rejectNote}
+                      onChange={(e) => setRejectNote(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.stopPropagation();
+                          setRejectOpen(false);
+                        }
+                      }}
+                      placeholder="Rejection reason (shown to shopper)…"
+                      className="flex-1 min-w-[200px] rounded-xl px-3 py-2 text-xs"
+                      style={{
+                        background: "var(--spark-surface)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={isRowBusy}
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                      style={{
+                        background: "rgba(217, 119, 6, 0.16)",
+                        border: "1px solid rgba(217, 119, 6, 0.4)",
+                        color: "var(--spark-orange)",
+                      }}
+                    >
+                      Confirm reject
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {active.status === "validated" && !active.paidAt && (
+              <div className="flex flex-wrap items-center gap-2">
+                {active.payoutLink && (
+                  <a
+                    href={active.payoutLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold no-underline"
+                    style={ghostButton}
+                  >
+                    Open PayPal.Me ↗
+                  </a>
+                )}
+                <button
+                  type="button"
+                  disabled={isRowBusy}
+                  onClick={() => onMarkPaid(active)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-45"
+                  style={limeButton}
+                >
+                  {isRowBusy ? "Saving…" : "✓ Mark paid (p)"}
+                </button>
+              </div>
+            )}
+
+            {active.reviewNote && active.status !== "pending" && (
+              <p className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+                Review note: {active.reviewNote}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // ─── Submissions queue (suspends on the receipts query) ────────────────
 const SubmissionsQueue: React.FC<{
   campaignId: string;
@@ -1377,6 +1964,7 @@ const SubmissionsQueue: React.FC<{
   // OCR runs independently of review/payout, so it has its own busy id.
   const [ocrBusyId, setOcrBusyId] = useState<string | null>(null);
   const [triageFilter, setTriageFilter] = useState<PendingTriageFilter>("all");
+  const [viewMode, setViewMode] = useState<"split" | "grid">("split");
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false);
   const [bulkPayConfirmOpen, setBulkPayConfirmOpen] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
@@ -1812,8 +2400,8 @@ const SubmissionsQueue: React.FC<{
 
   return (
     <div className="space-y-4">
-      {tab === "pending" && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {tab === "pending" ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {triageOptions.map((opt) => {
               const active = triageFilter === opt.key;
@@ -1829,7 +2417,13 @@ const SubmissionsQueue: React.FC<{
               );
             })}
           </div>
-          {readyToValidate.length >= 1 && (
+        ) : (
+          <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            {displayed.length} receipt{displayed.length === 1 ? "" : "s"}
+          </span>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === "pending" && readyToValidate.length >= 1 && (
             <button
               type="button"
               disabled={busy}
@@ -1840,8 +2434,49 @@ const SubmissionsQueue: React.FC<{
               ✓ Validate {readyToValidate.length} pre-matched
             </button>
           )}
+          <div
+            data-testid="receipts-view-toggle"
+            className="inline-flex items-center rounded-xl p-0.5"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+            }}
+            role="group"
+            aria-label="Receipt queue view mode"
+          >
+            {(
+              [
+                { id: "split", label: "Split Triage" },
+                { id: "grid", label: "Grid" },
+              ] as const
+            ).map((opt) => {
+              const active = viewMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setViewMode(opt.id)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer border-0 transition"
+                  style={
+                    active
+                      ? {
+                          background: "var(--spark-text)",
+                          color: "var(--spark-bg, #FAF9F5)",
+                        }
+                      : {
+                          background: "transparent",
+                          color: "var(--spark-text-secondary)",
+                        }
+                  }
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      )}
+      </div>
 
       {tab === "awaiting" && visible.length > 0 && (
         <div
@@ -1882,6 +2517,18 @@ const SubmissionsQueue: React.FC<{
 
       {displayed.length === 0 ? (
         <SparkEmptyState title="No pending receipts match this pre-check filter." />
+      ) : viewMode === "split" ? (
+        <ReceiptSplitInspector
+          receipts={displayed}
+          tab={tab}
+          busy={busy}
+          busyId={busyId}
+          ocrBusyId={ocrBusyId}
+          modalOpen={batchConfirmOpen || bulkPayConfirmOpen}
+          onReview={review}
+          onMarkPaid={markPaid}
+          onOcr={(r) => runOcr(r)}
+        />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {displayed.map((r) => (

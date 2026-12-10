@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-09s17o",
+    date: "December 9, 2026",
+    title: "Cross-Tenant Morning Ops Triage, Split-Pane Receipt Inspector, 1-Request Rebate Claims & Bundle Splitting",
+    staffOnly: true,
+    items: [
+      "Added Ignite-admin `GET /api/admin/ops-triage` (5 batched GROUP BY queries across active tenants) and `CrossTenantOpsTriageStrip.tsx` on Dashboard and Inbox for 1-click zero-reload workspace switching directly into overdue approvals, recaps needing review, walk-ups, and receipts, plus a keyboard-driven Split Triage inspector (`j`/`k`/`a`/`r`/`p`/`o`/`z` and 1×/2× photo zoom) in `SparkReceipts.tsx`.",
+      "Upgraded `/c/:slug` (`CampaignUpload.tsx` + `receipts/views.py`) with inline `brandLogoUrl`/`brandVars` 1-request loading, cached `POST /api/public/campaigns/<slug>/precheck` auto-fill, stateless HMAC `claimToken` status tracking (`GET /api/public/campaigns/<slug>/claim/<token>`), and client-side 1200×1600 300-DPI table-tent PNG rendering (`rebateTableTent.ts`).",
+      "Added `buildRepeatDemoHref` across shared/authenticated recaps and Client Home outreach cards, 4 new `⌘K` Jump actions, `t=0` preloading for all 19 `PublicFieldApp` routes (`publicFieldPreload.ts`), 11 split Relay `PilotQueries*Query.ts` modules eliminating the monolithic `PilotQueries` chunk, and `LazyAiMarkdown.tsx`.",
+    ],
+  },
+  {
     id: "2026-12-09s16o",
     date: "December 9, 2026",
     title: "Editorial 1200×630 Open Graph Preview Cards & Authentic Vector Favicon / Apple Touch Icon",
@@ -236,6 +247,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-09s17o",
+  "2026-12-09s17",
   "2026-12-09s16o",
   "2026-12-09s16",
   "2026-12-09s15o",

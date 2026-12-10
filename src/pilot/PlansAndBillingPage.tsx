@@ -15,10 +15,8 @@ import {
 import { InkSwitch } from "@/motion/InkSwitch";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { PlanPickerCard, TideProgress } from "@/motion/PlanAndTideMoments";
-import {
-  PilotQueriesPlansAndBillingQuery,
-  PilotQueriesPreviewPlanChangeQuery,
-} from "@/api/queries/PilotQueries";
+import { PilotQueriesPlansAndBillingQuery } from "@/api/queries/PilotQueriesPlansAndBillingQuery";
+import { PilotQueriesPreviewPlanChangeQuery } from "@/api/queries/PilotQueriesPreviewPlanChangeQuery";
 import {
   PilotMutationsApproveVolumeBandMutation,
   PilotMutationsCancelSubscriptionMutation,

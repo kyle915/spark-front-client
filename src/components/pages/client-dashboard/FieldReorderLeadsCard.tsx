@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link } from "react-router";
-import { AlertTriangle, ExternalLink, MapPin, PackageCheck, Tag } from "lucide-react";
+import { AlertTriangle, CalendarPlus, ExternalLink, Mail, MapPin, PackageCheck, Tag } from "lucide-react";
+import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { AccountMapStoreSignalsQuery } from "@/api/queries/AccountMapStoreSignalsQuery";
 import type { AccountMapStoreSignalsQuery as AccountMapStoreSignalsQueryType } from "@api/queries/__generated__/AccountMapStoreSignalsQuery.graphql";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
@@ -333,7 +334,48 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0 self-end sm:self-center">
+                {row.rmmEmail ? (
+                  <a
+                    href={`mailto:${encodeURIComponent(row.rmmEmail)}?subject=${encodeURIComponent(
+                      `Reorder lead: ${row.storeName}`,
+                    )}&body=${encodeURIComponent(noteText)}`}
+                    title={`Email ${row.rmmEmail} with pre-filled reorder note`}
+                    className="px-2.5 py-1.5 rounded-md text-xs font-semibold no-underline inline-flex items-center gap-1 transition hover:opacity-85"
+                    style={{
+                      background: "var(--spark-surface-2)",
+                      border: "1px solid var(--spark-border)",
+                      color: "var(--spark-text)",
+                    }}
+                  >
+                    <Mail size={12} strokeWidth={2} aria-hidden />
+                    <span>Email rep</span>
+                  </a>
+                ) : null}
+                {(() => {
+                  const bookHref = buildRepeatDemoHref({
+                    isAuthenticated: true,
+                    storeName: row.storeName,
+                    address: row.address,
+                    state: row.stateCode,
+                    sourceLabel: "reorder lead",
+                  });
+                  return bookHref ? (
+                    <Link
+                      to={bookHref}
+                      title={`Book a repeat demo at ${row.storeName}`}
+                      className="px-2.5 py-1.5 rounded-md text-xs font-semibold no-underline inline-flex items-center gap-1 transition hover:opacity-85"
+                      style={{
+                        background: "var(--spark-surface-2)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    >
+                      <CalendarPlus size={12} strokeWidth={2} aria-hidden />
+                      <span>Book demo</span>
+                    </Link>
+                  ) : null;
+                })()}
                 <CopyMorphButton
                   text={noteText}
                   label="Copy buyer note"
