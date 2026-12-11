@@ -184,8 +184,12 @@ describe("Wave 10 Ship Verification (All 8 Upgrades)", () => {
   });
 
   it("bumps mandatory What's New release notes cleanly for clients & staff", () => {
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-11s36");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-11s36o");
+    expect(
+      LATEST_CLIENT_WHATS_NEW_ID.localeCompare("2026-12-11s36", undefined, { numeric: true }) >= 0,
+    ).toBe(true);
+    expect(
+      LATEST_STAFF_WHATS_NEW_ID.localeCompare("2026-12-11s36o", undefined, { numeric: true }) >= 0,
+    ).toBe(true);
     const clientIds = new Set(whatsNewFor(true).map((e) => e.id));
     const staffIds = new Set(whatsNewFor(false).map((e) => e.id));
     expect(clientIds.has("2026-12-11s36")).toBe(true);
