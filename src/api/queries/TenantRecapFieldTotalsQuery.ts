@@ -6,12 +6,16 @@ export const TenantRecapFieldTotalsQuery = graphql`
     $tenantId: ID!
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantBoothDayCounting(tenantId: $tenantId)
     tenantRecapFieldTotals(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       section
       fields {

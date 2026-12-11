@@ -1,12 +1,21 @@
 import RequestActivityTimeline from "./RequestActivityTimeline";
-import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { MoreHorizontal } from "lucide-react";
+import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { commitLocalUpdate, fetchQuery } from "relay-runtime";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import Layout from "@/layout/Layout";
 import AskAiButton from "@/components/ai/AskAiButton";
-import LocationMap from "@shared/LocationMap";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import useSparkRole from "@/hooks/useSparkRole";
@@ -24,19 +33,22 @@ import type { RequestFieldReportsQuery as RequestFieldReportsQueryType } from "@
 import { UsersQuery } from "@api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
 import InternalNotesPanel from "./InternalNotesPanel";
-import ShiftReplayPanel from "./ShiftReplayPanel";
 import EventAttendanceTable from "./EventAttendanceTable";
 import EventMileagePanel from "./EventMileagePanel";
 import WalkupCodePanel from "./WalkupCodePanel";
-import InviteBAModal from "./InviteBAModal";
 import EventRosterPanel from "./EventRosterPanel";
 import SmartStaffingPanel from "./SmartStaffingPanel";
-import CancelDemoDialog from "./CancelDemoDialog";
-import SparkOverlay from "@/shared/SparkOverlay";
 import { pickHeroImage } from "@/utils/recapFileUrl";
+import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { displayBaCount } from "@/public/form/eventActivationSchedule";
 import { recapTypeForRow, type RecapTypeKey } from "@/lib/activationBucket";
 import { sumConversionBases } from "@/shared/sparkStat";
+
+const LocationMap = lazy(() => import("@shared/LocationMap"));
+const ShiftReplayPanel = lazy(() => import("./ShiftReplayPanel"));
+const InviteBAModal = lazy(() => import("./InviteBAModal"));
+const CancelDemoDialog = lazy(() => import("./CancelDemoDialog"));
+const SparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 
 type Mentionable = { id: string; name: string; email: string };
 
@@ -325,7 +337,7 @@ const fmtTime = (raw: string | null | undefined) => {
 const STATUS_CHIP: Record<string, string> = {
   pending: "chip chip-orange",
   queue: "chip chip-gold",
-  approved: "chip chip-purple",
+  approved: "chip chip-green",
   scheduled: "chip chip-sky",
   done: "chip chip-lime",
   declined: "chip chip-muted",
@@ -458,6 +470,14 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
   const [approveOpen, setApproveOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const moreActionsRef = useRef<HTMLDivElement | null>(null);
+  useDismissableLayer(
+    moreActionsOpen,
+    () => setMoreActionsOpen(false),
+    moreActionsRef,
+    { priority: LAYER_PRIORITY.MENU },
+  );
 
   const firstEvent = (request?.events ?? []).find(
     (e): e is NonNullable<typeof e> => Boolean(e),
@@ -967,7 +987,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
               border: "1px solid var(--spark-border)",
             }}
           >
-            ← BACK
+            Back
           </button>
         </div>
       </div>
@@ -1013,10 +1033,72 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
         )}
 
       {/* Quick actions row */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {canApprove && (
+          <button
+            onClick={() => setApproveOpen(true)}
+            disabled={busy}
+            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+            style={{
+              background: "var(--spark-lime)",
+              color: "var(--spark-on-accent)",
+              opacity: busy ? 0.5 : 1,
+            }}
+          >
+            Approve
+          </button>
+        )}
+        {canDecline && (
+          <button
+            onClick={() => setDecliningOpen(true)}
+            disabled={busy}
+            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+            style={{
+              background: "transparent",
+              color: "var(--spark-orange)",
+              border: "1px solid rgba(239,90,42,0.4)",
+              opacity: busy ? 0.5 : 1,
+            }}
+          >
+            Decline
+          </button>
+        )}
+        {role.isAdmin && eventForInvite && (
+          <button
+            onClick={() => setInviteOpen(true)}
+            className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+            style={
+              canApprove
+                ? {
+                    background: "transparent",
+                    color: "var(--spark-text)",
+                    border: "1px solid var(--spark-border)",
+                  }
+                : {
+                    background: "var(--spark-lime)",
+                    color: "var(--spark-on-accent)",
+                  }
+            }
+            title="Invite a brand ambassador to this shift — they'll get a push on their phone"
+          >
+            Invite BA
+          </button>
+        )}
+        <button
+          onClick={() => navigate(`/request/edit/${request.uuid}`)}
+          className="px-4 py-2 rounded-xl text-sm cursor-pointer"
+          style={{
+            background: "transparent",
+            color: "var(--spark-text)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          Edit
+        </button>
         {role.isAdmin && request.tenantId
           ? (request.events ?? [])
               .filter((ev): ev is NonNullable<typeof ev> => Boolean(ev?.id))
+              .slice(0, 1)
               .map((ev) => (
                 <AskAiButton
                   key={String(ev.id)}
@@ -1024,200 +1106,179 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                   scope="event"
                   eventId={String(ev.id)}
                   subjectLabel={ev.name || "this event"}
-                  label={
-                    (request.events ?? []).filter(Boolean).length > 1
-                      ? `Ask Spark · ${ev.name || "event"}`
-                      : undefined
-                  }
                 />
               ))
           : null}
-        {canApprove && (
-          <button
-            onClick={() => setApproveOpen(true)}
-            disabled={busy}
-            className="px-4 py-2 rounded-xl text-sm font-semibold"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-              opacity: busy ? 0.5 : 1,
-            }}
-          >
-            ✓ Approve
-          </button>
-        )}
-        {canDecline && (
-          <button
-            onClick={() => setDecliningOpen(true)}
-            disabled={busy}
-            className="px-4 py-2 rounded-xl text-sm font-semibold"
-            style={{
-              background: "transparent",
-              color: "var(--spark-orange)",
-              border: "1px solid rgba(239,90,42,0.4)",
-              opacity: busy ? 0.5 : 1,
-            }}
-          >
-            ✗ Decline
-          </button>
-        )}
-        <button
-          onClick={() => {
-            const params = new URLSearchParams();
-            if (venue && venue !== "—") params.set("venue", venue);
-            if (request.address) params.set("address", request.address);
-            if (request.startTime) {
-              const m = request.startTime.match(/(?:^|T)(\d{2}):(\d{2})/);
-              if (m) {
-                params.set("startTime", `${m[1]}:${m[2]}`);
-              } else {
-                try {
-                  const d = new Date(request.startTime);
-                  params.set(
-                    "startTime",
-                    `${String(d.getHours()).padStart(2, "0")}:${String(
-                      d.getMinutes(),
-                    ).padStart(2, "0")}`,
-                  );
-                } catch {
-                  /* fall through */
-                }
-              }
-            }
-            if (request.endTime) {
-              const m = request.endTime.match(/(?:^|T)(\d{2}):(\d{2})/);
-              if (m) {
-                params.set("endTime", `${m[1]}:${m[2]}`);
-              } else {
-                try {
-                  const d = new Date(request.endTime);
-                  params.set(
-                    "endTime",
-                    `${String(d.getHours()).padStart(2, "0")}:${String(
-                      d.getMinutes(),
-                    ).padStart(2, "0")}`,
-                  );
-                } catch {
-                  /* fall through */
-                }
-              }
-            }
-            if (request.requestType?.id)
-              params.set("requestTypeId", String(request.requestType.id));
-            if (request.timezone?.id)
-              params.set("timezoneId", String(request.timezone.id));
-            if (request.distributor?.id)
-              params.set("distributorId", String(request.distributor.id));
-            if (request.schedulingStatus)
-              params.set("schedulingStatus", request.schedulingStatus);
-            if (request.isNonActiveProductRequired != null)
-              params.set(
-                "isNonActiveProductRequired",
-                request.isNonActiveProductRequired ? "yes" : "no",
-              );
-            if (request.casesToBeShipped)
-              params.set("casesToBeShipped", request.casesToBeShipped);
-            if (request.accountSpendAmount)
-              params.set("accountSpendAmount", request.accountSpendAmount);
-            if (request.eventAssetsNeeded)
-              params.set("eventAssetsNeeded", request.eventAssetsNeeded);
-            if (request.loadInTime) params.set("loadInTime", request.loadInTime);
-            if (request.onsitePoc) params.set("onsitePoc", request.onsitePoc);
-            if (request.additionalTeamDetails)
-              params.set("additionalTeamDetails", request.additionalTeamDetails);
-            if (notesText) params.set("notes", notesText);
-            const productIds = (request.products ?? [])
-              .map((p) => (p ? String(p.id) : ""))
-              .filter(Boolean)
-              .join(",");
-            if (productIds) params.set("productIds", productIds);
-            navigate(`/requests/create?${params.toString()}`);
-          }}
-          className="px-4 py-2 rounded-xl text-sm font-semibold"
-          style={{
-            background: "transparent",
-            color: "var(--spark-sky)",
-            border: "1px solid rgba(95,184,239,0.4)",
-          }}
-          title="Pre-fill the create form with this request's setup — pick a new date."
-        >
-          ⎘ Duplicate
-        </button>
-        <button
-          onClick={() => navigate(`/request/edit/${request.uuid}`)}
-          className="px-4 py-2 rounded-xl text-sm"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          ✎ Edit
-        </button>
-        <button
-          onClick={() => navigate(`/report-view/${request.uuid}`)}
-          className="px-4 py-2 rounded-xl text-sm"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text)",
-            border: "1px solid var(--spark-border)",
-          }}
-          title="Open this request's branded campaign report — KPIs, gallery, map, BA roster"
-        >
-          Report
-        </button>
-        <button
-          onClick={() => window.print()}
-          className="px-4 py-2 rounded-xl text-sm"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text)",
-            border: "1px solid var(--spark-border)",
-          }}
-          title="Print or save-as-PDF a clean brief sheet for the BA to take to the venue"
-        >
-          Print brief
-        </button>
-        {role.isAdmin && eventForInvite && (
-          <button
-            onClick={() => setInviteOpen(true)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-            }}
-            title="Invite a brand ambassador to this shift — they'll get a push on their phone"
-          >
-            ✦ Invite BA
-          </button>
-        )}
-        {canCancelEvent && (
+        <div ref={moreActionsRef} className="relative">
           <button
             type="button"
-            onClick={() => setCancelOpen(true)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold"
+            data-testid="request-more-actions-btn"
+            onClick={() => setMoreActionsOpen((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={moreActionsOpen}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm cursor-pointer"
             style={{
               background: "transparent",
-              color: "var(--spark-orange)",
-              border: "1px solid rgba(239,90,42,0.4)",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
             }}
           >
-            Cancel event
+            <MoreHorizontal size={15} aria-hidden="true" />
+            <span>More</span>
           </button>
-        )}
+          {moreActionsOpen ? (
+            <div
+              role="menu"
+              aria-label="More request actions"
+              className="absolute right-0 top-full mt-1.5 w-48 rounded-xl p-1.5 z-30 space-y-0.5"
+              style={{
+                background: "var(--spark-surface)",
+                border: "1px solid var(--spark-border)",
+                boxShadow: "var(--spark-elev-2, 0 12px 28px rgba(0,0,0,0.16))",
+              }}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMoreActionsOpen(false);
+                  const params = new URLSearchParams();
+                  if (venue && venue !== "—") params.set("venue", venue);
+                  if (request.address) params.set("address", request.address);
+                  if (request.startTime) {
+                    const m = request.startTime.match(/(?:^|T)(\d{2}):(\d{2})/);
+                    if (m) {
+                      params.set("startTime", `${m[1]}:${m[2]}`);
+                    } else {
+                      try {
+                        const d = new Date(request.startTime);
+                        params.set(
+                          "startTime",
+                          `${String(d.getHours()).padStart(2, "0")}:${String(
+                            d.getMinutes(),
+                          ).padStart(2, "0")}`,
+                        );
+                      } catch {
+                        /* fall through */
+                      }
+                    }
+                  }
+                  if (request.endTime) {
+                    const m = request.endTime.match(/(?:^|T)(\d{2}):(\d{2})/);
+                    if (m) {
+                      params.set("endTime", `${m[1]}:${m[2]}`);
+                    } else {
+                      try {
+                        const d = new Date(request.endTime);
+                        params.set(
+                          "endTime",
+                          `${String(d.getHours()).padStart(2, "0")}:${String(
+                            d.getMinutes(),
+                          ).padStart(2, "0")}`,
+                        );
+                      } catch {
+                        /* fall through */
+                      }
+                    }
+                  }
+                  if (request.requestType?.id)
+                    params.set("requestTypeId", String(request.requestType.id));
+                  if (request.timezone?.id)
+                    params.set("timezoneId", String(request.timezone.id));
+                  if (request.distributor?.id)
+                    params.set("distributorId", String(request.distributor.id));
+                  if (request.schedulingStatus)
+                    params.set("schedulingStatus", request.schedulingStatus);
+                  if (request.isNonActiveProductRequired != null)
+                    params.set(
+                      "isNonActiveProductRequired",
+                      request.isNonActiveProductRequired ? "yes" : "no",
+                    );
+                  if (request.casesToBeShipped)
+                    params.set("casesToBeShipped", request.casesToBeShipped);
+                  if (request.accountSpendAmount)
+                    params.set("accountSpendAmount", request.accountSpendAmount);
+                  if (request.eventAssetsNeeded)
+                    params.set("eventAssetsNeeded", request.eventAssetsNeeded);
+                  if (request.loadInTime) params.set("loadInTime", request.loadInTime);
+                  if (request.onsitePoc) params.set("onsitePoc", request.onsitePoc);
+                  if (request.additionalTeamDetails)
+                    params.set("additionalTeamDetails", request.additionalTeamDetails);
+                  if (notesText) params.set("notes", notesText);
+                  const productIds = (request.products ?? [])
+                    .map((p) => (p ? String(p.id) : ""))
+                    .filter(Boolean)
+                    .join(",");
+                  if (productIds) params.set("productIds", productIds);
+                  navigate(`/requests/create?${params.toString()}`);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Duplicate request
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMoreActionsOpen(false);
+                  navigate(`/report-view/${request.uuid}`);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Open campaign report
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMoreActionsOpen(false);
+                  window.print();
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Print brief
+              </button>
+              {canCancelEvent ? (
+                <>
+                  <div
+                    className="my-1"
+                    style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
+                  />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreActionsOpen(false);
+                      setCancelOpen(true);
+                    }}
+                    className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold bg-transparent border-0 cursor-pointer hover:bg-[var(--spark-surface-2)]"
+                    style={{ color: "var(--spark-orange)" }}
+                  >
+                    Cancel event
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {inviteOpen && eventForInvite && (
-        <InviteBAModal
-          eventId={eventForInvite}
-          eventDate={eventForInviteDate}
-          eventAddress={eventForInviteAddress}
-          onClose={() => setInviteOpen(false)}
-          onInvited={() => {
-            setInviteOpen(false);
-            load();
-          }}
-        />
+        <Suspense fallback={null}>
+          <InviteBAModal
+            eventId={eventForInvite}
+            eventDate={eventForInviteDate}
+            eventAddress={eventForInviteAddress}
+            onClose={() => setInviteOpen(false)}
+            onInvited={() => {
+              setInviteOpen(false);
+              load();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Details grid — only unique facts not already in the header */}
@@ -1227,7 +1288,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
             className="mono text-[10px] mb-3"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             ACCOUNT & VENUE
@@ -1254,12 +1315,21 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
             className="spark-card overflow-hidden"
             style={{ height: 280 }}
           >
-            <LocationMap
-              coordinates={request.coordinates as readonly number[]}
-              label={venue}
-              address={request.address ?? undefined}
-              zoom={15}
-            />
+            <Suspense
+              fallback={
+                <div
+                  className="w-full h-full animate-pulse"
+                  style={{ background: "var(--spark-surface-2)" }}
+                />
+              }
+            >
+              <LocationMap
+                coordinates={request.coordinates as readonly number[]}
+                label={venue}
+                address={request.address ?? undefined}
+                zoom={15}
+              />
+            </Suspense>
           </div>
         )}
 
@@ -1270,7 +1340,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
             className="mono text-[10px] mb-3"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             CONTACTS
@@ -1316,7 +1386,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
             className="mono text-[10px] mb-3"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             PRODUCTS · {request.products.length}
@@ -1374,7 +1444,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
         <div className="spark-card p-6">
           <p
             className="mono text-[10px] mb-3"
-            style={{ letterSpacing: "0.18em", color: "var(--spark-lime)" }}
+            style={{ letterSpacing: "0.18em", color: "var(--spark-ok-ink)" }}
           >
             MULTI-BRAND ACTIVATION · {request.coBrands.length + 1} BRANDS
           </p>
@@ -1455,7 +1525,9 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                 coordinates and the punch editor are never shown to a brand. */}
             {role.isClient ? null : (
               <>
-                <ShiftReplayPanel eventUuid={String(ev.uuid)} />
+                <Suspense fallback={null}>
+                  <ShiftReplayPanel eventUuid={String(ev.uuid)} />
+                </Suspense>
                 <EventAttendanceTable eventUuid={String(ev.uuid)} />
               </>
             )}
@@ -1487,7 +1559,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                 className="mono text-[10px] mb-1"
                 style={{
                   letterSpacing: "0.18em",
-                  color: "var(--spark-lime)",
+                  color: "var(--spark-ok-ink)",
                 }}
               >
                 APPROVED
@@ -1534,161 +1606,173 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
       </div>
 
       {/* Approve confirm modal */}
-      <SparkOverlay
-        open={approveOpen}
-        onClose={() => !busy && setApproveOpen(false)}
-        saving={busy}
-        size="md"
-        label={`Approve ${reqId}`}
-      >
-        <p
-          className="mono text-[10px] mb-1"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-lime)",
-          }}
-        >
-          APPROVE REQUEST
-        </p>
-        <h2
-          className="display text-2xl font-bold"
-          style={{ letterSpacing: "-0.03em" }}
-        >
-          Approve {reqId}?
-        </h2>
-        <p
-          className="text-sm mt-2"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          <strong>{venue}</strong>
-          {market ? ` · ${market}` : ""}
-          {primaryDateLabel !== "—" ? ` · ${primaryDateLabel}` : ""}
-        </p>
-        <div className="flex justify-end gap-2 mt-5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => !busy && setApproveOpen(false)}
-            className="mono text-[11px] px-3 disabled:opacity-50"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-text-meta)",
-            }}
+      {approveOpen ? (
+        <Suspense fallback={null}>
+          <SparkOverlay
+            open={approveOpen}
+            onClose={() => !busy && setApproveOpen(false)}
+            saving={busy}
+            size="md"
+            label={`Approve ${reqId}`}
           >
-            CANCEL
-          </button>
-          <button
-            type="button"
-            onClick={confirmApprove}
-            disabled={busy}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-            style={{
-              background: "var(--spark-lime)",
-              color: "var(--spark-on-accent)",
-              opacity: busy ? 0.5 : 1,
-            }}
-          >
-            {busy ? "Approving…" : "✓ Approve + notify"}
-          </button>
-        </div>
-      </SparkOverlay>
+            <p
+              className="mono text-[10px] mb-1"
+              style={{
+                letterSpacing: "0.18em",
+                color: "var(--spark-ok-ink)",
+              }}
+            >
+              APPROVE REQUEST
+            </p>
+            <h2
+              className="display text-2xl font-bold"
+              style={{ letterSpacing: "-0.03em" }}
+            >
+              Approve {reqId}?
+            </h2>
+            <p
+              className="text-sm mt-2"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              <strong>{venue}</strong>
+              {market ? ` · ${market}` : ""}
+              {primaryDateLabel !== "—" ? ` · ${primaryDateLabel}` : ""}
+            </p>
+            <div className="flex justify-end gap-2 mt-5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => !busy && setApproveOpen(false)}
+                className="mono text-[11px] px-3 disabled:opacity-50"
+                style={{
+                  letterSpacing: "0.14em",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                onClick={confirmApprove}
+                disabled={busy}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                  opacity: busy ? 0.5 : 1,
+                }}
+              >
+                {busy ? "Approving…" : "Approve + notify"}
+              </button>
+            </div>
+          </SparkOverlay>
+        </Suspense>
+      ) : null}
 
       {/* Decline modal */}
-      <SparkOverlay
-        open={decliningOpen}
-        onClose={() => !busy && setDecliningOpen(false)}
-        saving={busy}
-        size="md"
-        label={`Decline ${reqId}`}
-      >
-        <p
-          className="mono text-[10px] mb-1"
-          style={{
-            letterSpacing: "0.18em",
-            color: "var(--spark-orange)",
-          }}
-        >
-          DECLINE REQUEST
-        </p>
-        <h2
-          className="display text-2xl font-bold"
-          style={{ letterSpacing: "-0.03em" }}
-        >
-          Why are you declining {reqId}?
-        </h2>
-        <p
-          className="text-sm mt-2"
-          style={{ color: "var(--spark-text-secondary)" }}
-        >
-          This goes to <strong>{requestorName}</strong> in the decline
-          email so they can revise.
-        </p>
-        <textarea
-          autoFocus
-          value={declineReason}
-          onChange={(e) => setDeclineReason(e.target.value)}
-          rows={4}
-          placeholder="e.g., We don't have inventory in this market until Q3."
-          className="w-full mt-4 rounded-xl px-3 py-2 text-sm"
-          style={{
-            background: "var(--spark-bg)",
-            border: "1px solid var(--spark-border)",
-            color: "var(--spark-text)",
-          }}
-        />
-        <p
-          className="mono text-[10px] mt-1.5"
-          style={{
-            letterSpacing: "0.14em",
-            color:
-              declineReason.trim().length < 8
-                ? "var(--spark-orange)"
-                : "rgba(var(--spark-ink-rgb),0.45)",
-          }}
-        >
-          {declineReason.trim().length < 8
-            ? "AT LEAST A SENTENCE — REQUIRED"
-            : `${declineReason.trim().length} CHARS`}
-        </p>
-        <div className="flex justify-end gap-2 mt-5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => !busy && setDecliningOpen(false)}
-            className="mono text-[11px] px-3 disabled:opacity-50"
-            style={{
-              letterSpacing: "0.14em",
-              color: "var(--spark-text-meta)",
-            }}
+      {decliningOpen ? (
+        <Suspense fallback={null}>
+          <SparkOverlay
+            open={decliningOpen}
+            onClose={() => !busy && setDecliningOpen(false)}
+            saving={busy}
+            size="md"
+            label={`Decline ${reqId}`}
           >
-            CANCEL
-          </button>
-          <button
-            type="button"
-            onClick={submitDecline}
-            disabled={busy || declineReason.trim().length < 8}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-            style={{
-              background: "var(--spark-orange)",
-              color: "var(--spark-on-accent)",
-              opacity: busy || declineReason.trim().length < 8 ? 0.5 : 1,
-            }}
-          >
-            {busy ? "Sending…" : "Decline + send comment"}
-          </button>
-        </div>
-      </SparkOverlay>
+            <p
+              className="mono text-[10px] mb-1"
+              style={{
+                letterSpacing: "0.18em",
+                color: "var(--spark-orange)",
+              }}
+            >
+              DECLINE REQUEST
+            </p>
+            <h2
+              className="display text-2xl font-bold"
+              style={{ letterSpacing: "-0.03em" }}
+            >
+              Why are you declining {reqId}?
+            </h2>
+            <p
+              className="text-sm mt-2"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              This goes to <strong>{requestorName}</strong> in the decline
+              email so they can revise.
+            </p>
+            <textarea
+              autoFocus
+              value={declineReason}
+              onChange={(e) => setDeclineReason(e.target.value)}
+              rows={4}
+              placeholder="e.g., We don't have inventory in this market until Q3."
+              className="w-full mt-4 rounded-xl px-3 py-2 text-sm"
+              style={{
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            />
+            <p
+              className="mono text-[10px] mt-1.5"
+              style={{
+                letterSpacing: "0.14em",
+                color:
+                  declineReason.trim().length < 8
+                    ? "var(--spark-orange)"
+                    : "rgba(var(--spark-ink-rgb),0.45)",
+              }}
+            >
+              {declineReason.trim().length < 8
+                ? "AT LEAST A SENTENCE — REQUIRED"
+                : `${declineReason.trim().length} CHARS`}
+            </p>
+            <div className="flex justify-end gap-2 mt-5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => !busy && setDecliningOpen(false)}
+                className="mono text-[11px] px-3 disabled:opacity-50"
+                style={{
+                  letterSpacing: "0.14em",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                onClick={submitDecline}
+                disabled={busy || declineReason.trim().length < 8}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold"
+                style={{
+                  background: "var(--spark-orange)",
+                  color: "var(--spark-on-accent)",
+                  opacity: busy || declineReason.trim().length < 8 ? 0.5 : 1,
+                }}
+              >
+                {busy ? "Sending…" : "Decline + send comment"}
+              </button>
+            </div>
+          </SparkOverlay>
+        </Suspense>
+      ) : null}
 
       {/* Cancel event modal */}
-      <CancelDemoDialog
-        open={cancelOpen}
-        onClose={() => setCancelOpen(false)}
-        requestId={String(request.id || request.uuid)}
-        storeName={venue !== "—" ? venue : null}
-        dateLabel={primaryDateLabel !== "—" ? primaryDateLabel : null}
-        brandName={brandName}
-        onSent={() => load()}
-      />
+      {cancelOpen ? (
+        <Suspense fallback={null}>
+          <CancelDemoDialog
+            open={cancelOpen}
+            onClose={() => setCancelOpen(false)}
+            requestId={String(request.id || request.uuid)}
+            storeName={venue !== "—" ? venue : null}
+            dateLabel={primaryDateLabel !== "—" ? primaryDateLabel : null}
+            brandName={brandName}
+            onSent={() => load()}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };
@@ -1765,7 +1849,7 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
           className="mono text-[10px]"
           style={{
             letterSpacing: "0.18em",
-            color: "var(--spark-lime)",
+            color: "var(--spark-ok-ink)",
           }}
         >
           FIELD REPORTS · 0
@@ -1834,7 +1918,7 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
             className="mono text-[10px]"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             FIELD REPORTS · {rows.length}
@@ -1850,7 +1934,7 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
           <div>
             <p
               className="tab-num font-bold text-base"
-              style={{ color: "var(--spark-lime)" }}
+              style={{ color: "var(--spark-ok-ink)" }}
             >
               {totalEngagements.toLocaleString()}
             </p>
@@ -1865,7 +1949,7 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
           <div>
             <p
               className="tab-num font-bold text-base"
-              style={{ color: "var(--spark-lime)" }}
+              style={{ color: "var(--spark-ok-ink)" }}
             >
               {convBase > 0
                 ? `${Math.round((convSold / convBase) * 100)}%`
@@ -1893,20 +1977,20 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
                 }}
               >
                 {hero ? (
-                  <img
-                    src={hero}
-                    alt=""
-                    loading="lazy"
-                    className="absolute inset-0 w-full h-full object-cover"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.display =
-                        "none";
-                    }}
+                  <RecapPhotoImg
+                    displayUrl={hero}
+                    rawUrl={hero}
+                    width={400}
+                    alt={cleanVenueTitle(recap.name) || eventName || "Recap photo"}
+                    className="absolute inset-0 w-full h-full"
                   />
                 ) : (
                   <div className="absolute inset-0 grid place-items-center">
-                    <span className="text-3xl" aria-hidden>
-                      ◈
+                    <span
+                      className="text-xs font-medium"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      No photo
                     </span>
                   </div>
                 )}
@@ -1923,12 +2007,12 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
                       letterSpacing: "0.14em",
                       padding: "2px 6px",
                       borderRadius: 999,
-                      background: "rgba(var(--spark-accent-rgb),0.15)",
-                      color: "var(--spark-lime)",
-                      border: "1px solid rgba(var(--spark-accent-rgb),0.35)",
+                      background: "rgba(20, 22, 15, 0.72)",
+                      color: "#ffffff",
+                      border: "1px solid rgba(255,255,255,0.22)",
                     }}
                   >
-                    ◉ {fileCount} FILE{fileCount === 1 ? "" : "S"}
+                    {fileCount} FILE{fileCount === 1 ? "" : "S"}
                   </span>
                 )}
               </div>
@@ -1956,7 +2040,7 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
                   <div>
                     <p
                       className="tab-num text-base font-bold"
-                      style={{ color: "var(--spark-lime)" }}
+                      style={{ color: "var(--spark-ok-ink)" }}
                     >
                       {recap.totalEngagements != null
                         ? recap.totalEngagements.toLocaleString()

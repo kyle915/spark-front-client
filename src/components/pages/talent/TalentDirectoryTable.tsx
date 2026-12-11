@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { AmbassadorReadiness } from "./talentReadinessClient";
 import {
@@ -129,6 +129,9 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
   onOpenBa,
 }) => {
   const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
+  const [failedAvatars, setFailedAvatars] = useState<Set<string>>(
+    () => new Set(),
+  );
   const selectedVisibleCount = rows.reduce(
     (acc, r) => acc + (selectedIds.has(r.id) ? 1 : 0),
     0,
@@ -255,11 +258,18 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
                   {/* Ambassador */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      {b.headshotUrl ? (
+                      {b.headshotUrl && !failedAvatars.has(b.id) ? (
                         <img
                           src={b.headshotUrl}
                           alt={b.name}
                           loading="lazy"
+                          onError={() =>
+                            setFailedAvatars((prev) => {
+                              const next = new Set(prev);
+                              next.add(b.id);
+                              return next;
+                            })
+                          }
                           className="shrink-0 object-cover"
                           style={{
                             width: 34,

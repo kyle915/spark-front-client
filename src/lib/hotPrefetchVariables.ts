@@ -10,7 +10,12 @@
 
 import { ACTIVE_STATUS_SLUGS } from "@/requests/masterTrackerFilters";
 import { buildScorecardRange } from "@/components/pages/reports/skuScorecardHelpers";
+import { computePriorDateWindow } from "@/components/pages/reports/programReportHelpers";
 import { resolvePilotPeriod } from "@/pilot/pilotPeriodFilter";
+import {
+  defaultRecapStatus,
+  recapListServerFilters,
+} from "@/recap/recapListFilters";
 
 /** Must match `AWAITING_SLUGS` in SparkApprovals.tsx. */
 export const APPROVALS_AWAITING_SLUGS = ["pending", "queue"] as const;
@@ -151,5 +156,58 @@ export function shelfVoiceCompetitorVariables(
     tenantId: String(tenantId),
     startDate: periodStart ?? "",
     endDate: periodEnd ?? "",
+  };
+}
+
+/**
+ * Exact default 30-day filter variables for SparkRecapsList so idle & hover
+ * warmup hit the Relay store cache identically for both Client & Admin views.
+ */
+export function recapsListDefaultServerFilters(
+  tenantId: string,
+  isClient: boolean,
+  now: Date = new Date(),
+) {
+  const end = new Date(now);
+  const start = new Date(now);
+  start.setDate(start.getDate() - 30);
+  return recapListServerFilters({
+    tenantId,
+    isClient,
+    statusFilter: defaultRecapStatus(isClient, null),
+    rmmFilter: "all",
+    baName: "",
+    retailerFilter: "all",
+    stateFilter: "all",
+    dateFrom: localYmd(start),
+    dateTo: localYmd(end),
+    activationFilter: "all",
+  });
+}
+
+/**
+ * Exact default variables for ProgramPerformanceStageQuery on Client Home
+ * (30d) or Program Reports (90d).
+ */
+export function programPerformanceStageVariables(
+  tenantId: string,
+  days: 30 | 90 = 30,
+  territoryArgs?: { states?: string[]; chains?: string[] },
+  now: Date = new Date(),
+) {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(end);
+  start.setDate(end.getDate() - days);
+  const startDate = localYmd(start);
+  const endDate = localYmd(end);
+  const prior = computePriorDateWindow(startDate, endDate);
+  return {
+    tenantId: String(tenantId),
+    startDate,
+    endDate,
+    priorStartDate: prior?.startDate ?? startDate,
+    priorEndDate: prior?.endDate ?? endDate,
+    hasPrior: Boolean(prior),
+    ...(territoryArgs ?? {}),
   };
 }

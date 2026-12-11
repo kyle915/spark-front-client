@@ -23,7 +23,7 @@ describe("userActivationStatus and self-serve client onboarding UX", () => {
     ).toEqual({
       state: "active",
       label: "Active · just now",
-      tone: "var(--spark-lime)",
+      tone: "var(--spark-ok-ink)",
     });
 
     expect(
@@ -34,7 +34,7 @@ describe("userActivationStatus and self-serve client onboarding UX", () => {
     ).toEqual({
       state: "active",
       label: "Active · 3d ago",
-      tone: "var(--spark-lime)",
+      tone: "var(--spark-ok-ink)",
     });
 
     expect(

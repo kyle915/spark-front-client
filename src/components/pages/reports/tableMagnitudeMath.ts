@@ -84,6 +84,8 @@ export interface SkuTableFooterSummary {
   totalUnitsSold: number;
   avgUnitsPerDemo: number | null;
   avgConversionPct: number | null;
+  weightedUnitsPerDemo: number | null;
+  weightedConversionPct: number | null;
   avgFirstTimePct: number | null;
 }
 
@@ -110,6 +112,14 @@ export function computeSkuTableFooter(
   const totalUnitsSold = items.reduce((s, i) => s + Math.max(0, i.unitsSold), 0);
   const avgUnitsPerDemo = finiteAverage(items.map((i) => i.unitsPerDemo));
   const avgConversionPct = finiteAverage(items.map((i) => i.conversionPct));
+  const weightedUnitsPerDemo =
+    totalDemos > 0
+      ? Math.round((totalUnitsSold / totalDemos) * 10) / 10
+      : avgUnitsPerDemo;
+  const weightedConversionPct =
+    totalSamples > 0
+      ? Math.round((totalUnitsSold / totalSamples) * 1000) / 10
+      : avgConversionPct;
   const avgFirstTimePct = finiteAverage(items.map((i) => i.firstTimePct));
   return {
     skuCount: items.length,
@@ -118,6 +128,8 @@ export function computeSkuTableFooter(
     totalUnitsSold,
     avgUnitsPerDemo,
     avgConversionPct,
+    weightedUnitsPerDemo,
+    weightedConversionPct,
     avgFirstTimePct,
   };
 }

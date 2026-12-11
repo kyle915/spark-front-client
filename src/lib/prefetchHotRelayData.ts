@@ -12,6 +12,7 @@ import { ApprovalsListQuery } from "@/api/queries/ApprovalsListQuery";
 import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
 import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
+import { ProgramPerformanceStageQuery } from "@/api/queries/ProgramPerformanceStageQuery";
 import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import { ShelfVoiceHubQuery } from "@/api/queries/ShelfVoiceHubQuery";
 import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
@@ -29,8 +30,10 @@ import {
   approvalsDecidedPrefetchVariables,
   approvalsQueuePrefetchVariables,
   clientDashboardRollupVariables,
+  programPerformanceStageVariables,
   programReportsConversionVariables,
   programReportsRollupVariables,
+  recapsListDefaultServerFilters,
   shelfVoiceCompetitorVariables,
   shelfVoiceDefaultVariables,
   skuScorecardDefaultVariables,
@@ -46,8 +49,12 @@ import {
 
 export { resetHotRelayDataPrefetch };
 
-function warmRecapsListForTenant(environment: Environment, tenantId: string): void {
-  const filters = { tenantId };
+function warmRecapsListForTenant(
+  environment: Environment,
+  tenantId: string,
+  isClient = true,
+): void {
+  const filters = recapsListDefaultServerFilters(tenantId, isClient);
   const page = unifiedRecapsPageVariables(null);
   const cached = readCachedRecapListKinds(tenantId);
 
@@ -111,7 +118,7 @@ export function prefetchHotRelayData(
   setWarmedHotRelayKey(key);
 
   const warm = () => {
-    warmRecapsListForTenant(environment, tenantId);
+    warmRecapsListForTenant(environment, tenantId, isClient);
 
     // Exact default Master Tracker / My Requests variables (guaranteed cache hit).
     void fetchQuery(
@@ -144,6 +151,18 @@ export function prefetchHotRelayData(
         environment,
         TenantConversionKpisQuery,
         programReportsConversionVariables(tenantId),
+      )
+        .toPromise()
+        .catch(() => {});
+
+      void fetchQuery(
+        environment,
+        ProgramPerformanceStageQuery,
+        programPerformanceStageVariables(
+          String(tenantId),
+          30,
+          readCurrentTerritoryFilterArgs(true),
+        ),
       )
         .toPromise()
         .catch(() => {});
@@ -237,7 +256,7 @@ export function prefetchRouteDataOnIntent(
   }
 
   if (path === "/recaps/list" || path === "/my-approvals") {
-    warmRecapsListForTenant(environment, tenantId);
+    warmRecapsListForTenant(environment, tenantId, isClient);
     return;
   }
 
@@ -246,6 +265,17 @@ export function prefetchRouteDataOnIntent(
       environment,
       TenantRequestsRollupQuery,
       clientDashboardRollupVariables(tenantId),
+    )
+      .toPromise()
+      .catch(() => {});
+    void fetchQuery(
+      environment,
+      ProgramPerformanceStageQuery,
+      programPerformanceStageVariables(
+        String(tenantId),
+        30,
+        readCurrentTerritoryFilterArgs(isClient),
+      ),
     )
       .toPromise()
       .catch(() => {});

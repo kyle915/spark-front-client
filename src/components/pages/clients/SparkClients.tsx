@@ -9,12 +9,13 @@
  *      chips per person, and 1-click `Resend invite`.
  */
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
 import { useProgressiveSlice } from "@/hooks/useProgressiveSlice";
 import { ClientsQuery } from "@/api/queries/ClientsQuery";
 import type { ClientsQuery as ClientsQueryType } from "@api/queries/__generated__/ClientsQuery.graphql";
@@ -24,8 +25,7 @@ import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
-import InviteUserModal from "@/components/pages/people/InviteUserModal";
-import { SalesAssistOverviewPanel } from "./CloseSalesAssistCard";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import {
   describeUserActivation,
   resendUserInviteLink,
@@ -36,6 +36,15 @@ import {
   formatStakeholderDisplayName,
   type StakeholderFilterMode,
 } from "./clientDirectoryHelpers";
+
+const InviteUserModal = lazy(
+  () => import("@/components/pages/people/InviteUserModal"),
+);
+const SalesAssistOverviewPanel = lazy(() =>
+  import("./CloseSalesAssistCard").then((m) => ({
+    default: m.SalesAssistOverviewPanel,
+  })),
+);
 
 type ClientNode = NonNullable<
   NonNullable<
@@ -48,6 +57,7 @@ type ClientsViewTab = "brands" | "stakeholders" | "sales_assist";
 const Inner: React.FC = () => {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
+  const { tenantId: activeTenantId, setTenantId } = useAuthStore();
   const [viewTab, setViewTab] = useState<ClientsViewTab>("brands");
   const [search, setSearch] = useState("");
   const [stakeholderFilter, setStakeholderFilter] =
@@ -151,6 +161,38 @@ const Inner: React.FC = () => {
           </div>
         }
       />
+
+      <div className="spark-card overflow-hidden">
+        <FusedKpiHeaderBand
+          ariaLabel="Client portfolio summary"
+          items={[
+            {
+              key: "brands",
+              label: "Active brands",
+              figure: clients.length.toLocaleString("en-US"),
+              note: "client workspaces",
+            },
+            {
+              key: "members",
+              label: "Total members",
+              figure: directory.totalStakeholders.toLocaleString("en-US"),
+              note: `${directory.multiBrandCount} multi-brand`,
+            },
+            {
+              key: "activated",
+              label: "Activated",
+              figure: activeStakeholderCount.toLocaleString("en-US"),
+              note: "signed in",
+            },
+            {
+              key: "pending",
+              label: "Pending invites",
+              figure: directory.awaitingSignInCount.toLocaleString("en-US"),
+              note: "awaiting first login",
+            },
+          ]}
+        />
+      </div>
 
       {/* Segmented switcher: Brands vs All Stakeholders */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -286,14 +328,26 @@ const Inner: React.FC = () => {
                     : undefined);
                 const stakeholderTotal = counts?.stakeholderCount ?? 0;
                 const awaitingTotal = counts?.awaitingSignInCount ?? 0;
+                const isCurrentWorkspace =
+                  String(activeTenantId ?? "") === String(c.tenantId ?? "");
                 return (
-                  <button
+                  <div
                     key={c.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() =>
                       navigate(`/clients/${c.tenantId}`, {
                         state: { clientName: c.name, clientEmail: c.email },
                       })
                     }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        navigate(`/clients/${c.tenantId}`, {
+                          state: { clientName: c.name, clientEmail: c.email },
+                        });
+                      }
+                    }}
                     className="spark-card hov p-5 text-left flex flex-col justify-between gap-3"
                     style={{
                       background: "var(--spark-surface)",
@@ -307,8 +361,8 @@ const Inner: React.FC = () => {
                           width: 36,
                           height: 36,
                           borderRadius: 10,
-                          background: "rgba(var(--spark-accent-rgb),0.10)",
-                          color: "var(--spark-lime)",
+                          background: "rgba(var(--spark-accent-rgb),0.12)",
+                          color: "var(--spark-ok-ink)",
                           display: "grid",
                           placeItems: "center",
                           fontSize: 13,
@@ -361,17 +415,44 @@ const Inner: React.FC = () => {
                         ) : null}
                       </div>
 
-                      <span
-                        className="mono text-[10px]"
-                        style={{
-                          letterSpacing: "0.16em",
-                          color: "var(--spark-lime)",
-                        }}
-                      >
-                        VIEW →
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {c.tenantId ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTenantId(String(c.tenantId));
+                              showAlert(
+                                `Switched active workspace to ${c.name ?? "brand"}.`,
+                                "success",
+                              );
+                            }}
+                            className="text-[11px] font-semibold px-2 py-0.5 rounded-md cursor-pointer transition hover:opacity-85"
+                            style={{
+                              background: isCurrentWorkspace
+                                ? "var(--spark-ok-bg)"
+                                : "var(--spark-surface-2)",
+                              color: isCurrentWorkspace
+                                ? "var(--spark-ok-ink)"
+                                : "var(--spark-text-secondary)",
+                              border: "1px solid var(--spark-border)",
+                            }}
+                          >
+                            {isCurrentWorkspace ? "Active" : "Switch workspace"}
+                          </button>
+                        ) : null}
+                        <span
+                          className="mono text-[10px]"
+                          style={{
+                            letterSpacing: "0.16em",
+                            color: "var(--spark-ok-ink)",
+                          }}
+                        >
+                          VIEW
+                        </span>
+                      </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -540,7 +621,7 @@ const Inner: React.FC = () => {
                           border: "1px solid var(--spark-border)",
                           background: "transparent",
                           color: justSent
-                            ? "var(--spark-lime)"
+                            ? "var(--spark-ok-ink)"
                             : "var(--spark-text)",
                           opacity: busy ? 0.55 : 1,
                           cursor: busy ? "not-allowed" : "pointer",
@@ -581,11 +662,13 @@ const Inner: React.FC = () => {
       )}
 
       {inviteOpen ? (
-        <InviteUserModal
-          role="client"
-          onClose={() => setInviteOpen(false)}
-          onInvited={() => setRefreshKey((k) => k + 1)}
-        />
+        <Suspense fallback={null}>
+          <InviteUserModal
+            role="client"
+            onClose={() => setInviteOpen(false)}
+            onInvited={() => setRefreshKey((k) => k + 1)}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

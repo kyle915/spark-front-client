@@ -11,12 +11,16 @@ export const TenantMarketPerformanceQuery = graphql`
     $year: Int
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantMarketPerformance(
       tenantId: $tenantId
       year: $year
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       state
       eventCount

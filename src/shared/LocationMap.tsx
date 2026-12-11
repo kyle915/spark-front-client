@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FC } from "react";
-import { InfoWindow, Map as GMap, useMap } from "@vis.gl/react-google-maps";
+import { Map as GMap, useMap } from "@vis.gl/react-google-maps";
+import { ExternalLink } from "lucide-react";
 import MapSearchControl from "./MapSearchControl";
 import type { LatLng } from "./map/mapFit";
-import { PIN_INK, dotPinSvg } from "./map/markerIcons";
+import { dotPinSvg } from "./map/markerIcons";
+import { MapOverlayAnchor, SparkMapPopoverShell } from "./map/MapOverlayAnchor";
+import { mapDirectionsHref } from "./map/mapPopoverPlacement";
 import {
   SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
   SparkMapFallback,
@@ -109,6 +112,8 @@ const LocationMap: FC<Props> = ({
     address ?? null,
   );
   const [infoOpen, setInfoOpen] = useState(false);
+  const popoverCardRef = useRef<HTMLDivElement | null>(null);
+  const popoverArrowRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     setMarkerPosition(position);
@@ -171,20 +176,14 @@ const LocationMap: FC<Props> = ({
             }
           />
           {infoOpen && (activeLabel || activeAddress) && (
-            <InfoWindow
+            <MapOverlayAnchor
               position={markerPosition}
-              pixelOffset={[0, -10]}
-              onCloseClick={() => setInfoOpen(false)}
-            >
-              <div className="space-y-1" style={{ color: PIN_INK }}>
-                {activeLabel && (
-                  <p className="font-semibold text-sm m-0">{activeLabel}</p>
-                )}
-                {activeAddress && (
-                  <p className="text-xs opacity-80 m-0">{activeAddress}</p>
-                )}
-              </div>
-            </InfoWindow>
+              cardRef={popoverCardRef}
+              arrowRef={popoverArrowRef}
+              pinOffset={18}
+              defaultCardWidth={260}
+              defaultCardHeight={124}
+            />
           )}
           <MapSearchControl
             onSelect={(result) => {
@@ -196,6 +195,28 @@ const LocationMap: FC<Props> = ({
             placeholder="Search on map"
           />
         </GMap>
+        <SparkMapPopoverShell
+          open={infoOpen && Boolean(activeLabel || activeAddress)}
+          onClose={() => setInfoOpen(false)}
+          cardRef={popoverCardRef}
+          arrowRef={popoverArrowRef}
+          title={activeLabel || "Location"}
+          widthClassName="w-[min(260px,calc(100%-24px))]"
+        >
+          <div className="space-y-2">
+            {activeAddress ? <p className="m-0 text-xs">{activeAddress}</p> : null}
+            <a
+              href={mapDirectionsHref(markerPosition)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold no-underline hover:underline"
+              style={{ color: "var(--spark-text)" }}
+            >
+              <span>Directions</span>
+              <ExternalLink size={11} aria-hidden="true" />
+            </a>
+          </div>
+        </SparkMapPopoverShell>
       </SparkMapProvider>
     </div>
   );

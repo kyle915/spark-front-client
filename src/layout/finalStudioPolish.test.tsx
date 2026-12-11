@@ -135,8 +135,8 @@ describe("final 5-part studio & UX finishing touches", () => {
       expect(src, `${rel} should not shrink body to max-w-6xl`).not.toContain(
         "max-w-6xl",
       );
-      expect(src, `${rel} should use store-and-network`).toContain(
-        'fetchPolicy: "store-and-network"',
+      expect(src, `${rel} should use cache-backed Relay fetchPolicy`).toMatch(
+        /fetchPolicy:\s*"store-(?:and|or)-network"/,
       );
     }
 
@@ -149,8 +149,8 @@ describe("final 5-part studio & UX finishing touches", () => {
       expect(src, `${rel} should not shrink body to max-w-6xl`).not.toContain(
         "max-w-6xl",
       );
-      expect(src, `${rel} should use store-and-network`).toContain(
-        'fetchPolicy: "store-and-network"',
+      expect(src, `${rel} should use cache-backed Relay fetchPolicy`).toMatch(
+        /fetchPolicy:\s*"store-(?:and|or)-network"/,
       );
     }
 

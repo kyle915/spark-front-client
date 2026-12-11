@@ -1,12 +1,22 @@
 import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import SparkOverlay from "@/shared/SparkOverlay";
+import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import SparkGhostButton from "@/shared/SparkGhostButton";
+import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import { UsersQuery } from "@/api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
 import { TenantsQuery } from "@/api/queries/TenantsQuery";
@@ -24,11 +34,18 @@ import type { SendTestClientReportMutation as SendTestClientReportMutationType }
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import BaActivationPanel from "./BaActivationPanel";
-import { ComplianceQueuePanel } from "./SparkComplianceQueue";
 import {
   DefaultRmmSelector,
   PeopleTabsSwitcher,
 } from "./peopleRoutingControls";
+
+const SparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
+const ComplianceQueuePanel = lazy(() =>
+  import("./SparkComplianceQueue").then((m) => ({
+    default: m.ComplianceQueuePanel,
+  })),
+);
+const InviteUserModal = lazy(() => import("./InviteUserModal"));
 import {
   parseRecapRecipientsList,
   resolvePeopleTab,
@@ -621,37 +638,37 @@ const Inner: React.FC<{
 
       {activeTab === "people" ? (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="spark-card p-4">
-              <p className="label-mini">EVERYONE</p>
-              <p
-                className="tab-num text-3xl font-bold mt-1"
-                style={{ color: "var(--spark-lime)" }}
-              >
-                {counts.all || "—"}
-              </p>
-            </div>
-            <div className="spark-card p-4">
-              <p className="label-mini">ADMINS</p>
-              <p className="tab-num text-3xl font-bold mt-1">
-                {(counts["spark-admin"] ?? 0) + (counts.admin ?? 0) || "—"}
-              </p>
-            </div>
-            <div className="spark-card p-4">
-              <p className="label-mini">CLIENTS</p>
-              <p
-                className="tab-num text-3xl font-bold mt-1"
-                style={{ color: "var(--spark-sky)" }}
-              >
-                {counts.client || "—"}
-              </p>
-            </div>
-            <div className="spark-card p-4">
-              <p className="label-mini">AMBASSADORS</p>
-              <p className="tab-num text-3xl font-bold mt-1">
-                {counts.ambassador || "—"}
-              </p>
-            </div>
+          <div className="spark-card overflow-hidden">
+            <FusedKpiHeaderBand
+              ariaLabel="Team directory summary"
+              items={[
+                {
+                  key: "all",
+                  label: "Total directory",
+                  figure: counts.all || "—",
+                  note: "workspace members",
+                },
+                {
+                  key: "admins",
+                  label: "Staff & Admins",
+                  figure:
+                    (counts["spark-admin"] ?? 0) + (counts.admin ?? 0) || "—",
+                  note: "ops & RMM access",
+                },
+                {
+                  key: "clients",
+                  label: "Clients",
+                  figure: counts.client || "—",
+                  note: "brand stakeholders",
+                },
+                {
+                  key: "ambassadors",
+                  label: "Ambassadors",
+                  figure: counts.ambassador || "—",
+                  note: "field roster",
+                },
+              ]}
+            />
           </div>
 
           <div className="spark-card p-4 flex flex-wrap items-center gap-2">
@@ -932,9 +949,9 @@ const Inner: React.FC<{
           )}
 
           <div className="flex flex-wrap gap-3">
-            <a
-              href="/people/pending"
-              className="px-4 py-3 rounded-2xl text-sm font-semibold inline-flex items-center gap-2"
+            <Link
+              to="/people/pending"
+              className="px-4 py-3 rounded-2xl text-sm font-semibold inline-flex items-center gap-2 no-underline"
               style={{
                 background: "transparent",
                 color: "var(--spark-orange)",
@@ -942,8 +959,8 @@ const Inner: React.FC<{
               }}
               title="Approve or reject brand ambassadors waiting on you"
             >
-              ⏳ Pending approvals →
-            </a>
+              Pending approvals
+            </Link>
             <button
               onClick={() => onOpenInvite("admin")}
               className="px-4 py-3 rounded-2xl text-sm font-semibold"
@@ -1258,13 +1275,14 @@ const Inner: React.FC<{
           Spells out exactly what removing them does (and doesn't do) so kyle
           knows what happens to historical recaps/requests/events. */}
       {removing && (
-        <SparkOverlay
-          onClose={() => {
-            if (!removeBusy) setRemoving(null);
-          }}
-          size="md"
-          label={`Remove ${removing.name}`}
-        >
+        <Suspense fallback={null}>
+          <SparkOverlay
+            onClose={() => {
+              if (!removeBusy) setRemoving(null);
+            }}
+            size="md"
+            label={`Remove ${removing.name}`}
+          >
           <div>
             <p
               className="mono text-[10px] mb-1"
@@ -1348,12 +1366,11 @@ const Inner: React.FC<{
             </div>
           </div>
         </SparkOverlay>
+        </Suspense>
       )}
     </div>
   );
 };
-
-import InviteUserModal from "./InviteUserModal";
 
 export default function SparkPeople() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1384,6 +1401,16 @@ export default function SparkPeople() {
         <SparkPageHeader
           eyebrow="People · Workspace"
           title="Team"
+          action={
+            <div className="flex items-center gap-2 flex-wrap">
+              <SparkGhostButton onClick={() => handleChangeTab("compliance")}>
+                Compliance queue
+              </SparkGhostButton>
+              <SparkPrimaryButton onClick={() => setInviteRole("admin")}>
+                + Invite teammate
+              </SparkPrimaryButton>
+            </div>
+          }
         />
         <Suspense
           fallback={
@@ -1409,7 +1436,9 @@ export default function SparkPeople() {
         </Suspense>
       </div>
       {inviteRole && (
-        <InviteUserModal role={inviteRole} onClose={() => setInviteRole(null)} />
+        <Suspense fallback={null}>
+          <InviteUserModal role={inviteRole} onClose={() => setInviteRole(null)} />
+        </Suspense>
       )}
     </Layout>
   );

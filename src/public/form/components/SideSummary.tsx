@@ -282,7 +282,14 @@ export default function SideSummary({
 
       {/* WARNINGS */}
       {warnings.length > 0 && (
-        <section className="bg-yellow-100 text-yellow-700 text-xs p-3 rounded-lg border border-yellow-300 space-y-1">
+        <section
+          className="text-xs p-3 rounded-lg space-y-1"
+          style={{
+            background: "var(--spark-warn-soft, rgba(245, 158, 11, 0.10))",
+            color: "var(--spark-warn-ink, #78350f)",
+            border: "1px solid var(--spark-warn-border, var(--spark-hairline))",
+          }}
+        >
           <h4 className="font-semibold flex items-center gap-1">
             <ExclamationTriangleIcon className="w-4 h-4" />
             Missing Information

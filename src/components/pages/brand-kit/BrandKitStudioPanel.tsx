@@ -1214,7 +1214,17 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                             }`}
                             title={item.error || undefined}
                           >
-                            {item.status === "running" ? "⏳ " : item.status === "done" ? "✓ " : ""}
+                            {item.status === "running" ? (
+                              <Loader2
+                                size={11}
+                                className="inline-block mr-1 animate-spin"
+                                aria-hidden="true"
+                              />
+                            ) : item.status === "done" ? (
+                              "✓ "
+                            ) : (
+                              ""
+                            )}
                             {item.name}
                           </span>
                         ))}

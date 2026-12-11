@@ -1,4 +1,11 @@
-import { Suspense, useDeferredValue, useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { fetchQuery } from "relay-runtime";
 import environment from "@/api/relay/environment";
 import { useLazyLoadQuery } from "react-relay/hooks";
@@ -19,13 +26,14 @@ import {
   talentPlace,
   type TalentSource,
 } from "./talentDisplay";
-import InviteNewBAModal from "./InviteNewBAModal";
-import BAProfileModal from "./BAProfileModal";
-import TalentPoolsSection from "./TalentPoolsSection";
 import TalentDirectoryTable, {
   ComplianceReadinessBadges,
 } from "./TalentDirectoryTable";
 import TalentBulkActionsBar from "./TalentBulkActionsBar";
+
+const InviteNewBAModal = lazy(() => import("./InviteNewBAModal"));
+const BAProfileModal = lazy(() => import("./BAProfileModal"));
+const TalentPoolsSection = lazy(() => import("./TalentPoolsSection"));
 import {
   fetchAmbassadorsReadiness,
   type AmbassadorReadiness,
@@ -140,6 +148,9 @@ const TalentInner: React.FC = () => {
     getInitialTalentView(),
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [failedAvatars, setFailedAvatars] = useState<Set<string>>(
+    () => new Set(),
+  );
   // Selected BA whose profile pop-up is open.
   const [openBA, setOpenBA] = useState<{ uuid: string; name: string } | null>(
     null,
@@ -526,21 +537,25 @@ const TalentInner: React.FC = () => {
         }
       />
       {inviteOpen && (
-        <InviteNewBAModal onClose={() => setInviteOpen(false)} />
+        <Suspense fallback={null}>
+          <InviteNewBAModal onClose={() => setInviteOpen(false)} />
+        </Suspense>
       )}
       {openBA && (
-        <BAProfileModal
-          ambassadorUuid={openBA.uuid}
-          fallbackName={openBA.name}
-          onClose={() => {
-            setOpenBA(null);
-            if (baParam) {
-              const next = new URLSearchParams(searchParams);
-              next.delete("ba");
-              setSearchParams(next, { replace: true });
-            }
-          }}
-        />
+        <Suspense fallback={null}>
+          <BAProfileModal
+            ambassadorUuid={openBA.uuid}
+            fallbackName={openBA.name}
+            onClose={() => {
+              setOpenBA(null);
+              if (baParam) {
+                const next = new URLSearchParams(searchParams);
+                next.delete("ba");
+                setSearchParams(next, { replace: true });
+              }
+            }}
+          />
+        </Suspense>
       )}
 
       {/* View switcher: All Talent vs Named Talent Pools */}
@@ -953,10 +968,18 @@ const TalentInner: React.FC = () => {
                             className="h-4 w-4 rounded cursor-pointer accent-[var(--spark-lime)]"
                           />
                         </div>
-                        {b.headshotUrl ? (
+                        {b.headshotUrl && !failedAvatars.has(b.id) ? (
                           <img
                             src={b.headshotUrl}
                             alt={b.name}
+                            loading="lazy"
+                            onError={() =>
+                              setFailedAvatars((prev) => {
+                                const next = new Set(prev);
+                                next.add(b.id);
+                                return next;
+                              })
+                            }
                             style={{
                               width: 52,
                               height: 52,

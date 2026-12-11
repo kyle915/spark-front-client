@@ -156,3 +156,46 @@ export function formatPriorRate(pct: number | null | undefined): string | null {
   const formatted = Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
   return `prior ${formatted}`;
 }
+
+/**
+ * Converts a purchase-intent yes-count + asked-base pair into a 0..100
+ * percentage (rounded to 1 decimal place), returning null when no consumers
+ * were asked.
+ */
+export function computePurchaseIntentRatePct(
+  yesCount: number | null | undefined,
+  baseCount: number | null | undefined,
+): number | null {
+  if (
+    typeof yesCount !== "number" ||
+    !Number.isFinite(yesCount) ||
+    typeof baseCount !== "number" ||
+    !Number.isFinite(baseCount) ||
+    baseCount <= 0
+  ) {
+    return null;
+  }
+  const clamped = Math.max(0, Math.min(100, (yesCount / baseCount) * 100));
+  return Math.round(clamped * 10) / 10;
+}
+
+/**
+ * Guards an already-computed 0..100 percentage from `eventDashboard.metrics`
+ * (`purchaseIntent` / `brandAwareness`) against empty denominators without
+ * re-dividing by `base`.
+ */
+export function normalizeDashboardRatePct(
+  ratePct: number | null | undefined,
+  baseCount: number | null | undefined,
+): number | null {
+  if (
+    typeof ratePct !== "number" ||
+    !Number.isFinite(ratePct) ||
+    typeof baseCount !== "number" ||
+    !Number.isFinite(baseCount) ||
+    baseCount <= 0
+  ) {
+    return null;
+  }
+  return Math.max(0, Math.min(100, Math.round(ratePct * 10) / 10));
+}

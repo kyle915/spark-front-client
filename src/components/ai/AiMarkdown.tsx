@@ -1,6 +1,13 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { Link } from "react-router";
 import ReactMarkdown, { type Components } from "react-markdown";
+import { Check, Copy, Download } from "lucide-react";
+import {
+  isNumericTableColumn,
+  parseMarkdownWithTables,
+  tableToCsv,
+  tableToTsv,
+} from "./aiMarkdownTableParser";
 
 /**
  * Shared renderer for AI-generated answers.
@@ -107,8 +114,11 @@ const components: Components = {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="underline"
-      style={{ color: "var(--spark-lime)" }}
+      className="underline underline-offset-2 font-medium transition hover:opacity-80"
+      style={{
+        color: "var(--spark-ok-ink, var(--spark-text))",
+        textDecorationColor: "var(--spark-border-strong, var(--spark-border))",
+      }}
     >
       {children}
     </a>
@@ -143,6 +153,164 @@ const plainComponents: Components = {
   ...components,
   a: ({ children }) => <span>{children}</span>,
   img: () => null,
+};
+
+const MarkdownTableCard: React.FC<{
+  headers: readonly string[];
+  alignments: ReadonlyArray<"left" | "center" | "right">;
+  rows: ReadonlyArray<ReadonlyArray<string>>;
+  inlineComponents: Components;
+}> = ({ headers, alignments, rows, inlineComponents }) => {
+  const [copied, setCopied] = useState(false);
+  const numericCols = useMemo(
+    () =>
+      headers.map(
+        (_, idx) =>
+          alignments[idx] === "right" || isNumericTableColumn(rows, idx),
+      ),
+    [headers, alignments, rows],
+  );
+
+  const handleCopyTsv = async () => {
+    try {
+      await navigator.clipboard.writeText(tableToTsv(headers, rows));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures in restricted environments.
+    }
+  };
+
+  const handleDownloadCsv = () => {
+    const csv = tableToCsv(headers, rows);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ask-spark-table.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div
+      className="spark-card my-2.5 overflow-hidden"
+      data-testid="ai-markdown-table"
+      style={{ border: "1px solid var(--spark-hairline, var(--spark-border))" }}
+    >
+      <div
+        className="flex items-center justify-between gap-2 px-2.5 py-1.5"
+        style={{
+          background: "var(--spark-surface-2)",
+          borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+        }}
+      >
+        <span
+          className="text-[10.5px] font-medium tab-num"
+          style={{ color: "var(--spark-text-meta)" }}
+        >
+          {rows.length} {rows.length === 1 ? "row" : "rows"}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void handleCopyTsv()}
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium cursor-pointer transition hover:opacity-80"
+            style={{
+              background: "var(--spark-surface)",
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            {copied ? (
+              <>
+                <Check size={10.5} strokeWidth={2.2} aria-hidden="true" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy size={10.5} strokeWidth={1.9} aria-hidden="true" />
+                <span>Copy table</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadCsv}
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium cursor-pointer transition hover:opacity-80"
+            style={{
+              background: "var(--spark-surface)",
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <Download size={10.5} strokeWidth={1.9} aria-hidden="true" />
+            <span>CSV</span>
+          </button>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-collapse">
+          <thead>
+            <tr
+              style={{
+                borderBottom: "1px solid var(--spark-hairline, var(--spark-border))",
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              {headers.map((h, idx) => (
+                <th
+                  key={`${idx}-${h}`}
+                  className={`px-2.5 py-2 font-semibold whitespace-nowrap ${
+                    numericCols[idx]
+                      ? "text-right"
+                      : alignments[idx] === "center"
+                        ? "text-center"
+                        : "text-left"
+                  }`}
+                >
+                  <ReactMarkdown components={inlineComponents}>{h}</ReactMarkdown>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, rIdx) => (
+              <tr
+                key={rIdx}
+                style={
+                  rIdx > 0
+                    ? {
+                        borderTop:
+                          "1px solid var(--spark-hairline, var(--spark-border))",
+                      }
+                    : undefined
+                }
+              >
+                {row.map((cell, cIdx) => (
+                  <td
+                    key={cIdx}
+                    className={`px-2.5 py-2 align-top ${
+                      numericCols[cIdx]
+                        ? "text-right tab-num whitespace-nowrap"
+                        : alignments[cIdx] === "center"
+                          ? "text-center"
+                          : "text-left"
+                    }`}
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <ReactMarkdown components={inlineComponents}>
+                      {cell}
+                    </ReactMarkdown>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 };
 
 const AiMarkdown: React.FC<{
@@ -183,9 +351,33 @@ const AiMarkdown: React.FC<{
     };
   }, [links, allowInternalLinks, onInternalNavigate]);
 
+  const inlineCellComponents = useMemo<Components>(
+    () => ({
+      ...activeComponents,
+      p: ({ children: cellChildren }) => <>{cellChildren}</>,
+    }),
+    [activeComponents],
+  );
+
+  const segments = useMemo(() => parseMarkdownWithTables(children), [children]);
+
   return (
     <div style={{ color: "var(--spark-text)" }}>
-      <ReactMarkdown components={activeComponents}>{children}</ReactMarkdown>
+      {segments.map((seg, idx) =>
+        seg.kind === "table" ? (
+          <MarkdownTableCard
+            key={`tbl-${idx}`}
+            headers={seg.headers}
+            alignments={seg.alignments}
+            rows={seg.rows}
+            inlineComponents={inlineCellComponents}
+          />
+        ) : (
+          <ReactMarkdown key={`md-${idx}`} components={activeComponents}>
+            {seg.content}
+          </ReactMarkdown>
+        ),
+      )}
     </div>
   );
 };

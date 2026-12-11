@@ -12,7 +12,6 @@ import ChartBlock from "./ChartBlock";
 import { RankedBarList, RankedBarModeToggle } from "./RankedBarList";
 import type { RankedDisplayMode } from "./rankedBarListMath";
 import { FunnelConversionStrip } from "@/components/insights/FunnelConversionStrip";
-import { useConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 import { perEvent, weeksWindowWithCurrent } from "@/lib/consumerBreakdown";
 import {
   computePriorDateWindow,
@@ -20,8 +19,8 @@ import {
   formatPointDelta,
   type ReportChartMetric,
 } from "@/components/pages/reports/programReportHelpers";
-import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
-import type { TenantConversionKpisQuery as TenantConversionKpisQueryType } from "@api/queries/__generated__/TenantConversionKpisQuery.graphql";
+import { ProgramPerformanceStageQuery } from "@/api/queries/ProgramPerformanceStageQuery";
+import type { ProgramPerformanceStageQuery as ProgramPerformanceStageQueryType } from "@api/queries/__generated__/ProgramPerformanceStageQuery.graphql";
 import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import type { TenantSkuScorecardQuery as TenantSkuScorecardQueryType } from "@api/queries/__generated__/TenantSkuScorecardQuery.graphql";
 import {
@@ -517,18 +516,22 @@ const ProgramPerformanceStageInner: React.FC<ProgramPerformanceStageProps> = ({
     () => computePriorDateWindow(startDate, endDate),
     [startDate, endDate],
   );
-  const breakdown = useConsumerBreakdown(tenantId, startDate, endDate);
-  const priorBreakdown = useConsumerBreakdown(
-    tenantId,
-    priorWin?.startDate ?? startDate,
-    priorWin?.endDate ?? endDate,
-  );
-  const convData = useLazyLoadQuery<TenantConversionKpisQueryType>(
-    TenantConversionKpisQuery,
-    { tenantId, startDate, endDate, ...territoryArgs },
+  const stageData = useLazyLoadQuery<ProgramPerformanceStageQueryType>(
+    ProgramPerformanceStageQuery,
+    {
+      tenantId,
+      startDate,
+      endDate,
+      priorStartDate: priorWin?.startDate ?? startDate,
+      priorEndDate: priorWin?.endDate ?? endDate,
+      hasPrior: Boolean(priorWin),
+      ...territoryArgs,
+    },
     { fetchPolicy: "store-or-network" },
   );
-  const conv = convData.tenantConversionKpis;
+  const breakdown = stageData.currentBreakdown ?? null;
+  const priorBreakdown = stageData.priorBreakdown ?? null;
+  const conv = stageData.tenantConversionKpis;
 
   const totalSampled = breakdown?.total ?? 0;
   const totalEvents = breakdown?.recaps ?? 0;

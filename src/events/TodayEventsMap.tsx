@@ -1,10 +1,12 @@
-import { useState, Suspense, useEffect, useMemo } from "react";
-import { Circle, InfoWindow } from "@vis.gl/react-google-maps";
+import { useState, Suspense, useEffect, useMemo, useRef } from "react";
+import { Circle } from "@vis.gl/react-google-maps";
 import { useLazyLoadQuery } from "react-relay";
 
 import Layout from "@/layout/Layout";
 import InteractiveMap from "@/shared/InteractiveMap";
-import { PIN_INK, dotPinSvg } from "@/shared/map/markerIcons";
+import { dotPinSvg } from "@/shared/map/markerIcons";
+import { MapOverlayAnchor, SparkMapPopoverShell } from "@/shared/map/MapOverlayAnchor";
+import { mapDirectionsHref } from "@/shared/map/mapPopoverPlacement";
 import {
   SparkGoogleClusters,
   type SparkGooglePin,
@@ -17,7 +19,7 @@ import { useAuthStore } from "@/store/authStore";
 import { TodayEventsCoordinatesQuery } from "@/api/queries/TodayEventsCoordinatesQuery";
 import type { TodayEventsCoordinatesQuery as TodayEventsCoordinatesQueryType } from "@/api/queries/__generated__/TodayEventsCoordinatesQuery.graphql";
 
-import { LocateFixed, MapPin } from "lucide-react";
+import { ExternalLink, LocateFixed, MapPin } from "lucide-react";
 
 const searchCenterSvg = dotPinSvg(STATUS_COLOR.scheduled, 18);
 const eventPinSvg = dotPinSvg(STATUS_COLOR.unvisited, 18);
@@ -36,6 +38,8 @@ const EventsMapLayer = ({
 }) => {
   const { tenantId } = useAuthStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const eventCardRef = useRef<HTMLDivElement | null>(null);
+  const eventArrowRef = useRef<HTMLSpanElement | null>(null);
 
   const data = useLazyLoadQuery<TodayEventsCoordinatesQueryType>(
     TodayEventsCoordinatesQuery,
@@ -115,25 +119,49 @@ const EventsMapLayer = ({
         groupNoun="events"
       />
       {selected && (
-        <InfoWindow
-          key={`ev-${selectedId}`}
-          position={selected.position}
-          pixelOffset={[0, -10]}
-          onCloseClick={() => setSelectedId(null)}
-        >
-          <div style={{ minWidth: 200, color: PIN_INK, fontSize: 13 }}>
-            <p className="font-semibold m-0">{selected.name}</p>
-            {selected.address ? (
-              <p className="text-xs mt-1 mb-0">{selected.address}</p>
-            ) : null}
-            <p className="text-[11px] mt-1.5 mb-0">
-              {selected.type} · {selected.status}
-            </p>
-            <p className="text-[11px] mt-0.5 mb-0">
-              {selected.startTime} – {selected.endTime}
-            </p>
-          </div>
-        </InfoWindow>
+        <>
+          <MapOverlayAnchor
+            position={selected.position}
+            cardRef={eventCardRef}
+            arrowRef={eventArrowRef}
+            pinOffset={18}
+            defaultCardWidth={268}
+            defaultCardHeight={148}
+          />
+          <SparkMapPopoverShell
+            open
+            onClose={() => setSelectedId(null)}
+            cardRef={eventCardRef}
+            arrowRef={eventArrowRef}
+            eyebrow={
+              [selected.type, selected.status].filter(Boolean).join(" · ") ||
+              "Event"
+            }
+            title={selected.name}
+            widthClassName="w-[min(268px,calc(100%-24px))]"
+          >
+            <div className="space-y-1.5">
+              {selected.address ? (
+                <p className="m-0 text-xs">{selected.address}</p>
+              ) : null}
+              {selected.startTime || selected.endTime ? (
+                <p className="m-0 text-[11px] tab-num" style={{ color: "var(--spark-text-meta)" }}>
+                  {selected.startTime} – {selected.endTime}
+                </p>
+              ) : null}
+              <a
+                href={mapDirectionsHref(selected.position)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold no-underline hover:underline pt-0.5"
+                style={{ color: "var(--spark-text)" }}
+              >
+                <span>Directions</span>
+                <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            </div>
+          </SparkMapPopoverShell>
+        </>
       )}
     </>
   );
@@ -146,6 +174,8 @@ const TodayEventsMap = () => {
   const [center, setCenter] = useState<[number, number]>([40.7128, -74.006]);
   const [range, setRange] = useState(35);
   const [centerInfoOpen, setCenterInfoOpen] = useState(false);
+  const centerCardRef = useRef<HTMLDivElement | null>(null);
+  const centerArrowRef = useRef<HTMLSpanElement | null>(null);
   const { appearance } = useSparkMapStyle();
   const unit = "MILES";
 
@@ -244,18 +274,28 @@ const TodayEventsMap = () => {
                 onClick={() => setCenterInfoOpen((prev) => !prev)}
               />
               {centerInfoOpen && (
-                <InfoWindow
-                  position={centerLatLng}
-                  pixelOffset={[0, -10]}
-                  onCloseClick={() => setCenterInfoOpen(false)}
-                >
-                  <div className="text-sm" style={{ color: PIN_INK }}>
-                    <strong>Search center</strong>
-                    <p className="text-xs opacity-80 m-0 mt-0.5">
-                      Events are searched around this point
+                <>
+                  <MapOverlayAnchor
+                    position={centerLatLng}
+                    cardRef={centerCardRef}
+                    arrowRef={centerArrowRef}
+                    pinOffset={18}
+                    defaultCardWidth={236}
+                    defaultCardHeight={104}
+                  />
+                  <SparkMapPopoverShell
+                    open
+                    onClose={() => setCenterInfoOpen(false)}
+                    cardRef={centerCardRef}
+                    arrowRef={centerArrowRef}
+                    title="Search center"
+                    widthClassName="w-[min(236px,calc(100%-24px))]"
+                  >
+                    <p className="m-0 text-xs">
+                      Events are searched around this point ({range} mi radius).
                     </p>
-                  </div>
-                </InfoWindow>
+                  </SparkMapPopoverShell>
+                </>
               )}
 
               <Circle

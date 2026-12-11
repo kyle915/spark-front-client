@@ -3867,8 +3867,8 @@ const RecapCustomViewInner = ({
                   queueInfo?.nextUnapproved
                     ? {
                         background: "transparent",
-                        color: "var(--spark-lime)",
-                        border: "1px solid rgba(var(--spark-accent-rgb),0.45)",
+                        color: "var(--spark-ok-ink)",
+                        border: "1px solid var(--spark-ok-border, var(--spark-border))",
                         opacity: isApproving ? 0.5 : 1,
                       }
                     : { ...limeBtn, opacity: isApproving ? 0.5 : 1 }
@@ -3996,10 +3996,12 @@ const RecapCustomViewInner = ({
             image={{
               name: currentPreview.name ?? "Evidence",
               file: currentPreviewSrc,
+              rawFile: rawSrc(currentPreview),
             }}
             images={flatImages.map((file) => ({
               name: file.name ?? "Evidence",
               file: displaySrc(file),
+              rawFile: rawSrc(file),
             }))}
             index={previewIndex ?? 0}
             onClose={closePreview}
@@ -4164,6 +4166,21 @@ const RecapCustomViewInner = ({
                   </Link>
                 ) : null;
               })()}
+              {flatImages.length > 0 ? (
+                <button
+                  type="button"
+                  data-testid="client-recap-photos-zip-btn"
+                  onClick={() => void handleDownloadPhotos()}
+                  disabled={isZipping}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap cursor-pointer disabled:opacity-50"
+                  style={ghostBtn}
+                  title={`Download all ${flatImages.length} photos as a ZIP archive`}
+                >
+                  {isZipping
+                    ? `Zipping ${flatImages.length}…`
+                    : `Photos (.zip)`}
+                </button>
+              ) : null}
               <DownloadRingButton
                 onClick={handleGeneratePdf}
                 busy={isGeneratingPdf}

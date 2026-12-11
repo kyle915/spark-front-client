@@ -8,7 +8,7 @@
  * admin's own active workspace.
  */
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { graphql } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link, useLocation, useParams } from "react-router";
@@ -19,24 +19,29 @@ import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import AskAiButton from "@/components/ai/AskAiButton";
 import { askAiSubjectName } from "@/components/ai/askAiSubjectName";
-import TenantKpiCharts from "@/components/ai/TenantKpiCharts";
 import TenantKpiComparison from "@/components/ai/TenantKpiComparison";
 import TenantGoalsPanel from "@/components/ai/TenantGoalsPanel";
 import TenantInsightsPanel from "@/components/ai/TenantInsightsPanel";
 import WeeklySummaryCard from "@/components/ai/WeeklySummaryCard";
-import TenantGeoHeatmap from "@/components/ai/TenantGeoHeatmap";
 import TenantBaLeaderboard from "@/components/ai/TenantBaLeaderboard";
 import { UsersQuery } from "@/api/queries/UsersQuery";
 import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/UsersQuery.graphql";
-import InviteUserModal from "@/components/pages/people/InviteUserModal";
-import CloseSalesAssistCard from "./CloseSalesAssistCard";
-import DistributorAssignmentsPanel from "./DistributorAssignmentsPanel";
-import BillingEntitiesPanel from "./BillingEntitiesPanel";
 import {
   describeUserActivation,
   resendUserInviteLink,
 } from "@/components/pages/people/userActivationStatus";
 import type { SparkClientDetailTenantQuery as TenantDetailQueryType } from "./__generated__/SparkClientDetailTenantQuery.graphql";
+
+const TenantKpiCharts = lazy(() => import("@/components/ai/TenantKpiCharts"));
+const TenantGeoHeatmap = lazy(() => import("@/components/ai/TenantGeoHeatmap"));
+const InviteUserModal = lazy(
+  () => import("@/components/pages/people/InviteUserModal"),
+);
+const CloseSalesAssistCard = lazy(() => import("./CloseSalesAssistCard"));
+const DistributorAssignmentsPanel = lazy(
+  () => import("./DistributorAssignmentsPanel"),
+);
+const BillingEntitiesPanel = lazy(() => import("./BillingEntitiesPanel"));
 
 const TenantDetailQuery = graphql`
   query SparkClientDetailTenantQuery($id: ID!) {
@@ -270,7 +275,7 @@ const ClientStakeholdersBody: React.FC<{
                         border: "1px solid var(--spark-border)",
                         background: "transparent",
                         color: justSent
-                          ? "var(--spark-lime)"
+                          ? "var(--spark-ok-ink)"
                           : "var(--spark-text)",
                         opacity: busy ? 0.55 : 1,
                         cursor: busy ? "not-allowed" : "pointer",
@@ -290,14 +295,16 @@ const ClientStakeholdersBody: React.FC<{
         </div>
       )}
     </section>
-      <DistributorAssignmentsPanel
-        tenantId={tenantId}
-        stakeholders={clientUsers.map((u) => ({
-          id: String(u.id),
-          name: displayName(u),
-          email: u.email ?? "",
-        }))}
-      />
+      <Suspense fallback={null}>
+        <DistributorAssignmentsPanel
+          tenantId={tenantId}
+          stakeholders={clientUsers.map((u) => ({
+            id: String(u.id),
+            name: displayName(u),
+            email: u.email ?? "",
+          }))}
+        />
+      </Suspense>
     </>
   );
 };
@@ -364,7 +371,9 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         />
       </Suspense>
 
-      <BillingEntitiesPanel tenantId={tenantId} />
+      <Suspense fallback={<CardFallback label="Loading billing entities…" />}>
+        <BillingEntitiesPanel tenantId={tenantId} />
+      </Suspense>
 
       <Suspense fallback={<CardFallback label="Loading Close CRM Sales Assist…" />}>
         <CloseSalesAssistCard
@@ -402,13 +411,15 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
       </Suspense>
 
       {inviteOpen && (
-        <InviteUserModal
-          role="client"
-          lockedTenantId={tenantId}
-          lockedTenantName={brandName || fallbackName || undefined}
-          onInvited={() => setRosterKey((k) => k + 1)}
-          onClose={() => setInviteOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <InviteUserModal
+            role="client"
+            lockedTenantId={tenantId}
+            lockedTenantName={brandName || fallbackName || undefined}
+            onInvited={() => setRosterKey((k) => k + 1)}
+            onClose={() => setInviteOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );
@@ -444,7 +455,7 @@ export default function SparkClientDetail() {
             className="mono text-[10px] inline-flex items-center gap-1"
             style={{
               letterSpacing: "0.16em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             ← ALL CLIENTS

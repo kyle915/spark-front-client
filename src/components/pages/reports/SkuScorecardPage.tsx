@@ -989,7 +989,19 @@ export const SkuScorecardTable: React.FC<{
                     </div>
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
-                    {item.demosCount.toLocaleString("en-US")}
+                    <span>{item.demosCount.toLocaleString("en-US")}</span>
+                    {item.demosCount > 0 && item.demosCount < 3 ? (
+                      <span
+                        className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium"
+                        style={{
+                          background: "var(--spark-warn-soft, rgba(245,158,11,0.12))",
+                          color: "var(--spark-warn-ink, var(--spark-text-meta))",
+                        }}
+                        title="Small sample (fewer than 3 demos)"
+                      >
+                        n={item.demosCount} demos
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-2.5 lg:px-3 py-2.5 text-right tab-num whitespace-nowrap align-top">
                     <div>{item.samplesCount.toLocaleString("en-US")}</div>
@@ -1118,13 +1130,13 @@ export const SkuScorecardTable: React.FC<{
                   {footer.totalUnitsSold.toLocaleString("en-US")}
                 </td>
                 <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
-                  {footer.avgUnitsPerDemo != null
-                    ? `avg ${footer.avgUnitsPerDemo.toFixed(1)}`
+                  {footer.weightedUnitsPerDemo != null
+                    ? `wtd ${footer.weightedUnitsPerDemo.toFixed(1)}`
                     : "—"}
                 </td>
                 <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
-                  {footer.avgConversionPct != null
-                    ? `avg ${footer.avgConversionPct.toFixed(1)}%`
+                  {footer.weightedConversionPct != null
+                    ? `wtd ${footer.weightedConversionPct.toFixed(1)}%`
                     : "—"}
                 </td>
                 <td className="px-2.5 lg:px-3 py-2.5 text-right whitespace-nowrap">
@@ -1192,7 +1204,7 @@ const SkuScorecardBody: React.FC<{
       ...territoryArgs,
       limit: 200,
     },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const scorecard = data.tenantSkuScorecard;

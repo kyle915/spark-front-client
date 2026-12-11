@@ -6,6 +6,10 @@ import environment from "@/api/relay/environment";
 import { useAuthStore } from "@/store/authStore";
 import { providerSubmitUrl } from "@/utils/publicHosts";
 import {
+  computeCostPerUnit,
+  computeMedian,
+  computeUnitsPerVisit,
+  computeVsMedianPct,
   formatHonestMoney,
   storeActionLabel,
   triggerExportDownload,
@@ -33,7 +37,7 @@ import type { PilotMutationsReassignStoreActionMutation as ReassignActionType } 
 import type { PilotMutationsVerifyRestockMutation as VerifyRestockType } from "@/api/mutations/__generated__/PilotMutationsVerifyRestockMutation.graphql";
 import type { PilotMutationsCompleteRebookMutation as CompleteRebookType } from "@/api/mutations/__generated__/PilotMutationsCompleteRebookMutation.graphql";
 import type { PilotMutationsSetBuyerDigestMutation as SetBuyerDigestType } from "@/api/mutations/__generated__/PilotMutationsSetBuyerDigestMutation.graphql";
-import { CalendarClock, Check, Copy, Download, Presentation, Search, X } from "lucide-react";
+import { ArrowUpDown, CalendarClock, Check, Copy, Download, Presentation, Search, X } from "lucide-react";
 import { BuyerPitchDeckShareCard } from "./BuyerPitchDeckShareCard";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import ShelfOosRadarCard from "@/components/reports/ShelfOosRadarCard";
@@ -54,6 +58,7 @@ import {
 } from "./buyerReportBriefHelpers";
 import {
   matchesTerritoryScope,
+  territoryFilterArgs,
   useActiveTerritoryScope,
   useTerritoryStore,
   type ActiveTerritoryScope,
@@ -112,6 +117,10 @@ const BuyerReportBody: React.FC<{
   );
   const [rowSearch, setRowSearch] = useState("");
   const [quickFilter, setQuickFilter] = useState<BuyerReportQuickFilter>("all");
+  const [sortKey, setSortKey] = useState<
+    "store" | "visits" | "unitsPerVisit" | "cost" | "costPerUnit" | "observed" | "pos"
+  >("observed");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [briefCopied, setBriefCopied] = useState(false);
   const data = useLazyLoadQuery<BuyerQueryType>(
     PilotQueriesBuyerReportPageQuery,
@@ -122,7 +131,7 @@ const BuyerReportBody: React.FC<{
       marketFilter: marketFilter || null,
       providerUuid: providerUuid || null,
     },
-    { fetchPolicy: "store-and-network", fetchKey },
+    { fetchPolicy: "store-or-network", fetchKey },
   );
   const ws = data?.workspaceOverview;
   const report = data?.weeklyBuyerStoreReport;
@@ -217,6 +226,104 @@ const BuyerReportBody: React.FC<{
     () => filterBuyerReportRows(reportRows, rowSearch, quickFilter),
     [reportRows, rowSearch, quickFilter],
   );
+
+  const medianUnitsPerVisit = useMemo(() => {
+    const vals = filteredReportRows
+      .map((r) => computeUnitsPerVisit(r.repObservedUnits, r.visitCount))
+      .filter((v): v is number => v != null);
+    return computeMedian(vals);
+  }, [filteredReportRows]);
+
+  const sortedReportRows = useMemo(() => {
+    const dir = sortDir === "asc" ? 1 : -1;
+    const costNum = (c: string | null | undefined) => {
+      const n = Number(c ?? "");
+      return Number.isFinite(n) ? n : -1;
+    };
+    return [...filteredReportRows].sort((a, b) => {
+      switch (sortKey) {
+        case "store":
+          return a.storeLabel.localeCompare(b.storeLabel) * dir;
+        case "visits":
+          return (a.visitCount - b.visitCount) * dir;
+        case "unitsPerVisit": {
+          const av = computeUnitsPerVisit(a.repObservedUnits, a.visitCount) ?? -1;
+          const bv = computeUnitsPerVisit(b.repObservedUnits, b.visitCount) ?? -1;
+          return (av - bv) * dir;
+        }
+        case "cost":
+          return (costNum(a.supportedBrandCost) - costNum(b.supportedBrandCost)) * dir;
+        case "costPerUnit": {
+          const ac =
+            !a.hasIncompleteCost && costNum(a.supportedBrandCost) > 0 && a.repObservedUnits > 0
+              ? costNum(a.supportedBrandCost) / a.repObservedUnits
+              : Number.POSITIVE_INFINITY;
+          const bc =
+            !b.hasIncompleteCost && costNum(b.supportedBrandCost) > 0 && b.repObservedUnits > 0
+              ? costNum(b.supportedBrandCost) / b.repObservedUnits
+              : Number.POSITIVE_INFINITY;
+          return (ac - bc) * dir;
+        }
+        case "pos":
+          return ((a.adjustedRegisterUnits ?? -1) - (b.adjustedRegisterUnits ?? -1)) * dir;
+        case "observed":
+        default:
+          return (a.repObservedUnits - b.repObservedUnits) * dir;
+      }
+    });
+  }, [filteredReportRows, sortKey, sortDir]);
+
+  const tableTotals = useMemo(() => {
+    let visits = 0;
+    let observed = 0;
+    let costSum = 0;
+    let hasCost = false;
+    let hasIncompleteCost = false;
+    let adjPosSum = 0;
+    let hasAdjPos = false;
+    for (const r of filteredReportRows) {
+      visits += r.visitCount ?? 0;
+      observed += r.repObservedUnits ?? 0;
+      const c = Number(r.supportedBrandCost ?? "");
+      if (Number.isFinite(c) && c > 0) {
+        costSum += c;
+        hasCost = true;
+      }
+      if (r.hasIncompleteCost) hasIncompleteCost = true;
+      if (r.adjustedRegisterUnits != null) {
+        adjPosSum += r.adjustedRegisterUnits;
+        hasAdjPos = true;
+      }
+    }
+    return {
+      visits,
+      observed,
+      unitsPerVisit: computeUnitsPerVisit(observed, visits),
+      costStr: hasCost ? costSum.toFixed(2) : null,
+      costPerUnit: computeCostPerUnit(hasCost ? costSum.toFixed(2) : null, observed, {
+        incomplete: hasIncompleteCost,
+      }),
+      adjPosSum: hasAdjPos ? adjPosSum : null,
+    };
+  }, [filteredReportRows]);
+
+  const toggleSort = (
+    nextKey:
+      | "store"
+      | "visits"
+      | "unitsPerVisit"
+      | "cost"
+      | "costPerUnit"
+      | "observed"
+      | "pos",
+  ) => {
+    if (sortKey === nextKey) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(nextKey);
+      setSortDir(nextKey === "store" ? "asc" : "desc");
+    }
+  };
 
   const filterCounts = useMemo(
     () => ({
@@ -493,18 +600,63 @@ const BuyerReportBody: React.FC<{
             <table className="w-full text-left text-xs">
               <thead>
                 <tr style={META}>
-                  <th className="py-2 pr-3">Store / Market</th>
-                  <th className="py-2 pr-3">Providers</th>
-                  <th className="py-2 pr-3">Visits</th>
-                  <th className="py-2 pr-3">Supported Cost</th>
-                  <th className="py-2 pr-3">Observed Units</th>
-                  <th className="py-2 pr-3">Adjusted POS & Coverage</th>
-                  <th className="py-2 pr-3">Published Recommendation</th>
-                  <th className="py-2 text-right">Current Action</th>
+                  {(
+                    [
+                      ["store", "Store / Market", "text-left"],
+                      [null, "Providers", "text-left"],
+                      ["visits", "Visits", "text-right"],
+                      ["observed", "Observed Units", "text-right"],
+                      ["unitsPerVisit", "Units / Visit", "text-right"],
+                      ["cost", "Supported Cost", "text-right"],
+                      ["costPerUnit", "Cost / Unit", "text-right"],
+                      ["pos", "Adjusted POS & Coverage", "text-right"],
+                      [null, "Published Recommendation", "text-left"],
+                      [null, "Current Action", "text-right"],
+                    ] as const
+                  ).map(([key, label, align]) => (
+                    <th
+                      key={label}
+                      className={`py-2 pr-3 ${align}`}
+                      aria-sort={
+                        key && sortKey === key
+                          ? sortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : key
+                            ? "none"
+                            : undefined
+                      }
+                    >
+                      {key ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleSort(key)}
+                          className={`inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer ${
+                            align === "text-right" ? "justify-end ml-auto" : ""
+                          }`}
+                          style={{
+                            color:
+                              sortKey === key ? "var(--spark-text)" : "var(--spark-text-meta)",
+                          }}
+                        >
+                          <span>{label}</span>
+                          <ArrowUpDown size={11} aria-hidden="true" />
+                        </button>
+                      ) : (
+                        label
+                      )}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {filteredReportRows.map((r) => (
+                {sortedReportRows.map((r) => {
+                  const upv = computeUnitsPerVisit(r.repObservedUnits, r.visitCount);
+                  const vsMed = computeVsMedianPct(upv, medianUnitsPerVisit);
+                  const cpu = computeCostPerUnit(r.supportedBrandCost, r.repObservedUnits, {
+                    incomplete: r.hasIncompleteCost,
+                  });
+                  return (
                   <tr
                     key={r.storeKey}
                     style={{ borderTop: "1px solid var(--spark-border)" }}
@@ -531,15 +683,41 @@ const BuyerReportBody: React.FC<{
                     <td className="py-2.5 pr-3">
                       {r.providers.length > 0 ? r.providers.join(", ") : "—"}
                     </td>
-                    <td className="py-2.5 pr-3 tab-num">{r.visitCount}</td>
-                    <td className="py-2.5 pr-3 tab-num">
+                    <td className="py-2.5 pr-3 text-right tab-num">{r.visitCount}</td>
+                    <td className="py-2.5 pr-3 text-right tab-num">{r.repObservedUnits}</td>
+                    <td className="py-2.5 pr-3 text-right tab-num">
+                      <div className="font-semibold">
+                        {upv != null ? upv.toFixed(1) : "—"}
+                      </div>
+                      {vsMed != null && filteredReportRows.length >= 2 ? (
+                        <div
+                          className="text-[10px] font-medium"
+                          style={{
+                            color:
+                              vsMed > 0
+                                ? "var(--spark-ok-ink)"
+                                : vsMed < 0
+                                  ? "var(--spark-warn-ink, var(--spark-text-meta))"
+                                  : "var(--spark-text-meta)",
+                          }}
+                        >
+                          {vsMed > 0 ? `+${vsMed}%` : `${vsMed}%`} vs med
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tab-num">
                       {formatHonestMoney(r.supportedBrandCost, {
                         isConfirmedZero: true,
                         incomplete: r.hasIncompleteCost,
                       })}
                     </td>
-                    <td className="py-2.5 pr-3 tab-num">{r.repObservedUnits}</td>
-                    <td className="py-2.5 pr-3 tab-num">
+                    <td
+                      className="py-2.5 pr-3 text-right tab-num"
+                      title={cpu ? undefined : "Log shift costs to unlock Cost / Unit"}
+                    >
+                      {cpu ?? <span style={META}>—</span>}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tab-num">
                       <div>
                         {r.adjustedRegisterUnits != null
                           ? `${r.adjustedRegisterUnits} units`
@@ -618,14 +796,66 @@ const BuyerReportBody: React.FC<{
                             className="px-2 py-1 rounded-md text-[11px] font-semibold no-underline hover:opacity-80"
                             style={FIELD_STYLE}
                           >
-                            Schedule demo →
+                            Schedule demo
                           </Link>
                         </div>
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
+              <tfoot
+                className="sticky bottom-0"
+                style={{
+                  background: "var(--spark-surface)",
+                  borderTop: "1px solid var(--spark-border-strong, var(--spark-border))",
+                }}
+              >
+                <tr className="font-semibold">
+                  <td className="py-2.5 pr-3">
+                    Total ({filteredReportRows.length}{" "}
+                    {filteredReportRows.length === 1 ? "door" : "doors"})
+                  </td>
+                  <td className="py-2.5 pr-3" style={META}>—</td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {tableTotals.visits.toLocaleString("en-US")}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {tableTotals.observed.toLocaleString("en-US")}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {tableTotals.unitsPerVisit != null
+                      ? tableTotals.unitsPerVisit.toFixed(1)
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {tableTotals.costStr
+                      ? formatHonestMoney(tableTotals.costStr, { isConfirmedZero: true })
+                      : "—"}
+                  </td>
+                  <td
+                    className="py-2.5 pr-3 text-right tab-num"
+                    title={
+                      tableTotals.costPerUnit
+                        ? undefined
+                        : "Log shift costs to unlock Cost / Unit"
+                    }
+                  >
+                    {tableTotals.costPerUnit ?? <span style={META}>—</span>}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {tableTotals.adjPosSum != null
+                      ? `${tableTotals.adjPosSum.toLocaleString("en-US")} units`
+                      : "—"}
+                  </td>
+                  <td colSpan={2} className="py-2.5 text-right text-[11px]" style={META}>
+                    {medianUnitsPerVisit != null
+                      ? `Median: ${medianUnitsPerVisit.toFixed(1)} u/visit`
+                      : ""}
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
@@ -1230,10 +1460,26 @@ export const BuyerReportPage: React.FC = () => {
   const [marketFilter, setMarketFilter] = useState(
     () => searchParams.get("market") ?? "",
   );
+  const [debouncedRetailerFilter, setDebouncedRetailerFilter] = useState(
+    () => searchParams.get("retailer") ?? "",
+  );
+  const [debouncedMarketFilter, setDebouncedMarketFilter] = useState(
+    () => searchParams.get("market") ?? "",
+  );
   const [providerUuid, setProviderUuid] = useState("");
   const [fetchKey, setFetchKey] = useState(0);
   const [exportingFormat, setExportingFormat] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      startTransition(() => {
+        setDebouncedRetailerFilter(retailerFilter);
+        setDebouncedMarketFilter(marketFilter);
+      });
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [retailerFilter, marketFilter]);
 
   useEffect(() => {
     if (searchParams.get("deck") === "1") {
@@ -1253,6 +1499,7 @@ export const BuyerReportPage: React.FC = () => {
   const handleExport = async (format: "csv" | "xlsx") => {
     setExportingFormat(format);
     try {
+      const territoryArgs = territoryFilterArgs(scope);
       const res = await fetchQuery<ExportQueryType>(
         environment,
         PilotQueriesExportBuyerReportQuery,
@@ -1263,6 +1510,7 @@ export const BuyerReportPage: React.FC = () => {
           retailerFilter: retailerFilter || null,
           marketFilter: marketFilter || null,
           providerUuid: providerUuid || null,
+          ...territoryArgs,
         },
         { fetchPolicy: "network-only" },
       ).toPromise();
@@ -1395,10 +1643,10 @@ export const BuyerReportPage: React.FC = () => {
             scope={scope}
             periodStart={periodStart}
             periodEnd={periodEnd}
-            retailerFilter={retailerFilter}
-            setRetailerFilter={(v) => startTransition(() => setRetailerFilter(v))}
-            marketFilter={marketFilter}
-            setMarketFilter={(v) => startTransition(() => setMarketFilter(v))}
+            retailerFilter={debouncedRetailerFilter}
+            setRetailerFilter={(v) => setRetailerFilter(v)}
+            marketFilter={debouncedMarketFilter}
+            setMarketFilter={(v) => setMarketFilter(v)}
             providerUuid={providerUuid}
             setProviderUuid={(v) => startTransition(() => setProviderUuid(v))}
             fetchKey={`${tenantId ?? "none"}:${fetchKey}`}

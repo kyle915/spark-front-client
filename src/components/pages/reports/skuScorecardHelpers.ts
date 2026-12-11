@@ -185,11 +185,15 @@ function uniqueWinnerId<T extends Pick<SkuScorecardItemLike, "productId">>(
 export function computeDeckWinners(
   selectedItems: readonly SkuScorecardItemLike[],
 ): DeckWinners {
+  const qualified = selectedItems.filter(
+    (s) => (s.demosCount ?? 0) >= 3 || (s.samplesCount ?? 0) >= 30,
+  );
+  const pool = qualified.length >= 2 ? qualified : selectedItems;
   return {
-    unitsPerDemoMaxId: uniqueWinnerId(selectedItems, (i) => i.unitsPerDemo),
-    conversionMaxId: uniqueWinnerId(selectedItems, (i) => i.conversionPct),
-    firstTimeMaxId: uniqueWinnerId(selectedItems, (i) => i.firstTimePct),
-    unitsSoldMaxId: uniqueWinnerId(selectedItems, (i) => i.unitsSold),
+    unitsPerDemoMaxId: uniqueWinnerId(pool, (i) => i.unitsPerDemo),
+    conversionMaxId: uniqueWinnerId(pool, (i) => i.conversionPct),
+    firstTimeMaxId: uniqueWinnerId(pool, (i) => i.firstTimePct),
+    unitsSoldMaxId: uniqueWinnerId(pool, (i) => i.unitsSold),
   };
 }
 

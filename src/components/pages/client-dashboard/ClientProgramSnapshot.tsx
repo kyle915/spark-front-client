@@ -3,8 +3,6 @@ import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { CalendarRange, Plus } from "lucide-react";
 import WhatChangedLine from "@/components/explain/WhatChangedLine";
-import type { DashboardFilters } from "@/components/filters/FiltersPanel";
-import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import useSparkRole from "@/hooks/useSparkRole";
 import {
   territoryFilterArgs,
@@ -14,10 +12,8 @@ import { ofAsked } from "@/lib/consumerBreakdown";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { KpiDeltaBadge, type KpiDirection } from "@/motion/StudioKpiCard";
 import { splitDeltaLabel } from "@/motion/sparklineMath";
-import { TenantConversionKpisQuery } from "@/api/queries/TenantConversionKpisQuery";
-import type { TenantConversionKpisQuery as TenantConversionKpisQueryType } from "@api/queries/__generated__/TenantConversionKpisQuery.graphql";
-import { TenantRequestsRollupQuery } from "@/api/queries/TenantRequestsRollupQuery";
-import type { TenantRequestsRollupQuery as TenantRequestsRollupQueryType } from "@api/queries/__generated__/TenantRequestsRollupQuery.graphql";
+import { ClientProgramSnapshotQuery } from "@/api/queries/ClientProgramSnapshotQuery";
+import type { ClientProgramSnapshotQuery as ClientProgramSnapshotQueryType } from "@api/queries/__generated__/ClientProgramSnapshotQuery.graphql";
 import { conversionFigure } from "@/components/pages/reports/conversionTile";
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import {
@@ -28,6 +24,7 @@ import {
   computeSnapshotHorizon,
   formatPriorCount,
   formatPriorRate,
+  normalizeDashboardRatePct,
   SNAPSHOT_HORIZON_OPTIONS,
   type ClientSnapshotHorizon,
 } from "./clientSnapshotHelpers";
@@ -51,6 +48,10 @@ export interface ClientProgramSnapshotProps {
  * Intent) flattened into a single-row hairline-divided strip with crisp
  * KpiDeltaBadge pills + prior figures, plus a welcoming "Launch in progress"
  * onboarding card when a newly launched brand has 0 completed recaps yet.
+ *
+ * Consolidates current/prior `eventDashboard.metrics`, `tenantConversionKpis`
+ * (formerly `TenantConversionKpisQuery`), and `tenantRequestsRollup` into a
+ * single `ClientProgramSnapshotQuery` round-trip.
  */
 export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   tenantId,
@@ -78,9 +79,10 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   const scope = useActiveTerritoryScope();
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
-  const filters: DashboardFilters = useMemo(
+  const currentFilters = useMemo(
     () => ({
-      distributorIds: [],
+      tenantId,
+      distributorIds: [] as string[],
       rmmAsignedId: null,
       quarter: null,
       startDate,
@@ -88,14 +90,13 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       ...(isClient ? { clientView: true } : {}),
       ...territoryArgs,
     }),
-    [startDate, endDate, isClient, territoryArgs],
+    [tenantId, startDate, endDate, isClient, territoryArgs],
   );
-  const { dashboard } = useEventDashboardData(tenantId, filters, 0);
-  const m = dashboard.metrics;
 
-  const priorFilters: DashboardFilters = useMemo(
+  const priorFilters = useMemo(
     () => ({
-      distributorIds: [],
+      tenantId,
+      distributorIds: [] as string[],
       rmmAsignedId: null,
       quarter: null,
       startDate: priorStart,
@@ -103,17 +104,27 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       ...(isClient ? { clientView: true } : {}),
       ...territoryArgs,
     }),
-    [priorStart, priorEnd, isClient, territoryArgs],
+    [tenantId, priorStart, priorEnd, isClient, territoryArgs],
   );
-  const prior = useEventDashboardData(tenantId, priorFilters, 0).dashboard
-    .metrics;
 
-  const convData = useLazyLoadQuery<TenantConversionKpisQueryType>(
-    TenantConversionKpisQuery,
-    { tenantId, startDate, endDate, ...territoryArgs },
+  const snapshotData = useLazyLoadQuery<ClientProgramSnapshotQueryType>(
+    ClientProgramSnapshotQuery,
+    {
+      tenantId,
+      currentFilters,
+      priorFilters,
+      startDate,
+      endDate,
+      upcomingStartDate: endDate,
+      upcomingEndDate: windowInfo.upcomingEndDate,
+      ...territoryArgs,
+    },
     { fetchPolicy: "store-or-network" },
   );
-  const convKpis = convData.tenantConversionKpis;
+
+  const m = snapshotData.currentDashboard.metrics;
+  const prior = snapshotData.priorDashboard.metrics;
+  const convKpis = snapshotData.tenantConversionKpis;
   const sold = convKpis?.sold ?? 0;
   const convSampled = convKpis?.engagements ?? 0;
   const convPct = convKpis?.pct ?? null;
@@ -121,17 +132,7 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
 
   // Upcoming 90-day scheduled activations rollup (powers the welcoming launch
   // state when a newly onboarded brand has 0 completed recaps yet).
-  const upcomingRollup = useLazyLoadQuery<TenantRequestsRollupQueryType>(
-    TenantRequestsRollupQuery,
-    {
-      tenantId,
-      startDate: endDate,
-      endDate: windowInfo.upcomingEndDate,
-      dateField: "date",
-      ...territoryArgs,
-    },
-    { fetchPolicy: "store-or-network" },
-  ).tenantRequestsRollup;
+  const upcomingRollup = snapshotData.tenantRequestsRollup;
 
   const upcomingCount = useMemo(
     () =>
@@ -268,9 +269,18 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
   const convDelta = hasPriorConv
     ? formatPointDelta(convPct, convKpis?.previousPct, priorLabel)
     : null;
-  const intentDelta = hasPriorActivity
-    ? formatPointDelta(m.purchaseIntent, prior.purchaseIntent, priorLabel)
-    : null;
+  const currentIntentPct = normalizeDashboardRatePct(
+    m.purchaseIntent,
+    m.purchaseIntentBase,
+  );
+  const priorIntentPct = normalizeDashboardRatePct(
+    prior.purchaseIntent,
+    prior.purchaseIntentBase,
+  );
+  const intentDelta =
+    hasPriorActivity && currentIntentPct != null && priorIntentPct != null
+      ? formatPointDelta(currentIntentPct, priorIntentPct, priorLabel)
+      : null;
 
   const tiles: Array<{
     key: string;
@@ -327,9 +337,10 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
       value: intent ? intent.rate : "—",
       sub: intent?.asked ? `${intent.asked} asked` : "said they'd buy",
       delta: intentDelta,
-      priorFigure: hasPriorActivity
-        ? formatPriorRate(prior.purchaseIntent)
-        : null,
+      priorFigure:
+        hasPriorActivity && priorIntentPct != null
+          ? formatPriorRate(priorIntentPct)
+          : null,
     },
   ];
 

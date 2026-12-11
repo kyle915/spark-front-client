@@ -18,7 +18,7 @@
 
 import RequestActivityTimeline from "@/requests/RequestActivityTimeline";
 import { clientSafeBaName } from "@/utils/clientSafeBaName";
-import React, { Suspense, useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { subscribeRecapApprovalChanged } from "@/recap/recapApprovalSync";
 import { displayBaCount } from "@/public/form/eventActivationSchedule";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
@@ -31,13 +31,15 @@ import { useAuthStore } from "@/store/authStore";
 
 import { EventUuidQuery } from "@/api/queries/EventUuidQuery";
 import type { EventUuidQuery as EventUuidQueryType } from "@api/queries/__generated__/EventUuidQuery.graphql";
-import ShiftReplayPanel from "@/requests/ShiftReplayPanel";
 import EventAttendanceTable from "@/requests/EventAttendanceTable";
 import EventMileagePanel from "@/requests/EventMileagePanel";
-import InviteBAModal from "@/requests/InviteBAModal";
-import CancelDemoDialog from "@/requests/CancelDemoDialog";
 import ChangeEventDateDialog from "@/events/ChangeEventDateDialog";
 import { pickHeroImage } from "@/utils/recapFileUrl";
+import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
+
+const ShiftReplayPanel = lazy(() => import("@/requests/ShiftReplayPanel"));
+const InviteBAModal = lazy(() => import("@/requests/InviteBAModal"));
+const CancelDemoDialog = lazy(() => import("@/requests/CancelDemoDialog"));
 
 // Element id the header recap chip scrolls to when an event has >1 recap.
 const RECAPS_SECTION_ID = "event-recaps";
@@ -857,7 +859,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             className="mono text-[10px] mb-3"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             ACCOUNT & VENUE
@@ -881,7 +883,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             className="mono text-[10px] mb-3"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             CONTACTS
@@ -906,7 +908,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             className="mono text-[10px] mb-4"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             MULTI-BRAND ACTIVATION · +{coBrands.length}
@@ -944,7 +946,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             className="mono text-[10px] mb-3"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             NOTES
@@ -965,7 +967,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             className="mono text-[10px] mb-4"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             PRODUCTS · {products.length}
@@ -1001,7 +1003,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
                         height: 44,
                         borderRadius: 8,
                         background: "rgba(var(--spark-accent-rgb),0.10)",
-                        color: "var(--spark-lime)",
+                        color: "var(--spark-ok-ink)",
                         display: "grid",
                         placeItems: "center",
                         fontSize: 12,
@@ -1037,7 +1039,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             className="mono text-[10px]"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             ROSTER · 0
@@ -1051,7 +1053,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
               onClick={() => setShowAssign(true)}
               className="text-xs font-semibold"
               style={{
-                color: "var(--spark-lime)",
+                color: "var(--spark-ok-ink)",
                 background: "transparent",
                 border: "none",
                 padding: 0,
@@ -1069,7 +1071,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
               className="mono text-[10px]"
               style={{
                 letterSpacing: "0.18em",
-                color: "var(--spark-lime)",
+                color: "var(--spark-ok-ink)",
               }}
             >
               ROSTER · {ambassadors.length}
@@ -1107,7 +1109,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
                       ? "rgba(var(--spark-accent-rgb),0.14)"
                       : "rgba(var(--spark-ink-rgb),0.06)",
                     color: a.isApproved
-                      ? "var(--spark-lime)"
+                      ? "var(--spark-ok-ink)"
                       : "rgba(var(--spark-ink-rgb),0.55)",
                     display: "grid",
                     placeItems: "center",
@@ -1161,7 +1163,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             className="mono text-[10px]"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             RECAPS · 0
@@ -1175,7 +1177,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
               className="mono text-[10px]"
               style={{
                 letterSpacing: "0.12em",
-                color: "var(--spark-lime)",
+                color: "var(--spark-ok-ink)",
                 background: "transparent",
                 border: "none",
                 padding: 0,
@@ -1218,7 +1220,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             className="mono text-[10px] mb-4"
             style={{
               letterSpacing: "0.18em",
-              color: "var(--spark-lime)",
+              color: "var(--spark-ok-ink)",
             }}
           >
             RECAPS · {recaps.length}
@@ -1240,20 +1242,20 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
                     }}
                   >
                     {hero ? (
-                      <img
-                        src={hero}
-                        alt=""
-                        loading="lazy"
-                        className="absolute inset-0 w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display =
-                            "none";
-                        }}
+                      <RecapPhotoImg
+                        displayUrl={hero}
+                        rawUrl={hero}
+                        width={400}
+                        alt={recap.name ?? displayTitle}
+                        className="absolute inset-0 w-full h-full"
                       />
                     ) : (
                       <div className="absolute inset-0 grid place-items-center">
-                        <span className="text-3xl" aria-hidden>
-                          ◈
+                        <span
+                          className="text-xs font-medium"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          No photo
                         </span>
                       </div>
                     )}
@@ -1270,12 +1272,12 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
                           letterSpacing: "0.14em",
                           padding: "2px 6px",
                           borderRadius: 999,
-                          background: "rgba(var(--spark-accent-rgb),0.15)",
-                          color: "var(--spark-lime)",
-                          border: "1px solid rgba(var(--spark-accent-rgb),0.35)",
+                          background: "rgba(20, 22, 15, 0.72)",
+                          color: "#ffffff",
+                          border: "1px solid rgba(255,255,255,0.22)",
                         }}
                       >
-                        ◉ {fileCount} FILE{fileCount === 1 ? "" : "S"}
+                        {fileCount} FILE{fileCount === 1 ? "" : "S"}
                       </span>
                     )}
                   </div>
@@ -1303,7 +1305,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
                       <div>
                         <p
                           className="tab-num text-base font-bold"
-                          style={{ color: "var(--spark-lime)" }}
+                          style={{ color: "var(--spark-ok-ink)" }}
                         >
                           {recap.totalEngagements != null
                             ? recap.totalEngagements.toLocaleString()
@@ -1333,7 +1335,9 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
           editor. */}
       {role.isClient ? null : (
         <>
-          <ShiftReplayPanel eventUuid={String(event.uuid)} />
+          <Suspense fallback={null}>
+            <ShiftReplayPanel eventUuid={String(event.uuid)} />
+          </Suspense>
           <EventAttendanceTable eventUuid={String(event.uuid)} />
         </>
       )}
@@ -1423,15 +1427,19 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
       )}
 
       {/* Cancel event modal */}
-      <CancelDemoDialog
-        open={cancelOpen}
-        onClose={() => setCancelOpen(false)}
-        requestId={cancelTargetId ? String(cancelTargetId) : null}
-        storeName={displayTitle}
-        dateLabel={primaryDateLabel !== "—" ? primaryDateLabel : null}
-        brandName={brandName}
-        onSent={() => load()}
-      />
+      {cancelOpen ? (
+        <Suspense fallback={null}>
+          <CancelDemoDialog
+            open={cancelOpen}
+            onClose={() => setCancelOpen(false)}
+            requestId={cancelTargetId ? String(cancelTargetId) : null}
+            storeName={displayTitle}
+            dateLabel={primaryDateLabel !== "—" ? primaryDateLabel : null}
+            brandName={brandName}
+            onSent={() => load()}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

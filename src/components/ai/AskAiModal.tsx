@@ -1,4 +1,13 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useLocation } from "react-router";
 import {
   ArrowUpRight,
@@ -7,6 +16,7 @@ import {
   History,
   Plus,
   RotateCcw,
+  Square,
 } from "lucide-react";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { PaperPlaneSendButton } from "@/motion/FeedbackActionButton";
@@ -20,8 +30,10 @@ import { ClearBrandChatMutation } from "@/api/mutations/BrandChatMutations";
 import type { BrandChatMutationsClearMutation } from "@api/mutations/__generated__/BrandChatMutationsClearMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
 import AiMarkdown from "./LazyAiMarkdown";
-import AiChartView from "./AiChartView";
+import { autolinkEntitiesInMarkdown } from "./aiMarkdownEntityLinks";
 import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame";
+
+const LazyAiChartView = lazy(() => import("./AiChartView"));
 import {
   AskSparkEvidenceBar,
   AskSparkPendingStatus,
@@ -210,11 +222,44 @@ export const AskAiModal: React.FC<{
   );
   const startedAt = useRef(0);
   const listEnd = useRef<HTMLDivElement | null>(null);
+  const threadsMenuRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const consumedInitialRef = useRef<string | null>(null);
   const activeThreadKeyRef = useRef<string | null>(threadKey);
   const mountedRef = useRef(true);
   const didInitialScrollRef = useRef(false);
   const streamAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [question]);
+
+  useEffect(() => {
+    if (!threadsOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        threadsMenuRef.current &&
+        !threadsMenuRef.current.contains(e.target as Node)
+      ) {
+        setThreadsOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setThreadsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [threadsOpen]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -368,13 +413,20 @@ export const AskAiModal: React.FC<{
           },
           {
             onStatus: (label) => {
-              if (mountedRef.current) setStreamStatus(label);
+              if (mountedRef.current && !controller.signal.aborted) {
+                setStreamStatus(label);
+              }
             },
             onDelta: (delta) => {
-              if (mountedRef.current) setStreamText((prev) => prev + delta);
+              if (mountedRef.current && !controller.signal.aborted) {
+                setStreamText((prev) => prev + delta);
+              }
             },
           },
         );
+        if (controller.signal.aborted) {
+          return;
+        }
         const elapsed = thoughtSeconds(Date.now() - startedAt.current);
         if (streamed && streamed.turn) {
           const t = streamed.turn;
@@ -517,6 +569,27 @@ export const AskAiModal: React.FC<{
     ],
   );
 
+  const stopStreaming = useCallback(() => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    if (pendingData && streamText.trim()) {
+      const elapsed = thoughtSeconds(Date.now() - startedAt.current);
+      const stoppedTurn: DataTurn = {
+        id: `stopped-${Date.now()}`,
+        question: pendingData,
+        ok: true,
+        answer: `${streamText.trim()}\n\n*(Response stopped)*`,
+        reason: null,
+        thoughtFor: elapsed,
+      };
+      const nextTurns = appendAdminAskTurn(threadKey, stoppedTurn);
+      setDataTurns(nextTurns);
+    }
+    setPendingData(null);
+    setStreamStatus(null);
+    setStreamText("");
+  }, [pendingData, streamText, threadKey]);
+
   useEffect(() => {
     const seeded = (initialQuestion ?? "").trim();
     if (!seeded || (!tenantId && scope !== "tenant") || consumedInitialRef.current === seeded) {
@@ -540,7 +613,7 @@ export const AskAiModal: React.FC<{
   const headerExtra =
     dataTurns.length > 0 || sessions.length > 0 ? (
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 relative">
+        <div ref={threadsMenuRef} className="flex items-center gap-1.5 relative">
           {scope === "tenant" && sessions.length > 0 ? (
             <>
               <button
@@ -789,8 +862,25 @@ export const AskAiModal: React.FC<{
                               </p>
                             )}
                           </AskSparkEvidenceBar>
-                          <AiMarkdown>{dt.answer}</AiMarkdown>
-                          {dt.chart ? <AiChartView chart={dt.chart} /> : null}
+                          <AiMarkdown
+                            links={false}
+                            allowInternalLinks
+                            onInternalNavigate={onClose}
+                          >
+                            {autolinkEntitiesInMarkdown(
+                              dt.answer,
+                              turnMetaById[dt.id]?.links ?? [],
+                            )}
+                          </AiMarkdown>
+                          {dt.chart ? (
+                            <Suspense
+                              fallback={
+                                <div className="spark-skeleton h-44 rounded-lg mt-2" />
+                              }
+                            >
+                              <LazyAiChartView chart={dt.chart} />
+                            </Suspense>
+                          ) : null}
                           <div
                             className="pt-2 flex items-center justify-between text-[11px]"
                             style={{
@@ -893,33 +983,59 @@ export const AskAiModal: React.FC<{
         }}
       >
         <div
-          className="flex items-center gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 transition"
+          className="flex items-end gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 transition"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
           }}
         >
-          <input
-            type="text"
+          <textarea
+            ref={textareaRef}
+            rows={1}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                if (canAsk) void ask();
+              }
+            }}
             disabled={isBusy}
             autoFocus
             placeholder={copy.placeholder}
             aria-label="Ask Spark"
-            className="flex-1 min-w-0 bg-transparent text-[13.5px] outline-none disabled:opacity-60"
+            className="flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"
             style={{ color: "var(--spark-text)" }}
           />
-          <PaperPlaneSendButton
-            type="submit"
-            iconOnly
-            busy={isBusy}
-            disabled={!canAsk}
-            className={`h-8 w-8 shrink-0 rounded-lg transition hover:opacity-90 active:scale-95 ${isBusy ? "" : "disabled:opacity-35"} disabled:cursor-not-allowed cursor-pointer`}
-            style={limeBtn}
-            aria-label="Send question"
-            title="Ask Spark"
-          />
+          {isBusy ? (
+            <button
+              type="button"
+              data-testid="ask-spark-stop-btn"
+              onClick={stopStreaming}
+              className="h-8 px-2.5 shrink-0 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
+              style={{
+                background: "var(--spark-surface)",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border-strong, var(--spark-border))",
+              }}
+              aria-label="Stop generating response"
+              title="Stop generating"
+            >
+              <Square size={10} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+              <span>Stop</span>
+            </button>
+          ) : (
+            <PaperPlaneSendButton
+              type="submit"
+              iconOnly
+              busy={false}
+              disabled={!canAsk}
+              className="h-8 w-8 shrink-0 rounded-lg transition hover:opacity-90 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              style={limeBtn}
+              aria-label="Send question"
+              title="Ask Spark"
+            />
+          )}
         </div>
 
         <div className="mt-1.5 px-0.5 flex items-center justify-between text-[10.5px]" style={META}>

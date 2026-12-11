@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s33o",
+    date: "December 10, 2026",
+    title: "OpenAI Pipeline & Streaming Optimization, Backend SQL/POS Acceleration, Relay Query Consolidation & Lazy Code-Splitting",
+    staffOnly: true,
+    items: [
+      "Upgraded `spark-api` OpenAI pipeline (`utils/ai_text.py`, `utils/ai_telemetry.py`, `brand_chat/service.py`): switched small `gpt-6.1-terra` structured JSON jobs to `reasoning_effort=\"none\"` with natural output caps, dropped `service_tier=\"flex\"` from 7 interactive UI callsites, fixed cross-tenant static prompt-cache prefixes (`spark:chat:v2:{role}`) and default-off `code_interpreter` ($0.03/session billing telemetry), added a 36-char streaming PII holdback buffer, downscaled vision/HEIC moderation & OCR uploads, collapsed `hours_check` and `triage_why` N+1 AI loops into batched JSON calls, cached `photo_check` by SHA-256, added a 20s Django-cache spend-cap memo, and unblocked Hypercorn with `thread_sensitive=False`.",
+      "Fixed backend data accuracy & query speed: added `sales_import__is_active_version=True` and cached `roi_pacing` / `tenant_recap_field_totals` / `tenant_insights` / `tenant_kpi_comparison` / `tenant_market_performance` / `tenant_ba_leaderboard`, eliminated O(N) POS CSV lookups with `_PosStoreLookup`, removed cartesian join fan-out in `recap_dashboard`, added `archived_at__isnull=True` + custom recap engagements to BA leaderboards, wired zero-JOIN `kpi_field_map_for_templates` into `tenant_overview.py`, and exposed optional `states`/`chains` territory arguments on 4 GraphQL resolvers.",
+      "Shipped `spark-front-client` Wave 7: consolidated `ClientProgramSnapshotQuery` and `ProgramPerformanceStageQuery`, fixed the `SparkReports.tsx` double-division percentage delta bug, upgraded `BuyerReportPage.tsx`, `RetailerPosPage.tsx`, `SkuScorecardPage.tsx`, `PlanDetail.tsx`, and `MasterTracker.tsx` (8-way batch approvals + lazy roster loaders), added GFM hairline tables + streaming Stop + lazy `AiChartView` in Ask Spark, migrated the final 2 `<InfoWindow>` maps (`LocationMap.tsx`, `TodayEventsMap.tsx`), rolled out `RecapPhotoImg` on `RecapCard` + client `.zip` download, swept WCAG contrast/anti-AI tells, and added real `React.lazy()` splitting across Request, Event, Talent, People, Clients, Client Detail, and Plans.",
+    ],
+  },
+  {
     id: "2026-12-10s32o",
     date: "December 10, 2026",
     title: "Shared MapOverlayAnchor Across All 6 Maps, Complete RecapPhotoImg Rollout, Field Plan Inline Editors, Store Briefs & Ops/Finance Triage",
@@ -411,6 +422,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s33o",
+  "2026-12-10s33",
   "2026-12-10s32o",
   "2026-12-10s32",
   "2026-12-10s31o",

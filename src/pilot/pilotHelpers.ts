@@ -175,6 +175,113 @@ export function formatCoveragePercent(ratio: string | null | undefined): string 
   return `${Math.round(num * 100)}%`;
 }
 
+/** Observed units sold per completed visit, rounded to 1 decimal place. */
+export function computeUnitsPerVisit(
+  units: number | null | undefined,
+  visits: number | null | undefined,
+): number | null {
+  if (
+    typeof units !== "number" ||
+    !Number.isFinite(units) ||
+    typeof visits !== "number" ||
+    !Number.isFinite(visits) ||
+    visits <= 0
+  ) {
+    return null;
+  }
+  return Math.round((units / visits) * 10) / 10;
+}
+
+/** Numeric median of finite positive values (null when empty). */
+export function computeMedian(values: readonly number[]): number | null {
+  const valid = values
+    .filter((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)
+    .sort((a, b) => a - b);
+  if (valid.length === 0) return null;
+  const mid = Math.floor(valid.length / 2);
+  if (valid.length % 2 === 1) return valid[mid];
+  return Math.round(((valid[mid - 1] + valid[mid]) / 2) * 10) / 10;
+}
+
+/** Rounded percentage difference vs median (`+24` / `-18`), or null when median <= 0. */
+export function computeVsMedianPct(
+  value: number | null | undefined,
+  median: number | null | undefined,
+): number | null {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    typeof median !== "number" ||
+    !Number.isFinite(median) ||
+    median <= 0
+  ) {
+    return null;
+  }
+  return Math.round(((value - median) / median) * 100);
+}
+
+/**
+ * Honest Cost / Unit (`$4.25`) only when supported spend > 0, units > 0, and
+ * shift cost data is complete; otherwise returns null so UI shows `—`.
+ */
+export function computeCostPerUnit(
+  costStr: string | null | undefined,
+  units: number | null | undefined,
+  opts?: { incomplete?: boolean },
+): string | null {
+  if (opts?.incomplete) return null;
+  if (costStr == null || costStr === "") return null;
+  const cost = Number(costStr);
+  if (!Number.isFinite(cost) || cost <= 0) return null;
+  if (typeof units !== "number" || !Number.isFinite(units) || units <= 0) {
+    return null;
+  }
+  const perUnit = cost / units;
+  return `$${perUnit.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+/** POS ÷ Rep-Observed halo multiple (e.g. `2.8` → `2.8×`) when both > 0. */
+export function computePosHaloMultiple(
+  posUnits: number | null | undefined,
+  repUnits: number | null | undefined,
+): number | null {
+  if (
+    typeof posUnits !== "number" ||
+    !Number.isFinite(posUnits) ||
+    posUnits <= 0 ||
+    typeof repUnits !== "number" ||
+    !Number.isFinite(repUnits) ||
+    repUnits <= 0
+  ) {
+    return null;
+  }
+  return Math.round((posUnits / repUnits) * 10) / 10;
+}
+
+/**
+ * Lift % vs baseline derived from `(adjustedUnits, liftUnits)` where
+ * `baseline = adjustedUnits - liftUnits`. Returns null when baseline <= 0.
+ */
+export function computePosLiftPct(
+  adjustedOrRawUnits: number | null | undefined,
+  liftUnits: number | null | undefined,
+): number | null {
+  if (
+    typeof adjustedOrRawUnits !== "number" ||
+    !Number.isFinite(adjustedOrRawUnits) ||
+    typeof liftUnits !== "number" ||
+    !Number.isFinite(liftUnits)
+  ) {
+    return null;
+  }
+  const baseline = adjustedOrRawUnits - liftUnits;
+  if (baseline <= 0) return null;
+  return Math.round((liftUnits / baseline) * 100);
+}
+
 export function triggerExportDownload(params: {
   filename: string;
   mimeType: string;

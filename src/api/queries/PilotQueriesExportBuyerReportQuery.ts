@@ -8,6 +8,8 @@ export const PilotQueriesExportBuyerReportQuery = graphql`
     $retailerFilter: String
     $marketFilter: String
     $providerUuid: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     exportWeeklyBuyerReport(
       format: $format
@@ -16,6 +18,8 @@ export const PilotQueriesExportBuyerReportQuery = graphql`
       retailerFilter: $retailerFilter
       marketFilter: $marketFilter
       providerUuid: $providerUuid
+      states: $states
+      chains: $chains
     ) {
       filename
       mimeType

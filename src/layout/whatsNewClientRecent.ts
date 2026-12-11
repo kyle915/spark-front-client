@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s33",
+    date: "December 10, 2026",
+    title: "Faster Dashboards & Reports, Ask Spark Tables & Stop Control, Velocity Metrics, Territory Consistency & Client Photo ZIP Downloads",
+    items: [
+      "Client Home and Program Performance now load in fewer round-trips with sharper Purchase Intent and Brand Awareness comparisons, weighted SKU Scorecard totals, small-sample badges, and full territory-filter consistency across Geographic Heatmaps, Recap Totals, Field Photos, and Buyer Report exports.",
+      "Buyer Report and Retailer POS add sortable columns, sticky totals footers, Units per Visit vs. median comparisons, honest Cost per Unit readouts, POS-to-rep halo multiples, and baseline lift percentages.",
+      "Ask Spark now renders structured Markdown tables with right-aligned numbers and 1-click Copy Table and CSV downloads, adds a Stop button while streaming, and speeds up interactive answers across Spark; clients can also download every photo from a recap in one click with Photos (.zip), and Activation Plans add Copy Plan Brief, Export Slate CSV, sortable columns, and sticky totals.",
+    ],
+  },
+  {
     id: "2026-12-10s32",
     date: "December 10, 2026",
     title: "Unified Map Pin Cards, Store Profile Briefs & Filters, Inline Field Plan Editing & Sortable Stock Ledgers",

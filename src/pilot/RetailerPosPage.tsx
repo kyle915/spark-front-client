@@ -1,7 +1,12 @@
 import React, { lazy, Suspense, useCallback, useMemo, useState, useTransition } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { Check, Copy, Download, Presentation } from "lucide-react";
-import { formatCoveragePercent, formatHonestMoney } from "./pilotHelpers";
+import { ArrowUpDown, Check, Copy, Download, Presentation, Search, X } from "lucide-react";
+import {
+  computePosHaloMultiple,
+  computePosLiftPct,
+  formatCoveragePercent,
+  formatHonestMoney,
+} from "./pilotHelpers";
 import {
   derivePrimaryPosRetailer,
   formatPosVelocityBrief,
@@ -102,6 +107,11 @@ const PosBody: React.FC<{
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const showAlert = useAlertStore((s) => s.showAlert);
   const [briefCopied, setBriefCopied] = useState(false);
+  const [weekSearch, setWeekSearch] = useState("");
+  const [weekSortKey, setWeekSortKey] = useState<
+    "store" | "week" | "demos" | "rep" | "rawPos" | "adjPos" | "halo" | "lift" | "roi"
+  >("adjPos");
+  const [weekSortDir, setWeekSortDir] = useState<"asc" | "desc">("desc");
   const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<PosQueryType>(
     PilotQueriesRetailerPosPageQuery,
@@ -111,7 +121,7 @@ const PosBody: React.FC<{
       contributionPerUnit: null,
       ...territoryArgs,
     },
-    { fetchPolicy: "store-and-network", fetchKey },
+    { fetchPolicy: "store-or-network", fetchKey },
   );
   const ws = data?.workspaceOverview;
   const pos = data?.retailerPosDashboard;
@@ -183,6 +193,121 @@ const PosBody: React.FC<{
   const [rowStoreMap, setRowStoreMap] = useState<Record<string, string>>({});
   const [rowProdMap, setRowProdMap] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const filteredSortedStoreWeeks = useMemo(() => {
+    const raw = pos?.storeWeeks ?? [];
+    const q = weekSearch.trim().toLowerCase();
+    const filtered = q
+      ? raw.filter(
+          (sw) =>
+            sw.storeLabel.toLowerCase().includes(q) ||
+            sw.weekStart.toLowerCase().includes(q),
+        )
+      : raw;
+    const dir = weekSortDir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      switch (weekSortKey) {
+        case "store":
+          return a.storeLabel.localeCompare(b.storeLabel) * dir;
+        case "week":
+          return a.weekStart.localeCompare(b.weekStart) * dir;
+        case "demos":
+          return (a.demoCount - b.demoCount) * dir;
+        case "rep":
+          return (a.repObservedUnits - b.repObservedUnits) * dir;
+        case "rawPos":
+          return ((a.registerUnits ?? -1) - (b.registerUnits ?? -1)) * dir;
+        case "halo": {
+          const ah = computePosHaloMultiple(a.adjustedRegisterUnits, a.repObservedUnits) ?? -1;
+          const bh = computePosHaloMultiple(b.adjustedRegisterUnits, b.repObservedUnits) ?? -1;
+          return (ah - bh) * dir;
+        }
+        case "lift": {
+          const al =
+            a.incrementalLiftUnits != null && a.incrementalLiftUnits !== ""
+              ? Number(a.incrementalLiftUnits)
+              : Number.NEGATIVE_INFINITY;
+          const bl =
+            b.incrementalLiftUnits != null && b.incrementalLiftUnits !== ""
+              ? Number(b.incrementalLiftUnits)
+              : Number.NEGATIVE_INFINITY;
+          return (al - bl) * dir;
+        }
+        case "roi": {
+          const ar =
+            a.roi != null && a.roi !== ""
+              ? Number(a.roi)
+              : Number.NEGATIVE_INFINITY;
+          const br =
+            b.roi != null && b.roi !== ""
+              ? Number(b.roi)
+              : Number.NEGATIVE_INFINITY;
+          return (ar - br) * dir;
+        }
+        case "adjPos":
+        default:
+          return ((a.adjustedRegisterUnits ?? -1) - (b.adjustedRegisterUnits ?? -1)) * dir;
+      }
+    });
+  }, [pos?.storeWeeks, weekSearch, weekSortKey, weekSortDir]);
+
+  const storeWeekTotals = useMemo(() => {
+    let demos = 0;
+    let rep = 0;
+    let rawPos = 0;
+    let hasRaw = false;
+    let adjPos = 0;
+    let hasAdj = false;
+    let lift = 0;
+    let hasLift = false;
+    for (const sw of filteredSortedStoreWeeks) {
+      demos += sw.demoCount;
+      rep += sw.repObservedUnits;
+      if (sw.registerUnits != null) {
+        rawPos += sw.registerUnits;
+        hasRaw = true;
+      }
+      if (sw.adjustedRegisterUnits != null) {
+        adjPos += sw.adjustedRegisterUnits;
+        hasAdj = true;
+      }
+      if (sw.incrementalLiftUnits != null && sw.incrementalLiftUnits !== "") {
+        const liftNum = Number(sw.incrementalLiftUnits);
+        if (Number.isFinite(liftNum)) {
+          lift += liftNum;
+          hasLift = true;
+        }
+      }
+    }
+    return {
+      demos,
+      rep,
+      rawPos: hasRaw ? rawPos : null,
+      adjPos: hasAdj ? adjPos : null,
+      halo: computePosHaloMultiple(hasAdj ? adjPos : null, rep),
+      lift: hasLift ? lift : null,
+    };
+  }, [filteredSortedStoreWeeks]);
+
+  const toggleWeekSort = (
+    nextKey:
+      | "store"
+      | "week"
+      | "demos"
+      | "rep"
+      | "rawPos"
+      | "adjPos"
+      | "halo"
+      | "lift"
+      | "roi",
+  ) => {
+    if (weekSortKey === nextKey) {
+      setWeekSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setWeekSortKey(nextKey);
+      setWeekSortDir(nextKey === "store" || nextKey === "week" ? "asc" : "desc");
+    }
+  };
 
   if (!ws || !pos) {
     return (
@@ -1234,60 +1359,160 @@ const PosBody: React.FC<{
       {pos.storeWeeks.length > 0 && (
         <section className="spark-card p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="display text-lg font-bold">
-              Store-Week POS vs Rep-Observed Velocity (Deduplicated)
+            <h2 className="display text-lg font-bold tab-num">
+              Store-Week POS vs Rep-Observed Velocity ({filteredSortedStoreWeeks.length}
+              {filteredSortedStoreWeeks.length !== pos.storeWeeks.length
+                ? ` of ${pos.storeWeeks.length}`
+                : ""}
+              )
             </h2>
-            <button
-              type="button"
-              onClick={() =>
-                downloadPosCsv(
-                  `retailer-pos-store-weeks-${periodStart || "all"}-to-${periodEnd || "now"}.csv`,
-                  [
-                    "Store",
-                    "Week Start",
-                    "Demos",
-                    "Shared Store-Week",
-                    "Rep Observed Units",
-                    "Raw POS Units",
-                    "Adjusted POS Units",
-                    "Incremental Lift Units",
-                    "ROI",
-                  ],
-                  pos.storeWeeks.map((sw) => [
-                    sw.storeLabel,
-                    sw.weekStart,
-                    sw.demoCount,
-                    sw.sharedStoreWeek ? "Yes" : "No",
-                    sw.repObservedUnits,
-                    sw.registerUnits,
-                    sw.adjustedRegisterUnits,
-                    sw.incrementalLiftUnits,
-                    sw.roi != null ? `${sw.roi}x` : "",
-                  ]),
-                )
-              }
-              className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download size={12.5} aria-hidden="true" />
-              <span>Export CSV</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 min-w-[200px]"
+                style={FIELD_STYLE}
+              >
+                <Search size={12.5} style={META} aria-hidden="true" />
+                <input
+                  type="search"
+                  data-testid="pos-store-week-search"
+                  aria-label="Filter store-week rows"
+                  value={weekSearch}
+                  onChange={(e) => setWeekSearch(e.target.value)}
+                  placeholder="Filter store or week…"
+                  className="w-full bg-transparent text-xs outline-none"
+                  style={{ color: "var(--spark-text)" }}
+                />
+                {weekSearch ? (
+                  <button
+                    type="button"
+                    aria-label="Clear store-week filter"
+                    onClick={() => setWeekSearch("")}
+                    className="bg-transparent border-0 p-0 cursor-pointer"
+                    style={META}
+                  >
+                    <X size={12} />
+                  </button>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadPosCsv(
+                    `retailer-pos-store-weeks-${periodStart || "all"}-to-${periodEnd || "now"}.csv`,
+                    [
+                      "Store",
+                      "Week Start",
+                      "Demos",
+                      "Shared Store-Week",
+                      "Rep Observed Units",
+                      "Raw POS Units",
+                      "Adjusted POS Units",
+                      "POS / Rep Multiple",
+                      "Incremental Lift Units",
+                      "Lift % vs Baseline",
+                      "ROI",
+                    ],
+                    filteredSortedStoreWeeks.map((sw) => {
+                      const halo = computePosHaloMultiple(
+                        sw.adjustedRegisterUnits,
+                        sw.repObservedUnits,
+                      );
+                      const liftNum =
+                        sw.incrementalLiftUnits != null &&
+                        sw.incrementalLiftUnits !== ""
+                          ? Number(sw.incrementalLiftUnits)
+                          : null;
+                      const liftPct = computePosLiftPct(
+                        sw.adjustedRegisterUnits,
+                        liftNum,
+                      );
+                      return [
+                        sw.storeLabel,
+                        sw.weekStart,
+                        sw.demoCount,
+                        sw.sharedStoreWeek ? "Yes" : "No",
+                        sw.repObservedUnits,
+                        sw.registerUnits,
+                        sw.adjustedRegisterUnits,
+                        halo != null ? `${halo.toFixed(1)}x` : "",
+                        sw.incrementalLiftUnits,
+                        liftPct != null ? `${liftPct > 0 ? "+" : ""}${liftPct}%` : "",
+                        sw.roi != null ? `${sw.roi}x` : "",
+                      ];
+                    }),
+                  )
+                }
+                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download size={12.5} aria-hidden="true" />
+                <span>Export CSV</span>
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr style={META}>
-                  <th className="py-2 pr-3">Store</th>
-                  <th className="py-2 pr-3">Week</th>
-                  <th className="py-2 pr-3">Demos</th>
-                  <th className="py-2 pr-3">Rep Observed</th>
-                  <th className="py-2 pr-3">Raw POS</th>
-                  <th className="py-2 pr-3">Adjusted POS</th>
-                  <th className="py-2 pr-3">Lift Units</th>
-                  <th className="py-2 text-right">ROI</th>
+                  {(
+                    [
+                      ["store", "Store", "text-left"],
+                      ["week", "Week", "text-left"],
+                      ["demos", "Demos", "text-right"],
+                      ["rep", "Rep Observed", "text-right"],
+                      ["rawPos", "Raw POS", "text-right"],
+                      ["adjPos", "Adjusted POS", "text-right"],
+                      ["halo", "POS ÷ Rep", "text-right"],
+                      ["lift", "Lift vs Baseline", "text-right"],
+                      ["roi", "ROI", "text-right"],
+                    ] as const
+                  ).map(([key, label, align]) => (
+                    <th
+                      key={key}
+                      className={`py-2 pr-3 ${align}`}
+                      aria-sort={
+                        weekSortKey === key
+                          ? weekSortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleWeekSort(key)}
+                        className={`inline-flex items-center gap-1 bg-transparent border-0 p-0 text-xs font-semibold cursor-pointer ${
+                          align === "text-right" ? "justify-end ml-auto" : ""
+                        }`}
+                        style={{
+                          color:
+                            weekSortKey === key
+                              ? "var(--spark-text)"
+                              : "var(--spark-text-meta)",
+                        }}
+                      >
+                        <span>{label}</span>
+                        <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {pos.storeWeeks.map((sw) => (
+                {filteredSortedStoreWeeks.map((sw) => {
+                  const halo = computePosHaloMultiple(
+                    sw.adjustedRegisterUnits,
+                    sw.repObservedUnits,
+                  );
+                  const liftNum =
+                    sw.incrementalLiftUnits != null &&
+                    sw.incrementalLiftUnits !== ""
+                      ? Number(sw.incrementalLiftUnits)
+                      : null;
+                  const liftPct = computePosLiftPct(
+                    sw.adjustedRegisterUnits,
+                    liftNum,
+                  );
+                  return (
                   <tr
                     key={`${sw.storeKey}:${sw.weekStart}`}
                     style={{ borderTop: "1px solid var(--spark-border)" }}
@@ -1309,28 +1534,94 @@ const PosBody: React.FC<{
                       </button>
                     </td>
                     <td className="py-2.5 pr-3 tab-num">{sw.weekStart}</td>
-                    <td className="py-2.5 pr-3 tab-num">
+                    <td className="py-2.5 pr-3 text-right tab-num">
                       {sw.demoCount}
                       {sw.sharedStoreWeek ? " (deduped)" : ""}
                     </td>
-                    <td className="py-2.5 pr-3 tab-num">{sw.repObservedUnits}</td>
-                    <td className="py-2.5 pr-3 tab-num">
+                    <td className="py-2.5 pr-3 text-right tab-num">{sw.repObservedUnits}</td>
+                    <td className="py-2.5 pr-3 text-right tab-num">
                       {sw.registerUnits != null ? sw.registerUnits : "Missing"}
                     </td>
-                    <td className="py-2.5 pr-3 tab-num font-semibold">
+                    <td className="py-2.5 pr-3 text-right tab-num font-semibold">
                       {sw.adjustedRegisterUnits != null
                         ? sw.adjustedRegisterUnits
                         : "Missing"}
                     </td>
-                    <td className="py-2.5 pr-3 tab-num">
-                      {sw.incrementalLiftUnits ?? "Withheld"}
+                    <td className="py-2.5 pr-3 text-right tab-num font-semibold">
+                      {halo != null ? (
+                        <span style={{ color: "var(--spark-ok-ink)" }}>
+                          {halo.toFixed(1)}×
+                        </span>
+                      ) : (
+                        <span style={META}>—</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tab-num">
+                      <div>{sw.incrementalLiftUnits ?? "Withheld"}</div>
+                      <div
+                        className="text-[10px] font-medium"
+                        style={{
+                          color:
+                            liftPct != null && liftPct > 0
+                              ? "var(--spark-ok-ink)"
+                              : "var(--spark-text-meta)",
+                        }}
+                      >
+                        {liftPct != null
+                          ? `${liftPct > 0 ? "+" : ""}${liftPct}% vs base`
+                          : "No baseline"}
+                      </div>
                     </td>
                     <td className="py-2.5 text-right tab-num">
                       {sw.roi != null ? `${sw.roi}x` : "Withheld"}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
+              <tfoot
+                className="sticky bottom-0"
+                style={{
+                  background: "var(--spark-surface)",
+                  borderTop: "1px solid var(--spark-border-strong, var(--spark-border))",
+                }}
+              >
+                <tr className="font-semibold">
+                  <td className="py-2.5 pr-3">
+                    Total ({filteredSortedStoreWeeks.length} rows)
+                  </td>
+                  <td className="py-2.5 pr-3" style={META}>—</td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {storeWeekTotals.demos.toLocaleString("en-US")}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {storeWeekTotals.rep.toLocaleString("en-US")}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {storeWeekTotals.rawPos != null
+                      ? storeWeekTotals.rawPos.toLocaleString("en-US")
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {storeWeekTotals.adjPos != null
+                      ? storeWeekTotals.adjPos.toLocaleString("en-US")
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num" style={{ color: "var(--spark-ok-ink)" }}>
+                    {storeWeekTotals.halo != null
+                      ? `${storeWeekTotals.halo.toFixed(1)}×`
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tab-num">
+                    {storeWeekTotals.lift != null
+                      ? storeWeekTotals.lift.toLocaleString("en-US")
+                      : "—"}
+                  </td>
+                  <td className="py-2.5 text-right tab-num">
+                    {pos.roi != null ? `${pos.roi}x` : "—"}
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>

@@ -41,7 +41,7 @@ export function describeUserActivation(
     return {
       state: "active",
       label: `Active · ${shortLogin}`,
-      tone: "var(--spark-lime)",
+      tone: "var(--spark-ok-ink)",
     };
   }
   if (input.passwordSet) {

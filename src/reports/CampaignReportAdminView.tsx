@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
@@ -21,8 +21,10 @@ import {
   sanitizeCsvFilename,
 } from "@/public/pitch/pitchCsvExport";
 import AiMarkdown from "@/components/ai/LazyAiMarkdown";
-import AiChartView, { type AiChart } from "@/components/ai/AiChartView";
+import type { AiChart } from "@/components/ai/AiChartView";
 import { campaignReportPublicUrl } from "@/utils/publicHosts";
+
+const LazyAiChartView = lazy(() => import("@/components/ai/AiChartView"));
 
 /**
  * Authenticated admin campaign-report view — /report-view/:requestId.
@@ -178,7 +180,11 @@ const AiAnswerCard: React.FC<{ requestId: string }> = ({ requestId }) => {
           {result.ok ? (
             <>
               <AiMarkdown>{result.answer}</AiMarkdown>
-              {result.chart ? <AiChartView chart={result.chart} /> : null}
+              {result.chart ? (
+                <Suspense fallback={<div className="spark-skeleton h-44 rounded-lg mt-3" />}>
+                  <LazyAiChartView chart={result.chart} />
+                </Suspense>
+              ) : null}
             </>
           ) : (
             <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>

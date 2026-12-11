@@ -3,7 +3,7 @@
  * Field Sampling & Product Seeding / Case Drops with live outcome rollups.
  */
 
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
@@ -23,7 +23,8 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
 import type { ActivationPlansQuery as ActivationPlansQueryType } from "@api/queries/__generated__/ActivationPlansQuery.graphql";
 import ActivationPlanPipelineStrip from "@/plans/ActivationPlanPipelineStrip";
-import PlanFormSheet from "@/plans/PlanFormSheet";
+
+const PlanFormSheet = lazy(() => import("@/plans/PlanFormSheet"));
 import {
   PLAN_TEMPLATE_PRESETS,
   parseNewPlanPrefillParams,
@@ -927,19 +928,23 @@ export default function PlansList() {
           }
         />
 
-        <PlanFormSheet
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          mode="create"
-          tenantId={tenantId}
-          isAdmin={isAdmin}
-          isClient={isClient}
-          initialValues={initialValues}
-          onSaved={(saved) => {
-            bump();
-            if (saved?.uuid) navigate(`/plans/${saved.uuid}`);
-          }}
-        />
+        {createOpen ? (
+          <Suspense fallback={null}>
+            <PlanFormSheet
+              open={createOpen}
+              onOpenChange={setCreateOpen}
+              mode="create"
+              tenantId={tenantId}
+              isAdmin={isAdmin}
+              isClient={isClient}
+              initialValues={initialValues}
+              onSaved={(saved) => {
+                bump();
+                if (saved?.uuid) navigate(`/plans/${saved.uuid}`);
+              }}
+            />
+          </Suspense>
+        ) : null}
 
         <ErrorBoundary>
           <Suspense

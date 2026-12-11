@@ -527,7 +527,10 @@ const FinanceBody: React.FC<{
                             <div className="flex items-center gap-2">
                               <p className="font-semibold">Dispute pack</p>
                               <span className="chip chip-sm chip-muted">
-                                {activePack.source === "ai" ? "AI-polished" : "Rules brief"}
+                                {activePack.source === "ai" ||
+                                activePack.source === "model"
+                                  ? "AI-polished"
+                                  : "Rules brief"}
                               </span>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">

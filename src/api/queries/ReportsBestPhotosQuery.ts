@@ -10,6 +10,8 @@ export const ReportsBestPhotosQuery = graphql`
     $startDate: String
     $endDate: String
     $first: Int!
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantPhotoGallery(
       tenantId: $tenantId
@@ -18,6 +20,8 @@ export const ReportsBestPhotosQuery = graphql`
       picksOnly: true
       first: $first
       offset: 0
+      states: $states
+      chains: $chains
     ) {
       total
       photos {

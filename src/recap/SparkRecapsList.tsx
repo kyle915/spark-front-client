@@ -44,6 +44,7 @@ import { CustomRecapsListQuery } from "@/api/queries/CustomRecapsListQuery";
 import { RecapListKindsQuery } from "@/api/queries/RecapListKindsQuery";
 import type { RecapListKindsQuery as RecapListKindsQueryType } from "@api/queries/__generated__/RecapListKindsQuery.graphql";
 import { RecapSourceBadge } from "@/recap/RecapSourceBadge";
+import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { coActivationLabel } from "@/recap/coActivationLabel";
 import { ThirdPartyRecapBadge } from "@/recap/ThirdPartyRecapBadge";
 import { recapApprovalMeta } from "@/recap/recapApprovalMeta";
@@ -534,7 +535,6 @@ export const RecapCard: React.FC<{
   needsEyesWhy?: string | null;
 }> = ({ recap, href, onOpenRequest, onShare, selected, onToggleSelect, showSla, forceApproved, onPushToPlan, onOpenRecap, reviewFlags, needsEyesWhy }) => {
   const baLabel = useBaLabel();
-  const [heroFailed, setHeroFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
@@ -658,26 +658,23 @@ export const RecapCard: React.FC<{
           "radial-gradient(circle at 50% 50%, rgba(var(--spark-ok-rgb),0.10), transparent 70%)",
       }}
     >
-      {recap.heroImage && !heroFailed ? (
-        <img
-          src={recap.heroImage}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 w-full h-full object-cover"
-          style={{
-            filter: "drop-shadow(0 8px 16px rgba(0,0,0,0.5))",
-          }}
-          onError={() => setHeroFailed(true)}
+      {recap.heroImage ? (
+        <RecapPhotoImg
+          displayUrl={recap.heroImage}
+          rawUrl={recap.heroImage}
+          width={400}
+          alt={recap.name || "Recap photo"}
+          className="absolute inset-0 w-full h-full"
+          imgClassName="transition-transform duration-300 group-hover:scale-[1.015]"
+          imgStyle={{ border: "1px solid rgba(23, 24, 21, 0.08)" }}
         />
-      ) : recap.heroImage && heroFailed ? (
-        <div className="absolute inset-0 grid place-items-center">
-          <span className="chip chip-orange">Photo failed</span>
-        </div>
       ) : (
         <div className="absolute inset-0 grid place-items-center">
-          <span className="text-4xl" aria-hidden>
-            ◈
+          <span
+            className="text-xs font-medium"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            No photo
           </span>
         </div>
       )}

@@ -51,9 +51,11 @@ import { useEventDashboardData } from "@/hooks/useEventDashboardData";
 import { useAuthStore } from "@/store/authStore";
 import {
   TerritoryScopeOverrideProvider,
+  matchesTerritoryScope,
   territoryFilterArgs,
   useActiveTerritoryScope,
 } from "@/store/territoryStore";
+import { normalizeDashboardRatePct } from "@/components/pages/client-dashboard/clientSnapshotHelpers";
 import { normalizeCrossFilterStateCode } from "./cohortAndRepeatHelpers";
 import type { DashboardFilters } from "@/components/filters/FiltersPanel";
 import { lazy, Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -488,25 +490,95 @@ const ActivationMixChart: React.FC = () => {
 const fmtNum = (v: number | null | undefined) =>
   typeof v === "number" ? v.toLocaleString() : "—";
 
+const AllFieldPhotosLoader: React.FC<{
+  tenantId: string | null;
+  startDate: string;
+  endDate: string;
+  extra: ReadonlyArray<{ url: string; caption: string }>;
+}> = ({ tenantId, startDate, endDate, extra }) => {
+  const scope = useActiveTerritoryScope();
+  const data = useLazyLoadQuery<ReportsFieldPhotosQueryType>(
+    ReportsFieldPhotosQuery,
+    {
+      first: 60,
+      filters: {
+        tenantId: tenantId || null,
+        startDate,
+        endDate,
+        approved: true,
+      },
+    },
+    { fetchPolicy: "store-or-network" },
+  );
+  const photos = useMemo(
+    () =>
+      (data?.customRecaps?.edges ?? [])
+        .map((e) => e?.node)
+        .filter((n): n is NonNullable<typeof n> => Boolean(n))
+        .filter((n) =>
+          !scope.active
+            ? true
+            : matchesTerritoryScope(scope, {
+                stateCode: n.eventState,
+                retailer: n.eventRetailer,
+              }),
+        )
+        .map((n) => ({ n, src: pickFieldPhoto(n.customRecapFiles) }))
+        .filter((x): x is { n: typeof x.n; src: string } => Boolean(x.src))
+        .slice(0, 24)
+        .map(({ n, src }) => {
+          const day = n.eventDate
+            ? new Date(`${String(n.eventDate).slice(0, 10)}T12:00:00`).toLocaleDateString(
+                undefined,
+                { month: "short", day: "numeric" },
+              )
+            : "";
+          const where = [n.eventRetailer, n.eventState].filter(Boolean).join(", ");
+          return {
+            url: thumbUrl(src, 800) || src,
+            caption: [where, day].filter(Boolean).join(" · "),
+          };
+        }),
+    [data, scope],
+  );
+  const dedupedExtra = extra.filter((frame) => !photos.some((photo) => photo.url === frame.url));
+  const allPhotos = [...photos, ...dedupedExtra];
+  if (allPhotos.length === 0) return null;
+  return <CampaignPhotoHighlights photos={allPhotos} />;
+};
+
 const FieldPhotos: React.FC<{
   view?: FieldPhotoView;
   onViewChange?: (next: FieldPhotoView) => void;
-}> = ({ view: controlledView, onViewChange }) => {
+  states?: string[];
+  chains?: string[];
+}> = ({ view: controlledView, onViewChange, states, chains }) => {
   const { tenantId } = useAuthStore();
   const range = useReportsRange();
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => {
+    const base = territoryFilterArgs(scope);
+    return {
+      ...(states ? { states } : base.states ? { states: base.states } : {}),
+      ...(chains ? { chains } : base.chains ? { chains: base.chains } : {}),
+    };
+  }, [scope, states, chains]);
   const [localView, setLocalView] = useState<FieldPhotoView>("best");
   const view = controlledView ?? localView;
   const setView = (next: FieldPhotoView) => {
     setLocalView(next);
     onViewChange?.(next);
   };
+  const startStr = ymdLocal(range.start);
+  const endStr = ymdLocal(range.end);
   const best = useLazyLoadQuery<ReportsBestPhotosQueryType>(
     ReportsBestPhotosQuery,
     {
       tenantId: String(tenantId ?? ""),
-      startDate: ymdLocal(range.start),
-      endDate: ymdLocal(range.end),
+      startDate: startStr,
+      endDate: endStr,
       first: 80,
+      ...territoryArgs,
     },
     { fetchPolicy: "store-or-network" },
   );
@@ -525,47 +597,8 @@ const FieldPhotos: React.FC<{
     });
     return { best: split.best.map(toView), rest: split.rest.map(toView) };
   }, [best]);
-  const data = useLazyLoadQuery<ReportsFieldPhotosQueryType>(
-    ReportsFieldPhotosQuery,
-    {
-      first: 60,
-      filters: {
-        tenantId: tenantId || null,
-        startDate: ymdLocal(range.start),
-        endDate: ymdLocal(range.end),
-        approved: true,
-      },
-    },
-    { fetchPolicy: "store-or-network" },
-  );
-  const photos = useMemo(
-    () =>
-      (data?.customRecaps?.edges ?? [])
-        .map((e) => e?.node)
-        .filter((n): n is NonNullable<typeof n> => Boolean(n))
-        .map((n) => ({ n, src: pickFieldPhoto(n.customRecapFiles) }))
-        .filter((x): x is { n: typeof x.n; src: string } => Boolean(x.src))
-        .slice(0, 24)
-        .map(({ n, src }) => {
-          const day = n.eventDate
-            ? new Date(`${String(n.eventDate).slice(0, 10)}T12:00:00`).toLocaleDateString(
-                undefined,
-                { month: "short", day: "numeric" },
-              )
-            : "";
-          const where = [n.eventRetailer, n.eventState].filter(Boolean).join(", ");
-          return {
-            url: thumbUrl(src, 800) || src,
-            caption: [where, day].filter(Boolean).join(" · "),
-          };
-        }),
-    [data],
-  );
-  const extra = picked.rest.filter((frame) => !photos.some((photo) => photo.url === frame.url));
-  const allPhotos = [...photos, ...extra];
-  if (allPhotos.length === 0 && picked.best.length === 0) return null;
   const hasBest = picked.best.length > 0;
-  const shown = hasBest && view === "best" ? picked.best : allPhotos;
+  const showAll = !hasBest || view === "all";
   return (
     <div className="spark-card p-5 spark-print-keep" id="report-photos">
       {hasBest ? (
@@ -601,7 +634,16 @@ const FieldPhotos: React.FC<{
           />
         }
       >
-        <CampaignPhotoHighlights photos={shown} />
+        {showAll ? (
+          <AllFieldPhotosLoader
+            tenantId={tenantId}
+            startDate={startStr}
+            endDate={endStr}
+            extra={picked.rest}
+          />
+        ) : (
+          <CampaignPhotoHighlights photos={picked.best} />
+        )}
       </Suspense>
     </div>
   );
@@ -811,7 +853,7 @@ const PeriodUnitsSoldHeadline: React.FC<{
   const data = useLazyLoadQuery<TenantConversionKpisQueryType>(
     TenantConversionKpisQuery,
     { tenantId, startDate, endDate, ...territoryArgs },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
   const kpis = data.tenantConversionKpis;
   const sold = kpis?.sold ?? 0;
@@ -868,16 +910,16 @@ const PriorProgramMetricDelta: React.FC<{
   if (kind === "events") {
     badge = formatPercentDelta(currentEvents, pm.totalEvents, priorLabel);
   } else if (kind === "intent") {
-    const prevIntentPct =
-      (pm.purchaseIntentBase ?? 0) > 0
-        ? ((pm.purchaseIntent ?? 0) / (pm.purchaseIntentBase ?? 1)) * 100
-        : null;
+    const prevIntentPct = normalizeDashboardRatePct(
+      pm.purchaseIntent,
+      pm.purchaseIntentBase,
+    );
     badge = formatPointDelta(currentIntentPct, prevIntentPct, priorLabel);
   } else {
-    const prevAwarePct =
-      (pm.brandAwarenessBase ?? 0) > 0
-        ? ((pm.brandAwareness ?? 0) / (pm.brandAwarenessBase ?? 1)) * 100
-        : null;
+    const prevAwarePct = normalizeDashboardRatePct(
+      pm.brandAwareness,
+      pm.brandAwarenessBase,
+    );
     badge = formatPointDelta(currentAwarenessPct, prevAwarePct, priorLabel);
   }
   if (!badge) return null;
@@ -1257,14 +1299,14 @@ export function ProgramReportBody({
   const m = dashboard.metrics;
   const intent = ofAsked(m.purchaseIntent, m.purchaseIntentBase);
   const awareness = ofAsked(m.brandAwareness, m.brandAwarenessBase);
-  const intentPctNum =
-    (m.purchaseIntentBase ?? 0) > 0
-      ? ((m.purchaseIntent ?? 0) / (m.purchaseIntentBase ?? 1)) * 100
-      : null;
-  const awarenessPctNum =
-    (m.brandAwarenessBase ?? 0) > 0
-      ? ((m.brandAwareness ?? 0) / (m.brandAwarenessBase ?? 1)) * 100
-      : null;
+  const intentPctNum = normalizeDashboardRatePct(
+    m.purchaseIntent,
+    m.purchaseIntentBase,
+  );
+  const awarenessPctNum = normalizeDashboardRatePct(
+    m.brandAwareness,
+    m.brandAwarenessBase,
+  );
   const priorWin = useMemo(
     () => computePriorDateWindow(startYmd, endYmd),
     [startYmd, endYmd],
@@ -2454,6 +2496,8 @@ export function ProgramReportBody({
                     tenantId={tenantId}
                     startDate={startYmd}
                     endDate={endYmd}
+                    states={territoryArgs.states}
+                    chains={territoryArgs.chains}
                   />
                 </Suspense>
               </ErrorBoundary>
@@ -2891,6 +2935,8 @@ export function ProgramReportBody({
                 tenantId={tenantId}
                 startDate={startYmd}
                 endDate={endYmd}
+                states={territoryArgs.states}
+                chains={territoryArgs.chains}
               />
             </Suspense>
           ) : null}
@@ -2951,6 +2997,8 @@ export function ProgramReportBody({
                   tenantId={tenantId}
                   startDate={startYmd}
                   endDate={endYmd}
+                  states={territoryArgs.states}
+                  chains={territoryArgs.chains}
                   rangeLabel={range.label}
                 />
               </Suspense>
@@ -2990,7 +3038,12 @@ export function ProgramReportBody({
           ) : null}
           {isBandVisibleInLens("photos", lens) ? (
             <Suspense fallback={<PanelSkeleton label="Loading photos" />}>
-              <FieldPhotos view={photosView} onViewChange={setPhotosView} />
+              <FieldPhotos
+                view={photosView}
+                onViewChange={setPhotosView}
+                states={territoryArgs.states}
+                chains={territoryArgs.chains}
+              />
             </Suspense>
           ) : null}
           {/* Move 4: Borderless 2-up analytical grid on #FAF9F5 canvas */}

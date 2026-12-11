@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { TenantRecapFieldTotalsQuery } from "@/api/queries/TenantRecapFieldTotalsQuery";
 import type { TenantRecapFieldTotalsQuery as QueryType } from "@api/queries/__generated__/TenantRecapFieldTotalsQuery.graphql";
@@ -6,6 +6,10 @@ import { SetBoothDayCountingMutation } from "@/api/mutations/SetBoothDayCounting
 import type { SetBoothDayCountingMutation as MutationType } from "@api/mutations/__generated__/SetBoothDayCountingMutation.graphql";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import {
   countingBasisLine,
   fieldTotalNote,
@@ -17,7 +21,13 @@ import { useConsumerBreakdown } from "@/hooks/useConsumerBreakdown";
 
 const SHOW_FIRST = 8;
 
-type Props = { tenantId: string; startDate: string; endDate: string };
+type Props = {
+  tenantId: string;
+  startDate: string;
+  endDate: string;
+  states?: string[];
+  chains?: string[];
+};
 
 /** Staff-only switch for how this brand's recaps are counted. It changes the
  *  totals the client sees, so turning it on or off takes a second click. */
@@ -109,13 +119,21 @@ const CountingSwitch: React.FC<{
   );
 };
 
-const Body: React.FC<Props> = ({ tenantId, startDate, endDate }) => {
+const Body: React.FC<Props> = ({ tenantId, startDate, endDate, states, chains }) => {
   const { isAdmin } = useSparkRole();
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => {
+    const base = territoryFilterArgs(scope);
+    return {
+      ...(states ? { states } : base.states ? { states: base.states } : {}),
+      ...(chains ? { chains } : base.chains ? { chains: base.chains } : {}),
+    };
+  }, [scope, states, chains]);
   const [fetchKey, setFetchKey] = useState(0);
   const data = useLazyLoadQuery<QueryType>(
     TenantRecapFieldTotalsQuery,
-    { tenantId, startDate, endDate },
-    { fetchPolicy: "store-and-network", fetchKey },
+    { tenantId, startDate, endDate, ...territoryArgs },
+    { fetchPolicy: "store-or-network", fetchKey },
   );
   const split = partitionSampledQuestions(data.tenantRecapFieldTotals);
   const sections = split.sections;
@@ -197,11 +215,32 @@ const Body: React.FC<Props> = ({ tenantId, startDate, endDate }) => {
  */
 /** The sampled questions, in the headline card, not as rival KPI tiles. */
 export const SampledQuestionNote: React.FC<Props> = (props) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => {
+    const base = territoryFilterArgs(scope);
+    return {
+      ...(props.states
+        ? { states: props.states }
+        : base.states
+          ? { states: base.states }
+          : {}),
+      ...(props.chains
+        ? { chains: props.chains }
+        : base.chains
+          ? { chains: base.chains }
+          : {}),
+    };
+  }, [scope, props.states, props.chains]);
   const breakdown = useConsumerBreakdown(props.tenantId, props.startDate, props.endDate);
   const data = useLazyLoadQuery<QueryType>(
     TenantRecapFieldTotalsQuery,
-    props,
-    { fetchPolicy: "store-and-network" },
+    {
+      tenantId: props.tenantId,
+      startDate: props.startDate,
+      endDate: props.endDate,
+      ...territoryArgs,
+    },
+    { fetchPolicy: "store-or-network" },
   );
   const { parts } = partitionSampledQuestions(data.tenantRecapFieldTotals);
   const perStoreDay = Boolean(data.tenantBoothDayCounting);

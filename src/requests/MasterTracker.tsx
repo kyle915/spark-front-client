@@ -3211,29 +3211,41 @@ export default function MasterTracker() {
     const approvedUuidsOk: string[] = [];
     let failedCount = 0;
     try {
-      for (const row of pendingRowsInView) {
-        try {
-          const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-            },
-            body: JSON.stringify({
-              query:
-                "mutation Approve($input: ApproveRequestInput!) { approveRequest(input: $input) { success message } }",
-              variables: { input: { id: row.id } },
-            }),
-          });
-          const json = await res.json();
-          if (!json.errors?.length && json?.data?.approveRequest?.success) {
-            approvedIdsOk.push(row.id);
-            if (row.uuid) approvedUuidsOk.push(row.uuid);
+      const BATCH_SIZE = 8;
+      for (let i = 0; i < pendingRowsInView.length; i += BATCH_SIZE) {
+        const chunk = pendingRowsInView.slice(i, i + BATCH_SIZE);
+        const results = await Promise.all(
+          chunk.map(async (row) => {
+            try {
+              const res = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
+                },
+                body: JSON.stringify({
+                  query:
+                    "mutation Approve($input: ApproveRequestInput!) { approveRequest(input: $input) { success message } }",
+                  variables: { input: { id: row.id } },
+                }),
+              });
+              const json = await res.json();
+              if (!json.errors?.length && json?.data?.approveRequest?.success) {
+                return { ok: true as const, id: row.id, uuid: row.uuid };
+              }
+              return { ok: false as const };
+            } catch {
+              return { ok: false as const };
+            }
+          }),
+        );
+        for (const r of results) {
+          if (r.ok) {
+            approvedIdsOk.push(r.id);
+            if (r.uuid) approvedUuidsOk.push(r.uuid);
           } else {
             failedCount += 1;
           }
-        } catch {
-          failedCount += 1;
         }
       }
       if (approvedIdsOk.length > 0) {
@@ -3892,11 +3904,15 @@ export default function MasterTracker() {
           </div>
         ) : null}
 
-        {/* Background loaders: populate RMM, Plan, status-chip counts, and
-            (after Notes opens) the tenant's admin @-mention roster. */}
-        {tenantId && (
+        {/* Background loaders: populate RMM & Plan rosters on demand when Refine
+            opens or a filter is active, plus status-chip counts and @-mentions. */}
+        {tenantId && (refineOpen || rmmFilter !== "all" || needAdminRoster) && (
           <Suspense fallback={null}>
             <RmmRosterLoader tenantId={tenantId} onRmms={setRmmList} />
+          </Suspense>
+        )}
+        {tenantId && (refineOpen || Boolean(planId)) && (
+          <Suspense fallback={null}>
             <PlanRosterLoader tenantId={tenantId} onPlans={setPlanList} />
           </Suspense>
         )}

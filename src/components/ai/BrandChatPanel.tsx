@@ -8,6 +8,7 @@ import {
   CornerDownRight,
   History,
   RotateCcw,
+  Square,
   Trash2,
 } from "lucide-react";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
@@ -542,6 +543,27 @@ export default function BrandChatPanel({
     [question, pending, tenantId, conversationId, location.pathname, upsertSessionEntry],
   );
 
+  const stopStreaming = useCallback(() => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    if (pending && streamText.trim()) {
+      const partialTurn: Turn = {
+        id: `stopped-${Date.now()}`,
+        conversationId: conversationId ?? "",
+        question: pending,
+        answer: `${streamText.trim()}\n\n*(Response stopped)*`,
+        status: "answered",
+        createdAt: new Date().toISOString(),
+        sources: [],
+        links: [],
+      };
+      setTurns((prev) => [...prev, partialTurn]);
+    }
+    setPending(null);
+    setStreamStatus(null);
+    setStreamText("");
+  }, [pending, streamText, conversationId]);
+
   const flagUnhelpful = useCallback(
     (turnId: string) => {
       setFlaggedIds((prev) => ({ ...prev, [turnId]: true }));
@@ -676,7 +698,7 @@ export default function BrandChatPanel({
                             size={12}
                             strokeWidth={2.2}
                             className="shrink-0 mt-0.5"
-                            style={{ color: "var(--spark-lime)" }}
+                            style={{ color: "var(--spark-text)" }}
                           />
                         ) : null}
                       </button>
@@ -972,16 +994,35 @@ export default function BrandChatPanel({
             className="flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"
             style={{ color: "var(--spark-text)" }}
           />
-          <PaperPlaneSendButton
-            type="submit"
-            iconOnly
-            busy={Boolean(pending)}
-            disabled={!canAsk}
-            className={`h-8 w-8 shrink-0 rounded-lg transition hover:opacity-90 active:scale-95 ${pending ? "" : "disabled:opacity-35"} disabled:cursor-not-allowed cursor-pointer`}
-            style={askBtn}
-            aria-label="Send question"
-            title="Send (Enter)"
-          />
+          {pending ? (
+            <button
+              type="button"
+              data-testid="ask-spark-stop-btn"
+              onClick={stopStreaming}
+              className="h-8 px-2.5 shrink-0 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition hover:opacity-90 active:scale-95 cursor-pointer"
+              style={{
+                background: "var(--spark-surface)",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border-strong, var(--spark-border))",
+              }}
+              aria-label="Stop generating response"
+              title="Stop generating"
+            >
+              <Square size={10} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+              <span>Stop</span>
+            </button>
+          ) : (
+            <PaperPlaneSendButton
+              type="submit"
+              iconOnly
+              busy={false}
+              disabled={!canAsk}
+              className="h-8 w-8 shrink-0 rounded-lg transition hover:opacity-90 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              style={askBtn}
+              aria-label="Send question"
+              title="Send (Enter)"
+            />
+          )}
         </div>
 
         <div className="mt-1.5 px-0.5 flex items-center justify-between text-[10.5px]" style={META}>

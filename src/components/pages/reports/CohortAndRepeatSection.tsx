@@ -127,7 +127,7 @@ const CohortMatrixBody: React.FC<{
       groupBy,
       ...territoryArgs,
     },
-    { fetchPolicy: "store-and-network" },
+    { fetchPolicy: "store-or-network" },
   );
 
   const matrix = data.tenantCohortMatrix;
@@ -464,8 +464,20 @@ const CohortMatrixBody: React.FC<{
                         )}
                       </div>
                     </td>
-                    <td className="py-2.5 px-2.5 text-right tab-num">
-                      {r.visits}
+                    <td className="py-2.5 px-2.5 text-right tab-num whitespace-nowrap">
+                      <span>{r.visits}</span>
+                      {r.visits > 0 && r.visits < 3 ? (
+                        <span
+                          className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium"
+                          style={{
+                            background: "var(--spark-warn-soft, rgba(245,158,11,0.12))",
+                            color: "var(--spark-warn-ink, var(--spark-text-meta))",
+                          }}
+                          title="Low sample size (fewer than 3 visits)"
+                        >
+                          n={r.visits}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="py-2.5 px-2.5 text-right tab-num" style={META}>
                       {r.uniqueStores}
