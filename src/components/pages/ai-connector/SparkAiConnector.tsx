@@ -35,17 +35,22 @@ function fmtDate(iso: string | null | undefined): string {
     : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
-const TOOLS: { name: string; text: string }[] = [
+const WHAT_IT_CAN_READ: { name: string; text: string }[] = [
   { name: "Program results", text: "Events, recaps, consumers sampled, samples, products sold and audience figures for any period up to a year, compared with the period before." },
   { name: "Recaps", text: "Approved recaps with date, store, state and consumers sampled, each with a link back to Spark." },
   { name: "Consumer breakdowns", text: "Consumers sampled by store, state or week, and units sold and sampled by product." },
   { name: "Upcoming events", text: "The next 1–30 days of events and requests, with how many brand ambassadors are booked." },
-  { name: "Pending approvals", text: "Requests and recaps waiting on you, with links. Approving still happens in Spark." },
   { name: "Weekly summary", text: "The latest published weekly summary, or one for a given week." },
   { name: "Shelf compliance", text: "On-shelf / OSA from stored shelf readings: visits on shelf, not found, price tag visible and unread visits." },
   { name: "Demo costs", text: "Brand-paid demo cost rollups by store, program, provider or month. Incomplete costs stay blank — never treated as $0." },
   { name: "Store velocity and ROI", text: "Retailer POS units, lift and ROI when coverage and cost are complete; otherwise null with a clear reason." },
   { name: "Competitor mentions", text: "Other brands shoppers name in approved recap comments, from stored mention tags." },
+  { name: "SKU Scorecard", text: "Per-SKU demos run, samples handed out, units sold, units per demo, conversion %, first-time shopper %, and top performing retailers." },
+  { name: "Cohorts & repeat curves", text: "Retailer-banner and market cohort comparisons alongside Visit #1 to #4+ repeat-visit conversion lift and rebook cadence." },
+  { name: "Sample stock runway", text: "Market sample stock cases on hand, upcoming scheduled demos, estimated weeks of supply, and projected runout dates without ambassador contact info." },
+  { name: "Rebates & trial", text: "Anonymized consumer rebate campaign submissions, validated redemptions, paid payouts, verified retail spend, budget caps, and burn %." },
+  { name: "Shopper voice intelligence", text: "Deterministic shopper objections, purchase-intent breakdown, top themes, competitor mentions, and verbatim quote clusters across approved recaps." },
+  { name: "Activation & field plan pacing", text: "Active activation and field plan progress against event, sample, unit, case, and budget targets alongside annual goal pacing." },
 ];
 
 function CopyField({ value }: { value: string }) {
@@ -220,7 +225,7 @@ export default function SparkAiConnector() {
         <section className="spark-card p-5 space-y-3">
           <h2 className="text-lg font-semibold">What it can see</h2>
           <ul className="space-y-2 text-sm">
-            {TOOLS.map((t) => (
+            {WHAT_IT_CAN_READ.map((t) => (
               <li key={t.name}>
                 <span className="font-semibold">{t.name}.</span>{" "}
                 <span style={meta}>{t.text}</span>

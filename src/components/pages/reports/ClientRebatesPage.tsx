@@ -1,12 +1,14 @@
-import React, { lazy, Suspense, useMemo, useRef, useState, useTransition } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Check, Copy, Download, QrCode, Search, Ticket, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import ChartBlock from "@/components/charts/ChartBlock";
-import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
+import { REPORTS_HUB_TABS, type HubTabItem } from "@/shared/sparkHubNav";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import PilotPeriodBar from "@/pilot/PilotPeriodBar";
 import { resolvePilotPeriod, type PilotRangeKey } from "@/pilot/pilotPeriodFilter";
@@ -14,6 +16,13 @@ import { ReceiptCampaignAnalyticsQuery } from "@/api/queries/ClientRebatesQuerie
 import type { ClientRebatesQueriesReceiptCampaignAnalyticsQuery as RebatesQueryType } from "@api/queries/__generated__/ClientRebatesQueriesReceiptCampaignAnalyticsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { receiptCampaignPublicUrl } from "@/utils/publicHosts";
 import { downloadRebateTableTentPng } from "@/utils/rebateTableTent";
 import { barSeries, chartOptions, seriesColor } from "@/lib/sparkChart";
@@ -249,12 +258,14 @@ const CampaignQrCard: React.FC<{
 
 const RebatesBody: React.FC<{
   tenantId: string;
+  scope: ActiveTerritoryScope;
   campaignId: string | null;
   setCampaignId: (v: string | null) => void;
   startDate: string | null;
   endDate: string | null;
-}> = ({ tenantId, campaignId, setCampaignId, startDate, endDate }) => {
+}> = ({ tenantId, scope, campaignId, setCampaignId, startDate, endDate }) => {
   useAppearance();
+  const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const data = useLazyLoadQuery<RebatesQueryType>(
     ReceiptCampaignAnalyticsQuery,
     {
@@ -268,10 +279,16 @@ const RebatesBody: React.FC<{
 
   const analytics = data.receiptCampaignAnalytics;
   const campaigns = analytics.campaigns ?? [];
-  const topStores = useMemo(
-    () => analytics.topStores ?? [],
-    [analytics.topStores],
-  );
+  const topStores = useMemo(() => {
+    const raw = analytics.topStores ?? [];
+    if (!scope.active) return raw;
+    return raw.filter((row) =>
+      matchesTerritoryScope(scope, {
+        storeLabel: row.storeName,
+        text: row.storeName,
+      }),
+    );
+  }, [analytics.topStores, scope]);
   const topProducts = useMemo(
     () => analytics.topProducts ?? [],
     [analytics.topProducts],
@@ -769,7 +786,20 @@ const RebatesBody: React.FC<{
                           style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
                         >
                           <td className="py-2 pr-3 font-medium truncate max-w-[180px]" title={row.storeName}>
-                            {row.storeName}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openStoreSheet({
+                                  storeName: row.storeName,
+                                  fallbackTitle: row.storeName,
+                                })
+                              }
+                              className="text-left font-medium truncate max-w-full hover:underline cursor-pointer bg-transparent border-0 p-0"
+                              style={{ color: "var(--spark-text)" }}
+                              title={`Inspect ${row.storeName}`}
+                            >
+                              {row.storeName}
+                            </button>
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{row.submitted}</td>
                           <td className="py-2 px-2 text-right tab-num font-semibold">{row.validated}</td>
@@ -832,7 +862,14 @@ const RebatesBody: React.FC<{
                           style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
                         >
                           <td className="py-2 pr-3 font-medium truncate max-w-[180px]" title={row.productName}>
-                            {row.productName}
+                            <Link
+                              to={`/reports/sku-scorecard?sku=${encodeURIComponent(row.productName)}`}
+                              className="font-medium truncate block max-w-full hover:underline no-underline"
+                              style={{ color: "var(--spark-text)" }}
+                              title={`View ${row.productName} in SKU Scorecard`}
+                            >
+                              {row.productName}
+                            </Link>
                           </td>
                           <td className="py-2 px-2 text-right tab-num">{row.submitted}</td>
                           <td className="py-2 px-2 text-right tab-num font-semibold">{row.validated}</td>
@@ -865,23 +902,99 @@ const RebatesBody: React.FC<{
   );
 };
 
+const VALID_REBATE_RANGES = new Set<PilotRangeKey>([
+  "all",
+  "30d",
+  "90d",
+  "ytd",
+  "custom",
+]);
+
+function parseRebateRangeParam(raw: string | null): PilotRangeKey {
+  if (raw && VALID_REBATE_RANGES.has(raw as PilotRangeKey)) {
+    return raw as PilotRangeKey;
+  }
+  return "90d";
+}
+
+function withRebatesPeriodQuery(
+  tabs: readonly HubTabItem[],
+  currentPath: string,
+  range: PilotRangeKey,
+  from: string,
+  to: string,
+): HubTabItem[] {
+  const qs = new URLSearchParams();
+  if (range !== "all") qs.set("range", range);
+  if (range === "custom") {
+    if (from) qs.set("from", from);
+    if (to) qs.set("to", to);
+  }
+  const suffix = qs.toString();
+  if (!suffix) return [...tabs];
+  return tabs.map((tab) => {
+    const paths = tab.matchPaths ?? [tab.to];
+    if (paths.includes(currentPath)) return tab;
+    const sep = tab.to.includes("?") ? "&" : "?";
+    return { ...tab, to: `${tab.to}${sep}${suffix}` };
+  });
+}
+
 export const ClientRebatesPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
-  const [range, setRange] = useState<PilotRangeKey>("90d");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
-  const [campaignId, setCampaignId] = useState<string | null>(null);
+  const scope = useActiveTerritoryScope();
+  const setMode = useTerritoryStore((s) => s.setMode);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [range, setRange] = useState<PilotRangeKey>(() =>
+    parseRebateRangeParam(searchParams.get("range")),
+  );
+  const [customStart, setCustomStart] = useState(
+    () => searchParams.get("from") ?? "",
+  );
+  const [customEnd, setCustomEnd] = useState(
+    () => searchParams.get("to") ?? "",
+  );
+  const [campaignId, setCampaignId] = useState<string | null>(
+    () => searchParams.get("campaign") || null,
+  );
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    const setOrDelete = (k: string, v: string) => {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    };
+    setOrDelete("range", range === "90d" ? "" : range);
+    setOrDelete("from", range === "custom" ? customStart.trim() : "");
+    setOrDelete("to", range === "custom" ? customEnd.trim() : "");
+    setOrDelete("campaign", campaignId ?? "");
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [range, customStart, customEnd, campaignId, searchParams, setSearchParams]);
 
   const { periodStart, periodEnd } = useMemo(
     () => resolvePilotPeriod(range, customStart, customEnd),
     [range, customStart, customEnd],
   );
 
+  const hubTabs = useMemo(
+    () =>
+      withRebatesPeriodQuery(
+        REPORTS_HUB_TABS,
+        "/reports/rebates",
+        range,
+        customStart,
+        customEnd,
+      ),
+    [range, customStart, customEnd],
+  );
+
   return (
     <Layout>
       <div className="space-y-5 w-full max-w-[1600px] spark-scale">
-        <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
+        <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
         <SparkPageHeader
           title="Rebates & Verified Trial"
           support="Verified receipt redemptions, retail basket spend, and printable QR signage."
@@ -897,6 +1010,10 @@ export const ClientRebatesPage: React.FC = () => {
             />
           }
         />
+        <TerritoryScopeBadge
+          scope={scope}
+          onResetToNational={() => startTransition(() => setMode("national"))}
+        />
         {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
         {tenantId ? (
           <div className={isPending ? "spark-pending-dim" : undefined}>
@@ -904,6 +1021,7 @@ export const ClientRebatesPage: React.FC = () => {
               <Suspense fallback={<PanelSkeleton label="Loading rebate analytics" />}>
                 <RebatesBody
                   tenantId={String(tenantId)}
+                  scope={scope}
                   campaignId={campaignId}
                   setCampaignId={(v) => startTransition(() => setCampaignId(v))}
                   startDate={periodStart}

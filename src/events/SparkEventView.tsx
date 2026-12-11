@@ -255,10 +255,11 @@ const ContactLine: React.FC<{
   </div>
 );
 
-const Inner: React.FC<{ uuid: string; backTo: string }> = ({
-  uuid,
-  backTo,
-}) => {
+const Inner: React.FC<{
+  uuid: string;
+  backTo: string;
+  backLabel?: string;
+}> = ({ uuid, backTo, backLabel }) => {
   const role = useSparkRole();
   const { tenantSlug } = useAuthStore();
   const navigate = useNavigate();
@@ -653,9 +654,14 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
     Boolean(siblingEventUuid) &&
     siblingEventUuid !== event.uuid;
 
+  const recapReturnState = {
+    from: `${location.pathname}${location.search}`,
+    fromLabel: "Event",
+  };
+
   const onRecapChip = () => {
     if (recaps.length === 1) {
-      navigate(recaps[0].viewPath);
+      navigate(recaps[0].viewPath, { state: recapReturnState });
       return;
     }
     document
@@ -675,7 +681,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
           textDecoration: "none",
         }}
       >
-        ← BACK
+        ← {backLabel ? backLabel.toUpperCase() : "BACK"}
       </Link>
 
       {/* Header */}
@@ -712,7 +718,7 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
             <span className="chip chip-lime">✓ SCHEDULED WITH ACCOUNT</span>
           )}
           {schedulingStatus === "needs_scheduling" && (
-            <span className="chip chip-amber">◌ NEEDS SCHEDULING</span>
+            <span className="chip chip-gold">◌ NEEDS SCHEDULING</span>
           )}
           {recaps.length > 0 && (
             <button
@@ -1231,7 +1237,9 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
               return (
                 <div
                   key={recap.uuid}
-                  onClick={() => navigate(recap.viewPath)}
+                  onClick={() =>
+                    navigate(recap.viewPath, { state: recapReturnState })
+                  }
                   className="rounded-xl border border-[var(--spark-border)] bg-[rgba(var(--spark-ink-rgb),0.02)] hover:border-[rgba(var(--spark-ink-rgb),0.22)] transition overflow-hidden cursor-pointer"
                 >
                   <div
@@ -1447,8 +1455,15 @@ const Inner: React.FC<{ uuid: string; backTo: string }> = ({
 export default function SparkEventView() {
   const { uuid } = useParams<{ uuid: string }>();
   const location = useLocation();
-  const backTo =
-    (location.state as { from?: string } | null)?.from ?? "/requests/list";
+  const navState = location.state as {
+    from?: string;
+    fromLabel?: string;
+  } | null;
+  const backTo = navState?.from ?? "/requests/list";
+  const backLabel =
+    typeof navState?.fromLabel === "string"
+      ? navState.fromLabel.replace(/^←\s*/, "").trim()
+      : undefined;
 
   if (!uuid) {
     return (
@@ -1475,7 +1490,7 @@ export default function SparkEventView() {
           </div>
         }
       >
-        <Inner uuid={uuid} backTo={backTo} />
+        <Inner uuid={uuid} backTo={backTo} backLabel={backLabel} />
       </Suspense>
     </Layout>
   );

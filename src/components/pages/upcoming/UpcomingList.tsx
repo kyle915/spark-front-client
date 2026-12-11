@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { Store } from "lucide-react";
 import {
   formatUpcomingDayHeading as fmtDay,
@@ -70,7 +70,7 @@ function StatusPill({ row }: { row: UpcomingRow }) {
         <span
           className={`chip chip-sm ${
             readiness === "confirmed"
-              ? "chip-green"
+              ? "chip-lime"
               : readiness === "unstaffed"
                 ? "chip-orange"
                 : "chip-muted"
@@ -100,6 +100,7 @@ function Row({
   onReschedule?: (row: UpcomingRow) => void;
   onPeekStore?: (row: UpcomingRow) => void;
 }) {
+  const location = useLocation();
   const t = fmtTimeRange(row.startRaw, row.endRaw);
   const to =
     row.source === "event" ? `/event/view/${row.uuid}` : `/request/view/${row.uuid}`;
@@ -109,7 +110,10 @@ function Row({
     <li className="flex items-center justify-between gap-2">
       <Link
         to={to}
-        state={row.source === "request" ? { from: "/upcoming" } : undefined}
+        state={{
+          from: `${location.pathname}${location.search}`,
+          fromLabel: "Upcoming",
+        }}
         className="spark-upcoming-row flex-1 min-w-0"
       >
         <span className="spark-upcoming-time">

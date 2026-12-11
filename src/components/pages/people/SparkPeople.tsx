@@ -349,7 +349,10 @@ const Inner: React.FC<{
     // Explicit page size: the resolver's connection defaults to 10, so an
     // empty variables object silently returned 10 of 15 clients.
     { first: 100 },
-    { fetchPolicy: "store-or-network", fetchKey: tenantsFetchKey },
+    {
+      fetchPolicy: tenantsFetchKey > 0 ? "network-only" : "store-or-network",
+      fetchKey: tenantsFetchKey,
+    },
   );
   const activeTenant = useMemo(() => {
     const nodes = (tenantsData?.tenants?.edges ?? [])

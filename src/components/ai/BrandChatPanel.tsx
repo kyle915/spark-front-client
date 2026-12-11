@@ -32,6 +32,7 @@ import AskSparkPopoverFrame, { SparkThinkingDots } from "./AskSparkPopoverFrame"
 import {
   AskSparkEvidenceBar,
   AskSparkPendingStatus,
+  AskSparkTerritoryPill,
 } from "./AskSparkGroundingBar";
 import { deriveAskSparkFollowups } from "./askSparkFollowups";
 import { routeContextLabel } from "./routeAskSparkPrompts";
@@ -50,14 +51,15 @@ import {
 
 type View = NonNullable<BrandChatQueryType["response"]["brandChat"]>;
 type Turn = View["turns"][number];
+type PanelTurn = Turn & { readonly stopped?: boolean };
 type ChatSession = View["sessions"][number];
 
 function formatEntityChipLabel(label: string, url: string): string {
   const clean = label.trim();
-  if (url.startsWith("/stores/")) {
+  if (url.startsWith("/store/") || url.startsWith("/stores/")) {
     return /^store:/i.test(clean) ? clean : `Store: ${clean}`;
   }
-  if (url.startsWith("/recaps/")) {
+  if (url.startsWith("/recap/") || url.startsWith("/recaps/")) {
     return /^recap:/i.test(clean) ? clean : `Recap: ${clean}`;
   }
   if (url.startsWith("/reports/sku-scorecard")) {
@@ -196,12 +198,16 @@ function TurnView({
   onFlagUnhelpful,
   onNavigate,
 }: {
-  turn: Turn;
+  turn: PanelTurn;
   flagged: boolean;
   onFlagUnhelpful: (turnId: string) => void;
   onNavigate: () => void;
 }) {
   const answered = turn.status === "answered";
+  const canFlagUnhelpful =
+    !turn.stopped &&
+    !String(turn.id).startsWith("stopped-") &&
+    !String(turn.id).startsWith("interrupted-");
   return (
     <li className="space-y-2.5">
       <div className="flex justify-end">
@@ -247,7 +253,7 @@ function TurnView({
             style={{ borderTop: "1px solid var(--spark-hairline, var(--spark-border))" }}
           >
             {answered && turn.answer ? <CopyReplyButton text={turn.answer} /> : <span />}
-            {flagged ? (
+            {!canFlagUnhelpful ? null : flagged ? (
               <span className="text-[11px]" style={META}>
                 Flagged for your Ignite team — thanks!
               </span>
@@ -284,7 +290,7 @@ export default function BrandChatPanel({
   const territoryScope = useActiveTerritoryScope();
   const [view, setView] = useState<View | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<PanelTurn[]>([]);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [threadsOpen, setThreadsOpen] = useState(false);
@@ -294,6 +300,7 @@ export default function BrandChatPanel({
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [streamText, setStreamText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [retryPrompt, setRetryPrompt] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
@@ -417,6 +424,7 @@ export default function BrandChatPanel({
       setThreadsOpen(false);
       setSwitchingThread(true);
       setNotice(null);
+      setRetryPrompt(null);
       setConfirmClear(false);
       fetchQuery<BrandChatQueryType>(
         environment,
@@ -456,6 +464,7 @@ export default function BrandChatPanel({
       setStreamText("");
       setQuestion("");
       setNotice(null);
+      setRetryPrompt(null);
 
       streamAbortRef.current?.abort();
       const controller = new AbortController();
@@ -510,6 +519,11 @@ export default function BrandChatPanel({
           signal: controller.signal,
         },
         {
+          onConversationId: (cid) => {
+            if (!controller.signal.aborted && cid) {
+              setConversationId(cid);
+            }
+          },
           onStatus: (label) => {
             if (!controller.signal.aborted) setStreamStatus(label);
           },
@@ -519,12 +533,56 @@ export default function BrandChatPanel({
             }
           },
         },
-      ).then((reply) => {
-        if (controller.signal.aborted) return;
-        if (!reply) {
-          runGraphQlFallback();
+      ).then((result) => {
+        if (controller.signal.aborted || result.kind === "aborted") return;
+        if (result.kind === "http_error") {
+          if (result.fallbackEligible) {
+            runGraphQlFallback();
+            return;
+          }
+          setPending(null);
+          setStreamStatus(null);
+          setStreamText("");
+          setQuestion(q);
+          if (result.status === 429) {
+            setNotice(
+              result.retryAfterSec
+                ? `Rate limit reached — wait ${result.retryAfterSec}s before trying again.`
+                : result.message || "Too many requests — slow down and try again shortly.",
+            );
+          } else if (result.status === 403) {
+            setNotice(result.message || "Ask Spark isn't available for this account.");
+          } else {
+            setNotice(result.message || "Couldn't complete that request. Try again.");
+          }
           return;
         }
+        if (result.kind === "stream_interrupted") {
+          if (result.conversationId) {
+            setConversationId(result.conversationId);
+          }
+          if (result.partialText.trim()) {
+            const partialTurn: PanelTurn = {
+              id: `interrupted-${Date.now()}`,
+              conversationId: result.conversationId ?? conversationId ?? "",
+              question: q,
+              answer: `${result.partialText.trim()}\n\n*(Connection interrupted)*`,
+              status: "answered",
+              createdAt: new Date().toISOString(),
+              sources: [],
+              links: [],
+              stopped: true,
+            };
+            setTurns((prev) => [...prev, partialTurn]);
+          }
+          setPending(null);
+          setStreamStatus(null);
+          setStreamText("");
+          setRetryPrompt(q);
+          setNotice("Connection interrupted");
+          return;
+        }
+        const { reply } = result;
         setPending(null);
         setStreamStatus(null);
         setStreamText("");
@@ -563,7 +621,7 @@ export default function BrandChatPanel({
     streamAbortRef.current?.abort();
     streamAbortRef.current = null;
     if (pending && streamText.trim()) {
-      const partialTurn: Turn = {
+      const partialTurn: PanelTurn = {
         id: `stopped-${Date.now()}`,
         conversationId: conversationId ?? "",
         question: pending,
@@ -572,6 +630,7 @@ export default function BrandChatPanel({
         createdAt: new Date().toISOString(),
         sources: [],
         links: [],
+        stopped: true,
       };
       setTurns((prev) => [...prev, partialTurn]);
     }
@@ -603,6 +662,7 @@ export default function BrandChatPanel({
     setTurns([]);
     setConversationId(null);
     setNotice(null);
+    setRetryPrompt(null);
     setConfirmClear(false);
     setThreadsOpen(false);
   };
@@ -642,8 +702,22 @@ export default function BrandChatPanel({
 
   const canAsk = Boolean(question.trim()) && !pending && left !== 0 && Boolean(view);
 
+  const hasTerritoryScope =
+    territoryScope.states.length > 0 || territoryScope.chains.length > 0;
+
   const headerActions =
-    turns.length > 0 || sessions.length > 0 ? (
+    turns.length > 0 || sessions.length > 0 || hasTerritoryScope ? (
+      <div className="space-y-1.5">
+        {hasTerritoryScope ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AskSparkTerritoryPill
+              states={territoryScope.states}
+              chains={territoryScope.chains}
+              summaryLabel={territoryScope.summaryLabel}
+            />
+          </div>
+        ) : null}
+        {turns.length > 0 || sessions.length > 0 ? (
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {sessions.length > 0 ? (
@@ -789,6 +863,8 @@ export default function BrandChatPanel({
             </button>
           )}
         </div>
+      </div>
+        ) : null}
       </div>
     ) : null;
 
@@ -964,9 +1040,30 @@ export default function BrandChatPanel({
 
       {/* Notice banner */}
       {notice ? (
-        <p className="px-4 pb-1.5 text-[11.5px]" style={META} role="status">
-          {notice}
-        </p>
+        <div
+          className="px-4 pb-1.5 flex items-center justify-between gap-2 text-[11.5px]"
+          style={META}
+          role="status"
+        >
+          <span>
+            {retryPrompt ? `${notice} — ` : notice}
+            {retryPrompt ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const q = retryPrompt;
+                  setRetryPrompt(null);
+                  setNotice(null);
+                  ask(q);
+                }}
+                className="font-semibold underline underline-offset-2 cursor-pointer"
+                style={{ color: "var(--spark-text)", background: "transparent", border: "none", padding: 0 }}
+              >
+                Retry
+              </button>
+            ) : null}
+          </span>
+        </div>
       ) : null}
 
       {/* Sticky composer */}

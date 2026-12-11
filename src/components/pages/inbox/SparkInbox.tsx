@@ -2180,7 +2180,7 @@ const Inner: React.FC = () => {
             <div
               role="region"
               aria-label="Bulk inbox actions"
-              className="fixed bottom-4 left-4 right-4 md:left-72 md:right-6 z-30 mx-auto max-w-2xl rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap text-xs spark-fade-in"
+              className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-4 right-4 md:left-72 md:right-6 z-40 mx-auto max-w-2xl rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap text-xs spark-fade-in"
               style={{
                 background: "rgba(var(--spark-bg-rgb), 0.94)",
                 border: "1px solid var(--spark-border)",
@@ -2293,7 +2293,7 @@ const Inner: React.FC = () => {
             <div
               role="status"
               aria-live="polite"
-              className="fixed bottom-4 left-4 right-4 md:left-72 md:right-6 z-30 mx-auto max-w-md rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs spark-fade-in"
+              className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-4 right-4 md:left-72 md:right-6 z-40 mx-auto max-w-md rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs spark-fade-in"
               style={{
                 background: "rgba(var(--spark-bg-rgb), 0.95)",
                 border: "1px solid var(--spark-border)",

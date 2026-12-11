@@ -266,16 +266,32 @@ export function isTrackerReqLookup(search: string): boolean {
 }
 
 /**
+ * Stable serialized key for active territory states/chains so Relay `fetchKey`
+ * refetches status counts and request rows whenever territory scope changes.
+ */
+export function trackerTerritoryKey(
+  states?: readonly string[] | null,
+  chains?: readonly string[] | null,
+): string {
+  const s = (states ?? []).join(",");
+  const c = (chains ?? []).join(",");
+  return s || c ? `${s}::${c}` : "";
+}
+
+/**
  * How many requests the export is being compared with.
- * A REQ lookup's match set is the loaded rows; every other search uses
- * the status-chip total.
+ * A REQ lookup or client-side narrowing (or active territory mismatch) uses
+ * the loaded rows; every other search uses the status-chip total.
  */
 export function trackerExportMatching(
   search: string,
   loaded: number,
   statusCount: number,
+  hasClientSideNarrowing = false,
 ): number {
-  return isTrackerReqLookup(search) ? loaded : statusCount;
+  return isTrackerReqLookup(search) || hasClientSideNarrowing
+    ? loaded
+    : statusCount;
 }
 
 /**

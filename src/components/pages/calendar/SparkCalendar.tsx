@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { LeafTabs } from "@/motion/LeafTabs";
@@ -906,6 +906,7 @@ const SparkCalendarInner: React.FC<{
   onVisibleShiftsChange,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isClient } = useSparkRole();
   const scope = useActiveTerritoryScope();
   const { visibleDays, startDate, endDate } = useMemo(
@@ -1041,7 +1042,12 @@ const SparkCalendarInner: React.FC<{
 
   const handleOpenShift = (uuid: string, e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) {
-      navigate(`/event/view/${uuid}`);
+      navigate(`/event/view/${uuid}`, {
+        state: {
+          from: `${location.pathname}${location.search}`,
+          fromLabel: "Calendar",
+        },
+      });
       return;
     }
     onPeekUuidChange(uuid);
@@ -1331,6 +1337,7 @@ const SparkCalendarInner: React.FC<{
 
 export default function SparkCalendar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAdmin, isClient } = useSparkRole();
   const tenantId = useAuthStore((s) => s.tenantId);
   const scope = useActiveTerritoryScope();
@@ -1507,7 +1514,12 @@ export default function SparkCalendar() {
 
   const handleOpenExternalShift = (eventUuid: string, e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) {
-      navigate(`/event/view/${eventUuid}`);
+      navigate(`/event/view/${eventUuid}`, {
+        state: {
+          from: `${location.pathname}${location.search}`,
+          fromLabel: "Calendar",
+        },
+      });
       return;
     }
     setPeekUuid(eventUuid);

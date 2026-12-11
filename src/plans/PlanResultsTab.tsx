@@ -5,6 +5,7 @@
  */
 
 import React, { useMemo, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Camera, Quote, TrendingUp } from "lucide-react";
 import { ActivationPlanResultsQuery } from "@/api/queries/ActivationPlanResultsQuery";
@@ -61,7 +62,12 @@ export const PlanResultsTab: React.FC<{
   refreshKey: number;
   targets: PlanResultsTargets;
 }> = ({ planUuid, refreshKey, targets }) => {
+  const location = useLocation();
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const recapReturnState = {
+    from: `${location.pathname}${location.search}`,
+    fromLabel: "Plan",
+  };
 
   const data = useLazyLoadQuery<ActivationPlanResultsQueryType>(
     ActivationPlanResultsQuery,
@@ -549,35 +555,54 @@ export const PlanResultsTab: React.FC<{
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
             {photos.slice(0, 12).map((p, idx) => (
-              <button
+              <div
                 key={`${p.url}-${idx}`}
-                type="button"
-                onClick={() => setGalleryOpen(true)}
-                className="group relative aspect-square rounded-xl overflow-hidden cursor-pointer text-left"
+                className="group relative aspect-square rounded-xl overflow-hidden"
                 style={{ border: "1px solid var(--spark-border)" }}
               >
-                <RecapPhotoImg
-                  displayUrl={p.url}
-                  rawUrl={p.url}
-                  width={400}
-                  preferDirectThumb
-                  alt={p.caption || p.venue || "Activation proof photo"}
-                  className="w-full h-full"
-                  imgClassName="transition group-hover:scale-105"
-                />
-                {p.venue ? (
-                  <span
-                    className="absolute inset-x-0 bottom-0 px-2 py-1 text-[10px] font-medium truncate"
+                <button
+                  type="button"
+                  onClick={() => setGalleryOpen(true)}
+                  className="block w-full h-full cursor-pointer text-left p-0 border-0 bg-transparent"
+                >
+                  <RecapPhotoImg
+                    displayUrl={p.url}
+                    rawUrl={p.url}
+                    width={400}
+                    preferDirectThumb
+                    alt={p.caption || p.venue || "Activation proof photo"}
+                    className="w-full h-full"
+                    imgClassName="transition group-hover:scale-105"
+                  />
+                  {p.venue ? (
+                    <span
+                      className="absolute inset-x-0 bottom-0 px-2 py-1 text-[10px] font-medium truncate"
+                      style={{
+                        background:
+                          "linear-gradient(180deg, transparent, rgba(0,0,0,0.72))",
+                        color: "#fff",
+                      }}
+                    >
+                      {p.venue}
+                    </span>
+                  ) : null}
+                </button>
+                {p.recapUuid ? (
+                  <Link
+                    to={`/recap/view-custom/${p.recapUuid}`}
+                    state={recapReturnState}
+                    className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold no-underline opacity-90 hover:opacity-100 transition"
                     style={{
-                      background:
-                        "linear-gradient(180deg, transparent, rgba(0,0,0,0.72))",
-                      color: "#fff",
+                      background: "rgba(10, 13, 9, 0.72)",
+                      color: "#f2f3ee",
+                      border: "1px solid rgba(255, 255, 255, 0.28)",
                     }}
+                    title="Open recap"
                   >
-                    {p.venue}
-                  </span>
+                    Recap ↗
+                  </Link>
                 ) : null}
-              </button>
+              </div>
             ))}
           </div>
         </div>

@@ -581,8 +581,14 @@ export default function IdentifyStep({
         if (geoErr?.code === 1) {
           setLocationDenied(true);
           setShowLocationGuide(true);
+          setErr("Location is off for this site. Type the address instead.");
+        } else if (geoErr?.code === 2 || geoErr?.code === 3) {
+          setErr(
+            "Couldn't get a GPS signal indoors (timed out). Step near an entrance or type the store address below.",
+          );
+        } else {
+          setErr("Location is off for this site. Type the address instead.");
         }
-        setErr("Location is off for this site. Type the address instead.");
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );

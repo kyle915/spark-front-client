@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useCallback, useMemo, useState, useTransition } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { ArrowUpDown, Check, Copy, Download, Presentation, Search, X } from "lucide-react";
 import {
@@ -20,7 +21,11 @@ import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import ChartBlock from "@/components/charts/ChartBlock";
 import { barSeries, chartOptions, peakIndex, valueLabels } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
-import { REPORTS_HUB_TABS, STORE_BUYER_SUBTABS } from "@/shared/sparkHubNav";
+import {
+  REPORTS_HUB_TABS,
+  STORE_BUYER_SUBTABS,
+  type HubTabItem,
+} from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useBuyerPackStore } from "@/store/buyerPackStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -100,9 +105,19 @@ const PosBody: React.FC<{
   scope: ActiveTerritoryScope;
   periodStart: string | null;
   periodEnd: string | null;
+  cacheBreaker: number;
   fetchKey: string | number;
   bump: () => void;
-}> = ({ tenantId, brandName, scope, periodStart, periodEnd, fetchKey, bump }) => {
+}> = ({
+  tenantId,
+  brandName,
+  scope,
+  periodStart,
+  periodEnd,
+  cacheBreaker,
+  fetchKey,
+  bump,
+}) => {
   useAppearance();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -121,7 +136,10 @@ const PosBody: React.FC<{
       contributionPerUnit: null,
       ...territoryArgs,
     },
-    { fetchPolicy: "store-or-network", fetchKey },
+    {
+      fetchPolicy: cacheBreaker > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
   );
   const ws = data?.workspaceOverview;
   const pos = data?.retailerPosDashboard;
@@ -355,7 +373,7 @@ const PosBody: React.FC<{
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6 w-full">
       {pos.planGated ? (
         <PlanGateCallout
           title="Retailer POS Sales Lift & ROI Measurement"
@@ -1630,16 +1648,75 @@ const PosBody: React.FC<{
   );
 };
 
+const VALID_POS_RANGES = new Set<PilotRangeKey>([
+  "all",
+  "30d",
+  "90d",
+  "ytd",
+  "custom",
+]);
+
+function parsePosRangeParam(raw: string | null): PilotRangeKey {
+  if (raw && VALID_POS_RANGES.has(raw as PilotRangeKey)) {
+    return raw as PilotRangeKey;
+  }
+  return "all";
+}
+
+function withPosPeriodQuery(
+  tabs: readonly HubTabItem[],
+  currentPath: string,
+  range: PilotRangeKey,
+  from: string,
+  to: string,
+): HubTabItem[] {
+  const qs = new URLSearchParams();
+  if (range !== "all") qs.set("range", range);
+  if (range === "custom") {
+    if (from) qs.set("from", from);
+    if (to) qs.set("to", to);
+  }
+  const suffix = qs.toString();
+  if (!suffix) return [...tabs];
+  return tabs.map((tab) => {
+    const paths = tab.matchPaths ?? [tab.to];
+    if (paths.includes(currentPath)) return tab;
+    const sep = tab.to.includes("?") ? "&" : "?";
+    return { ...tab, to: `${tab.to}${sep}${suffix}` };
+  });
+}
+
 export const RetailerPosPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const tenantName = useAuthStore((s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Active workspace");
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
-  const [range, setRange] = useState<PilotRangeKey>("all");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [range, setRange] = useState<PilotRangeKey>(() =>
+    parsePosRangeParam(searchParams.get("range")),
+  );
+  const [customStart, setCustomStart] = useState(
+    () => searchParams.get("from") ?? "",
+  );
+  const [customEnd, setCustomEnd] = useState(
+    () => searchParams.get("to") ?? "",
+  );
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    const setOrDelete = (k: string, v: string) => {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    };
+    setOrDelete("range", range === "all" ? "" : range);
+    setOrDelete("from", range === "custom" ? customStart.trim() : "");
+    setOrDelete("to", range === "custom" ? customEnd.trim() : "");
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [range, customStart, customEnd, searchParams, setSearchParams]);
 
   const handleResetToNational = useCallback(() => {
     startTransition(() => setMode("national"));
@@ -1650,11 +1727,34 @@ export const RetailerPosPage: React.FC = () => {
     [range, customStart, customEnd],
   );
 
+  const hubTabs = useMemo(
+    () =>
+      withPosPeriodQuery(
+        REPORTS_HUB_TABS,
+        "/retailer-pos",
+        range,
+        customStart,
+        customEnd,
+      ),
+    [range, customStart, customEnd],
+  );
+  const subTabs = useMemo(
+    () =>
+      withPosPeriodQuery(
+        STORE_BUYER_SUBTABS,
+        "/retailer-pos",
+        range,
+        customStart,
+        customEnd,
+      ),
+    [range, customStart, customEnd],
+  );
+
   return (
-    <div className="space-y-5 max-w-7xl spark-scale">
+    <div className="space-y-5 w-full spark-scale">
       <div className="flex flex-wrap items-center gap-2">
-        <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
-        <SparkHubTabs tabs={STORE_BUYER_SUBTABS} ariaLabel="Store & buyer views" />
+        <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
+        <SparkHubTabs tabs={subTabs} ariaLabel="Store & buyer views" />
       </div>
       <SparkPageHeader
         eyebrow={`Permissioned store × SKU × week sales · ${tenantName}`}
@@ -1691,9 +1791,29 @@ export const RetailerPosPage: React.FC = () => {
             : {}),
         }}
         onApply={(f) => {
-          if (f.range) startTransition(() => setRange(f.range as PilotRangeKey));
-          if (f.customStart !== undefined) startTransition(() => setCustomStart(f.customStart));
-          if (f.customEnd !== undefined) startTransition(() => setCustomEnd(f.customEnd));
+          startTransition(() => {
+            if (f.range) setRange(f.range as PilotRangeKey);
+            if (f.customStart !== undefined) setCustomStart(f.customStart);
+            if (f.customEnd !== undefined) setCustomEnd(f.customEnd);
+            if (f.states !== undefined || f.chains !== undefined) {
+              const nextStates = (f.states ?? "")
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const nextChains = (f.chains ?? "")
+                .split(",")
+                .map((c) => c.trim())
+                .filter(Boolean);
+              useTerritoryStore.getState().setTerritory({
+                states: nextStates,
+                chains: nextChains,
+                mode:
+                  nextStates.length > 0 || nextChains.length > 0
+                    ? "territory"
+                    : "national",
+              });
+            }
+          });
         }}
       />
       {isPending ? <div className="spark-transition-hairline" aria-hidden="true" /> : null}
@@ -1706,6 +1826,7 @@ export const RetailerPosPage: React.FC = () => {
             scope={scope}
             periodStart={periodStart}
             periodEnd={periodEnd}
+            cacheBreaker={fetchKey}
             fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
             bump={() => startTransition(() => setFetchKey((k) => k + 1))}
           />

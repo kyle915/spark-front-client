@@ -1,10 +1,43 @@
 import React, { useEffect, useState } from "react";
-import { ChevronDown, Database } from "lucide-react";
+import { ChevronDown, Database, MapPin } from "lucide-react";
 import { SparkThinkingDots } from "./AskSparkPopoverFrame";
 import {
   askSparkPendingStage,
   formatGroundingSummary,
 } from "./askSparkGrounding";
+
+/**
+ * Compact active Territory Scope indicator pill for Ask Spark drawers/pop-ups
+ * so users always see when answers are filtered to specific states or chains.
+ */
+export const AskSparkTerritoryPill: React.FC<{
+  states?: readonly string[];
+  chains?: readonly string[];
+  summaryLabel?: string;
+  className?: string;
+}> = ({ states = [], chains = [], summaryLabel, className = "" }) => {
+  if (states.length === 0 && chains.length === 0) return null;
+  const fallbackParts: string[] = [];
+  if (states.length > 0) fallbackParts.push(states.join(", "));
+  if (chains.length > 0) fallbackParts.push(chains.join(", "));
+  const label = (summaryLabel && summaryLabel.trim()) || fallbackParts.join(" · ");
+
+  return (
+    <span
+      data-testid="ask-spark-territory-pill"
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium max-w-full ${className}`.trim()}
+      style={{
+        background: "var(--spark-ok-bg, var(--spark-surface-2))",
+        border: "1px solid var(--spark-ok-border, var(--spark-border))",
+        color: "var(--spark-ok-ink, var(--spark-text-secondary))",
+      }}
+      title={`Scoped to territory: ${label}`}
+    >
+      <MapPin size={10} strokeWidth={2.1} className="shrink-0" />
+      <span className="truncate">Territory: {label}</span>
+    </span>
+  );
+};
 
 /**
  * Progressive step-status indicator while Ask Spark queries program data.

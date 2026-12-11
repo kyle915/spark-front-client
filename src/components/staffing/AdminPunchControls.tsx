@@ -16,6 +16,98 @@ import { instantToZoneInput, zoneInputToIso, zoneShortName } from "@/utils/venue
  * clock-out of open punches, and edit punch times when a BA's check-in fails.
  */
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Extract an explicit UTC offset in minutes from an ISO-8601 timestamp suffix
+ * (`Z` -> 0, `-05:00` -> -300, `+0530` -> +330). Returns null for naive stamps.
+ */
+function extractIsoUtcOffsetMinutes(
+  iso: string | null | undefined,
+): number | null {
+  if (!iso) return null;
+  const trimmed = String(iso).trim();
+  if (/[zZ]$/.test(trimmed)) return 0;
+  const match = trimmed.match(/([+-])(\d{2}):?(\d{2})$/);
+  if (!match) return null;
+  const sign = match[1] === "-" ? -1 : 1;
+  const hours = Number(match[2]);
+  const mins = Number(match[3]);
+  if (hours > 14 || mins >= 60) return null;
+  const total = sign * (hours * 60 + mins);
+  return total === 0 ? 0 : total;
+}
+
+/**
+ * Derive a venue UTC offset in minutes from `localIso` (explicit `±HH:MM`/`Z`
+ * suffix, or naive wall-clock ISO paired with its UTC `instantIso`).
+ */
+function resolveVenueUtcOffsetMinutes(
+  localIso: string | null | undefined,
+  instantIso?: string | null,
+): number | null {
+  const explicit = extractIsoUtcOffsetMinutes(localIso);
+  if (explicit !== null) return explicit;
+  if (!localIso || !instantIso) return null;
+  const wallMatch = String(localIso)
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!wallMatch) return null;
+  const trimmedInstant = String(instantIso).trim();
+  if (!/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(trimmedInstant)) return null;
+  const instantMs = Date.parse(trimmedInstant);
+  if (Number.isNaN(instantMs)) return null;
+  const wallAsUtcMs = Date.UTC(
+    Number(wallMatch[1]),
+    Number(wallMatch[2]) - 1,
+    Number(wallMatch[3]),
+    Number(wallMatch[4]),
+    Number(wallMatch[5]),
+    Number(wallMatch[6] ?? "0"),
+  );
+  const diffMinutes = Math.round((wallAsUtcMs - instantMs) / 60_000);
+  if (diffMinutes < -720 || diffMinutes > 840 || diffMinutes % 15 !== 0) {
+    return null;
+  }
+  return diffMinutes === 0 ? 0 : diffMinutes;
+}
+
+function formatUtcOffsetLabel(offsetMinutes: number): string {
+  if (offsetMinutes === 0) return "UTC";
+  const sign = offsetMinutes > 0 ? "+" : "-";
+  const abs = Math.abs(offsetMinutes);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  return m === 0 ? `UTC${sign}${h}` : `UTC${sign}${h}:${pad2(m)}`;
+}
+
+function instantToOffsetInput(
+  iso: string | null | undefined,
+  offsetMinutes: number,
+): string {
+  const parsed = iso ? new Date(iso) : new Date();
+  const src = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const shifted = new Date(src.getTime() + offsetMinutes * 60_000);
+  return `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}T${pad2(shifted.getUTCHours())}:${pad2(shifted.getUTCMinutes())}`;
+}
+
+function offsetInputToIso(
+  local: string,
+  offsetMinutes: number,
+): string | null {
+  const m = local.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return null;
+  const wallUtcMs = Date.UTC(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+    Number(m[4]),
+    Number(m[5]),
+    Number(m[6] ?? "0"),
+  );
+  return new Date(wallUtcMs - offsetMinutes * 60_000).toISOString();
+}
+
 type Mode = "in" | "out" | "edit_in" | "edit_out" | null;
 
 type Props = {
@@ -30,9 +122,16 @@ type Props = {
   /**
    * The venue's IANA zone. When set, times are shown and typed on the
    * venue's clock, so a Pacific admin fixing an East Coast clock-out types
-   * the time the BA left. Without it, the browser's clock (as before).
+   * the time the BA left. Without it, falls back to `utcOffsetMinutes` /
+   * `referenceLocalIso` or finally the browser's clock.
    */
   timeZone?: string | null;
+  /** Venue-local ISO string (e.g. `s.startLocal`) to align edits to venue time. */
+  referenceLocalIso?: string | null;
+  /** Optional UTC instant paired with a naive `referenceLocalIso` (e.g. `s.startTime`). */
+  referenceInstantIso?: string | null;
+  /** Optional explicit venue UTC offset in minutes (e.g. -300 for UTC-5). */
+  utcOffsetMinutes?: number | null;
   onDone?: () => void;
 };
 
@@ -58,12 +157,25 @@ const AdminPunchControls: React.FC<Props> = ({
   clockInAttendanceUuid,
   clockOutAttendanceUuid,
   timeZone,
+  referenceLocalIso,
+  referenceInstantIso,
+  utcOffsetMinutes,
   onDone,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [mode, setMode] = useState<Mode>(null);
   const [clockTime, setClockTime] = useState("");
   const [note, setNote] = useState("");
+
+  const effectiveOffsetMinutes =
+    typeof utcOffsetMinutes === "number" && Number.isFinite(utcOffsetMinutes)
+      ? utcOffsetMinutes
+      : resolveVenueUtcOffsetMinutes(referenceLocalIso, referenceInstantIso);
+  const venueZoneBadge = timeZone
+    ? zoneShortName(timeZone)
+    : effectiveOffsetMinutes !== null
+      ? formatUtcOffsetLabel(effectiveOffsetMinutes)
+      : "";
 
   const [commitIn, inFlight] = useMutation<ClockInType>(AdminManualClockInMutation);
   const [commitOut, outFlight] = useMutation<ClockOutType>(
@@ -75,7 +187,13 @@ const AdminPunchControls: React.FC<Props> = ({
   const open = (m: Mode) => {
     const seed =
       m === "edit_in" ? clockInAt : m === "edit_out" ? clockOutAt : null;
-    setClockTime(instantToZoneInput(seed, timeZone));
+    if (timeZone) {
+      setClockTime(instantToZoneInput(seed, timeZone));
+    } else if (effectiveOffsetMinutes !== null) {
+      setClockTime(instantToOffsetInput(seed, effectiveOffsetMinutes));
+    } else {
+      setClockTime(instantToZoneInput(seed, null));
+    }
     setNote("");
     setMode(m);
   };
@@ -95,7 +213,11 @@ const AdminPunchControls: React.FC<Props> = ({
 
   const submit = () => {
     if (!mode || busy) return;
-    const iso = zoneInputToIso(clockTime, timeZone);
+    const iso = timeZone
+      ? zoneInputToIso(clockTime, timeZone)
+      : effectiveOffsetMinutes !== null
+        ? offsetInputToIso(clockTime, effectiveOffsetMinutes)
+        : zoneInputToIso(clockTime, null);
     if (!iso || Number.isNaN(Date.parse(iso))) {
       showAlert("Enter a valid date/time.", "error");
       return;
@@ -197,7 +319,7 @@ const AdminPunchControls: React.FC<Props> = ({
           style={{ letterSpacing: "0.1em", color: "var(--spark-text-meta)" }}
         >
           {title.toUpperCase()}
-          {timeZone ? ` · ${zoneShortName(timeZone)} (venue time)` : ""}
+          {venueZoneBadge ? ` · ${venueZoneBadge} (venue time)` : ""}
         </span>
         <input
           type="datetime-local"

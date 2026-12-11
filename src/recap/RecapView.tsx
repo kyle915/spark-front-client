@@ -4,7 +4,7 @@ import type { RecapQuery as RecapQueryType } from "@/api/queries/__generated__/R
 import { GenerateRecapPdfMutation } from "@api/mutations/GenerateRecapPdfMutation";
 import type { GenerateRecapPdfMutation as GenerateRecapPdfMutationType } from "@api/mutations/__generated__/GenerateRecapPdfMutation.graphql";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { useParams, Link, useSearchParams } from "react-router";
+import { useParams, Link, useLocation, useSearchParams } from "react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatDate, formatLocalDateTime } from "@/utils";
 import {
@@ -104,6 +104,49 @@ const Gallery3DCard = ({
   </div>
 );
 
+type RecapReturnLocationState = {
+  from?: unknown;
+  fromLabel?: unknown;
+};
+
+function inferReturnLabelFromPath(path: string): string | null {
+  const pathname = path.split(/[?#]/)[0].toLowerCase();
+  if (pathname.startsWith("/approvals")) return "Approvals";
+  if (pathname.startsWith("/field-marketing") || pathname.startsWith("/plans")) {
+    return "Plan";
+  }
+  if (
+    pathname.startsWith("/store") ||
+    pathname.startsWith("/stores") ||
+    pathname.startsWith("/retailer")
+  ) {
+    return "Store";
+  }
+  if (pathname.startsWith("/event")) return "Event";
+  if (pathname.startsWith("/request")) return "Request";
+  if (pathname.startsWith("/today")) return "Today";
+  if (pathname.startsWith("/live-board")) return "Live board";
+  if (pathname.startsWith("/recaps")) return "Recaps";
+  return null;
+}
+
+function resolveInternalReturnPath(
+  state: unknown,
+): { href: string; label: string | null } | null {
+  if (!state || typeof state !== "object") return null;
+  const raw = state as RecapReturnLocationState;
+  const from = typeof raw.from === "string" ? raw.from.trim() : "";
+  if (!from || !from.startsWith("/") || from.startsWith("//")) return null;
+  const rawLabel =
+    typeof raw.fromLabel === "string"
+      ? raw.fromLabel.replace(/^←\s*/, "").trim()
+      : "";
+  return {
+    href: from,
+    label: rawLabel || inferReturnLabelFromPath(from),
+  };
+}
+
 // ======================================================
 // PAGE
 // ======================================================
@@ -113,6 +156,7 @@ const RecapView = () => {
   // ======================================================
 
   const { uuid } = useParams();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const showAlert = useAlertStore((state) => state.showAlert);
@@ -133,14 +177,20 @@ const RecapView = () => {
   const recap = recapData?.recap ?? null;
   const recapFiles = useMemo(() => recap?.recapFiles ?? [], [recap]);
 
+  const returnTarget = useMemo(
+    () => resolveInternalReturnPath(location.state),
+    [location.state],
+  );
   const backToListUrl = useMemo(
     () =>
+      returnTarget?.href ??
       recapsListHrefFromReturn({
         searchParams,
         fallbackStatus: recap?.approved ? "approved" : "needs_review",
       }),
-    [searchParams, recap?.approved],
+    [returnTarget?.href, searchParams, recap?.approved],
   );
+  const backLabel = returnTarget ? (returnTarget.label ?? "Back") : "Back to list";
 
   // ======================================================
   // FILE HELPERS
@@ -473,7 +523,7 @@ const RecapView = () => {
               className="inline-flex items-center gap-2 text-sm opacity-70 hover:opacity-100 transition"
             >
               <ArrowLeftIcon className="w-4 h-4" />
-              Back to list
+              {backLabel}
             </Link>
           </div>
           <RecapDocument status={statusLabel}>

@@ -12,6 +12,7 @@ import {
 import {
   RECEIPT_UPLOAD_PREP,
   prepareImageForUpload,
+  snapshotFileToMemory,
 } from "@/utils/compressImageForUpload";
 
 export interface CaseDropTrackingInfo {
@@ -66,6 +67,7 @@ export const CaseDropCardView: React.FC<{
   recipientName: string;
   note: string;
   photoPreviewUrl: string | null;
+  preparingPhoto?: boolean;
   busy: boolean;
   error: string | null;
   onRecipientChange: (v: string) => void;
@@ -77,6 +79,7 @@ export const CaseDropCardView: React.FC<{
   recipientName,
   note,
   photoPreviewUrl,
+  preparingPhoto = false,
   busy,
   error,
   onRecipientChange,
@@ -242,24 +245,32 @@ export const CaseDropCardView: React.FC<{
             <input
               ref={cameraInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               capture="environment"
               className="hidden"
-              onChange={(e) => onPickPhoto(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0] ?? null;
+                e.currentTarget.value = "";
+                onPickPhoto(file);
+              }}
             />
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               className="hidden"
-              onChange={(e) => onPickPhoto(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0] ?? null;
+                e.currentTarget.value = "";
+                onPickPhoto(file);
+              }}
             />
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || preparingPhoto}
                 onClick={() => cameraInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
                 style={{
                   background: "#f5f6f0",
                   border: "1px solid #d5d8cb",
@@ -271,9 +282,9 @@ export const CaseDropCardView: React.FC<{
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || preparingPhoto}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-55"
                 style={{
                   background: "#f5f6f0",
                   border: "1px solid #d5d8cb",
@@ -284,6 +295,11 @@ export const CaseDropCardView: React.FC<{
                 Photo library
               </button>
             </div>
+            {preparingPhoto ? (
+              <p className="text-xs m-0" style={{ color: "#5c6154" }}>
+                Preparing photo…
+              </p>
+            ) : null}
             {photoPreviewUrl && !info.alreadyConfirmed ? (
               <img
                 src={photoPreviewUrl}
@@ -370,7 +386,7 @@ export const CaseDropCardView: React.FC<{
 
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || preparingPhoto}
             onClick={onConfirm}
             className="w-full py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 transition"
             style={{
@@ -382,13 +398,15 @@ export const CaseDropCardView: React.FC<{
             <span>
               {busy
                 ? "Saving confirmation…"
-                : info.alreadyConfirmed
-                  ? photoPreviewUrl
-                    ? "Save delivery photo"
-                    : "Update confirmation details"
-                  : photoPreviewUrl
-                    ? "Confirm Box Received + Photo"
-                    : "Confirm Box Received"}
+                : preparingPhoto
+                  ? "Preparing photo…"
+                  : info.alreadyConfirmed
+                    ? photoPreviewUrl
+                      ? "Save delivery photo"
+                      : "Update confirmation details"
+                    : photoPreviewUrl
+                      ? "Confirm Box Received + Photo"
+                      : "Confirm Box Received"}
             </span>
           </button>
 
@@ -414,8 +432,11 @@ const PublicCaseDrop: React.FC = () => {
   const [note, setNote] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const photoSeqRef = useRef(0);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (!token) {
@@ -463,50 +484,75 @@ const PublicCaseDrop: React.FC = () => {
 
   const handlePickPhoto = useCallback(
     async (rawFile: File | null) => {
+      const seq = ++photoSeqRef.current;
       setSubmitError(null);
       if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
       if (!rawFile) {
         setPhotoFile(null);
         setPhotoPreviewUrl(null);
+        setPreparingPhoto(false);
         return;
       }
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
+      setPreparingPhoto(true);
       try {
+        const memFile = await snapshotFileToMemory(rawFile);
         const prepared = await prepareImageForUpload(
-          rawFile,
+          memFile,
           RECEIPT_UPLOAD_PREP,
         );
+        if (photoSeqRef.current !== seq) return;
         setPhotoFile(prepared);
         setPhotoPreviewUrl(URL.createObjectURL(prepared));
       } catch {
-        setPhotoFile(rawFile);
-        setPhotoPreviewUrl(URL.createObjectURL(rawFile));
+        const fallback = await snapshotFileToMemory(rawFile).catch(() => rawFile);
+        if (photoSeqRef.current !== seq) return;
+        setPhotoFile(fallback);
+        setPhotoPreviewUrl(URL.createObjectURL(fallback));
+      } finally {
+        if (photoSeqRef.current === seq) {
+          setPreparingPhoto(false);
+        }
       }
     },
     [photoPreviewUrl],
   );
 
   const handleConfirm = useCallback(async () => {
-    if (!token || busy) return;
+    if (!token || submittingRef.current || preparingPhoto) return;
+    submittingRef.current = true;
     setBusy(true);
     setSubmitError(null);
     try {
       const endpoint = `${origin}/api/public/case-drop/${encodeURIComponent(token)}/confirm`;
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
       let res: Response;
-      if (photoFile) {
-        const form = new FormData();
-        form.append("photo", photoFile);
-        if (recipientName.trim()) form.append("recipientName", recipientName.trim());
-        if (note.trim()) form.append("note", note.trim());
-        res = await fetch(endpoint, { method: "POST", body: form });
-      } else {
-        res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            recipientName: recipientName.trim(),
-            note: note.trim(),
-          }),
-        });
+      try {
+        if (photoFile) {
+          const form = new FormData();
+          form.append("photo", photoFile);
+          if (recipientName.trim()) form.append("recipientName", recipientName.trim());
+          if (note.trim()) form.append("note", note.trim());
+          res = await fetch(endpoint, {
+            method: "POST",
+            body: form,
+            signal: controller.signal,
+          });
+        } else {
+          res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              recipientName: recipientName.trim(),
+              note: note.trim(),
+            }),
+            signal: controller.signal,
+          });
+        }
+      } finally {
+        window.clearTimeout(timeoutId);
       }
       const data = (await res.json().catch(() => ({}))) as CaseDropPayload & {
         ok?: boolean;
@@ -524,12 +570,17 @@ const PublicCaseDrop: React.FC = () => {
         URL.revokeObjectURL(photoPreviewUrl);
         setPhotoPreviewUrl(null);
       }
-    } catch {
-      setSubmitError("Network error while confirming delivery. Please try again.");
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        setSubmitError("Confirmation timed out — check your signal and try again.");
+      } else {
+        setSubmitError("Network error while confirming delivery. Please try again.");
+      }
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
-  }, [token, busy, origin, photoFile, recipientName, note, photoPreviewUrl]);
+  }, [token, preparingPhoto, origin, photoFile, recipientName, note, photoPreviewUrl]);
 
   if (loading) {
     return (
@@ -567,6 +618,7 @@ const PublicCaseDrop: React.FC = () => {
       recipientName={recipientName}
       note={note}
       photoPreviewUrl={photoPreviewUrl}
+      preparingPhoto={preparingPhoto}
       busy={busy}
       error={submitError}
       onRecipientChange={setRecipientName}

@@ -37,6 +37,17 @@ export interface UnlistedRecapCleanup {
   cleanedSampleQuantities: Array<{ productId: string; quantity: number }> | null;
 }
 
+export interface DetectUnlistedRecapOptions {
+  /**
+   * Active product IDs permitted for this recap's tenant/template. When
+   * non-empty, any positive CustomRecapProductSample row whose product.id is
+   * absent (cross-brand, archived, or outside allowed template product types)
+   * is flagged and stripped — even on SKU-grid recaps without a "Products
+   * Sampled" multiselect field.
+   */
+  allowedProductIds?: ReadonlySet<string> | ReadonlyArray<string> | null;
+}
+
 const NUMBER_TYPE_SET = new Set([
   "number",
   "integer",
@@ -87,6 +98,7 @@ function normKey(raw: string): string {
  */
 export function detectUnlistedRecapSelections(
   detail: QuickFixRecapDetailLike | null | undefined,
+  opts?: DetectUnlistedRecapOptions | null,
 ): UnlistedRecapCleanup {
   const unlistedLabels: string[] = [];
   const seenUnlisted = new Set<string>();
@@ -95,6 +107,18 @@ export function detectUnlistedRecapSelections(
   if (!detail) {
     return { unlistedLabels, cleanedFieldEdits, cleanedSampleQuantities: null };
   }
+
+  const allowedIdSet: ReadonlySet<string> | null = (() => {
+    const raw = opts?.allowedProductIds;
+    if (!raw) return null;
+    if (raw instanceof Set) {
+      return raw.size > 0 ? raw : null;
+    }
+    const set = new Set(
+      Array.from(raw, (id) => String(id).trim()).filter(Boolean),
+    );
+    return set.size > 0 ? set : null;
+  })();
 
   const fields = (detail.customField ?? []).filter(
     (f): f is QuickFixCustomField => Boolean(f && f.id),
@@ -169,6 +193,8 @@ export function detectUnlistedRecapSelections(
       const lowerName = productName.toLowerCase();
       if (!productId || qty <= 0) continue;
 
+      const isOutByAllowedIds =
+        allowedIdSet !== null && !allowedIdSet.has(productId);
       const isOutByType =
         hasScopedTypes && lowerName !== "" && !allowedSampleSkuNames.has(lowerName);
       const isOutByUnlisted =
@@ -176,14 +202,13 @@ export function detectUnlistedRecapSelections(
         unlistedSkuNames.has(lowerName) &&
         !allowedSampleSkuNames.has(lowerName);
 
-      if (isOutByType || isOutByUnlisted) {
+      if (isOutByAllowedIds || isOutByType || isOutByUnlisted) {
         droppedAnySample = true;
-        if (productName) {
-          const k = normKey(productName);
-          if (!seenUnlisted.has(k) && !unlistedSkuNames.has(lowerName)) {
-            seenUnlisted.add(k);
-            unlistedLabels.push(productName);
-          }
+        const displayLabel = productName || `Product ${productId}`;
+        const k = normKey(displayLabel);
+        if (!seenUnlisted.has(k) && !(lowerName && unlistedSkuNames.has(lowerName))) {
+          seenUnlisted.add(k);
+          unlistedLabels.push(displayLabel);
         }
       } else {
         keptSamples.push({ productId, quantity: Math.round(qty) });

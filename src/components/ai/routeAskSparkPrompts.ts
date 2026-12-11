@@ -24,7 +24,7 @@ export function routeAskSparkPrompts(
     ];
   }
 
-  if (clean === "/inventory" || clean === "/storage") {
+  if (clean === "/inventory" || clean === "/storage" || clean === "/sample-stock") {
     return [
       "Which markets have less than 2 weeks of sample stock runway?",
       "Summarize our current sample stock levels against upcoming scheduled demos",
@@ -32,11 +32,27 @@ export function routeAskSparkPrompts(
     ];
   }
 
-  if (clean === "/rebates") {
+  if (clean === "/rebates" || clean === "/reports/rebates") {
     return [
       "Summarize our active consumer rebate campaigns, redemptions, and budget utilization",
       "Which rebate campaigns are approaching their budget cap?",
       "Compare rebate redemptions across retailers this quarter",
+    ];
+  }
+
+  if (clean === "/plans" || clean.startsWith("/plans/")) {
+    return [
+      "How are our active activation plans pacing against event and budget targets?",
+      "Which markets in our active plans need more bookings to stay on track?",
+      "Compare conversion and samples per event across our active plans",
+    ];
+  }
+
+  if (clean === "/field-marketing" || clean.startsWith("/field-marketing/")) {
+    return [
+      "Summarize our field marketing plan pacing by market and tactic",
+      "Which field marketing drafts still need to be submitted or booked?",
+      "Compare shopper engagements across field activations and retail demos",
     ];
   }
 
@@ -139,7 +155,7 @@ export function routeSparkHelpPrompts(
     ];
   }
 
-  if (clean === "/inventory" || clean === "/storage") {
+  if (clean === "/inventory" || clean === "/storage" || clean === "/sample-stock") {
     return [
       "Which markets have less than 2 weeks of sample stock runway?",
       "Summarize our current sample stock levels against upcoming scheduled demos",
@@ -147,11 +163,27 @@ export function routeSparkHelpPrompts(
     ];
   }
 
-  if (clean === "/rebates") {
+  if (clean === "/rebates" || clean === "/reports/rebates") {
     return [
       "Summarize our active consumer rebate campaigns, redemptions, and budget utilization",
       "Which rebate campaigns are approaching their budget cap?",
       "Compare rebate redemptions across retailers this quarter",
+    ];
+  }
+
+  if (clean === "/plans" || clean.startsWith("/plans/")) {
+    return [
+      "How are our active activation plans pacing against event and budget targets?",
+      "Which markets in our active plans need more bookings to stay on track?",
+      "Compare conversion and samples per event across our active plans",
+    ];
+  }
+
+  if (clean === "/field-marketing" || clean.startsWith("/field-marketing/")) {
+    return [
+      "Summarize our field marketing plan pacing by market and tactic",
+      "Which field marketing drafts still need to be submitted or booked?",
+      "Compare shopper engagements across field activations and retail demos",
     ];
   }
 
@@ -209,6 +241,8 @@ export function routeContextLabel(pathname: string): string {
   if (clean === "/roi-pacing") return "Budget Pacing";
   if (clean === "/demo-costs") return "Demo Costs";
   if (clean === "/reports/sku-scorecard") return "SKU Scorecard";
+  if (clean === "/reports/rebates" || clean === "/rebates") return "Rebates";
+  if (clean === "/sample-stock") return "Sample Stock";
   if (clean === "/brand-kit") return "Brand Kit";
   if (clean === "/reports" || clean.startsWith("/reports/")) return "Reports & ROI";
   if (clean === "/account-map") return "Account Map";
@@ -230,6 +264,9 @@ export function routeContextLabel(pathname: string): string {
   if (clean === "/finance-queue") return "Finance Queue";
   if (clean === "/imports") return "Provider Imports";
   if (clean === "/workspace") return "Workspace";
-  if (clean === "/plans") return "Plans";
+  if (clean === "/plans" || clean.startsWith("/plans/")) return "Plans";
+  if (clean === "/field-marketing" || clean.startsWith("/field-marketing/")) {
+    return "Field Marketing";
+  }
   return "Spark";
 }

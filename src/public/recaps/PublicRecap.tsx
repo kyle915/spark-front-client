@@ -58,7 +58,7 @@ export const PublicRecapSignoffDock: React.FC<{
   <div
     role="region"
     aria-label="Recap review actions"
-    className="no-print print:hidden fixed bottom-4 inset-x-4 z-30 mx-auto max-w-md rounded-full px-4 py-2.5 flex items-center justify-between gap-2.5"
+    className="no-print print:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] inset-x-4 z-30 mx-auto max-w-md rounded-2xl sm:rounded-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5"
     style={{
       background: "#ffffff",
       border: "1px solid #dcddd5",
@@ -67,13 +67,13 @@ export const PublicRecapSignoffDock: React.FC<{
     }}
   >
     <span
-      className="text-xs font-medium truncate"
+      className="text-xs font-medium text-center sm:text-left sm:truncate"
       style={{ color: "rgba(20, 22, 15, 0.72)" }}
     >
       {onGreat ? "How does this recap look?" : "Ready to sign off on this activation?"}
     </span>
     {onGreat && onFeedback ? (
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center justify-center sm:justify-end gap-1.5 shrink-0 flex-wrap">
         <button
           type="button"
           disabled={busy}
@@ -101,7 +101,7 @@ export const PublicRecapSignoffDock: React.FC<{
       <button
         type="button"
         onClick={onSignOff}
-        className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-90 shrink-0"
+        className="w-full sm:w-auto px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-90 shrink-0"
         style={recapBrandBtn()}
       >
         Sign off
@@ -504,12 +504,11 @@ const PublicRecap: React.FC = () => {
         actions={actions}
       >
         <main
-          className="recap-doc-body"
-          style={{
-            paddingBottom: showSignoffDock
-              ? "calc(5.5rem + env(safe-area-inset-bottom, 0px))"
-              : "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
-          }}
+          className={`recap-doc-body ${
+            showSignoffDock
+              ? "pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"
+              : "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]"
+          }`}
         >
           {children}
         </main>

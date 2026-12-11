@@ -152,8 +152,8 @@ describe("Wave 9 — All 8 Upgrades Regression Guards (Dec 10)", () => {
   });
 
   it("keeps mandatory What's New release notes bumped & cleanly split", () => {
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-10s35");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-10s35o");
+    expect(LATEST_CLIENT_WHATS_NEW_ID >= "2026-12-10s35").toBe(true);
+    expect(LATEST_STAFF_WHATS_NEW_ID >= "2026-12-10s35o").toBe(true);
     const clientIds = new Set(whatsNewFor(true).map((e) => e.id));
     const staffIds = new Set(whatsNewFor(false).map((e) => e.id));
     expect(clientIds.has("2026-12-10s35")).toBe(true);

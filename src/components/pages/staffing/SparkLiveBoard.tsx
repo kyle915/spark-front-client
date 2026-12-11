@@ -77,10 +77,84 @@ const STATUS: Record<
   upcoming: { label: "Upcoming", fg: "rgba(var(--spark-ink-rgb),0.6)" },
 };
 
-const fmtTime = (iso: string | null | undefined): string => {
+/**
+ * Parse an explicit UTC offset in minutes from an ISO-8601 timestamp suffix
+ * (`±HH:MM`, `±HHMM`, or `Z`). Returns null for naive timestamps.
+ */
+const extractIsoUtcOffsetMinutes = (
+  localIso: string | null | undefined,
+): number | null => {
+  if (!localIso) return null;
+  const trimmed = String(localIso).trim();
+  if (/[zZ]$/.test(trimmed)) return 0;
+  const m = trimmed.match(/([+-])(\d{2}):?(\d{2})$/);
+  if (!m) return null;
+  const sign = m[1] === "-" ? -1 : 1;
+  const hours = Number(m[2]);
+  const mins = Number(m[3]);
+  if (hours > 14 || mins >= 60) return null;
+  const total = sign * (hours * 60 + mins);
+  return total === 0 ? 0 : total;
+};
+
+/**
+ * Derive venue UTC offset in minutes from `startLocal` (explicit offset suffix,
+ * or naive wall-clock ISO paired with the UTC instant `startTime`).
+ */
+const resolveVenueUtcOffsetMinutes = (
+  localIso: string | null | undefined,
+  instantIso?: string | null,
+): number | null => {
+  const explicit = extractIsoUtcOffsetMinutes(localIso);
+  if (explicit !== null) return explicit;
+  if (!localIso || !instantIso) return null;
+  const wallMatch = String(localIso)
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!wallMatch) return null;
+  const trimmedInstant = String(instantIso).trim();
+  if (!/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(trimmedInstant)) return null;
+  const instantMs = Date.parse(trimmedInstant);
+  if (Number.isNaN(instantMs)) return null;
+  const wallAsUtcMs = Date.UTC(
+    Number(wallMatch[1]),
+    Number(wallMatch[2]) - 1,
+    Number(wallMatch[3]),
+    Number(wallMatch[4]),
+    Number(wallMatch[5]),
+    Number(wallMatch[6] ?? "0"),
+  );
+  const diffMin = Math.round((wallAsUtcMs - instantMs) / 60_000);
+  if (diffMin < -720 || diffMin > 840 || diffMin % 15 !== 0) return null;
+  return diffMin === 0 ? 0 : diffMin;
+};
+
+const formatUtcOffsetLabel = (offsetMinutes: number): string => {
+  if (offsetMinutes === 0) return "UTC";
+  const sign = offsetMinutes > 0 ? "+" : "-";
+  const abs = Math.abs(offsetMinutes);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  return m === 0
+    ? `UTC${sign}${h}`
+    : `UTC${sign}${h}:${String(m).padStart(2, "0")}`;
+};
+
+const fmtTime = (
+  iso: string | null | undefined,
+  venueOffsetMinutes?: number | null,
+): string => {
   if (!iso) return "";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "";
+  if (typeof venueOffsetMinutes === "number" && Number.isFinite(venueOffsetMinutes)) {
+    const shifted = new Date(d.getTime() + venueOffsetMinutes * 60_000);
+    const hh = shifted.getUTCHours();
+    const mm = String(shifted.getUTCMinutes()).padStart(2, "0");
+    const ampm = hh >= 12 ? "PM" : "AM";
+    const h12 = ((hh + 11) % 12) + 1;
+    return mm === "00" ? `${h12} ${ampm}` : `${h12}:${mm} ${ampm}`;
+  }
   return d
     .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
     .replace(":00", "");
@@ -99,10 +173,13 @@ const fmtAgo = (iso: string | null | undefined): string => {
   return `${Math.floor(hrs / 24)}d ago`;
 };
 
-/** Clock times as one readable span: "3:55p → 7:02p" / "in at 3:55p". */
-const clockLabel = (ba: BA): string => {
-  const inAt = fmtTime(ba.clockInAt);
-  const outAt = fmtTime(ba.clockOutAt);
+/** Clock times as one readable span: "3:55 PM → 7:02 PM" / "in at 3:55 PM". */
+const clockLabel = (
+  ba: BA,
+  venueOffsetMinutes?: number | null,
+): string => {
+  const inAt = fmtTime(ba.clockInAt, venueOffsetMinutes);
+  const outAt = fmtTime(ba.clockOutAt, venueOffsetMinutes);
   if (inAt && outAt) return `${inAt} → ${outAt}`;
   if (inAt) return `in at ${inAt}`;
   return "";
@@ -198,10 +275,25 @@ const TriggerBackupAlertButton: React.FC<{
 const BARow: React.FC<{
   ba: BA;
   eventUuid: string;
+  shiftStartLocal?: string | null;
+  shiftStartTime?: string | null;
   onPunchChange: () => void;
-}> = ({ ba, eventUuid, onPunchChange }) => {
+}> = ({ ba, eventUuid, shiftStartLocal, shiftStartTime, onPunchChange }) => {
   const s = STATUS[ba.status] ?? STATUS.upcoming;
-  const times = clockLabel(ba);
+  const venueOffsetMinutes = resolveVenueUtcOffsetMinutes(
+    shiftStartLocal,
+    shiftStartTime,
+  );
+  const times = clockLabel(ba, venueOffsetMinutes);
+  const refInstant = ba.clockInAt ?? ba.clockOutAt ?? shiftStartTime ?? null;
+  const refDate = refInstant ? new Date(refInstant) : new Date();
+  const browserOffsetMinutes = Number.isNaN(refDate.getTime())
+    ? -new Date().getTimezoneOffset()
+    : -refDate.getTimezoneOffset();
+  const venueOffsetTag =
+    venueOffsetMinutes !== null && venueOffsetMinutes !== browserOffsetMinutes
+      ? formatUtcOffsetLabel(venueOffsetMinutes)
+      : null;
   const hasFix = ba.lat != null && ba.lng != null;
   const dial = cleanDialablePhone(ba.phone);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -314,6 +406,15 @@ const BARow: React.FC<{
         style={{ color: times ? "var(--spark-text-secondary)" : "var(--spark-text-meta)" }}
       >
         {times || "—"}
+        {times && venueOffsetTag ? (
+          <span
+            style={{ color: "var(--spark-text-meta)" }}
+            title={`Venue local time (${venueOffsetTag})`}
+          >
+            {" "}
+            {venueOffsetTag}
+          </span>
+        ) : null}
         {ba.workedHours != null ? (
           <span style={{ color: "var(--spark-text-meta)" }}> · {ba.workedHours}h</span>
         ) : null}
@@ -354,6 +455,9 @@ const BARow: React.FC<{
           status={ba.status}
           clockInAt={ba.clockInAt}
           clockOutAt={ba.clockOutAt}
+          referenceLocalIso={shiftStartLocal}
+          referenceInstantIso={shiftStartTime}
+          utcOffsetMinutes={venueOffsetMinutes}
           onDone={onPunchChange}
         />
       </div>
@@ -587,6 +691,7 @@ const Inner: React.FC<{
       ["Brand", "Store / Shift", "Address", "BA", "Status", "Clock In", "Clock Out", "Worked Hours"].join(","),
     ];
     for (const s of visibleShifts) {
+      const venueOffset = resolveVenueUtcOffsetMinutes(s.startLocal, s.startTime);
       for (const ba of s.assigned) {
         rows.push(
           [
@@ -595,8 +700,8 @@ const Inner: React.FC<{
             s.address ?? "",
             ba.name ?? "",
             STATUS[ba.status]?.label ?? ba.status ?? "",
-            fmtTime(ba.clockInAt),
-            fmtTime(ba.clockOutAt),
+            fmtTime(ba.clockInAt, venueOffset),
+            fmtTime(ba.clockOutAt, venueOffset),
             ba.workedHours != null ? String(ba.workedHours) : "",
           ]
             .map(esc)
@@ -836,6 +941,8 @@ const Inner: React.FC<{
                     key={ba.ambassadorUuid}
                     ba={ba}
                     eventUuid={s.eventUuid}
+                    shiftStartLocal={s.startLocal}
+                    shiftStartTime={s.startTime}
                     onPunchChange={bump}
                   />
                 ))}
@@ -855,7 +962,10 @@ const LiveBoardLowStockSlot: React.FC<{
   const lowStockData = useLazyLoadQuery<UpcomingLowStockShiftsQueryType>(
     UpcomingLowStockShiftsQuery,
     { tenantId, hours: 72 },
-    { fetchPolicy: "store-or-network", fetchKey: refreshKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
+      fetchKey: refreshKey,
+    },
   );
   const alerts = useMemo<LowStockShiftItem[]>(
     () =>

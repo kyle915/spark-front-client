@@ -17,6 +17,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkConfirm from "@/shared/SparkConfirm";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { ComplianceDocumentsQueueQuery } from "@/api/queries/ComplianceDocumentsQueries";
 import type { ComplianceDocumentsQueriesQueueQuery as QueueQueryType } from "@api/queries/__generated__/ComplianceDocumentsQueriesQueueQuery.graphql";
 import {
@@ -701,13 +702,16 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                     className="w-full h-[65vh] border-0"
                   />
                 ) : (
-                  <img
-                    src={previewDoc.url}
-                    alt={previewDoc.title}
-                    className="max-h-[68vh] w-auto max-w-full object-contain"
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                    }}
+                  <RecapPhotoImg
+                    displayUrl={previewDoc.url}
+                    rawUrl={previewDoc.url}
+                    width="full"
+                    fit="contain"
+                    eager
+                    alt={previewDoc.title || "Credential document"}
+                    className="w-full h-[65vh]"
+                    imgClassName="max-h-[68vh] w-full h-full object-contain"
+                    unavailableLabel="Credential preview unavailable"
                   />
                 )}
               </div>

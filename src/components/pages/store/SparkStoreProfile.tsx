@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   Camera,
@@ -215,6 +215,11 @@ export const StoreProfileContent: React.FC<{
 }) => {
   useAppearance();
   const navigate = useNavigate();
+  const location = useLocation();
+  const recapReturnState = {
+    from: `${location.pathname}${location.search}`,
+    fromLabel: "Store",
+  };
   const { isAdmin, isClient, canToggleRole } = useSparkRole();
   const { tenantMeta, tenantSlug } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -1400,6 +1405,7 @@ export const StoreProfileContent: React.FC<{
                       {v.recapUuid && (isStaff || v.status === "recap_approved") ? (
                         <Link
                           to={recapHref(v.recapKind, v.recapUuid)}
+                          state={recapReturnState}
                           onClick={onNavigateAway}
                           className="underline"
                           style={SECONDARY}
@@ -1463,6 +1469,7 @@ export const StoreProfileContent: React.FC<{
                 {c.recapUuid ? (
                   <Link
                     to={recapHref(c.recapKind, c.recapUuid)}
+                    state={recapReturnState}
                     onClick={onNavigateAway}
                     className="underline"
                     style={SECONDARY}
@@ -1509,6 +1516,7 @@ export const StoreProfileContent: React.FC<{
                 {p.recapUuid ? (
                   <Link
                     to={recapHref("custom", p.recapUuid)}
+                    state={recapReturnState}
                     onClick={onNavigateAway}
                     className="underline shrink-0"
                     style={SECONDARY}
@@ -1575,6 +1583,7 @@ export const StoreProfileContent: React.FC<{
                 >
                   <Link
                     to={recapHref(flag.recapKind, flag.recapUuid)}
+                    state={recapReturnState}
                     onClick={onNavigateAway}
                     className="underline"
                     style={INK}
@@ -1679,6 +1688,7 @@ export const StoreProfileContent: React.FC<{
               store.photos[lightboxIndex].recapUuid ? (
                 <Link
                   to={recapHref("custom", store.photos[lightboxIndex].recapUuid)}
+                  state={recapReturnState}
                   onClick={() => {
                     setLightboxIndex(null);
                     onNavigateAway?.();

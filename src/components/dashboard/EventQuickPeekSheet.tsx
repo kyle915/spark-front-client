@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
+import { routeContextLabel } from "@/components/ai/routeAskSparkPrompts";
 import {
   CalendarPlus,
   ChevronLeft,
@@ -47,6 +48,7 @@ export const EventQuickPeekSheet: React.FC<{
   total,
   onStep,
 }) => {
+  const location = useLocation();
   const tenantMeta = useAuthStore((s) => s.tenantMeta);
   const showAlert = useAlertStore((s) => s.showAlert);
   const { isClient } = useSparkRole();
@@ -477,6 +479,10 @@ export const EventQuickPeekSheet: React.FC<{
           ) : null}
           <Link
             to={`/event/view/${activeUuid}`}
+            state={{
+              from: `${location.pathname}${location.search}`,
+              fromLabel: routeContextLabel(location.pathname),
+            }}
             onClick={() => onOpenChange(false)}
             className="ml-auto px-3.5 py-2 rounded-lg text-xs font-semibold no-underline"
             style={{

@@ -90,14 +90,18 @@ function saveMintedSharedLinks(
   }
 }
 
-const WorkspaceBody: React.FC<{ fetchKey: string | number; bump: () => void }> = ({
-  fetchKey,
-  bump,
-}) => {
+const WorkspaceBody: React.FC<{
+  fetchKey: string | number;
+  refreshKey: number;
+  bump: () => void;
+}> = ({ fetchKey, refreshKey, bump }) => {
   const data = useLazyLoadQuery<OverviewQueryType>(
     PilotQueriesWorkspaceOverviewQuery,
     {},
-    { fetchPolicy: "store-or-network", fetchKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
   );
   const ws = data?.workspaceOverview;
 
@@ -1238,6 +1242,7 @@ export const BrandWorkspacePage: React.FC = () => {
         <WorkspaceBody
           key={tenantId ?? "none"}
           fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+          refreshKey={fetchKey}
           bump={() => setFetchKey((k) => k + 1)}
         />
       </Suspense>

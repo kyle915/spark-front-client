@@ -54,6 +54,7 @@ const FinanceBody: React.FC<{
   typeFilter: string;
   setTypeFilter: (v: string) => void;
   fetchKey: string | number;
+  refreshKey: number;
   bump: () => void;
 }> = ({
   statusFilter,
@@ -61,6 +62,7 @@ const FinanceBody: React.FC<{
   typeFilter,
   setTypeFilter,
   fetchKey,
+  refreshKey,
   bump,
 }) => {
   const data = useLazyLoadQuery<FinanceQueryType>(
@@ -72,7 +74,10 @@ const FinanceBody: React.FC<{
       periodStart: null,
       periodEnd: null,
     },
-    { fetchPolicy: "store-or-network", fetchKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
   );
   const ws = data?.workspaceOverview;
   const q = data?.financeExceptionQueue;
@@ -887,6 +892,7 @@ export const FinanceQueuePage: React.FC = () => {
           typeFilter={typeFilter}
           setTypeFilter={setTypeFilter}
           fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+          refreshKey={fetchKey}
           bump={() => setFetchKey((k) => k + 1)}
         />
       </Suspense>

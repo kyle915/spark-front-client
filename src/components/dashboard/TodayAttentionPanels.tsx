@@ -540,7 +540,10 @@ const StaffPanels: React.FC<{ tenantId: string | null }> = ({ tenantId }) => {
   const yesterdayData = useLazyLoadQuery<LiveShiftBoardQueryType>(
     LiveShiftBoardQuery,
     { tenantId, date: yesterday },
-    { fetchPolicy: "store-or-network", fetchKey: refreshKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
+      fetchKey: refreshKey,
+    },
   );
   const requests = useRequestAttentionCounts(tenantId);
 

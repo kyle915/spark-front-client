@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   ArrowDownUp,
@@ -38,7 +39,11 @@ import { barSeries, chartOptions, seriesColor } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
 import { SavedViewsDigestBar } from "./SavedViewsDigestBar";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
-import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
+import {
+  BUDGET_PNL_SUBTABS,
+  REPORTS_HUB_TABS,
+  type HubTabItem,
+} from "@/shared/sparkHubNav";
 import {
   computeMonthEndVarianceReadout,
   computeRowEfficiencyIndex,
@@ -1203,28 +1208,94 @@ const PacingBody: React.FC<{
   );
 };
 
+const VALID_ROI_GROUPS = new Set(["retailer", "market", "sku"]);
+const VALID_ROI_SORTS = new Set([
+  "units_per_dollar",
+  "sales_per_dollar",
+  "cost_per_sample",
+  "spend",
+]);
+
+function withForwardedPeriodQuery(
+  tabs: readonly HubTabItem[],
+  currentPath: string,
+  searchParams: URLSearchParams,
+): HubTabItem[] {
+  const qs = new URLSearchParams();
+  const range = searchParams.get("range") ?? "";
+  const from = searchParams.get("from") ?? "";
+  const to = searchParams.get("to") ?? "";
+  if (range && range !== "all") qs.set("range", range);
+  if (range === "custom") {
+    if (from) qs.set("from", from);
+    if (to) qs.set("to", to);
+  }
+  const suffix = qs.toString();
+  if (!suffix) return [...tabs];
+  return tabs.map((tab) => {
+    const paths = tab.matchPaths ?? [tab.to];
+    if (paths.includes(currentPath)) return tab;
+    const sep = tab.to.includes("?") ? "&" : "?";
+    return { ...tab, to: `${tab.to}${sep}${suffix}` };
+  });
+}
+
 export const RoiPacingPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
-  const now = new Date();
-  const [month, setMonth] = useState(
-    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
-  );
-  const [groupBy, setGroupBy] = useState("retailer");
-  const [sortBy, setSortBy] = useState("units_per_dollar");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const defaultMonth = useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  }, []);
+  const [month, setMonth] = useState(() => {
+    const raw = searchParams.get("month") ?? "";
+    return /^\d{4}-\d{2}$/.test(raw) ? raw : defaultMonth;
+  });
+  const [groupBy, setGroupBy] = useState(() => {
+    const raw = searchParams.get("groupBy") ?? "";
+    return VALID_ROI_GROUPS.has(raw) ? raw : "retailer";
+  });
+  const [sortBy, setSortBy] = useState(() => {
+    const raw = searchParams.get("sortBy") ?? "";
+    return VALID_ROI_SORTS.has(raw) ? raw : "units_per_dollar";
+  });
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    const setOrDelete = (k: string, v: string) => {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    };
+    setOrDelete("month", month === defaultMonth ? "" : month);
+    setOrDelete("groupBy", groupBy === "retailer" ? "" : groupBy);
+    setOrDelete("sortBy", sortBy === "units_per_dollar" ? "" : sortBy);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [month, defaultMonth, groupBy, sortBy, searchParams, setSearchParams]);
 
   const handleResetToNational = useCallback(() => {
     startTransition(() => setMode("national"));
   }, [setMode]);
 
+  const hubTabs = useMemo(
+    () => withForwardedPeriodQuery(REPORTS_HUB_TABS, "/roi-pacing", searchParams),
+    [searchParams],
+  );
+  const subTabs = useMemo(
+    () => withForwardedPeriodQuery(BUDGET_PNL_SUBTABS, "/roi-pacing", searchParams),
+    [searchParams],
+  );
+
   return (
     <div className="space-y-5 w-full spark-scale">
       <div className="flex flex-wrap items-center gap-2">
-        <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
-        <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />
+        <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
+        <SparkHubTabs tabs={subTabs} ariaLabel="Budget & P&L views" />
       </div>
       <SparkPageHeader
         eyebrow="Demo budget · Spend vs pace"
@@ -1250,9 +1321,29 @@ export const RoiPacingPage: React.FC = () => {
             : {}),
         }}
         onApply={(f) => {
-          if (f.month) startTransition(() => setMonth(f.month));
-          if (f.groupBy) startTransition(() => setGroupBy(f.groupBy));
-          if (f.sortBy) startTransition(() => setSortBy(f.sortBy));
+          startTransition(() => {
+            if (f.month) setMonth(f.month);
+            if (f.groupBy) setGroupBy(f.groupBy);
+            if (f.sortBy) setSortBy(f.sortBy);
+            if (f.states !== undefined || f.chains !== undefined) {
+              const nextStates = (f.states ?? "")
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const nextChains = (f.chains ?? "")
+                .split(",")
+                .map((c) => c.trim())
+                .filter(Boolean);
+              useTerritoryStore.getState().setTerritory({
+                states: nextStates,
+                chains: nextChains,
+                mode:
+                  nextStates.length > 0 || nextChains.length > 0
+                    ? "territory"
+                    : "national",
+              });
+            }
+          });
         }}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">

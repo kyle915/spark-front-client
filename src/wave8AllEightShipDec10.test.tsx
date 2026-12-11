@@ -190,7 +190,7 @@ describe("Wave 8 (Dec 10) — All 8 Operational, Data, AI & Buyer Deck Ship Chec
     const plansSrc = read("src/pilot/PlansAndBillingPage.tsx");
     expect(plansSrc).toContain("SparkConfirm");
     expect(plansSrc).toContain("SparkPageHeader");
-    expect(plansSrc).toContain('fetchPolicy: "store-or-network"');
+    expect(plansSrc).toContain('"store-or-network"');
     expect(plansSrc).toContain("aria-sort");
 
     for (const file of [

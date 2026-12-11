@@ -77,6 +77,7 @@ export function deriveAskSparkFollowups({
   if (
     tools.has("shelf_summary") ||
     tools.has("shelf_voice") ||
+    tools.has("get_shelf_compliance_summary") ||
     /\b(out[- ]of[- ]stock|oos|shelf|price tag|msrp|drift|facing)\b/.test(combined)
   ) {
     pool.push(
@@ -91,6 +92,7 @@ export function deriveAskSparkFollowups({
   if (
     tools.has("top_stores") ||
     tools.has("store_lookup") ||
+    tools.has("get_store_performance") ||
     /\b(store|door|retailer|chain|h-?e-?b|whole foods|sprouts|kroger|target|erewhon|converting)\b/.test(
       combined,
     )
@@ -106,6 +108,7 @@ export function deriveAskSparkFollowups({
   // 4. POS / ROI / lift / budget follow-ups
   if (
     tools.has("pos_lift") ||
+    tools.has("get_store_velocity_and_roi") ||
     /\b(pos|lift|roi|velocity|cost per|budget|spend|sales)\b/.test(combined)
   ) {
     pool.push(
@@ -120,6 +123,8 @@ export function deriveAskSparkFollowups({
   if (
     tools.has("feedback_themes") ||
     tools.has("competitor_mentions") ||
+    tools.has("get_consumer_mention_trends") ||
+    tools.has("get_voice_intelligence") ||
     /\b(shopper|feedback|comment|quote|competitor|flavor|taste|promo|sentiment)\b/.test(
       combined,
     )
@@ -129,6 +134,36 @@ export function deriveAskSparkFollowups({
       "Where are competitors running promos?",
       "Compare vs. last month",
       "Draft a wave in our top-converting markets",
+    );
+  }
+
+  // 5b. Activation plan pacing / goals follow-ups
+  if (
+    tools.has("get_activation_plan_pacing") ||
+    /\b(pacing|goal|target|activation plan|field plan)\b/.test(combined)
+  ) {
+    pool.push(
+      "Which markets are furthest behind plan target?",
+      "Draft a wave to close our pacing gap",
+      "Compare conversion across active plans",
+    );
+  }
+
+  // 5c. Period change drivers follow-ups
+  if (tools.has("get_period_change_drivers")) {
+    pool.push(
+      "Which stores drove the biggest period change?",
+      "Show shelf & price-tag gaps in declining markets",
+      "Break down performance by SKU",
+    );
+  }
+
+  // 5d. SKU scorecard follow-ups
+  if (tools.has("get_sku_scorecard")) {
+    pool.push(
+      "Which retail chains drive our strongest SKU conversion?",
+      "Summarize top shopper themes by flavor",
+      "Compare vs. last month",
     );
   }
 

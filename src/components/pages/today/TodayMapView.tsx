@@ -17,7 +17,6 @@ import { SvgMarker } from "@/shared/map/SvgMarker";
 import { useSparkMapStyle } from "@/shared/map/useSparkMapStyle";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
-  LEGEND_ORDER,
   STATUS_META,
   US_DEFAULT,
   baMarkerTitle,
@@ -26,11 +25,13 @@ import {
   locationAgeWords,
   type BaMarker,
   type EventPin,
-  type EventStatus,
   type LatLng,
   type NameFormatter,
 } from "./todayMap";
 import { statusPinSvg } from "./statusPinSvg";
+import { MapLegend, StatusPin } from "./TodayMapPinLegend";
+
+export { MapLegend, StatusPin };
 
 /**
  * The Today map: one pin per event with a position, smaller dots for the
@@ -38,35 +39,6 @@ import { statusPinSvg } from "./statusPinSvg";
  * todayMap.ts; this file only draws. The camera (MapCamera) and the map
  * style (useSparkMapStyle) are shared with the Account Map.
  */
-
-/** The status mark: used on the map, in the legend, in list rows, on cards.
- *  One drawing (statusPinSvg.ts) for all of them. */
-export function StatusPin({
-  status,
-  size = 28,
-}: {
-  status: EventStatus;
-  size?: number;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{ display: "block", flexShrink: 0, width: size, height: size, lineHeight: 0 }}
-      // Our own fixed SVG text built from a status and a number; no user input.
-      dangerouslySetInnerHTML={{ __html: statusPinSvg(status, size) }}
-    />
-  );
-}
-
-function PhoneDot({ size = 12 }: { size?: number }) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{ display: "block", flexShrink: 0, width: size, height: size, lineHeight: 0 }}
-      dangerouslySetInnerHTML={{ __html: phoneDotSvg(size) }}
-    />
-  );
-}
 
 function EventCard({
   pin,
@@ -150,29 +122,6 @@ function EventCard({
         ) : null}
       </div>
     </div>
-  );
-}
-
-export function MapLegend({ showPhones }: { showPhones: boolean }) {
-  return (
-    <ul
-      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"
-      style={{ color: "var(--spark-text-secondary)" }}
-      aria-label="What the pins mean"
-    >
-      {LEGEND_ORDER.map((status) => (
-        <li key={status} className="inline-flex items-center gap-1.5">
-          <StatusPin status={status} size={16} />
-          {STATUS_META[status].label}
-        </li>
-      ))}
-      {showPhones ? (
-        <li className="inline-flex items-center gap-1.5">
-          <PhoneDot size={12} />
-          Ambassador's phone
-        </li>
-      ) : null}
-    </ul>
   );
 }
 

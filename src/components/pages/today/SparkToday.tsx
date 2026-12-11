@@ -1,4 +1,5 @@
 import {
+  lazy,
   Suspense,
   startTransition,
   useCallback,
@@ -12,7 +13,7 @@ import {
   useQueryLoader,
   type PreloadedQuery,
 } from "react-relay/hooks";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Check, Copy, Download } from "lucide-react";
 import Layout from "@/layout/Layout";
 import { DashboardSkeleton } from "@/layout/PageSkeletons";
@@ -45,7 +46,9 @@ import {
   useTerritoryStore,
 } from "@/store/territoryStore";
 import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
-import TodayMapView, { MapLegend, StatusPin } from "./TodayMapView";
+import { MapLegend, StatusPin } from "./TodayMapPinLegend";
+
+const TodayMapView = lazy(() => import("./TodayMapView"));
 import {
   STATUS_META,
   baMarkers,
@@ -122,12 +125,14 @@ function EventRow({
   people,
   onShowOnMap,
   rowRef,
+  returnState,
 }: {
   event: TodayEvent;
   selected: boolean;
   people: string[];
   onShowOnMap: (uuid: string) => void;
   rowRef: (el: HTMLLIElement | null) => void;
+  returnState: { from: string; fromLabel: string };
 }) {
   const onMap = event.position !== null;
   const noShow = event.status === "no_show";
@@ -215,6 +220,7 @@ function EventRow({
         {onMap ? null : <span>No map position</span>}
         <Link
           to={`/event/view/${event.uuid}`}
+          state={returnState}
           className="underline"
           style={{ color: "var(--spark-text-secondary)" }}
         >
@@ -288,6 +294,14 @@ const Inner: React.FC<{
   now: Date;
 }> = ({ apiKey, pingQueryRef, shiftQueryRef, lowStockQueryRef, now }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnState = useMemo(
+    () => ({
+      from: `${location.pathname}${location.search}`,
+      fromLabel: "Today",
+    }),
+    [location.pathname, location.search],
+  );
   const { tenantId } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
   const { isClient } = useSparkRole();
@@ -517,8 +531,8 @@ const Inner: React.FC<{
   }, []);
   const closeCard = useCallback(() => setSelectedUuid(null), []);
   const openEvent = useCallback(
-    (uuid: string) => navigate(`/event/view/${uuid}`),
-    [navigate],
+    (uuid: string) => navigate(`/event/view/${uuid}`, { state: returnState }),
+    [navigate, returnState],
   );
 
   const tiles = todayShowsGroundTiles(counts) ? (
@@ -748,19 +762,30 @@ const Inner: React.FC<{
             }`}
           >
             <div className="relative flex-1 min-h-0">
-              <TodayMapView
-                apiKey={apiKey}
-                pins={filteredPins}
-                bas={filteredBas}
-                fitKey={filteredPinSet}
-                scope={scope}
-                selectedUuid={selectedUuid}
-                focus={focus}
-                nameOf={nameOf}
-                onSelectPin={selectFromMap}
-                onCloseCard={closeCard}
-                onOpenEvent={openEvent}
-              />
+              <Suspense
+                fallback={
+                  <div
+                    className="absolute inset-0 grid place-items-center text-xs"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Loading map…
+                  </div>
+                }
+              >
+                <TodayMapView
+                  apiKey={apiKey}
+                  pins={filteredPins}
+                  bas={filteredBas}
+                  fitKey={filteredPinSet}
+                  scope={scope}
+                  selectedUuid={selectedUuid}
+                  focus={focus}
+                  nameOf={nameOf}
+                  onSelectPin={selectFromMap}
+                  onCloseCard={closeCard}
+                  onOpenEvent={openEvent}
+                />
+              </Suspense>
             </div>
             <div
               className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5"
@@ -849,6 +874,7 @@ const Inner: React.FC<{
                   selected={e.uuid === selectedUuid}
                   people={peopleLines(e, nameOf)}
                   onShowOnMap={showOnMap}
+                  returnState={returnState}
                   rowRef={(el) => {
                     if (el) rowEls.current.set(e.uuid, el);
                     else rowEls.current.delete(e.uuid);

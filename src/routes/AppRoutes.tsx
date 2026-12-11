@@ -744,6 +744,11 @@ const RequestsLinks = {
       isPublic: false,
     },
     {
+      path: "/request/create",
+      component: <Navigate to="/requests/create" replace />,
+      isPublic: false,
+    },
+    {
       path: "/requests/bulk-upload",
       component: <SparkBulkUpload />,
       isPublic: false,

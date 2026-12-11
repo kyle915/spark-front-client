@@ -162,6 +162,34 @@ export const ProviderMobileSubmitPage: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedVisitUuid, setSubmittedVisitUuid] = useState<string | null>(null);
   const hydratedRef = useRef(false);
+  const submittingRef = useRef(false);
+  const liveObjectUrlsRef = useRef<Set<string>>(new Set());
+
+  const revokeObjectUrl = (url: string | null | undefined) => {
+    if (!url) return;
+    liveObjectUrlsRef.current.delete(url);
+    if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const revokeAttachments = (items: ReadonlyArray<PreparedAttachment>) => {
+    for (const item of items) {
+      revokeObjectUrl(item.thumbUrl);
+    }
+  };
+
+  useEffect(() => {
+    const urls = liveObjectUrlsRef.current;
+    return () => {
+      for (const url of urls) {
+        if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+          URL.revokeObjectURL(url);
+        }
+      }
+      urls.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -192,8 +220,14 @@ export const ProviderMobileSubmitPage: React.FC = () => {
     setProductSpendAmount(fresh.productSpendAmount);
     setSupplySpendAmount(fresh.supplySpendAmount);
     setIsReceiptItemized(fresh.isReceiptItemized);
-    setPhotos([]);
-    setReceipts([]);
+    setPhotos((prev) => {
+      revokeAttachments(prev);
+      return [];
+    });
+    setReceipts((prev) => {
+      revokeAttachments(prev);
+      return [];
+    });
     setSubmitError(null);
     setSubmittedVisitUuid(null);
     setRestoredDraft(false);
@@ -323,6 +357,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
           thumbFile && typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
             ? URL.createObjectURL(thumbFile)
             : null;
+        if (thumbUrl) liveObjectUrlsRef.current.add(thumbUrl);
         prepared.push({
           id: `${target}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           file: snap,
@@ -339,16 +374,41 @@ export const ProviderMobileSubmitPage: React.FC = () => {
         });
       }
     }
+    const mergeCapped = (prev: PreparedAttachment[]) => {
+      const combined = [...prev, ...prepared];
+      if (combined.length > 20) {
+        revokeAttachments(combined.slice(20));
+        return combined.slice(0, 20);
+      }
+      return combined;
+    };
     if (target === "photos") {
-      setPhotos((prev) => [...prev, ...prepared].slice(0, 20));
+      setPhotos(mergeCapped);
     } else {
-      setReceipts((prev) => [...prev, ...prepared].slice(0, 20));
+      setReceipts(mergeCapped);
     }
     setOptimizing(null);
   };
 
+  const removePhoto = (id: string) => {
+    setPhotos((prev) => {
+      const removed = prev.find((item) => item.id === id);
+      if (removed?.thumbUrl) revokeObjectUrl(removed.thumbUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  };
+
+  const removeReceipt = (id: string) => {
+    setReceipts((prev) => {
+      const removed = prev.find((item) => item.id === id);
+      if (removed?.thumbUrl) revokeObjectUrl(removed.thumbUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!isOnline) {
       setSubmitError(
         lang === "es"
@@ -357,6 +417,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
       );
       return;
     }
+    submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -423,6 +484,14 @@ export const ProviderMobileSubmitPage: React.FC = () => {
       } else {
         clearLocalDraft(code);
         setRestoredDraft(false);
+        setPhotos((prev) => {
+          revokeAttachments(prev);
+          return [];
+        });
+        setReceipts((prev) => {
+          revokeAttachments(prev);
+          return [];
+        });
         setSubmittedVisitUuid(data.visit_uuid ?? "submitted");
       }
     } catch {
@@ -430,6 +499,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
         "Network error while uploading — your draft is still saved on this device so you can retry safely.",
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -784,9 +854,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                     <button
                       type="button"
                       aria-label={`Remove ${p.file.name}`}
-                      onClick={() =>
-                        setPhotos((prev) => prev.filter((item) => item.id !== p.id))
-                      }
+                      onClick={() => removePhoto(p.id)}
                       className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 text-white text-xs leading-none flex items-center justify-center border-0 cursor-pointer"
                     >
                       ×
@@ -827,9 +895,7 @@ export const ProviderMobileSubmitPage: React.FC = () => {
                       <button
                         type="button"
                         aria-label={`Remove ${r.file.name}`}
-                        onClick={() =>
-                          setReceipts((prev) => prev.filter((item) => item.id !== r.id))
-                        }
+                        onClick={() => removeReceipt(r.id)}
                         className="text-slate-400 hover:text-white bg-transparent border-0 cursor-pointer p-0"
                       >
                         ×

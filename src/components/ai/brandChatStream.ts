@@ -36,7 +36,84 @@ export type StreamBrandChatReply = {
 export type StreamBrandChatCallbacks = {
   onStatus?: (label: string, stage?: string, tool?: string) => void;
   onDelta?: (text: string) => void;
+  onConversationId?: (id: string) => void;
 };
+
+export type StreamBrandChatResult =
+  | {
+      readonly kind: "reply";
+      readonly reply: StreamBrandChatReply;
+    }
+  | {
+      readonly kind: "aborted";
+    }
+  | {
+      readonly kind: "http_error";
+      readonly status: number;
+      readonly code: string | null;
+      readonly message: string;
+      readonly retryAfterSec: number | null;
+      readonly fallbackEligible: boolean;
+    }
+  | {
+      readonly kind: "stream_interrupted";
+      readonly partialText: string;
+      readonly conversationId: string | null;
+    };
+
+const FALLBACK_ELIGIBLE_HTTP_STATUSES = new Set([404, 405, 502, 503]);
+
+function parseRetryAfterHeader(
+  headerValue: string | null,
+  body: Record<string, unknown> | null,
+): number | null {
+  if (headerValue) {
+    const trimmed = headerValue.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const secs = Number.parseInt(trimmed, 10);
+      if (Number.isFinite(secs) && secs > 0) return secs;
+    } else {
+      const targetMs = Date.parse(trimmed);
+      if (Number.isFinite(targetMs)) {
+        const diffSec = Math.ceil((targetMs - Date.now()) / 1000);
+        if (diffSec > 0) return diffSec;
+      }
+    }
+  }
+  const rawBodyRetry = body?.retryAfterSec ?? body?.retry_after ?? body?.retryAfter;
+  if (typeof rawBodyRetry === "number" && Number.isFinite(rawBodyRetry) && rawBodyRetry > 0) {
+    return Math.ceil(rawBodyRetry);
+  }
+  if (typeof rawBodyRetry === "string" && /^\d+$/.test(rawBodyRetry.trim())) {
+    const secs = Number.parseInt(rawBodyRetry.trim(), 10);
+    if (Number.isFinite(secs) && secs > 0) return secs;
+  }
+  return null;
+}
+
+function defaultHttpErrorMessage(status: number, retryAfterSec: number | null): string {
+  if (status === 429) {
+    return retryAfterSec
+      ? `Too many requests — try again in ${retryAfterSec}s.`
+      : "Too many requests — slow down and try again shortly.";
+  }
+  if (status === 401) {
+    return "Your session expired. Sign in again to use Ask Spark.";
+  }
+  if (status === 403) {
+    return "Ask Spark isn't available for this account.";
+  }
+  if (status === 400) {
+    return "Ask Spark couldn't process that request.";
+  }
+  return "Couldn't reach Ask Spark. Try again.";
+}
+
+function isAbortError(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (!err || typeof err !== "object") return false;
+  return (err as { name?: string }).name === "AbortError";
+}
 
 function readStorage(key: string): string | null {
   if (typeof localStorage === "undefined") return null;
@@ -127,10 +204,10 @@ function buildAuthHeaders(): Record<string, string> {
 /**
  * Stream an Ask Spark turn over SSE (`POST /api/brand-chat/stream`).
  *
- * Returns the authoritative grounded `StreamBrandChatReply` once `event: done`
- * arrives, or `null` whenever streaming is unavailable / rejected / interrupted
- * before completion — signalling the caller to fall back transparently to the
- * standard GraphQL `AskBrandChatMutation`.
+ * Returns a structured discriminated `StreamBrandChatResult` so callers only
+ * fall back to the GraphQL `AskBrandChatMutation` when `fallbackEligible` is
+ * explicitly `true` (HTTP 404/405/502/503 or pre-token network failure), and
+ * never double-execute on 400/401/403/429 or mid-stream drops.
  */
 export async function streamBrandChat(
   params: {
@@ -144,9 +221,18 @@ export async function streamBrandChat(
     endpointOverride?: string;
   },
   callbacks: StreamBrandChatCallbacks = {},
-): Promise<StreamBrandChatReply | null> {
+): Promise<StreamBrandChatResult> {
   const url = brandChatStreamUrl(params.endpointOverride);
-  if (!url || typeof fetch === "undefined") return null;
+  if (!url || typeof fetch === "undefined") {
+    return {
+      kind: "http_error",
+      status: 0,
+      code: "stream_unavailable",
+      message: "Streaming endpoint unavailable.",
+      retryAfterSec: null,
+      fallbackEligible: true,
+    };
+  }
 
   let response: Response;
   try {
@@ -170,19 +256,117 @@ export async function streamBrandChat(
       body: JSON.stringify(bodyPayload),
       signal: params.signal,
     });
-  } catch {
-    return null;
+  } catch (err) {
+    if (isAbortError(err, params.signal)) {
+      return { kind: "aborted" };
+    }
+    return {
+      kind: "http_error",
+      status: 0,
+      code: "network_error",
+      message: "Couldn't reach Ask Spark. Try again.",
+      retryAfterSec: null,
+      fallbackEligible: true,
+    };
+  }
+
+  if (!response.ok) {
+    let body: Record<string, unknown> | null = null;
+    try {
+      const parsed = (await response.json()) as unknown;
+      if (parsed && typeof parsed === "object") {
+        body = parsed as Record<string, unknown>;
+      }
+    } catch {
+      /* non-JSON error body */
+    }
+    const status = response.status;
+    const retryAfterSec = parseRetryAfterHeader(
+      response.headers.get("retry-after"),
+      body,
+    );
+    const code =
+      typeof body?.error === "string"
+        ? body.error
+        : typeof body?.code === "string"
+          ? body.code
+          : null;
+    const rawMsg =
+      typeof body?.reason === "string" && body.reason.trim()
+        ? body.reason.trim()
+        : typeof body?.message === "string" && body.message.trim()
+          ? body.message.trim()
+          : "";
+    return {
+      kind: "http_error",
+      status,
+      code,
+      message: rawMsg || defaultHttpErrorMessage(status, retryAfterSec),
+      retryAfterSec,
+      fallbackEligible: FALLBACK_ELIGIBLE_HTTP_STATUSES.has(status),
+    };
   }
 
   const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
-  if (!response.ok || !response.body || !contentType.includes("text/event-stream")) {
-    return null;
+  if (!response.body || !contentType.includes("text/event-stream")) {
+    return {
+      kind: "http_error",
+      status: response.status,
+      code: "non_sse_response",
+      message: "Streaming endpoint returned an unexpected response.",
+      retryAfterSec: null,
+      fallbackEligible: true,
+    };
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
   let doneReply: StreamBrandChatReply | null = null;
+  let partialText = "";
+  let activeConversationId: string | null = params.conversationId ?? null;
+  let streamErrored = false;
+
+  const processEvent = (ev: { event: string; data: string }) => {
+    let payload: Record<string, unknown> | null = null;
+    try {
+      payload = JSON.parse(ev.data) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (!payload || typeof payload !== "object") return;
+
+    if (ev.event === "status") {
+      const cid =
+        typeof payload.conversationId === "string" && payload.conversationId.trim()
+          ? payload.conversationId.trim()
+          : typeof payload.conversation_id === "string" &&
+              payload.conversation_id.trim()
+            ? payload.conversation_id.trim()
+            : null;
+      if (cid) {
+        activeConversationId = cid;
+        callbacks.onConversationId?.(cid);
+      }
+      const label = typeof payload.label === "string" ? payload.label : "";
+      const stage = typeof payload.stage === "string" ? payload.stage : undefined;
+      const tool = typeof payload.tool === "string" ? payload.tool : undefined;
+      if (label) callbacks.onStatus?.(label, stage, tool);
+    } else if (ev.event === "delta") {
+      const text = typeof payload.text === "string" ? payload.text : "";
+      if (text) {
+        partialText += text;
+        callbacks.onDelta?.(text);
+      }
+    } else if (ev.event === "done") {
+      doneReply = payload as unknown as StreamBrandChatReply;
+      if (doneReply.conversationId) {
+        activeConversationId = doneReply.conversationId;
+      }
+    } else if (ev.event === "error") {
+      streamErrored = true;
+    }
+  };
 
   try {
     while (true) {
@@ -192,26 +376,13 @@ export async function streamBrandChat(
         const parsed = parseSseChunk(buffer);
         buffer = parsed.rest;
         for (const ev of parsed.events) {
-          let payload: Record<string, unknown> | null = null;
-          try {
-            payload = JSON.parse(ev.data) as Record<string, unknown>;
-          } catch {
-            continue;
-          }
-          if (!payload || typeof payload !== "object") continue;
-
-          if (ev.event === "status") {
-            const label = typeof payload.label === "string" ? payload.label : "";
-            const stage = typeof payload.stage === "string" ? payload.stage : undefined;
-            const tool = typeof payload.tool === "string" ? payload.tool : undefined;
-            if (label) callbacks.onStatus?.(label, stage, tool);
-          } else if (ev.event === "delta") {
-            const text = typeof payload.text === "string" ? payload.text : "";
-            if (text) callbacks.onDelta?.(text);
-          } else if (ev.event === "done") {
-            doneReply = payload as unknown as StreamBrandChatReply;
-          } else if (ev.event === "error") {
-            return null;
+          processEvent(ev);
+          if (streamErrored) {
+            return {
+              kind: "stream_interrupted",
+              partialText,
+              conversationId: activeConversationId,
+            };
           }
         }
       }
@@ -221,17 +392,25 @@ export async function streamBrandChat(
     if (buffer.trim()) {
       const trailing = parseSseChunk(`${buffer}\n\n`);
       for (const ev of trailing.events) {
-        if (ev.event === "done") {
-          try {
-            doneReply = JSON.parse(ev.data) as StreamBrandChatReply;
-          } catch {
-            /* ignore malformed trailing frame */
-          }
+        processEvent(ev);
+        if (streamErrored) {
+          return {
+            kind: "stream_interrupted",
+            partialText,
+            conversationId: activeConversationId,
+          };
         }
       }
     }
-  } catch {
-    return null;
+  } catch (err) {
+    if (isAbortError(err, params.signal)) {
+      return { kind: "aborted" };
+    }
+    return {
+      kind: "stream_interrupted",
+      partialText,
+      conversationId: activeConversationId,
+    };
   } finally {
     try {
       reader.releaseLock();
@@ -240,5 +419,15 @@ export async function streamBrandChat(
     }
   }
 
-  return doneReply;
+  if (params.signal?.aborted) {
+    return { kind: "aborted" };
+  }
+  if (doneReply) {
+    return { kind: "reply", reply: doneReply };
+  }
+  return {
+    kind: "stream_interrupted",
+    partialText,
+    conversationId: activeConversationId,
+  };
 }

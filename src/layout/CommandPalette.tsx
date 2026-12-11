@@ -40,7 +40,16 @@ import {
   Download,
   BookOpen,
   Briefcase,
+  CreditCard,
+  DollarSign,
   Eye,
+  Images,
+  Megaphone,
+  Package,
+  ShieldCheck,
+  Ticket,
+  TrendingUp,
+  UserPlus,
 } from "lucide-react";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { fetchSwitchableTenants } from "@/hooks/useAdoptRecordTenant";
@@ -91,6 +100,8 @@ type CommandEntry = {
   to: string;
   clientTo?: string;
   adminOnly?: boolean;
+  staffOnly?: boolean;
+  hideForAgency?: boolean;
   Icon: React.ComponentType<{
     size?: number;
     className?: string;
@@ -101,6 +112,12 @@ type CommandEntry = {
   actionBadge?: string;
   run?: () => void | Promise<void>;
 };
+
+const AGENCY_ROLES = new Set([
+  "provider_manager",
+  "provider_rep",
+  "field_contributor",
+]);
 
 const ENTRIES: CommandEntry[] = [
   { id: "dashboard", label: "Dashboard", hint: "Ops pulse · pace · program KPIs", to: "/", clientTo: "/client-dashboard", Icon: LayoutDashboard, keywords: "home overview work insights kpis analytics" },
@@ -136,6 +153,20 @@ const ENTRIES: CommandEntry[] = [
   { id: "plans", label: "Plans", hint: "Program plans", to: "/plans", Icon: ListChecks, keywords: "plans programs" },
   { id: "plans-billing", label: "Plans & Billing", hint: "Workspace plan tiers & subscription billing", to: "/plans-billing", Icon: Briefcase, keywords: "plans billing subscription tier upgrade seats", adminOnly: true },
   { id: "help-knowledge", label: "AI Knowledge Base", hint: "Help articles, knowledge gaps & embeddings", to: "/help-knowledge", Icon: BookOpen, keywords: "ai knowledge base help articles gaps embeddings kb", adminOnly: true },
+  { id: "inventory", label: "Inventory & Kits", hint: "Sample stock, demo kits & storage tracking", to: "/inventory", Icon: Package, keywords: "inventory kits sample stock storage fulfillment", staffOnly: true },
+  { id: "sample-stock", label: "Sample Stock", hint: "Market sample cases on hand & weeks of supply", to: "/sample-stock", Icon: Package, keywords: "sample stock runway cases supply inventory markets", hideForAgency: true },
+  { id: "people-compliance", label: "Compliance Queue", hint: "Ambassador credentials, IDs & expiring permits", to: "/people/compliance", Icon: ShieldCheck, keywords: "compliance credentials permits certifications expiring", staffOnly: true },
+  { id: "people-pending", label: "Pending Ambassadors", hint: "Review and approve new BA applicants", to: "/people/pending", Icon: UserPlus, keywords: "pending ambassadors applicants onboarding approve ba", staffOnly: true },
+  { id: "billing", label: "Billing & Invoices", hint: "Invoices, billing history & payment status", to: "/billing", Icon: DollarSign, keywords: "billing invoices statements payments ar", hideForAgency: true },
+  { id: "payments", label: "Payments · Wingspan", hint: "Ambassador payouts & Wingspan disbursements", to: "/payments", Icon: CreditCard, keywords: "payments wingspan payouts disbursements ba pay", staffOnly: true },
+  { id: "finance-queue", label: "Finance Queue", hint: "Exception queue for unmatched costs & proofs", to: "/finance-queue", Icon: ShieldCheck, keywords: "finance queue exceptions reconciliation costs audit", hideForAgency: true },
+  { id: "demo-costs", label: "Demo Costs", hint: "Actual cost per activation & rate rollups", to: "/demo-costs", Icon: DollarSign, keywords: "demo costs economics spend rate card cost per sample", hideForAgency: true },
+  { id: "pnl", label: "Event P&L", hint: "Labor & receipt margin breakdown per event", to: "/pnl", Icon: TrendingUp, keywords: "pnl profit loss margin labor economics cost", staffOnly: true },
+  { id: "field-marketing", label: "Field Marketing", hint: "Field plan board, tactics & Ignite booking", to: "/field-marketing", Icon: Megaphone, keywords: "field marketing plans torch rmm guerilla seeding" },
+  { id: "photos", label: "Photos", hint: "Field proof photo gallery across recaps", to: "/photos", Icon: Images, keywords: "photos gallery proof pictures images wall" },
+  { id: "reports-rebates", label: "Rebates & Trial", hint: "Consumer receipt redemptions & QR signage", to: "/reports/rebates", Icon: Ticket, keywords: "rebates trial receipt redemptions qr coupon cash back", hideForAgency: true },
+  { id: "shelf-voice", label: "Shelf & Voice", hint: "On-shelf OSA, MSRP drift & shopper feedback", to: "/shelf-voice", Icon: Store, keywords: "shelf voice osa oos msrp price tag drift shopper feedback" },
+  { id: "buyer-report", label: "Buyer Report", hint: "Store performance, POS lift & buyer decks", to: "/buyer-report", Icon: BarChart3, keywords: "buyer report store performance qbr deck recommendations pos", hideForAgency: true },
   { id: "create", label: "Create Request", hint: "Submit a new request for the current tenant", to: "/requests/create", Icon: Plus, keywords: "new request submit" },
 ];
 
@@ -216,7 +247,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const canToggleRole = Boolean(sparkRole.canToggleRole);
   const setRole =
     typeof sparkRole.setRole === "function" ? sparkRole.setRole : null;
-  const { user, tenantId, tenantUuid, tenantSlug, tenantMeta } = useAuthStore();
+  const { user, tenantId, tenantUuid, tenantSlug, tenantMeta, workspaceRole } =
+    useAuthStore();
+  const isAgencyUser =
+    isClient &&
+    Boolean(workspaceRole && AGENCY_ROLES.has(workspaceRole.toLowerCase()));
   const missingRecapsOn = showsMissingRecaps(
     tenantSlug,
     tenantMeta?.requestUrlName,
@@ -589,7 +624,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         Icon: CalendarPlus,
         keywords: "book demo repeat tasting request store activation schedule visit",
         actionBadge: "↵ BOOK",
-        run: () => navigate("/request/create"),
+        run: () => navigate("/requests/create"),
       },
       {
         id: "action-approved-recaps-csv",
@@ -956,7 +991,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const q = query.toLowerCase().trim();
     const visible = ENTRIES.filter(
       (e) =>
-        !(isClient && e.adminOnly) &&
+        !(isClient && (e.adminOnly || e.staffOnly)) &&
+        !(isAgencyUser && e.hideForAgency) &&
         !(e.id === "recaps-missing" && !missingRecapsOn),
     ).map((e) =>
       isClient && e.clientTo ? { ...e, to: e.clientTo } : e,
@@ -1005,6 +1041,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     searchBuckets,
     recents,
     isClient,
+    isAgencyUser,
     missingRecapsOn,
   ]);
 

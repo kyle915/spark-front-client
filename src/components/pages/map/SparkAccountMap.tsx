@@ -9,6 +9,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type UIEvent,
 } from "react";
 import {
   ChevronDown,
@@ -157,6 +159,9 @@ function shortDay(iso: string | null): string | null {
 }
 
 const LIST_ROWS = 200;
+const VIRTUAL_RAIL_THRESHOLD = 80;
+const ESTIMATED_RAIL_ROW_HEIGHT = 128;
+const VIRTUAL_RAIL_OVERSCAN = 8;
 const EMPTY_PROSPECTS: ReadonlyArray<ProspectPin> = [];
 
 function downloadAccountMapCsv(
@@ -900,6 +905,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [bannerOpen, setBannerOpen] = useState(false);
   const mapStageRef = useRef<HTMLDivElement | null>(null);
   const listScrollRef = useRef<HTMLUListElement | null>(null);
+  const [railScrollTop, setRailScrollTop] = useState(0);
+  const [railViewportHeight, setRailViewportHeight] = useState(640);
+  const railScrollRafRef = useRef<number | null>(null);
   const mapDragOriginRef = useRef<{ x: number; y: number } | null>(null);
   const mapBoundsTimerRef = useRef<number | null>(null);
   const [mapMoved, setMapMoved] = useState(false);
@@ -1040,6 +1048,105 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     if (visibleSlice.some((s) => s.key === selectedKey)) return null;
     return sortedListStores.find((s) => s.key === selectedKey) ?? null;
   }, [selectedKey, visibleSlice, sortedListStores]);
+
+  const hasListStores = listStores.length > 0;
+  useEffect(() => {
+    const el = listScrollRef.current;
+    if (!el || !hasListStores) return;
+    const syncHeight = () => {
+      const h = el.clientHeight;
+      if (h > 0) setRailViewportHeight((prev) => (Math.abs(prev - h) > 4 ? h : prev));
+    };
+    syncHeight();
+    if (typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasListStores]);
+
+  useEffect(() => {
+    return () => {
+      if (railScrollRafRef.current != null) {
+        window.cancelAnimationFrame(railScrollRafRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    setRailScrollTop(0);
+    if (listScrollRef.current) listScrollRef.current.scrollTop = 0;
+  }, [scope, listSortKey, activeMapBounds]);
+
+  const handleRailScroll = useCallback((e: UIEvent<HTMLUListElement>) => {
+    const top = e.currentTarget.scrollTop;
+    if (railScrollRafRef.current != null) {
+      window.cancelAnimationFrame(railScrollRafRef.current);
+    }
+    railScrollRafRef.current = window.requestAnimationFrame(() => {
+      railScrollRafRef.current = null;
+      setRailScrollTop(top);
+    });
+  }, []);
+
+  const virtualRail = useMemo(() => {
+    if (visibleSlice.length <= VIRTUAL_RAIL_THRESHOLD) {
+      return {
+        virtualized: false,
+        items: visibleSlice,
+        topSpacerPx: 0,
+        bottomSpacerPx: 0,
+      };
+    }
+    const total = visibleSlice.length;
+    const rowsInView = Math.max(1, Math.ceil(railViewportHeight / ESTIMATED_RAIL_ROW_HEIGHT));
+    const maxStart = Math.max(0, total - rowsInView);
+    const rawStart =
+      Math.floor(railScrollTop / ESTIMATED_RAIL_ROW_HEIGHT) - VIRTUAL_RAIL_OVERSCAN;
+    const startIdx = Math.max(0, Math.min(rawStart, maxStart));
+    const endIdx = Math.min(
+      total,
+      Math.max(
+        startIdx + rowsInView + VIRTUAL_RAIL_OVERSCAN * 2,
+        Math.ceil((railScrollTop + railViewportHeight) / ESTIMATED_RAIL_ROW_HEIGHT) +
+          VIRTUAL_RAIL_OVERSCAN,
+      ),
+    );
+    return {
+      virtualized: true,
+      items: visibleSlice.slice(startIdx, endIdx),
+      topSpacerPx: startIdx * ESTIMATED_RAIL_ROW_HEIGHT,
+      bottomSpacerPx: Math.max(0, (total - endIdx) * ESTIMATED_RAIL_ROW_HEIGHT),
+    };
+  }, [visibleSlice, railScrollTop, railViewportHeight]);
+
+  const scrollStoreIntoView = useCallback(
+    (key: string, smooth = false) => {
+      const rowEl = rowEls.current.get(key);
+      if (rowEl) {
+        rowEl.scrollIntoView({
+          block: "nearest",
+          behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto",
+        });
+        return;
+      }
+      const listEl = listScrollRef.current;
+      if (!listEl) return;
+      const idx = visibleSlice.findIndex((s) => s.key === key);
+      if (idx >= 0) {
+        const targetTop = Math.max(
+          0,
+          idx * ESTIMATED_RAIL_ROW_HEIGHT - Math.floor(railViewportHeight / 3),
+        );
+        listEl.scrollTo({ top: targetTop, behavior: "auto" });
+        setRailScrollTop(targetTop);
+      } else {
+        listEl.scrollTo({ top: 0, behavior: "auto" });
+        setRailScrollTop(0);
+      }
+    },
+    [visibleSlice, railViewportHeight],
+  );
+
   const listShown = useMemo(() => storeCounts(listStores), [listStores]);
   const secondaryFilterCount =
     (overdueOnly ? 1 : 0) +
@@ -1058,18 +1165,13 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     setSelectedKey(key);
     setFocus((f) => ({ key, n: (f?.n ?? 0) + 1 }));
   }, []);
-  const selectFromMap = useCallback((key: string) => {
-    setSelectedKey(key);
-    const rowEl = rowEls.current.get(key);
-    if (rowEl) {
-      rowEl.scrollIntoView({
-        block: "nearest",
-        behavior: "auto",
-      });
-    } else {
-      listScrollRef.current?.scrollTo({ top: 0 });
-    }
-  }, []);
+  const selectFromMap = useCallback(
+    (key: string) => {
+      setSelectedKey(key);
+      scrollStoreIntoView(key, false);
+    },
+    [scrollStoreIntoView],
+  );
   const closeCard = useCallback(() => setSelectedKey(null), []);
 
   const stepPin = useCallback(
@@ -1078,12 +1180,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       if (!nextKey) return;
       setSelectedKey(nextKey);
       setFocus((f) => ({ key: nextKey, n: (f?.n ?? 0) + 1 }));
-      rowEls.current.get(nextKey)?.scrollIntoView({
-        block: "nearest",
-        behavior: prefersReducedMotion() ? "auto" : "smooth",
-      });
+      scrollStoreIntoView(nextKey, true);
     },
-    [placedFiltered, selectedKey],
+    [placedFiltered, selectedKey, scrollStoreIntoView],
   );
 
   // `[` / `]` keyboard pin stepping across placed Account Map pins.
@@ -1150,6 +1249,72 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       });
     },
     [openStoreSheet],
+  );
+
+  const handleRailKeyDown = useCallback(
+    (e: ReactKeyboardEvent<HTMLUListElement>) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (visibleSlice.length === 0) return;
+        e.preventDefault();
+        const curIdx = selectedKey
+          ? visibleSlice.findIndex((s) => s.key === selectedKey)
+          : -1;
+        const nextIdx =
+          e.key === "ArrowDown"
+            ? curIdx < 0
+              ? 0
+              : Math.min(visibleSlice.length - 1, curIdx + 1)
+            : curIdx < 0
+              ? visibleSlice.length - 1
+              : Math.max(0, curIdx - 1);
+        const nextStore = visibleSlice[nextIdx];
+        if (!nextStore) return;
+        setSelectedKey(nextStore.key);
+        if (nextStore.position) {
+          setFocus((f) => ({ key: nextStore.key, n: (f?.n ?? 0) + 1 }));
+        }
+        listScrollRef.current?.focus({ preventScroll: true });
+        const rowEl = rowEls.current.get(nextStore.key);
+        if (rowEl) {
+          rowEl.scrollIntoView({
+            block: "nearest",
+            behavior: prefersReducedMotion() ? "auto" : "smooth",
+          });
+        } else if (listScrollRef.current) {
+          const nextTop =
+            e.key === "ArrowDown"
+              ? Math.max(
+                  0,
+                  (nextIdx + 1) * ESTIMATED_RAIL_ROW_HEIGHT - railViewportHeight,
+                )
+              : Math.max(0, nextIdx * ESTIMATED_RAIL_ROW_HEIGHT);
+          listScrollRef.current.scrollTo({ top: nextTop, behavior: "auto" });
+          setRailScrollTop(nextTop);
+        }
+        return;
+      }
+      if (e.key === "Enter" && tag !== "BUTTON" && tag !== "A") {
+        const active =
+          (selectedKey
+            ? visibleSlice.find((s) => s.key === selectedKey) ?? pinnedSelectedStore
+            : null) ?? null;
+        if (!active) return;
+        e.preventDefault();
+        openProfile(active);
+      }
+    },
+    [visibleSlice, selectedKey, pinnedSelectedStore, railViewportHeight, openProfile],
   );
   const toWaveStore = useCallback(
     (s: Store): WaveTargetStore => ({
@@ -2354,7 +2519,15 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
               ) : null}
             </div>
           ) : (
-            <ul ref={listScrollRef} className="overflow-y-auto flex-1">
+            <ul
+              ref={listScrollRef}
+              tabIndex={0}
+              aria-label="Store list — use Up and Down arrow keys to step stores and Enter to open store profile"
+              onScroll={virtualRail.virtualized ? handleRailScroll : undefined}
+              onKeyDown={handleRailKeyDown}
+              className="overflow-y-auto flex-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              style={{ outlineColor: "var(--spark-text)" }}
+            >
               {pinnedSelectedStore ? (
                 <StoreRow
                   key={`pinned-${pinnedSelectedStore.key}`}
@@ -2370,7 +2543,17 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   onRegisterRow={registerRowEl}
                 />
               ) : null}
-              {visibleSlice.map((s) => (
+              {virtualRail.topSpacerPx > 0 ? (
+                <li
+                  aria-hidden="true"
+                  style={{
+                    height: virtualRail.topSpacerPx,
+                    listStyle: "none",
+                    pointerEvents: "none",
+                  }}
+                />
+              ) : null}
+              {virtualRail.items.map((s) => (
                 <StoreRow
                   key={s.key}
                   store={s}
@@ -2385,6 +2568,16 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   onRegisterRow={registerRowEl}
                 />
               ))}
+              {virtualRail.bottomSpacerPx > 0 ? (
+                <li
+                  aria-hidden="true"
+                  style={{
+                    height: virtualRail.bottomSpacerPx,
+                    listStyle: "none",
+                    pointerEvents: "none",
+                  }}
+                />
+              ) : null}
               {listStores.length > visibleListCount ? (
                 <li className="px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2" style={{ color: "var(--spark-text-meta)" }}>
                   <span>

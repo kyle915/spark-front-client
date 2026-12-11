@@ -47,7 +47,11 @@ import SparkHubTabs from "@/shared/SparkHubTabs";
 import SparkSheet from "@/shared/SparkSheet";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import PresentModeControl from "@/shared/PresentModeControl";
-import { REPORTS_HUB_TABS, STORE_BUYER_SUBTABS } from "@/shared/sparkHubNav";
+import {
+  REPORTS_HUB_TABS,
+  STORE_BUYER_SUBTABS,
+  type HubTabItem,
+} from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useBuyerPackStore } from "@/store/buyerPackStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -94,6 +98,7 @@ const BuyerReportBody: React.FC<{
   setMarketFilter: (v: string) => void;
   providerUuid: string;
   setProviderUuid: (v: string) => void;
+  cacheBreaker: number;
   fetchKey: string | number;
   bump: () => void;
 }> = ({
@@ -106,6 +111,7 @@ const BuyerReportBody: React.FC<{
   setMarketFilter,
   providerUuid,
   setProviderUuid,
+  cacheBreaker,
   fetchKey,
   bump,
 }) => {
@@ -133,7 +139,10 @@ const BuyerReportBody: React.FC<{
       providerUuid: providerUuid || null,
       ...territoryArgs,
     },
-    { fetchPolicy: "store-or-network", fetchKey },
+    {
+      fetchPolicy: cacheBreaker > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
   );
   const ws = data?.workspaceOverview;
   const report = data?.weeklyBuyerStoreReport;
@@ -1447,15 +1456,59 @@ const BuyerReportBody: React.FC<{
   );
 };
 
+const VALID_BUYER_RANGES = new Set<PilotRangeKey>([
+  "all",
+  "30d",
+  "90d",
+  "ytd",
+  "custom",
+]);
+
+function parseBuyerRangeParam(raw: string | null): PilotRangeKey {
+  if (raw && VALID_BUYER_RANGES.has(raw as PilotRangeKey)) {
+    return raw as PilotRangeKey;
+  }
+  return "all";
+}
+
+function withBuyerPeriodQuery(
+  tabs: readonly HubTabItem[],
+  currentPath: string,
+  range: PilotRangeKey,
+  from: string,
+  to: string,
+): HubTabItem[] {
+  const qs = new URLSearchParams();
+  if (range !== "all") qs.set("range", range);
+  if (range === "custom") {
+    if (from) qs.set("from", from);
+    if (to) qs.set("to", to);
+  }
+  const suffix = qs.toString();
+  if (!suffix) return [...tabs];
+  return tabs.map((tab) => {
+    const paths = tab.matchPaths ?? [tab.to];
+    if (paths.includes(currentPath)) return tab;
+    const sep = tab.to.includes("?") ? "&" : "?";
+    return { ...tab, to: `${tab.to}${sep}${suffix}` };
+  });
+}
+
 export const BuyerReportPage: React.FC = () => {
   const tenantId = useAuthStore((s) => s.tenantId);
   const tenantName = useAuthStore(
     (s) => s.tenantMeta?.requestUrlName || s.tenantSlug || "Active workspace",
   );
-  const [searchParams] = useSearchParams();
-  const [range, setRange] = useState<PilotRangeKey>("all");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [range, setRange] = useState<PilotRangeKey>(() =>
+    parseBuyerRangeParam(searchParams.get("range")),
+  );
+  const [customStart, setCustomStart] = useState(
+    () => searchParams.get("from") ?? "",
+  );
+  const [customEnd, setCustomEnd] = useState(
+    () => searchParams.get("to") ?? "",
+  );
   const [retailerFilter, setRetailerFilter] = useState(
     () => searchParams.get("retailer") ?? "",
   );
@@ -1472,6 +1525,30 @@ export const BuyerReportPage: React.FC = () => {
   const [fetchKey, setFetchKey] = useState(0);
   const [exportingFormat, setExportingFormat] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    const setOrDelete = (k: string, v: string) => {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    };
+    setOrDelete("range", range === "all" ? "" : range);
+    setOrDelete("from", range === "custom" ? customStart.trim() : "");
+    setOrDelete("to", range === "custom" ? customEnd.trim() : "");
+    setOrDelete("retailer", debouncedRetailerFilter.trim());
+    setOrDelete("market", debouncedMarketFilter.trim());
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [
+    range,
+    customStart,
+    customEnd,
+    debouncedRetailerFilter,
+    debouncedMarketFilter,
+    searchParams,
+    setSearchParams,
+  ]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -1524,11 +1601,34 @@ export const BuyerReportPage: React.FC = () => {
     }
   };
 
+  const hubTabs = useMemo(
+    () =>
+      withBuyerPeriodQuery(
+        REPORTS_HUB_TABS,
+        "/buyer-report",
+        range,
+        customStart,
+        customEnd,
+      ),
+    [range, customStart, customEnd],
+  );
+  const subTabs = useMemo(
+    () =>
+      withBuyerPeriodQuery(
+        STORE_BUYER_SUBTABS,
+        "/buyer-report",
+        range,
+        customStart,
+        customEnd,
+      ),
+    [range, customStart, customEnd],
+  );
+
   return (
     <div className="space-y-5 w-full spark-scale">
       <div data-present-hide="true" className="flex flex-wrap items-center gap-2">
-        <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
-        <SparkHubTabs tabs={STORE_BUYER_SUBTABS} ariaLabel="Store & buyer views" />
+        <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
+        <SparkHubTabs tabs={subTabs} ariaLabel="Store & buyer views" />
       </div>
 
       <SparkPageHeader
@@ -1623,6 +1723,12 @@ export const BuyerReportPage: React.FC = () => {
           ...(retailerFilter ? { retailerFilter } : {}),
           ...(marketFilter ? { marketFilter } : {}),
           ...(providerUuid ? { providerUuid } : {}),
+          ...(scope.active && scope.states.length > 0
+            ? { states: scope.states.join(",") }
+            : {}),
+          ...(scope.active && scope.chains.length > 0
+            ? { chains: scope.chains.join(",") }
+            : {}),
         }}
         onApply={(f) => {
           startTransition(() => {
@@ -1632,6 +1738,24 @@ export const BuyerReportPage: React.FC = () => {
             setRetailerFilter(f.retailerFilter ?? "");
             setMarketFilter(f.marketFilter ?? "");
             setProviderUuid(f.providerUuid ?? "");
+            if (f.states !== undefined || f.chains !== undefined) {
+              const nextStates = (f.states ?? "")
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const nextChains = (f.chains ?? "")
+                .split(",")
+                .map((c) => c.trim())
+                .filter(Boolean);
+              useTerritoryStore.getState().setTerritory({
+                states: nextStates,
+                chains: nextChains,
+                mode:
+                  nextStates.length > 0 || nextChains.length > 0
+                    ? "territory"
+                    : "national",
+              });
+            }
           });
         }}
       />
@@ -1651,6 +1775,7 @@ export const BuyerReportPage: React.FC = () => {
             setMarketFilter={(v) => setMarketFilter(v)}
             providerUuid={providerUuid}
             setProviderUuid={(v) => startTransition(() => setProviderUuid(v))}
+            cacheBreaker={fetchKey}
             fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
             bump={() => startTransition(() => setFetchKey((k) => k + 1))}
           />

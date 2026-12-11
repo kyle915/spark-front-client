@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useLazyLoadQuery } from "react-relay/hooks";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
+import { fetchQuery } from "relay-runtime";
 import { useNavigate } from "react-router";
 import { Copy, Download } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -70,16 +71,52 @@ const fmtDate = (raw: string | null | undefined) => {
   }
 };
 
-const JobsInner: React.FC = () => {
+const JOBS_PAGE_SIZE = 200;
+
+function mapJobsFromResponse(
+  payload: JobsQueryType["response"] | null | undefined,
+): JobRow[] {
+  return (
+    payload?.jobs?.edges
+      ?.map((e) => e?.node)
+      ?.filter((n): n is NonNullable<typeof n> => Boolean(n))
+      ?.map((n) => {
+        const status: JobRow["status"] = n.closed
+          ? "confirmed"
+          : n.ongoing
+            ? "filling"
+            : "open";
+        const when = [fmtDate(n.startDate), fmtDate(n.endDate)]
+          .filter(Boolean)
+          .join(" – ");
+        return {
+          uuid: String(n.uuid),
+          code: `JOB-${(n.code ?? String(n.id)).toString().slice(-4).toUpperCase()}`,
+          venue: n.event?.name ?? n.name ?? "—",
+          when: when || "—",
+          startDateIso: n.startDate ?? null,
+          endDateIso: n.endDate ?? null,
+          role: n.jobTitle?.name ?? "Brand Ambassador",
+          status,
+          urgent: !n.closed && !n.ongoing,
+          relayId: String(n.id),
+        };
+      }) ?? []
+  );
+}
+
+const JobsInner: React.FC<{
+  fetchKey: number;
+  onRefresh: () => void;
+}> = ({ fetchKey, onRefresh }) => {
   const navigate = useNavigate();
+  const environment = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
   const { tenantId } = useAuthStore();
   const { isAdmin } = useSparkRole();
   const [statusFilter, setStatusFilter] = useState<"all" | JobRow["status"]>("all");
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
-  // Bumped after a delete to refetch the board so the removed job drops off.
-  const [fetchKey, setFetchKey] = useState(0);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -109,41 +146,104 @@ const JobsInner: React.FC = () => {
     label: string;
   } | null>(null);
 
-  const data = useLazyLoadQuery<JobsQueryType>(
-    JobsQuery,
-    { first: 50, filters: tenantId ? { tenantId } : null },
-    { fetchPolicy: "store-and-network", fetchKey },
+  const filters = useMemo(
+    () => (tenantId ? { tenantId } : null),
+    [tenantId],
   );
 
-  const jobs: JobRow[] = useMemo(() => {
-    return (
-      data?.jobs?.edges
-        ?.map((e) => e?.node)
-        ?.filter((n): n is NonNullable<typeof n> => Boolean(n))
-        ?.map((n) => {
-          const status: JobRow["status"] = n.closed
-            ? "confirmed"
-            : n.ongoing
-              ? "filling"
-              : "open";
-          const when = [fmtDate(n.startDate), fmtDate(n.endDate)]
-            .filter(Boolean)
-            .join(" – ");
-          return {
-            uuid: String(n.uuid),
-            code: `JOB-${(n.code ?? String(n.id)).toString().slice(-4).toUpperCase()}`,
-            venue: n.event?.name ?? n.name ?? "—",
-            when: when || "—",
-            startDateIso: n.startDate ?? null,
-            endDateIso: n.endDate ?? null,
-            role: n.jobTitle?.name ?? "Brand Ambassador",
-            status,
-            urgent: !n.closed && !n.ongoing,
-            relayId: String(n.id),
-          };
-        }) ?? []
+  const data = useLazyLoadQuery<JobsQueryType>(
+    JobsQuery,
+    { first: JOBS_PAGE_SIZE, filters },
+    {
+      fetchPolicy: fetchKey > 0 ? "network-only" : "store-and-network",
+      fetchKey,
+    },
+  );
+
+  const page1Jobs = useMemo(() => mapJobsFromResponse(data), [data]);
+  const [extraJobs, setExtraJobs] = useState<JobRow[]>([]);
+  const [endCursor, setEndCursor] = useState<string | null>(
+    () => data?.jobs?.pageInfo?.endCursor ?? null,
+  );
+  const [hasNextPage, setHasNextPage] = useState<boolean>(() =>
+    Boolean(data?.jobs?.pageInfo?.hasNextPage && data?.jobs?.pageInfo?.endCursor),
+  );
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
+
+  const page1Key = [
+    tenantId ?? "",
+    String(fetchKey),
+    data?.jobs?.pageInfo?.endCursor ?? "",
+    String(Boolean(data?.jobs?.pageInfo?.hasNextPage)),
+  ].join("|");
+
+  useEffect(() => {
+    setExtraJobs([]);
+    setEndCursor(data?.jobs?.pageInfo?.endCursor ?? null);
+    setHasNextPage(
+      Boolean(data?.jobs?.pageInfo?.hasNextPage && data?.jobs?.pageInfo?.endCursor),
     );
-  }, [data]);
+    loadingMoreRef.current = false;
+    // page1Key captures tenant/refetch/first-page cursor state without resetting
+    // appended pages on unrelated re-renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
+  }, [page1Key]);
+
+  const jobs: JobRow[] = useMemo(() => {
+    if (extraJobs.length === 0) return page1Jobs;
+    const seen = new Set(page1Jobs.map((j) => j.uuid));
+    const merged = [...page1Jobs];
+    for (const j of extraJobs) {
+      if (!seen.has(j.uuid)) {
+        seen.add(j.uuid);
+        merged.push(j);
+      }
+    }
+    return merged;
+  }, [page1Jobs, extraJobs]);
+
+  const totalJobs = data?.jobs?.totalCount ?? jobs.length;
+
+  const handleLoadMore = useCallback(async () => {
+    if (!hasNextPage || !endCursor || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const next = await fetchQuery<JobsQueryType>(
+        environment,
+        JobsQuery,
+        { first: JOBS_PAGE_SIZE, after: endCursor, filters },
+        { fetchPolicy: "network-only" },
+      ).toPromise();
+      const mapped = mapJobsFromResponse(next);
+      setExtraJobs((prev) => {
+        const seen = new Set(prev.map((j) => j.uuid));
+        const appended = [...prev];
+        for (const item of mapped) {
+          if (!seen.has(item.uuid)) {
+            seen.add(item.uuid);
+            appended.push(item);
+          }
+        }
+        return appended;
+      });
+      const nextCursor = next?.jobs?.pageInfo?.endCursor ?? null;
+      const nextHasMore = Boolean(
+        next?.jobs?.pageInfo?.hasNextPage && nextCursor,
+      );
+      setEndCursor(nextCursor);
+      setHasNextPage(nextHasMore);
+    } catch (err) {
+      showAlert(
+        err instanceof Error ? err.message : "Could not load more jobs.",
+        "error",
+      );
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [hasNextPage, endCursor, environment, filters, showAlert]);
 
   const stats = useMemo(() => {
     const today = todayYmd();
@@ -403,6 +503,22 @@ const JobsInner: React.FC = () => {
         </div>
       ))}
 
+      {hasNextPage && endCursor ? (
+        <div className="flex items-center justify-between gap-3 pt-2 flex-wrap">
+          <p className="text-xs tab-num" style={{ color: "var(--spark-text-meta)" }}>
+            Showing {jobs.length} of {totalJobs} jobs
+          </p>
+          <button
+            type="button"
+            disabled={loadingMore}
+            onClick={() => void handleLoadMore()}
+            className="spark-btn-ghost !py-2 !px-4 !text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {loadingMore ? "Loading more jobs…" : "Load more jobs"}
+          </button>
+        </div>
+      ) : null}
+
       {deleteTarget && (
         <Suspense fallback={null}>
           <DeleteJobModal
@@ -411,7 +527,7 @@ const JobsInner: React.FC = () => {
             onClose={() => setDeleteTarget(null)}
             onDeleted={() => {
               setDeleteTarget(null);
-              setFetchKey((k) => k + 1);
+              onRefresh();
             }}
           />
         </Suspense>
@@ -423,6 +539,10 @@ const JobsInner: React.FC = () => {
 
 export default function SparkJobs() {
   const navigate = useNavigate();
+  // Keep fetchKey above Suspense so a suspending refetch after delete cannot
+  // remount JobsInner and reset the key back to 0.
+  const [fetchKey, setFetchKey] = useState(0);
+  const handleRefresh = useCallback(() => setFetchKey((k) => k + 1), []);
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
@@ -454,7 +574,7 @@ export default function SparkJobs() {
             </div>
           }
         >
-          <JobsInner />
+          <JobsInner fetchKey={fetchKey} onRefresh={handleRefresh} />
         </Suspense>
       </div>
     </Layout>

@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Calendar, Check, Copy, Download, PanelRight } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { formatEventDate } from "@/utils/eventLabel";
@@ -197,6 +197,11 @@ const ApprovalRow: React.FC<{
   onToggleSelected,
   onQuickPeek,
 }) => {
+  const location = useLocation();
+  const returnState = {
+    from: `${location.pathname}${location.search}`,
+    fromLabel: "Approvals",
+  };
   const reviewTo =
     row.kind === "custom"
       ? `/recap/view-custom/${row.uuid}`
@@ -427,6 +432,7 @@ const ApprovalRow: React.FC<{
         </button>
         <Link
           to={reviewTo}
+          state={returnState}
           className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition"
           style={{
             background: "rgba(var(--spark-ink-rgb),0.06)",
@@ -515,6 +521,7 @@ const ApprovalRow: React.FC<{
             ) : (
               <Link
                 to={reviewTo}
+                state={returnState}
                 className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition"
                 style={{
                   background: "var(--spark-ok-bg, transparent)",
@@ -769,6 +776,7 @@ const ClientApprovalsMerged: React.FC<{
   onCountChange,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
   const [peekApproving, setPeekApproving] = useState(false);
   const rows: PendingRecap[] = useMemo(() => {
@@ -1507,6 +1515,12 @@ const ClientApprovalsMerged: React.FC<{
                   item.kind === "custom"
                     ? `/recap/view-custom/${item.uuid}`
                     : `/recap/view/${item.uuid}`,
+                  {
+                    state: {
+                      from: `${location.pathname}${location.search}`,
+                      fromLabel: "Approvals",
+                    },
+                  },
                 );
               }}
             />
@@ -1903,6 +1917,7 @@ const ClientRequestApprovalsInner: React.FC<{
   onCountChange?: (count: number) => void;
 }> = ({ scope, onResetToNational, onCountChange }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { tenantId } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
   const [decidedIds, setDecidedIds] = useState<Set<string>>(() => new Set());
@@ -2685,7 +2700,12 @@ const ClientRequestApprovalsInner: React.FC<{
               )
             }
             onOpenFull={(item) =>
-              navigate(item.fullHref, { state: { from: "/my-approvals" } })
+              navigate(item.fullHref, {
+                state: {
+                  from: `${location.pathname}${location.search}`,
+                  fromLabel: "Approvals",
+                },
+              })
             }
             onApprove={async () => {
               if (approvingPeekId) return;

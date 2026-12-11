@@ -1876,6 +1876,8 @@ function CheckedInFlow({
     priority: LAYER_PRIORITY.TOP,
   });
 
+  const clockingRef = useRef(false);
+
   const clock = async (
     kind: "in" | "out",
     opts?: {
@@ -1884,6 +1886,10 @@ function CheckedInFlow({
       tappedAt?: string;
     },
   ) => {
+    if (clockingRef.current) return;
+    clockingRef.current = true;
+    let dispatched = false;
+    try {
     const confirmFar = Boolean(opts?.confirmFar);
     setMsg(null);
     if (confirmFar) setGeofencePrompt(null);
@@ -2016,32 +2022,47 @@ function CheckedInFlow({
         if (kind === "in") setInPhase("idle");
         setMsg("Network error. Try again.");
       } finally {
+        clockingRef.current = false;
         setBusy("");
       }
     };
     if (opts?.overrideCoords) {
+      dispatched = true;
       void withCoords(opts.overrideCoords);
     } else if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => void withCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
-        (geoErr) => {
-          if (geoErr?.code === 1) {
-            setGpsDenied(true);
-            setShowLocationGuide(true);
-          }
-          reportFieldIssue({
-            origin: apiOrigin(),
-            code,
-            kind: geoErr?.code === 1 ? "gps_denied" : "gps_timeout",
-            detail: `clock ${kind}`,
-            session: token,
-          });
-          void withCoords({});
-        },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
-      );
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => void withCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+          (geoErr) => {
+            if (geoErr?.code === 1) {
+              setGpsDenied(true);
+              setShowLocationGuide(true);
+            }
+            reportFieldIssue({
+              origin: apiOrigin(),
+              code,
+              kind: geoErr?.code === 1 ? "gps_denied" : "gps_timeout",
+              detail: `clock ${kind}`,
+              session: token,
+            });
+            void withCoords({});
+          },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+        );
+        dispatched = true;
+      } catch {
+        dispatched = true;
+        void withCoords({});
+      }
     } else {
+      dispatched = true;
       void withCoords({});
+    }
+    } finally {
+      if (!dispatched) {
+        clockingRef.current = false;
+        setBusy("");
+      }
     }
   };
 

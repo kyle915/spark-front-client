@@ -27,6 +27,13 @@ import type { UsersQuery as UsersQueryType } from "@api/queries/__generated__/Us
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import useSparkRole from "@/hooks/useSparkRole";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import useLinkedSheetUrl from "@/hooks/useLinkedSheetUrl";
@@ -84,6 +91,7 @@ import {
   trackerSortToServer,
   trackerStatusCount,
   trackerStatusToServer,
+  trackerTerritoryKey,
   VALID_TRACKER_DATE_RANGES,
   type TrackerCustomRange,
   type TrackerDateRange,
@@ -2002,6 +2010,7 @@ const TrackerStatusCountsLoader: React.FC<{
   marketFilter: string;
   schedulingFilter: string;
   planId: string | null;
+  territoryScope: ActiveTerritoryScope;
   refreshKey?: number;
   onCounts: (counts: Record<string, number>, total: number) => void;
   onMarkets: (markets: string[]) => void;
@@ -2014,6 +2023,7 @@ const TrackerStatusCountsLoader: React.FC<{
   marketFilter,
   schedulingFilter,
   planId,
+  territoryScope,
   refreshKey = 0,
   onCounts,
   onMarkets,
@@ -2023,6 +2033,15 @@ const TrackerStatusCountsLoader: React.FC<{
     return m ? m[1].toUpperCase() : null;
   }, [search]);
 
+  const territoryArgs = useMemo(
+    () => territoryFilterArgs(territoryScope),
+    [territoryScope],
+  );
+  const territoryKey = useMemo(
+    () => trackerTerritoryKey(territoryArgs.states, territoryArgs.chains),
+    [territoryArgs],
+  );
+
   const filters = useMemo(() => {
     const dateBounds = reqNeedle
       ? {}
@@ -2031,6 +2050,7 @@ const TrackerStatusCountsLoader: React.FC<{
       tenantId,
       rmmAsigned: rmmFilter === "all" ? null : rmmFilter,
       ...dateBounds,
+      ...territoryArgs,
       // Status intentionally omitted — trackerStatusCounts ignores it
       // server-side too, but don't send a chip filter that could confuse
       // future schema changes.
@@ -2047,6 +2067,7 @@ const TrackerStatusCountsLoader: React.FC<{
     rmmFilter,
     dateRange,
     customRange,
+    territoryArgs,
     schedulingFilter,
     marketFilter,
     planId,
@@ -2065,6 +2086,7 @@ const TrackerStatusCountsLoader: React.FC<{
         marketFilter,
         planId ?? "",
         search,
+        territoryKey,
         refreshKey,
       ].join("|"),
     [
@@ -2076,6 +2098,7 @@ const TrackerStatusCountsLoader: React.FC<{
       marketFilter,
       planId,
       search,
+      territoryKey,
       refreshKey,
     ],
   );
@@ -2124,6 +2147,7 @@ const MasterTrackerInner: React.FC<{
   schedulingFilter: string;
   recapFilter: TrackerRecapFilter;
   planId: string | null;
+  territoryScope: ActiveTerritoryScope;
   mentionables: Mentionable[];
   listRefreshKey: number;
   selectedIds?: Set<string>;
@@ -2153,6 +2177,7 @@ const MasterTrackerInner: React.FC<{
   schedulingFilter,
   recapFilter,
   planId,
+  territoryScope,
   mentionables,
   listRefreshKey,
   selectedIds,
@@ -2178,6 +2203,15 @@ const MasterTrackerInner: React.FC<{
     return m ? m[1].toUpperCase() : null;
   }, [search]);
 
+  const territoryArgs = useMemo(
+    () => territoryFilterArgs(territoryScope),
+    [territoryScope],
+  );
+  const territoryKey = useMemo(
+    () => trackerTerritoryKey(territoryArgs.states, territoryArgs.chains),
+    [territoryArgs],
+  );
+
   const serverFilters = useMemo(() => {
     if (!tenantId) return null;
     const dateBounds = reqNeedle
@@ -2191,6 +2225,7 @@ const MasterTrackerInner: React.FC<{
       ...dateBounds,
       ...statusBounds,
       ...sortBounds,
+      ...territoryArgs,
       schedulingStatus:
         reqNeedle || !isSchedulingStatus(schedulingFilter)
           ? null
@@ -2206,6 +2241,7 @@ const MasterTrackerInner: React.FC<{
     customRange,
     activeStatus,
     sortMode,
+    territoryArgs,
     schedulingFilter,
     marketFilter,
     planId,
@@ -2226,6 +2262,7 @@ const MasterTrackerInner: React.FC<{
         marketFilter,
         planId ?? "",
         search,
+        territoryKey,
         listRefreshKey,
       ].join("|"),
     [
@@ -2239,6 +2276,7 @@ const MasterTrackerInner: React.FC<{
       marketFilter,
       planId,
       search,
+      territoryKey,
       listRefreshKey,
     ],
   );
@@ -2592,14 +2630,17 @@ export default function MasterTracker() {
   const { tenantId, tenantSlug, tenantMeta } = useAuthStore();
   const torchProgram = isTorchTenant(tenantSlug, tenantMeta?.requestUrlName);
   const { isClient, isAdmin } = useSparkRole();
+  const territoryScope = useActiveTerritoryScope();
+  const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialUrlState = parseTrackerUrlParams(searchParams);
+  const initialQ = (searchParams.get("q") ?? "").trim();
   const [activeStatus, setActiveStatus] = useState<string>(
     initialUrlState.status,
   );
   const [groupBy, setGroupBy] = useState<TrackerGroupBy>("none");
-  const [search, setSearch] = useState<string>("");
-  const [searchInput, setSearchInput] = useState<string>("");
+  const [search, setSearch] = useState<string>(initialQ);
+  const [searchInput, setSearchInput] = useState<string>(initialQ);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [isFilterPending, startFilterTransition] = useTransition();
   const [cancelDemoOpen, setCancelDemoOpen] = useState(false);
@@ -2659,6 +2700,7 @@ export default function MasterTracker() {
   const planParam = searchParams.get("plan");
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
+  const qParam = searchParams.get("q");
   useEffect(() => {
     const parsed = parseTrackerUrlParams(searchParams);
     setActiveStatus(parsed.status);
@@ -2666,8 +2708,13 @@ export default function MasterTracker() {
     setCustomRange(parsed.customRange);
     setMarketFilter(parsed.market);
     setPlanId(parsed.planId);
+    if (qParam != null) {
+      const cleaned = qParam.trim();
+      setSearch(cleaned);
+      setSearchInput(cleaned);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusParam, whenParam, marketParam, planParam, fromParam, toParam]);
+  }, [statusParam, whenParam, marketParam, planParam, fromParam, toParam, qParam]);
 
   const [markets, setMarkets] = useState<string[]>([]);
   // Scheduling-status filter — server-side via schedulingStatus.
@@ -3070,10 +3117,12 @@ export default function MasterTracker() {
     [],
   );
 
+  const hasClientSideNarrowing = typeFilter !== "all" || recapFilter !== "all";
   const exportMatching = trackerExportMatching(
     search,
     visibleRows.length,
     trackerStatusCount(activeStatus, counts, total),
+    hasClientSideNarrowing,
   );
   const exportScope = trackerExportScope(visibleRows.length, exportMatching);
   const sliceSummary = useMemo(
@@ -3095,7 +3144,6 @@ export default function MasterTracker() {
         : null,
     [rmmFilter, rmmList],
   );
-  const hasClientSideNarrowing = typeFilter !== "all" || recapFilter !== "all";
   const sliceScopeText = useMemo(() => {
     if (visibleRows.length === 0) return "0 rows";
     if (!hasClientSideNarrowing && exportMatching > visibleRows.length) {
@@ -3566,6 +3614,14 @@ export default function MasterTracker() {
           }
         />
 
+        {territoryScope.active ? (
+          <TerritoryScopeBadge
+            scope={territoryScope}
+            onResetToNational={() => setTerritoryMode("national")}
+            className="mb-3"
+          />
+        ) : null}
+
         {torchProgram ? <ProgramSwitch active="retail" /> : null}
 
         <div className="sticky top-0 z-20 flex flex-col spark-sticky-filters spark-tracker-filters">
@@ -3936,6 +3992,7 @@ export default function MasterTracker() {
               marketFilter={marketFilter}
               schedulingFilter={schedulingFilter}
               planId={planId}
+              territoryScope={territoryScope}
               refreshKey={refetchTick}
               onCounts={handleCounts}
               onMarkets={setMarkets}
@@ -4132,6 +4189,7 @@ export default function MasterTracker() {
             schedulingFilter={schedulingFilter}
             recapFilter={recapFilter}
             planId={planId}
+            territoryScope={territoryScope}
             selectedIds={selectedIds}
             onToggleSelect={toggleSelect}
             onToggleSelectAllVisible={toggleSelectAllVisible}

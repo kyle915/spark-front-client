@@ -16,6 +16,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
@@ -23,6 +24,11 @@ import {
 } from "react";
 import { useParams } from "react-router";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import {
+  RECEIPT_UPLOAD_PREP,
+  prepareImageForUpload,
+  snapshotFileToMemory,
+} from "@/utils/compressImageForUpload";
 import { useRealtimeVoice } from "@/components/pages/checkin/useRealtimeVoice";
 import { tenantLogoPlate } from "@/layout/tenantLogo";
 import {
@@ -427,6 +433,7 @@ export default function TrainingHub() {
   const [credTitle, setCredTitle] = useState("");
   const [credExpiresOn, setCredExpiresOn] = useState("");
   const [credUploading, setCredUploading] = useState(false);
+  const uploadingRef = useRef(false);
   const [credMsg, setCredMsg] = useState<string | null>(null);
   const [credWarnings, setCredWarnings] = useState<string[]>([]);
   const [credErr, setCredErr] = useState<string | null>(null);
@@ -606,19 +613,26 @@ export default function TrainingHub() {
   };
 
   const handleCredentialUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (!file || uploadingRef.current) return;
     if (!baEmail.trim() && !baPhone.trim()) {
       setCredErr("Enter your name and email or cell number above first.");
       return;
     }
+    uploadingRef.current = true;
     writeSavedIdentity({ name: baName.trim(), email: baEmail.trim(), phone: baPhone.trim() });
     setCredUploading(true);
     setCredErr(null);
     setCredMsg(null);
     setCredWarnings([]);
     try {
+      const isPdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
+      let uploadFile: File = file;
+      if (!isPdf) {
+        const memFile = await snapshotFileToMemory(file);
+        uploadFile = await prepareImageForUpload(memFile, RECEIPT_UPLOAD_PREP);
+      }
       const fd = new FormData();
       fd.append("docType", credType);
       if (credTitle.trim()) fd.append("title", credTitle.trim());
@@ -626,11 +640,18 @@ export default function TrainingHub() {
       fd.append("name", baName.trim());
       fd.append("email", baEmail.trim());
       fd.append("phone", baPhone.trim());
-      fd.append("file", file);
-      const res = await fetch(
-        `${apiOrigin()}/api/public/training/${encodeURIComponent(code)}/credentials/upload`,
-        { method: "POST", body: fd },
-      );
+      fd.append("file", uploadFile);
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
+      let res: Response;
+      try {
+        res = await fetch(
+          `${apiOrigin()}/api/public/training/${encodeURIComponent(code)}/credentials/upload`,
+          { method: "POST", body: fd, signal: controller.signal },
+        );
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         message?: string;
@@ -652,9 +673,14 @@ export default function TrainingHub() {
         setCredExpiresOn("");
         void checkBaStatus(baEmail.trim(), baPhone.trim());
       }
-    } catch {
-      setCredErr("You appear offline — try uploading again when you have signal.");
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        setCredErr("Upload timed out — check your signal and try again.");
+      } else {
+        setCredErr("You appear offline — try uploading again when you have signal.");
+      }
     } finally {
+      uploadingRef.current = false;
       setCredUploading(false);
     }
   };
@@ -1842,7 +1868,7 @@ export default function TrainingHub() {
               {credUploading ? "Uploading…" : "Upload Credential Photo / PDF"}
               <input
                 type="file"
-                accept="image/*,application/pdf"
+                accept="image/*,application/pdf,.heic,.heif"
                 disabled={credUploading}
                 onChange={(e) => void handleCredentialUpload(e)}
                 style={{ display: "none" }}

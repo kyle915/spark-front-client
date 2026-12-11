@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s36o",
+    date: "December 11, 2026",
+    title: "Backend Accuracy & Hypercorn Hardening, Live Board Timezone Alignment, Recap SKU Cleanup & Mobile Check-In/HEIC Guards",
+    staffOnly: true,
+    items: [
+      "Shipped backend data accuracy, SQL, Hypercorn off-thread, distributor-scope, and AI/Vision fixes across Ask Spark tools, reports, and recap pipelines, plus Relay `fetchKey` live refresh so approvals, recaps, and plans stay fresh without stale cache views.",
+      "Aligned Live Board clock and punch readouts to venue timezones, cleaned up cross-brand SKU grids in Recap editing alongside 1-click Save & Approve, and upgraded Staffing job pagination to step smoothly without hard page reloads.",
+      "Hardened Check-In, Training Hub, Compliance Queue, Case Drop, and Provider Mobile Submit with `.HEIC`/`.HEIF` memory snapshotting, compression, 45s upload timeouts, `<RecapPhotoImg>` credential previews, synchronous double-tap locks (`inFlightSubmitRef`, `clockingRef`, `submittingRef`), indoor GPS timeout guidance, blob URL cleanup, mobile bottom-dock clearance (`SparkInbox` & `PublicRecap`), virtualized 3,500-door Account Map store rail with arrow-key stepping, and lazy map/PPTX bundle diets (`SparkToday` & `PublicPitch`).",
+    ],
+  },
+  {
     id: "2026-12-10s35o",
     date: "December 10, 2026",
     title: "Ask Spark & MCP Scorecard Fix, Full Territory Parity, Off-Thread Async/AI Sweep, Ops Safety Guards & Complete Admin Ledger Parity",
@@ -444,6 +455,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s36o",
+  "2026-12-11s36",
   "2026-12-10s35o",
   "2026-12-10s35",
   "2026-12-10s34o",

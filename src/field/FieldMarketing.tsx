@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { MoreHorizontal } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -229,16 +229,58 @@ function currentMonthKey(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+const VALID_STATUS_FILTERS = new Set<FieldPlanQuickFilter>([
+  "all",
+  "draft",
+  "booked",
+  "needs_results",
+  "missing_address",
+]);
+
+const VALID_SORT_KEYS = new Set<FieldPlanSortKey>([
+  "date",
+  "market",
+  "rmm",
+  "activity",
+  "name",
+  "days",
+  "cans",
+  "pours",
+  "cases",
+  "emails",
+  "status",
+]);
+
+function parseStatusFilterParam(raw: string | null): FieldPlanQuickFilter {
+  if (raw && VALID_STATUS_FILTERS.has(raw as FieldPlanQuickFilter)) {
+    return raw as FieldPlanQuickFilter;
+  }
+  return "all";
+}
+
+function parseSortKeyParam(raw: string | null): FieldPlanSortKey | null {
+  if (raw && VALID_SORT_KEYS.has(raw as FieldPlanSortKey)) {
+    return raw as FieldPlanSortKey;
+  }
+  return null;
+}
+
 export default function FieldMarketing() {
   const { tenantId } = useAuthStore();
   const { isClient } = useSparkRole();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [resultsFor, setResultsFor] = useState<FmEvent | null>(null);
   // Default: all plans (no date filter). Optional month narrows the table + KPIs.
-  const [month, setMonth] = useState("");
-  const [marketFilter, setMarketFilter] = useState("");
-  const [tactic, setTactic] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<FieldPlanQuickFilter>("all");
+  const [month, setMonth] = useState(() => {
+    const raw = searchParams.get("month") ?? "";
+    return /^\d{4}-\d{2}$/.test(raw) ? raw : "";
+  });
+  const [marketFilter, setMarketFilter] = useState(() => searchParams.get("market") ?? "");
+  const [tactic, setTactic] = useState(() => searchParams.get("tactic") ?? "");
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") ?? "");
+  const [statusFilter, setStatusFilter] = useState<FieldPlanQuickFilter>(() =>
+    parseStatusFilterParam(searchParams.get("status")),
+  );
   const [briefCopied, setBriefCopied] = useState(false);
   const [showDeleted, setShowDeleted] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -256,7 +298,9 @@ export default function FieldMarketing() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loggingId, setLoggingId] = useState<string | null>(null);
   const [showPlanForm, setShowPlanForm] = useState(false);
-  const [view, setView] = useState<"list" | "calendar">("list");
+  const [view, setView] = useState<"list" | "calendar">(() =>
+    searchParams.get("view") === "calendar" ? "calendar" : "list",
+  );
   const [exportQuarter, setExportQuarter] = useState("");
   const [exporting, setExporting] = useState(false);
   const [confirmRow, setConfirmRow] = useState<FmEvent | null>(null);
@@ -277,11 +321,45 @@ export default function FieldMarketing() {
     emails: "",
     setupDay: false,
   });
-  const [sortKey, setSortKey] = useState<FieldPlanSortKey | null>(null);
-  const [sortDir, setSortDir] = useState<FieldPlanSortDir>("desc");
+  const [sortKey, setSortKey] = useState<FieldPlanSortKey | null>(() =>
+    parseSortKeyParam(searchParams.get("sort")),
+  );
+  const [sortDir, setSortDir] = useState<FieldPlanSortDir>(() =>
+    searchParams.get("dir") === "asc" ? "asc" : "desc",
+  );
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const loadSeq = useRef(0);
   const formRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    const setOrDelete = (key: string, val: string) => {
+      if (val) next.set(key, val);
+      else next.delete(key);
+    };
+    setOrDelete("month", month);
+    setOrDelete("market", marketFilter);
+    setOrDelete("tactic", tactic);
+    setOrDelete("status", statusFilter === "all" ? "" : statusFilter);
+    setOrDelete("q", searchQuery.trim());
+    setOrDelete("view", view === "list" ? "" : view);
+    setOrDelete("sort", sortKey ?? "");
+    setOrDelete("dir", sortKey ? sortDir : "");
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [
+    month,
+    marketFilter,
+    tactic,
+    statusFilter,
+    searchQuery,
+    view,
+    sortKey,
+    sortDir,
+    searchParams,
+    setSearchParams,
+  ]);
 
   useEffect(() => {
     if (!openActionMenuId) return;
@@ -730,9 +808,16 @@ export default function FieldMarketing() {
         activity: tactic || null,
         includeDeleted: false,
       });
-      const rows = (data.fieldMarketing.events ?? []).filter((row) =>
+      const tacticFiltered = (data.fieldMarketing.events ?? []).filter((row) =>
         matchesTactic(row.activity, tactic),
       );
+      const filteredRows = filterFieldPlanRows(tacticFiltered, {
+        query: searchQuery,
+        statusFilter,
+      });
+      const rows = sortKey
+        ? sortFieldPlanRows(filteredRows, sortKey, sortDir)
+        : filteredRows;
       const stamp = quarter || month || "all";
       downloadCsv(`torch-field-marketing-${stamp}.csv`, fieldMarketingCsv(rows));
     } catch (err) {
@@ -903,8 +988,14 @@ export default function FieldMarketing() {
             >
               {exporting ? "Exporting…" : "Export CSV"}
             </button>
-            <button type="button" className="spark-btn-ghost" onClick={openNewForm}>
-              {showPlanForm && !editingId ? "Close form" : "Add to plan"}
+            <button
+              type="button"
+              className={
+                selectedDraftIds.length === 0 ? "spark-btn-primary" : "spark-btn-ghost"
+              }
+              onClick={openNewForm}
+            >
+              {showPlanForm && !editingId ? "Close form" : "+ Add to plan"}
             </button>
             {selectedDraftIds.length ? (
               <button
@@ -919,7 +1010,9 @@ export default function FieldMarketing() {
             ) : null}
             <button
               type="button"
-              className="spark-btn-primary"
+              className={
+                selectedDraftIds.length > 0 ? "spark-btn-primary" : "spark-btn-ghost"
+              }
               disabled={submitting || selectedDraftIds.length === 0}
               onClick={() => void pushToIgnite(selectedDraftIds)}
             >
@@ -1291,7 +1384,7 @@ export default function FieldMarketing() {
                     </td>
                   </tr>
                 ) : null}
-                {sortedVisibleEvents.map((row) => {
+                {sortedVisibleEvents.map((row, rowIndex) => {
                   const isDraft = row.status !== "submitted";
                   const booked = isBooked(row);
                   const metrics = effectiveFieldPlanMetrics(row);
@@ -1306,6 +1399,9 @@ export default function FieldMarketing() {
                   const isForecastOpen = forecastId === row.id;
                   const isLogOpen = loggingId === row.id;
                   const isMenuOpen = openActionMenuId === row.id;
+                  const flipMenuUp =
+                    sortedVisibleEvents.length >= 2 &&
+                    rowIndex >= sortedVisibleEvents.length - 2;
                   return (
                     <Fragment key={row.id}>
                     <tr
@@ -1489,9 +1585,9 @@ export default function FieldMarketing() {
                               to={`/request/view/${row.requestUuid}`}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors no-underline hover:underline underline-offset-2"
                               style={{
-                                color: "var(--spark-text)",
-                                background: "var(--spark-surface)",
-                                border: "1px solid var(--spark-border)",
+                                color: "var(--spark-ok-ink)",
+                                background: "var(--spark-ok-bg)",
+                                border: "1px solid var(--spark-ok-border)",
                               }}
                               title="Open the request"
                             >
@@ -1503,26 +1599,26 @@ export default function FieldMarketing() {
                               style={
                                 row.requestCancelled
                                   ? {
-                                      color: DANGER_INK,
-                                      background: "rgba(210, 72, 27, 0.12)",
-                                      border: "1px solid rgba(210, 72, 27, 0.36)",
+                                      color: "var(--spark-danger-ink, var(--spark-flag-ink))",
+                                      background: "var(--spark-danger-bg, rgba(210, 72, 27, 0.14))",
+                                      border: "1px solid var(--spark-danger-border, rgba(210, 72, 27, 0.4))",
                                     }
                                   : row.status === "submitted"
                                     ? {
-                                        color: "var(--spark-ok-ink)",
-                                        background: "var(--spark-ok-bg)",
-                                        border: "1px solid var(--spark-ok-border)",
+                                        color: "var(--spark-info-ink)",
+                                        background: "var(--spark-info-bg)",
+                                        border: "1px solid color-mix(in srgb, var(--spark-info-ink) 34%, transparent)",
                                       }
                                     : hasLogged(row)
                                       ? {
                                           color: "var(--spark-text)",
-                                          background: "var(--spark-surface)",
-                                          border: "1px solid var(--spark-border)",
+                                          background: "var(--spark-selected-bg, rgba(var(--spark-ink-rgb), 0.12))",
+                                          border: "1px solid var(--spark-border-strong, rgba(var(--spark-ink-rgb), 0.28))",
                                         }
                                       : {
-                                          color: "var(--spark-text-secondary)",
-                                          background: "var(--spark-surface)",
-                                          border: "1px solid var(--spark-border)",
+                                          color: "var(--spark-warn-badge-ink)",
+                                          background: "var(--spark-warn-badge-bg)",
+                                          border: "1px solid var(--spark-warn-border, rgba(180, 83, 9, 0.34))",
                                         }
                               }
                             >
@@ -1666,7 +1762,7 @@ export default function FieldMarketing() {
                             {isMenuOpen ? (
                               <div
                                 role="menu"
-                                className="absolute right-0 mt-1 w-40 rounded-lg py-1 z-20 text-left shadow-lg"
+                                className={`absolute right-0 ${flipMenuUp ? "bottom-full mb-1" : "top-full mt-1"} w-40 rounded-lg py-1 z-30 text-left shadow-lg`}
                                 style={{
                                   background: "var(--spark-surface)",
                                   border: "1px solid var(--spark-border)",
@@ -2276,7 +2372,7 @@ export default function FieldMarketing() {
       ) : null}
       {toast ? (
         <div
-          className="spark-toast fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-3 flex items-center gap-3 max-w-[min(92vw,520px)]"
+          className="spark-toast fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-3 flex items-center gap-3 max-w-[min(92vw,520px)]"
           role="status"
         >
           <p className="text-sm">{toast.message}</p>

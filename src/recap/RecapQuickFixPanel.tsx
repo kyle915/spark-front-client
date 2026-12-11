@@ -1,17 +1,25 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, Trash2 } from "lucide-react";
 import { fetchQuery } from "relay-runtime";
 import { useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { GetCustomRecapQuery } from "@/api/queries/CustomRecapsQuery";
 import type { CustomRecapsQueryDetailsQuery as CustomRecapDetailQueryType } from "@api/queries/__generated__/CustomRecapsQueryDetailsQuery.graphql";
+import { ProductsQuery } from "@/api/queries/ProductsQuery";
+import type { ProductsQuery as ProductsQueryType } from "@/api/queries/__generated__/ProductsQuery.graphql";
 import { UpdateCustomRecapMutation } from "@/api/mutations/UpdateCustomRecapMutation";
 import type { UpdateCustomRecapMutation as UpdateCustomRecapMutationType } from "@api/mutations/__generated__/UpdateCustomRecapMutation.graphql";
+import { PRODUCT_PICKER_MAX } from "@/hooks/useTenantProducts";
 import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
 import {
   buildCustomFieldValuesPayload,
   invalidNumberFieldEdit,
   totalEngagementsToSend,
 } from "./customRecapSave";
+import {
+  extractProductsSampledTypes,
+  filterProductsByAllowedTypes,
+} from "./productsSampledQty";
 import {
   detectUnlistedRecapSelections,
   extractQuickEditableCountFields,
@@ -47,13 +55,18 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
   );
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<DetailNode | null>(null);
+  const [allowedProductIds, setAllowedProductIds] =
+    useState<ReadonlySet<string> | null>(null);
   const [editedCounts, setEditedCounts] = useState<Record<string, string>>({});
   const [editedTotalEng, setEditedTotalEng] = useState<string>("");
   const [totalEngTouched, setTotalEngTouched] = useState(false);
+  const loadSeqRef = useRef(0);
 
   // Reset local editor state whenever the inspected recap changes.
   useEffect(() => {
+    loadSeqRef.current += 1;
     setDetail(null);
+    setAllowedProductIds(null);
     setEditedCounts({});
     setEditedTotalEng("");
     setTotalEngTouched(false);
@@ -62,6 +75,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
 
   const loadDetail = useCallback(async () => {
     if (!recapUuid) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const res = await fetchQuery<CustomRecapDetailQueryType>(
@@ -70,6 +84,7 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
         { uuid: recapUuid },
         { fetchPolicy: "network-only" },
       ).toPromise();
+      if (loadSeqRef.current !== seq) return;
       const node = res?.customRecap ?? null;
       setDetail(node);
       if (node) {
@@ -83,11 +98,74 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
           node.totalEngagements != null ? String(node.totalEngagements) : "",
         );
         setTotalEngTouched(false);
+
+        const hasPositiveSamples = (node.customRecapProductSample ?? []).some(
+          (s) => Boolean(s?.product?.id) && Number(s?.quantity ?? 0) > 0,
+        );
+        const recapTenantId =
+          node.customRecapTemplate?.tenant?.id ??
+          node.event?.tenant?.id ??
+          useAuthStore.getState().tenantId ??
+          null;
+        if (hasPositiveSamples && recapTenantId) {
+          try {
+            const activeProducts: Array<{ id: string; category: string | null }> = [];
+            let cursor: string | null = null;
+            for (let page = 0; page < 5; page += 1) {
+              const prodRes: ProductsQueryType["response"] | undefined =
+                await fetchQuery<ProductsQueryType>(
+                environment,
+                ProductsQuery,
+                {
+                  first: PRODUCT_PICKER_MAX,
+                  after: cursor,
+                  filters: { tenantId: recapTenantId, isArchived: false },
+                },
+                { fetchPolicy: "store-or-network" },
+              ).toPromise();
+              if (loadSeqRef.current !== seq) return;
+              for (const edge of prodRes?.products?.edges ?? []) {
+                const p = edge?.node;
+                if (!p || p.isArchived) continue;
+                activeProducts.push({
+                  id: String(p.id),
+                  category: p.productType?.name ?? null,
+                });
+              }
+              const nextCursor: string | null =
+                prodRes?.products?.pageInfo?.hasNextPage &&
+                prodRes.products.pageInfo.endCursor
+                  ? prodRes.products.pageInfo.endCursor
+                  : null;
+              if (!nextCursor) break;
+              cursor = nextCursor;
+            }
+            if (loadSeqRef.current !== seq) return;
+            const allowedTypes = extractProductsSampledTypes(
+              node.customRecapTemplate?.layout,
+            );
+            const scoped = filterProductsByAllowedTypes(
+              activeProducts,
+              allowedTypes,
+            );
+            setAllowedProductIds(
+              scoped.length > 0 ? new Set(scoped.map((p) => p.id)) : null,
+            );
+          } catch {
+            if (loadSeqRef.current === seq) {
+              setAllowedProductIds(null);
+            }
+          }
+        } else {
+          setAllowedProductIds(null);
+        }
       }
     } catch {
       /* quiet fail — full recap link remains available */
     } finally {
-      setLoading(false);
+      if (loadSeqRef.current === seq) {
+        setLoading(false);
+      }
     }
   }, [environment, recapUuid]);
 
@@ -98,8 +176,8 @@ export const RecapQuickFixPanel: React.FC<RecapQuickFixPanelProps> = ({
   }, [expanded, detail, loading, loadDetail]);
 
   const unlistedCleanup = useMemo(
-    () => detectUnlistedRecapSelections(detail),
-    [detail],
+    () => detectUnlistedRecapSelections(detail, { allowedProductIds }),
+    [detail, allowedProductIds],
   );
   const countFields = useMemo(
     () => extractQuickEditableCountFields(detail?.customField),

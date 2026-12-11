@@ -372,7 +372,10 @@ const TenantGoalsPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     TenantGoalsQuery,
     // year: null → current year (backend default).
     { tenantId, year: null },
-    { fetchPolicy: "store-or-network", fetchKey },
+    {
+      fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
   );
 
   const goals = data?.tenantGoals;

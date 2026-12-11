@@ -384,41 +384,53 @@ const WeekAheadPanel: React.FC<{
                 ? 0
                 : retailerBarFillPct(row.count, maxRetailerCount);
               return (
-                <li
-                  key={row.key}
-                  className="relative flex items-center justify-between gap-3 px-2.5 py-2 rounded-[8px] overflow-hidden min-w-0"
-                >
-                  {fillPct > 0 ? (
+                <li key={row.key} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        `/requests/list?when=${trackerWhen}&q=${encodeURIComponent(row.name)}`,
+                      )
+                    }
+                    aria-label={`${row.name}: ${row.count} ${row.count === 1 ? "event" : "events"}. Filter My Requests`}
+                    title={`View ${row.name} requests for the next ${horizonDays} days`}
+                    className="relative w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-[8px] overflow-hidden min-w-0 text-left transition hover:opacity-85 active:scale-[0.995] cursor-pointer focus-visible:outline-2"
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                    }}
+                  >
+                    {fillPct > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-0 rounded-[8px] pointer-events-none transition-[width] duration-300"
+                        style={{
+                          width: `${fillPct}%`,
+                          background: "var(--spark-surface-2)",
+                        }}
+                      />
+                    ) : null}
                     <span
-                      aria-hidden="true"
-                      className="absolute inset-y-0 left-0 rounded-[8px] pointer-events-none transition-[width] duration-300"
+                      className="relative z-10 text-sm font-medium truncate min-w-0"
                       style={{
-                        width: `${fillPct}%`,
-                        background: "var(--spark-surface-2)",
+                        color: row.quiet
+                          ? "var(--spark-text-meta)"
+                          : "var(--spark-text)",
                       }}
-                    />
-                  ) : null}
-                  <span
-                    className="relative z-10 text-sm font-medium truncate min-w-0"
-                    style={{
-                      color: row.quiet
-                        ? "var(--spark-text-meta)"
-                        : "var(--spark-text)",
-                    }}
-                  >
-                    {row.name}
-                  </span>
-                  <span
-                    className="relative z-10 tab-num text-xs font-semibold shrink-0 whitespace-nowrap"
-                    style={{
-                      color: row.quiet
-                        ? "var(--spark-text-meta)"
-                        : "var(--spark-text-secondary)",
-                    }}
-                    aria-label={`${row.count} ${row.count === 1 ? "event" : "events"}`}
-                  >
-                    {row.count.toLocaleString()}
-                  </span>
+                    >
+                      {row.name}
+                    </span>
+                    <span
+                      className="relative z-10 tab-num text-xs font-semibold shrink-0 whitespace-nowrap"
+                      style={{
+                        color: row.quiet
+                          ? "var(--spark-text-meta)"
+                          : "var(--spark-text-secondary)",
+                      }}
+                    >
+                      {row.count.toLocaleString()}
+                    </span>
+                  </button>
                 </li>
               );
             })}

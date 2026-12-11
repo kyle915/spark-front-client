@@ -37,6 +37,7 @@ const LazyAiChartView = lazy(() => import("./AiChartView"));
 import {
   AskSparkEvidenceBar,
   AskSparkPendingStatus,
+  AskSparkTerritoryPill,
 } from "./AskSparkGroundingBar";
 import {
   streamBrandChat,
@@ -161,6 +162,20 @@ function scopeCopy(
   }
 }
 
+function formatEntityChipLabel(label: string, url: string): string {
+  const clean = label.trim();
+  if (url.startsWith("/store/") || url.startsWith("/stores/")) {
+    return /^store:/i.test(clean) ? clean : `Store: ${clean}`;
+  }
+  if (url.startsWith("/recap/") || url.startsWith("/recaps/")) {
+    return /^recap:/i.test(clean) ? clean : `Recap: ${clean}`;
+  }
+  if (url.startsWith("/reports/sku-scorecard")) {
+    return /^sku:/i.test(clean) ? clean : `SKU: ${clean}`;
+  }
+  return clean;
+}
+
 function CopyReplyButton({ text }: { text: string }) {
   return (
     <CopyMorphButton
@@ -216,6 +231,8 @@ export const AskAiModal: React.FC<{
   const [pendingData, setPendingData] = useState<string | null>(null);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [streamText, setStreamText] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [retryPrompt, setRetryPrompt] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [threadsOpen, setThreadsOpen] = useState(false);
@@ -284,6 +301,8 @@ export const AskAiModal: React.FC<{
     setPendingData(null);
     setStreamStatus(null);
     setStreamText("");
+    setNotice(null);
+    setRetryPrompt(null);
     setQuestion("");
     setConversationId(null);
     setSessions([]);
@@ -341,6 +360,8 @@ export const AskAiModal: React.FC<{
     (targetId: string) => {
       if (!tenantId || pendingData) return;
       setThreadsOpen(false);
+      setNotice(null);
+      setRetryPrompt(null);
       fetchQuery<BrandChatQueryType>(
         environment,
         BrandChatQuery,
@@ -399,16 +420,19 @@ export const AskAiModal: React.FC<{
       setPendingData(q);
       setStreamStatus(null);
       setStreamText("");
+      setNotice(null);
+      setRetryPrompt(null);
       startedAt.current = Date.now();
       let completedTurn: DataTurn | null = null;
       let completedMeta: TurnEvidenceMeta | null = null;
+      let shouldRunGraphQlFallback = scope !== "tenant";
 
       // Tenant-scoped & All-Brands Admin Ask Spark use SSE streaming with Ops tools + DB threads.
       if (scope === "tenant") {
         streamAbortRef.current?.abort();
         const controller = new AbortController();
         streamAbortRef.current = controller;
-        const streamed = await streamBrandChat(
+        const result = await streamBrandChat(
           {
             tenantId: tenantId || null,
             question: q,
@@ -418,6 +442,11 @@ export const AskAiModal: React.FC<{
             signal: controller.signal,
           },
           {
+            onConversationId: (cid) => {
+              if (mountedRef.current && !controller.signal.aborted && cid) {
+                setConversationId(cid);
+              }
+            },
             onStatus: (label) => {
               if (mountedRef.current && !controller.signal.aborted) {
                 setStreamStatus(label);
@@ -430,63 +459,114 @@ export const AskAiModal: React.FC<{
             },
           },
         );
-        if (controller.signal.aborted) {
+        if (controller.signal.aborted || result.kind === "aborted") {
           return;
         }
         const elapsed = thoughtSeconds(Date.now() - startedAt.current);
-        if (streamed && streamed.turn) {
-          const t = streamed.turn;
-          if (mountedRef.current) {
-            setConversationId(streamed.conversationId ?? t.conversationId ?? null);
-            const cid = streamed.conversationId ?? t.conversationId;
-            if (cid) {
-              setSessions((prev) => {
-                const existing = prev.find((s) => s.conversationId === cid);
-                const updated: ChatSession = existing
-                  ? {
-                      ...existing,
-                      turnCount: existing.turnCount + 1,
-                      lastAt: t.createdAt || new Date().toISOString(),
-                    }
-                  : {
-                      conversationId: cid,
-                      title: q.slice(0, 80),
-                      turnCount: 1,
-                      lastAt: t.createdAt || new Date().toISOString(),
-                    };
-                return [updated, ...prev.filter((s) => s.conversationId !== cid)].slice(
-                  0,
-                  15,
+        if (result.kind === "http_error") {
+          if (result.fallbackEligible) {
+            shouldRunGraphQlFallback = true;
+          } else {
+            if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
+              setPendingData(null);
+              setStreamStatus(null);
+              setStreamText("");
+              setQuestion(q);
+              if (result.status === 429) {
+                setNotice(
+                  result.retryAfterSec
+                    ? `Rate limit reached — wait ${result.retryAfterSec}s before trying again.`
+                    : result.message || "Too many requests — slow down and try again shortly.",
                 );
-              });
+              } else if (result.status === 403) {
+                setNotice(result.message || "Ask Spark isn't available for this account.");
+              } else {
+                setNotice(result.message || "Couldn't complete that request. Try again.");
+              }
+            }
+            return;
+          }
+        } else if (result.kind === "stream_interrupted") {
+          if (mountedRef.current && result.conversationId) {
+            setConversationId(result.conversationId);
+          }
+          if (result.partialText.trim()) {
+            const partialTurn: DataTurn = {
+              id: `interrupted-${Date.now()}`,
+              question: q,
+              ok: true,
+              answer: `${result.partialText.trim()}\n\n*(Connection interrupted)*`,
+              reason: null,
+              thoughtFor: elapsed,
+            };
+            const nextTurns = appendAdminAskTurn(requestThreadKey, partialTurn);
+            if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
+              setDataTurns(nextTurns);
             }
           }
-          completedTurn = {
-            id: String(t.id),
-            question: t.question || q,
-            ok: t.status === "answered",
-            answer: t.answer,
-            reason: t.status === "answered" ? null : (streamed.reason || t.answer),
-            thoughtFor: elapsed,
-          };
-          completedMeta = {
-            sources: t.sources ?? [],
-            links: t.links ?? [],
-          };
-        } else if (streamed && !streamed.ok) {
-          completedTurn = {
-            id: `ds-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            question: q,
-            ok: false,
-            answer: "",
-            reason: streamed.reason || "Ask Spark couldn't complete that request.",
-            thoughtFor: elapsed,
-          };
+          if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
+            setPendingData(null);
+            setStreamStatus(null);
+            setStreamText("");
+            setRetryPrompt(q);
+            setNotice("Connection interrupted");
+          }
+          return;
+        } else {
+          const streamed = result.reply;
+          if (streamed.turn) {
+            const t = streamed.turn;
+            if (mountedRef.current) {
+              setConversationId(streamed.conversationId ?? t.conversationId ?? null);
+              const cid = streamed.conversationId ?? t.conversationId;
+              if (cid) {
+                setSessions((prev) => {
+                  const existing = prev.find((s) => s.conversationId === cid);
+                  const updated: ChatSession = existing
+                    ? {
+                        ...existing,
+                        turnCount: existing.turnCount + 1,
+                        lastAt: t.createdAt || new Date().toISOString(),
+                      }
+                    : {
+                        conversationId: cid,
+                        title: q.slice(0, 80),
+                        turnCount: 1,
+                        lastAt: t.createdAt || new Date().toISOString(),
+                      };
+                  return [updated, ...prev.filter((s) => s.conversationId !== cid)].slice(
+                    0,
+                    15,
+                  );
+                });
+              }
+            }
+            completedTurn = {
+              id: String(t.id),
+              question: t.question || q,
+              ok: t.status === "answered",
+              answer: t.answer,
+              reason: t.status === "answered" ? null : (streamed.reason || t.answer),
+              thoughtFor: elapsed,
+            };
+            completedMeta = {
+              sources: t.sources ?? [],
+              links: t.links ?? [],
+            };
+          } else if (!streamed.ok) {
+            completedTurn = {
+              id: `ds-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              question: q,
+              ok: false,
+              answer: "",
+              reason: streamed.reason || "Ask Spark couldn't complete that request.",
+              thoughtFor: elapsed,
+            };
+          }
         }
       }
 
-      // Recap/event scopes or streaming fallback use TenantAiAnswerQuery when a brand is selected.
-      if (!completedTurn) {
+      const runGraphQlFallback = async () => {
         if (!tenantId) {
           const elapsed = thoughtSeconds(Date.now() - startedAt.current);
           completedTurn = {
@@ -498,52 +578,65 @@ export const AskAiModal: React.FC<{
               "Couldn't reach the streaming Ops assistant — try again or select a brand workspace.",
             thoughtFor: elapsed,
           };
-        } else {
-          try {
-            const data = await fetchQuery<TenantAiAnswerQueryType>(
-              environment,
-              TenantAiAnswerQuery,
-              {
-                tenantId,
-                question: q,
-                recapId: scope === "recap" ? recapId ?? null : null,
-                eventId: scope === "event" ? eventId ?? null : null,
-              },
-              { fetchPolicy: "network-only" },
-            ).toPromise();
-
-            const elapsed = thoughtSeconds(Date.now() - startedAt.current);
-            const res = data?.tenantAiAnswer;
-            completedTurn = res
-              ? {
-                  id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                  question: q,
-                  ok: res.ok,
-                  answer: res.answer,
-                  reason: res.reason,
-                  chart: res.chart,
-                  thoughtFor: elapsed,
-                }
-              : {
-                  id: `dn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                  question: q,
-                  ok: false,
-                  answer: "",
-                  reason: "No response from the answer service.",
-                  thoughtFor: elapsed,
-                };
-          } catch {
-            const elapsed = thoughtSeconds(Date.now() - startedAt.current);
-            completedTurn = {
-              id: `de-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              question: q,
-              ok: false,
-              answer: "",
-              reason: "Couldn't reach the answer service — try again.",
-              thoughtFor: elapsed,
-            };
-          }
+          return;
         }
+        try {
+          const data = await fetchQuery<TenantAiAnswerQueryType>(
+            environment,
+            TenantAiAnswerQuery,
+            {
+              tenantId,
+              question: q,
+              recapId: scope === "recap" ? recapId ?? null : null,
+              eventId: scope === "event" ? eventId ?? null : null,
+            },
+            { fetchPolicy: "network-only" },
+          ).toPromise();
+
+          const elapsed = thoughtSeconds(Date.now() - startedAt.current);
+          const res = data?.tenantAiAnswer;
+          completedTurn = res
+            ? {
+                id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                question: q,
+                ok: res.ok,
+                answer: res.answer,
+                reason: res.reason,
+                chart: res.chart,
+                thoughtFor: elapsed,
+              }
+            : {
+                id: `dn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                question: q,
+                ok: false,
+                answer: "",
+                reason: "No response from the answer service.",
+                thoughtFor: elapsed,
+              };
+        } catch {
+          const elapsed = thoughtSeconds(Date.now() - startedAt.current);
+          completedTurn = {
+            id: `de-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            question: q,
+            ok: false,
+            answer: "",
+            reason: "Couldn't reach the answer service — try again.",
+            thoughtFor: elapsed,
+          };
+        }
+      };
+
+      // Recap/event scopes or fallback-eligible streaming errors use TenantAiAnswerQuery.
+      if (!completedTurn && shouldRunGraphQlFallback) {
+        await runGraphQlFallback();
+      }
+      if (!completedTurn) {
+        if (mountedRef.current && activeThreadKeyRef.current === requestThreadKey) {
+          setPendingData(null);
+          setStreamStatus(null);
+          setStreamText("");
+        }
+        return;
       }
 
       // Always persist to the originating brand/scope thread even if the admin
@@ -617,8 +710,22 @@ export const AskAiModal: React.FC<{
           ).slice(0, 4)
       : copy.followups.slice(0, 4);
 
+  const hasTerritoryScope =
+    territoryScope.states.length > 0 || territoryScope.chains.length > 0;
+
   const headerExtra =
-    dataTurns.length > 0 || sessions.length > 0 ? (
+    dataTurns.length > 0 || sessions.length > 0 || hasTerritoryScope ? (
+      <div className="space-y-1.5">
+        {hasTerritoryScope ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AskSparkTerritoryPill
+              states={territoryScope.states}
+              chains={territoryScope.chains}
+              summaryLabel={territoryScope.summaryLabel}
+            />
+          </div>
+        ) : null}
+        {dataTurns.length > 0 || sessions.length > 0 ? (
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div ref={threadsMenuRef} className="flex items-center gap-1.5 relative">
           {scope === "tenant" && sessions.length > 0 ? (
@@ -681,6 +788,8 @@ export const AskAiModal: React.FC<{
                 setConversationId(null);
                 clearAdminAskThread(threadKey);
                 setDataTurns([]);
+                setNotice(null);
+                setRetryPrompt(null);
                 setThreadsOpen(false);
               }}
               disabled={isBusy}
@@ -702,6 +811,8 @@ export const AskAiModal: React.FC<{
             onClick={() => {
               clearAdminAskThread(threadKey);
               setDataTurns([]);
+              setNotice(null);
+              setRetryPrompt(null);
               if (scope === "tenant" && tenantId && conversationId) {
                 commitMutation<BrandChatMutationsClearMutation>(environment, {
                   mutation: ClearBrandChatMutation,
@@ -726,6 +837,8 @@ export const AskAiModal: React.FC<{
             <RotateCcw size={11} strokeWidth={1.9} />
             <span>Clear</span>
           </button>
+        ) : null}
+      </div>
         ) : null}
       </div>
     ) : null;
@@ -781,11 +894,19 @@ export const AskAiModal: React.FC<{
           <ul className="space-y-4">
             {dataTurns.map((dt, idx) => {
               const isLatest = idx === dataTurns.length - 1;
+              const turnMeta = turnMetaById[dt.id];
+              const waveAction = turnMeta?.sources.find(
+                (s) => s.tool === "propose_demo_wave" && s.link.includes("wave=1"),
+              );
+              const regularSources = turnMeta
+                ? turnMeta.sources.filter((s) => s !== waveAction)
+                : [];
               const followups =
                 isLatest && !pendingData && dt.ok
                   ? deriveAskSparkFollowups({
                       question: dt.question,
                       answer: dt.answer,
+                      sourceTools: (turnMeta?.sources ?? []).map((s) => s.tool),
                       pathname: location.pathname,
                       priorQuestions: dataTurns.slice(0, idx).map((p) => p.question),
                     })
@@ -812,9 +933,8 @@ export const AskAiModal: React.FC<{
                         <>
                           <AskSparkEvidenceBar
                             sourceCount={
-                              turnMetaById[dt.id]
-                                ? turnMetaById[dt.id].sources.length +
-                                  turnMetaById[dt.id].links.length
+                              turnMeta
+                                ? regularSources.length + turnMeta.links.length
                                 : undefined
                             }
                             scopeLabel={
@@ -833,11 +953,11 @@ export const AskAiModal: React.FC<{
                             thoughtSeconds={dt.thoughtFor}
                             hasChart={Boolean(dt.chart)}
                           >
-                            {turnMetaById[dt.id] &&
-                            (turnMetaById[dt.id].sources.length > 0 ||
-                              turnMetaById[dt.id].links.length > 0) ? (
+                            {turnMeta &&
+                            (regularSources.length > 0 ||
+                              turnMeta.links.length > 0) ? (
                               <div className="flex flex-wrap gap-1.5" aria-label="Sources">
-                                {turnMetaById[dt.id].sources.map((s) => (
+                                {regularSources.map((s) => (
                                   <Link
                                     key={s.tool}
                                     to={s.link}
@@ -850,7 +970,7 @@ export const AskAiModal: React.FC<{
                                     <ArrowUpRight size={10.5} style={META} />
                                   </Link>
                                 ))}
-                                {turnMetaById[dt.id].links.map((l) => (
+                                {turnMeta.links.map((l) => (
                                   <Link
                                     key={l.url}
                                     to={l.url}
@@ -858,7 +978,9 @@ export const AskAiModal: React.FC<{
                                     className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] no-underline transition hover:opacity-80"
                                     style={chipStyle}
                                   >
-                                    <span style={TEXT}>{l.label}</span>
+                                    <span style={TEXT}>
+                                      {formatEntityChipLabel(l.label, l.url)}
+                                    </span>
                                     <ArrowUpRight size={10.5} style={META} />
                                   </Link>
                                 ))}
@@ -869,6 +991,34 @@ export const AskAiModal: React.FC<{
                               </p>
                             )}
                           </AskSparkEvidenceBar>
+                          {waveAction ? (
+                            <div
+                              className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5"
+                              style={{
+                                border: "1px solid var(--spark-border)",
+                                background: "var(--spark-surface-2)",
+                              }}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold" style={TEXT}>
+                                  Draft wave ready
+                                  {waveAction.detail ? ` · ${waveAction.detail}` : ""}
+                                </p>
+                                <p className="text-[11.5px] mt-0.5 leading-snug" style={META}>
+                                  Pre-loads stores, dates, and hours in Wave Planner — nothing books until you confirm.
+                                </p>
+                              </div>
+                              <Link
+                                to={waveAction.link}
+                                onClick={onClose}
+                                className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold shrink-0 no-underline transition hover:opacity-90 active:scale-[0.98]"
+                                style={limeBtn}
+                              >
+                                {waveAction.label}
+                                <ArrowUpRight size={13} strokeWidth={2} />
+                              </Link>
+                            </div>
+                          ) : null}
                           <AiMarkdown
                             links={false}
                             allowInternalLinks
@@ -955,7 +1105,7 @@ export const AskAiModal: React.FC<{
                     }}
                   >
                     <SparkThinkingDots label={streamStatus || "Streaming answer…"} />
-                    <AiMarkdown>{streamText}</AiMarkdown>
+                    <AiMarkdown links={false}>{streamText}</AiMarkdown>
                   </div>
                 ) : streamStatus ? (
                   <div
@@ -976,6 +1126,39 @@ export const AskAiModal: React.FC<{
         )}
         <div ref={listEnd} />
       </div>
+
+      {/* Notice / retry banner */}
+      {notice ? (
+        <div
+          className="px-4 pb-1.5 flex items-center justify-between gap-2 text-[11.5px]"
+          style={META}
+          role="status"
+        >
+          <span>
+            {retryPrompt ? `${notice} — ` : notice}
+            {retryPrompt ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const q = retryPrompt;
+                  setRetryPrompt(null);
+                  setNotice(null);
+                  void ask(q);
+                }}
+                className="font-semibold underline underline-offset-2 cursor-pointer"
+                style={{
+                  color: "var(--spark-text)",
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                }}
+              >
+                Retry
+              </button>
+            ) : null}
+          </span>
+        </div>
+      ) : null}
 
       {/* Sticky bottom composer */}
       <form

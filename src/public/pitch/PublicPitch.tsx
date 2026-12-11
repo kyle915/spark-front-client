@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import {
   ArrowDown,
@@ -31,9 +31,9 @@ import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
 import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
-import PitchFootprintMap from "./PitchFootprintMap";
-import { downloadBuyerDeckPptx } from "./buyerDeckPptx";
 import { BuyerNextStepCard } from "./BuyerNextStepCard";
+
+const PitchFootprintMap = lazy(() => import("./PitchFootprintMap"));
 import {
   buildPitchExecutiveBrief,
   buildPitchStoreCsv,
@@ -869,6 +869,7 @@ const PublicPitch: React.FC = () => {
     setExportingPptx(true);
     setPptxNotice(null);
     try {
+      const { downloadBuyerDeckPptx } = await import("./buyerDeckPptx");
       const count = await downloadBuyerDeckPptx(data);
       setPptxNotice(`Downloaded ${count}-slide PowerPoint (.pptx).`);
       window.setTimeout(() => setPptxNotice(null), 3500);
@@ -1754,10 +1755,20 @@ const PublicPitch: React.FC = () => {
                     className="lg:col-span-7 rounded-xl p-3"
                     style={{ border: `1px solid ${border}`, background: "#ffffff" }}
                   >
-                    <PitchFootprintMap
-                      states={data.footprint.states || []}
-                      accentHex={accentHex}
-                    />
+                    <Suspense
+                      fallback={
+                        <div
+                          className="w-full aspect-[800/490] rounded-xl animate-pulse"
+                          style={{ background: "#f2f3ee" }}
+                          aria-hidden="true"
+                        />
+                      }
+                    >
+                      <PitchFootprintMap
+                        states={data.footprint.states || []}
+                        accentHex={accentHex}
+                      />
+                    </Suspense>
                     <p
                       className="text-xs mt-2 px-1 tab-num"
                       style={{ color: muted }}
@@ -3175,10 +3186,20 @@ const PublicPitch: React.FC = () => {
                           className="lg:col-span-6 rounded-lg p-2.5"
                           style={{ background: "#ffffff", border: `1px solid ${border}` }}
                         >
-                          <PitchFootprintMap
-                            states={data.footprint.states || []}
-                            accentHex={accentHex}
-                          />
+                          <Suspense
+                            fallback={
+                              <div
+                                className="w-full aspect-[800/490] rounded-xl animate-pulse"
+                                style={{ background: "#f2f3ee" }}
+                                aria-hidden="true"
+                              />
+                            }
+                          >
+                            <PitchFootprintMap
+                              states={data.footprint.states || []}
+                              accentHex={accentHex}
+                            />
+                          </Suspense>
                         </div>
                         <div className="lg:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-2">
                           {(showAllStates

@@ -1,4 +1,9 @@
-import { useState, type ChangeEvent, type CSSProperties } from "react";
+import { useRef, useState, type ChangeEvent, type CSSProperties } from "react";
+import {
+  RECEIPT_UPLOAD_PREP,
+  prepareImageForUpload,
+  snapshotFileToMemory,
+} from "@/utils/compressImageForUpload";
 import { card, helperText } from "./checkinStyles";
 import type { BrandReadinessState } from "./checkinTypes";
 
@@ -64,6 +69,7 @@ export function BrandReadinessCard({
   const [title, setTitle] = useState("");
   const [expiresOn, setExpiresOn] = useState("");
   const [uploading, setUploading] = useState(false);
+  const uploadingRef = useRef(false);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [uploadWarnings, setUploadWarnings] = useState<string[]>([]);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
@@ -112,24 +118,38 @@ export function BrandReadinessCard({
   }
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || !sessionToken) return;
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (!file || !sessionToken || uploadingRef.current) return;
+    uploadingRef.current = true;
     setUploading(true);
     setUploadErr(null);
     setUploadMsg(null);
     setUploadWarnings([]);
     try {
+      const isPdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
+      let uploadFile: File = file;
+      if (!isPdf) {
+        const memFile = await snapshotFileToMemory(file);
+        uploadFile = await prepareImageForUpload(memFile, RECEIPT_UPLOAD_PREP);
+      }
       const fd = new FormData();
       fd.append("session", sessionToken);
       fd.append("docType", docType);
       if (title.trim()) fd.append("title", title.trim());
       if (expiresOn.trim()) fd.append("expiresOn", expiresOn.trim());
-      fd.append("file", file);
-      const res = await fetch(
-        `${apiOrigin()}/api/public/checkin/${encodeURIComponent(code)}/credentials/upload`,
-        { method: "POST", body: fd },
-      );
+      fd.append("file", uploadFile);
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
+      let res: Response;
+      try {
+        res = await fetch(
+          `${apiOrigin()}/api/public/checkin/${encodeURIComponent(code)}/credentials/upload`,
+          { method: "POST", body: fd, signal: controller.signal },
+        );
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         message?: string;
@@ -152,9 +172,14 @@ export function BrandReadinessCard({
         setUploadOpen(false);
         onUploaded?.();
       }
-    } catch {
-      setUploadErr("You look offline — upload your credential once signal returns.");
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        setUploadErr("Upload timed out — check your signal and try again.");
+      } else {
+        setUploadErr("You look offline — upload your credential once signal returns.");
+      }
     } finally {
+      uploadingRef.current = false;
       setUploading(false);
     }
   };
@@ -346,7 +371,7 @@ export function BrandReadinessCard({
             {uploading ? "Uploading…" : "Choose photo or PDF"}
             <input
               type="file"
-              accept="image/*,application/pdf"
+              accept="image/*,application/pdf,.heic,.heif"
               disabled={uploading}
               onChange={(e) => void handleFileChange(e)}
               style={{ display: "none" }}

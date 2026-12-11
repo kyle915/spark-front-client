@@ -354,7 +354,10 @@ const Inner: React.FC<{ tenantId: string; chromeless?: boolean }> = ({
   const goalsData = useLazyLoadQuery<TenantGoalsQueryType>(
     TenantGoalsQuery,
     { tenantId, year: null },
-    { fetchPolicy: "store-or-network", fetchKey },
+    {
+      fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
   );
 
   const goals = goalsData?.tenantGoals;

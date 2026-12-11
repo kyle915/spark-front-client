@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s36",
+    date: "December 11, 2026",
+    title: "Smarter Ask Spark Analysis, Persistent Field Plan & Report Views, Clear Return Paths, Smooth Large Account Maps & Faster Pitch Loads",
+    items: [
+      "Ask Spark now answers field marketing plan pacing, overdue store rankings, MSRP shelf price drift, conversion change drivers, and distributor or chain breakdowns, while displaying your active territory pill right in the header with more reliable workspace links and 1-click retry.",
+      "Field Marketing & Plans now preserve filters in the URL with CSV exports and clearer status badges, My Requests stays aligned with your active territory, and Reports Hub remembers your active territory and date range inside saved views.",
+      "Added clear Back-button return paths from Approvals, Schedule, Plans, and Recaps, expanded ⌘K shortcuts, upgraded Account Map's store rail for smooth 60fps scrolling on large store lists with arrow-key stepping, and trimmed page downloads so Home and shared Buyer Pitch decks open even faster.",
+    ],
+  },
+  {
     id: "2026-12-10s35",
     date: "December 10, 2026",
     title: "Territory-Aware Ask Spark & Reports, Faster Page Loads, Upgraded Store Dossiers & Campaign Reports, and Smooth Photo Wall Pinning",

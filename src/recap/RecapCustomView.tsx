@@ -67,7 +67,13 @@ import { useAuthStore } from "@/store/authStore";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { RecapStoreLink } from "@/components/store/StoreLinks";
-import { useParams, Link, useNavigate, useSearchParams } from "react-router";
+import {
+  useParams,
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 import {
   lazy,
   useCallback,
@@ -451,25 +457,89 @@ const DropOffLocationsEditBridge = ({
   );
 };
 
+type RecapReturnLocationState = {
+  from?: unknown;
+  fromLabel?: unknown;
+};
+
+function inferReturnLabelFromPath(path: string): string | null {
+  const pathname = path.split(/[?#]/)[0].toLowerCase();
+  if (pathname.startsWith("/approvals")) return "Approvals";
+  if (pathname.startsWith("/field-marketing") || pathname.startsWith("/plans")) {
+    return "Plan";
+  }
+  if (
+    pathname.startsWith("/store") ||
+    pathname.startsWith("/stores") ||
+    pathname.startsWith("/retailer")
+  ) {
+    return "Store";
+  }
+  if (pathname.startsWith("/event")) return "Event";
+  if (pathname.startsWith("/request")) return "Request";
+  if (pathname.startsWith("/today")) return "Today";
+  if (pathname.startsWith("/live-board")) return "Live board";
+  if (pathname.startsWith("/recaps")) return "Recaps";
+  return null;
+}
+
+function resolveInternalReturnPath(
+  state: unknown,
+): { href: string; label: string | null } | null {
+  if (!state || typeof state !== "object") return null;
+  const raw = state as RecapReturnLocationState;
+  const from = typeof raw.from === "string" ? raw.from.trim() : "";
+  if (!from || !from.startsWith("/") || from.startsWith("//")) return null;
+  const rawLabel =
+    typeof raw.fromLabel === "string"
+      ? raw.fromLabel.replace(/^←\s*/, "").trim()
+      : "";
+  return {
+    href: from,
+    label: rawLabel || inferReturnLabelFromPath(from),
+  };
+}
+
+type ExistingSampleRow = {
+  readonly id?: string | null;
+  readonly quantity?: number | null;
+  readonly product?: {
+    readonly id?: string | null;
+    readonly name?: string | null;
+    readonly image?: string | null;
+  } | null;
+};
+
+type EditableSampleProduct = {
+  id: string;
+  name: string;
+  image: string | null;
+  productTypeName: string | null;
+  isArchived: boolean;
+  isOrphan: boolean;
+  isOutsideTemplate: boolean;
+};
+
 // Edit-mode editor for "Products Sampled" units on the custom-recap view.
 // Loads the recap tenant's product catalog (same ProductsQuery the create
 // form's picker + the read-only Product Samples card use) and renders one
 // numeric units-sampled input per SKU. The parent owns the quantities map
 // (keyed by Product global id) and turns it into the productSamples payload
-// on save. This is what lets an admin record sampled products + units on a
-// Connecteam-imported recap — the import never creates sample rows, so the
-// section was simply absent there before. Suspends on first open (the
-// caller wraps it in <Suspense>).
+// on save. Synthesizes orphan/cross-brand rows for any positive-qty productId
+// absent from the tenant's catalog so admins can inspect and zero them in one
+// click alongside archived or out-of-template SKUs.
 const ProductSamplesEditor = ({
   tenantId,
   quantities,
   onChange,
   allowedProductTypes,
+  existingSamples,
 }: {
   tenantId: string | null;
   quantities: Record<string, string>;
   onChange: (productId: string, v: string) => void;
   allowedProductTypes?: readonly string[] | null;
+  existingSamples?: ReadonlyArray<ExistingSampleRow | null | undefined> | null;
 }) => {
   const productNodes = useTenantProducts(tenantId, { includeArchived: true });
   const allowedTypeSet = useMemo(() => {
@@ -499,32 +569,72 @@ const ProductSamplesEditor = ({
     [allowedTypeSet, hasMatchingAllowedType],
   );
 
-  const products = useMemo(
-    () =>
-      productNodes.filter((p) => {
-        const n = parseLocaleNumber(quantities[String(p.id)] ?? "");
-        const hasPositiveQty = n != null && Number.isFinite(n) && n > 0;
-        if (hasPositiveQty) return true;
-        if (p.isArchived) return false;
-        return !isOutsideTemplate(p);
-      }),
-    [productNodes, quantities, isOutsideTemplate],
-  );
+  const existingByProductId = useMemo(() => {
+    const map = new Map<string, { name: string; image: string | null }>();
+    for (const s of existingSamples ?? []) {
+      if (!s?.product?.id) continue;
+      map.set(String(s.product.id), {
+        name: (s.product.name ?? "").trim() || "Unlisted product",
+        image: s.product.image ?? null,
+      });
+    }
+    return map;
+  }, [existingSamples]);
+
+  const products = useMemo<EditableSampleProduct[]>(() => {
+    const knownIds = new Set<string>();
+    const catalogRows: EditableSampleProduct[] = [];
+    for (const p of productNodes) {
+      const id = String(p.id);
+      knownIds.add(id);
+      const n = parseLocaleNumber(quantities[id] ?? "");
+      const hasPositiveQty = n != null && Number.isFinite(n) && n > 0;
+      const outside = isOutsideTemplate(p);
+      if (!hasPositiveQty && (p.isArchived || outside)) continue;
+      catalogRows.push({
+        id,
+        name: p.name,
+        image: p.image ?? null,
+        productTypeName: p.productType?.name ?? null,
+        isArchived: Boolean(p.isArchived),
+        isOrphan: false,
+        isOutsideTemplate: outside,
+      });
+    }
+    const orphanRows: EditableSampleProduct[] = [];
+    for (const [pid, raw] of Object.entries(quantities)) {
+      if (!pid || knownIds.has(pid)) continue;
+      const n = parseLocaleNumber(raw ?? "");
+      if (n == null || !Number.isFinite(n) || n <= 0) continue;
+      const meta = existingByProductId.get(pid);
+      orphanRows.push({
+        id: pid,
+        name: meta?.name ?? `Product ${pid}`,
+        image: meta?.image ?? null,
+        productTypeName: null,
+        isArchived: false,
+        isOrphan: true,
+        isOutsideTemplate: true,
+      });
+    }
+    return [...orphanRows, ...catalogRows];
+  }, [productNodes, quantities, isOutsideTemplate, existingByProductId]);
+
   const outOfTemplateIdsWithQty = useMemo(
     () =>
       products
         .filter((p) => {
-          if (!isOutsideTemplate(p)) return false;
-          const n = parseLocaleNumber(quantities[String(p.id)] ?? "");
+          if (!p.isOutsideTemplate && !p.isArchived && !p.isOrphan) return false;
+          const n = parseLocaleNumber(quantities[p.id] ?? "");
           return n != null && Number.isFinite(n) && n > 0;
         })
-        .map((p) => String(p.id)),
-    [products, quantities, isOutsideTemplate],
+        .map((p) => p.id),
+    [products, quantities],
   );
   const totalUnits = useMemo(
     () =>
       products.reduce((sum, p) => {
-        const n = parseLocaleNumber(quantities[String(p.id)] ?? "");
+        const n = parseLocaleNumber(quantities[p.id] ?? "");
         return (
           sum + (n != null && Number.isFinite(n) && n > 0 ? Math.round(n) : 0)
         );
@@ -553,9 +663,9 @@ const ProductSamplesEditor = ({
           }}
         >
           <span>
-            {outOfTemplateIdsWithQty.length} product sample
-            {outOfTemplateIdsWithQty.length === 1 ? "" : "s"} outside this
-            template&apos;s product line
+            {outOfTemplateIdsWithQty.length} unlisted or archived product sample
+            {outOfTemplateIdsWithQty.length === 1 ? "" : "s"} with positive
+            quantities
           </span>
           <button
             type="button"
@@ -568,19 +678,26 @@ const ProductSamplesEditor = ({
             className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
             style={dangerBtn}
           >
-            Clear out-of-template quantities ({outOfTemplateIdsWithQty.length})
+            Clear unlisted / archived quantities ({outOfTemplateIdsWithQty.length})
           </button>
         </div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {products.map((p) => {
-          const id = String(p.id);
-          const outside = isOutsideTemplate(p);
+          const id = p.id;
           return (
             <div
               key={id}
               className="rounded-xl p-4 flex items-center gap-3"
-              style={inset}
+              style={
+                p.isOrphan || p.isArchived
+                  ? {
+                      ...inset,
+                      borderColor:
+                        "var(--spark-warn-border, rgba(239, 90, 42, 0.35))",
+                    }
+                  : inset
+              }
             >
               <div className="w-12 h-12 rounded-lg p-1 shrink-0 grid place-items-center overflow-hidden bg-white">
                 {p.image ? (
@@ -607,15 +724,49 @@ const ProductSamplesEditor = ({
                 <p className="font-semibold truncate" title={p.name}>
                   {p.name}
                 </p>
-                {p.productType?.name && (
-                  <p
-                    className="text-[11px] uppercase tracking-wider mt-0.5 truncate"
-                    style={muted}
-                  >
-                    {p.productType.name}
-                    {outside ? " · not in template" : ""}
-                  </p>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  {p.isOrphan ? (
+                    <span
+                      className="mono text-[10px] font-semibold px-1.5 py-0.5 rounded"
+                      style={{
+                        background:
+                          "var(--spark-warn-bg, rgba(239, 90, 42, 0.12))",
+                        color:
+                          "var(--spark-warn-badge-ink, var(--spark-orange))",
+                        border:
+                          "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.35))",
+                      }}
+                    >
+                      Cross-brand / Unlisted
+                    </span>
+                  ) : null}
+                  {p.isArchived ? (
+                    <span
+                      className="mono text-[10px] font-semibold px-1.5 py-0.5 rounded"
+                      style={{
+                        background:
+                          "var(--spark-warn-bg, rgba(239, 90, 42, 0.10))",
+                        color:
+                          "var(--spark-warn-badge-ink, var(--spark-orange))",
+                        border:
+                          "1px solid var(--spark-warn-border, rgba(239, 90, 42, 0.32))",
+                      }}
+                    >
+                      Archived
+                    </span>
+                  ) : null}
+                  {p.productTypeName ? (
+                    <p
+                      className="text-[11px] uppercase tracking-wider truncate m-0"
+                      style={muted}
+                    >
+                      {p.productTypeName}
+                      {!p.isOrphan && p.isOutsideTemplate
+                        ? " · not in template"
+                        : ""}
+                    </p>
+                  ) : null}
+                </div>
               </div>
               <input
                 value={quantities[id] ?? ""}
@@ -671,6 +822,7 @@ const RecapCustomViewInner = ({
   onRefresh: () => void;
 }) => {
   const { uuid } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { isAdmin, isClient } = useSparkRole();
   // Brand clients see "First L." — never an ambassador's full name.
@@ -970,8 +1122,8 @@ const RecapCustomViewInner = ({
     }));
   }, [rawCustomFields]);
 
-  const saveValues = useCallback(() => {
-    if (!recap?.id) return;
+  const saveValues = useCallback((onSaved?: () => void) => {
+    if (!recap?.id || isSavingValues) return;
     const eventId = recap.event?.id;
     const templateId = recap.customRecapTemplate?.id;
     if (!eventId || !templateId) {
@@ -1124,15 +1276,19 @@ const RecapCustomViewInner = ({
       onCompleted: (res) => {
         const payload = res.updateCustomRecap;
         if (payload?.success) {
-          showAlert(
-            "Recap saved. Insights, Recaps and client views now use these values.",
-            "success",
-          );
           exitEditMode();
-          // Mutation selection updates the store; network-only refetch is
-          // the safety net so every editable field (title, Metrics, custom
-          // fields, samples, BA) paints from the saved DB row.
-          onRefresh();
+          if (typeof onSaved === "function") {
+            onSaved();
+          } else {
+            showAlert(
+              "Recap saved. Insights, Recaps and client views now use these values.",
+              "success",
+            );
+            // Mutation selection updates the store; network-only refetch is
+            // the safety net so every editable field (title, Metrics, custom
+            // fields, samples, BA) paints from the saved DB row.
+            onRefresh();
+          }
         } else {
           showAlert(payload?.message ?? "Save failed.", "error");
         }
@@ -1158,6 +1314,7 @@ const RecapCustomViewInner = ({
     editedAmbassadorId,
     editedExternalBaName,
     editedFillingForAmbassador,
+    isSavingValues,
     commitUpdateCustomRecap,
     showAlert,
     exitEditMode,
@@ -1293,6 +1450,11 @@ const RecapCustomViewInner = ({
     onRefresh,
   ]);
 
+  const returnTarget = useMemo(
+    () => resolveInternalReturnPath(location.state),
+    [location.state],
+  );
+
   const handleApprove = useCallback(
     (advanceToNext = false) => {
       if (!recap?.id || approvePhase !== "idle") return;
@@ -1353,10 +1515,11 @@ const RecapCustomViewInner = ({
                 return;
               }
               navigate(
-                recapsListHrefFromReturn({
-                  searchParams,
-                  fallbackStatus: "approved",
-                }),
+                returnTarget?.href ??
+                  recapsListHrefFromReturn({
+                    searchParams,
+                    fallbackStatus: "approved",
+                  }),
                 { state: recapsListNavState(true) },
               );
             });
@@ -1379,6 +1542,7 @@ const RecapCustomViewInner = ({
       acceptStoreOnApprove,
       goToQueueRecap,
       navigate,
+      returnTarget?.href,
       searchParams,
       queueInfo?.nextUnapproved,
       uuid,
@@ -1386,6 +1550,53 @@ const RecapCustomViewInner = ({
       tenantId,
     ],
   );
+
+  const handleSaveAndApprove = useCallback(() => {
+    if (
+      !recap ||
+      recap.approved ||
+      recap.archivedAt ||
+      isSavingValues ||
+      isApproving ||
+      approvePhase !== "idle"
+    ) {
+      return;
+    }
+    saveValues(() => {
+      handleApprove(Boolean(queueInfo?.nextUnapproved));
+    });
+  }, [
+    recap,
+    isSavingValues,
+    isApproving,
+    approvePhase,
+    saveValues,
+    handleApprove,
+    queueInfo?.nextUnapproved,
+  ]);
+
+  useEffect(() => {
+    if (!isEditingValues || isClient) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key !== "Enter") return;
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      if (!recap?.approved && !recap?.archivedAt) {
+        handleSaveAndApprove();
+      } else {
+        saveValues();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    isEditingValues,
+    isClient,
+    recap?.approved,
+    recap?.archivedAt,
+    handleSaveAndApprove,
+    saveValues,
+  ]);
 
   const handleArchive = useCallback(() => {
     if (!recap?.id || isArchiving || isUnarchiving) return;
@@ -1559,14 +1770,16 @@ const RecapCustomViewInner = ({
   // so the deleted row is gone when we land there.
   const backToListUrl = useMemo(
     () =>
+      returnTarget?.href ??
       recapsListHrefFromReturn({
         searchParams,
         // Deep links / Jump-to without fromStatus: land on the tab that
         // matches this recap instead of always Needs review.
         fallbackStatus: recap?.approved ? "approved" : "needs_review",
       }),
-    [searchParams, recap?.approved],
+    [returnTarget?.href, searchParams, recap?.approved],
   );
+  const backLabel = returnTarget ? (returnTarget.label ?? "Back") : "Recaps";
 
   const handleDelete = useCallback(() => {
     if (!recap?.id) return;
@@ -1882,7 +2095,7 @@ const RecapCustomViewInner = ({
       <div className="space-y-6 max-w-7xl recap-sticky-ops-pad recap-min-type">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <RecapDetailBackLink to={backToListUrl}>
-              ← Recaps
+              ← {backLabel}
               {recap.name ? ` / ${recap.name}` : ""}
               {place &&
               place.trim().toLowerCase() !== (recap.name ?? "").trim().toLowerCase()
@@ -2069,21 +2282,64 @@ const RecapCustomViewInner = ({
                   className="spark-input text-sm w-64"
                 />
                 <button
+                  type="button"
                   onClick={exitEditMode}
-                  disabled={isSavingValues}
+                  disabled={isSavingValues || isApproving}
                   className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
                   style={ghostBtn}
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={saveValues}
-                  disabled={isSavingValues}
+                  type="button"
+                  onClick={() => saveValues()}
+                  disabled={isSavingValues || isApproving}
                   className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
-                  style={{ ...limeBtn, opacity: isSavingValues ? 0.5 : 1 }}
+                  style={
+                    !recap.approved && !recap.archivedAt
+                      ? {
+                          ...ghostBtn,
+                          opacity: isSavingValues || isApproving ? 0.5 : 1,
+                        }
+                      : {
+                          ...limeBtn,
+                          opacity: isSavingValues || isApproving ? 0.5 : 1,
+                        }
+                  }
                 >
                   {isSavingValues ? "Saving…" : "Save changes"}
                 </button>
+                {!recap.approved && !recap.archivedAt && (
+                  <button
+                    type="button"
+                    data-testid="recap-save-and-approve-btn"
+                    onClick={handleSaveAndApprove}
+                    disabled={
+                      isSavingValues || isApproving || approvePhase !== "idle"
+                    }
+                    title={
+                      queueInfo?.nextUnapproved
+                        ? "Save edits, approve recap, and advance to the next unapproved recap (⌘↵ / Ctrl+Enter)"
+                        : "Save edits and approve recap (⌘↵ / Ctrl+Enter)"
+                    }
+                    className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
+                    style={{
+                      ...limeBtn,
+                      opacity:
+                        isSavingValues || isApproving || approvePhase !== "idle"
+                          ? 0.5
+                          : 1,
+                    }}
+                  >
+                    {isSavingValues
+                      ? "Saving…"
+                      : isApproving || approvePhase === "pending"
+                        ? "Approving…"
+                        : queueInfo?.nextUnapproved
+                          ? "Save, Approve & Next →"
+                          : "Save & Approve"}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -2694,6 +2950,7 @@ const RecapCustomViewInner = ({
                     tenantId={tenantId}
                     quantities={editedSampleQtys}
                     allowedProductTypes={allowedSampleProductTypes}
+                    existingSamples={recap.customRecapProductSample}
                     onChange={(productId, v) =>
                       setEditedSampleQtys((prev) => ({
                         ...prev,
@@ -3826,6 +4083,17 @@ const RecapCustomViewInner = ({
 
       {!isEditingValues && !isClient && (
         <RecapStickyOpsBar
+          onApprove={
+            !recap.approved && !recap.archivedAt
+              ? () => handleApprove(Boolean(queueInfo?.nextUnapproved))
+              : null
+          }
+          onDecline={
+            !recap.approved && !recap.archivedAt
+              ? () => setDeclineModalOpen(true)
+              : null
+          }
+          onEdit={enterEditMode}
           queueNav={
             queueInfo
               ? {
@@ -3836,10 +4104,8 @@ const RecapCustomViewInner = ({
                   pending: queueNavPending,
                   onNavigate: goToQueueRecap,
                   onApproveNext:
-                    !recap.approved &&
-                    !recap.archivedAt &&
-                    queueInfo.nextUnapproved
-                      ? () => handleApprove(true)
+                    !recap.approved && !recap.archivedAt
+                      ? () => handleApprove(Boolean(queueInfo.nextUnapproved))
                       : null,
                   onDecline:
                     !recap.approved && !recap.archivedAt
@@ -3880,7 +4146,7 @@ const RecapCustomViewInner = ({
               label: "✎ Edit recap",
               onClick: enterEditMode,
               title:
-                "Correct metrics, field values, sampled products and title. Changes are logged in edit history.",
+                "Correct metrics, field values, sampled products and title (e). Changes are logged in edit history.",
             },
             recap.archivedAt
               ? {
@@ -3931,7 +4197,9 @@ const RecapCustomViewInner = ({
                 title={
                   recap.archivedAt
                     ? "Unarchive before approving"
-                    : "Approve recap and email the requestor + mapped RMM"
+                    : queueInfo?.nextUnapproved
+                      ? "Approve recap and email the requestor + mapped RMM"
+                      : "Approve recap and email the requestor + mapped RMM (a)"
                 }
                 pendingLabel="Approving…"
                 successLabel="Approved"
@@ -4188,7 +4456,7 @@ const RecapCustomViewInner = ({
                 color: "rgba(var(--spark-ink-rgb),0.45)",
               }}
             >
-              ← Recaps
+              ← {backLabel}
               {recap.name ? ` / ${recap.name}` : ""}
             </Link>
             <div className="flex items-center gap-2 flex-wrap">

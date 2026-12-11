@@ -337,7 +337,7 @@ const fmtTime = (raw: string | null | undefined) => {
 const STATUS_CHIP: Record<string, string> = {
   pending: "chip chip-orange",
   queue: "chip chip-gold",
-  approved: "chip chip-green",
+  approved: "chip chip-lime",
   scheduled: "chip chip-sky",
   done: "chip chip-lime",
   declined: "chip chip-muted",
@@ -940,7 +940,7 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
               <span className="chip chip-lime">✓ SCHEDULED WITH ACCOUNT</span>
             )}
             {request.schedulingStatus === "needs_scheduling" && (
-              <span className="chip chip-amber">◌ NEEDS SCHEDULING</span>
+              <span className="chip chip-gold">◌ NEEDS SCHEDULING</span>
             )}
           </div>
           <h1
@@ -1805,6 +1805,7 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
   request,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const events = (request.events ?? []).filter(
     (e): e is NonNullable<typeof e> => Boolean(e),
   );
@@ -1971,7 +1972,14 @@ const FieldReportsPanel: React.FC<{ request: FieldReportsRequest }> = ({
           return (
             <div
               key={recap.uuid}
-              onClick={() => navigate(recap.viewPath)}
+              onClick={() =>
+                navigate(recap.viewPath, {
+                  state: {
+                    from: `${location.pathname}${location.search}`,
+                    fromLabel: "Request",
+                  },
+                })
+              }
               className="rounded-xl border border-[var(--spark-border)] bg-[rgba(var(--spark-ink-rgb),0.02)] hover:border-[rgba(var(--spark-ink-rgb),0.22)] transition overflow-hidden cursor-pointer"
             >
               <div

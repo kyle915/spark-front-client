@@ -1,5 +1,5 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { useNavigate, useParams } from "react-router";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -7,6 +7,7 @@ import SparkConfirm from "@/shared/SparkConfirm";
 import SparkOverlay from "@/shared/SparkOverlay";
 import SparkPromptOverlay from "@/shared/SparkPromptOverlay";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
+import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import WalkupCodePanel from "@/requests/WalkupCodePanel";
 import { JobsQuery } from "@/api/queries/JobsQuery";
 import type { JobsQuery as JobsQueryType } from "@api/queries/__generated__/JobsQuery.graphql";
@@ -169,13 +170,18 @@ const ApplicantsCard: React.FC<{
   jobUuid: string;
   isAdmin: boolean;
   jobFilled: boolean;
-}> = ({ jobId, jobUuid, isAdmin, jobFilled }) => {
+  refetchKey?: number;
+  onMutated?: () => void;
+}> = ({ jobId, jobUuid, isAdmin, jobFilled, refetchKey = 0, onMutated }) => {
   const navigate = useNavigate();
   const showAlert = useAlertStore((s) => s.showAlert);
   const data = useLazyLoadQuery<JobApplicationsQueryType>(
     JobApplicationsQuery,
     { jobId },
-    { fetchPolicy: "store-and-network" },
+    {
+      fetchPolicy: refetchKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: refetchKey,
+    },
   );
   const apps = useMemo(() => data.jobApplications ?? [], [data]);
   const [commit, inFlight] = useMutation<AssignAmbassadorToJobMutationType>(
@@ -208,8 +214,8 @@ const ApplicantsCard: React.FC<{
       onCompleted: (res) => {
         if (res.assignAmbassadorToJob?.success) {
           showAlert(`${name} accepted — others declined, job marked filled.`, "success");
-          // Reload so the job status chip + roster reflect the change.
-          window.location.reload();
+          // Refetch job + applications via Relay instead of reloading the page.
+          onMutated?.();
         } else {
           showAlert(
             res.assignAmbassadorToJob?.message ?? "Couldn't accept applicant.",
@@ -590,7 +596,10 @@ const BriefingTemplatePicker: React.FC<{
   const data = useLazyLoadQuery<BriefingTemplatesQueryType>(
     BriefingTemplatesQuery,
     { tenantId, includeArchived: false },
-    { fetchPolicy: "store-and-network", fetchKey: refreshKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: refreshKey,
+    },
   );
   const templates = useMemo(
     () => (data.briefingTemplates ?? []).filter((t) => !t.isArchived),
@@ -1837,7 +1846,8 @@ const EditJobModal: React.FC<{
   defaultHours: number | null;
   defaultRate: number | null;
   onClose: () => void;
-}> = ({ node, defaultHours, defaultRate, onClose }) => {
+  onSaved?: () => void;
+}> = ({ node, defaultHours, defaultRate, onClose, onSaved }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [name, setName] = useState(node.name ?? "");
   const [startDate, setStartDate] = useState(toLocalInput(node.startDate));
@@ -1886,6 +1896,7 @@ const EditJobModal: React.FC<{
       onCompleted: (res) => {
         if (res.updateJob?.success) {
           showAlert(res.updateJob.message || "Job updated.", "success");
+          onSaved?.();
           onClose();
         } else {
           showAlert(res.updateJob?.message ?? "Couldn't update the job.", "error");
@@ -2058,8 +2069,13 @@ const EditJobModal: React.FC<{
   );
 };
 
-const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
+const JobDetailLoader: React.FC<{
+  uuid: string;
+  refetchKey: number;
+  onMutated: () => void;
+}> = ({ uuid, refetchKey, onMutated }) => {
   const navigate = useNavigate();
+  const environment = useRelayEnvironment();
   const { tenantId } = useAuthStore();
   const { isAdmin } = useSparkRole();
   const [brief, setBrief] = useState<JobBrief>(() => loadBrief(uuid));
@@ -2069,10 +2085,6 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
   const [fallbackCopyUrl, setFallbackCopyUrl] = useState<string | null>(null);
   const [dupOpen, setDupOpen] = useState(false);
   const [dupDate, setDupDate] = useState("");
-  // Bumped after a successful Post to force the job query to refetch so the
-  // canonical lifecycleStatus / postedAt land (postJob returns only a
-  // lifecycle response, not a full Job).
-  const [refetchKey, setRefetchKey] = useState(0);
   const showAlert = useAlertStore((s) => s.showAlert);
   // Duplicate clones the underlying request (one copy) via the same
   // bulkCloneRequest the Master Tracker uses; the admin picks the new date.
@@ -2124,10 +2136,18 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
       ),
     [modules, brief.requiredModules],
   );
+  const handleJobMutated = useCallback(() => {
+    void refreshSidebarCounts(environment, tenantId);
+    onMutated();
+  }, [environment, tenantId, onMutated]);
+
   const data = useLazyLoadQuery<JobsQueryType>(
     JobsQuery,
-    { first: 100, filters: tenantId ? { tenantId } : null },
-    { fetchPolicy: "store-and-network", fetchKey: refetchKey },
+    { first: 500, filters: tenantId ? { tenantId } : null },
+    {
+      fetchPolicy: refetchKey > 0 ? "network-only" : "store-and-network",
+      fetchKey: refetchKey,
+    },
   );
 
   const node = data?.jobs?.edges?.map((e) => e?.node)?.find(
@@ -2228,11 +2248,6 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
   // list query only carries the id for), so there's nothing to pre-fill yet.
   const defaultHours: number | null = null;
   const defaultRate: number | null = null;
-
-  const handlePosted = () => {
-    // Force the job query to refetch so lifecycleStatus / postedAt update.
-    setRefetchKey((k) => k + 1);
-  };
 
   return (
     <div className="space-y-6 max-w-7xl">
@@ -2762,6 +2777,8 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
               jobUuid={String(node.uuid)}
               isAdmin={isAdmin}
               jobFilled={status === "confirmed"}
+              refetchKey={refetchKey}
+              onMutated={handleJobMutated}
             />
           </div>
         </Suspense>
@@ -2774,7 +2791,7 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
           defaultRate={defaultRate}
           tenantId={tenantId ?? null}
           onClose={() => setShowPost(false)}
-          onPosted={handlePosted}
+          onPosted={handleJobMutated}
         />
       )}
       {isAdmin && showEdit && (
@@ -2783,6 +2800,7 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
           defaultHours={defaultHours}
           defaultRate={defaultRate}
           onClose={() => setShowEdit(false)}
+          onSaved={handleJobMutated}
         />
       )}
       <SparkPromptOverlay
@@ -2802,6 +2820,8 @@ const Inner: React.FC<{ uuid: string }> = ({ uuid }) => {
 
 export default function SparkJobDetail() {
   const { uuid } = useParams<{ uuid: string }>();
+  const [refetchKey, setRefetchKey] = useState(0);
+  const handleMutated = useCallback(() => setRefetchKey((k) => k + 1), []);
   return (
     <Layout>
       <Suspense
@@ -2814,7 +2834,11 @@ export default function SparkJobDetail() {
           </div>
         }
       >
-        <Inner uuid={uuid ?? ""} />
+        <JobDetailLoader
+          uuid={uuid ?? ""}
+          refetchKey={refetchKey}
+          onMutated={handleMutated}
+        />
       </Suspense>
     </Layout>
   );

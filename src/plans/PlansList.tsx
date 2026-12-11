@@ -10,6 +10,7 @@ import { fetchQuery } from "relay-runtime";
 import {
   CalendarRange,
   ChevronDown,
+  Download,
   LayoutGrid,
   List,
   Plus,
@@ -58,6 +59,12 @@ import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkFilterBar from "@/shared/SparkFilterBar";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+} from "@/store/territoryStore";
 import "@/plans/plans.css";
 
 type PlanRow = NonNullable<
@@ -93,6 +100,101 @@ function planChannelKeys(plan: PlanRow): PlanChannelKey[] {
     if (isPlanChannelKey(c.channel)) set.add(c.channel);
   }
   return PLAN_CHANNEL_ORDER.filter((ch) => set.has(ch));
+}
+
+const VALID_WINDOWS = new Set<WindowFilter>([
+  "all",
+  "upcoming",
+  "active",
+  "past",
+  "undated",
+]);
+const VALID_CHANNELS = new Set<ChannelFilter>([
+  "all",
+  "retail",
+  "event_activation",
+  "field_sampling",
+  "product_seeding",
+]);
+const VALID_SORTS = new Set<SortKey>(["start", "name", "health", "planned"]);
+
+function escapeCsvCell(value: unknown): string {
+  const str = value == null ? "" : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function downloadPlansCsv(rows: readonly PlanRow[]) {
+  const header = [
+    "Plan",
+    "Stage",
+    "Channels",
+    "Window",
+    "Start Date",
+    "End Date",
+    "Markets",
+    "Focus Retailers",
+    "Owner",
+    "Health",
+    "Target",
+    "Planned",
+    "Approved",
+    "Staffed",
+    "Executed",
+    "Verified",
+    "Consumers Sampled",
+    "Units Sold",
+    "Conversion %",
+    "Cases Dropped",
+    "Pending Approval",
+  ];
+  const lines = [header.map(escapeCsvCell).join(",")];
+  for (const plan of rows) {
+    const channels = planChannelKeys(plan);
+    const health = planHealthForChannels(plan.pipeline, channels, plan.stage);
+    const stageMeta = PLAN_STAGES[normalizeStageKey(plan.stage)];
+    const windowKind = planWindowKind(plan.startDate, plan.endDate);
+    lines.push(
+      [
+        plan.name,
+        stageMeta.label,
+        channels.map((ch) => PLAN_CHANNELS[ch].shortLabel).join("; "),
+        WINDOW_LABEL[windowKind],
+        plan.startDate ?? "",
+        plan.endDate ?? "",
+        (plan.markets ?? []).join("; "),
+        (plan.focusRetailers ?? []).join("; "),
+        plan.ownerName || plan.ownerEmail || "",
+        health.label,
+        plan.targetCount ?? "",
+        plan.pipeline.planned,
+        plan.pipeline.approved,
+        plan.pipeline.staffed,
+        plan.pipeline.executed,
+        plan.pipeline.verified,
+        plan.outcomes?.consumersSampled ?? 0,
+        plan.outcomes?.unitsSold ?? 0,
+        plan.outcomes?.conversionPct != null ? `${plan.outcomes.conversionPct}%` : "",
+        plan.outcomes?.casesCommitted ?? 0,
+        plan.outcomes?.pendingApprovalCount ?? 0,
+      ]
+        .map(escapeCsvCell)
+        .join(","),
+    );
+  }
+  const blob = new Blob([`${lines.join("\n")}\n`], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `spark-plans-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const PlanCard: React.FC<{ plan: PlanRow }> = ({ plan }) => {
@@ -315,6 +417,9 @@ const PortfolioInner: React.FC<{
   onStartPreset?: (values: PlanFormInitialValues) => void;
 }> = ({ refreshKey, canCreatePlan, onStartPreset }) => {
   const { tenantId } = useAuthStore();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const territoryScope = useActiveTerritoryScope();
+  const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const data = useLazyLoadQuery<ActivationPlansQueryType>(
     ActivationPlansQuery,
     { tenantId: tenantId ?? null, first: 200 },
@@ -323,16 +428,66 @@ const PortfolioInner: React.FC<{
       fetchKey: `${tenantId ?? ""}|${refreshKey}`,
     },
   );
-  const plans = useMemo(
+  const allPlans = useMemo(
     () => data.activationPlans ?? [],
     [data.activationPlans],
   );
+  const plans = useMemo(() => {
+    if (!territoryScope.active) return allPlans;
+    return allPlans.filter((p) =>
+      matchesTerritoryScope(territoryScope, {
+        market: (p.markets ?? []).join(", "),
+        retailer: (p.focusRetailers ?? []).join(", "),
+        text: [
+          p.name,
+          p.conceptBrief,
+          ...(p.markets ?? []),
+          ...(p.focusRetailers ?? []),
+        ].join(" "),
+      }),
+    );
+  }, [allPlans, territoryScope]);
 
-  const [search, setSearch] = useState("");
-  const [windowFilter, setWindowFilter] = useState<WindowFilter>("all");
-  const [channelFilter, setChannelFilter] = useState<ChannelFilter>("all");
-  const [sortKey, setSortKey] = useState<SortKey>("start");
-  const [viewMode, setViewMode] = useState<ViewMode>("cards");
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
+  const [windowFilter, setWindowFilter] = useState<WindowFilter>(() => {
+    const raw = searchParams.get("window") as WindowFilter | null;
+    return raw && VALID_WINDOWS.has(raw) ? raw : "all";
+  });
+  const [channelFilter, setChannelFilter] = useState<ChannelFilter>(() => {
+    const raw = searchParams.get("channel") as ChannelFilter | null;
+    return raw && VALID_CHANNELS.has(raw) ? raw : "all";
+  });
+  const [sortKey, setSortKey] = useState<SortKey>(() => {
+    const raw = searchParams.get("sort") as SortKey | null;
+    return raw && VALID_SORTS.has(raw) ? raw : "start";
+  });
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    searchParams.get("view") === "list" ? "list" : "cards",
+  );
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    const setOrDelete = (key: string, value: string) => {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    };
+    setOrDelete("q", search.trim());
+    setOrDelete("window", windowFilter === "all" ? "" : windowFilter);
+    setOrDelete("channel", channelFilter === "all" ? "" : channelFilter);
+    setOrDelete("sort", sortKey === "start" ? "" : sortKey);
+    setOrDelete("view", viewMode === "cards" ? "" : viewMode);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [
+    search,
+    windowFilter,
+    channelFilter,
+    sortKey,
+    viewMode,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const rollup = useMemo(() => {
     return plans.reduce(
@@ -474,7 +629,7 @@ const PortfolioInner: React.FC<{
     return rows;
   }, [plans, search, windowFilter, channelFilter, sortKey]);
 
-  if (plans.length === 0) {
+  if (allPlans.length === 0) {
     return (
       <SparkEmptyState
         illustration="calendar"
@@ -500,6 +655,13 @@ const PortfolioInner: React.FC<{
 
   return (
     <div className="space-y-6 spark-fade-in">
+      {territoryScope.active ? (
+        <TerritoryScopeBadge
+          scope={territoryScope}
+          onResetToNational={() => setTerritoryMode("national")}
+        />
+      ) : null}
+
       {/* Portfolio KPI + Pipeline Card */}
       <div className="spark-card overflow-hidden">
         <FusedKpiHeaderBand
@@ -534,31 +696,41 @@ const PortfolioInner: React.FC<{
           />
         }
         trailing={
-          <LeafTabs
-            ariaLabel="Plans view"
-            value={viewMode}
-            onChange={setViewMode}
-            options={[
-              {
-                key: "cards",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <LayoutGrid size={13} />
-                    Cards
-                  </span>
-                ),
-              },
-              {
-                key: "list",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <List size={13} />
-                    List
-                  </span>
-                ),
-              },
-            ]}
-          />
+          <div className="flex items-center gap-2">
+            <SparkGhostButton
+              onClick={() => downloadPlansCsv(filtered)}
+              disabled={filtered.length === 0}
+              title="Export visible plans as CSV"
+            >
+              <Download size={13} strokeWidth={1.85} aria-hidden="true" />
+              Export CSV
+            </SparkGhostButton>
+            <LeafTabs
+              ariaLabel="Plans view"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                {
+                  key: "cards",
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <LayoutGrid size={13} />
+                      Cards
+                    </span>
+                  ),
+                },
+                {
+                  key: "list",
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <List size={13} />
+                      List
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </div>
         }
       >
         {(

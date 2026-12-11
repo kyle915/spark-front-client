@@ -62,7 +62,10 @@ const PlansAndBillingBody: React.FC<{
   const data = useLazyLoadQuery<BillingQueryType>(
     PilotQueriesPlansAndBillingQuery,
     {},
-    { fetchPolicy: "store-or-network", fetchKey },
+    {
+      fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
   );
   const ov = data.plansAndBillingOverview;
   const readiness = data.billingReadiness;

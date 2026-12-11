@@ -129,6 +129,8 @@ describe("final 5-part studio & UX finishing touches", () => {
     for (const rel of [
       "../pilot/BuyerReportPage.tsx",
       "../pilot/RoiPacingPage.tsx",
+      "../pilot/RetailerPosPage.tsx",
+      "../pilot/DemoCostsPage.tsx",
     ]) {
       const src = readFileSync(resolve(__dirname, rel), "utf8");
       expect(src, `${rel} should align full-width with Program Reports`).toContain("w-full");
@@ -136,21 +138,7 @@ describe("final 5-part studio & UX finishing touches", () => {
         "max-w-6xl",
       );
       expect(src, `${rel} should use cache-backed Relay fetchPolicy`).toMatch(
-        /fetchPolicy:\s*"store-(?:and|or)-network"/,
-      );
-    }
-
-    for (const rel of [
-      "../pilot/RetailerPosPage.tsx",
-      "../pilot/DemoCostsPage.tsx",
-    ]) {
-      const src = readFileSync(resolve(__dirname, rel), "utf8");
-      expect(src, `${rel} should align to max-w-7xl`).toContain("max-w-7xl");
-      expect(src, `${rel} should not shrink body to max-w-6xl`).not.toContain(
-        "max-w-6xl",
-      );
-      expect(src, `${rel} should use cache-backed Relay fetchPolicy`).toMatch(
-        /fetchPolicy:\s*"store-(?:and|or)-network"/,
+        /"store-(?:and|or)-network"/,
       );
     }
 

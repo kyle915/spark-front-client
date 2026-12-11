@@ -54,11 +54,20 @@ export function RecapStickyOpsBar({
   label = "Actions",
   queueNav,
   actions = [],
+  onApprove,
+  onDecline,
+  onEdit,
 }: {
   children: ReactNode;
   label?: string;
   queueNav?: RecapStickyQueueNav | null;
   actions?: RecapStickyAction[];
+  /** Manual Approve / Approve & next — `a` keyboard shortcut (works with or without queueNav). */
+  onApprove?: (() => void) | null;
+  /** Manual Send back / Decline — `d` keyboard shortcut (works with or without queueNav). */
+  onDecline?: (() => void) | null;
+  /** Enter edit mode — `e` keyboard shortcut (works with or without queueNav). */
+  onEdit?: (() => void) | null;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenRef = useRef(false);
@@ -107,8 +116,12 @@ export function RecapStickyOpsBar({
     }
   };
 
+  const approveAction = onApprove ?? queueNav?.onApproveNext ?? null;
+  const declineAction = onDecline ?? queueNav?.onDecline ?? null;
+  const editAction = onEdit ?? null;
+
   useEffect(() => {
-    if (!queueNav) return;
+    if (!queueNav && !approveAction && !declineAction && !editAction) return;
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
       const tag = el.tagName.toLowerCase();
@@ -125,28 +138,31 @@ export function RecapStickyOpsBar({
       if (document.querySelector('[role="dialog"]')) return;
       // Keys typed while the More menu is open belong to the menu.
       if (menuOpenRef.current) return;
-      if (queueNav.pending) return;
-      if (e.key === "[" || e.key === "k") {
+      if (queueNav?.pending) return;
+      if (queueNav && (e.key === "[" || e.key === "k")) {
         if (queueNav.prevHref) {
           e.preventDefault();
           queueNav.onNavigate(queueNav.prevHref);
         }
-      } else if (e.key === "]" || e.key === "j") {
+      } else if (queueNav && (e.key === "]" || e.key === "j")) {
         if (queueNav.nextHref) {
           e.preventDefault();
           queueNav.onNavigate(queueNav.nextHref);
         }
-      } else if ((e.key === "a" || e.key === "A") && queueNav.onApproveNext) {
+      } else if ((e.key === "a" || e.key === "A") && approveAction) {
         e.preventDefault();
-        queueNav.onApproveNext();
-      } else if ((e.key === "d" || e.key === "D") && queueNav.onDecline) {
+        approveAction();
+      } else if ((e.key === "d" || e.key === "D") && declineAction) {
         e.preventDefault();
-        queueNav.onDecline();
+        declineAction();
+      } else if ((e.key === "e" || e.key === "E") && editAction) {
+        e.preventDefault();
+        editAction();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [queueNav]);
+  }, [queueNav, approveAction, declineAction, editAction]);
 
   const toneClass = (tone: RecapStickyAction["tone"]) =>
     tone === "danger"
@@ -280,28 +296,47 @@ export function RecapStickyOpsBar({
         <div className="recap-sticky-ops-primary flex flex-nowrap items-center gap-1.5 shrink-0 whitespace-nowrap">
           {children}
         </div>
-        {queueNav && queueNav.total > 0 ? (
-          // The shortcuts have always worked; nobody knew. Shown on wide
-          // screens only — there is no keyboard to press on a phone.
+        {(queueNav && queueNav.total > 0) ||
+        approveAction ||
+        declineAction ||
+        editAction ? (
+          // Shown on wide screens only — there is no keyboard to press on a phone.
           <span
             className="recap-sticky-ops-label text-xs hidden 2xl:inline shrink-0 whitespace-nowrap"
-            aria-label={
-              queueNav.onApproveNext
-                ? "Keyboard: J next, K previous, A approve and go to the next recap"
-                : "Keyboard: J next, K previous"
-            }
+            aria-label={[
+              queueNav && queueNav.total > 0 ? "J next, K previous" : null,
+              approveAction ? "A approve" : null,
+              declineAction ? "D send back" : null,
+              editAction ? "E edit" : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
           >
-            <kbd>J</kbd>/<kbd>K</kbd> move
-            {queueNav.onApproveNext ? (
+            {queueNav && queueNav.total > 0 ? (
               <>
-                {" · "}
+                <kbd>J</kbd>/<kbd>K</kbd> move
+              </>
+            ) : null}
+            {approveAction ? (
+              <>
+                {queueNav && queueNav.total > 0 ? " · " : ""}
                 <kbd>A</kbd> approve
               </>
             ) : null}
-            {queueNav.onDecline ? (
+            {declineAction ? (
               <>
-                {" · "}
+                {(queueNav && queueNav.total > 0) || approveAction ? " · " : ""}
                 <kbd>D</kbd> send back
+              </>
+            ) : null}
+            {editAction ? (
+              <>
+                {(queueNav && queueNav.total > 0) ||
+                approveAction ||
+                declineAction
+                  ? " · "
+                  : ""}
+                <kbd>E</kbd> edit
               </>
             ) : null}
           </span>

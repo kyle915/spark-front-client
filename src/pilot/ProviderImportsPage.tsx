@@ -49,14 +49,18 @@ const OK_BANNER_STYLE = {
 
 type PreviewPayload = PreviewDataType["previewProviderCsvImport"];
 
-const ImportsBody: React.FC<{ fetchKey: string | number; bump: () => void }> = ({
-  fetchKey,
-  bump,
-}) => {
+const ImportsBody: React.FC<{
+  fetchKey: string | number;
+  refreshKey: number;
+  bump: () => void;
+}> = ({ fetchKey, refreshKey, bump }) => {
   const data = useLazyLoadQuery<ImportsQueryType>(
     PilotQueriesImportsPageQuery,
     {},
-    { fetchPolicy: "store-or-network", fetchKey },
+    {
+      fetchPolicy: refreshKey > 0 ? "network-only" : "store-or-network",
+      fetchKey,
+    },
   );
   const ws = data?.workspaceOverview;
   const imp = data?.providerImportWorkspace;
@@ -587,6 +591,7 @@ export const ProviderImportsPage: React.FC = () => {
         <ImportsBody
           key={tenantId ?? "none"}
           fetchKey={`${tenantId ?? "none"}:${fetchKey}`}
+          refreshKey={fetchKey}
           bump={() => setFetchKey((k) => k + 1)}
         />
       </Suspense>

@@ -763,6 +763,7 @@ export default function RecapForm({
   // for a recap that's already in.
   const submittedRef = useRef(false);
   const leaveBehindArmed = useRef(false);
+  const inFlightSubmitRef = useRef(false);
 
   const persistDraft = useCallback(
     (keepalive = false): boolean => {
@@ -1503,6 +1504,9 @@ export default function RecapForm({
   };
 
   const submit = async () => {
+    if (inFlightSubmitRef.current) return;
+    inFlightSubmitRef.current = true;
+    try {
     setErr(null);
     const storeName = store.name.trim();
     const storeNumber = store.noNumber ? "" : store.number.trim().replace(/^#\s*/, "");
@@ -1962,6 +1966,9 @@ export default function RecapForm({
       );
       setBusy(false);
       setSubmitPhase("idle");
+    }
+    } finally {
+      inFlightSubmitRef.current = false;
     }
   };
 

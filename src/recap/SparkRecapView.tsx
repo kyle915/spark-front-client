@@ -18,7 +18,14 @@ import {
 import { isRecapBodyTab } from "@/recap/recapDetailTabs";
 import { useAdoptRecordTenant } from "@/hooks/useAdoptRecordTenant";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import Layout from "@/layout/Layout";
 import SparkConfirm from "@/shared/SparkConfirm";
@@ -459,11 +466,55 @@ const FileRecapCategoriesLoader: React.FC<{
   return null;
 };
 
+type RecapReturnLocationState = {
+  from?: unknown;
+  fromLabel?: unknown;
+};
+
+function inferReturnLabelFromPath(path: string): string | null {
+  const pathname = path.split(/[?#]/)[0].toLowerCase();
+  if (pathname.startsWith("/approvals")) return "Approvals";
+  if (pathname.startsWith("/field-marketing") || pathname.startsWith("/plans")) {
+    return "Plan";
+  }
+  if (
+    pathname.startsWith("/store") ||
+    pathname.startsWith("/stores") ||
+    pathname.startsWith("/retailer")
+  ) {
+    return "Store";
+  }
+  if (pathname.startsWith("/event")) return "Event";
+  if (pathname.startsWith("/request")) return "Request";
+  if (pathname.startsWith("/today")) return "Today";
+  if (pathname.startsWith("/live-board")) return "Live board";
+  if (pathname.startsWith("/recaps")) return "Recaps";
+  return null;
+}
+
+function resolveInternalReturnPath(
+  state: unknown,
+): { href: string; label: string | null } | null {
+  if (!state || typeof state !== "object") return null;
+  const raw = state as RecapReturnLocationState;
+  const from = typeof raw.from === "string" ? raw.from.trim() : "";
+  if (!from || !from.startsWith("/") || from.startsWith("//")) return null;
+  const rawLabel =
+    typeof raw.fromLabel === "string"
+      ? raw.fromLabel.replace(/^←\s*/, "").trim()
+      : "";
+  return {
+    href: from,
+    label: rawLabel || inferReturnLabelFromPath(from),
+  };
+}
+
 const SparkRecapInner: React.FC<{
   uuid: string;
   refreshKey: number;
   onRefresh: () => void;
 }> = ({ uuid, refreshKey, onRefresh }) => {
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -613,14 +664,20 @@ const SparkRecapInner: React.FC<{
   const [acceptStoreChoice, setAcceptStoreChoice] = useState<boolean | null>(
     null,
   );
+  const returnTarget = useMemo(
+    () => resolveInternalReturnPath(location.state),
+    [location.state],
+  );
   const backToListUrl = useMemo(
     () =>
+      returnTarget?.href ??
       recapsListHrefFromReturn({
         searchParams,
         fallbackStatus: recap?.approved ? "approved" : "needs_review",
       }),
-    [searchParams, recap?.approved],
+    [returnTarget?.href, searchParams, recap?.approved],
   );
+  const backLabel = returnTarget ? (returnTarget.label ?? "Back") : "Recaps";
 
   if (!recap) {
     // The uuid may belong to a custom-template recap (a separate model the
@@ -973,10 +1030,11 @@ const SparkRecapInner: React.FC<{
               return;
             }
             navigate(
-              recapsListHrefFromReturn({
-                searchParams,
-                fallbackStatus: approved ? "approved" : "needs_review",
-              }),
+              returnTarget?.href ??
+                recapsListHrefFromReturn({
+                  searchParams,
+                  fallbackStatus: approved ? "approved" : "needs_review",
+                }),
               { state: recapsListNavState(true) },
             );
           };
@@ -1115,7 +1173,7 @@ const SparkRecapInner: React.FC<{
       }`}
     >
       <RecapDetailBackLink onClick={() => navigate(backToListUrl)}>
-        ← Recaps
+        ← {backLabel}
         {recap.name ? ` / ${recap.name}` : ""}
         {event?.request?.retailer?.name || event?.address
           ? ` / ${event?.request?.retailer?.name ?? event?.address}`
@@ -2774,6 +2832,14 @@ const SparkRecapInner: React.FC<{
           Not mounted for clients or /r/:token. */}
       {!isClient && (
         <RecapStickyOpsBar
+          onApprove={
+            isAdmin && !recap.approved && !recap.archivedAt
+              ? () => setApproved(true, Boolean(queueInfo?.nextUnapproved))
+              : null
+          }
+          onEdit={
+            isAdmin && !editingNumbers ? startEditNumbers : null
+          }
           queueNav={
             queueInfo
               ? {
@@ -2784,10 +2850,8 @@ const SparkRecapInner: React.FC<{
                   pending: queueNavPending,
                   onNavigate: goToQueueRecap,
                   onApproveNext:
-                    !recap.approved &&
-                    !recap.archivedAt &&
-                    queueInfo.nextUnapproved
-                      ? () => setApproved(true, true)
+                    isAdmin && !recap.approved && !recap.archivedAt
+                      ? () => setApproved(true, Boolean(queueInfo.nextUnapproved))
                       : null,
                 }
               : null
@@ -2974,13 +3038,20 @@ const SparkRecapInner: React.FC<{
  * bounce between the two routes.
  */
 const CustomRecapFallback: React.FC<{ uuid: string }> = ({ uuid }) => {
+  const location = useLocation();
   const data = useLazyLoadQuery<CustomRecapsQueryExistsQueryType>(
     CustomRecapExistsQuery,
     { uuid },
     { fetchPolicy: "store-or-network" },
   );
   if (data?.customRecap) {
-    return <Navigate to={`/recap/view-custom/${uuid}`} replace />;
+    return (
+      <Navigate
+        to={`/recap/view-custom/${uuid}${location.search}`}
+        state={location.state}
+        replace
+      />
+    );
   }
   return (
     <div

@@ -1,6 +1,7 @@
-import React, { Suspense, useMemo, useState, useTransition } from "react";
-import { Link } from "react-router";
-import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import React, { Suspense, useEffect, useMemo, useState, useTransition } from "react";
+import { Link, useSearchParams } from "react-router";
+import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
+import { fetchQuery } from "relay-runtime";
 import {
   evidenceBadgeMeta,
   filterAndSortDemoCostRollups,
@@ -20,9 +21,20 @@ import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
-import { BUDGET_PNL_SUBTABS, REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
+import {
+  BUDGET_PNL_SUBTABS,
+  REPORTS_HUB_TABS,
+  type HubTabItem,
+} from "@/shared/sparkHubNav";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useAuthStore } from "@/store/authStore";
+import useSparkRole from "@/hooks/useSparkRole";
+import {
+  shouldShowMultiAgencySidebarLinks,
+  type WorkspaceCapabilitySnapshot,
+} from "@/layout/clientSidebarNav";
+import { SidebarWorkspaceCapabilitiesQuery } from "@/api/queries/SidebarWorkspaceCapabilitiesQuery";
+import type { SidebarWorkspaceCapabilitiesQuery as SidebarWorkspaceCapabilitiesQueryType } from "@api/queries/__generated__/SidebarWorkspaceCapabilitiesQuery.graphql";
 import {
   matchesTerritoryScope,
   territoryFilterArgs,
@@ -255,7 +267,7 @@ const DemoCostsBody: React.FC<{
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6 w-full">
       {dash.planGated ? (
         <PlanGateCallout
           title="Actual Demo Costs & Rate Card Reconciliation"
@@ -1418,45 +1430,179 @@ const DemoCostsBody: React.FC<{
   );
 };
 
+const VALID_DEMO_COST_RANGES = new Set<PilotRangeKey>([
+  "all",
+  "30d",
+  "90d",
+  "ytd",
+  "custom",
+]);
+const VALID_DEMO_COST_GROUPS = new Set(["store", "program", "provider", "month"]);
+
+function parseDemoCostRangeParam(raw: string | null): PilotRangeKey {
+  if (raw && VALID_DEMO_COST_RANGES.has(raw as PilotRangeKey)) {
+    return raw as PilotRangeKey;
+  }
+  return "all";
+}
+
+function withDemoCostPeriodQuery(
+  tabs: readonly HubTabItem[],
+  currentPath: string,
+  range: PilotRangeKey,
+  from: string,
+  to: string,
+): HubTabItem[] {
+  const qs = new URLSearchParams();
+  if (range !== "all") qs.set("range", range);
+  if (range === "custom") {
+    if (from) qs.set("from", from);
+    if (to) qs.set("to", to);
+  }
+  const suffix = qs.toString();
+  if (!suffix) return [...tabs];
+  return tabs.map((tab) => {
+    const paths = tab.matchPaths ?? [tab.to];
+    if (paths.includes(currentPath)) return tab;
+    const sep = tab.to.includes("?") ? "&" : "?";
+    return { ...tab, to: `${tab.to}${sep}${suffix}` };
+  });
+}
+
 export const DemoCostsPage: React.FC = () => {
+  const environment = useRelayEnvironment();
   const tenantId = useAuthStore((s) => s.tenantId);
+  const token = useAuthStore((s) => s.token);
+  const workspaceRole = useAuthStore((s) => s.workspaceRole);
+  const { isClient } = useSparkRole();
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
-  const [groupBy, setGroupBy] = useState("store");
-  const [range, setRange] = useState<PilotRangeKey>("all");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [groupBy, setGroupBy] = useState(() => {
+    const raw = searchParams.get("groupBy") ?? "";
+    return VALID_DEMO_COST_GROUPS.has(raw) ? raw : "store";
+  });
+  const [range, setRange] = useState<PilotRangeKey>(() =>
+    parseDemoCostRangeParam(searchParams.get("range")),
+  );
+  const [customStart, setCustomStart] = useState(
+    () => searchParams.get("from") ?? "",
+  );
+  const [customEnd, setCustomEnd] = useState(
+    () => searchParams.get("to") ?? "",
+  );
   const [fetchKey, setFetchKey] = useState(0);
   const [isPending, startTransition] = useTransition();
+  const [capabilities, setCapabilities] = useState<Pick<
+    WorkspaceCapabilitySnapshot,
+    "contexts" | "workspaceOverview"
+  > | null>(null);
+
+  useEffect(() => {
+    if (!isClient || !token) {
+      setCapabilities(null);
+      return;
+    }
+    let cancelled = false;
+    fetchQuery<SidebarWorkspaceCapabilitiesQueryType>(
+      environment,
+      SidebarWorkspaceCapabilitiesQuery,
+      {},
+      { fetchPolicy: "store-or-network" },
+    )
+      .toPromise()
+      .then((res) => {
+        if (cancelled || !res) return;
+        setCapabilities({
+          contexts: res.myWorkspaceContexts ?? undefined,
+          workspaceOverview: res.workspaceOverview ?? null,
+        });
+      })
+      .catch(() => {
+        /* keep conservative defaults */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [environment, isClient, token, tenantId]);
+
+  const showFinanceQueueLink =
+    !isClient ||
+    shouldShowMultiAgencySidebarLinks({
+      isClient,
+      workspaceRole,
+      contexts: capabilities?.contexts,
+      workspaceOverview: capabilities?.workspaceOverview,
+    });
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    const setOrDelete = (k: string, v: string) => {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    };
+    setOrDelete("range", range === "all" ? "" : range);
+    setOrDelete("from", range === "custom" ? customStart.trim() : "");
+    setOrDelete("to", range === "custom" ? customEnd.trim() : "");
+    setOrDelete("groupBy", groupBy === "store" ? "" : groupBy);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [range, customStart, customEnd, groupBy, searchParams, setSearchParams]);
 
   const { periodStart, periodEnd } = useMemo(
     () => resolvePilotPeriod(range, customStart, customEnd),
     [range, customStart, customEnd],
   );
 
+  const hubTabs = useMemo(
+    () =>
+      withDemoCostPeriodQuery(
+        REPORTS_HUB_TABS,
+        "/demo-costs",
+        range,
+        customStart,
+        customEnd,
+      ),
+    [range, customStart, customEnd],
+  );
+  const subTabs = useMemo(
+    () =>
+      withDemoCostPeriodQuery(
+        BUDGET_PNL_SUBTABS,
+        "/demo-costs",
+        range,
+        customStart,
+        customEnd,
+      ),
+    [range, customStart, customEnd],
+  );
+
   return (
-    <div className="space-y-5 max-w-7xl spark-scale">
+    <div className="space-y-5 w-full spark-scale">
       <div className="flex flex-wrap items-center gap-2">
-        <SparkHubTabs tabs={REPORTS_HUB_TABS} ariaLabel="Analytics views" />
-        <SparkHubTabs tabs={BUDGET_PNL_SUBTABS} ariaLabel="Budget & P&L views" />
+        <SparkHubTabs tabs={hubTabs} ariaLabel="Analytics views" />
+        <SparkHubTabs tabs={subTabs} ariaLabel="Budget & P&L views" />
       </div>
       <SparkPageHeader
-        eyebrow="Brand-visible economics · Never exposes worker pay"
+        eyebrow="Program economics · Cost per activation"
         title="Actual cost per demo & rollups"
         support="Unknown rates stay explicitly marked Unknown (never $0.00). Efficiency metrics withhold until proof and rates are complete."
         action={
-          <Link
-            to="/finance-queue"
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
-            style={{
-              background: "rgba(239,90,42,0.12)",
-              color: "var(--spark-flag-ink, #ef5a2a)",
-              border: "1px solid rgba(239,90,42,0.4)",
-            }}
-          >
-            Finance exception queue
-            <ArrowUpRight size={14} strokeWidth={1.75} />
-          </Link>
+          showFinanceQueueLink ? (
+            <Link
+              to="/finance-queue"
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
+              style={{
+                background: "rgba(239,90,42,0.12)",
+                color: "var(--spark-flag-ink, #ef5a2a)",
+                border: "1px solid rgba(239,90,42,0.4)",
+              }}
+            >
+              Finance exception queue
+              <ArrowUpRight size={14} strokeWidth={1.75} />
+            </Link>
+          ) : undefined
         }
       />
       <TerritoryScopeBadge

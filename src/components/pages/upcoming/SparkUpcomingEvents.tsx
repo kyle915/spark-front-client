@@ -1,5 +1,5 @@
-import { Link } from "react-router";
-import { Suspense, useMemo, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpDown,
   CalendarDays,
@@ -151,12 +151,34 @@ function UpcomingHeader({
   );
 }
 
+const VALID_UPCOMING_HORIZONS = new Set<UpcomingHorizonDays>(
+  UPCOMING_HORIZONS.map((opt) => opt.days),
+);
+const VALID_UPCOMING_SORTS = new Set<UpcomingSortKey>([
+  "date",
+  "name",
+  "market",
+  "tactic",
+  "staffing",
+  "status",
+]);
+
+function parseHorizonParam(raw: string | null): UpcomingHorizonDays {
+  const num = raw ? Number.parseInt(raw, 10) : NaN;
+  if (VALID_UPCOMING_HORIZONS.has(num as UpcomingHorizonDays)) {
+    return num as UpcomingHorizonDays;
+  }
+  return 7;
+}
+
 const Inner: React.FC<{
   isClient: boolean;
   horizonDays: UpcomingHorizonDays;
   onHorizonChange: (days: UpcomingHorizonDays) => void;
 }> = ({ isClient, horizonDays, onHorizonChange }) => {
   const { tenantId } = useAuthStore();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
@@ -164,12 +186,51 @@ const Inner: React.FC<{
   const [refreshKey, setRefreshKey] = useState(0);
   const [rescheduleRow, setRescheduleRow] = useState<UpcomingRow | null>(null);
   const [attentionFilter, setAttentionFilter] =
-    useState<UpcomingAttentionFilter>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<UpcomingViewMode>("list");
-  const [sortKey, setSortKey] = useState<UpcomingSortKey>("date");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+    useState<UpcomingAttentionFilter>(() =>
+      searchParams.get("filter") === "attention" ? "attention" : "all",
+    );
+  const [searchQuery, setSearchQuery] = useState(
+    () => searchParams.get("q") ?? "",
+  );
+  const [viewMode, setViewMode] = useState<UpcomingViewMode>(() =>
+    searchParams.get("view") === "table" ? "table" : "list",
+  );
+  const [sortKey, setSortKey] = useState<UpcomingSortKey>(() => {
+    const raw = searchParams.get("sort") as UpcomingSortKey | null;
+    return raw && VALID_UPCOMING_SORTS.has(raw) ? raw : "date";
+  });
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(() =>
+    searchParams.get("dir") === "desc" ? "desc" : "asc",
+  );
   const [briefCopied, setBriefCopied] = useState(false);
+
+  useEffect(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        const setOrDelete = (k: string, v: string) => {
+          if (v) next.set(k, v);
+          else next.delete(k);
+        };
+        setOrDelete("days", horizonDays === 7 ? "" : String(horizonDays));
+        setOrDelete("view", viewMode === "list" ? "" : viewMode);
+        setOrDelete("filter", attentionFilter === "all" ? "" : attentionFilter);
+        setOrDelete("q", searchQuery.trim());
+        setOrDelete("sort", sortKey === "date" ? "" : sortKey);
+        setOrDelete("dir", sortDir === "asc" ? "" : sortDir);
+        return next.toString() === prev.toString() ? prev : next;
+      },
+      { replace: true },
+    );
+  }, [
+    horizonDays,
+    viewMode,
+    attentionFilter,
+    searchQuery,
+    sortKey,
+    sortDir,
+    setSearchParams,
+  ]);
 
   const today = useMemo(() => opsTodayIso(), []);
   const end = useMemo(
@@ -425,11 +486,15 @@ const Inner: React.FC<{
           ].map((stat, idx) => (
             <div
               key={stat.label}
-              className="px-4 py-3"
-              style={{
-                borderRight:
-                  idx < 3 ? "1px solid var(--spark-border)" : undefined,
-              }}
+              className={`px-4 py-3 border-[var(--spark-border)] ${
+                idx === 0
+                  ? "border-r border-b lg:border-b-0"
+                  : idx === 1
+                    ? "border-b lg:border-b-0 lg:border-r"
+                    : idx === 2
+                      ? "border-r"
+                      : ""
+              }`}
             >
               <div
                 className="text-[11px] font-medium"
@@ -659,11 +724,10 @@ const Inner: React.FC<{
                           <td className="px-3 py-2.5 min-w-[200px]">
                             <Link
                               to={to}
-                              state={
-                                row.source === "request"
-                                  ? { from: "/upcoming" }
-                                  : undefined
-                              }
+                              state={{
+                                from: `${location.pathname}${location.search}`,
+                                fromLabel: "Upcoming",
+                              }}
                               className="font-semibold hover:underline"
                               style={{ color: "var(--spark-text)" }}
                             >
@@ -694,7 +758,7 @@ const Inner: React.FC<{
                             <span
                               className={`chip chip-sm ${
                                 readiness === "confirmed"
-                                  ? "chip-green"
+                                  ? "chip-lime"
                                   : readiness === "unstaffed"
                                     ? "chip-orange"
                                     : "chip-muted"
@@ -807,7 +871,10 @@ const Inner: React.FC<{
 
 export default function SparkUpcomingEvents() {
   const { isClient } = useSparkRole();
-  const [horizonDays, setHorizonDays] = useState<UpcomingHorizonDays>(7);
+  const [searchParams] = useSearchParams();
+  const [horizonDays, setHorizonDays] = useState<UpcomingHorizonDays>(() =>
+    parseHorizonParam(searchParams.get("days")),
+  );
 
   return (
     <Layout>

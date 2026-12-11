@@ -16,13 +16,12 @@ export function useEventDashboardData(
     EventDashboardQuery,
     { filters: tenantFilter },
     {
-      // store-or-network (not network-only): the KPI cards paint instantly
-      // from cache on every Master Tracker / Dashboard visit and revalidate
-      // in the background, instead of blocking on a fresh heavy aggregation
-      // query each load. Bumping `fetchKey` (the Reload button) still forces
-      // a network refetch when the user explicitly wants fresh numbers.
+      // store-or-network on initial load (fetchKey === 0) so KPI cards paint
+      // instantly from cache on Master Tracker / Dashboard visits. Bumping
+      // `fetchKey` switches to network-only so Relay v20 actually refetches
+      // instead of satisfying from store.
       fetchKey,
-      fetchPolicy: "store-or-network",
+      fetchPolicy: fetchKey > 0 ? "network-only" : "store-or-network",
     },
   );
 
