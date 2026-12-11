@@ -8,7 +8,12 @@ import {
   useState,
 } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { ArrowUpDown, Check, Copy, Download, Plus, Table2 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { escapeCsvCell } from "@/lib/sparkChart";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 
 const LazyQrCodeCanvas = lazy(() => import("@/shared/LazyQrCodeCanvas"));
 import SparkEmptyState from "@/shared/SparkEmptyState";
@@ -46,8 +51,8 @@ import type { UploadUrlQuery as UploadUrlQueryType } from "@/api/queries/__gener
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { downloadRebateTableTentPng } from "@/utils/rebateTableTent";
-import SparkConfirm from "@/shared/SparkConfirm";
-import SparkOverlay from "@/shared/SparkOverlay";
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
+const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import { receiptCampaignPublicUrl } from "@/utils/publicHosts";
 import { inkRgba } from "@/theme/chartInk";
 import {
@@ -451,7 +456,7 @@ const QrPanel: React.FC<{
 
 // ─── Confirm dialog ────────────────────────────────────────────────────
 // Compact overlay: title + one sentence + stacked lime/orange + cancel.
-const ConfirmDialog = SparkConfirm;
+const ConfirmDialog = LazySparkConfirm;
 
 // ─── Count tile (fused hairline cell) ──────────────────────────────────
 const CountTile: React.FC<{
@@ -844,7 +849,8 @@ const CampaignFormModal: React.FC<{
   };
 
   return (
-    <SparkOverlay
+    <Suspense fallback={null}>
+    <LazySparkOverlay
       onClose={onClose}
       saving={inFlight}
       size="lg"
@@ -1042,7 +1048,8 @@ const CampaignFormModal: React.FC<{
           </button>
         </div>
       </div>
-    </SparkOverlay>
+    </LazySparkOverlay>
+    </Suspense>
   );
 };
 
@@ -1132,10 +1139,11 @@ const ReceiptCard: React.FC<{
               className="absolute inset-0"
               title="Open full image"
             >
-              <img
-                src={receipt.publicUrl}
+              <RecapPhotoImg
+                displayUrl={receipt.publicUrl}
+                rawUrl={receipt.publicUrl}
+                width="full"
                 alt="Receipt"
-                loading="lazy"
                 className="w-full h-full object-cover"
               />
             </a>
@@ -1696,14 +1704,17 @@ const ReceiptSplitInspector: React.FC<{
               }}
             >
               {active.publicUrl ? (
-                <img
-                  src={active.publicUrl}
+                <RecapPhotoImg
+                  displayUrl={active.publicUrl}
+                  rawUrl={active.publicUrl}
+                  width="full"
+                  fit="contain"
                   alt="Receipt photo"
                   onClick={() => setZoomed((z) => !z)}
                   className={`block transition-transform duration-150 ${
                     zoomed
                       ? "w-[185%] max-w-none cursor-zoom-out"
-                      : "w-full h-auto max-h-[410px] object-contain cursor-zoom-in"
+                      : "w-full h-auto max-h-[410px] cursor-zoom-in"
                   }`}
                 />
               ) : (
@@ -1973,12 +1984,41 @@ const SubmissionsQueue: React.FC<{
   // OCR runs independently of review/payout, so it has its own busy id.
   const [ocrBusyId, setOcrBusyId] = useState<string | null>(null);
   const [triageFilter, setTriageFilter] = useState<PendingTriageFilter>("all");
-  const [viewMode, setViewMode] = useState<"split" | "grid">("split");
+  const [viewMode, setViewMode] = useState<"split" | "grid" | "table">("split");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<
+    "newest" | "highest_rebate" | "store" | "status"
+  >("newest");
+  const [tableSortKey, setTableSortKey] = useState<
+    "submitted" | "shopper" | "store" | "rebate" | "ocr" | "status"
+  >("submitted");
+  const [tableSortDir, setTableSortDir] = useState<"asc" | "desc">("desc");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false);
   const [bulkPayConfirmOpen, setBulkPayConfirmOpen] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
   const autoOcrAttemptedRef = useRef<Set<string>>(new Set());
   const autoOcrHaltedRef = useRef(false);
+
+  useEffect(() => {
+    const onSlash = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onSlash);
+    return () => window.removeEventListener("keydown", onSlash);
+  }, []);
 
   const receipts: Receipt[] = useMemo(() => {
     return (
@@ -2046,13 +2086,162 @@ const SubmissionsQueue: React.FC<{
     [visible],
   );
 
-  const displayed = useMemo(
-    () =>
+  const displayed = useMemo(() => {
+    const prechecked =
       tab === "pending"
         ? filterPendingByPrecheck(visible, triageFilter)
-        : visible,
-    [tab, visible, triageFilter],
-  );
+        : visible;
+    const q = searchQuery.trim().toLowerCase();
+    const searched = q
+      ? prechecked.filter((r) =>
+          [
+            r.consumerName ?? "",
+            r.consumerEmail ?? "",
+            r.consumerPhone ?? "",
+            r.payoutHandle ?? "",
+            r.storeName ?? "",
+            r.ocrStore ?? "",
+            r.product ?? "",
+            r.matchedProduct ?? "",
+            r.uuid,
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+        )
+      : prechecked;
+    if (viewMode === "table") {
+      const dir = tableSortDir === "asc" ? 1 : -1;
+      return [...searched].sort((a, b) => {
+        let cmp = 0;
+        if (tableSortKey === "submitted") {
+          cmp = (a.submittedAt ?? "").localeCompare(b.submittedAt ?? "");
+        } else if (tableSortKey === "shopper") {
+          cmp = (a.consumerName ?? a.consumerEmail ?? "").localeCompare(
+            b.consumerName ?? b.consumerEmail ?? "",
+          );
+        } else if (tableSortKey === "store") {
+          cmp = (a.storeName ?? a.ocrStore ?? "").localeCompare(
+            b.storeName ?? b.ocrStore ?? "",
+          );
+        } else if (tableSortKey === "rebate") {
+          cmp =
+            (parseMoney(a.rewardAmount) ?? 0) -
+            (parseMoney(b.rewardAmount) ?? 0);
+        } else if (tableSortKey === "ocr") {
+          cmp = a.precheckStatus.localeCompare(b.precheckStatus);
+        } else {
+          cmp = a.status.localeCompare(b.status);
+        }
+        return cmp !== 0
+          ? cmp * dir
+          : (b.submittedAt ?? "").localeCompare(a.submittedAt ?? "");
+      });
+    }
+    return [...searched].sort((a, b) => {
+      if (sortBy === "highest_rebate") {
+        const diff =
+          (parseMoney(b.rewardAmount) ?? 0) - (parseMoney(a.rewardAmount) ?? 0);
+        if (diff !== 0) return diff;
+      } else if (sortBy === "store") {
+        const cmp = (a.storeName ?? a.ocrStore ?? "").localeCompare(
+          b.storeName ?? b.ocrStore ?? "",
+        );
+        if (cmp !== 0) return cmp;
+      } else if (sortBy === "status") {
+        const cmp = a.status.localeCompare(b.status);
+        if (cmp !== 0) return cmp;
+      }
+      return (b.submittedAt ?? "").localeCompare(a.submittedAt ?? "");
+    });
+  }, [
+    tab,
+    visible,
+    triageFilter,
+    searchQuery,
+    sortBy,
+    viewMode,
+    tableSortKey,
+    tableSortDir,
+  ]);
+
+  const toggleTableSort = (
+    key: "submitted" | "shopper" | "store" | "rebate" | "ocr" | "status",
+  ) => {
+    if (tableSortKey === key) {
+      setTableSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setTableSortKey(key);
+      setTableSortDir(
+        key === "shopper" || key === "store" || key === "status"
+          ? "asc"
+          : "desc",
+      );
+    }
+  };
+
+  const displayedFinancialTotals = useMemo(() => {
+    let rebateSum = 0;
+    let receiptSpendSum = 0;
+    let flaggedCount = 0;
+    for (const r of displayed) {
+      rebateSum += parseMoney(r.rewardAmount) ?? 0;
+      receiptSpendSum += parseMoney(r.amount ?? r.ocrAmount) ?? 0;
+      if (r.isFlagged) flaggedCount += 1;
+    }
+    return {
+      count: displayed.length,
+      rebateSum,
+      receiptSpendSum,
+      flaggedCount,
+    };
+  }, [displayed]);
+
+  const exportReceiptsLedgerCsv = () => {
+    const headers = [
+      "Submitted",
+      "Shopper",
+      "Email",
+      "Payout Handle",
+      "Store",
+      "OCR Store",
+      "Purchase Date",
+      "Receipt Amount",
+      "Rebate Amount",
+      "Precheck",
+      "Flagged",
+      "Status",
+      "Paid At",
+      "Review Note",
+    ];
+    const lines = [
+      headers.map(escapeCsvCell).join(","),
+      ...displayed.map((r) =>
+        [
+          r.submittedAt ?? "",
+          r.consumerName ?? "",
+          r.consumerEmail ?? "",
+          r.payoutHandle ?? "",
+          r.storeName ?? "",
+          r.ocrStore ?? "",
+          r.purchaseDate ?? r.ocrDate ?? "",
+          r.amount ?? r.ocrAmount ?? "",
+          r.rewardAmount ?? "",
+          r.precheckStatus,
+          r.isFlagged ? "Yes" : "No",
+          r.paidAt ? "paid" : r.status,
+          r.paidAt ?? "",
+          r.reviewNote ?? "",
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      ),
+    ];
+    downloadCsvFile(
+      `spark-rebate-receipts-${tab}.csv`,
+      `\uFEFF${lines.join("\n")}\n`,
+    );
+  };
 
   const readyToValidate = useMemo(
     () =>
@@ -2093,6 +2282,7 @@ const SubmissionsQueue: React.FC<{
               reviewNote: payload.receipt?.reviewNote ?? (note.trim() || null),
             },
           }));
+          onQueueChanged?.();
         } else {
           showAlert(payload?.message ?? "Receipt review failed.", "error");
         }
@@ -2131,6 +2321,7 @@ const SubmissionsQueue: React.FC<{
                 payload.receipt?.rewardAmount ?? receipt.rewardAmount,
             },
           }));
+          onQueueChanged?.();
         } else {
           showAlert(payload?.message ?? "Couldn't mark it paid.", "error");
         }
@@ -2432,6 +2623,56 @@ const SubmissionsQueue: React.FC<{
           </span>
         )}
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search shopper, store, code… ( / )"
+            aria-label="Search rebate receipts"
+            className="rounded-xl px-3 py-1.5 text-xs min-w-[200px]"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          />
+          {viewMode !== "table" ? (
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(
+                  e.target.value as
+                    | "newest"
+                    | "highest_rebate"
+                    | "store"
+                    | "status",
+                )
+              }
+              aria-label="Sort rebate receipts"
+              className="rounded-xl px-2.5 py-1.5 text-xs cursor-pointer"
+              style={{
+                background: "var(--spark-bg)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="highest_rebate">Sort: Highest Rebate</option>
+              <option value="store">Sort: Store A–Z</option>
+              <option value="status">Sort: Status</option>
+            </select>
+          ) : null}
+          <button
+            type="button"
+            onClick={exportReceiptsLedgerCsv}
+            disabled={displayed.length === 0}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            style={ghostButton}
+          >
+            <Download size={12} />
+            Export CSV
+          </button>
           {tab === "pending" && readyToValidate.length >= 1 && (
             <button
               type="button"
@@ -2457,6 +2698,7 @@ const SubmissionsQueue: React.FC<{
               [
                 { id: "split", label: "Split Triage" },
                 { id: "grid", label: "Grid" },
+                { id: "table", label: "Table" },
               ] as const
             ).map((opt) => {
               const active = viewMode === opt.id;
@@ -2466,7 +2708,7 @@ const SubmissionsQueue: React.FC<{
                   type="button"
                   aria-pressed={active}
                   onClick={() => setViewMode(opt.id)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer border-0 transition"
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer border-0 transition inline-flex items-center gap-1"
                   style={
                     active
                       ? {
@@ -2479,6 +2721,7 @@ const SubmissionsQueue: React.FC<{
                         }
                   }
                 >
+                  {opt.id === "table" ? <Table2 size={11.5} /> : null}
                   {opt.label}
                 </button>
               );
@@ -2525,7 +2768,7 @@ const SubmissionsQueue: React.FC<{
       )}
 
       {displayed.length === 0 ? (
-        <SparkEmptyState title="No pending receipts match this pre-check filter." />
+        <SparkEmptyState title="No receipts match your current filter." />
       ) : viewMode === "split" ? (
         <ReceiptSplitInspector
           receipts={displayed}
@@ -2538,6 +2781,193 @@ const SubmissionsQueue: React.FC<{
           onMarkPaid={markPaid}
           onOcr={(r) => runOcr(r)}
         />
+      ) : viewMode === "table" ? (
+        <div className="spark-card overflow-hidden">
+          <div className="overflow-x-auto max-h-[65vh]">
+            <table className="w-full text-xs border-collapse">
+              <thead
+                className="sticky top-0 z-10"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderBottom: "1px solid var(--spark-border)",
+                }}
+              >
+                <tr style={{ color: "var(--spark-text-meta)" }}>
+                  {(
+                    [
+                      ["submitted", "Submitted", "left"],
+                      ["shopper", "Shopper", "left"],
+                      ["store", "Store", "left"],
+                      ["rebate", "Rebate $", "right"],
+                      ["ocr", "OCR / Match", "left"],
+                      ["status", "Status", "left"],
+                    ] as const
+                  ).map(([colKey, lbl, align]) => (
+                    <th
+                      key={colKey}
+                      aria-sort={
+                        tableSortKey === colKey
+                          ? tableSortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className={`py-2.5 px-3 font-semibold whitespace-nowrap ${
+                        align === "right" ? "text-right" : "text-left"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleTableSort(colKey)}
+                        className={`inline-flex items-center gap-1 cursor-pointer ${
+                          align === "right" ? "ml-auto" : ""
+                        }`}
+                      >
+                        {lbl} <ArrowUpDown size={10} />
+                      </button>
+                    </th>
+                  ))}
+                  <th className="py-2.5 px-3 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {displayed.map((r) => {
+                  const chip = statusChip(r.paidAt ? "paid" : r.status);
+                  const pre = precheckBadgeMeta(r.precheckStatus);
+                  const rowBusy = busy && busyId === r.id;
+                  return (
+                    <tr
+                      key={r.uuid}
+                      style={{ borderBottom: "1px solid var(--spark-border)" }}
+                    >
+                      <td className="py-2.5 px-3 mono tab-num whitespace-nowrap">
+                        {r.submittedAt ? r.submittedAt.slice(0, 10) : "—"}
+                      </td>
+                      <td className="py-2.5 px-3 min-w-[160px]">
+                        <div className="font-semibold">
+                          {r.consumerName || r.consumerEmail || "Shopper"}
+                        </div>
+                        {r.payoutHandle ? (
+                          <div
+                            className="mono text-[11px] truncate max-w-[200px]"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {r.payoutHandle}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium">
+                          {r.storeName || r.ocrStore || "—"}
+                        </div>
+                        {r.matchedProduct || r.product ? (
+                          <div
+                            className="text-[11px]"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {r.matchedProduct || r.product}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-2.5 px-3 text-right mono font-semibold tab-num whitespace-nowrap">
+                        {formatMoney(r.rewardAmount) || "—"}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="text-[11px] font-medium">
+                          {pre.label}
+                        </span>
+                        {r.isFlagged ? (
+                          <span
+                            className="ml-1.5 text-[10px] font-semibold"
+                            style={{ color: "var(--spark-orange)" }}
+                          >
+                            Flagged
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className={chip.cls}>
+                          {r.paidAt ? "PAID" : chip.label}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        {r.status === "pending" ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() => review(r, "validated", "")}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                              style={limeButton}
+                            >
+                              Validate
+                            </button>
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() => review(r, "rejected", "")}
+                              className="px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer disabled:opacity-40"
+                              style={ghostButton}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : r.status === "validated" && !r.paidAt ? (
+                          <button
+                            type="button"
+                            disabled={rowBusy}
+                            onClick={() => markPaid(r)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                            style={limeButton}
+                          >
+                            Mark paid
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setViewMode("split")}
+                            className="text-[11px] underline cursor-pointer"
+                            style={{ color: "var(--spark-text-secondary)" }}
+                          >
+                            Inspect
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot
+                className="sticky bottom-0"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderTop: "1px solid var(--spark-border)",
+                }}
+              >
+                <tr className="font-semibold">
+                  <td colSpan={3} className="py-2 px-3">
+                    {displayedFinancialTotals.count}{" "}
+                    {displayedFinancialTotals.count === 1 ? "receipt" : "receipts"}{" "}
+                    shown
+                    {displayedFinancialTotals.flaggedCount > 0
+                      ? ` · ${displayedFinancialTotals.flaggedCount} flagged`
+                      : ""}
+                  </td>
+                  <td className="py-2 px-3 text-right mono tab-num">
+                    ${displayedFinancialTotals.rebateSum.toFixed(2)}
+                  </td>
+                  <td
+                    colSpan={3}
+                    className="py-2 px-3 text-right mono tab-num text-[11px]"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Receipt spend: ${displayedFinancialTotals.receiptSpendSum.toFixed(2)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {displayed.map((r) => (
@@ -2555,6 +2985,7 @@ const SubmissionsQueue: React.FC<{
       )}
 
       {batchConfirmOpen && (
+        <Suspense fallback={null}>
         <ConfirmDialog
           title={`Validate ${readyToValidate.length} pre-matched receipts?`}
           kicker="Batch validate"
@@ -2577,9 +3008,11 @@ const SubmissionsQueue: React.FC<{
             setBatchConfirmOpen(false);
           }}
         />
+        </Suspense>
       )}
 
       {bulkPayConfirmOpen && (
+        <Suspense fallback={null}>
         <ConfirmDialog
           title={`Mark ${visible.length} receipt${visible.length === 1 ? "" : "s"} paid?`}
           kicker="Batch payout"
@@ -2602,6 +3035,7 @@ const SubmissionsQueue: React.FC<{
             setBulkPayConfirmOpen(false);
           }}
         />
+        </Suspense>
       )}
     </div>
   );
@@ -2622,16 +3056,42 @@ const matchesTab = (r: Receipt, tab: TabKey): boolean => {
   }
 };
 
+type RebateProgramRollup = {
+  totalCampaigns: number;
+  activeCampaigns: number;
+  pausedCampaigns: number;
+  totalPending: number;
+  awaitingPayoutUsd: number;
+  totalPaidUsd: number;
+  remainingBudgetUsd: number;
+  cappedCampaigns: number;
+};
+
 // ─── Campaign list (suspends on the campaigns query) ───────────────────
 const CampaignList: React.FC<{
   tenantId: string | null;
   refreshKey: number;
   selectedId: string | null;
+  statusFilter: "all" | "active" | "paused";
   onSelect: (c: Campaign) => void;
   onEdit: (c: Campaign) => void;
   onChanged: () => void;
-  onMeta: (m: { total: number; selected: Campaign | null }) => void;
-}> = ({ tenantId, refreshKey, selectedId, onSelect, onEdit, onChanged, onMeta }) => {
+  onMeta: (m: {
+    total: number;
+    selected: Campaign | null;
+    rollup: RebateProgramRollup;
+    campaigns: readonly Campaign[];
+  }) => void;
+}> = ({
+  tenantId,
+  refreshKey,
+  selectedId,
+  statusFilter,
+  onSelect,
+  onEdit,
+  onChanged,
+  onMeta,
+}) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const data = useLazyLoadQuery<ReceiptCampaignsQueryType>(
     ReceiptCampaignsQuery,
@@ -2642,6 +3102,50 @@ const CampaignList: React.FC<{
     () => data?.receiptCampaigns ?? [],
     [data],
   );
+
+  const rollup: RebateProgramRollup = useMemo(() => {
+    let activeCampaigns = 0;
+    let pausedCampaigns = 0;
+    let totalPending = 0;
+    let awaitingPayoutUsd = 0;
+    let totalPaidUsd = 0;
+    let remainingBudgetUsd = 0;
+    let cappedCampaigns = 0;
+    for (const c of campaigns) {
+      if (c.isActive) activeCampaigns += 1;
+      else pausedCampaigns += 1;
+      totalPending += c.pendingCount ?? 0;
+      const paid = parseMoney(c.totalPaid) ?? 0;
+      const committed = parseMoney(c.totalCommitted) ?? 0;
+      const fallbackAwaiting =
+        Math.max(0, (c.validatedCount ?? 0) - (c.paidCount ?? 0)) *
+        (parseMoney(c.rewardAmount) ?? 0);
+      totalPaidUsd += paid;
+      awaitingPayoutUsd +=
+        committed > paid ? committed - paid : fallbackAwaiting;
+      const rem = parseMoney(c.budgetRemaining);
+      if (rem !== null) {
+        remainingBudgetUsd += Math.max(0, rem);
+        cappedCampaigns += 1;
+      }
+    }
+    return {
+      totalCampaigns: campaigns.length,
+      activeCampaigns,
+      pausedCampaigns,
+      totalPending,
+      awaitingPayoutUsd,
+      totalPaidUsd,
+      remainingBudgetUsd,
+      cappedCampaigns,
+    };
+  }, [campaigns]);
+
+  const filteredCampaigns = useMemo(() => {
+    if (statusFilter === "active") return campaigns.filter((c) => c.isActive);
+    if (statusFilter === "paused") return campaigns.filter((c) => !c.isActive);
+    return campaigns;
+  }, [campaigns, statusFilter]);
 
   const [updateCommit] = useMutation<UpdateReceiptCampaignMutationType>(
     UpdateReceiptCampaignMutation,
@@ -2654,12 +3158,12 @@ const CampaignList: React.FC<{
   const [pendingDelete, setPendingDelete] = useState<Campaign | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Publish total + the resolved selected campaign up to the header.
+  // Publish total + rollup + the resolved selected campaign up to the header.
   useEffect(() => {
     const selected =
       campaigns.find((c) => c.id === selectedId) ?? null;
-    onMeta({ total: campaigns.length, selected });
-  }, [campaigns, selectedId, onMeta]);
+    onMeta({ total: campaigns.length, selected, rollup, campaigns });
+  }, [campaigns, selectedId, rollup, onMeta]);
 
   const toggleActive = (campaign: Campaign, next: boolean) => {
     if (togglingId) return;
@@ -2724,7 +3228,7 @@ const CampaignList: React.FC<{
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
-        {campaigns.map((c) => (
+        {filteredCampaigns.map((c) => (
           <CampaignCard
             key={c.id}
             campaign={c}
@@ -2740,6 +3244,7 @@ const CampaignList: React.FC<{
       </div>
 
       {pendingDelete && (
+        <Suspense fallback={null}>
         <ConfirmDialog
           title="Delete campaign?"
           kicker="Delete"
@@ -2761,6 +3266,7 @@ const CampaignList: React.FC<{
             setPendingDelete(null);
           }}
         />
+        </Suspense>
       )}
     </>
   );
@@ -2828,22 +3334,47 @@ function stripMoney(raw: string | null | undefined): string {
 
 export default function SparkReceipts() {
   const { tenantId } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
   // Bumped to refetch the campaigns list / queue after a mutation.
   const [campaignsKey, setCampaignsKey] = useState(0);
   const [queueKey, setQueueKey] = useState(0);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("pending");
+  const [campaignFilter, setCampaignFilter] = useState<"all" | "active" | "paused">("all");
+  const [briefCopied, setBriefCopied] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Campaign | null>(null);
 
-  const [meta, setMeta] = useState<{ total: number; selected: Campaign | null }>(
-    { total: 0, selected: null },
-  );
+  const [meta, setMeta] = useState<{
+    total: number;
+    selected: Campaign | null;
+    rollup: RebateProgramRollup;
+    campaigns: readonly Campaign[];
+  }>({
+    total: 0,
+    selected: null,
+    rollup: {
+      totalCampaigns: 0,
+      activeCampaigns: 0,
+      pausedCampaigns: 0,
+      totalPending: 0,
+      awaitingPayoutUsd: 0,
+      totalPaidUsd: 0,
+      remainingBudgetUsd: 0,
+      cappedCampaigns: 0,
+    },
+    campaigns: [],
+  });
 
   const onMeta = useCallback(
-    (m: { total: number; selected: Campaign | null }) => setMeta(m),
+    (m: {
+      total: number;
+      selected: Campaign | null;
+      rollup: RebateProgramRollup;
+      campaigns: readonly Campaign[];
+    }) => setMeta(m),
     [],
   );
 
@@ -2861,39 +3392,193 @@ export default function SparkReceipts() {
     setModalOpen(true);
   };
 
+  const handleCopyRebateBrief = async () => {
+    const r = meta.rollup;
+    const lines = [
+      `Rebate Ops Brief — ${r.totalCampaigns} campaigns (${r.activeCampaigns} active · ${r.pausedCampaigns} paused)`,
+      `Pending Review: ${r.totalPending} · Awaiting Payout: $${r.awaitingPayoutUsd.toFixed(2)} · Total Paid: $${r.totalPaidUsd.toFixed(2)}${r.cappedCampaigns > 0 ? ` · Remaining Budget: $${r.remainingBudgetUsd.toFixed(2)}` : ""}`,
+      "",
+      ...meta.campaigns.slice(0, 15).map(
+        (c) =>
+          `• ${c.name} [${c.isActive ? "Active" : "Paused"}] — ${c.pendingCount} pending · ${c.validatedCount} validated · ${c.paidCount} paid (${formatMoney(c.totalPaid) || "$0.00"} paid)`,
+      ),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setBriefCopied(true);
+      showAlert("Copied Rebate Ops Brief to clipboard.", "success");
+      window.setTimeout(() => setBriefCopied(false), 2000);
+    } catch {
+      showAlert("Could not copy Rebate Ops Brief.", "error");
+    }
+  };
+
+  const handleExportCampaignsCsv = () => {
+    const headers = [
+      "Campaign",
+      "Status",
+      "Product",
+      "Reward",
+      "Pending",
+      "Validated",
+      "Paid",
+      "Total Paid",
+      "Budget Cap",
+      "Remaining Budget",
+    ];
+    const lines = [
+      headers.map(escapeCsvCell).join(","),
+      ...meta.campaigns.map((c) =>
+        [
+          c.name,
+          c.isActive ? "Active" : "Paused",
+          c.product ?? "",
+          c.rewardAmount ?? "",
+          c.pendingCount,
+          c.validatedCount,
+          c.paidCount,
+          c.totalPaid ?? "",
+          c.budgetCap ?? "",
+          c.budgetRemaining ?? "",
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      ),
+    ];
+    downloadCsvFile(
+      "spark-rebate-campaigns.csv",
+      `\uFEFF${lines.join("\n")}\n`,
+    );
+  };
+
   const selected = meta.selected;
 
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
-        <div className="flex items-end justify-between flex-wrap gap-4">
-          <div>
-            <p
-              className="mono text-[10px]"
-              style={{ letterSpacing: "0.18em", color: "var(--spark-text-meta)" }}
+        <SparkPageHeader
+          eyebrow={`Rebate program · ${meta.total} campaign${meta.total === 1 ? "" : "s"}`}
+          title="Receipt campaigns."
+          support="Always-on rebates. Share a campaign link, consumers upload a receipt + their PayPal, you validate it and pay the reward."
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {meta.total > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyRebateBrief()}
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    style={ghostButton}
+                  >
+                    {briefCopied ? <Check size={13} /> : <Copy size={13} />}
+                    {briefCopied ? "Brief copied" : "Copy Rebate Ops Brief"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportCampaignsCsv}
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    style={ghostButton}
+                  >
+                    <Download size={13} />
+                    Export CSV
+                  </button>
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={openNew}
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                style={limeButton}
+              >
+                <Plus size={14} />
+                New campaign
+              </button>
+            </div>
+          }
+        />
+
+        {meta.total > 0 ? (
+          <div className="space-y-3">
+            <div
+              className="grid grid-cols-2 lg:grid-cols-4 rounded-xl overflow-hidden"
+              style={{
+                border: "1px solid var(--spark-border)",
+                background: "var(--spark-surface)",
+              }}
+              aria-label="Rebate program KPI summary"
             >
-              REBATE PROGRAM · {meta.total} CAMPAIGN{meta.total === 1 ? "" : "S"}
-            </p>
-            <h1
-              className="display text-4xl font-bold mt-2"
-              style={{ letterSpacing: "-0.04em" }}
-            >
-              Receipt campaigns.
-            </h1>
-            <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-              Always-on rebates. Share a campaign link, consumers upload a
-              receipt + their PayPal, you validate it and pay the reward.
-            </p>
+              {[
+                {
+                  label: "Total pending",
+                  value: meta.rollup.totalPending.toLocaleString(),
+                  tone:
+                    meta.rollup.totalPending > 0
+                      ? "var(--spark-orange)"
+                      : "var(--spark-text)",
+                },
+                {
+                  label: "Awaiting payout",
+                  value: `$${meta.rollup.awaitingPayoutUsd.toFixed(2)}`,
+                  tone: "var(--spark-text)",
+                },
+                {
+                  label: "Total paid",
+                  value: `$${meta.rollup.totalPaidUsd.toFixed(2)}`,
+                  tone: "var(--spark-ok-ink, var(--spark-lime))",
+                },
+                {
+                  label: "Remaining budget",
+                  value:
+                    meta.rollup.cappedCampaigns > 0
+                      ? `$${meta.rollup.remainingBudgetUsd.toFixed(2)}`
+                      : "Uncapped",
+                  tone: "var(--spark-text)",
+                },
+              ].map((stat, idx) => (
+                <div
+                  key={stat.label}
+                  className="px-4 py-3"
+                  style={{
+                    borderRight:
+                      idx < 3 ? "1px solid var(--spark-border)" : undefined,
+                  }}
+                >
+                  <div
+                    className="text-[11px] font-medium"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {stat.label}
+                  </div>
+                  <div
+                    className="text-lg font-bold tabular-nums mt-0.5"
+                    style={{ color: stat.tone }}
+                  >
+                    {stat.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="pill-group" role="group" aria-label="Filter rebate campaigns">
+              {(
+                [
+                  ["all", `All (${meta.rollup.totalCampaigns})`],
+                  ["active", `Active (${meta.rollup.activeCampaigns})`],
+                  ["paused", `Paused (${meta.rollup.pausedCampaigns})`],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setCampaignFilter(k)}
+                  className={`pill-btn ${campaignFilter === k ? "on" : ""}`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={openNew}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-            style={limeButton}
-          >
-            + New campaign
-          </button>
-        </div>
+        ) : null}
 
         {/* Campaign list */}
         <Suspense
@@ -2910,6 +3595,7 @@ export default function SparkReceipts() {
             tenantId={tenantId}
             refreshKey={campaignsKey}
             selectedId={selectedId}
+            statusFilter={campaignFilter}
             onSelect={(c) =>
               setSelectedId((prev) => (prev === c.id ? null : c.id))
             }

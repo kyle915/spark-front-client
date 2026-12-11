@@ -346,7 +346,10 @@ export function prefetchRouteDataOnIntent(
     void fetchQuery(
       environment,
       TenantCompetitorMentionsQuery,
-      shelfVoiceCompetitorVariables(String(tenantId)),
+      {
+        ...shelfVoiceCompetitorVariables(String(tenantId)),
+        ...readCurrentTerritoryFilterArgs(isClient),
+      },
     )
       .toPromise()
       .catch(() => {});

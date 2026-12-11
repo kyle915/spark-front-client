@@ -121,7 +121,14 @@ import {
 } from "@/store/buyerPackStore";
 import type { WaveTargetStore } from "./waveSchedule";
 import { askAiSubjectFromTenant } from "@/components/ai/askAiSubjectName";
-import type { OptimizedRoute, ProspectPin } from "./accountMapIntelApi";
+import {
+  fetchNearbyProspects,
+  optimizeAccountMapRoute,
+  parseAccountMapNaturalQuery,
+  runAccountMapPinRepair,
+  type OptimizedRoute,
+  type ProspectPin,
+} from "./accountMapIntelApi";
 
 const loadAccountMapView = () => import("./AccountMapView");
 const AccountMapView = lazy(loadAccountMapView);
@@ -547,23 +554,20 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   // mismatched request/recap pins into RequestMapPoint / EventMapPoint.
   useEffect(() => {
     let active = true;
-    void import("./accountMapIntelApi").then(({ runAccountMapPinRepair }) => {
-      if (!active) return;
-      return runAccountMapPinRepair({
-        tenantId: tenantId || null,
-        limit: 25,
-        maxPasses: 3,
-        isActive: () => active,
-        onRepaired: () => {
-          startTransition(() => {
-            setExtraPins([]);
-            setScanned(pageSize);
-            autoFilled.current = null;
-            setWaveRefreshKey((k) => k + 1);
-          });
-        },
-      });
-    });
+    void runAccountMapPinRepair({
+      tenantId: tenantId || null,
+      limit: 25,
+      maxPasses: 3,
+      isActive: () => active,
+      onRepaired: () => {
+        startTransition(() => {
+          setExtraPins([]);
+          setScanned(pageSize);
+          autoFilled.current = null;
+          setWaveRefreshKey((k) => k + 1);
+        });
+      },
+    }).catch(() => {});
     return () => {
       active = false;
     };
@@ -1185,16 +1189,13 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }
     let active = true;
     setProspectsBusy(true);
-    void import("./accountMapIntelApi")
-      .then(({ fetchNearbyProspects }) =>
-        fetchNearbyProspects({
-          tenantId: tenantId || null,
-          lat: prospectAnchorLat,
-          lng: prospectAnchorLng,
-          radiusMiles: 8,
-          category: prospectCategory,
-        }),
-      )
+    void fetchNearbyProspects({
+      tenantId: tenantId || null,
+      lat: prospectAnchorLat,
+      lng: prospectAnchorLng,
+      radiusMiles: 8,
+      category: prospectCategory,
+    })
       .then((rows) => {
         if (active) setProspects(rows);
       })
@@ -1387,7 +1388,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     }
     setRoutingBusy(true);
     try {
-      const { optimizeAccountMapRoute } = await import("./accountMapIntelApi");
       const route = await optimizeAccountMapRoute(
         plottableWaveStores.map((s) => ({
           key: s.key,
@@ -1427,9 +1427,6 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
       if (!q) return;
       setAiParsing(true);
       try {
-        const { parseAccountMapNaturalQuery } = await import(
-          "./accountMapIntelApi"
-        );
         const parsed = await parseAccountMapNaturalQuery(q, tenantId || null);
         setCoverage(
           parsed.coverage === "never_visited" ||

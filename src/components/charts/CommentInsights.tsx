@@ -10,6 +10,10 @@ import type { TenantCompetitorMentionsQuery as MentionsQueryType } from "@api/qu
 import { TenantProductRegionsQuery } from "@/api/queries/TenantProductRegionsQuery";
 import type { TenantProductRegionsQuery as RegionsQueryType } from "@api/queries/__generated__/TenantProductRegionsQuery.graphql";
 import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
+import {
   brandBars,
   mentionsBasis,
   moreBrands,
@@ -49,16 +53,17 @@ const Quiet: React.FC<{ title: string; children: ReactNode }> = ({ title, childr
 );
 
 /** Keeps one section's failed or slow query from taking the page with it. */
-const Guard: React.FC<Window & { title: string; children: ReactNode }> = ({
+const Guard: React.FC<Window & { title: string; scopeKey?: string; children: ReactNode }> = ({
   title,
   children,
   tenantId,
   startDate,
   endDate,
+  scopeKey = "",
 }) => (
-  // Keyed on the window so a failed load does not stick after the dates change.
+  // Keyed on the window & territory so a failed load does not stick after filters change.
   <ErrorBoundary
-    key={`${tenantId}|${startDate}|${endDate}`}
+    key={`${tenantId}|${startDate}|${endDate}|${scopeKey}`}
     fallback={<Quiet title={title}>This section could not load.</Quiet>}
   >
     <Suspense
@@ -188,9 +193,11 @@ export const CompetitorMentionsView: React.FC<{
 };
 
 const MentionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<MentionsQueryType>(
     TenantCompetitorMentionsQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   return <CompetitorMentionsView result={data.tenantCompetitorMentions} />;
@@ -202,18 +209,26 @@ const MentionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
  * written. A failed or slow load shows one sentence and leaves the rest of
  * the page alone.
  */
-export const CompetitorMentions: React.FC<Window> = (props) => (
-  <Guard title={BRANDS_TITLE} {...props}>
-    <MentionsInner {...props} />
-  </Guard>
-);
+export const CompetitorMentions: React.FC<Window> = (props) => {
+  const scope = useActiveTerritoryScope();
+  const scopeKey = scope.active
+    ? `${scope.states.join(",")}|${scope.chains.join(",")}`
+    : "";
+  return (
+    <Guard title={BRANDS_TITLE} scopeKey={scopeKey} {...props}>
+      <MentionsInner {...props} />
+    </Guard>
+  );
+};
 
 /* ─────────────────────────── what sells where ─────────────────────────── */
 
 const RegionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<RegionsQueryType>(
     TenantProductRegionsQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   const result = data.tenantProductRegions;
@@ -308,8 +323,14 @@ const RegionsInner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
  * product. A failed or slow load shows one sentence and leaves the rest of
  * the page alone.
  */
-export const ProductRegions: React.FC<Window> = (props) => (
-  <Guard title={REGIONS_TITLE} {...props}>
-    <RegionsInner {...props} />
-  </Guard>
-);
+export const ProductRegions: React.FC<Window> = (props) => {
+  const scope = useActiveTerritoryScope();
+  const scopeKey = scope.active
+    ? `${scope.states.join(",")}|${scope.chains.join(",")}`
+    : "";
+  return (
+    <Guard title={REGIONS_TITLE} scopeKey={scopeKey} {...props}>
+      <RegionsInner {...props} />
+    </Guard>
+  );
+};

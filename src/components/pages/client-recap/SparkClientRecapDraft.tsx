@@ -26,7 +26,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { inputColorScheme } from "@/theme/inputColorScheme";
-import { thumbUrl } from "@/utils/thumb";
+import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import {
   addPhoto,
   cleanNextSteps,
@@ -355,11 +355,12 @@ const PhotoPicker: React.FC<{
                   className="block w-full text-left disabled:opacity-50"
                   aria-label={`Add photo: ${p.caption || p.category || "field photo"}, ${photoPlace(p)}`}
                 >
-                  <img
-                    src={thumbUrl(p.url, 400)}
+                  <RecapPhotoImg
+                    displayUrl={p.url}
+                    rawUrl={p.url}
+                    width={400}
                     alt=""
-                    loading="lazy"
-                    className="w-full aspect-[4/3] object-cover block"
+                    className="w-full aspect-[4/3] block"
                     style={{
                       borderRadius: "var(--spark-radius-control, 8px)",
                       border: "1px solid var(--spark-hairline, var(--spark-border))",
@@ -1017,11 +1018,12 @@ const Editor: React.FC<{ uuid: string }> = ({ uuid }) => {
               <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 list-none p-0 mt-4 mb-0">
                 {photos.map((p, i) => (
                   <li key={p.id}>
-                    <img
-                      src={thumbUrl(p.url, 400)}
+                    <RecapPhotoImg
+                      displayUrl={p.url}
+                      rawUrl={p.url}
+                      width={400}
                       alt={p.caption || p.category || "Field photo"}
-                      loading="lazy"
-                      className="w-full aspect-[4/3] object-cover block"
+                      className="w-full aspect-[4/3] block"
                       style={{
                         borderRadius: "var(--spark-radius-control, 8px)",
                         border: "1px solid var(--spark-hairline, var(--spark-border))",

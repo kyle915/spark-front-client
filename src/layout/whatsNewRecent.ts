@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s34o",
+    date: "December 10, 2026",
+    title: "Universal HEIC Vision & PDF Fix, Off-Thread AI/PDF Resolvers, Territory Comment Insights & Full Operational Triage Upgrades",
+    staffOnly: true,
+    items: [
+      "Hardened `spark-api` (`recaps/pdf.py`, `utils/ai_text.py`, `ambassadors/checkin_receipt_ocr.py`) so every `.heic`/`.heif` image transcodes to JPEG with normalized MIME types across all 8 OpenAI vision and PDF pipelines; offloaded heavy WeasyPrint, comment-insight, and brand-insight resolvers onto `fresh_db_connection` + `thread_sensitive=False` (with SQLite/atomic-block fallback), tightened live `embed_texts` batch/timeout caps (`[:32]` / `4.0–4.5s`), and added optional `states`/`chains` territory arguments to `tenantCompetitorMentions` and `tenantProductRegions`.",
+      "Upgraded `SparkUpcomingEvents.tsx`, `SparkApprovals.tsx`, `SparkClientApprovals.tsx`, and `SparkInbox.tsx` / `InboxActivityStreams.tsx`: eliminated the redundant 3rd approvals query, added zero-extra-query schedule staffing readiness + sortable table + briefs, live Approvals tab counts + Bulk Decline + `RecapPhotoImg`, and territory-scoped Inbox with `/` search, Soonest Event sort, Bulk Decline, Triage Brief, and Feedback CSV export.",
+      "Upgraded `SparkBilling.tsx`, `PlansAndBillingPage.tsx`, `SparkReceipts.tsx`, and `PublicPitch.tsx` (plus `BuyerProofPackSheet.tsx`, `SparkClientRecapDraft.tsx`, and `SparkAccountMap.tsx`): added sortable `aria-sort` tables + sticky `<tfoot>` totals + briefs + CSV BOM/Tax/Days Overdue + `SparkConfirm` destructive gates + `store-or-network` caching across pilot workspaces, live Rebate Receipts budget sync (`onQueueChanged`) + Table ledger view + `.HEIC` `RecapPhotoImg` previews, sortable Buyer Pitch tables + top-bar Deck/Readout switch + executive brief + complete CSV, and eliminated the `accountMapIntelApi` mixed dynamic/static Vite chunk warning.",
+    ],
+  },
+  {
     id: "2026-12-10s33o",
     date: "December 10, 2026",
     title: "OpenAI Pipeline & Streaming Optimization, Backend SQL/POS Acceleration, Relay Query Consolidation & Lazy Code-Splitting",
@@ -422,6 +433,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s34o",
+  "2026-12-10s34",
   "2026-12-10s33o",
   "2026-12-10s33",
   "2026-12-10s32o",

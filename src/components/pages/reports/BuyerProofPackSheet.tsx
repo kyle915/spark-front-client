@@ -34,6 +34,7 @@ import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
 import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
 import { inputColorScheme } from "@/theme/inputColorScheme";
 import { fetchBrandKitStudioStatus } from "@/components/pages/brand-kit/brandKitStudioClient";
+import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { formatDeckOpenStatus } from "./programReportHelpers";
 
 const BUYER_PACK_BOOTSTRAP_QUERY = `
@@ -1470,10 +1471,12 @@ export const BuyerProofPackSheet: React.FC<BuyerProofPackSheetProps> = ({
                               }}
                             >
                               <div className="flex items-center gap-2 min-w-0">
-                                <img
-                                  src={studioShelfConcept.imageUrl}
+                                <RecapPhotoImg
+                                  displayUrl={studioShelfConcept.imageUrl}
+                                  rawUrl={studioShelfConcept.imageUrl}
+                                  width={400}
                                   alt="Proposed shelf concept preview"
-                                  className="w-16 aspect-video rounded object-cover shrink-0"
+                                  className="w-16 aspect-video rounded shrink-0"
                                   style={{ border: "1px solid var(--spark-border)" }}
                                 />
                                 <div className="min-w-0">

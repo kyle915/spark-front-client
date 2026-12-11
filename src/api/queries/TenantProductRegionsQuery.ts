@@ -15,11 +15,15 @@ export const TenantProductRegionsQuery = graphql`
     $tenantId: ID!
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantProductRegions(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       status
       commentsStatus

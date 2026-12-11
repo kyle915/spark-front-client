@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
-import { CheckCircle2, Clock, Mail, MessageSquare, RotateCcw, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Download, Mail, MessageSquare, RotateCcw, XCircle } from "lucide-react";
 import { useAllConnectionPages } from "@/hooks/useAllConnectionPages";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
@@ -12,8 +12,16 @@ import type { ResolveRecapClientFeedbackMutation as ResolveRecapClientFeedbackMu
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  matchesTerritoryScope,
+  territoryFilterArgs,
+  type ActiveTerritoryScope,
+} from "@/store/territoryStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { escapeCsvCell } from "@/lib/sparkChart";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import { formatEventDate } from "@/utils/eventLabel";
 import { recapFileUrl } from "@/utils/recapFileUrl";
 import { thumbUrl } from "@/utils/thumb";
@@ -84,13 +92,19 @@ function reqCodeOf(globalId: string): string {
 }
 
 export const RecentActivityStream: React.FC<{
+  searchQuery?: string;
+  scope?: ActiveTerritoryScope;
   onSummaryChange?: (summary: { total: number; unread: number; markAll: () => void }) => void;
-}> = ({ onSummaryChange }) => {
+}> = ({ searchQuery = "", scope, onSummaryChange }) => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
   const { isClient } = useSparkRole();
   const [readEpoch, setReadEpoch] = useState(0);
   const [filterMode, setFilterMode] = useState<"all" | "unread">("all");
+  const territoryArgs = useMemo(
+    () => (scope ? territoryFilterArgs(scope) : {}),
+    [scope],
+  );
 
   useEffect(
     () => subscribeAlertsReadChanged(() => setReadEpoch((e) => e + 1)),
@@ -102,7 +116,7 @@ export const RecentActivityStream: React.FC<{
     ActivityRequestNode
   >(
     RequestsQuery,
-    { first: 300, filters: tenantId ? { tenantId } : null },
+    { first: 300, filters: tenantId ? { tenantId, ...territoryArgs } : null },
     (response) => response.requests,
   );
 
@@ -204,10 +218,14 @@ export const RecentActivityStream: React.FC<{
     });
   }, [rows.length, unreadCount, markAllRead, onSummaryChange]);
 
-  const visibleRows = useMemo(
-    () => (filterMode === "unread" ? rows.filter((r) => r.unread) : rows),
-    [rows, filterMode],
-  );
+  const visibleRows = useMemo(() => {
+    const base = filterMode === "unread" ? rows.filter((r) => r.unread) : rows;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((r) =>
+      `${r.title} ${r.venue} ${r.body}`.toLowerCase().includes(q),
+    );
+  }, [rows, filterMode, searchQuery]);
 
   const openRow = (r: ActivityFeedRow) => {
     markAlertKeysRead([r.key]);
@@ -423,8 +441,10 @@ type ClientFeedbackRow = {
 };
 
 export const ClientFeedbackStream: React.FC<{
+  searchQuery?: string;
+  scope?: ActiveTerritoryScope;
   onCountChange?: (counts: { total: number; open: number }) => void;
-}> = ({ onCountChange }) => {
+}> = ({ searchQuery = "", scope, onCountChange }) => {
   const { tenantId } = useAuthStore();
   const { isAdmin, isClient } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
@@ -504,8 +524,17 @@ export const ClientFeedbackStream: React.FC<{
         parseAlertUtcMs(b.signoffAt ?? b.date) -
         parseAlertUtcMs(a.signoffAt ?? a.date),
     );
+    if (scope?.active) {
+      return out.filter((r) =>
+        matchesTerritoryScope(scope, {
+          stateCode: r.state,
+          retailer: r.venue,
+          storeLabel: r.name,
+        }),
+      );
+    }
     return out;
-  }, [data, localResolutions]);
+  }, [data, localResolutions, scope]);
 
   const openCount = useMemo(
     () => filterClientFeedbackItems(rows, "open").length,
@@ -524,10 +553,56 @@ export const ClientFeedbackStream: React.FC<{
     onCountChange?.({ total: rows.length, open: openCount });
   }, [rows.length, openCount, onCountChange]);
 
-  const visible = useMemo(
-    () => filterClientFeedbackItems(rows, filter),
-    [rows, filter],
-  );
+  const visible = useMemo(() => {
+    const base = filterClientFeedbackItems(rows, filter);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((r) =>
+      `${r.name} ${r.venue} ${r.state ?? ""} ${r.comment} ${r.resolutionNote}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [rows, filter, searchQuery]);
+
+  const exportFeedbackCsv = () => {
+    const headers = [
+      "Recap",
+      "Venue",
+      "State",
+      "Event Date",
+      "Signoff Status",
+      "Client Comment",
+      "Signoff At",
+      "Resolution Note",
+      "Resolved By",
+      "Sampled",
+      "Sold",
+    ];
+    const lines = [headers.map(escapeCsvCell).join(",")];
+    for (const r of visible) {
+      lines.push(
+        [
+          r.name,
+          r.venue,
+          r.state ?? "",
+          r.date ?? "",
+          r.status,
+          r.comment,
+          r.signoffAt ?? "",
+          r.resolutionNote,
+          r.resolvedBy,
+          r.sampled ?? "",
+          r.sold ?? "",
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      );
+    }
+    downloadCsvFile(
+      "spark-client-feedback.csv",
+      `\uFEFF${lines.join("\n")}\n`,
+    );
+  };
 
   const canResolve = isAdmin && !isClient;
 
@@ -599,9 +674,21 @@ export const ClientFeedbackStream: React.FC<{
             </button>
           ))}
         </div>
-        <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
-          Recap sign-offs and Ignite Ops resolution replies
-        </span>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="text-xs" style={{ color: "var(--spark-text-meta)" }}>
+            Recap sign-offs and Ignite Ops resolution replies
+          </span>
+          {visible.length > 0 ? (
+            <button
+              type="button"
+              onClick={exportFeedbackCsv}
+              className="spark-btn-ghost text-xs px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download size={12} />
+              Export Feedback CSV
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {visible.length === 0 ? (
@@ -661,8 +748,8 @@ export const ClientFeedbackStream: React.FC<{
                         to={recapHref}
                         className="shrink-0 rounded-lg overflow-hidden block"
                       >
-                        <img
-                          src={row.heroImage}
+                        <RecapPhotoImg
+                          displayUrl={row.heroImage}
                           alt=""
                           className="w-14 h-14 object-cover block"
                         />

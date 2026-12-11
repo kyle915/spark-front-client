@@ -28,7 +28,21 @@ import {
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { LAYER_PRIORITY } from "@/hooks/useEscapeClose";
-import { AlertTriangle, ArrowUpRight, Check, CheckCircle2, PanelRight, RefreshCw, ShieldCheck, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpDown,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  PanelRight,
+  RefreshCw,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { escapeCsvCell } from "@/lib/sparkChart";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import { type QuickPeekItem } from "@/requests/quickPeekNav";
 import { CountReel } from "@/motion/CountReel";
 import { LeafTabs } from "@/motion/LeafTabs";
@@ -336,17 +350,6 @@ const decidedVariables = (tenantId: string | null | undefined): ApprovalsListQue
     : { statusSlugs: ["approved", "declined"] },
 });
 
-const copyQueueVariables = (tenantId: string | null | undefined): ApprovalsListQuery$variables => ({
-  first: 100,
-  filters: tenantId ? { tenantId, statusSlugs: AWAITING_SLUGS } : { statusSlugs: AWAITING_SLUGS },
-});
-
-/**
- * Approve/decline go through a raw fetch, so the Relay store never learns the
- * status changed. Re-pull every query that renders pending state so header
- * stats, recently-decided, the copy button and the sidebar badge stay honest
- * (and a remount doesn't resurrect decided rows from the cache).
- */
 function refreshAfterDecision(
   environment: IEnvironment,
   tenantId: string | null | undefined,
@@ -354,7 +357,6 @@ function refreshAfterDecision(
   for (const variables of [
     queueVariables(tenantId),
     decidedVariables(tenantId),
-    copyQueueVariables(tenantId),
   ]) {
     fetchQuery<ApprovalsListQueryType>(
       environment,
@@ -368,9 +370,76 @@ function refreshAfterDecision(
   void refreshSidebarCounts(environment, tenantId);
 }
 
+type QueueSortKey = "sla" | "soonest" | "venue" | "requester";
+
+function buildOpsApprovalsCsv(rows: readonly Row[]): string {
+  const headers = [
+    "Request ID",
+    "Venue",
+    "Location / Date",
+    "Event Date",
+    "Time",
+    "Type",
+    "Requester",
+    "Pending Hours",
+    "Source",
+  ];
+  const lines = [headers.map(escapeCsvCell).join(",")];
+  for (const r of rows) {
+    lines.push(
+      [
+        r.reqId,
+        r.venue,
+        r.locationDate,
+        r.eventDateYmd ?? "",
+        r.timeLabel ?? "",
+        r.type,
+        r.requester,
+        r.pendingHours ?? "",
+        r.source,
+      ]
+        .map(escapeCsvCell)
+        .join(","),
+    );
+  }
+  return `\uFEFF${lines.join("\n")}\n`;
+}
+
+function buildOpsApprovalsBrief(rows: readonly Row[], filterLabel: string): string {
+  const today = new Date().toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  const breaches = rows.filter((r) => (r.pendingHours ?? 0) >= 72).length;
+  const lines = [
+    `*Pending approvals — ${today}* (${rows.length} shown${filterLabel ? ` · ${filterLabel}` : ""}${breaches > 0 ? ` · ${breaches} over 72h SLA` : ""})`,
+    "",
+  ];
+  for (const r of rows.slice(0, 50)) {
+    const age =
+      typeof r.pendingHours === "number"
+        ? r.pendingHours >= 24
+          ? `${Math.floor(r.pendingHours / 24)}d`
+          : `${r.pendingHours}h`
+        : "";
+    lines.push(
+      `• ${r.reqId} · ${r.venue}${r.locationDate ? ` (${r.locationDate})` : ""}${r.requester ? ` · ${r.requester}` : ""}${age ? ` · ${age} waiting` : ""}`,
+    );
+  }
+  if (rows.length > 50) {
+    lines.push(`…and ${rows.length - 50} more`);
+  }
+  return lines.join("\n");
+}
+
 /* ─────────────────── inner ─────────────────── */
 
-const ApprovalsInner: React.FC = () => {
+const ApprovalsInner: React.FC<{
+  onRegisterActions?: (
+    actions: { copyBrief: () => Promise<void>; exportCsv: () => void; count: number } | null,
+  ) => void;
+}> = ({ onRegisterActions }) => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
   const { isAdmin } = useSparkRole();
@@ -531,6 +600,7 @@ const ApprovalsInner: React.FC = () => {
   // Defaults OFF so the queue isn't hidden when there are no breaches.
   const [slaOnly, setSlaOnly] = useState(false);
   const [horizonTab, setHorizonTab] = useState<"all" | "upcoming" | "past_due">("all");
+  const [sortBy, setSortBy] = useState<QueueSortKey>("sla");
   const todayIso = useMemo(() => localTodayYmd(), []);
   const searchRef = useRef<HTMLInputElement | null>(null);
   // Index of the keyboard-focused row (j/k navigation). -1 = no focus.
@@ -575,24 +645,78 @@ const ApprovalsInner: React.FC = () => {
     return { upcoming, pastDue, all: activePendingRows.length };
   }, [activePendingRows, todayIso]);
 
-  const rows = useMemo(
-    () =>
-      activePendingRows
-        .filter((r) => {
-          const isPast = Boolean(r.eventDateYmd && r.eventDateYmd < todayIso);
-          if (horizonTab === "upcoming") return !isPast;
-          if (horizonTab === "past_due") return isPast;
-          return true;
-        })
-        .filter((r) => matchesSearch(r, search))
-        .filter((r) => {
-          if (!slaOnly) return true;
-          return typeof r.pendingHours === "number" && r.pendingHours >= 72;
-        }),
-    [activePendingRows, horizonTab, todayIso, search, slaOnly],
-  );
+  const rows = useMemo(() => {
+    const filtered = activePendingRows
+      .filter((r) => {
+        const isPast = Boolean(r.eventDateYmd && r.eventDateYmd < todayIso);
+        if (horizonTab === "upcoming") return !isPast;
+        if (horizonTab === "past_due") return isPast;
+        return true;
+      })
+      .filter((r) => matchesSearch(r, search))
+      .filter((r) => {
+        if (!slaOnly) return true;
+        return typeof r.pendingHours === "number" && r.pendingHours >= 72;
+      });
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "soonest") {
+        const da = a.eventDateYmd ?? "9999-12-31";
+        const db = b.eventDateYmd ?? "9999-12-31";
+        const cmp = da.localeCompare(db);
+        if (cmp !== 0) return cmp;
+      } else if (sortBy === "venue") {
+        const cmp = a.venue.localeCompare(b.venue);
+        if (cmp !== 0) return cmp;
+      } else if (sortBy === "requester") {
+        const cmp = a.requester.localeCompare(b.requester);
+        if (cmp !== 0) return cmp;
+      }
+      return (b.pendingHours ?? -1) - (a.pendingHours ?? -1);
+    });
+  }, [activePendingRows, horizonTab, todayIso, search, slaOnly, sortBy]);
 
   const showAlert = useAlertStore((s) => s.showAlert);
+
+  useEffect(() => {
+    if (!onRegisterActions) return;
+    const filterParts = [
+      horizonTab !== "all" ? horizonTab.replace("_", "-") : null,
+      slaOnly ? "72h+ SLA" : null,
+      search.trim() ? `search "${search.trim()}"` : null,
+    ].filter(Boolean);
+    const filterLabel = filterParts.join(", ");
+    onRegisterActions({
+      count: rows.length,
+      copyBrief: async () => {
+        if (rows.length === 0) {
+          showAlert("No pending requests in this view to copy.", "info");
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(
+            buildOpsApprovalsBrief(rows, filterLabel),
+          );
+          showAlert(
+            `Copied ${rows.length} filtered pending request${rows.length === 1 ? "" : "s"} to clipboard.`,
+            "success",
+          );
+        } catch (e) {
+          showAlert(`Couldn't copy: ${(e as Error).message}`, "error");
+        }
+      },
+      exportCsv: () => {
+        if (rows.length === 0) {
+          showAlert("No pending requests in this view to export.", "info");
+          return;
+        }
+        downloadCsvFile(
+          `spark-approvals-${todayIso}.csv`,
+          buildOpsApprovalsCsv(rows),
+        );
+      },
+    });
+    return () => onRegisterActions(null);
+  }, [onRegisterActions, rows, horizonTab, slaOnly, search, showAlert, todayIso]);
   const [busyId, setBusyId] = useState<string | null>(null);
   // Confirmation modals — Spark chrome, not browser-native.
   const [approving, setApproving] = useState<Row | null>(null);
@@ -1157,6 +1281,25 @@ const ApprovalsInner: React.FC = () => {
           SLA breach · {slaBreachCount}
         </button>
       )}
+      <div className="pill-group" role="group" aria-label="Sort pending approvals">
+        {(
+          [
+            ["sla", "SLA Age"],
+            ["soonest", "Soonest Event"],
+            ["venue", "Venue"],
+            ["requester", "Requester"],
+          ] as ReadonlyArray<[QueueSortKey, string]>
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setSortBy(key)}
+            className={`pill-btn ${sortBy === key ? "on" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         data-testid="approvals-split-inspect-toggle"
@@ -2232,108 +2375,6 @@ const ApprovalsInner: React.FC = () => {
 };
 
 /**
- * Outer-header button that fetches the pending queue and copies a
- * Slack-friendly text summary to the clipboard. Useful for pasting
- * a status into a team channel without exporting CSV first.
- *
- * Lives outside the main Suspense so it can read the dataset itself
- * (the parent header doesn't have access to ApprovalsInner's rows).
- */
-const ApprovalsCopyQueueButtonInner: React.FC = () => {
-  const { tenantId } = useAuthStore();
-  const [refreshKey, setRefreshKey] = useState(0);
-  useEffect(() => {
-    return subscribeRequestApprovalChanged(() => {
-      setRefreshKey((k) => k + 1);
-    });
-  }, []);
-  const data = useLazyLoadQuery<ApprovalsListQueryType>(
-    ApprovalsListQuery,
-    copyQueueVariables(tenantId),
-    {
-      fetchPolicy: refreshKey > 0 ? "network-only" : "store-and-network",
-      fetchKey: `approvals-copy:${tenantId ?? ""}:${refreshKey}`,
-    },
-  );
-  const showAlert = useAlertStore((s) => s.showAlert);
-  const [copying, setCopying] = useState(false);
-
-  const onCopy = async () => {
-    if (copying) return;
-    setCopying(true);
-    const rows = (data?.requests?.edges ?? [])
-      .map((e) => e?.node)
-      .filter((n): n is NonNullable<typeof n> => Boolean(n))
-      .filter((n) => isAwaiting(n.status));
-    if (rows.length === 0) {
-      showAlert("No pending requests to copy.", "info");
-      setCopying(false);
-      return;
-    }
-    const today = new Date().toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-    const lines = [
-      `*Pending approvals — ${today}* (${rows.length} open)`,
-      "",
-    ];
-    for (const n of rows.slice(0, 50)) {
-      const reqId = decodeReqLabel(String(n.id));
-      const venue = n.retailer?.name ?? n.name ?? "—";
-      const market = n.market ?? "";
-      const created = n.createdAt
-        ? new Date(n.createdAt).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-          })
-        : "";
-      lines.push(
-        `• ${reqId} · ${venue}${market ? ` (${market})` : ""}${created ? ` · ${created}` : ""}`,
-      );
-    }
-    if (rows.length > 50) {
-      lines.push(`…and ${rows.length - 50} more`);
-    }
-    try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      showAlert(
-        `Copied ${rows.length} pending request${rows.length === 1 ? "" : "s"} to clipboard.`,
-        "success",
-      );
-    } catch (e) {
-      showAlert(`Couldn't copy: ${(e as Error).message}`, "error");
-    } finally {
-      setCopying(false);
-    }
-  };
-
-  return (
-    <button
-      onClick={onCopy}
-      disabled={copying}
-      className="px-4 py-2 rounded-xl text-sm font-semibold transition"
-      style={{
-        background: "transparent",
-        color: "var(--spark-text)",
-        border: "1px solid var(--spark-border)",
-        opacity: copying ? 0.5 : 1,
-      }}
-      title="Copy the pending queue as a Slack-friendly text block"
-    >
-      {copying ? "Copying…" : "Copy queue for Slack"}
-    </button>
-  );
-};
-
-const ApprovalsCopyQueueButton: React.FC = () => (
-  <Suspense fallback={null}>
-    <ApprovalsCopyQueueButtonInner />
-  </Suspense>
-);
-
-/**
  * Per-tenant linked Google Sheet shortcut. Reads the same
  * @spark.linkedSheet.url/{tenantId} localStorage key the Master
  * Tracker writes, so the chip auto-appears once it's set.
@@ -2391,6 +2432,11 @@ const OpsCleanQueueInner: React.FC = () => {
   const [approvingTenantId, setApprovingTenantId] = useState<string | null>(
     null,
   );
+  const [brandSearch, setBrandSearch] = useState("");
+  const [cleanSortKey, setCleanSortKey] = useState<
+    "brand" | "clean" | "needsEyes" | "oldest"
+  >("oldest");
+  const [cleanSortDir, setCleanSortDir] = useState<"asc" | "desc">("desc");
   const [commitBulkApproveClean] = useMutation<BulkApproveCleanMutationType>(
     BulkApproveCleanRecapsMutation,
   );
@@ -2420,15 +2466,51 @@ const OpsCleanQueueInner: React.FC = () => {
     [cleanQueue],
   );
 
+  const visibleBrands = useMemo(() => {
+    const q = brandSearch.trim().toLowerCase();
+    const filtered = q
+      ? brands.filter((b) => b.tenantName.toLowerCase().includes(q))
+      : brands;
+    const dir = cleanSortDir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      let cmp = 0;
+      if (cleanSortKey === "brand") {
+        cmp = a.tenantName.localeCompare(b.tenantName);
+      } else if (cleanSortKey === "clean") {
+        cmp = a.cleanCount - b.cleanCount;
+      } else if (cleanSortKey === "needsEyes") {
+        cmp = a.needsEyesCount - b.needsEyesCount;
+      } else {
+        cmp = a.oldestPendingDays - b.oldestPendingDays;
+      }
+      return cmp !== 0 ? cmp * dir : a.tenantName.localeCompare(b.tenantName);
+    });
+  }, [brands, brandSearch, cleanSortKey, cleanSortDir]);
+
+  const toggleCleanSort = (key: "brand" | "clean" | "needsEyes" | "oldest") => {
+    if (cleanSortKey === key) {
+      setCleanSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setCleanSortKey(key);
+      setCleanSortDir(key === "brand" ? "asc" : "desc");
+    }
+  };
+
   const totals = useMemo(() => {
     let clean = 0;
     let needsEyes = 0;
-    for (const b of brands) {
+    let totalPending = 0;
+    let over24h = 0;
+    let over72h = 0;
+    for (const b of visibleBrands) {
       clean += b.cleanCount;
       needsEyes += b.needsEyesCount;
+      totalPending += b.totalPendingCount;
+      if (b.oldestPendingDays >= 1) over24h += 1;
+      if (b.oldestPendingDays >= 3) over72h += 1;
     }
-    return { clean, needsEyes };
-  }, [brands]);
+    return { clean, needsEyes, totalPending, over24h, over72h };
+  }, [visibleBrands]);
 
   if (brands.length === 0) return null;
 
@@ -2532,27 +2614,43 @@ const OpsCleanQueueInner: React.FC = () => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setRefreshKey((k) => k + 1)}
-          disabled={approvingTenantId !== null}
-          className="px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85 disabled:opacity-50"
-          style={{
-            background: "transparent",
-            color: "var(--spark-text-secondary)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          <RefreshCw size={12.5} strokeWidth={1.85} aria-hidden="true" />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <input
+            type="search"
+            value={brandSearch}
+            onChange={(e) => setBrandSearch(e.target.value)}
+            placeholder="Filter brands…"
+            aria-label="Filter Ops Clean Queue brands"
+            className="rounded-lg px-2.5 py-1.5 text-xs"
+            style={{
+              background: "var(--spark-bg)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              minWidth: 160,
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => setRefreshKey((k) => k + 1)}
+            disabled={approvingTenantId !== null}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85 disabled:opacity-50"
+            style={{
+              background: "transparent",
+              color: "var(--spark-text-secondary)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <RefreshCw size={12.5} strokeWidth={1.85} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       <div
         className="rounded-xl overflow-hidden"
         style={{ border: "1px solid var(--spark-border)" }}
       >
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-[360px]">
           <table className="w-full text-xs sm:text-sm border-collapse">
             <thead>
               <tr
@@ -2564,15 +2662,83 @@ const OpsCleanQueueInner: React.FC = () => {
                   borderBottom: "1px solid var(--spark-border)",
                 }}
               >
-                <th className="text-left py-2 px-3 font-semibold">Brand</th>
-                <th className="text-right py-2 px-3 font-semibold">Clean</th>
-                <th className="text-right py-2 px-3 font-semibold">Needs Eyes</th>
-                <th className="text-right py-2 px-3 font-semibold">Oldest Pending</th>
+                <th
+                  className="text-left py-2 px-3 font-semibold"
+                  aria-sort={
+                    cleanSortKey === "brand"
+                      ? cleanSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleCleanSort("brand")}
+                    className="inline-flex items-center gap-1 cursor-pointer uppercase"
+                  >
+                    Brand <ArrowUpDown size={10} />
+                  </button>
+                </th>
+                <th
+                  className="text-right py-2 px-3 font-semibold"
+                  aria-sort={
+                    cleanSortKey === "clean"
+                      ? cleanSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleCleanSort("clean")}
+                    className="inline-flex items-center gap-1 cursor-pointer uppercase ml-auto"
+                  >
+                    Clean <ArrowUpDown size={10} />
+                  </button>
+                </th>
+                <th
+                  className="text-right py-2 px-3 font-semibold"
+                  aria-sort={
+                    cleanSortKey === "needsEyes"
+                      ? cleanSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleCleanSort("needsEyes")}
+                    className="inline-flex items-center gap-1 cursor-pointer uppercase ml-auto"
+                  >
+                    Needs Eyes <ArrowUpDown size={10} />
+                  </button>
+                </th>
+                <th
+                  className="text-right py-2 px-3 font-semibold"
+                  aria-sort={
+                    cleanSortKey === "oldest"
+                      ? cleanSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleCleanSort("oldest")}
+                    className="inline-flex items-center gap-1 cursor-pointer uppercase ml-auto"
+                  >
+                    Oldest Pending <ArrowUpDown size={10} />
+                  </button>
+                </th>
                 <th className="text-right py-2 px-3 font-semibold">Action</th>
               </tr>
             </thead>
             <tbody>
-              {brands.map((brand, idx) => {
+              {visibleBrands.map((brand, idx) => {
                 const isBusy = approvingTenantId === brand.tenantId;
                 const ageTone =
                   brand.oldestPendingDays >= 3
@@ -2682,6 +2848,34 @@ const OpsCleanQueueInner: React.FC = () => {
                 );
               })}
             </tbody>
+            <tfoot
+              className="sticky bottom-0"
+              style={{
+                background: "var(--spark-surface-2)",
+                borderTop: "1px solid var(--spark-border)",
+              }}
+            >
+              <tr className="text-xs font-semibold">
+                <td className="py-2 px-3">
+                  {visibleBrands.length}{" "}
+                  {visibleBrands.length === 1 ? "brand" : "brands"} ·{" "}
+                  {totals.totalPending} pending
+                </td>
+                <td className="py-2 px-3 text-right mono tab-num">
+                  {totals.clean}
+                </td>
+                <td className="py-2 px-3 text-right mono tab-num">
+                  {totals.needsEyes}
+                </td>
+                <td
+                  className="py-2 px-3 text-right mono tab-num text-[11px]"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {totals.over24h} ≥24h · {totals.over72h} ≥72h
+                </td>
+                <td className="py-2 px-3" />
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
@@ -2724,6 +2918,11 @@ const OpsCleanQueueInner: React.FC = () => {
  */
 export const ApprovalsBody: React.FC = () => {
   const { isAdmin } = useSparkRole();
+  const [queueActions, setQueueActions] = useState<{
+    copyBrief: () => Promise<void>;
+    exportCsv: () => void;
+    count: number;
+  } | null>(null);
   return (
     <div className="space-y-6 w-full max-w-[1600px] spark-fade-in spark-scale">
         <SparkPageHeader
@@ -2731,10 +2930,41 @@ export const ApprovalsBody: React.FC = () => {
           title="Review & approve"
           infoTip="Approval routing: external requests (no login) email the mapped client user with one-click Approve/Decline links plus an admin FYI; logged-in internal submissions auto-approve with admin confirmation; a daily digest emails end-of-day pending, approved, and declined counts."
           action={
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               <LinkedSheetChip />
-              <ApprovalsCopyQueueButton />
-            </>
+              {queueActions ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void queueActions.copyBrief()}
+                    className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5 cursor-pointer"
+                    style={{
+                      background: "transparent",
+                      color: "var(--spark-text)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                    title="Copy the currently filtered approvals queue as a Slack-ready brief"
+                  >
+                    <Copy size={13} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Copy Filtered Ops Brief ({queueActions.count})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={queueActions.exportCsv}
+                    className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5 cursor-pointer"
+                    style={{
+                      background: "transparent",
+                      color: "var(--spark-text)",
+                      border: "1px solid var(--spark-border)",
+                    }}
+                    title="Export the currently filtered pending approvals to CSV"
+                  >
+                    <Download size={13} strokeWidth={1.85} aria-hidden="true" />
+                    <span>Export CSV</span>
+                  </button>
+                </>
+              ) : null}
+            </div>
           }
         />
 
@@ -2764,7 +2994,7 @@ export const ApprovalsBody: React.FC = () => {
               </div>
             }
           >
-            <ApprovalsInner />
+            <ApprovalsInner onRegisterActions={setQueueActions} />
           </Suspense>
         </ApprovalsErrorBoundary>
     </div>

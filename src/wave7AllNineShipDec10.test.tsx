@@ -220,7 +220,9 @@ describe("Wave 7 — All 9 OpenAI, Data & Design/Bundle Upgrades", () => {
     expect(readSrc("plans/PlansList.tsx")).toContain('lazy(() => import("@/plans/PlanFormSheet"))');
     expect(readSrc("pilot/FinanceQueuePage.tsx")).toContain('activePack.source === "model"');
 
-    expect(LATEST_CLIENT_WHATS_NEW_ID).toBe("2026-12-10s33");
-    expect(LATEST_STAFF_WHATS_NEW_ID).toBe("2026-12-10s33o");
+    expect(readSrc("layout/whatsNewClientRecent.ts")).toContain('"2026-12-10s33"');
+    expect(readSrc("layout/whatsNewRecent.ts")).toContain('"2026-12-10s33o"');
+    expect(LATEST_CLIENT_WHATS_NEW_ID >= "2026-12-10s33").toBe(true);
+    expect(LATEST_STAFF_WHATS_NEW_ID >= "2026-12-10s33o").toBe(true);
   });
 });

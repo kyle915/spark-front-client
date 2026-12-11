@@ -1648,16 +1648,18 @@ export const ShelfVoicePage: React.FC = () => {
 
   // Fire TenantCompetitorMentionsQuery at T=0ms in parallel with ShelfVoiceHubQuery
   // instead of waiting in a 2-stage waterfall behind ShelfVoiceBody's Suspense boundary.
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   useEffect(() => {
     if (!tenantId || import.meta.env.VITEST) return;
     void fetchQuery(environment, TenantCompetitorMentionsQuery, {
       tenantId: String(tenantId),
       startDate: queryStart ?? "",
       endDate: queryEnd ?? "",
+      ...territoryArgs,
     })
       .toPromise()
       .catch(() => {});
-  }, [environment, tenantId, queryStart, queryEnd]);
+  }, [environment, tenantId, queryStart, queryEnd, territoryArgs]);
 
   const activeTargetMsrp = useMemo(
     () => parseMsrpTarget(msrpInput, headerSnap?.medianPrice),

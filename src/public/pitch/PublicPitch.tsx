@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +17,8 @@ import {
   Minimize2,
   MoreHorizontal,
   Presentation,
+  Search,
+  Table2,
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
@@ -23,12 +28,14 @@ import {
 } from "@/public/SharedPhotoGallerySheet";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
+import { RecapPhotoImg } from "@/recap/RecapPhotoImg";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
 import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
 import PitchFootprintMap from "./PitchFootprintMap";
 import { downloadBuyerDeckPptx } from "./buyerDeckPptx";
 import { BuyerNextStepCard } from "./BuyerNextStepCard";
 import {
+  buildPitchExecutiveBrief,
   buildPitchStoreCsv,
   downloadCsvFile,
   sanitizeCsvFilename,
@@ -99,6 +106,57 @@ function buildPitchGalleryItems(
   });
 }
 
+function PitchSortTh({
+  label,
+  active,
+  dir,
+  align = "right",
+  onClick,
+  className = "",
+}: {
+  label: string;
+  active: boolean;
+  dir: "asc" | "desc";
+  align?: "left" | "right";
+  onClick: () => void;
+  className?: string;
+}) {
+  const ariaSort: "ascending" | "descending" | "none" = active
+    ? dir === "asc"
+      ? "ascending"
+      : "descending"
+    : "none";
+  return (
+    <th
+      scope="col"
+      aria-sort={ariaSort}
+      className={`py-2.5 px-3 font-semibold select-none ${
+        align === "right" ? "text-right" : "text-left"
+      } ${className}`.trim()}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        className={`inline-flex items-center gap-1 cursor-pointer transition hover:opacity-80 ${
+          align === "right" ? "flex-row-reverse" : ""
+        }`}
+        style={{ color: active ? ink : muted }}
+      >
+        <span>{label}</span>
+        {active ? (
+          dir === "asc" ? (
+            <ArrowUp size={11} strokeWidth={2.2} aria-hidden />
+          ) : (
+            <ArrowDown size={11} strokeWidth={2.2} aria-hidden />
+          )
+        ) : (
+          <ArrowUpDown size={11} strokeWidth={1.7} className="opacity-45" aria-hidden />
+        )}
+      </button>
+    </th>
+  );
+}
+
 function MiniSlidePreview({
   slide,
   accentHex,
@@ -115,12 +173,13 @@ function MiniSlidePreview({
     return (
       <div className="grid grid-cols-3 gap-1 h-10">
         {thumbs.map((p, idx) => (
-          <img
+          <RecapPhotoImg
             key={p.id || `${p.url}-${idx}`}
-            src={p.url}
+            displayUrl={p.url}
+            rawUrl={p.url}
+            width={400}
             alt=""
-            loading="lazy"
-            className="w-full h-full object-cover rounded-[4px]"
+            className="w-full h-full rounded-[4px]"
             style={{ background: "#eeefe8" }}
           />
         ))}
@@ -525,8 +584,35 @@ const PublicPitch: React.FC = () => {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedBrief, setCopiedBrief] = useState(false);
   const moreContainerRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const briefTimerRef = useRef<number | null>(null);
+  const [retailerSort, setRetailerSort] = useState<{
+    key: "retailer" | "stores" | "visits" | "samples" | "repUnits" | "registerUnits" | "costPerUnit";
+    dir: "asc" | "desc";
+  }>({ key: "repUnits", dir: "desc" });
+  const [stateSort, setStateSort] = useState<{
+    key: "state" | "stores" | "visits" | "samples" | "units";
+    dir: "asc" | "desc";
+  }>({ key: "visits", dir: "desc" });
+  const [showAllStates, setShowAllStates] = useState(false);
+  const [placementSort, setPlacementSort] = useState<{
+    key: "label" | "visits" | "avgUnitsPerDemo" | "conversionPct" | "liftVsAislePct";
+    dir: "asc" | "desc";
+  }>({ key: "avgUnitsPerDemo", dir: "desc" });
+  const [skuSort, setSkuSort] = useState<{
+    key: "skuName" | "demosCount" | "samplesCount" | "unitsSold" | "unitsPerDemo" | "conversionPct" | "sharePct";
+    dir: "asc" | "desc";
+  }>({ key: "unitsSold", dir: "desc" });
+  const [showAllSkus, setShowAllSkus] = useState(false);
+  const [doorSearch, setDoorSearch] = useState("");
+  const [doorViewMode, setDoorViewMode] = useState<"cards" | "table">("cards");
+  const [doorSort, setDoorSort] = useState<{
+    key: "store" | "visits" | "samples" | "units";
+    dir: "asc" | "desc";
+  }>({ key: "units", dir: "desc" });
+  const [showAllDoors, setShowAllDoors] = useState(false);
   const [viewMode, setViewMode] = useState<"readout" | "deck" | "scroll">(() =>
     initialViewParam === "readout"
       ? "readout"
@@ -550,6 +636,7 @@ const PublicPitch: React.FC = () => {
   useEffect(() => {
     return () => {
       if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+      if (briefTimerRef.current != null) window.clearTimeout(briefTimerRef.current);
     };
   }, []);
 
@@ -755,6 +842,27 @@ const PublicPitch: React.FC = () => {
       // Clipboard blocked
     }
   }, []);
+
+  const handleCopyBrief = useCallback(async () => {
+    if (!data) return;
+    const shareUrl =
+      typeof window !== "undefined" ? window.location.href : "";
+    const brief = buildPitchExecutiveBrief(data, shareUrl);
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(brief);
+      }
+      setCopiedBrief(true);
+      if (briefTimerRef.current != null) {
+        window.clearTimeout(briefTimerRef.current);
+      }
+      briefTimerRef.current = window.setTimeout(() => {
+        setCopiedBrief(false);
+      }, 1800);
+    } catch {
+      // Clipboard blocked
+    }
+  }, [data]);
 
   const handleDownloadPptx = async () => {
     if (!data || exportingPptx) return;
@@ -968,6 +1076,223 @@ const PublicPitch: React.FC = () => {
   const galleryPhotos = buildPitchGalleryItems(photos);
 
   const winningSkus = data.winningSkus || [];
+  const toggleRetailerSort = (key: typeof retailerSort.key) =>
+    setRetailerSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "desc" ? "asc" : "desc" }
+        : { key, dir: key === "retailer" ? "asc" : "desc" },
+    );
+  const toggleStateSort = (key: typeof stateSort.key) =>
+    setStateSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "desc" ? "asc" : "desc" }
+        : { key, dir: key === "state" ? "asc" : "desc" },
+    );
+  const togglePlacementSort = (key: typeof placementSort.key) =>
+    setPlacementSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "desc" ? "asc" : "desc" }
+        : { key, dir: key === "label" ? "asc" : "desc" },
+    );
+  const toggleSkuSort = (key: typeof skuSort.key) =>
+    setSkuSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "desc" ? "asc" : "desc" }
+        : { key, dir: key === "skuName" ? "asc" : "desc" },
+    );
+  const toggleDoorSort = (key: typeof doorSort.key) =>
+    setDoorSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "desc" ? "asc" : "desc" }
+        : { key, dir: key === "store" ? "asc" : "desc" },
+    );
+
+  const sortedRetailers = [...(data.retailerBreakdown || [])].sort((a, b) => {
+    const dir = retailerSort.dir === "asc" ? 1 : -1;
+    switch (retailerSort.key) {
+      case "retailer":
+        return dir * (a.retailerBanner || "").localeCompare(b.retailerBanner || "");
+      case "stores":
+        return dir * (Number(a.storesCount ?? 0) - Number(b.storesCount ?? 0));
+      case "visits":
+        return dir * (Number(a.visits ?? 0) - Number(b.visits ?? 0));
+      case "samples":
+        return dir * (Number(a.samplesDistributed ?? 0) - Number(b.samplesDistributed ?? 0));
+      case "registerUnits":
+        return dir * (Number(a.adjustedRegisterUnits ?? -1) - Number(b.adjustedRegisterUnits ?? -1));
+      case "costPerUnit":
+        return dir * (Number(a.costPerUnitSold ?? 0) - Number(b.costPerUnitSold ?? 0));
+      case "repUnits":
+      default:
+        return dir * (Number(a.repObservedUnits ?? 0) - Number(b.repObservedUnits ?? 0));
+    }
+  });
+  const retailerTotals = sortedRetailers.reduce(
+    (acc, r) => {
+      acc.stores += Number(r.storesCount ?? 0);
+      acc.visits += Number(r.visits ?? 0);
+      acc.samples += Number(r.samplesDistributed ?? 0);
+      acc.repUnits += Number(r.repObservedUnits ?? 0);
+      if (r.adjustedRegisterUnits != null) {
+        acc.hasRegister = true;
+        acc.registerUnits += Number(r.adjustedRegisterUnits);
+      }
+      if (r.supportedCost != null) {
+        const parsed = Number(String(r.supportedCost).replace(/[^0-9.-]/g, ""));
+        if (Number.isFinite(parsed)) acc.supportedCost += parsed;
+      }
+      return acc;
+    },
+    { stores: 0, visits: 0, samples: 0, repUnits: 0, registerUnits: 0, hasRegister: false, supportedCost: 0 },
+  );
+  const retailerWeightedCostPerUnit =
+    retailerTotals.supportedCost > 0 && (retailerTotals.hasRegister ? retailerTotals.registerUnits : retailerTotals.repUnits) > 0
+      ? (
+          retailerTotals.supportedCost /
+          (retailerTotals.hasRegister ? retailerTotals.registerUnits : retailerTotals.repUnits)
+        ).toFixed(2)
+      : null;
+
+  const sortedFootprintStates = [...(data.footprint?.states || [])].sort((a, b) => {
+    const dir = stateSort.dir === "asc" ? 1 : -1;
+    switch (stateSort.key) {
+      case "state":
+        return dir * a.state.localeCompare(b.state);
+      case "stores":
+        return dir * (a.stores - b.stores);
+      case "samples":
+        return dir * (a.samples - b.samples);
+      case "units":
+        return dir * (Number(a.registerUnits ?? a.repUnits) - Number(b.registerUnits ?? b.repUnits));
+      case "visits":
+      default:
+        return dir * (a.visits - b.visits);
+    }
+  });
+  const footprintTotals = sortedFootprintStates.reduce(
+    (acc, st) => {
+      acc.stores += Number(st.stores || 0);
+      acc.visits += Number(st.visits || 0);
+      acc.samples += Number(st.samples || 0);
+      acc.units += Number(st.registerUnits ?? st.repUnits ?? 0);
+      return acc;
+    },
+    { stores: 0, visits: 0, samples: 0, units: 0 },
+  );
+
+  const sortedPlacements = [...(data.merchandisingLift?.placements || [])].sort((a, b) => {
+    const dir = placementSort.dir === "asc" ? 1 : -1;
+    switch (placementSort.key) {
+      case "label":
+        return dir * a.label.localeCompare(b.label);
+      case "visits":
+        return dir * (a.visits - b.visits);
+      case "conversionPct":
+        return dir * (Number(a.conversionPct ?? -1) - Number(b.conversionPct ?? -1));
+      case "liftVsAislePct":
+        return dir * (Number(a.liftVsAislePct ?? -999) - Number(b.liftVsAislePct ?? -999));
+      case "avgUnitsPerDemo":
+      default:
+        return dir * (Number(a.avgUnitsPerDemo ?? -1) - Number(b.avgUnitsPerDemo ?? -1));
+    }
+  });
+  const placementTotals = sortedPlacements.reduce(
+    (acc, pl) => {
+      acc.visits += Number(pl.visits || 0);
+      acc.unitsSold += Number(pl.unitsSold || 0);
+      if (pl.conversionPct != null) {
+        acc.convWeightedSum += Number(pl.conversionPct) * Number(pl.visits || 0);
+        acc.convWeight += Number(pl.visits || 0);
+      }
+      return acc;
+    },
+    { visits: 0, unitsSold: 0, convWeightedSum: 0, convWeight: 0 },
+  );
+  const placementWeightedUnitsPerDemo =
+    placementTotals.visits > 0
+      ? Math.round((placementTotals.unitsSold / placementTotals.visits) * 10) / 10
+      : null;
+  const placementWeightedConv =
+    placementTotals.convWeight > 0
+      ? Math.round((placementTotals.convWeightedSum / placementTotals.convWeight) * 10) / 10
+      : null;
+
+  const sortedWinningSkus = [...winningSkus].sort((a, b) => {
+    const dir = skuSort.dir === "asc" ? 1 : -1;
+    switch (skuSort.key) {
+      case "skuName":
+        return dir * a.skuName.localeCompare(b.skuName);
+      case "demosCount":
+        return dir * (a.demosCount - b.demosCount);
+      case "samplesCount":
+        return dir * (a.samplesCount - b.samplesCount);
+      case "unitsPerDemo":
+        return dir * (Number(a.unitsPerDemo ?? -1) - Number(b.unitsPerDemo ?? -1));
+      case "conversionPct":
+        return dir * (Number(a.conversionPct ?? -1) - Number(b.conversionPct ?? -1));
+      case "sharePct":
+        return dir * (Number(a.sharePct ?? -1) - Number(b.sharePct ?? -1));
+      case "unitsSold":
+      default:
+        return dir * (a.unitsSold - b.unitsSold);
+    }
+  });
+  const skuTotals = sortedWinningSkus.reduce(
+    (acc, s) => {
+      acc.demos += Number(s.demosCount || 0);
+      acc.samples += Number(s.samplesCount || 0);
+      acc.units += Number(s.unitsSold || 0);
+      acc.share += Number(s.sharePct || 0);
+      return acc;
+    },
+    { demos: 0, samples: 0, units: 0, share: 0 },
+  );
+  const skuWeightedUnitsPerDemo =
+    skuTotals.demos > 0 ? Math.round((skuTotals.units / skuTotals.demos) * 10) / 10 : null;
+  const skuWeightedConv =
+    skuTotals.samples > 0 ? Math.round((skuTotals.units / skuTotals.samples) * 1000) / 10 : null;
+
+  const doorQuery = doorSearch.trim().toLowerCase();
+  const filteredSortedDoors = [...(data.topStoreWins || [])]
+    .filter((row) => {
+      if (!doorQuery) return true;
+      return (
+        (row.storeLabel || "").toLowerCase().includes(doorQuery) ||
+        (row.retailerBanner || "").toLowerCase().includes(doorQuery) ||
+        (row.market || "").toLowerCase().includes(doorQuery)
+      );
+    })
+    .sort((a, b) => {
+      const dir = doorSort.dir === "asc" ? 1 : -1;
+      switch (doorSort.key) {
+        case "store":
+          return dir * (a.storeLabel || "").localeCompare(b.storeLabel || "");
+        case "visits":
+          return dir * (Number(a.visits ?? 0) - Number(b.visits ?? 0));
+        case "samples":
+          return dir * (Number(a.samplesDistributed ?? 0) - Number(b.samplesDistributed ?? 0));
+        case "units":
+        default:
+          return (
+            dir *
+            (Number(a.adjustedRegisterUnits ?? a.repObservedUnits ?? 0) -
+              Number(b.adjustedRegisterUnits ?? b.repObservedUnits ?? 0))
+          );
+      }
+    });
+  const doorTotals = filteredSortedDoors.reduce<{
+    visits: number;
+    samples: number;
+    units: number;
+  }>(
+    (acc, d) => {
+      acc.visits += Number(d.visits ?? 0);
+      acc.samples += Number(d.samplesDistributed ?? 0);
+      acc.units += Number(d.adjustedRegisterUnits ?? d.repObservedUnits ?? 0);
+      return acc;
+    },
+    { visits: 0, samples: 0, units: 0 },
+  );
   const totalVisitsNum = Number(kpis.totalVisits || 0);
   const totalSamplesNum = Number(kpis.totalSamplesDistributed || 0);
   const repUnitsNum = Number(kpis.repObservedUnits || 0);
@@ -1279,7 +1604,7 @@ const PublicPitch: React.FC = () => {
               {slide.id === "kpis" ? (
                 <div className="space-y-6">
                   <RecapKpiStrip items={kpiItems} />
-                  {(data.retailerBreakdown || []).length > 0 ? (
+                  {sortedRetailers.length > 0 ? (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
                         <thead>
@@ -1289,33 +1614,62 @@ const PublicPitch: React.FC = () => {
                               borderBottom: `1px solid ${border}`,
                             }}
                           >
-                            <th className="py-2 pr-3 font-semibold">
-                              Retailer Banner
-                            </th>
-                            <th className="py-2 px-3 text-right font-semibold">
-                              Doors
-                            </th>
-                            <th className="py-2 px-3 text-right font-semibold">
-                              Visits
-                            </th>
-                            <th className="py-2 px-3 text-right font-semibold">
-                              Samples
-                            </th>
-                            <th className="py-2 px-3 text-right font-semibold">
-                              Rep Units
-                            </th>
-                            <th className="py-2 px-3 text-right font-semibold">
-                              Register POS
-                            </th>
+                            <PitchSortTh
+                              label="Retailer Banner"
+                              align="left"
+                              active={retailerSort.key === "retailer"}
+                              dir={retailerSort.dir}
+                              onClick={() => toggleRetailerSort("retailer")}
+                              className="py-2 pl-0 pr-3"
+                            />
+                            <PitchSortTh
+                              label="Doors"
+                              active={retailerSort.key === "stores"}
+                              dir={retailerSort.dir}
+                              onClick={() => toggleRetailerSort("stores")}
+                              className="py-2"
+                            />
+                            <PitchSortTh
+                              label="Visits"
+                              active={retailerSort.key === "visits"}
+                              dir={retailerSort.dir}
+                              onClick={() => toggleRetailerSort("visits")}
+                              className="py-2"
+                            />
+                            <PitchSortTh
+                              label="Samples"
+                              active={retailerSort.key === "samples"}
+                              dir={retailerSort.dir}
+                              onClick={() => toggleRetailerSort("samples")}
+                              className="py-2"
+                            />
+                            <PitchSortTh
+                              label="Rep Units"
+                              active={retailerSort.key === "repUnits"}
+                              dir={retailerSort.dir}
+                              onClick={() => toggleRetailerSort("repUnits")}
+                              className="py-2"
+                            />
+                            <PitchSortTh
+                              label="Register POS"
+                              active={retailerSort.key === "registerUnits"}
+                              dir={retailerSort.dir}
+                              onClick={() => toggleRetailerSort("registerUnits")}
+                              className="py-2"
+                            />
                             {data.includeCosts ? (
-                              <th className="py-2 pl-3 text-right font-semibold">
-                                Cost / Unit
-                              </th>
+                              <PitchSortTh
+                                label="Cost / Unit"
+                                active={retailerSort.key === "costPerUnit"}
+                                dir={retailerSort.dir}
+                                onClick={() => toggleRetailerSort("costPerUnit")}
+                                className="py-2 pr-0"
+                              />
                             ) : null}
                           </tr>
                         </thead>
                         <tbody>
-                          {(data.retailerBreakdown || []).map((row, rIdx) => (
+                          {sortedRetailers.map((row, rIdx) => (
                             <tr
                               key={`${row.retailerBanner}-${rIdx}`}
                               style={{ borderBottom: `1px solid ${border}` }}
@@ -1353,6 +1707,41 @@ const PublicPitch: React.FC = () => {
                             </tr>
                           ))}
                         </tbody>
+                        <tfoot>
+                          <tr
+                            className="font-semibold tab-num"
+                            style={{ background: "#f8f8f4", color: ink }}
+                          >
+                            <td className="py-2 pr-3">
+                              Total ({sortedRetailers.length}{" "}
+                              {sortedRetailers.length === 1 ? "banner" : "banners"})
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              {fmtPitchNum(retailerTotals.stores)}
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              {fmtPitchNum(retailerTotals.visits)}
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              {fmtPitchNum(retailerTotals.samples)}
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              {fmtPitchNum(retailerTotals.repUnits)}
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              {retailerTotals.hasRegister
+                                ? fmtPitchNum(retailerTotals.registerUnits)
+                                : "—"}
+                            </td>
+                            {data.includeCosts ? (
+                              <td className="py-2 pl-3 text-right">
+                                {retailerWeightedCostPerUnit
+                                  ? `$${retailerWeightedCostPerUnit}`
+                                  : "—"}
+                              </td>
+                            ) : null}
+                          </tr>
+                        </tfoot>
                       </table>
                     </div>
                   ) : null}
@@ -1891,15 +2280,41 @@ const PublicPitch: React.FC = () => {
                                   borderBottom: `1px solid ${border}`,
                                 }}
                               >
-                                <th className="py-2.5 px-3 font-semibold">Placement</th>
-                                <th className="py-2.5 px-3 font-semibold text-right">Demos</th>
-                                <th className="py-2.5 px-3 font-semibold text-right">Units / Demo</th>
-                                <th className="py-2.5 px-3 font-semibold text-right">Conv %</th>
-                                <th className="py-2.5 px-3 font-semibold text-right">Lift vs. Aisle</th>
+                                <PitchSortTh
+                                  label="Placement"
+                                  align="left"
+                                  active={placementSort.key === "label"}
+                                  dir={placementSort.dir}
+                                  onClick={() => togglePlacementSort("label")}
+                                />
+                                <PitchSortTh
+                                  label="Demos"
+                                  active={placementSort.key === "visits"}
+                                  dir={placementSort.dir}
+                                  onClick={() => togglePlacementSort("visits")}
+                                />
+                                <PitchSortTh
+                                  label="Units / Demo"
+                                  active={placementSort.key === "avgUnitsPerDemo"}
+                                  dir={placementSort.dir}
+                                  onClick={() => togglePlacementSort("avgUnitsPerDemo")}
+                                />
+                                <PitchSortTh
+                                  label="Conv %"
+                                  active={placementSort.key === "conversionPct"}
+                                  dir={placementSort.dir}
+                                  onClick={() => togglePlacementSort("conversionPct")}
+                                />
+                                <PitchSortTh
+                                  label="Lift vs. Aisle"
+                                  active={placementSort.key === "liftVsAislePct"}
+                                  dir={placementSort.dir}
+                                  onClick={() => togglePlacementSort("liftVsAislePct")}
+                                />
                               </tr>
                             </thead>
                             <tbody>
-                              {data.merchandisingLift.placements.map((pl) => (
+                              {sortedPlacements.map((pl) => (
                                 <tr
                                   key={pl.level || pl.label}
                                   style={{ borderBottom: `1px solid ${border}` }}
@@ -1930,6 +2345,30 @@ const PublicPitch: React.FC = () => {
                                 </tr>
                               ))}
                             </tbody>
+                            <tfoot>
+                              <tr
+                                className="font-semibold tab-num"
+                                style={{ background: "#f8f8f4", color: ink }}
+                              >
+                                <td className="py-2.5 px-3">Weighted avg / total</td>
+                                <td className="py-2.5 px-3 text-right">
+                                  {fmtPitchNum(placementTotals.visits)}
+                                </td>
+                                <td className="py-2.5 px-3 text-right">
+                                  {placementWeightedUnitsPerDemo != null
+                                    ? placementWeightedUnitsPerDemo
+                                    : "—"}
+                                </td>
+                                <td className="py-2.5 px-3 text-right">
+                                  {fmtPitchPct(placementWeightedConv)}
+                                </td>
+                                <td className="py-2.5 px-3 text-right" style={{ color: muted }}>
+                                  {data.merchandisingLift.secondaryDisplayMultiplier != null
+                                    ? `${data.merchandisingLift.secondaryDisplayMultiplier.toFixed(2)}x`
+                                    : "—"}
+                                </td>
+                              </tr>
+                            </tfoot>
                           </table>
                         </div>
                       </div>
@@ -2115,7 +2554,7 @@ const PublicPitch: React.FC = () => {
                 </div>
               ) : null}
 
-              {slide.id === "skus" && winningSkus.length > 0 ? (
+              {slide.id === "skus" && sortedWinningSkus.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm border-collapse">
                     <thead>
@@ -2126,17 +2565,60 @@ const PublicPitch: React.FC = () => {
                           borderBottom: `1px solid ${border}`,
                         }}
                       >
-                        <th className="py-2 pr-3 font-semibold">SKU</th>
-                        <th className="py-2 px-3 font-semibold text-right">Demos</th>
-                        <th className="py-2 px-3 font-semibold text-right">Sampled</th>
-                        <th className="py-2 px-3 font-semibold text-right">Units sold</th>
-                        <th className="py-2 px-3 font-semibold text-right">Units / demo</th>
-                        <th className="py-2 px-3 font-semibold text-right">Conversion</th>
-                        <th className="py-2 pl-3 font-semibold text-right">Share</th>
+                        <PitchSortTh
+                          label="SKU"
+                          align="left"
+                          active={skuSort.key === "skuName"}
+                          dir={skuSort.dir}
+                          onClick={() => toggleSkuSort("skuName")}
+                          className="py-2 pl-0 pr-3"
+                        />
+                        <PitchSortTh
+                          label="Demos"
+                          active={skuSort.key === "demosCount"}
+                          dir={skuSort.dir}
+                          onClick={() => toggleSkuSort("demosCount")}
+                          className="py-2"
+                        />
+                        <PitchSortTh
+                          label="Sampled"
+                          active={skuSort.key === "samplesCount"}
+                          dir={skuSort.dir}
+                          onClick={() => toggleSkuSort("samplesCount")}
+                          className="py-2"
+                        />
+                        <PitchSortTh
+                          label="Units sold"
+                          active={skuSort.key === "unitsSold"}
+                          dir={skuSort.dir}
+                          onClick={() => toggleSkuSort("unitsSold")}
+                          className="py-2"
+                        />
+                        <PitchSortTh
+                          label="Units / demo"
+                          active={skuSort.key === "unitsPerDemo"}
+                          dir={skuSort.dir}
+                          onClick={() => toggleSkuSort("unitsPerDemo")}
+                          className="py-2"
+                        />
+                        <PitchSortTh
+                          label="Conversion"
+                          active={skuSort.key === "conversionPct"}
+                          dir={skuSort.dir}
+                          onClick={() => toggleSkuSort("conversionPct")}
+                          className="py-2"
+                        />
+                        <PitchSortTh
+                          label="Share"
+                          active={skuSort.key === "sharePct"}
+                          dir={skuSort.dir}
+                          onClick={() => toggleSkuSort("sharePct")}
+                          className="py-2 pr-0"
+                        />
                       </tr>
                     </thead>
                     <tbody>
-                      {winningSkus.map((sku, sIdx) => (
+                      {sortedWinningSkus.map((sku, sIdx) => (
                         <tr
                           key={`${sku.skuName}-${sIdx}`}
                           style={{ borderBottom: `1px solid ${border}` }}
@@ -2172,6 +2654,35 @@ const PublicPitch: React.FC = () => {
                         </tr>
                       ))}
                     </tbody>
+                    <tfoot>
+                      <tr
+                        className="font-semibold tab-num text-xs sm:text-sm"
+                        style={{ background: "#f8f8f4", color: ink }}
+                      >
+                        <td className="py-2.5 pr-3">
+                          Total ({sortedWinningSkus.length}{" "}
+                          {sortedWinningSkus.length === 1 ? "SKU" : "SKUs"})
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          {fmtPitchNum(skuTotals.demos)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          {fmtPitchNum(skuTotals.samples)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          {fmtPitchNum(skuTotals.units)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right" style={{ color: okInk }}>
+                          {skuWeightedUnitsPerDemo != null ? skuWeightedUnitsPerDemo : "—"}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          {fmtPitchPct(skuWeightedConv)}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right" style={{ color: muted }}>
+                          {skuTotals.share > 0 ? fmtPitchPct(Math.round(skuTotals.share)) : "—"}
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               ) : null}
@@ -2269,11 +2780,12 @@ const PublicPitch: React.FC = () => {
                           setLightboxIndex(globalIdx >= 0 ? globalIdx : 0)
                         }
                       >
-                        <img
-                          src={p.url}
+                        <RecapPhotoImg
+                          displayUrl={p.url}
+                          rawUrl={p.url}
+                          width={800}
                           alt={p.caption || p.store || "Demo photo"}
-                          className="w-full aspect-[4/3] object-cover"
-                          loading="lazy"
+                          className="w-full aspect-[4/3]"
                         />
                         <div className="p-2.5 space-y-0.5">
                           <p
@@ -2315,6 +2827,50 @@ const PublicPitch: React.FC = () => {
       brandName={brandDisplayName}
       actions={
         <div className="no-print print:hidden flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            aria-label="Switch presentation layout"
+            onClick={() =>
+              setViewMode((m) => (m === "readout" ? "deck" : "readout"))
+            }
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer whitespace-nowrap"
+            style={{
+              border: `1px solid ${border}`,
+              background: "#ffffff",
+              color: ink,
+            }}
+          >
+            {viewMode === "readout" ? (
+              <>
+                <Presentation size={13} strokeWidth={1.85} />
+                <span className="hidden sm:inline">Deck</span>
+              </>
+            ) : (
+              <>
+                <FileText size={13} strokeWidth={1.85} />
+                <span className="hidden sm:inline">Readout</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopyBrief()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-85 cursor-pointer whitespace-nowrap"
+            style={{
+              border: `1px solid ${copiedBrief ? okBorder : border}`,
+              background: copiedBrief ? okBg : "#ffffff",
+              color: copiedBrief ? okInk : ink,
+            }}
+          >
+            {copiedBrief ? (
+              <Check size={13} strokeWidth={2} />
+            ) : (
+              <Copy size={13} strokeWidth={1.85} />
+            )}
+            <span className="hidden md:inline">
+              {copiedBrief ? "Brief copied" : "Copy brief"}
+            </span>
+          </button>
           <button
             type="button"
             disabled={exportingPptx}
@@ -2625,7 +3181,10 @@ const PublicPitch: React.FC = () => {
                           />
                         </div>
                         <div className="lg:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          {(data.footprint.states || []).slice(0, 6).map((st) => (
+                          {(showAllStates
+                            ? sortedFootprintStates
+                            : sortedFootprintStates.slice(0, 6)
+                          ).map((st) => (
                             <div
                               key={st.state}
                               className="rounded-lg px-3 py-2"
@@ -2646,6 +3205,125 @@ const PublicPitch: React.FC = () => {
                           ))}
                         </div>
                       </div>
+                      <div
+                        className="overflow-x-auto rounded-lg"
+                        style={{ background: "#ffffff", border: `1px solid ${border}` }}
+                      >
+                        <table className="w-full text-xs border-collapse">
+                          <thead>
+                            <tr
+                              className="text-left text-[11px] uppercase tracking-wider"
+                              style={{
+                                background: "#f8f8f4",
+                                color: muted,
+                                borderBottom: `1px solid ${border}`,
+                              }}
+                            >
+                              <PitchSortTh
+                                label="State"
+                                align="left"
+                                active={stateSort.key === "state"}
+                                dir={stateSort.dir}
+                                onClick={() => toggleStateSort("state")}
+                              />
+                              <PitchSortTh
+                                label="Doors"
+                                active={stateSort.key === "stores"}
+                                dir={stateSort.dir}
+                                onClick={() => toggleStateSort("stores")}
+                              />
+                              <PitchSortTh
+                                label="Demos"
+                                active={stateSort.key === "visits"}
+                                dir={stateSort.dir}
+                                onClick={() => toggleStateSort("visits")}
+                              />
+                              <PitchSortTh
+                                label="Sampled"
+                                active={stateSort.key === "samples"}
+                                dir={stateSort.dir}
+                                onClick={() => toggleStateSort("samples")}
+                              />
+                              <PitchSortTh
+                                label="Units"
+                                active={stateSort.key === "units"}
+                                dir={stateSort.dir}
+                                onClick={() => toggleStateSort("units")}
+                              />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {sortedFootprintStates.map((st, idx) => (
+                              <tr
+                                key={st.state}
+                                className={
+                                  !showAllStates && idx >= 6
+                                    ? "hidden print:table-row"
+                                    : undefined
+                                }
+                                style={{ borderBottom: `1px solid ${border}` }}
+                              >
+                                <td className="py-2 px-3 font-semibold" style={{ color: ink }}>
+                                  {st.state}
+                                </td>
+                                <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
+                                  {fmtPitchNum(st.stores)}
+                                </td>
+                                <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
+                                  {fmtPitchNum(st.visits)}
+                                </td>
+                                <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
+                                  {fmtPitchNum(st.samples)}
+                                </td>
+                                <td className="py-2 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
+                                  {fmtPitchNum(st.registerUnits ?? st.repUnits)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr
+                              className="font-semibold tab-num"
+                              style={{ background: "#f8f8f4", color: ink }}
+                            >
+                              <td className="py-2 px-3">
+                                Total ({sortedFootprintStates.length}{" "}
+                                {sortedFootprintStates.length === 1 ? "state" : "states"})
+                              </td>
+                              <td className="py-2 px-3 text-right">
+                                {fmtPitchNum(footprintTotals.stores)}
+                              </td>
+                              <td className="py-2 px-3 text-right">
+                                {fmtPitchNum(footprintTotals.visits)}
+                              </td>
+                              <td className="py-2 px-3 text-right">
+                                {fmtPitchNum(footprintTotals.samples)}
+                              </td>
+                              <td className="py-2 px-3 text-right">
+                                {fmtPitchNum(footprintTotals.units)}
+                              </td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                      {sortedFootprintStates.length > 6 ? (
+                        <div className="no-print print:hidden flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setShowAllStates((v) => !v)}
+                            className="text-xs font-semibold px-2.5 py-1 rounded-md cursor-pointer transition hover:opacity-80"
+                            style={{
+                              border: `1px solid ${border}`,
+                              background: "#ffffff",
+                              color: ink,
+                            }}
+                          >
+                            {showAllStates
+                              ? "Show top 6 states"
+                              : `Show all ${sortedFootprintStates.length} states`}
+                          </button>
+                        </div>
+                      ) : null}
                     </section>
                   ) : null}
 
@@ -2841,6 +3519,159 @@ const PublicPitch: React.FC = () => {
                 </div>
               ) : null}
 
+              {/* Retailer Banner Breakdown Readout */}
+              {sortedRetailers.length > 0 ? (
+                <section
+                  aria-label="Retailer banner breakdown"
+                  className="space-y-3 break-inside-avoid"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2
+                      className="display text-lg font-semibold m-0"
+                      style={{ color: ink, letterSpacing: "-0.02em" }}
+                    >
+                      Retailer Banner Breakdown
+                    </h2>
+                    <span className="text-xs tab-num" style={{ color: muted }}>
+                      {sortedRetailers.length}{" "}
+                      {sortedRetailers.length === 1 ? "banner" : "banners"} · click any column to sort
+                    </span>
+                  </div>
+                  <div
+                    className="overflow-x-auto rounded-lg"
+                    style={{ border: `1px solid ${border}` }}
+                  >
+                    <table className="w-full text-sm border-collapse">
+                      <thead>
+                        <tr
+                          className="text-left text-[11px] uppercase tracking-wider"
+                          style={{
+                            background: "#f8f8f4",
+                            color: muted,
+                            borderBottom: `1px solid ${border}`,
+                          }}
+                        >
+                          <PitchSortTh
+                            label="Retailer Banner"
+                            align="left"
+                            active={retailerSort.key === "retailer"}
+                            dir={retailerSort.dir}
+                            onClick={() => toggleRetailerSort("retailer")}
+                          />
+                          <PitchSortTh
+                            label="Doors"
+                            active={retailerSort.key === "stores"}
+                            dir={retailerSort.dir}
+                            onClick={() => toggleRetailerSort("stores")}
+                          />
+                          <PitchSortTh
+                            label="Demos"
+                            active={retailerSort.key === "visits"}
+                            dir={retailerSort.dir}
+                            onClick={() => toggleRetailerSort("visits")}
+                          />
+                          <PitchSortTh
+                            label="Sampled"
+                            active={retailerSort.key === "samples"}
+                            dir={retailerSort.dir}
+                            onClick={() => toggleRetailerSort("samples")}
+                          />
+                          <PitchSortTh
+                            label="Rep Units"
+                            active={retailerSort.key === "repUnits"}
+                            dir={retailerSort.dir}
+                            onClick={() => toggleRetailerSort("repUnits")}
+                          />
+                          <PitchSortTh
+                            label="Register POS"
+                            active={retailerSort.key === "registerUnits"}
+                            dir={retailerSort.dir}
+                            onClick={() => toggleRetailerSort("registerUnits")}
+                          />
+                          {data.includeCosts ? (
+                            <PitchSortTh
+                              label="Cost / Unit"
+                              active={retailerSort.key === "costPerUnit"}
+                              dir={retailerSort.dir}
+                              onClick={() => toggleRetailerSort("costPerUnit")}
+                            />
+                          ) : null}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sortedRetailers.map((row, rIdx) => (
+                          <tr
+                            key={`${row.retailerBanner}-${rIdx}`}
+                            style={{ borderBottom: `1px solid ${border}` }}
+                          >
+                            <td className="py-2.5 px-3 font-semibold" style={{ color: ink }}>
+                              {row.retailerBanner || "Retailer"}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                              {fmtPitchNum(row.storesCount)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                              {fmtPitchNum(row.visits)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                              {fmtPitchNum(row.samplesDistributed)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
+                              {fmtPitchNum(row.repObservedUnits)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                              {row.adjustedRegisterUnits != null
+                                ? fmtPitchNum(row.adjustedRegisterUnits)
+                                : "—"}
+                            </td>
+                            {data.includeCosts ? (
+                              <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                                {row.costPerUnitSold != null ? `$${row.costPerUnitSold}` : "—"}
+                              </td>
+                            ) : null}
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr
+                          className="font-semibold tab-num"
+                          style={{ background: "#f8f8f4", color: ink }}
+                        >
+                          <td className="py-2.5 px-3">
+                            Total ({sortedRetailers.length}{" "}
+                            {sortedRetailers.length === 1 ? "banner" : "banners"})
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {fmtPitchNum(retailerTotals.stores)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {fmtPitchNum(retailerTotals.visits)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {fmtPitchNum(retailerTotals.samples)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {fmtPitchNum(retailerTotals.repUnits)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {retailerTotals.hasRegister
+                              ? fmtPitchNum(retailerTotals.registerUnits)
+                              : "—"}
+                          </td>
+                          {data.includeCosts ? (
+                            <td className="py-2.5 px-3 text-right">
+                              {retailerWeightedCostPerUnit
+                                ? `$${retailerWeightedCostPerUnit}`
+                                : "—"}
+                            </td>
+                          ) : null}
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </section>
+              ) : null}
+
               {/* Merchandising & Promo Lift Readout Strip */}
               {data.merchandisingLift?.available ? (
                 <section
@@ -2899,18 +3730,124 @@ const PublicPitch: React.FC = () => {
                       </div>
                     ) : null}
                   </div>
+                  {sortedPlacements.length > 0 ? (
+                    <div
+                      className="overflow-x-auto rounded-lg"
+                      style={{ border: `1px solid ${border}` }}
+                    >
+                      <table className="w-full text-sm border-collapse">
+                        <thead>
+                          <tr
+                            className="text-left text-[11px] uppercase tracking-wider"
+                            style={{
+                              background: "#f8f8f4",
+                              color: muted,
+                              borderBottom: `1px solid ${border}`,
+                            }}
+                          >
+                            <PitchSortTh
+                              label="Placement"
+                              align="left"
+                              active={placementSort.key === "label"}
+                              dir={placementSort.dir}
+                              onClick={() => togglePlacementSort("label")}
+                            />
+                            <PitchSortTh
+                              label="Demos"
+                              active={placementSort.key === "visits"}
+                              dir={placementSort.dir}
+                              onClick={() => togglePlacementSort("visits")}
+                            />
+                            <PitchSortTh
+                              label="Units / Demo"
+                              active={placementSort.key === "avgUnitsPerDemo"}
+                              dir={placementSort.dir}
+                              onClick={() => togglePlacementSort("avgUnitsPerDemo")}
+                            />
+                            <PitchSortTh
+                              label="Conversion"
+                              active={placementSort.key === "conversionPct"}
+                              dir={placementSort.dir}
+                              onClick={() => togglePlacementSort("conversionPct")}
+                            />
+                            <PitchSortTh
+                              label="Lift vs. Aisle"
+                              active={placementSort.key === "liftVsAislePct"}
+                              dir={placementSort.dir}
+                              onClick={() => togglePlacementSort("liftVsAislePct")}
+                            />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sortedPlacements.map((pl) => (
+                            <tr
+                              key={pl.level || pl.label}
+                              style={{ borderBottom: `1px solid ${border}` }}
+                            >
+                              <td className="py-2.5 px-3 font-semibold" style={{ color: ink }}>
+                                {pl.label}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                                {fmtPitchNum(pl.visits)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
+                                {pl.avgUnitsPerDemo != null ? pl.avgUnitsPerDemo : "—"}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                                {fmtPitchPct(pl.conversionPct)}
+                              </td>
+                              <td
+                                className="py-2.5 px-3 text-right tab-num font-semibold"
+                                style={{
+                                  color: (pl.liftVsAislePct ?? 0) > 0 ? okInk : muted,
+                                }}
+                              >
+                                {pl.liftVsAislePct != null
+                                  ? fmtPitchPct(pl.liftVsAislePct, true)
+                                  : "Baseline"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr
+                            className="font-semibold tab-num"
+                            style={{ background: "#f8f8f4", color: ink }}
+                          >
+                            <td className="py-2.5 px-3">Weighted avg / total</td>
+                            <td className="py-2.5 px-3 text-right">
+                              {fmtPitchNum(placementTotals.visits)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              {placementWeightedUnitsPerDemo != null
+                                ? placementWeightedUnitsPerDemo
+                                : "—"}
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              {fmtPitchPct(placementWeightedConv)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right" style={{ color: muted }}>
+                              {data.merchandisingLift.secondaryDisplayMultiplier != null
+                                ? `${data.merchandisingLift.secondaryDisplayMultiplier.toFixed(2)}x`
+                                : "—"}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  ) : null}
                 </section>
               ) : null}
 
               {/* Winning SKUs from SKU Scorecard */}
-              {winningSkus.length > 0 ? (
+              {sortedWinningSkus.length > 0 ? (
                 <section
                   aria-label="Winning SKUs"
                   className="space-y-3 break-inside-avoid"
                 >
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h2
-                      className="display text-lg font-semibold"
+                      className="display text-lg font-semibold m-0"
                       style={{ color: ink, letterSpacing: "-0.02em" }}
                     >
                       Winning SKUs
@@ -2930,19 +3867,60 @@ const PublicPitch: React.FC = () => {
                             borderBottom: `1px solid ${border}`,
                           }}
                         >
-                          <th className="py-2.5 px-3 font-semibold">Product / SKU</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Demos</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Sampled</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Units sold</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Units / demo</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Conversion</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Share</th>
+                          <PitchSortTh
+                            label="Product / SKU"
+                            align="left"
+                            active={skuSort.key === "skuName"}
+                            dir={skuSort.dir}
+                            onClick={() => toggleSkuSort("skuName")}
+                          />
+                          <PitchSortTh
+                            label="Demos"
+                            active={skuSort.key === "demosCount"}
+                            dir={skuSort.dir}
+                            onClick={() => toggleSkuSort("demosCount")}
+                          />
+                          <PitchSortTh
+                            label="Sampled"
+                            active={skuSort.key === "samplesCount"}
+                            dir={skuSort.dir}
+                            onClick={() => toggleSkuSort("samplesCount")}
+                          />
+                          <PitchSortTh
+                            label="Units sold"
+                            active={skuSort.key === "unitsSold"}
+                            dir={skuSort.dir}
+                            onClick={() => toggleSkuSort("unitsSold")}
+                          />
+                          <PitchSortTh
+                            label="Units / demo"
+                            active={skuSort.key === "unitsPerDemo"}
+                            dir={skuSort.dir}
+                            onClick={() => toggleSkuSort("unitsPerDemo")}
+                          />
+                          <PitchSortTh
+                            label="Conversion"
+                            active={skuSort.key === "conversionPct"}
+                            dir={skuSort.dir}
+                            onClick={() => toggleSkuSort("conversionPct")}
+                          />
+                          <PitchSortTh
+                            label="Share"
+                            active={skuSort.key === "sharePct"}
+                            dir={skuSort.dir}
+                            onClick={() => toggleSkuSort("sharePct")}
+                          />
                         </tr>
                       </thead>
                       <tbody>
-                        {winningSkus.slice(0, 6).map((sku, idx) => (
+                        {sortedWinningSkus.map((sku, idx) => (
                           <tr
                             key={`${sku.skuName}-${idx}`}
+                            className={
+                              !showAllSkus && idx >= 6
+                                ? "hidden print:table-row"
+                                : undefined
+                            }
                             style={{ borderBottom: `1px solid ${border}` }}
                           >
                             <td className="py-2.5 px-3">
@@ -2976,8 +3954,55 @@ const PublicPitch: React.FC = () => {
                           </tr>
                         ))}
                       </tbody>
+                      <tfoot>
+                        <tr
+                          className="font-semibold tab-num"
+                          style={{ background: "#f8f8f4", color: ink }}
+                        >
+                          <td className="py-2.5 px-3">
+                            Total ({sortedWinningSkus.length}{" "}
+                            {sortedWinningSkus.length === 1 ? "SKU" : "SKUs"})
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {fmtPitchNum(skuTotals.demos)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {fmtPitchNum(skuTotals.samples)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {fmtPitchNum(skuTotals.units)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right" style={{ color: okInk }}>
+                            {skuWeightedUnitsPerDemo != null ? skuWeightedUnitsPerDemo : "—"}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {fmtPitchPct(skuWeightedConv)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right" style={{ color: muted }}>
+                            {skuTotals.share > 0 ? fmtPitchPct(Math.round(skuTotals.share)) : "—"}
+                          </td>
+                        </tr>
+                      </tfoot>
                     </table>
                   </div>
+                  {sortedWinningSkus.length > 6 ? (
+                    <div className="no-print print:hidden flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllSkus((v) => !v)}
+                        className="text-xs font-semibold px-2.5 py-1 rounded-md cursor-pointer transition hover:opacity-80"
+                        style={{
+                          border: `1px solid ${border}`,
+                          background: "#ffffff",
+                          color: ink,
+                        }}
+                      >
+                        {showAllSkus
+                          ? "Show top 6 SKUs"
+                          : `Show all ${sortedWinningSkus.length} SKUs`}
+                      </button>
+                    </div>
+                  ) : null}
                 </section>
               ) : null}
 
@@ -2989,57 +4014,243 @@ const PublicPitch: React.FC = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                   {data.topStoreWins && data.topStoreWins.length > 0 ? (
                     <section className="space-y-3 break-inside-avoid">
-                      <h2
-                        className="display text-lg font-semibold"
-                        style={{ color: ink, letterSpacing: "-0.02em" }}
-                      >
-                        Top performing doors
-                      </h2>
-                      <div className="space-y-2">
-                        {data.topStoreWins.slice(0, 5).map((row, idx) => (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2
+                          className="display text-lg font-semibold m-0"
+                          style={{ color: ink, letterSpacing: "-0.02em" }}
+                        >
+                          Top performing doors
+                        </h2>
+                        <div className="no-print print:hidden flex items-center gap-1.5">
+                          <div className="relative">
+                            <Search
+                              size={12}
+                              aria-hidden
+                              className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+                              style={{ color: muted }}
+                            />
+                            <input
+                              type="search"
+                              value={doorSearch}
+                              onChange={(e) => setDoorSearch(e.target.value)}
+                              placeholder="Filter doors…"
+                              aria-label="Filter top performing doors"
+                              className="pl-6 pr-2 py-1 rounded-md text-xs w-32 sm:w-36"
+                              style={{
+                                border: `1px solid ${border}`,
+                                background: "#ffffff",
+                                color: ink,
+                              }}
+                            />
+                          </div>
                           <div
-                            key={`${row.storeLabel}-${idx}`}
-                            className="rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3"
+                            className="inline-flex rounded-md p-0.5"
                             style={{
-                              background: "#fafaf6",
                               border: `1px solid ${border}`,
+                              background: "#fafaf6",
                             }}
                           >
-                            <div className="min-w-0">
-                              <p
-                                className="text-sm font-semibold truncate"
-                                style={{ color: ink }}
-                              >
-                                {row.storeLabel || "Store"}
-                              </p>
-                              <p className="text-xs truncate" style={{ color: muted }}>
-                                {[
-                                  row.market,
-                                  `${fmtPitchNum(row.visits)} ${
-                                    Number(row.visits) === 1 ? "demo" : "demos"
-                                  }`,
-                                  `${fmtPitchNum(row.samplesDistributed)} sampled`,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </p>
-                            </div>
-                            <div className="text-right shrink-0 tab-num">
-                              <p className="text-sm font-bold" style={{ color: ink }}>
-                                {fmtPitchNum(
-                                  row.adjustedRegisterUnits ?? row.repObservedUnits,
-                                )}{" "}
-                                units
-                              </p>
-                              {row.highlight ? (
-                                <p className="text-[11px]" style={{ color: okInk }}>
-                                  {row.highlight}
-                                </p>
-                              ) : null}
-                            </div>
+                            <button
+                              type="button"
+                              aria-pressed={doorViewMode === "cards"}
+                              onClick={() => setDoorViewMode("cards")}
+                              className="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition"
+                              style={{
+                                background:
+                                  doorViewMode === "cards" ? "#ffffff" : "transparent",
+                                color: doorViewMode === "cards" ? ink : muted,
+                              }}
+                            >
+                              Cards
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={doorViewMode === "table"}
+                              onClick={() => setDoorViewMode("table")}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition"
+                              style={{
+                                background:
+                                  doorViewMode === "table" ? "#ffffff" : "transparent",
+                                color: doorViewMode === "table" ? ink : muted,
+                              }}
+                            >
+                              <Table2 size={11} aria-hidden />
+                              Table
+                            </button>
                           </div>
-                        ))}
+                        </div>
                       </div>
+                      {filteredSortedDoors.length === 0 ? (
+                        <p className="text-xs m-0" style={{ color: muted }}>
+                          No doors match “{doorSearch}”.
+                        </p>
+                      ) : doorViewMode === "table" ? (
+                        <div
+                          className="overflow-x-auto rounded-lg"
+                          style={{ border: `1px solid ${border}` }}
+                        >
+                          <table className="w-full text-xs border-collapse">
+                            <thead>
+                              <tr
+                                className="text-left text-[11px] uppercase tracking-wider"
+                                style={{
+                                  background: "#f8f8f4",
+                                  color: muted,
+                                  borderBottom: `1px solid ${border}`,
+                                }}
+                              >
+                                <PitchSortTh
+                                  label="Store"
+                                  align="left"
+                                  active={doorSort.key === "store"}
+                                  dir={doorSort.dir}
+                                  onClick={() => toggleDoorSort("store")}
+                                />
+                                <PitchSortTh
+                                  label="Demos"
+                                  active={doorSort.key === "visits"}
+                                  dir={doorSort.dir}
+                                  onClick={() => toggleDoorSort("visits")}
+                                />
+                                <PitchSortTh
+                                  label="Sampled"
+                                  active={doorSort.key === "samples"}
+                                  dir={doorSort.dir}
+                                  onClick={() => toggleDoorSort("samples")}
+                                />
+                                <PitchSortTh
+                                  label="Units"
+                                  active={doorSort.key === "units"}
+                                  dir={doorSort.dir}
+                                  onClick={() => toggleDoorSort("units")}
+                                />
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredSortedDoors.map((row, idx) => (
+                                <tr
+                                  key={`${row.storeLabel}-${idx}`}
+                                  className={
+                                    !showAllDoors && idx >= 5
+                                      ? "hidden print:table-row"
+                                      : undefined
+                                  }
+                                  style={{ borderBottom: `1px solid ${border}` }}
+                                >
+                                  <td className="py-2 px-3">
+                                    <p className="font-semibold m-0" style={{ color: ink }}>
+                                      {row.storeLabel || "Store"}
+                                    </p>
+                                    {row.market ? (
+                                      <p className="text-[11px] m-0" style={{ color: muted }}>
+                                        {row.market}
+                                      </p>
+                                    ) : null}
+                                  </td>
+                                  <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
+                                    {fmtPitchNum(row.visits)}
+                                  </td>
+                                  <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
+                                    {fmtPitchNum(row.samplesDistributed)}
+                                  </td>
+                                  <td className="py-2 px-3 text-right tab-num font-semibold" style={{ color: ink }}>
+                                    {fmtPitchNum(
+                                      row.adjustedRegisterUnits ?? row.repObservedUnits,
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                            <tfoot>
+                              <tr
+                                className="font-semibold tab-num"
+                                style={{ background: "#f8f8f4", color: ink }}
+                              >
+                                <td className="py-2 px-3">
+                                  Total ({filteredSortedDoors.length}{" "}
+                                  {filteredSortedDoors.length === 1 ? "door" : "doors"})
+                                </td>
+                                <td className="py-2 px-3 text-right">
+                                  {fmtPitchNum(doorTotals.visits)}
+                                </td>
+                                <td className="py-2 px-3 text-right">
+                                  {fmtPitchNum(doorTotals.samples)}
+                                </td>
+                                <td className="py-2 px-3 text-right">
+                                  {fmtPitchNum(doorTotals.units)}
+                                </td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {(showAllDoors
+                            ? filteredSortedDoors
+                            : filteredSortedDoors.slice(0, 5)
+                          ).map((row, idx) => (
+                            <div
+                              key={`${row.storeLabel}-${idx}`}
+                              className="rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3"
+                              style={{
+                                background: "#fafaf6",
+                                border: `1px solid ${border}`,
+                              }}
+                            >
+                              <div className="min-w-0">
+                                <p
+                                  className="text-sm font-semibold truncate"
+                                  style={{ color: ink }}
+                                >
+                                  {row.storeLabel || "Store"}
+                                </p>
+                                <p className="text-xs truncate" style={{ color: muted }}>
+                                  {[
+                                    row.market,
+                                    `${fmtPitchNum(row.visits)} ${
+                                      Number(row.visits) === 1 ? "demo" : "demos"
+                                    }`,
+                                    `${fmtPitchNum(row.samplesDistributed)} sampled`,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0 tab-num">
+                                <p className="text-sm font-bold" style={{ color: ink }}>
+                                  {fmtPitchNum(
+                                    row.adjustedRegisterUnits ?? row.repObservedUnits,
+                                  )}{" "}
+                                  units
+                                </p>
+                                {row.highlight ? (
+                                  <p className="text-[11px]" style={{ color: okInk }}>
+                                    {row.highlight}
+                                  </p>
+                                ) : null}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {filteredSortedDoors.length > 5 ? (
+                        <div className="no-print print:hidden flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setShowAllDoors((v) => !v)}
+                            className="text-xs font-semibold px-2.5 py-1 rounded-md cursor-pointer transition hover:opacity-80"
+                            style={{
+                              border: `1px solid ${border}`,
+                              background: "#ffffff",
+                              color: ink,
+                            }}
+                          >
+                            {showAllDoors
+                              ? "Show top 5 doors"
+                              : `Show all ${filteredSortedDoors.length} doors`}
+                          </button>
+                        </div>
+                      ) : null}
                     </section>
                   ) : null}
 
@@ -3231,15 +4442,16 @@ const PublicPitch: React.FC = () => {
                           }}
                         >
                           <div className="relative">
-                            <img
-                              src={p.url}
+                            <RecapPhotoImg
+                              displayUrl={p.url}
+                              rawUrl={p.url}
+                              width={800}
                               alt={
                                 p.caption ||
                                 p.store ||
                                 "In-store activation photo"
                               }
-                              className="w-full aspect-[4/3] object-cover"
-                              loading="lazy"
+                              className="w-full aspect-[4/3]"
                             />
                             {isOverflowTile ? (
                               <span

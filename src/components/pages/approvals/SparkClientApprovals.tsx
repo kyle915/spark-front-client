@@ -8,9 +8,13 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router";
-import { Calendar, PanelRight } from "lucide-react";
+import { Calendar, Check, Copy, Download, PanelRight } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import { formatEventDate } from "@/utils/eventLabel";
+import { escapeCsvCell } from "@/lib/sparkChart";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { useSidebarCounts } from "@/hooks/useSidebarCounts";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { commitLocalUpdate, commitMutation } from "relay-runtime";
 import environment from "@/api/relay/environment";
@@ -300,8 +304,8 @@ const ApprovalRow: React.FC<{
           aria-label={`Quick peek ${row.name}`}
           title="Quick peek (j / k to step)"
         >
-          <img
-            src={row.heroImage}
+          <RecapPhotoImg
+            displayUrl={row.heroImage}
             alt=""
             className="w-16 h-16 rounded-lg object-cover block"
           />
@@ -653,7 +657,8 @@ const ApprovalsCustomGate: React.FC<{
 const ClientApprovalsInner: React.FC<{
   scope: ActiveTerritoryScope;
   onResetToNational: () => void;
-}> = ({ scope, onResetToNational }) => {
+  onCountChange?: (count: number) => void;
+}> = ({ scope, onResetToNational, onCountChange }) => {
   const { tenantId } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -735,6 +740,7 @@ const ClientApprovalsInner: React.FC<{
               onApproved={handleApproved}
               scope={scope}
               onResetToNational={onResetToNational}
+              onCountChange={onCountChange}
             />
           )}
         </ApprovalsCustomGate>
@@ -743,6 +749,8 @@ const ClientApprovalsInner: React.FC<{
   );
 };
 
+type RecapSortKey = "newest" | "oldest" | "most_sold" | "most_sampled";
+
 const ClientApprovalsMerged: React.FC<{
   data: RecapsListQueryType["response"];
   customData: CustomRecapsListQueryType["response"];
@@ -750,7 +758,16 @@ const ClientApprovalsMerged: React.FC<{
   onApproved: (key: string) => void;
   scope: ActiveTerritoryScope;
   onResetToNational: () => void;
-}> = ({ data, customData, approvedKeys, onApproved, scope, onResetToNational }) => {
+  onCountChange?: (count: number) => void;
+}> = ({
+  data,
+  customData,
+  approvedKeys,
+  onApproved,
+  scope,
+  onResetToNational,
+  onCountChange,
+}) => {
   const navigate = useNavigate();
   const [peekIndex, setPeekIndex] = useState<number | null>(null);
   const [peekApproving, setPeekApproving] = useState(false);
@@ -819,12 +836,18 @@ const ClientApprovalsMerged: React.FC<{
   }, [data, customData]);
 
   const [photoFilter, setPhotoFilter] = useState<"all" | "with_photos" | "missing_photos">("all");
+  const [recapSort, setRecapSort] = useState<RecapSortKey>("newest");
   const [searchQuery, setSearchQuery] = useState("");
+  const [recapBriefCopied, setRecapBriefCopied] = useState(false);
 
   const visibleRows = useMemo(
     () => rows.filter((r) => !approvedKeys.has(`${r.kind}:${r.id}`)),
     [rows, approvedKeys],
   );
+
+  useEffect(() => {
+    onCountChange?.(visibleRows.length);
+  }, [visibleRows.length, onCountChange]);
 
   const photoCounts = useMemo(() => {
     let withPhotos = 0;
@@ -838,7 +861,7 @@ const ClientApprovalsMerged: React.FC<{
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return visibleRows.filter((r) => {
+    const matched = visibleRows.filter((r) => {
       const hasPhotos = Boolean(r.heroImage) || r.fileCount > 0;
       if (photoFilter === "with_photos" && !hasPhotos) return false;
       if (photoFilter === "missing_photos" && hasPhotos) return false;
@@ -849,7 +872,87 @@ const ClientApprovalsMerged: React.FC<{
         (r.typeLabel ?? "").toLowerCase().includes(q)
       );
     });
-  }, [visibleRows, photoFilter, searchQuery]);
+    return [...matched].sort((a, b) => {
+      if (recapSort === "oldest") return a.sortMs - b.sortMs;
+      if (recapSort === "most_sold") {
+        const diff = (b.numbers.sold ?? -1) - (a.numbers.sold ?? -1);
+        if (diff !== 0) return diff;
+      } else if (recapSort === "most_sampled") {
+        const diff = (b.numbers.sampled ?? -1) - (a.numbers.sampled ?? -1);
+        if (diff !== 0) return diff;
+      }
+      return b.sortMs - a.sortMs;
+    });
+  }, [visibleRows, photoFilter, searchQuery, recapSort]);
+
+  const recapSummary = useMemo(() => {
+    let sampled = 0;
+    let sold = 0;
+    let withPhotos = 0;
+    for (const r of filteredRows) {
+      sampled += r.numbers.sampled ?? 0;
+      sold += r.numbers.sold ?? 0;
+      if (Boolean(r.heroImage) || r.fileCount > 0) withPhotos += 1;
+    }
+    return { count: filteredRows.length, sampled, sold, withPhotos };
+  }, [filteredRows]);
+
+  const exportRecapsCsv = () => {
+    const headers = [
+      "Recap",
+      "Date",
+      "Venue",
+      "Location",
+      "Type",
+      "Sampled",
+      "Sold",
+      "Engaged",
+      "Photos",
+    ];
+    const lines = [headers.map(escapeCsvCell).join(",")];
+    for (const r of filteredRows) {
+      lines.push(
+        [
+          r.name,
+          r.date,
+          r.venue ?? "",
+          r.where,
+          r.typeLabel ?? "",
+          r.numbers.sampled ?? "",
+          r.numbers.sold ?? "",
+          r.numbers.engaged ?? "",
+          r.fileCount,
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      );
+    }
+    downloadCsvFile(
+      `spark-client-recap-approvals.csv`,
+      `\uFEFF${lines.join("\n")}\n`,
+    );
+  };
+
+  const copyRecapsBrief = async () => {
+    const lines = [
+      `Recap Approval Brief (${recapSummary.count} pending · ${recapSummary.withPhotos} with photos · ${recapSummary.sampled.toLocaleString()} sampled · ${recapSummary.sold.toLocaleString()} sold)`,
+      "",
+      ...filteredRows.slice(0, 25).map(
+        (r) =>
+          `• ${r.date ? fmtDate(r.date) : "—"} — ${r.name} (${r.where})${r.numbers.sold ? ` · ${r.numbers.sold} sold` : ""}${r.numbers.sampled ? ` · ${r.numbers.sampled} sampled` : ""}`,
+      ),
+    ];
+    if (filteredRows.length > 25) {
+      lines.push(`…and ${filteredRows.length - 25} more.`);
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setRecapBriefCopied(true);
+      window.setTimeout(() => setRecapBriefCopied(false), 2000);
+    } catch {
+      /* ignore */
+    }
+  };
 
   // Bulk sign-off: tick rows, then confirm once. Each recap is signed off
   // with the same mutation the per-row button uses, one after another, so
@@ -1036,25 +1139,92 @@ const ClientApprovalsMerged: React.FC<{
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
       <div className="min-w-0">
+      <div
+        className="flex items-center justify-between gap-2 flex-wrap mb-3 px-3 py-2 rounded-xl text-xs"
+        style={{
+          border: "1px solid var(--spark-border)",
+          background: "var(--spark-surface)",
+          color: "var(--spark-text-secondary)",
+        }}
+      >
+        <span className="tabular-nums font-medium">
+          {recapSummary.count} pending · {recapSummary.withPhotos} with photos
+          {recapSummary.sampled > 0
+            ? ` · ${recapSummary.sampled.toLocaleString()} sampled`
+            : ""}
+          {recapSummary.sold > 0
+            ? ` · ${recapSummary.sold.toLocaleString()} sold`
+            : ""}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void copyRecapsBrief()}
+            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              background: "transparent",
+            }}
+          >
+            {recapBriefCopied ? <Check size={12} /> : <Copy size={12} />}
+            {recapBriefCopied ? "Brief copied" : "Copy Approval Brief"}
+          </button>
+          <button
+            type="button"
+            onClick={exportRecapsCsv}
+            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              background: "transparent",
+            }}
+          >
+            <Download size={12} />
+            Export CSV
+          </button>
+        </div>
+      </div>
       {visibleRows.length > 1 && (
-        <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
-          <div className="pill-group">
-            {(
-              [
-                { id: "all", label: `All (${visibleRows.length})` },
-                { id: "with_photos", label: `With photos (${photoCounts.withPhotos})` },
-                { id: "missing_photos", label: `No photos (${photoCounts.missingPhotos})` },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setPhotoFilter(opt.id)}
-                className={`pill-btn ${photoFilter === opt.id ? "on" : ""}`}
-              >
-                {opt.label}
-              </button>
-            ))}
+        <div className="flex items-center justify-between gap-2.5 flex-wrap mb-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="pill-group">
+              {(
+                [
+                  { id: "all", label: `All (${visibleRows.length})` },
+                  { id: "with_photos", label: `With photos (${photoCounts.withPhotos})` },
+                  { id: "missing_photos", label: `No photos (${photoCounts.missingPhotos})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPhotoFilter(opt.id)}
+                  className={`pill-btn ${photoFilter === opt.id ? "on" : ""}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="pill-group" role="group" aria-label="Sort pending recaps">
+              {(
+                [
+                  ["newest", "Newest"],
+                  ["oldest", "Oldest"],
+                  ["most_sold", "Most Sold"],
+                  ["most_sampled", "Most Sampled"],
+                ] as ReadonlyArray<[RecapSortKey, string]>
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setRecapSort(k)}
+                  className={`pill-btn ${recapSort === k ? "on" : ""}`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
           </div>
           <input
             type="search"
@@ -1373,12 +1543,22 @@ type PendingRequest = {
   address: string | null;
   coordinates: readonly (number | string | null | undefined)[] | null;
   date: string; // formatted event date, or ""
+  eventDateYmd: string | null; // raw YYYY-MM-DD for sorting & 7d horizon filter
   timeLabel: string | null;
   requester: string;
   typeLabel: string;
   products: string[];
   createdMs: number; // submission time — the sort key
   pendingHours: number | null;
+};
+
+type ClientRequestSortKey = "soonest" | "waiting" | "venue" | "newest";
+type ClientRequestHorizonFilter = "all" | "next7d" | "waiting72h";
+
+const localIsoPlusDays = (deltaDays: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() + deltaDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
 const fmtShiftTime = (raw: string | null | undefined): string => {
@@ -1720,7 +1900,8 @@ const RequestApprovalRow: React.FC<{
 const ClientRequestApprovalsInner: React.FC<{
   scope: ActiveTerritoryScope;
   onResetToNational: () => void;
-}> = ({ scope, onResetToNational }) => {
+  onCountChange?: (count: number) => void;
+}> = ({ scope, onResetToNational, onCountChange }) => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
@@ -1817,6 +1998,7 @@ const ClientRequestApprovalsInner: React.FC<{
           address: n.address ?? null,
           coordinates: n.coordinates ?? null,
           date: n.date ? fmtDate(n.date) : "",
+          eventDateYmd: n.date ? String(n.date).slice(0, 10) : null,
           timeLabel,
           requester: n.client?.name ?? n.distributor?.name ?? "",
           typeLabel: n.requestType?.name ?? "Activation",
@@ -1833,29 +2015,78 @@ const ClientRequestApprovalsInner: React.FC<{
     [rows, decidedIds],
   );
 
+  useEffect(() => {
+    onCountChange?.(visible.length);
+  }, [visible.length, onCountChange]);
+
   const [reqSearch, setReqSearch] = useState("");
+  const [reqHorizon, setReqHorizon] = useState<ClientRequestHorizonFilter>("all");
+  const [reqSort, setReqSort] = useState<ClientRequestSortKey>("newest");
+  const [reqBriefCopied, setReqBriefCopied] = useState(false);
+
+  const todayYmd = useMemo(() => localIsoPlusDays(0), []);
+  const plus7Ymd = useMemo(() => localIsoPlusDays(7), []);
+
+  const horizonCounts = useMemo(() => {
+    let next7d = 0;
+    let waiting72h = 0;
+    for (const r of visible) {
+      if (r.eventDateYmd && r.eventDateYmd >= todayYmd && r.eventDateYmd <= plus7Ymd) {
+        next7d += 1;
+      }
+      if ((r.pendingHours ?? 0) >= 72) waiting72h += 1;
+    }
+    return { next7d, waiting72h };
+  }, [visible, todayYmd, plus7Ymd]);
+
   const filteredRequests = useMemo(() => {
     const q = reqSearch.trim().toLowerCase();
-    if (!q) return visible;
-    return visible.filter(
-      (r) =>
+    const matched = visible.filter((r) => {
+      if (reqHorizon === "next7d") {
+        if (!r.eventDateYmd || r.eventDateYmd < todayYmd || r.eventDateYmd > plus7Ymd) {
+          return false;
+        }
+      } else if (reqHorizon === "waiting72h") {
+        if ((r.pendingHours ?? 0) < 72) return false;
+      }
+      if (!q) return true;
+      return (
         r.reqLabel.toLowerCase().includes(q) ||
         r.venue.toLowerCase().includes(q) ||
         r.where.toLowerCase().includes(q) ||
         r.requester.toLowerCase().includes(q) ||
-        r.typeLabel.toLowerCase().includes(q),
-    );
-  }, [visible, reqSearch]);
+        r.typeLabel.toLowerCase().includes(q)
+      );
+    });
+    return [...matched].sort((a, b) => {
+      if (reqSort === "soonest") {
+        const da = a.eventDateYmd ?? "9999-12-31";
+        const db = b.eventDateYmd ?? "9999-12-31";
+        const cmp = da.localeCompare(db);
+        if (cmp !== 0) return cmp;
+      } else if (reqSort === "waiting") {
+        const diff = (b.pendingHours ?? -1) - (a.pendingHours ?? -1);
+        if (diff !== 0) return diff;
+      } else if (reqSort === "venue") {
+        const cmp = a.venue.localeCompare(b.venue);
+        if (cmp !== 0) return cmp;
+      }
+      return b.createdMs - a.createdMs;
+    });
+  }, [visible, reqSearch, reqHorizon, reqSort, todayYmd, plus7Ymd]);
 
   const [selectedReqIds, setSelectedReqIds] = useState<Set<string>>(
     () => new Set(),
   );
-  const [reqBulkConfirming, setReqBulkConfirming] = useState(false);
+  const [reqBulkConfirming, setReqBulkConfirming] = useState<
+    null | "approve" | "decline"
+  >(null);
+  const [reqBulkDeclineReason, setReqBulkDeclineReason] = useState("");
   const [reqBulkBusy, setReqBulkBusy] = useState(false);
   const [reqBulkNote, setReqBulkNote] = useState<string | null>(null);
   const [focusedReqIdx, setFocusedReqIdx] = useState(0);
 
-  useEscapeClose(reqBulkConfirming, () => setReqBulkConfirming(false), {
+  useEscapeClose(reqBulkConfirming !== null, () => setReqBulkConfirming(null), {
     priority: LAYER_PRIORITY.MENU,
     saving: reqBulkBusy,
   });
@@ -1899,9 +2130,22 @@ const ClientRequestApprovalsInner: React.FC<{
     [],
   );
 
+  const declineOneRequest = useCallback(
+    (row: PendingRequest, declineReason: string | null) =>
+      new Promise<boolean>((resolve) => {
+        commitMutation<DeclineRequestMutationType>(environment, {
+          mutation: DeclineRequestMutation,
+          variables: { input: { id: row.id, declineReason } },
+          onCompleted: (res) => resolve(Boolean(res.declineRequest?.success)),
+          onError: () => resolve(false),
+        });
+      }),
+    [],
+  );
+
   const runRequestBulk = async () => {
     setReqBulkBusy(true);
-    setReqBulkConfirming(false);
+    setReqBulkConfirming(null);
     const { succeeded, failed } = await runBoundedConcurrentApprovals(
       selectedRequestRows,
       async (row) => {
@@ -1926,6 +2170,92 @@ const ClientRequestApprovalsInner: React.FC<{
     );
   };
 
+  const runRequestBulkDecline = async () => {
+    const trimmed = reqBulkDeclineReason.trim() || null;
+    setReqBulkBusy(true);
+    setReqBulkConfirming(null);
+    const { succeeded, failed } = await runBoundedConcurrentApprovals(
+      selectedRequestRows,
+      async (row) => {
+        const ok = await declineOneRequest(row, trimmed);
+        if (ok) {
+          handleDecided(row, "declined", trimmed);
+          setSelectedReqIds((prev) => {
+            const next = new Set(prev);
+            next.delete(row.id);
+            return next;
+          });
+        }
+        return ok;
+      },
+      4,
+    );
+    setReqBulkBusy(false);
+    setReqBulkDeclineReason("");
+    setReqBulkNote(
+      failed.length > 0
+        ? `${failed.length} request${failed.length === 1 ? "" : "s"} couldn't be declined and ${failed.length === 1 ? "is" : "are"} still selected (${succeeded.length} declined).`
+        : null,
+    );
+  };
+
+  const exportRequestsCsv = () => {
+    const headers = [
+      "Request ID",
+      "Venue",
+      "Market",
+      "Event Date",
+      "Time",
+      "Type",
+      "Requester",
+      "Waiting Hours",
+      "Products",
+    ];
+    const lines = [headers.map(escapeCsvCell).join(",")];
+    for (const r of filteredRequests) {
+      lines.push(
+        [
+          r.reqLabel,
+          r.venue,
+          r.where,
+          r.eventDateYmd ?? r.date,
+          r.timeLabel ?? "",
+          r.typeLabel,
+          r.requester,
+          r.pendingHours ?? "",
+          r.products.join("; "),
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      );
+    }
+    downloadCsvFile(
+      `spark-client-request-approvals-${todayYmd}.csv`,
+      `\uFEFF${lines.join("\n")}\n`,
+    );
+  };
+
+  const copyRequestsBrief = async () => {
+    const lines = [
+      `Request Approval Brief (${filteredRequests.length} pending · ${horizonCounts.next7d} in next 7d · ${horizonCounts.waiting72h} waiting 72h+)`,
+      "",
+      ...filteredRequests.slice(0, 25).map(
+        (r) =>
+          `• ${r.reqLabel} · ${r.venue}${r.where ? ` (${r.where})` : ""}${r.date ? ` · ${r.date}` : ""}${r.requester ? ` · ${r.requester}` : ""}`,
+      ),
+    ];
+    if (filteredRequests.length > 25) {
+      lines.push(`…and ${filteredRequests.length - 25} more.`);
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setReqBriefCopied(true);
+      window.setTimeout(() => setReqBriefCopied(false), 2000);
+    } catch {
+      /* ignore */
+    }
+  };
+
   useEffect(() => {
     const isTypingTarget = (el: EventTarget | null) => {
       if (!(el instanceof HTMLElement)) return false;
@@ -1945,7 +2275,7 @@ const ClientRequestApprovalsInner: React.FC<{
         altKey: e.altKey,
         isTypingTarget: isTypingTarget(e.target),
         hasRows: filteredRequests.length > 0,
-        overlayOpen: reqBulkConfirming || reqBulkBusy,
+        overlayOpen: reqBulkConfirming !== null || reqBulkBusy,
       });
       if (!action) return;
       e.preventDefault();
@@ -1963,9 +2293,11 @@ const ClientRequestApprovalsInner: React.FC<{
         if (!active) return;
         if (action === "toggle_select") {
           toggleSelectedReq(active.id);
+        } else if (action === "open_peek") {
+          setSplitInspect(true);
         } else if (action === "approve") {
           setSelectedReqIds(new Set([active.id]));
-          setReqBulkConfirming(true);
+          setReqBulkConfirming("approve");
         }
       }
     };
@@ -2055,6 +2387,88 @@ const ClientRequestApprovalsInner: React.FC<{
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] xl:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)] gap-6 items-start">
       <div className="space-y-3 min-w-0">
+      <div
+        className="flex items-center justify-between gap-2 flex-wrap px-3 py-2 rounded-xl text-xs"
+        style={{
+          border: "1px solid var(--spark-border)",
+          background: "var(--spark-surface)",
+          color: "var(--spark-text-secondary)",
+        }}
+      >
+        <span className="tabular-nums font-medium">
+          {filteredRequests.length} shown · {horizonCounts.next7d} in next 7d ·{" "}
+          {horizonCounts.waiting72h} waiting 72h+
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void copyRequestsBrief()}
+            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              background: "transparent",
+            }}
+          >
+            {reqBriefCopied ? <Check size={12} /> : <Copy size={12} />}
+            {reqBriefCopied ? "Brief copied" : "Copy Approval Brief"}
+          </button>
+          <button
+            type="button"
+            onClick={exportRequestsCsv}
+            className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+            style={{
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+              background: "transparent",
+            }}
+          >
+            <Download size={12} />
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="pill-group" role="group" aria-label="Filter pending requests by urgency">
+          {(
+            [
+              ["all", `All (${visible.length})`],
+              ["next7d", `Next 7d (${horizonCounts.next7d})`],
+              ["waiting72h", `Waiting 72h+ (${horizonCounts.waiting72h})`],
+            ] as ReadonlyArray<[ClientRequestHorizonFilter, string]>
+          ).map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setReqHorizon(k)}
+              className={`pill-btn ${reqHorizon === k ? "on" : ""}`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <div className="pill-group" role="group" aria-label="Sort pending requests">
+          {(
+            [
+              ["newest", "Newest"],
+              ["soonest", "Soonest Event"],
+              ["waiting", "Longest Waiting"],
+              ["venue", "Venue A–Z"],
+            ] as ReadonlyArray<[ClientRequestSortKey, string]>
+          ).map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setReqSort(k)}
+              className={`pill-btn ${reqSort === k ? "on" : ""}`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex items-center justify-between gap-3 flex-wrap text-sm">
         <div className="flex items-center gap-3 flex-wrap">
           <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -2075,7 +2489,7 @@ const ClientRequestApprovalsInner: React.FC<{
             Select all ({filteredRequests.length})
           </label>
           {selectedRequestRows.length > 0 &&
-            (reqBulkConfirming ? (
+            (reqBulkConfirming === "approve" ? (
               <>
                 <span>
                   Approve {selectedRequestRows.length} request
@@ -2095,28 +2509,81 @@ const ClientRequestApprovalsInner: React.FC<{
                 </button>
                 <button
                   type="button"
-                  onClick={() => setReqBulkConfirming(false)}
+                  onClick={() => setReqBulkConfirming(null)}
                   className="underline"
                   style={{ color: "var(--spark-text-secondary)" }}
                 >
                   Cancel
                 </button>
               </>
+            ) : reqBulkConfirming === "decline" ? (
+              <div className="flex items-center gap-2 flex-wrap">
+                <input
+                  type="text"
+                  value={reqBulkDeclineReason}
+                  onChange={(e) => setReqBulkDeclineReason(e.target.value)}
+                  placeholder="Shared decline note (optional)…"
+                  aria-label="Bulk decline reason"
+                  className="rounded-lg px-2.5 py-1.5 text-xs"
+                  style={{
+                    background: "var(--spark-bg)",
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                    minWidth: 200,
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => void runRequestBulkDecline()}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold"
+                  style={{
+                    background: "var(--spark-orange)",
+                    color: "var(--spark-on-accent)",
+                  }}
+                >
+                  Confirm decline ({selectedRequestRows.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReqBulkConfirming(null);
+                    setReqBulkDeclineReason("");
+                  }}
+                  className="underline text-xs"
+                  style={{ color: "var(--spark-text-secondary)" }}
+                >
+                  Cancel
+                </button>
+              </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => setReqBulkConfirming(true)}
-                disabled={reqBulkBusy}
-                className="px-3 py-1.5 rounded-xl text-sm font-semibold disabled:opacity-50"
-                style={{
-                  color: "var(--spark-text)",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
-                {reqBulkBusy
-                  ? "Approving…"
-                  : `Approve selected (${selectedRequestRows.length})`}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReqBulkConfirming("approve")}
+                  disabled={reqBulkBusy}
+                  className="px-3 py-1.5 rounded-xl text-sm font-semibold disabled:opacity-50"
+                  style={{
+                    color: "var(--spark-text)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  {reqBulkBusy
+                    ? "Working…"
+                    : `Approve selected (${selectedRequestRows.length})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReqBulkConfirming("decline")}
+                  disabled={reqBulkBusy}
+                  className="px-3 py-1.5 rounded-xl text-sm font-semibold disabled:opacity-50"
+                  style={{
+                    color: "var(--spark-flag-ink, var(--spark-orange))",
+                    border: "1px solid rgba(239,90,42,0.4)",
+                  }}
+                >
+                  Decline selected ({selectedRequestRows.length})
+                </button>
+              </div>
             ))}
           {reqBulkNote ? (
             <span role="alert" style={{ color: "var(--spark-orange)" }}>
@@ -2258,15 +2725,43 @@ const ClientRequestApprovalsInner: React.FC<{
  * nesting `<Layout>` twice. The default export wraps it in `<Layout>`
  * for the standalone `/my-approvals` route.
  */
+const SidebarCountsSync: React.FC<{
+  onSeed: (requests: number, recaps: number) => void;
+}> = ({ onSeed }) => {
+  const counts = useSidebarCounts();
+  useEffect(() => {
+    onSeed(counts.approvals, counts.recapsNeedsReview);
+  }, [counts.approvals, counts.recapsNeedsReview, onSeed]);
+  return null;
+};
+
 export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
   embedded = false,
 }) => {
-  // Two approval stages for a brand stakeholder:
-  //  • Requests — incoming activation requests awaiting approve/decline.
-  //    This is the front of the funnel and the surface that was missing
-  //    (the REQ-1481 report) — so it's the DEFAULT tab.
-  //  • Recaps — post-event reports awaiting sign-off (the original page).
   const [tab, setTab] = useState<"requests" | "recaps">("requests");
+  const [userPickedTab, setUserPickedTab] = useState(false);
+  const [requestsCount, setRequestsCount] = useState<number | null>(null);
+  const [recapsCount, setRecapsCount] = useState<number | null>(null);
+  const handleSeedCounts = useCallback(
+    (reqN: number, recN: number) => {
+      setRequestsCount((cur) => (cur === null ? reqN : cur));
+      setRecapsCount((cur) => (cur === null ? recN : cur));
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (
+      !userPickedTab &&
+      tab === "requests" &&
+      requestsCount === 0 &&
+      recapsCount !== null &&
+      recapsCount > 0
+    ) {
+      setTab("recaps");
+    }
+  }, [userPickedTab, tab, requestsCount, recapsCount]);
+
   const scope = useActiveTerritoryScope();
   const setMode = useTerritoryStore((s) => s.setMode);
   const resetToNational = useCallback(() => setMode("national"), [setMode]);
@@ -2277,6 +2772,9 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
 
   return (
     <div className="space-y-6 w-full">
+      <Suspense fallback={null}>
+        <SidebarCountsSync onSeed={handleSeedCounts} />
+      </Suspense>
       {embedded ? (
         <p
           className="text-xs m-0"
@@ -2297,19 +2795,22 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
         onResetToNational={resetToNational}
       />
 
-      {/* Stage toggle. */}
+      {/* Stage toggle with live tab counts. */}
       <div className="flex gap-2">
         {(
           [
-            ["requests", "Requests"],
-            ["recaps", "Recaps"],
+            ["requests", "Requests", requestsCount],
+            ["recaps", "Recaps", recapsCount],
           ] as const
-        ).map(([key, label]) => (
+        ).map(([key, label, badgeCount]) => (
           <button
             key={key}
             type="button"
-            onClick={() => setTab(key)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+            onClick={() => {
+              setUserPickedTab(true);
+              setTab(key);
+            }}
+            className="px-4 py-2 rounded-xl text-sm font-semibold transition inline-flex items-center gap-1.5"
             style={{
               background: tab === key ? "var(--spark-selected-bg)" : "transparent",
               color: tab === key ? "var(--spark-selected-ink)" : "var(--spark-text)",
@@ -2319,7 +2820,15 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
                   : "1px solid var(--spark-border, rgba(var(--spark-ink-rgb),0.14))",
             }}
           >
-            {label}
+            <span>{label}</span>
+            {badgeCount !== null ? (
+              <span
+                aria-hidden="true"
+                className="tabular-nums text-xs opacity-80"
+              >
+                ({badgeCount})
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -2329,11 +2838,13 @@ export const ClientApprovalsBody: React.FC<{ embedded?: boolean }> = ({
           <ClientRequestApprovalsInner
             scope={scope}
             onResetToNational={resetToNational}
+            onCountChange={setRequestsCount}
           />
         ) : (
           <ClientApprovalsInner
             scope={scope}
             onResetToNational={resetToNational}
+            onCountChange={setRecapsCount}
           />
         )}
       </Suspense>

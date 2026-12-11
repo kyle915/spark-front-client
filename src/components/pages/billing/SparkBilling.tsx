@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   AlertCircle,
+  ArrowUpDown,
   Ban,
   Check,
   CheckCircle2,
@@ -69,7 +70,9 @@ import {
   type RollupWindowPreset,
 } from "./unbilledRollupWindow";
 import {
+  buildBillingAgingBrief,
   buildInvoicesCsv,
+  buildUnbilledRollupCsv,
   CLIENT_STATUS_TABS,
   computeDraftInvoiceTotals,
   computeDraftLineAmount,
@@ -83,9 +86,11 @@ import {
   parseBillingNumber as num,
   STATUS_TABS,
   stripPct,
+  summarizeUnbilledRollup,
   visibleBillingInvoices,
   type InvoiceStatusFilter as StatusFilter,
 } from "./billingHelpers";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import {
   buildSingleInvoiceLineItemsCsv,
   formatInvoiceApSummary,
@@ -1338,6 +1343,15 @@ function downloadInvoicesCsv(invoices: readonly Invoice[]) {
   URL.revokeObjectURL(url);
 }
 
+type InvoiceSortKey =
+  | "number"
+  | "brand"
+  | "issued"
+  | "due"
+  | "status"
+  | "subtotal"
+  | "total";
+
 // ─── Billing ledger body (KPI strip + segmented tabs + search + rows) ──
 const BillingLedgerBody: React.FC<{
   tenantId: string | null;
@@ -1349,7 +1363,12 @@ const BillingLedgerBody: React.FC<{
   refreshKey: number;
   onEdit: (inv: Invoice) => void;
   onChanged: () => void;
-  onMeta: (m: { total: number; outstanding: string; exportCsv?: (() => void) | null }) => void;
+  onMeta: (m: {
+    total: number;
+    outstanding: string;
+    exportCsv?: (() => void) | null;
+    copyBrief?: (() => Promise<void>) | null;
+  }) => void;
 }> = ({
   tenantId,
   status,
@@ -1363,6 +1382,8 @@ const BillingLedgerBody: React.FC<{
   onMeta,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const [sortKey, setSortKey] = useState<InvoiceSortKey>("due");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const data = useLazyLoadQuery<InvoicesQueryType>(
     InvoicesQuery,
@@ -1389,6 +1410,65 @@ const BillingLedgerBody: React.FC<{
     [allInvoices, status, searchQuery],
   );
 
+  const sortedInvoices = useMemo(() => {
+    const dir = sortDir === "asc" ? 1 : -1;
+    return [...filteredInvoices].sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "number") {
+        cmp = a.number.localeCompare(b.number);
+      } else if (sortKey === "brand") {
+        cmp = a.clientName.localeCompare(b.clientName);
+      } else if (sortKey === "issued") {
+        cmp = (a.issueDate ?? "").localeCompare(b.issueDate ?? "");
+      } else if (sortKey === "due") {
+        const ao = isInvoiceOverdue(a) ? overdueDaysCount(a.dueDate) : -1;
+        const bo = isInvoiceOverdue(b) ? overdueDaysCount(b.dueDate) : -1;
+        cmp = ao !== bo ? ao - bo : (a.dueDate ?? "").localeCompare(b.dueDate ?? "");
+      } else if (sortKey === "status") {
+        const sa = isInvoiceOverdue(a) ? "overdue" : a.status;
+        const sb = isInvoiceOverdue(b) ? "overdue" : b.status;
+        cmp = sa.localeCompare(sb);
+      } else if (sortKey === "subtotal") {
+        cmp = num(a.subtotal) - num(b.subtotal);
+      } else {
+        cmp = num(a.total) - num(b.total);
+      }
+      return cmp !== 0 ? cmp * dir : a.number.localeCompare(b.number);
+    });
+  }, [filteredInvoices, sortKey, sortDir]);
+
+  const filteredTotals = useMemo(() => {
+    let subtotalSum = 0;
+    let taxSum = 0;
+    let totalSum = 0;
+    let overdueSum = 0;
+    for (const inv of sortedInvoices) {
+      const s = num(inv.subtotal);
+      const t = num(inv.total);
+      const tx = num(inv.taxAmount);
+      subtotalSum += s;
+      taxSum += tx > 0 ? tx : Math.max(0, t - s);
+      totalSum += t;
+      if (isInvoiceOverdue(inv)) overdueSum += t;
+    }
+    return {
+      count: sortedInvoices.length,
+      subtotalSum,
+      taxSum,
+      totalSum,
+      overdueSum,
+    };
+  }, [sortedInvoices]);
+
+  const toggleSort = (key: InvoiceSortKey) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "number" || key === "brand" || key === "status" ? "asc" : "desc");
+    }
+  };
+
   const [statusCommit, settingStatus] =
     useMutation<SetInvoiceStatusMutationType>(SetInvoiceStatusMutation);
   const [deleteCommit] = useMutation<DeleteInvoiceMutationType>(
@@ -1403,11 +1483,27 @@ const BillingLedgerBody: React.FC<{
       total: allInvoices.length,
       outstanding: formatMoney(kpis.openSum, currency),
       exportCsv:
-        filteredInvoices.length > 0
-          ? () => downloadInvoicesCsv(filteredInvoices)
+        sortedInvoices.length > 0
+          ? () => downloadInvoicesCsv(sortedInvoices)
+          : null,
+      copyBrief:
+        sortedInvoices.length > 0
+          ? async () => {
+              try {
+                await navigator.clipboard.writeText(
+                  buildBillingAgingBrief(sortedInvoices, readOnly),
+                );
+                showAlert(
+                  `Copied ${readOnly ? "AP" : "AR"} aging brief (${sortedInvoices.length} invoices).`,
+                  "success",
+                );
+              } catch {
+                showAlert("Could not copy aging brief.", "error");
+              }
+            }
           : null,
     });
-  }, [allInvoices.length, kpis.openSum, currency, filteredInvoices, onMeta]);
+  }, [allInvoices.length, kpis.openSum, currency, sortedInvoices, readOnly, showAlert, onMeta]);
 
   const setStatus = (invoice: Invoice, next: string) => {
     if (busyId) return;
@@ -1678,7 +1774,76 @@ const BillingLedgerBody: React.FC<{
         )
       ) : (
         <div className="space-y-2.5">
-          {filteredInvoices.map((inv) => (
+          <div
+            className="spark-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+            role="table"
+            aria-label="Sort invoices"
+          >
+            <div className="flex items-center gap-1.5 flex-wrap" role="row">
+              <span
+                className="text-[11px] font-medium mr-1"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Sort:
+              </span>
+              {(
+                [
+                  ["number", "Invoice #"],
+                  ["brand", "Brand"],
+                  ["issued", "Issued"],
+                  ["due", "Due / Aging"],
+                  ["status", "Status"],
+                  ["subtotal", "Subtotal"],
+                  ["total", "Total"],
+                ] as ReadonlyArray<[InvoiceSortKey, string]>
+              ).map(([colKey, lbl]) => (
+                <span
+                  key={colKey}
+                  role="columnheader"
+                  aria-sort={
+                    sortKey === colKey
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort(colKey)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer transition"
+                    style={{
+                      background:
+                        sortKey === colKey
+                          ? "var(--spark-selected-bg)"
+                          : "transparent",
+                      color:
+                        sortKey === colKey
+                          ? "var(--spark-selected-ink)"
+                          : "var(--spark-text-secondary)",
+                    }}
+                  >
+                    {lbl}
+                    <ArrowUpDown size={10} />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div
+              className="mono text-[11px] tab-num font-medium"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {filteredTotals.count} invoice
+              {filteredTotals.count === 1 ? "" : "s"} · Subtotal{" "}
+              {formatMoney(filteredTotals.subtotalSum, currency)} · Tax{" "}
+              {formatMoney(filteredTotals.taxSum, currency)} · Total{" "}
+              {formatMoney(filteredTotals.totalSum, currency)}
+              {filteredTotals.overdueSum > 0
+                ? ` · Overdue ${formatMoney(filteredTotals.overdueSum, currency)}`
+                : ""}
+            </div>
+          </div>
+          {sortedInvoices.map((inv) => (
             <InvoiceRow
               key={inv.id}
               invoice={inv}
@@ -1747,8 +1912,49 @@ const UnbilledRevenueRollupCard: React.FC<{
     { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
   const rollup = data?.unbilledRevenueRollup;
-  const rows = rollup?.rows ?? [];
+  const rows = useMemo(() => rollup?.rows ?? [], [rollup]);
   const [expanded, setExpanded] = useState(true);
+  const [missingRateOnly, setMissingRateOnly] = useState(false);
+  const [rollupSortKey, setRollupSortKey] = useState<
+    "brand" | "shifts" | "window" | "revenue"
+  >("revenue");
+  const [rollupSortDir, setRollupSortDir] = useState<"asc" | "desc">("desc");
+
+  const rollupTotals = useMemo(() => summarizeUnbilledRollup(rows), [rows]);
+
+  const visibleRollupRows = useMemo(() => {
+    const filtered = missingRateOnly
+      ? rows.filter((r) => r.unbilledEventsCount > 0 && r.estimatedRevenue <= 0)
+      : rows;
+    const dir = rollupSortDir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      let cmp = 0;
+      if (rollupSortKey === "brand") {
+        cmp = a.tenantName.localeCompare(b.tenantName);
+      } else if (rollupSortKey === "shifts") {
+        cmp = a.unbilledEventsCount - b.unbilledEventsCount;
+      } else if (rollupSortKey === "window") {
+        cmp = (a.earliestDate ?? "").localeCompare(b.earliestDate ?? "");
+      } else {
+        cmp = a.estimatedRevenue - b.estimatedRevenue;
+      }
+      return cmp !== 0 ? cmp * dir : a.tenantName.localeCompare(b.tenantName);
+    });
+  }, [rows, missingRateOnly, rollupSortKey, rollupSortDir]);
+
+  const visibleTotals = useMemo(
+    () => summarizeUnbilledRollup(visibleRollupRows),
+    [visibleRollupRows],
+  );
+
+  const toggleRollupSort = (key: "brand" | "shifts" | "window" | "revenue") => {
+    if (rollupSortKey === key) {
+      setRollupSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setRollupSortKey(key);
+      setRollupSortDir(key === "brand" || key === "window" ? "asc" : "desc");
+    }
+  };
 
   if (!rollup) return null;
 
@@ -1827,124 +2033,274 @@ const UnbilledRevenueRollupCard: React.FC<{
           </div>
         </button>
 
-        <div
-          className="inline-flex items-center gap-1 p-0.5 rounded-lg shrink-0"
-          role="group"
-          aria-label="Unbilled shift window"
-          style={{
-            background: "var(--spark-surface-2)",
-            border: "1px solid var(--spark-border)",
-          }}
-        >
-          {ROLLUP_WINDOW_PRESETS.map((p) => {
-            const active = windowPreset === p.key;
-            return (
-              <button
-                key={p.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onChangeWindow(p.key)}
-                className="mono text-[10.5px] font-semibold px-2 py-1 rounded-md border-0 cursor-pointer transition"
-                style={
-                  active
-                    ? {
-                        background: "var(--spark-surface)",
-                        color: "var(--spark-text)",
-                        boxShadow: "0 1px 2px rgba(0,0,0,0.16)",
-                      }
-                    : {
-                        background: "transparent",
-                        color: "var(--spark-text-meta)",
-                      }
-                }
-              >
-                {p.label}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {rollupTotals.brandsMissingRateCard > 0 ? (
+            <button
+              type="button"
+              onClick={() => setMissingRateOnly((v) => !v)}
+              aria-pressed={missingRateOnly}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition"
+              style={{
+                background: missingRateOnly
+                  ? "var(--spark-orange)"
+                  : "rgba(245, 158, 11, 0.12)",
+                color: missingRateOnly
+                  ? "#ffffff"
+                  : "var(--spark-warn-badge-ink, var(--spark-gold))",
+                border: "1px solid rgba(245, 158, 11, 0.35)",
+              }}
+            >
+              Missing rate card ({rollupTotals.brandsMissingRateCard})
+            </button>
+          ) : null}
+          {hasUnbilled ? (
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsvFile(
+                  `spark-unbilled-${windowPreset}.csv`,
+                  buildUnbilledRollupCsv(
+                    visibleRollupRows,
+                    rollup.startDate,
+                    rollup.endDate,
+                  ),
+                )
+              }
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              style={ghostButton}
+            >
+              <Download size={11.5} />
+              Export Unbilled CSV
+            </button>
+          ) : null}
+          <div
+            className="inline-flex items-center gap-1 p-0.5 rounded-lg shrink-0"
+            role="group"
+            aria-label="Unbilled shift window"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            {ROLLUP_WINDOW_PRESETS.map((p) => {
+              const active = windowPreset === p.key;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChangeWindow(p.key)}
+                  className="mono text-[10.5px] font-semibold px-2 py-1 rounded-md border-0 cursor-pointer transition"
+                  style={
+                    active
+                      ? {
+                          background: "var(--spark-surface)",
+                          color: "var(--spark-text)",
+                          boxShadow: "0 1px 2px rgba(0,0,0,0.16)",
+                        }
+                      : {
+                          background: "transparent",
+                          color: "var(--spark-text-meta)",
+                        }
+                  }
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
       {expanded && hasUnbilled ? (
         <div
-          className="border-t max-h-[260px] overflow-y-auto divide-y"
+          className="border-t max-h-[300px] overflow-auto"
           style={{
             borderColor: "var(--spark-hairline, var(--spark-border))",
             background: "var(--spark-surface-2)",
           }}
         >
-          {rows.map((row) => {
-            const rangeStart = row.earliestDate || rollup.startDate;
-            const rangeEnd = row.latestDate || rollup.endDate;
-            return (
-              <div
-                key={row.tenantId}
-                className="px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap"
-                style={{
-                  borderColor: "var(--spark-hairline, var(--spark-border))",
-                }}
-              >
-                <div className="min-w-0 flex-1">
-                  <p
-                    className="text-xs font-semibold m-0 truncate"
-                    style={{ color: "var(--spark-text)" }}
+          <table className="w-full text-xs border-collapse">
+            <thead
+              className="sticky top-0 z-10"
+              style={{
+                background: "var(--spark-surface)",
+                borderBottom: "1px solid var(--spark-border)",
+              }}
+            >
+              <tr style={{ color: "var(--spark-text-meta)" }}>
+                <th
+                  className="text-left py-2 px-4 font-semibold"
+                  aria-sort={
+                    rollupSortKey === "brand"
+                      ? rollupSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleRollupSort("brand")}
+                    className="inline-flex items-center gap-1 cursor-pointer"
                   >
-                    {row.tenantName}
-                  </p>
-                  <p
-                    className="mono text-[11px] m-0 mt-0.5 tab-num"
-                    style={{ color: "var(--spark-text-meta)" }}
+                    Brand <ArrowUpDown size={10} />
+                  </button>
+                </th>
+                <th
+                  className="text-right py-2 px-3 font-semibold"
+                  aria-sort={
+                    rollupSortKey === "shifts"
+                      ? rollupSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleRollupSort("shifts")}
+                    className="inline-flex items-center gap-1 cursor-pointer ml-auto"
                   >
-                    {row.unbilledEventsCount} completed shift
-                    {row.unbilledEventsCount === 1 ? "" : "s"}
-                    {row.earliestDate ? (
-                      <>
-                        {" "}· {formatDate(row.earliestDate)}
-                        {row.latestDate && row.latestDate !== row.earliestDate
-                          ? ` – ${formatDate(row.latestDate)}`
-                          : ""}
-                      </>
-                    ) : null}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
-                    <p
-                      className="mono text-xs font-bold tab-num m-0"
+                    Shifts <ArrowUpDown size={10} />
+                  </button>
+                </th>
+                <th
+                  className="text-left py-2 px-3 font-semibold"
+                  aria-sort={
+                    rollupSortKey === "window"
+                      ? rollupSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleRollupSort("window")}
+                    className="inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    Window <ArrowUpDown size={10} />
+                  </button>
+                </th>
+                <th
+                  className="text-right py-2 px-3 font-semibold"
+                  aria-sort={
+                    rollupSortKey === "revenue"
+                      ? rollupSortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleRollupSort("revenue")}
+                    className="inline-flex items-center gap-1 cursor-pointer ml-auto"
+                  >
+                    Est. Billable <ArrowUpDown size={10} />
+                  </button>
+                </th>
+                <th className="text-right py-2 px-4 font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRollupRows.map((row) => {
+                const rangeStart = row.earliestDate || rollup.startDate;
+                const rangeEnd = row.latestDate || rollup.endDate;
+                return (
+                  <tr
+                    key={row.tenantId}
+                    style={{
+                      borderBottom:
+                        "1px solid var(--spark-hairline, var(--spark-border))",
+                    }}
+                  >
+                    <td
+                      className="py-2.5 px-4 font-semibold"
                       style={{ color: "var(--spark-text)" }}
+                    >
+                      {row.tenantName}
+                    </td>
+                    <td className="py-2.5 px-3 text-right mono tab-num">
+                      {row.unbilledEventsCount}
+                    </td>
+                    <td
+                      className="py-2.5 px-3 mono text-[11px] tab-num whitespace-nowrap"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {row.earliestDate ? (
+                        <>
+                          {formatDate(row.earliestDate)}
+                          {row.latestDate && row.latestDate !== row.earliestDate
+                            ? ` – ${formatDate(row.latestDate)}`
+                            : ""}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td
+                      className="py-2.5 px-3 text-right mono font-bold tab-num"
+                      style={{
+                        color:
+                          row.estimatedRevenue > 0
+                            ? "var(--spark-text)"
+                            : "var(--spark-warn-badge-ink, var(--spark-gold))",
+                      }}
                     >
                       {row.estimatedRevenue > 0
                         ? formatMoney(row.estimatedRevenue, "USD")
                         : "Rate card needed"}
-                    </p>
-                    <p
-                      className="text-[10px] m-0"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
-                      est. billable
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onGenerateForBrand({
-                        tenantId: row.tenantId,
-                        tenantName: row.tenantName,
-                        startDate: rangeStart,
-                        endDate: rangeEnd,
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
-                    style={primaryButton}
-                  >
-                    <FileCheck2 size={12.5} strokeWidth={1.65} aria-hidden />
-                    <span>Generate Draft</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                    </td>
+                    <td className="py-2.5 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onGenerateForBrand({
+                            tenantId: row.tenantId,
+                            tenantName: row.tenantName,
+                            startDate: rangeStart,
+                            endDate: rangeEnd,
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90"
+                        style={primaryButton}
+                      >
+                        <FileCheck2 size={12.5} strokeWidth={1.65} aria-hidden />
+                        <span>Generate Draft</span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot
+              className="sticky bottom-0"
+              style={{
+                background: "var(--spark-surface)",
+                borderTop: "1px solid var(--spark-border)",
+              }}
+            >
+              <tr className="font-semibold">
+                <td className="py-2 px-4">
+                  {visibleTotals.brandCount}{" "}
+                  {visibleTotals.brandCount === 1 ? "brand" : "brands"}
+                  {visibleTotals.brandsMissingRateCard > 0
+                    ? ` (${visibleTotals.brandsMissingRateCard} missing rate card)`
+                    : ""}
+                </td>
+                <td className="py-2 px-3 text-right mono tab-num">
+                  {visibleTotals.totalUnbilledEvents}
+                </td>
+                <td className="py-2 px-3" />
+                <td className="py-2 px-3 text-right mono tab-num">
+                  {formatMoney(visibleTotals.totalEstimatedRevenue, "USD")}
+                </td>
+                <td className="py-2 px-4" />
+              </tr>
+            </tfoot>
+          </table>
         </div>
       ) : null}
     </section>
@@ -2151,15 +2507,21 @@ export default function SparkBilling() {
     total: number;
     outstanding: string;
     exportCsv?: (() => void) | null;
+    copyBrief?: (() => Promise<void>) | null;
   }>({
     total: 0,
     outstanding: "",
     exportCsv: null,
+    copyBrief: null,
   });
 
   const onMeta = useCallback(
-    (m: { total: number; outstanding: string; exportCsv?: (() => void) | null }) =>
-      setMeta(m),
+    (m: {
+      total: number;
+      outstanding: string;
+      exportCsv?: (() => void) | null;
+      copyBrief?: (() => Promise<void>) | null;
+    }) => setMeta(m),
     [],
   );
 
@@ -2204,6 +2566,17 @@ export default function SparkBilling() {
           }
           action={
             <div className="flex items-center gap-2 flex-wrap">
+              {meta.copyBrief ? (
+                <button
+                  type="button"
+                  onClick={() => void meta.copyBrief?.()}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85"
+                  style={ghostButton}
+                >
+                  <Copy size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{readOnly ? "Copy AP Aging Brief" : "Copy AR Aging Brief"}</span>
+                </button>
+              ) : null}
               {meta.exportCsv ? (
                 <button
                   type="button"

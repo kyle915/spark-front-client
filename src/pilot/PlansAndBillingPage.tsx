@@ -1,10 +1,17 @@
-import React, { Suspense, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { ArrowUpDown, Check, Copy, Download } from "lucide-react";
 import environment from "@/api/relay/environment";
-import SparkOverlay from "@/shared/SparkOverlay";
+import SparkPageHeader from "@/shared/SparkPageHeader";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import { escapeCsvCell } from "@/lib/sparkChart";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import { providerSubmitUrl } from "@/utils/publicHosts";
+
+const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import {
   computeVisitMeterProgress,
   currentDateInTimezone,
@@ -55,7 +62,7 @@ const PlansAndBillingBody: React.FC<{
   const data = useLazyLoadQuery<BillingQueryType>(
     PilotQueriesPlansAndBillingQuery,
     {},
-    { fetchPolicy: "network-only", fetchKey },
+    { fetchPolicy: "store-or-network", fetchKey },
   );
   const ov = data.plansAndBillingOverview;
   const readiness = data.billingReadiness;
@@ -124,8 +131,114 @@ const PlansAndBillingBody: React.FC<{
     usage.overageAgreementApproved,
   );
 
-  // Cancel reason
+  // Cancel reason + destructive confirmations + ledger/webhook filters
   const [cancelReason, setCancelReason] = useState("");
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [confirmReverseVisit, setConfirmReverseVisit] = useState<{
+    visitUuid: string;
+    storeLabel: string;
+  } | null>(null);
+  const [visitSearch, setVisitSearch] = useState("");
+  const [visitSortKey, setVisitSortKey] = useState<
+    "store" | "visitDate" | "completed" | "provider" | "sources" | "share"
+  >("completed");
+  const [visitSortDir, setVisitSortDir] = useState<"asc" | "desc">("desc");
+  const [webhookFilter, setWebhookFilter] = useState<"all" | "failed">("all");
+  const [planBriefCopied, setPlanBriefCopied] = useState(false);
+
+  const filteredCountedVisits = useMemo(() => {
+    const q = visitSearch.trim().toLowerCase();
+    const list = q
+      ? usage.countedVisits.filter((cv) =>
+          `${cv.storeLabel} ${cv.providerName ?? ""} ${cv.visitDate} ${cv.completionLocalDate}`
+            .toLowerCase()
+            .includes(q),
+        )
+      : usage.countedVisits;
+    const dir = visitSortDir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      let cmp = 0;
+      if (visitSortKey === "store") {
+        cmp = a.storeLabel.localeCompare(b.storeLabel);
+      } else if (visitSortKey === "visitDate") {
+        cmp = a.visitDate.localeCompare(b.visitDate);
+      } else if (visitSortKey === "completed") {
+        cmp = a.completionLocalDate.localeCompare(b.completionLocalDate);
+      } else if (visitSortKey === "provider") {
+        cmp = (a.providerName || "Internal Team").localeCompare(
+          b.providerName || "Internal Team",
+        );
+      } else if (visitSortKey === "sources") {
+        cmp = a.submissionCount - b.submissionCount;
+      } else {
+        cmp = Number(a.coBrandSharePct ?? 100) - Number(b.coBrandSharePct ?? 100);
+      }
+      return cmp !== 0 ? cmp * dir : a.storeLabel.localeCompare(b.storeLabel);
+    });
+  }, [usage.countedVisits, visitSearch, visitSortKey, visitSortDir]);
+
+  const toggleVisitSort = (
+    key: "store" | "visitDate" | "completed" | "provider" | "sources" | "share",
+  ) => {
+    if (visitSortKey === key) {
+      setVisitSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setVisitSortKey(key);
+      setVisitSortDir(key === "store" || key === "provider" ? "asc" : "desc");
+    }
+  };
+
+  const totalVisitSources = useMemo(
+    () =>
+      filteredCountedVisits.reduce((sum, cv) => sum + cv.submissionCount, 0),
+    [filteredCountedVisits],
+  );
+
+  const handleExportUsageCsv = () => {
+    const headers = [
+      "Store / Venue",
+      "Visit Date",
+      `Completed (${usage.businessTimezone})`,
+      "Provider",
+      "Deduplicated Sources",
+      "Co-Brand Share (%)",
+    ];
+    const lines = [
+      headers.map(escapeCsvCell).join(","),
+      ...filteredCountedVisits.map((cv) =>
+        [
+          cv.storeLabel,
+          cv.visitDate,
+          cv.completionLocalDate,
+          cv.providerName || "Internal Team",
+          cv.submissionCount,
+          cv.coBrandSharePct ?? 100,
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      ),
+    ];
+    downloadCsvFile(
+      `spark-usage-ledger-${usage.monthKey}.csv`,
+      `\uFEFF${lines.join("\n")}\n`,
+    );
+  };
+
+  const handleCopyPlanBrief = async () => {
+    const lines = [
+      `Plan & Usage Brief — ${ov.planDisplayName} (${statusBadge.label})`,
+      `Billing Period: ${usage.monthKey} (${usage.businessTimezone})`,
+      `Visit Meter: ${meter.summaryLabel} (${meter.remainingLabel})`,
+      `Breakdown: ${usage.completedVisitsUsed} completed · ${usage.inProgressOrPendingCount} in-progress · ${usage.historicalExcludedCount} historical excluded · ${usage.coBrandedVisitCount} co-branded`,
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setPlanBriefCopied(true);
+      window.setTimeout(() => setPlanBriefCopied(false), 2000);
+    } catch {
+      /* ignore */
+    }
+  };
 
   // Banner / error feedback
   const [banner, setBanner] = useState<string | null>(null);
@@ -411,8 +524,11 @@ const PlansAndBillingBody: React.FC<{
   return (
     <div className="space-y-6 max-w-6xl">
       {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+      <SparkPageHeader
+        eyebrow={`${ov.planDisplayName} · ${statusBadge.label} · Stripe ${ov.stripeMode.toUpperCase()} Mode`}
+        title="Plans, Visit Allowance & Recurring Billing"
+        support={`${ov.billingSeparationNotice} Field contributors and read-only viewers are always free.`}
+        action={
           <div className="flex flex-wrap items-center gap-2">
             <span
               className="px-2.5 py-0.5 rounded-full text-xs font-semibold mono"
@@ -420,54 +536,36 @@ const PlansAndBillingBody: React.FC<{
             >
               {ov.planDisplayName}
             </span>
-            <span
-              className="px-2.5 py-0.5 rounded-full text-xs font-semibold mono"
-              style={{ background: statusBadge.bg, color: statusBadge.fg }}
-            >
-              {statusBadge.label}
-            </span>
-            <span
-              className="px-2.5 py-0.5 rounded-full text-xs mono"
-              style={{
-                background: "var(--pilot-neutral-bg)",
-                color: "var(--pilot-neutral-fg)",
-              }}
-            >
-              Stripe {ov.stripeMode.toUpperCase()} Mode
-            </span>
-          </div>
-          <h1
-            className="display text-2xl lg:text-3xl font-bold mt-2"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            Plans, Visit Allowance & Recurring Billing
-          </h1>
-          <p className="text-xs mt-1 max-w-3xl" style={META}>
-            {ov.billingSeparationNotice} Field contributors and read-only viewers are always free.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/onboarding"
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold"
-            style={BORDER}
-          >
-            Setup Checklist
-          </Link>
-          {ov.canManageBilling ? (
             <button
               type="button"
-              disabled={openingPortal}
-              onClick={handleOpenPortal}
+              onClick={() => void handleCopyPlanBrief()}
+              className="px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              style={BORDER}
+            >
+              {planBriefCopied ? <Check size={12.5} /> : <Copy size={12.5} />}
+              {planBriefCopied ? "Brief copied" : "Copy Plan & Usage Brief"}
+            </button>
+            <Link
+              to="/onboarding"
               className="px-3.5 py-2 rounded-lg text-xs font-semibold"
               style={BORDER}
             >
-              {openingPortal ? "Opening…" : "Stripe Billing Portal ↗"}
-            </button>
-          ) : null}
-        </div>
-      </header>
+              Setup Checklist
+            </Link>
+            {ov.canManageBilling ? (
+              <button
+                type="button"
+                disabled={openingPortal}
+                onClick={handleOpenPortal}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                style={BORDER}
+              >
+                {openingPortal ? "Opening…" : "Stripe Billing Portal ↗"}
+              </button>
+            ) : null}
+          </div>
+        }
+      />
 
       {/* Ignite-admin Stripe readiness diagnostics (boolean flags only) */}
       {ov.isIgniteAdmin && readiness ? (
@@ -575,30 +673,59 @@ const PlansAndBillingBody: React.FC<{
           </div>
 
           {readiness.recentWebhooks.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr style={META}>
-                    <th className="py-1.5 pr-3 font-semibold">Event</th>
-                    <th className="py-1.5 pr-3 font-semibold">Status</th>
-                    <th className="py-1.5 pr-3 font-semibold">When</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {readiness.recentWebhooks.slice(0, 5).map((ev) => (
-                    <tr
-                      key={ev.stripeEventId}
-                      style={{ borderTop: "1px solid var(--spark-border)" }}
-                    >
-                      <td className="py-1.5 pr-3 mono">{ev.eventType}</td>
-                      <td className="py-1.5 pr-3">{ev.processingStatus}</td>
-                      <td className="py-1.5 pr-3" style={META}>
-                        {ev.processedAt.slice(0, 19).replace("T", " ")}
-                      </td>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-semibold">Webhook deliveries</span>
+                <div className="pill-group" role="group" aria-label="Filter webhook deliveries">
+                  <button
+                    type="button"
+                    onClick={() => setWebhookFilter("all")}
+                    className={`pill-btn ${webhookFilter === "all" ? "on" : ""}`}
+                  >
+                    All ({readiness.recentWebhooks.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWebhookFilter("failed")}
+                    className={`pill-btn ${webhookFilter === "failed" ? "on" : ""}`}
+                  >
+                    Failed ({readiness.failedWebhookCount})
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr style={META}>
+                      <th className="py-1.5 pr-3 font-semibold">Event</th>
+                      <th className="py-1.5 pr-3 font-semibold">Status</th>
+                      <th className="py-1.5 pr-3 font-semibold">When</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {readiness.recentWebhooks
+                      .filter((ev) =>
+                        webhookFilter === "failed"
+                          ? ev.processingStatus.toLowerCase().includes("fail") ||
+                            ev.processingStatus.toLowerCase().includes("error")
+                          : true,
+                      )
+                      .slice(0, 10)
+                      .map((ev) => (
+                        <tr
+                          key={ev.stripeEventId}
+                          style={{ borderTop: "1px solid var(--spark-border)" }}
+                        >
+                          <td className="py-1.5 pr-3 mono">{ev.eventType}</td>
+                          <td className="py-1.5 pr-3">{ev.processingStatus}</td>
+                          <td className="py-1.5 pr-3" style={META}>
+                            {ev.processedAt.slice(0, 19).replace("T", " ")}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : null}
         </section>
@@ -846,51 +973,123 @@ const PlansAndBillingBody: React.FC<{
         ) : null}
 
         {usage.countedVisits.length > 0 ? (
-          <div className="overflow-x-auto pt-2">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
-                  <th className="py-2 pr-3">Store / Venue</th>
-                  <th className="py-2 pr-3">Visit Date</th>
-                  <th className="py-2 pr-3">Completed ({usage.businessTimezone})</th>
-                  <th className="py-2 pr-3">Provider</th>
-                  <th className="py-2 pr-3">Deduplicated Sources</th>
-                  <th className="py-2 pr-3">Co-Brand Share</th>
-                  <th className="py-2 text-right">Adjustment</th>
-                </tr>
-              </thead>
-              <tbody>
-                {usage.countedVisits.map((cv) => (
-                  <tr
-                    key={cv.visitUuid}
-                    style={{ borderBottom: "1px solid var(--spark-hairline)" }}
-                  >
-                    <td className="py-2.5 pr-3 font-medium">{cv.storeLabel}</td>
-                    <td className="py-2.5 pr-3 mono">{cv.visitDate}</td>
-                    <td className="py-2.5 pr-3 mono">{cv.completionLocalDate}</td>
-                    <td className="py-2.5 pr-3">{cv.providerName || "Internal Team"}</td>
-                    <td className="py-2.5 pr-3 mono">
-                      {cv.submissionCount} source{cv.submissionCount === 1 ? "" : "s"} → 1 visit
-                    </td>
-                    <td className="py-2.5 pr-3 mono">
-                      {cv.coBrandSharePct ? `${cv.coBrandSharePct}%` : "100%"}
-                    </td>
-                    <td className="py-2.5 text-right">
-                      {ov.canManageBilling ? (
+          <div className="space-y-2.5 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <input
+                type="search"
+                value={visitSearch}
+                onChange={(e) => setVisitSearch(e.target.value)}
+                placeholder="Search store or provider…"
+                aria-label="Filter billable visit ledger"
+                className="rounded-lg px-3 py-1.5 text-xs bg-transparent min-w-[210px]"
+                style={BORDER}
+              />
+              <button
+                type="button"
+                onClick={handleExportUsageCsv}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                style={BORDER}
+              >
+                <Download size={12} />
+                Export Usage Ledger CSV
+              </button>
+            </div>
+            <div className="overflow-x-auto max-h-[380px]">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
+                    {(
+                      [
+                        ["store", "Store / Venue"],
+                        ["visitDate", "Visit Date"],
+                        ["completed", `Completed (${usage.businessTimezone})`],
+                        ["provider", "Provider"],
+                        ["sources", "Deduplicated Sources"],
+                        ["share", "Co-Brand Share"],
+                      ] as const
+                    ).map(([colKey, lbl]) => (
+                      <th
+                        key={colKey}
+                        className="py-2 pr-3"
+                        aria-sort={
+                          visitSortKey === colKey
+                            ? visitSortDir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
                         <button
                           type="button"
-                          disabled={reversingVisit}
-                          onClick={() => handleReverseVisit(cv.visitUuid)}
-                          className="text-[11px] underline opacity-75 hover:opacity-100"
+                          onClick={() => toggleVisitSort(colKey)}
+                          className="inline-flex items-center gap-1 cursor-pointer font-semibold"
                         >
-                          Reverse
+                          {lbl}
+                          <ArrowUpDown size={10} />
                         </button>
-                      ) : null}
+                      </th>
+                    ))}
+                    <th className="py-2 text-right">Adjustment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredCountedVisits.map((cv) => (
+                    <tr
+                      key={cv.visitUuid}
+                      style={{ borderBottom: "1px solid var(--spark-hairline)" }}
+                    >
+                      <td className="py-2.5 pr-3 font-medium">{cv.storeLabel}</td>
+                      <td className="py-2.5 pr-3 mono">{cv.visitDate}</td>
+                      <td className="py-2.5 pr-3 mono">{cv.completionLocalDate}</td>
+                      <td className="py-2.5 pr-3">{cv.providerName || "Internal Team"}</td>
+                      <td className="py-2.5 pr-3 mono">
+                        {cv.submissionCount} source{cv.submissionCount === 1 ? "" : "s"} → 1 visit
+                      </td>
+                      <td className="py-2.5 pr-3 mono">
+                        {cv.coBrandSharePct ? `${cv.coBrandSharePct}%` : "100%"}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {ov.canManageBilling ? (
+                          <button
+                            type="button"
+                            disabled={reversingVisit}
+                            onClick={() =>
+                              setConfirmReverseVisit({
+                                visitUuid: cv.visitUuid,
+                                storeLabel: cv.storeLabel,
+                              })
+                            }
+                            className="text-[11px] underline opacity-75 hover:opacity-100 cursor-pointer"
+                          >
+                            Reverse
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot
+                  className="sticky bottom-0"
+                  style={{
+                    background: "var(--spark-surface)",
+                    borderTop: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <tr className="font-semibold">
+                    <td colSpan={4} className="py-2 pr-3">
+                      {filteredCountedVisits.length} counted{" "}
+                      {filteredCountedVisits.length === 1 ? "visit" : "visits"} shown
+                    </td>
+                    <td className="py-2 pr-3 mono">
+                      {totalVisitSources} total sources
+                    </td>
+                    <td colSpan={2} className="py-2 text-right mono" style={META}>
+                      Period {usage.monthKey}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </tfoot>
+              </table>
+            </div>
           </div>
         ) : null}
       </section>
@@ -1114,8 +1313,8 @@ const PlansAndBillingBody: React.FC<{
                   <button
                     type="button"
                     disabled={cancellingSub}
-                    onClick={handleCancelAtPeriodEnd}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold"
+                    onClick={() => setConfirmCancelOpen(true)}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                     style={{
                       background: "var(--pilot-danger-bg)",
                       color: "var(--pilot-danger-fg)",
@@ -1162,15 +1361,54 @@ const PlansAndBillingBody: React.FC<{
         </div>
       ) : null}
 
+      {/* Destructive confirmation dialogs */}
+      {confirmReverseVisit ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            kicker="Visit meter adjustment"
+            title={`Reverse counted visit at ${confirmReverseVisit.storeLabel}?`}
+            body="This marks the canonical visit cancelled and reduces your monthly completed visit meter by 1."
+            tone="danger"
+            confirmLabel="Reverse visit"
+            busy={reversingVisit}
+            onConfirm={() => {
+              const uuid = confirmReverseVisit.visitUuid;
+              setConfirmReverseVisit(null);
+              handleReverseVisit(uuid);
+            }}
+            onCancel={() => setConfirmReverseVisit(null)}
+          />
+        </Suspense>
+      ) : null}
+
+      {confirmCancelOpen ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            kicker="Subscription cancellation"
+            title="Cancel subscription at period end?"
+            body="Future renewals will stop while your workspace keeps full paid features through the end of the current billing cycle."
+            tone="danger"
+            confirmLabel="Confirm cancel at period end"
+            busy={cancellingSub}
+            onConfirm={() => {
+              setConfirmCancelOpen(false);
+              handleCancelAtPeriodEnd();
+            }}
+            onCancel={() => setConfirmCancelOpen(false)}
+          />
+        </Suspense>
+      ) : null}
+
       {/* Pre-Confirmation Disclosure Modal */}
       {previewModal ? (
-        <SparkOverlay
-          open
-          onClose={() => setPreviewModal(null)}
-          saving={startingCheckout || changingPlan}
-          size="md"
-          label="Confirm Plan and Billing Terms"
-        >
+        <Suspense fallback={null}>
+          <LazySparkOverlay
+            open
+            onClose={() => setPreviewModal(null)}
+            saving={startingCheckout || changingPlan}
+            size="md"
+            label="Confirm Plan and Billing Terms"
+          >
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <p
@@ -1257,7 +1495,8 @@ const PlansAndBillingBody: React.FC<{
               </button>
             </div>
           </div>
-        </SparkOverlay>
+          </LazySparkOverlay>
+        </Suspense>
       ) : null}
     </div>
   );
@@ -1266,13 +1505,7 @@ const PlansAndBillingBody: React.FC<{
 export const PlansAndBillingPage: React.FC = () => {
   const [fetchKey, setFetchKey] = useState(0);
   return (
-    <Suspense
-      fallback={
-        <div className="p-6 text-sm" style={META}>
-          Loading plans, visit meter & billing…
-        </div>
-      }
-    >
+    <Suspense fallback={<PanelSkeleton label="Loading plans, visit meter & billing" />}>
       <PlansAndBillingBody
         fetchKey={fetchKey}
         bump={() => setFetchKey((k) => k + 1)}

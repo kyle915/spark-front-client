@@ -72,7 +72,7 @@ const FinanceBody: React.FC<{
       periodStart: null,
       periodEnd: null,
     },
-    { fetchPolicy: "network-only", fetchKey },
+    { fetchPolicy: "store-or-network", fetchKey },
   );
   const ws = data?.workspaceOverview;
   const q = data?.financeExceptionQueue;

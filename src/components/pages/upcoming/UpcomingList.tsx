@@ -7,6 +7,10 @@ import {
   isQuietUpcomingStatus,
   isUpcomingRowReschedulable,
 } from "./upcomingHelpers";
+import {
+  resolveUpcomingStaffingReadiness,
+  staffingReadinessLabel,
+} from "./upcomingBriefHelpers";
 
 /**
  * The Upcoming schedule: one list per day, a row per event. Time first in a
@@ -36,6 +40,17 @@ export type UpcomingRow = {
   timezoneLabel?: string | null;
   /** Raw street address for StoreSheet drill-down. */
   address?: string | null;
+  /** Global Relay Request ID for StoreSheet drill-down (zero extra query). */
+  globalRequestId?: string | null;
+  /** Staffing & scheduling metadata enriched from already-fetched RequestsQuery. */
+  assignedBaCount?: number;
+  confirmedBaCount?: number;
+  openShiftsCount?: number;
+  schedulingStatus?: string | null;
+  requestType?: string | null;
+  market?: string | null;
+  stateCode?: string | null;
+  productNames?: string[];
 };
 
 function StatusPill({ row }: { row: UpcomingRow }) {
@@ -43,9 +58,27 @@ function StatusPill({ row }: { row: UpcomingRow }) {
   const showStatus = !isQuietUpcomingStatus(slug);
   const pending = slug === "pending" || slug === "queue";
   const missingAddress = row.hasAddress === false;
-  if (!showStatus && !missingAddress) return null;
+  const readiness = resolveUpcomingStaffingReadiness(row);
+  const showReadiness =
+    readiness === "confirmed" ||
+    readiness === "staffed" ||
+    readiness === "unstaffed";
+  if (!showStatus && !missingAddress && !showReadiness) return null;
   return (
     <span className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+      {showReadiness ? (
+        <span
+          className={`chip chip-sm ${
+            readiness === "confirmed"
+              ? "chip-green"
+              : readiness === "unstaffed"
+                ? "chip-orange"
+                : "chip-muted"
+          }`}
+        >
+          {staffingReadinessLabel(row)}
+        </span>
+      ) : null}
       {showStatus ? (
         <span className={`chip chip-sm ${pending ? "chip-orange" : "chip-muted"}`}>
           {pending ? "Needs approval" : row.status}

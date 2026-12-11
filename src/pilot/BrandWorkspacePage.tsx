@@ -97,7 +97,7 @@ const WorkspaceBody: React.FC<{ fetchKey: string | number; bump: () => void }> =
   const data = useLazyLoadQuery<OverviewQueryType>(
     PilotQueriesWorkspaceOverviewQuery,
     {},
-    { fetchPolicy: "network-only", fetchKey },
+    { fetchPolicy: "store-or-network", fetchKey },
   );
   const ws = data?.workspaceOverview;
 

@@ -56,7 +56,7 @@ const ImportsBody: React.FC<{ fetchKey: string | number; bump: () => void }> = (
   const data = useLazyLoadQuery<ImportsQueryType>(
     PilotQueriesImportsPageQuery,
     {},
-    { fetchPolicy: "network-only", fetchKey },
+    { fetchPolicy: "store-or-network", fetchKey },
   );
   const ws = data?.workspaceOverview;
   const imp = data?.providerImportWorkspace;

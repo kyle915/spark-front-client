@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s34",
+    date: "December 10, 2026",
+    title: "Schedule Table & Readiness, Faster Approvals & Inbox Triage, Sortable Billing & Rebate Ledgers, and Upgraded Buyer Pitch Decks",
+    items: [
+      "Upcoming Schedule adds a compact staffing readiness summary strip, a sortable Table view alongside the day-by-day list, and 1-click Schedule Brief and CSV exports; Approvals now show live Requests and Recaps counts right on each tab, auto-switch to Recaps when Requests are clear, add sort and timing filters, and support Bulk Decline with a shared note.",
+      "Inbox & Activity now respects your active territory scope across every stream, adds instant `/` search, Soonest Event sorting, Bulk Decline, 1-click Copy Triage Brief, and Client Feedback CSV downloads; Competitor Mentions and Regional Feedback now filter by pinned states and chains too.",
+      "Billing, Plans & Usage, and Rebate Receipts add clickable column sorting, sticky totals footers, 1-click aging and ops briefs, safety confirmations on sensitive plan actions, and instant iPhone photo previews; Buyer Pitch Decks add sortable Retailer Banner, US State, Placement, and Winning SKU tables with totals, searchable Top Performing Doors in Cards or Table view, a 1-click Deck/Readout layout toggle, Copy Brief, and expanded CSV downloads.",
+    ],
+  },
+  {
     id: "2026-12-10s33",
     date: "December 10, 2026",
     title: "Faster Dashboards & Reports, Ask Spark Tables & Stop Control, Velocity Metrics, Territory Consistency & Client Photo ZIP Downloads",

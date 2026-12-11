@@ -18,11 +18,17 @@ import {
   type IEnvironment,
 } from "relay-runtime";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowRight, CheckCheck, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, CheckCheck, Copy, RotateCcw } from "lucide-react";
 import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkGhostButton from "@/shared/SparkGhostButton";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+} from "@/store/territoryStore";
 import { SparkIllustration } from "@/shared/SparkIllustration";
 import { LeafTabs, type LeafTabOption } from "@/motion/LeafTabs";
 import { ActionMorphButton } from "@/motion/ActionMorphButton";
@@ -146,7 +152,15 @@ function commitDeclineRequest(
   });
 }
 
-type RawActionItem = Omit<InboxActionItem, "alertReadKey" | "unread">;
+type RawActionItem = Omit<InboxActionItem, "alertReadKey" | "unread"> & {
+  eventDateYmd?: string | null;
+};
+
+type ScopedInboxItem = InboxActionItem & {
+  eventDateYmd?: string | null;
+};
+
+type InboxSortKey = "urgency" | "soonest" | "newest";
 
 const reqLabelFromId = (globalId: string): string => {
   try {
@@ -236,6 +250,7 @@ const toActionItems = (
       stateCode,
       address,
       dateLabel,
+      eventDateYmd: r.date ? String(r.date).slice(0, 10) : null,
       timeLabel,
       requestType: r.requestType?.name ?? null,
       schedulingStatus: r.schedulingStatus ?? null,
@@ -384,6 +399,9 @@ const Inner: React.FC = () => {
   const environment = useRelayEnvironment();
   const showAlert = useAlertStore((s) => s.showAlert);
   const isDesktopSplit = useIsDesktopSplit();
+  const scope = useActiveTerritoryScope();
+  const setTerritoryMode = useTerritoryStore((s) => s.setMode);
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
 
   const activeStream = parseInboxHubStream(searchParams.get("tab"));
   const setActiveStream = useCallback(
@@ -403,7 +421,7 @@ const Inner: React.FC = () => {
     {
       first: INBOX_PAGE_SIZE,
       filters: tenantId
-        ? { tenantId, statusSlugs: ["pending", "queue"] }
+        ? { tenantId, statusSlugs: ["pending", "queue"], ...territoryArgs }
         : null,
     },
     { fetchPolicy: "store-or-network" },
@@ -413,7 +431,7 @@ const Inner: React.FC = () => {
     {
       first: INBOX_PAGE_SIZE,
       filters: tenantId
-        ? { tenantId, statusSlug: "declined", dateSort: "desc" }
+        ? { tenantId, statusSlug: "declined", dateSort: "desc", ...territoryArgs }
         : null,
     },
     { fetchPolicy: "store-or-network" },
@@ -459,6 +477,12 @@ const Inner: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<InboxFilterTab>("all");
   const [quickFilter, setQuickFilter] = useState<InboxQuickFilter>("all");
+  const [sortBy, setSortBy] = useState<InboxSortKey>("urgency");
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [bulkDeclineOpen, setBulkDeclineOpen] = useState(false);
+  const [bulkDeclineReason, setBulkDeclineReason] = useState("");
+  const [briefCopied, setBriefCopied] = useState(false);
   const [selectedUuids, setSelectedUuids] = useState<Set<string>>(new Set());
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
   const [activeUuid, setActiveUuid] = useState<string | null>(null);
@@ -549,7 +573,7 @@ const Inner: React.FC = () => {
     [page1Pending, extraPending],
   );
 
-  const allItems: InboxActionItem[] = useMemo(() => {
+  const allItems: ScopedInboxItem[] = useMemo(() => {
     void readEpoch;
     const { readKeys, clearedAtMs } = loadAlertReadState(tenantId);
     const rank: Record<InboxActionItem["kind"], number> = {
@@ -601,7 +625,7 @@ const Inner: React.FC = () => {
   ]);
 
   const itemByUuid = useMemo(() => {
-    const map = new Map<string, InboxActionItem>();
+    const map = new Map<string, ScopedInboxItem>();
     for (const item of allItems) map.set(item.uuid, item);
     return map;
   }, [allItems]);
@@ -626,10 +650,39 @@ const Inner: React.FC = () => {
     [tabFilteredItems],
   );
 
-  const items = useMemo(
-    () => filterInboxByQuickFilter(tabFilteredItems, quickFilter),
-    [tabFilteredItems, quickFilter],
-  );
+  const items = useMemo(() => {
+    const byQuick = filterInboxByQuickFilter(
+      tabFilteredItems,
+      quickFilter,
+    ) as ScopedInboxItem[];
+    const q = searchQuery.trim().toLowerCase();
+    const matched = q
+      ? byQuick.filter((it) =>
+          [
+            it.reqId,
+            it.venue,
+            it.market,
+            it.stateCode ?? "",
+            it.requester,
+            it.requestType ?? "",
+            it.dateLabel,
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+        )
+      : byQuick;
+    if (sortBy === "urgency") return matched;
+    return [...matched].sort((a, b) => {
+      if (sortBy === "soonest") {
+        const da = a.eventDateYmd ?? "9999-12-31";
+        const db = b.eventDateYmd ?? "9999-12-31";
+        const cmp = da.localeCompare(db);
+        if (cmp !== 0) return cmp;
+      }
+      return new Date(b.whenIso).getTime() - new Date(a.whenIso).getTime();
+    });
+  }, [tabFilteredItems, quickFilter, searchQuery, sortBy]);
 
   const effectiveActiveIndex = useMemo(() => {
     if (items.length === 0) return -1;
@@ -691,7 +744,7 @@ const Inner: React.FC = () => {
         {
           first: INBOX_PAGE_SIZE,
           after: endCursor,
-          filters: { tenantId, statusSlugs: ["pending", "queue"] },
+          filters: { tenantId, statusSlugs: ["pending", "queue"], ...territoryArgs },
         },
         { fetchPolicy: "network-only" },
       ).toPromise();
@@ -707,7 +760,7 @@ const Inner: React.FC = () => {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [tenantId, endCursor, hasMore, environment]);
+  }, [tenantId, endCursor, hasMore, environment, territoryArgs]);
 
   const animateOutAndCommit = useCallback(
     (uuids: string[], commit: () => void) => {
@@ -958,6 +1011,88 @@ const Inner: React.FC = () => {
     }
   };
 
+  const handleBulkDecline = async () => {
+    const uuids = approvableSelectedUuids(allItems, selectedUuids);
+    if (uuids.length === 0 || bulkPhase !== "idle" || actingOn) return;
+    const reason = bulkDeclineReason.trim();
+    setBulkPhase("pending");
+    const outcomes = await Promise.all(
+      uuids.map(async (uuid) => {
+        const row = itemByUuid.get(uuid);
+        if (!row)
+          return { uuid, row: null, ok: false, message: "Missing item" };
+        const r = await commitDeclineRequest(environment, row.id, reason);
+        return { uuid, row, ok: r.success, message: r.message };
+      }),
+    );
+    const succeededRows = outcomes
+      .filter(
+        (
+          o,
+        ): o is {
+          uuid: string;
+          row: ScopedInboxItem;
+          ok: true;
+          message: string;
+        } => Boolean(o.ok && o.row),
+      )
+      .map((o) => o.row);
+    const succeeded = succeededRows.map((r) => r.uuid);
+    const failed = outcomes.length - succeeded.length;
+    setBulkDeclineOpen(false);
+    setBulkDeclineReason("");
+    if (succeeded.length > 0) {
+      setBulkPhase("success");
+      syncDecisionToStores(succeededRows, "declined", reason || null);
+      showAlert(
+        failed === 0
+          ? `Declined ${succeeded.length} ${succeeded.length === 1 ? "request" : "requests"}.`
+          : `Declined ${succeeded.length} of ${outcomes.length} requests (${failed} failed).`,
+        failed === 0 ? "success" : "warning",
+      );
+      window.setTimeout(() => {
+        animateOutAndCommit(succeeded, () => {
+          setOptimisticallyResolved((prev) => {
+            const next = new Set(prev);
+            for (const u of succeeded) next.add(u);
+            return next;
+          });
+        });
+        setBulkPhase("idle");
+      }, 320);
+    } else {
+      setBulkPhase("idle");
+      showAlert(
+        outcomes[0]?.message || "Couldn't decline selected requests.",
+        "error",
+      );
+    }
+  };
+
+  const handleCopyTriageBrief = async () => {
+    const scopeSuffix =
+      scope.active && scope.summaryLabel ? ` (${scope.summaryLabel})` : "";
+    const lines = [
+      `Inbox Triage Brief${scopeSuffix} — ${items.length} shown (${counts.sla} waiting 3d+ · ${counts.pending} pending · ${counts.declined} declined 7d)`,
+      "",
+      ...items.slice(0, 25).map(
+        (it) =>
+          `• [${INBOX_KIND_META[it.kind].shortLabel}] ${it.reqId} · ${it.venue} (${it.market}) · ${it.dateLabel} · ${it.requester}`,
+      ),
+    ];
+    if (items.length > 25) {
+      lines.push(`…and ${items.length - 25} more.`);
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setBriefCopied(true);
+      showAlert(`Copied ${items.length} inbox triage items to clipboard.`, "success");
+      window.setTimeout(() => setBriefCopied(false), 2000);
+    } catch {
+      showAlert("Could not copy triage brief to clipboard.", "error");
+    }
+  };
+
   const handleDecline = useCallback(
     async (uuid: string, reason: string) => {
       if (actingOn) return;
@@ -1058,6 +1193,27 @@ const Inner: React.FC = () => {
       address: item.address ?? undefined,
       fallbackTitle: item.venue,
     });
+  }, []);
+
+  // Global "/" shortcut focuses instant inbox search across all 3 streams.
+  useEffect(() => {
+    const onSlashKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onSlashKey);
+    return () => window.removeEventListener("keydown", onSlashKey);
   }, []);
 
   // Superhuman / Plane keyboard triage on Needs You when mobile Quick-Peek is closed.
@@ -1161,7 +1317,8 @@ const Inner: React.FC = () => {
   };
 
   const approvalsRoute = isClient ? "/my-approvals" : "/approvals";
-  const hasActiveFilter = activeTab !== "all" || quickFilter !== "all";
+  const hasActiveFilter =
+    activeTab !== "all" || quickFilter !== "all" || searchQuery.trim().length > 0;
 
   const quickFilterPills: ReadonlyArray<{
     key: InboxQuickFilter;
@@ -1233,6 +1390,12 @@ const Inner: React.FC = () => {
         action={
           <>
             <LinkedSheetChip />
+            <SparkGhostButton onClick={() => void handleCopyTriageBrief()}>
+              <span className="inline-flex items-center gap-1.5">
+                {briefCopied ? <Check size={14} /> : <Copy size={14} />}
+                {briefCopied ? "Brief copied" : "Copy Triage Brief"}
+              </span>
+            </SparkGhostButton>
             <SparkGhostButton onClick={handleMarkEverythingRead}>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCheck size={14} />
@@ -1255,6 +1418,11 @@ const Inner: React.FC = () => {
         }
       />
 
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={() => setTerritoryMode("national")}
+      />
+
       {!isClient ? (
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
@@ -1271,15 +1439,31 @@ const Inner: React.FC = () => {
           onChange={setActiveStream}
           ariaLabel="Inbox & Activity streams"
         />
-        {activeStream === "needs_you" && counts.all > 0 ? (
-          <span
-            className="hidden sm:inline-block text-xs"
-            style={{ color: "var(--spark-text-meta)" }}
-          >
-            Shortcuts: j/k move · x select · a approve · d decline · e dismiss ·
-            Enter open
-          </span>
-        ) : null}
+        <div className="flex items-center gap-2.5 flex-wrap ml-auto">
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search inbox… ( / )"
+            aria-label="Search inbox and activity"
+            className="rounded-lg px-3 py-1.5 text-xs min-w-[190px]"
+            style={{
+              background: "var(--spark-field-bg, var(--spark-surface))",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text)",
+            }}
+          />
+          {activeStream === "needs_you" && counts.all > 0 ? (
+            <span
+              className="hidden xl:inline-block text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Shortcuts: / search · j/k move · x select · a approve · d decline · e dismiss ·
+              Enter open
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {activeStream === "activity" ? (
@@ -1296,7 +1480,11 @@ const Inner: React.FC = () => {
           <Suspense
             fallback={<StreamFallback label="Loading recent activity" />}
           >
-            <RecentActivityStream onSummaryChange={handleActivitySummary} />
+            <RecentActivityStream
+              searchQuery={searchQuery}
+              scope={scope}
+              onSummaryChange={handleActivitySummary}
+            />
           </Suspense>
         </ErrorBoundary>
       ) : activeStream === "feedback" ? (
@@ -1313,7 +1501,11 @@ const Inner: React.FC = () => {
           <Suspense
             fallback={<StreamFallback label="Loading client feedback" />}
           >
-            <ClientFeedbackStream onCountChange={handleFeedbackCount} />
+            <ClientFeedbackStream
+              searchQuery={searchQuery}
+              scope={scope}
+              onCountChange={handleFeedbackCount}
+            />
           </Suspense>
         </ErrorBoundary>
       ) : (
@@ -1481,6 +1673,39 @@ const Inner: React.FC = () => {
                     })}
                   </div>
 
+                  <div
+                    role="group"
+                    aria-label="Sort inbox queue"
+                    className="flex items-center gap-1 flex-wrap text-[11px]"
+                  >
+                    <span style={{ color: "var(--spark-text-meta)" }}>Sort:</span>
+                    {(
+                      [
+                        ["urgency", "Urgency / SLA"],
+                        ["soonest", "Soonest Event"],
+                        ["newest", "Newest"],
+                      ] as ReadonlyArray<[InboxSortKey, string]>
+                    ).map(([k, lbl]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setSortBy(k)}
+                        className="px-2 py-0.5 rounded-md cursor-pointer transition"
+                        style={{
+                          background:
+                            sortBy === k ? "var(--spark-selected-bg)" : "transparent",
+                          color:
+                            sortBy === k
+                              ? "var(--spark-selected-ink)"
+                              : "var(--spark-text-secondary)",
+                          fontWeight: sortBy === k ? 600 : 500,
+                        }}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                       <input
@@ -1506,6 +1731,7 @@ const Inner: React.FC = () => {
                         onClick={() => {
                           setActiveTab("all");
                           setQuickFilter("all");
+                          setSearchQuery("");
                         }}
                         className="underline cursor-pointer"
                         style={{ color: "var(--spark-text-secondary)" }}
@@ -1544,6 +1770,7 @@ const Inner: React.FC = () => {
                       onClick={() => {
                         setActiveTab("all");
                         setQuickFilter("all");
+                        setSearchQuery("");
                       }}
                       className="text-xs underline cursor-pointer"
                       style={{ color: "var(--spark-text-secondary)" }}
@@ -1953,40 +2180,97 @@ const Inner: React.FC = () => {
                 {selectedUuids.size} selected
               </span>
               <div className="flex items-center gap-2 flex-wrap">
-                {bulkApprovableCount > 0 ? (
-                  <ActionMorphButton
-                    phase={bulkPhase}
-                    pendingLabel={`Approving ${bulkApprovableCount}…`}
-                    successLabel="Approved"
-                    onClick={() => void handleBulkApprove()}
-                    className="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer"
-                    style={{
-                      background: "var(--spark-lime)",
-                      color: "var(--spark-on-accent)",
-                    }}
-                  >
-                    Approve {bulkApprovableCount}
-                  </ActionMorphButton>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => dismissMany([...selectedUuids])}
-                  className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
-                  style={{
-                    border: "1px solid var(--spark-border)",
-                    color: "var(--spark-text)",
-                  }}
-                >
-                  Dismiss {selectedUuids.size}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedUuids(new Set())}
-                  className="underline px-1.5 cursor-pointer"
-                  style={{ color: "var(--spark-text-secondary)" }}
-                >
-                  Clear
-                </button>
+                {bulkDeclineOpen ? (
+                  <>
+                    <input
+                      type="text"
+                      value={bulkDeclineReason}
+                      onChange={(e) => setBulkDeclineReason(e.target.value)}
+                      placeholder="Shared decline note (optional)…"
+                      aria-label="Bulk decline reason"
+                      className="rounded-lg px-2.5 py-1.5 text-xs min-w-[180px]"
+                      style={{
+                        background: "var(--spark-bg)",
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={bulkPhase !== "idle"}
+                      onClick={() => void handleBulkDecline()}
+                      className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer disabled:opacity-50"
+                      style={{
+                        background: "var(--spark-badge-alert-bg, var(--spark-orange))",
+                        color: "var(--spark-badge-alert-ink, #ffffff)",
+                      }}
+                    >
+                      Confirm decline {bulkApprovableCount}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBulkDeclineOpen(false);
+                        setBulkDeclineReason("");
+                      }}
+                      className="underline px-1 cursor-pointer"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {bulkApprovableCount > 0 ? (
+                      <>
+                        <ActionMorphButton
+                          phase={bulkPhase}
+                          pendingLabel={`Approving ${bulkApprovableCount}…`}
+                          successLabel="Approved"
+                          onClick={() => void handleBulkApprove()}
+                          className="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer"
+                          style={{
+                            background: "var(--spark-lime)",
+                            color: "var(--spark-on-accent)",
+                          }}
+                        >
+                          Approve {bulkApprovableCount}
+                        </ActionMorphButton>
+                        <button
+                          type="button"
+                          disabled={bulkPhase !== "idle"}
+                          onClick={() => setBulkDeclineOpen(true)}
+                          className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer disabled:opacity-50"
+                          style={{
+                            border: "1px solid rgba(239,90,42,0.45)",
+                            color: "var(--spark-flag-ink, var(--spark-orange))",
+                          }}
+                        >
+                          Decline {bulkApprovableCount}
+                        </button>
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => dismissMany([...selectedUuids])}
+                      className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
+                      style={{
+                        border: "1px solid var(--spark-border)",
+                        color: "var(--spark-text)",
+                      }}
+                    >
+                      Dismiss {selectedUuids.size}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedUuids(new Set())}
+                      className="underline px-1.5 cursor-pointer"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      Clear
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ) : undoBanner ? (

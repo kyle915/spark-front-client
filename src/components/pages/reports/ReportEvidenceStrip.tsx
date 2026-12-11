@@ -15,6 +15,10 @@ import { recapsLabel } from "@/lib/feedbackThemes";
 import { leadThemes } from "@/lib/reportEvidence";
 import { topBrands } from "@/lib/commentInsights";
 import { shelfFigures } from "@/lib/shelfSummary";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const TEXT = { color: "var(--spark-text)" } as const;
@@ -114,6 +118,8 @@ const VoiceCard: React.FC<{
 };
 
 const VoiceCardPreloader: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const [themesRef, loadThemes] = useQueryLoader<ThemesQuery>(
     TenantFeedbackThemesQuery,
   );
@@ -125,9 +131,12 @@ const VoiceCardPreloader: React.FC<Window> = ({ tenantId, startDate, endDate }) 
   useEffect(() => {
     const vars = { tenantId, startDate, endDate };
     loadThemes(vars, { fetchPolicy: "store-or-network" });
-    loadMentions(vars, { fetchPolicy: "store-or-network" });
+    loadMentions(
+      { ...vars, ...territoryArgs },
+      { fetchPolicy: "store-or-network" },
+    );
     loadShelf(vars, { fetchPolicy: "store-or-network" });
-  }, [tenantId, startDate, endDate, loadThemes, loadMentions, loadShelf]);
+  }, [tenantId, startDate, endDate, territoryArgs, loadThemes, loadMentions, loadShelf]);
 
   if (!themesRef || !mentionsRef || !shelfRef) return null;
   return (
