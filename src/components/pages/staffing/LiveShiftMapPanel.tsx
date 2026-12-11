@@ -1,7 +1,13 @@
-import React, { useMemo, useState } from "react";
-import { InfoWindow, Map as GMap } from "@vis.gl/react-google-maps";
+import React, { useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
+import { Map as GMap } from "@vis.gl/react-google-maps";
 import { FIT_PADDING, fitTarget, US_DEFAULT } from "@/shared/map/mapFit";
-import { PIN_INK, dotPinSvg } from "@/shared/map/markerIcons";
+import {
+  MapOverlayAnchor,
+  SparkMapPopoverShell,
+} from "@/shared/map/MapOverlayAnchor";
+import { mapDirectionsHref } from "@/shared/map/mapPopoverPlacement";
+import { dotPinSvg } from "@/shared/map/markerIcons";
 import {
   SparkGoogleClusters,
   type SparkGooglePin,
@@ -13,6 +19,8 @@ import {
   useMapsAuthFailure,
 } from "@/shared/map/SparkMapProvider";
 import { sparkMapBackground, sparkMapStyle } from "@/shared/map/sparkMapStyle";
+import { useAuthStore } from "@/store/authStore";
+import { useStoreSheetStore } from "@/store/storeSheetStore";
 import type { LiveShiftMapPoint } from "./liveBoardFilters";
 
 const PIN_SVG_BY_TONE: Record<LiveShiftMapPoint["tone"], string> = {
@@ -30,6 +38,9 @@ export const LiveShiftMapPanel: React.FC<{
 }> = ({ points, tone = "dark", defaultOpen = false }) => {
   const [open, setOpen] = useState(defaultOpen);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const arrowRef = useRef<HTMLSpanElement | null>(null);
+  const hasWorkspaceSession = Boolean(useAuthStore((s) => s.token));
   const apiKey = getGoogleMapsApiKey();
   const authFailed = useMapsAuthFailure();
 
@@ -49,16 +60,19 @@ export const LiveShiftMapPanel: React.FC<{
     () => points.map((p) => ({ lat: p.lat, lng: p.lng })),
     [points],
   );
+  const initial = useMemo(() => fitTarget(latLngs), [latLngs]);
 
   if (points.length === 0 || !apiKey || authFailed) return null;
 
-  const initial = fitTarget(latLngs);
   const selectedPoint = selectedId
     ? (points.find((p) => p.id === selectedId) ?? null)
     : null;
   const mapStyles = sparkMapStyle(tone);
   const mapBg = sparkMapBackground(tone);
   const isLight = tone === "light";
+  const arrowBorderColor = isLight
+    ? "rgba(20, 22, 15, 0.14)"
+    : "rgba(255, 255, 255, 0.14)";
 
   return (
     <div
@@ -131,6 +145,7 @@ export const LiveShiftMapPanel: React.FC<{
               ? "1px solid var(--spark-border, rgba(20, 22, 15, 0.1))"
               : "1px solid var(--spark-border)",
             position: "relative",
+            overflow: "hidden",
           }}
         >
           <SparkMapProvider apiKey={apiKey}>
@@ -161,6 +176,7 @@ export const LiveShiftMapPanel: React.FC<{
               mapTypeControl={false}
               streetViewControl={false}
               clickableIcons={false}
+              onClick={() => setSelectedId(null)}
               style={{ width: "100%", height: "100%" }}
             >
               <SparkGoogleClusters
@@ -168,24 +184,85 @@ export const LiveShiftMapPanel: React.FC<{
                 onSelect={setSelectedId}
                 groupNoun="shifts"
               />
-              {selectedPoint ? (
-                <InfoWindow
-                  key={`live-pt-${selectedPoint.id}`}
-                  position={{ lat: selectedPoint.lat, lng: selectedPoint.lng }}
-                  pixelOffset={[0, -10]}
-                  onCloseClick={() => setSelectedId(null)}
-                >
-                  <div style={{ minWidth: 140, color: PIN_INK, fontSize: 13 }}>
-                    <p style={{ margin: 0, fontWeight: 700 }}>
-                      {selectedPoint.title}
-                    </p>
-                    <p style={{ margin: "2px 0 0", fontSize: 12 }}>
-                      {selectedPoint.subtitle}
-                    </p>
-                  </div>
-                </InfoWindow>
-              ) : null}
+              <MapOverlayAnchor
+                position={
+                  selectedPoint
+                    ? { lat: selectedPoint.lat, lng: selectedPoint.lng }
+                    : null
+                }
+                cardRef={cardRef}
+                arrowRef={arrowRef}
+                pinOffset={16}
+                arrowBorderColor={arrowBorderColor}
+              />
             </GMap>
+
+            <SparkMapPopoverShell
+              open={Boolean(selectedPoint)}
+              onClose={() => setSelectedId(null)}
+              cardRef={cardRef}
+              arrowRef={arrowRef}
+              tone={tone}
+              eyebrow={selectedPoint?.kind === "ba_gps" ? "Live BA GPS" : "Live shift"}
+              title={selectedPoint?.title ?? ""}
+              testId="live-shift-map-pin-card"
+            >
+              {selectedPoint ? (
+                <div className="space-y-1.5">
+                  <p className="m-0 text-[12px]">{selectedPoint.subtitle}</p>
+                  {hasWorkspaceSession && selectedPoint.address ? (
+                    <p
+                      className="m-0 text-[11px]"
+                      style={{
+                        color: isLight ? "#5c6154" : "#92978c",
+                      }}
+                    >
+                      {selectedPoint.address}
+                    </p>
+                  ) : null}
+                  <div
+                    className="flex flex-wrap items-center gap-2 pt-2 mt-2"
+                    style={{ borderTop: `1px solid ${arrowBorderColor}` }}
+                  >
+                    {hasWorkspaceSession && selectedPoint.requestUuid ? (
+                      <Link
+                        to={`/request/view/${selectedPoint.requestUuid}`}
+                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold no-underline"
+                      >
+                        Open request
+                      </Link>
+                    ) : null}
+                    {hasWorkspaceSession && selectedPoint.storeName ? (
+                      <button
+                        type="button"
+                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-medium"
+                        onClick={() =>
+                          useStoreSheetStore.getState().openStoreSheet({
+                            storeName: selectedPoint.storeName!,
+                            address: selectedPoint.address ?? null,
+                            fallbackTitle: selectedPoint.storeName!,
+                          })
+                        }
+                      >
+                        Store details
+                      </button>
+                    ) : null}
+                    <a
+                      href={mapDirectionsHref({
+                        lat: selectedPoint.lat,
+                        lng: selectedPoint.lng,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                      style={{ color: isLight ? "#3f4338" : "#c8ccc2" }}
+                    >
+                      Directions ↗
+                    </a>
+                  </div>
+                </div>
+              ) : null}
+            </SparkMapPopoverShell>
           </SparkMapProvider>
         </div>
       ) : null}

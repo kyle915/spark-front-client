@@ -3,7 +3,7 @@
  * views for an Activation Plan's scheduled stops & case drops.
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Map as GoogleMap } from "@vis.gl/react-google-maps";
 import { CalendarDays, MapPin, Plus } from "lucide-react";
 import { requestDateKey } from "@/lib/requestDateKey";
@@ -16,16 +16,23 @@ import {
   type PlanChannelKey,
 } from "./planChannels";
 import {
+  SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
   SparkMapFallback,
   SparkMapProvider,
   getGoogleMapsApiKey,
   useMapsAuthFailure,
 } from "@/shared/map/SparkMapProvider";
 import { MapCamera } from "@/shared/map/MapCamera";
+import {
+  MapOverlayAnchor,
+  SparkMapPopoverShell,
+} from "@/shared/map/MapOverlayAnchor";
+import { mapDirectionsHref } from "@/shared/map/mapPopoverPlacement";
 import { SvgMarker } from "@/shared/map/SvgMarker";
 import { dotPinSvg } from "@/shared/map/markerIcons";
 import { useSparkMapStyle } from "@/shared/map/useSparkMapStyle";
 import { US_DEFAULT, type LatLng } from "@/shared/map/mapFit";
+import { useStoreSheetStore } from "@/store/storeSheetStore";
 
 export interface PlanScheduleRow {
   id: string;
@@ -388,6 +395,8 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
     null,
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const arrowRef = useRef<HTMLSpanElement | null>(null);
 
   const { plotted, unplotted } = useMemo(() => {
     const withPos: Array<{
@@ -428,6 +437,11 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
     const set = new Set<PlanChannelKey>(plotted.map((p) => p.channel));
     return PLAN_CHANNEL_ORDER.filter((ch) => set.has(ch));
   }, [plotted]);
+
+  const selectedPlotted = useMemo(
+    () => (selectedId ? (plotted.find((p) => p.row.id === selectedId) ?? null) : null),
+    [plotted, selectedId],
+  );
 
   if (rows.length === 0) {
     return (
@@ -508,6 +522,7 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
             <GoogleMap
               defaultCenter={US_DEFAULT.center}
               defaultZoom={US_DEFAULT.zoom}
+              internalUsageAttributionIds={SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS}
               styles={styles}
               backgroundColor={backgroundColor}
               gestureHandling="greedy"
@@ -515,6 +530,8 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
               streetViewControl={false}
               mapTypeControl={false}
               fullscreenControl={false}
+              clickableIcons={false}
+              onClick={() => setSelectedId(null)}
               className="w-full h-full"
             >
               <MapCamera
@@ -541,12 +558,104 @@ export const PlanCoverageMapView: React.FC<PlanCoverageMapViewProps> = ({
                         position,
                         n: (prev?.n ?? 0) + 1,
                       }));
-                      onSelectRow?.(row);
                     }}
                   />
                 );
               })}
+              <MapOverlayAnchor
+                position={selectedPlotted ? selectedPlotted.position : null}
+                cardRef={cardRef}
+                arrowRef={arrowRef}
+                pinOffset={16}
+              />
             </GoogleMap>
+
+            <SparkMapPopoverShell
+              open={Boolean(selectedPlotted)}
+              onClose={() => setSelectedId(null)}
+              cardRef={cardRef}
+              arrowRef={arrowRef}
+              tone="theme"
+              eyebrow={
+                selectedPlotted ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="inline-block w-2 h-2 rounded-full"
+                      style={{
+                        background: PLAN_CHANNELS[selectedPlotted.channel].pinColor,
+                      }}
+                      aria-hidden="true"
+                    />
+                    {PLAN_CHANNELS[selectedPlotted.channel].shortLabel}
+                    {rowDateIso(selectedPlotted.row)
+                      ? ` · ${formatShortDay(rowDateIso(selectedPlotted.row)!)}`
+                      : ""}
+                  </span>
+                ) : null
+              }
+              title={selectedPlotted ? rowVenue(selectedPlotted.row) : ""}
+              testId="plan-map-pin-card"
+            >
+              {selectedPlotted ? (
+                <div className="space-y-1.5">
+                  {selectedPlotted.row.address ? (
+                    <p
+                      className="m-0 text-[11px]"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {selectedPlotted.row.address}
+                    </p>
+                  ) : null}
+                  <p className="m-0 text-[12px] tab-num">
+                    {selectedPlotted.row.status?.name || "Scheduled"}
+                    {parseCasesCount(selectedPlotted.row.casesToBeShipped)
+                      ? ` · ${parseCasesCount(selectedPlotted.row.casesToBeShipped)} cs`
+                      : ""}
+                    {selectedPlotted.row.recapsFiledCount
+                      ? ` · ${selectedPlotted.row.recapsFiledCount} recap${selectedPlotted.row.recapsFiledCount === 1 ? "" : "s"}`
+                      : ""}
+                  </p>
+                  <div
+                    className="flex flex-wrap items-center gap-2 pt-2 mt-2"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
+                    {onSelectRow ? (
+                      <button
+                        type="button"
+                        className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold"
+                        onClick={() => onSelectRow(selectedPlotted.row)}
+                      >
+                        Inspect stop
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-medium"
+                      onClick={() =>
+                        useStoreSheetStore.getState().openStoreSheet({
+                          requestId: selectedPlotted.row.id,
+                          storeName: rowVenue(selectedPlotted.row),
+                          address: selectedPlotted.row.address || null,
+                          state: selectedPlotted.row.state?.code ?? null,
+                          fallbackTitle: rowVenue(selectedPlotted.row),
+                        })
+                      }
+                    >
+                      Store details
+                    </button>
+                    <a
+                      href={mapDirectionsHref(selectedPlotted.position)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      Directions ↗
+                    </a>
+                  </div>
+                </div>
+              ) : null}
+            </SparkMapPopoverShell>
           </SparkMapProvider>
         )}
       </div>

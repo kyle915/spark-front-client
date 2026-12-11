@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s32",
+    date: "December 10, 2026",
+    title: "Unified Map Pin Cards, Store Profile Briefs & Filters, Inline Field Plan Editing & Sortable Stock Ledgers",
+    items: [
+      "Upgraded every live field, schedule, activation plan, and campaign report map with theme-matched pin cards and 1-click Store Details and Directions actions, and finished rolling out Spark's resilient photo loader (with automatic iPhone photo decoding and click-to-retry) across Store Profiles, shared Store Dossiers, shared Field Program pages, and review drawers.",
+      "Field Marketing Plans now open Forecast and Log editors inline directly beneath the active row (with Enter to save and Escape to close), tuck secondary row actions into a quiet overflow menu, and add clickable column sorting with a sticky Filtered Totals footer.",
+      "Store Profiles add 1-click Copy Store Brief (including active field signals and shopper quotes), SKU-scoped Build Buyer Deck handoffs, and Visit History filter pills (All, With photos, Shelf / OOS signal, Upcoming); Sample Stock and Demo Costs & Finance Exceptions add clickable column sorting, sticky filtered totals, instant search, and 1-click Spend & Reconciliation Briefs.",
+    ],
+  },
+  {
     id: "2026-12-10s31",
     date: "December 10, 2026",
     title: "Account Map Store Selection Stability, Smoother Pin Popovers & Cleaner Map Controls",

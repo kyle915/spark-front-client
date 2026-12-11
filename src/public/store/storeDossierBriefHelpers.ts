@@ -30,6 +30,19 @@ export interface StoreDossierBriefStore {
     readonly samples: number;
     readonly sold?: number | null;
   }>;
+  readonly fieldSignals?: {
+    readonly hasSignals?: boolean | null;
+    readonly managerContact?: string | null;
+    readonly managerNote?: string | null;
+    readonly reorderDetail?: string | null;
+    readonly competitorBrand?: string | null;
+    readonly competitorDetail?: string | null;
+    readonly stockoutDetail?: string | null;
+  } | null;
+  readonly comments?: ReadonlyArray<{
+    readonly text: string;
+    readonly kind?: string | null;
+  }> | null;
 }
 
 function fmtSigned(val: number | null | undefined, suffix: string): string | null {
@@ -118,5 +131,212 @@ export function formatStoreDossierBrief(
     }
   }
 
+  if (store.fieldSignals?.hasSignals) {
+    const sigLines: string[] = [];
+    if (store.fieldSignals.stockoutDetail?.trim()) {
+      sigLines.push(`• Stockout risk: ${store.fieldSignals.stockoutDetail.trim()}`);
+    }
+    if (store.fieldSignals.reorderDetail?.trim()) {
+      sigLines.push(`• Reorder opportunity: ${store.fieldSignals.reorderDetail.trim()}`);
+    }
+    if (
+      store.fieldSignals.competitorBrand?.trim() ||
+      store.fieldSignals.competitorDetail?.trim()
+    ) {
+      const comp = [
+        store.fieldSignals.competitorBrand?.trim(),
+        store.fieldSignals.competitorDetail?.trim(),
+      ]
+        .filter(Boolean)
+        .join(" — ");
+      sigLines.push(`• Competitor activity: ${comp}`);
+    }
+    if (
+      store.fieldSignals.managerContact?.trim() ||
+      store.fieldSignals.managerNote?.trim()
+    ) {
+      const mgr = [
+        store.fieldSignals.managerContact?.trim(),
+        store.fieldSignals.managerNote?.trim(),
+      ]
+        .filter(Boolean)
+        .join(": ");
+      sigLines.push(`• Store manager note: ${mgr}`);
+    }
+    if (sigLines.length > 0) {
+      lines.push("", "Field signals:", ...sigLines);
+    }
+  }
+
+  const quotes = (store.comments ?? [])
+    .map((c) => c.text?.trim())
+    .filter((t): t is string => Boolean(t))
+    .slice(0, 2);
+  if (quotes.length > 0) {
+    lines.push("", "Shopper feedback:");
+    for (const q of quotes) {
+      lines.push(`• "${q}"`);
+    }
+  }
+
   return lines.join("\n");
+}
+
+export type StoreVisitQuickFilter =
+  | "all"
+  | "with_photos"
+  | "shelf_signal"
+  | "upcoming";
+
+export interface StoreProfileVisitLike {
+  readonly eventUuid: string;
+  readonly date?: string | null;
+  readonly status: string;
+  readonly recapUuid?: string | null;
+}
+
+export interface StoreProfilePhotoLike {
+  readonly recapUuid?: string | null;
+  readonly eventDate?: string | null;
+}
+
+export interface StoreProfileShelfCheckLike {
+  readonly recapUuid?: string | null;
+  readonly eventDate?: string | null;
+  readonly productOnShelf?: string | null;
+  readonly priceTagVisible?: string | null;
+  readonly outOfStockGap?: string | null;
+}
+
+export interface StoreProfileSignalsDatesLike {
+  readonly hasSignals?: boolean;
+  readonly stockoutDate?: string | null;
+  readonly reorderDate?: string | null;
+  readonly competitorDate?: string | null;
+  readonly managerDate?: string | null;
+}
+
+export interface StoreVisitClassification<T extends StoreProfileVisitLike> {
+  counts: Record<StoreVisitQuickFilter, number>;
+  filtered: T[];
+  photoInfoByVisitUuid: Map<string, { count: number; firstIndex: number }>;
+  shelfSignalVisitUuids: Set<string>;
+}
+
+function isoDay(raw: string | null | undefined): string {
+  return raw ? String(raw).slice(0, 10) : "";
+}
+
+export function classifyAndFilterStoreVisits<T extends StoreProfileVisitLike>(
+  visits: ReadonlyArray<T>,
+  filter: StoreVisitQuickFilter,
+  ctx: {
+    photos?: ReadonlyArray<StoreProfilePhotoLike> | null;
+    recentShelfChecks?: ReadonlyArray<StoreProfileShelfCheckLike> | null;
+    fieldSignals?: StoreProfileSignalsDatesLike | null;
+  },
+): StoreVisitClassification<T> {
+  const photos = ctx.photos ?? [];
+  const checks = ctx.recentShelfChecks ?? [];
+  const signals = ctx.fieldSignals ?? null;
+
+  const photoByRecap = new Map<string, { count: number; firstIndex: number }>();
+  const photoByDay = new Map<string, { count: number; firstIndex: number }>();
+  photos.forEach((p, idx) => {
+    const r = p.recapUuid?.trim();
+    if (r) {
+      const cur = photoByRecap.get(r);
+      if (cur) cur.count += 1;
+      else photoByRecap.set(r, { count: 1, firstIndex: idx });
+    }
+    const day = isoDay(p.eventDate);
+    if (day) {
+      const cur = photoByDay.get(day);
+      if (cur) cur.count += 1;
+      else photoByDay.set(day, { count: 1, firstIndex: idx });
+    }
+  });
+
+  const shelfRecapUuids = new Set<string>();
+  const shelfDays = new Set<string>();
+  for (const chk of checks) {
+    const hasAudit = Boolean(
+      chk.outOfStockGap === "yes" ||
+        chk.productOnShelf === "no" ||
+        chk.priceTagVisible === "no" ||
+        chk.productOnShelf ||
+        chk.outOfStockGap,
+    );
+    if (!hasAudit) continue;
+    if (chk.recapUuid?.trim()) shelfRecapUuids.add(chk.recapUuid.trim());
+    const d = isoDay(chk.eventDate);
+    if (d) shelfDays.add(d);
+  }
+  if (signals?.hasSignals) {
+    for (const raw of [
+      signals.stockoutDate,
+      signals.reorderDate,
+      signals.competitorDate,
+      signals.managerDate,
+    ]) {
+      const d = isoDay(raw);
+      if (d) shelfDays.add(d);
+    }
+  }
+
+  const photoInfoByVisitUuid = new Map<
+    string,
+    { count: number; firstIndex: number }
+  >();
+  const shelfSignalVisitUuids = new Set<string>();
+  const counts: Record<StoreVisitQuickFilter, number> = {
+    all: visits.length,
+    with_photos: 0,
+    shelf_signal: 0,
+    upcoming: 0,
+  };
+
+  for (const v of visits) {
+    const r = v.recapUuid?.trim() ?? "";
+    const d = isoDay(v.date);
+    const photoInfo =
+      (r ? photoByRecap.get(r) : undefined) ??
+      (!r && d ? photoByDay.get(d) : undefined);
+    if (photoInfo && photoInfo.count > 0) {
+      photoInfoByVisitUuid.set(v.eventUuid, photoInfo);
+      counts.with_photos += 1;
+    }
+
+    const hasSignal =
+      (r !== "" && shelfRecapUuids.has(r)) || (d !== "" && shelfDays.has(d));
+    if (hasSignal) {
+      shelfSignalVisitUuids.add(v.eventUuid);
+      counts.shelf_signal += 1;
+    }
+
+    if (v.status === "upcoming") {
+      counts.upcoming += 1;
+    }
+  }
+
+  const filtered = visits.filter((v) => {
+    switch (filter) {
+      case "with_photos":
+        return photoInfoByVisitUuid.has(v.eventUuid);
+      case "shelf_signal":
+        return shelfSignalVisitUuids.has(v.eventUuid);
+      case "upcoming":
+        return v.status === "upcoming";
+      case "all":
+      default:
+        return true;
+    }
+  });
+
+  return {
+    counts,
+    filtered,
+    photoInfoByVisitUuid,
+    shelfSignalVisitUuids,
+  };
 }

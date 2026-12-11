@@ -22,7 +22,7 @@ const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
 import IgniteStaffingQueuePanel from "@/components/staffing/IgniteStaffingQueuePanel";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import {
@@ -31,6 +31,12 @@ import {
   defaultClientScope,
   tenantKey,
 } from "./staffingBoardScope";
+import {
+  countStaffingQuickFilters,
+  formatOpenShiftsDispatchBrief,
+  matchesStaffingQuickFilter,
+  type StaffingQuickFilter,
+} from "./staffingPayrollHelpers";
 import { parseMondayOfDateYmd } from "@/components/dashboard/staffingGlanceHelpers";
 
 /**
@@ -290,16 +296,17 @@ const Inner: React.FC<{
   const [brandFilter, setBrandFilter] = useState(() =>
     defaultClientScope(tenantId),
   );
-  const [unstaffedOnly, setUnstaffedOnly] = useState(
-    () => filterParam === "unstaffed",
+  const [quickFilter, setQuickFilter] = useState<StaffingQuickFilter>(() =>
+    filterParam === "unstaffed" ? "unstaffed" : "all",
   );
   useEffect(() => {
     if (filterParam === "unstaffed") {
-      setUnstaffedOnly(true);
+      setQuickFilter("unstaffed");
     }
   }, [filterParam]);
   const [view, setView] = useState<"venue" | "person">("venue");
   const [venueQuery, setVenueQuery] = useState("");
+  const [briefCopied, setBriefCopied] = useState(false);
 
   const data = useLazyLoadQuery<StaffingBoardQueryType>(
     StaffingBoardQuery,
@@ -326,23 +333,63 @@ const Inner: React.FC<{
       .map(([key, name]) => ({ key, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [allShifts, currentKey, tenantMeta?.requestUrlName, tenantSlug]);
+  const brandScopedShifts: Shift[] = useMemo(() => {
+    if (!brandFilter) return allShifts;
+    return allShifts.filter((s) => tenantKey(s.tenantId) === brandFilter);
+  }, [allShifts, brandFilter]);
+
+  const quickCounts = useMemo(
+    () => countStaffingQuickFilters(brandScopedShifts),
+    [brandScopedShifts],
+  );
+
   const shifts: Shift[] = useMemo(() => {
     const q = venueQuery.trim().toLowerCase();
-    return allShifts.filter((s) => {
-      if (brandFilter && tenantKey(s.tenantId) !== brandFilter) return false;
-      if (unstaffedOnly && s.isStaffed) return false;
+    return brandScopedShifts.filter((s) => {
+      if (!matchesStaffingQuickFilter(s, quickFilter)) return false;
       if (q) {
-        const hay = `${s.store ?? ""} ${s.eventName ?? ""} ${s.address ?? ""}`.toLowerCase();
+        const assignedNames = s.assigned.map((a) => a.name).join(" ");
+        const hay =
+          `${s.store ?? ""} ${s.eventName ?? ""} ${s.address ?? ""} ${s.brandName ?? ""} ${assignedNames}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [allShifts, brandFilter, unstaffedOnly, venueQuery]);
-  const filtersActive = Boolean(brandFilter || unstaffedOnly || venueQuery.trim());
+  }, [brandScopedShifts, quickFilter, venueQuery]);
+  const filtersActive = Boolean(
+    brandFilter || quickFilter !== "all" || venueQuery.trim(),
+  );
   const clearFilters = () => {
     setBrandFilter(ALL_CLIENTS);
-    setUnstaffedOnly(false);
+    setQuickFilter("all");
     setVenueQuery("");
+  };
+
+  const scopeLabel = useMemo(() => {
+    if (!brandFilter) return "All clients";
+    return (
+      brands.find((b) => b.key === brandFilter)?.name ||
+      tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) ||
+      "Selected client"
+    );
+  }, [brandFilter, brands, tenantMeta?.requestUrlName, tenantSlug]);
+
+  const handleCopyOpenBrief = async () => {
+    const rangeLabel = `${startDate} to ${endDate}`;
+    const text = formatOpenShiftsDispatchBrief({
+      scopeLabel,
+      rangeLabel,
+      shifts,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setBriefCopied(true);
+      setBanner({ ok: true, text: "Open shifts dispatch brief copied to clipboard." });
+      window.setTimeout(() => setBriefCopied(false), 2200);
+      window.setTimeout(() => setBanner(null), 4000);
+    } catch {
+      setBanner({ ok: false, text: "Could not copy open shifts brief." });
+    }
   };
 
   const [assign, setAssign] = useState<AssignTarget | null>(null);
@@ -496,20 +543,43 @@ const Inner: React.FC<{
           {shifts.length} shift{shifts.length === 1 ? "" : "s"}{" "}
           {filtersActive ? `shown · ${allShifts.length} this week` : "this week"}
         </span>
-        <button
-          hidden={view === "person"}
-          onClick={() => (bulkBarVisible ? exitBulk() : setBulkMode(true))}
-          className="mono text-[11px] ml-auto rounded-full cursor-pointer"
-          style={{
-            letterSpacing: "0.1em",
-            padding: "4px 12px",
-            color: bulkBarVisible ? "var(--spark-selected-ink)" : "var(--spark-ok-ink)",
-            background: bulkBarVisible ? "var(--spark-selected-bg)" : "transparent",
-            border: `1px solid ${bulkBarVisible ? "var(--spark-ok-ink)" : "var(--spark-ok-border, rgba(var(--spark-accent-rgb),0.35))"}`,
-          }}
-        >
-          {bulkBarVisible ? "Clear selection" : "Bulk assign"}
-        </button>
+        <div className="ml-auto flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            data-testid="staffing-copy-open-brief-btn"
+            onClick={() => void handleCopyOpenBrief()}
+            className="mono text-[11px] rounded-full inline-flex items-center gap-1.5 cursor-pointer"
+            style={{
+              letterSpacing: "0.08em",
+              padding: "4px 12px",
+              color: "var(--spark-text)",
+              background: "transparent",
+              border: "1px solid var(--spark-border)",
+            }}
+            title="Copy unstaffed shifts in this view grouped by date for recruiter threads"
+          >
+            {briefCopied ? (
+              <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+            ) : (
+              <Copy size={12} strokeWidth={1.9} aria-hidden="true" />
+            )}
+            <span>{briefCopied ? "Brief copied" : "Copy Open Shifts Brief"}</span>
+          </button>
+          <button
+            hidden={view === "person"}
+            onClick={() => (bulkBarVisible ? exitBulk() : setBulkMode(true))}
+            className="mono text-[11px] rounded-full cursor-pointer"
+            style={{
+              letterSpacing: "0.1em",
+              padding: "4px 12px",
+              color: bulkBarVisible ? "var(--spark-selected-ink)" : "var(--spark-ok-ink)",
+              background: bulkBarVisible ? "var(--spark-selected-bg)" : "transparent",
+              border: `1px solid ${bulkBarVisible ? "var(--spark-ok-ink)" : "var(--spark-ok-border, rgba(var(--spark-accent-rgb),0.35))"}`,
+            }}
+          >
+            {bulkBarVisible ? "Clear selection" : "Bulk assign"}
+          </button>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 mb-4 flex-wrap">
@@ -553,29 +623,78 @@ const Inner: React.FC<{
         <input
           value={venueQuery}
           onChange={(e) => setVenueQuery(e.target.value)}
-          placeholder="Search store or address"
-          aria-label="Search store or address"
+          placeholder="Search venue, brand, BA, or address"
+          aria-label="Search venue, brand, BA, or address"
           className="text-sm rounded-xl px-3 py-2"
           style={{
             background: "transparent",
             color: "var(--spark-text)",
             border: "1px solid var(--spark-border)",
-            minWidth: 220,
+            minWidth: 230,
           }}
         />
-        <button
-          type="button"
-          onClick={() => setUnstaffedOnly((v) => !v)}
-          aria-pressed={unstaffedOnly}
-          className="text-sm rounded-xl px-3 py-2 font-semibold"
-          style={{
-            color: unstaffedOnly ? "var(--spark-on-accent)" : "var(--spark-text)",
-            background: unstaffedOnly ? "var(--spark-orange)" : "transparent",
-            border: `1px solid ${unstaffedOnly ? "var(--spark-orange)" : "var(--spark-border)"}`,
-          }}
+        <div
+          data-testid="staffing-quick-filter-pills"
+          className="flex items-center gap-1.5 flex-wrap"
+          role="group"
+          aria-label="Filter staffing status"
         >
-          Unstaffed only
-        </button>
+          {(
+            [
+              { key: "all", label: "All", n: quickCounts.all, warn: false },
+              {
+                key: "unstaffed",
+                label: "Unstaffed",
+                n: quickCounts.unstaffed,
+                warn: quickCounts.unstaffed > 0,
+              },
+              {
+                key: "next_72h_gaps",
+                label: "Next 72h gaps",
+                n: quickCounts.next_72h_gaps,
+                warn: quickCounts.next_72h_gaps > 0,
+              },
+              {
+                key: "staffed",
+                label: "Fully staffed",
+                n: quickCounts.staffed,
+                warn: false,
+              },
+            ] as const
+          ).map((pill) => {
+            const active = quickFilter === pill.key;
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                onClick={() => setQuickFilter(pill.key)}
+                aria-pressed={active}
+                className="text-xs rounded-full px-3 py-1.5 font-semibold tab-num cursor-pointer transition"
+                style={
+                  active
+                    ? {
+                        color: pill.warn
+                          ? "var(--spark-on-accent)"
+                          : "var(--spark-surface)",
+                        background: pill.warn
+                          ? "var(--spark-orange)"
+                          : "var(--spark-text)",
+                        border: `1px solid ${pill.warn ? "var(--spark-orange)" : "var(--spark-text)"}`,
+                      }
+                    : {
+                        color: pill.warn
+                          ? "var(--spark-orange)"
+                          : "var(--spark-text-secondary)",
+                        background: "transparent",
+                        border: `1px solid ${pill.warn ? "rgba(239,90,42,0.4)" : "var(--spark-border)"}`,
+                      }
+                }
+              >
+                {pill.label} · {pill.n}
+              </button>
+            );
+          })}
+        </div>
         {filtersActive && (
           <button
             type="button"

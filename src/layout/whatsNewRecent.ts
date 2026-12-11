@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s32o",
+    date: "December 10, 2026",
+    title: "Shared MapOverlayAnchor Across All 6 Maps, Complete RecapPhotoImg Rollout, Field Plan Inline Editors, Store Briefs & Ops/Finance Triage",
+    staffOnly: true,
+    items: [
+      "Extracted `src/shared/map/MapOverlayAnchor.tsx` (`MapOverlayAnchor` + `SparkMapPopoverShell`) and replaced stock Google `<InfoWindow>` bubbles across `TodayMapView.tsx`, `ClientLiveMapView.tsx`, `LiveShiftMapPanel.tsx`, `CampaignActivationMap.tsx`, `ShiftReplayPanel.tsx`, and `PlanCalendarAndMap.tsx` with memoized `points`/polylines and contextual Store details / Open event / Inspect stop / Directions actions; finished rolling out `RecapPhotoImg` across `SparkStoreProfile.tsx`, `PublicStoreDossier.tsx`, `PublicProgram.tsx`, `ApprovalStoreTriagePane.tsx`, and `RequestQuickPeekSheet.tsx` plus graceful initials fallbacks on broken BA headshots.",
+      "Upgraded `FieldMarketing.tsx` (`fieldMarketingBriefHelpers.ts`) with clickable `aria-sort` columns, inline `Forecast`/`Log` row editors (`Enter` save / `Esc` close), quiet `⋯` row overflow menus, sharper status contrast, and a responsive 13-column sticky Filtered Totals `<tfoot>`; upgraded `SparkStoreProfile.tsx` & `StoreSheet.tsx` with Copy Store Brief (field signals + shopper quotes), SKU-scoped Buyer Deck launch, and Visit History filter pills.",
+      "Added `staffingPayrollHelpers.ts` powering 4 quick-filter pills (`All`, `Unstaffed`, `Next 72h gaps`, `Fully staffed`), expanded brand/BA search, and Copy Open Shifts Brief on `SparkStaffingBoard.tsx`, plus lazy `SparkOverlay`, BA search, triage pills, sortable columns, sticky `<tfoot>`, and Copy Closeout Brief on `SparkPayroll.tsx`; added sortable runway/totals tables on `ClientSampleStockPage.tsx` & `SparkInventory.tsx`, and search, sorting, KPI strip, CSV export, and Spend & Reconciliation Briefs on `DemoCostsPage.tsx` & `FinanceQueuePage.tsx`.",
+    ],
+  },
+  {
     id: "2026-12-10s31o",
     date: "December 10, 2026",
     title: "Fix Account Map Store-Click Freeze, 60Hz Pin-Hover Flicker & Store Profile Waterfall",
@@ -400,6 +411,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s32o",
+  "2026-12-10s32",
   "2026-12-10s31o",
   "2026-12-10s31",
   "2026-12-10s30o",

@@ -2,6 +2,8 @@ import {
   booksWithIgnite,
   hasLogged,
   isBooked,
+  rowStatus,
+  showsDays,
 } from "./fieldMarketingRules";
 import type { FmEvent, Kpi } from "./fieldMarketingTypes";
 
@@ -201,4 +203,159 @@ export function formatRmmFieldPlanBrief(opts: {
   }
 
   return lines.join("\n").trim();
+}
+
+export type FieldPlanSortKey =
+  | "date"
+  | "market"
+  | "rmm"
+  | "activity"
+  | "name"
+  | "days"
+  | "cans"
+  | "pours"
+  | "cases"
+  | "emails"
+  | "status";
+
+export type FieldPlanSortDir = "asc" | "desc";
+
+export interface FieldPlanRowMetrics {
+  days: number | null;
+  cans: number | null;
+  pours: number | null;
+  cases: number | null;
+  emails: number | null;
+}
+
+export function effectiveFieldPlanMetrics(row: FmEvent): FieldPlanRowMetrics {
+  return {
+    days: !showsDays(row.activity) || row.setupDay ? null : row.days,
+    cans: row.loggedFullCans ?? (row.plannedFullCans || null),
+    pours: row.loggedPourSamples ?? (row.plannedPourSamples || null),
+    cases: row.loggedCases,
+    emails: row.loggedEmails ?? (row.plannedEmails || null),
+  };
+}
+
+function compareNullableNum(
+  a: number | null,
+  b: number | null,
+  dir: FieldPlanSortDir,
+): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return dir === "asc" ? a - b : b - a;
+}
+
+function compareText(a: string, b: string, dir: FieldPlanSortDir): number {
+  const cmp = a.localeCompare(b, undefined, { sensitivity: "base" });
+  return dir === "asc" ? cmp : -cmp;
+}
+
+export function sortFieldPlanRows(
+  rows: readonly FmEvent[],
+  sortKey: FieldPlanSortKey,
+  sortDir: FieldPlanSortDir,
+): FmEvent[] {
+  const copy = [...rows];
+  copy.sort((a, b) => {
+    const ma = effectiveFieldPlanMetrics(a);
+    const mb = effectiveFieldPlanMetrics(b);
+    let cmp = 0;
+    switch (sortKey) {
+      case "date":
+        cmp = compareText(a.startsOn || "", b.startsOn || "", sortDir);
+        break;
+      case "market":
+        cmp = compareText(a.marketLabel || a.market || "", b.marketLabel || b.market || "", sortDir);
+        break;
+      case "rmm":
+        cmp = compareText(a.managerName || "", b.managerName || "", sortDir);
+        break;
+      case "activity":
+        cmp = compareText(a.activityLabel || a.activity || "", b.activityLabel || b.activity || "", sortDir);
+        break;
+      case "name":
+        cmp = compareText(a.name || "", b.name || "", sortDir);
+        break;
+      case "days":
+        cmp = compareNullableNum(ma.days, mb.days, sortDir);
+        break;
+      case "cans":
+        cmp = compareNullableNum(ma.cans, mb.cans, sortDir);
+        break;
+      case "pours":
+        cmp = compareNullableNum(ma.pours, mb.pours, sortDir);
+        break;
+      case "cases":
+        cmp = compareNullableNum(ma.cases, mb.cases, sortDir);
+        break;
+      case "emails":
+        cmp = compareNullableNum(ma.emails, mb.emails, sortDir);
+        break;
+      case "status":
+        cmp = compareText(rowStatus(a), rowStatus(b), sortDir);
+        break;
+    }
+    if (cmp !== 0) return cmp;
+    const dateTie = (b.startsOn || "").localeCompare(a.startsOn || "");
+    if (dateTie !== 0) return dateTie;
+    return (a.name || "").localeCompare(b.name || "");
+  });
+  return copy;
+}
+
+export interface FieldPlanSliceTotals {
+  rowCount: number;
+  bookedCount: number;
+  draftCount: number;
+  setupCount: number;
+  eventDays: number;
+  cans: number;
+  pours: number;
+  cases: number;
+  emails: number;
+  resultsCounted: number;
+}
+
+export function summarizeFieldPlanTotals(
+  rows: readonly FmEvent[],
+): FieldPlanSliceTotals {
+  let bookedCount = 0;
+  let draftCount = 0;
+  let setupCount = 0;
+  let eventDays = 0;
+  let cans = 0;
+  let pours = 0;
+  let cases = 0;
+  let emails = 0;
+  let resultsCounted = 0;
+
+  for (const row of rows) {
+    if (isFieldPlanBookedActive(row)) bookedCount += 1;
+    if (isFieldPlanDraft(row)) draftCount += 1;
+    if (row.setupDay) setupCount += 1;
+    const m = effectiveFieldPlanMetrics(row);
+    if (m.days != null) eventDays += m.days;
+    if (m.cans != null) cans += m.cans;
+    if (m.pours != null) pours += m.pours;
+    if (m.cases != null) cases += m.cases;
+    if (m.emails != null) emails += m.emails;
+    resultsCounted += row.resultsCounted || 0;
+  }
+
+  return {
+    rowCount: rows.length,
+    bookedCount,
+    draftCount,
+    setupCount,
+    eventDays,
+    cans,
+    pours,
+    cases,
+    emails,
+    resultsCounted,
+  };
 }

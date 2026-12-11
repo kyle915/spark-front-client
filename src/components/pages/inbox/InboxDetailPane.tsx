@@ -386,6 +386,9 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
           : null,
   }));
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
+  const [brokenHeadshots, setBrokenHeadshots] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const enrichment: InboxDetailEnrichment | null =
     initialEnrichment !== undefined
@@ -1077,16 +1080,31 @@ export const InboxDetailPane: React.FC<InboxDetailPaneProps> = ({
                         className="flex items-center justify-between gap-2"
                       >
                         <span className="flex items-center gap-2 min-w-0">
-                          {ba.headshotUrl && !isClient ? (
+                          {ba.headshotUrl &&
+                          !isClient &&
+                          !brokenHeadshots.has(ba.headshotUrl) ? (
                             <img
                               src={ba.headshotUrl}
                               alt={display}
-                              onError={(e) =>
+                              onError={(e) => {
                                 handleThumbError(
                                   e.currentTarget,
                                   ba.headshotUrl,
-                                )
-                              }
+                                );
+                                if (
+                                  e.currentTarget.dataset.sparkThumbStep ===
+                                    "done" &&
+                                  ba.headshotUrl
+                                ) {
+                                  const failedUrl = ba.headshotUrl;
+                                  setBrokenHeadshots((prev) => {
+                                    if (prev.has(failedUrl)) return prev;
+                                    const next = new Set(prev);
+                                    next.add(failedUrl);
+                                    return next;
+                                  });
+                                }
+                              }}
                               className="w-6 h-6 rounded-md object-cover shrink-0"
                             />
                           ) : (

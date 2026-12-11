@@ -21,6 +21,10 @@ import {
 import {
   computeRunwayBarMeta,
   format3plRestockBrief,
+  sortSampleStockItems,
+  summarizeSampleStockTotals,
+  type SampleStockSortDir,
+  type SampleStockSortKey,
 } from "./sampleStockRunwayHelpers";
 
 const META = { color: "var(--spark-text-meta)" } as const;
@@ -87,6 +91,8 @@ const SampleStockBody: React.FC<{
   const [marketFilter, setMarketFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [sortKey, setSortKey] = useState<SampleStockSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<SampleStockSortDir>("asc");
 
   const openShipmentDrawer = (stockUuid?: string) => {
     setSelectedUuid(stockUuid || stockItems[0]?.uuid || "");
@@ -116,6 +122,34 @@ const SampleStockBody: React.FC<{
       return true;
     });
   }, [stockItems, marketFilter, lowStockOnly, searchQuery]);
+
+  const sortedVisibleItems = useMemo(
+    () =>
+      sortKey ? sortSampleStockItems(visibleItems, sortKey, sortDir) : visibleItems,
+    [visibleItems, sortKey, sortDir],
+  );
+
+  const stockTotals = useMemo(
+    () => summarizeSampleStockTotals(sortedVisibleItems),
+    [sortedVisibleItems],
+  );
+
+  const toggleSort = (key: SampleStockSortKey) => {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir(
+        key === "runway" || key === "market" || key === "sku" ? "asc" : "desc",
+      );
+    }
+  };
+  const sortArrow = (key: SampleStockSortKey) =>
+    sortKey === key ? (sortDir === "asc" ? " ↑" : " ↓") : "";
+  const ariaSortFor = (
+    key: SampleStockSortKey,
+  ): "ascending" | "descending" | "none" =>
+    sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none";
 
   const selectedItem = useMemo(
     () => stockItems.find((i) => i.uuid === selectedUuid) ?? stockItems[0] ?? null,
@@ -321,7 +355,7 @@ const SampleStockBody: React.FC<{
               onClick={() => {
                 const brief = format3plRestockBrief({
                   brandName: tenantSlug || "Brand",
-                  items: visibleItems,
+                  items: sortedVisibleItems,
                 });
                 void navigator.clipboard
                   ?.writeText(brief)
@@ -355,7 +389,7 @@ const SampleStockBody: React.FC<{
                     "Est. Weeks of Supply",
                     "Projected Runout Date",
                   ],
-                  visibleItems.map((item) => [
+                  sortedVisibleItems.map((item) => [
                     item.market,
                     item.skuLabel || item.productName,
                     item.quantityOnHand,
@@ -395,21 +429,92 @@ const SampleStockBody: React.FC<{
             ) : null}
           </div>
         ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
           <table className="w-full text-xs">
             <thead>
               <tr style={{ ...META, borderBottom: "1px solid var(--spark-border)" }}>
-                <th className="text-left py-2 pr-3">Market / SKU</th>
-                <th className="text-right py-2 px-2">On hand</th>
-                <th className="text-right py-2 px-2">Upcoming (60d)</th>
-                <th className="text-right py-2 px-2">Est. needed</th>
-                <th className="text-right py-2 px-2">Weeks of supply</th>
+                <th
+                  className="text-left py-2 pr-3"
+                  aria-sort={
+                    sortKey === "market" || sortKey === "sku"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("market")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      Market{sortArrow("market")}
+                    </button>
+                    <span aria-hidden="true">/</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("sku")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      SKU{sortArrow("sku")}
+                    </button>
+                  </span>
+                </th>
+                <th
+                  className="text-right py-2 px-2"
+                  aria-sort={ariaSortFor("on_hand")}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("on_hand")}
+                    className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                  >
+                    On hand{sortArrow("on_hand")}
+                  </button>
+                </th>
+                <th
+                  className="text-right py-2 px-2"
+                  aria-sort={ariaSortFor("upcoming_demos")}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("upcoming_demos")}
+                    className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                  >
+                    Upcoming (60d){sortArrow("upcoming_demos")}
+                  </button>
+                </th>
+                <th
+                  className="text-right py-2 px-2"
+                  aria-sort={ariaSortFor("est_needed")}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("est_needed")}
+                    className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                  >
+                    Est. needed{sortArrow("est_needed")}
+                  </button>
+                </th>
+                <th
+                  className="text-right py-2 px-2"
+                  aria-sort={ariaSortFor("runway")}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("runway")}
+                    className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                  >
+                    Weeks of supply{sortArrow("runway")}
+                  </button>
+                </th>
                 <th className="text-right py-2 px-2">Est. runout</th>
                 <th className="text-right py-2 pl-2">Action</th>
               </tr>
             </thead>
             <tbody>
-              {visibleItems.map((item, idx) => (
+              {sortedVisibleItems.map((item, idx) => (
                 <tr
                   key={item.uuid}
                   style={idx > 0 ? { borderTop: "1px solid var(--spark-hairline)" } : undefined}
@@ -524,6 +629,43 @@ const SampleStockBody: React.FC<{
                 </tr>
               ))}
             </tbody>
+            <tfoot
+              className="sticky bottom-0 z-[2]"
+              style={{
+                background: "var(--spark-surface-2)",
+                borderTop: "2px solid var(--spark-border)",
+              }}
+            >
+              <tr className="font-semibold">
+                <td className="py-2.5 pr-3">
+                  Filtered totals · {stockTotals.rowCount} SKU
+                  {stockTotals.rowCount === 1 ? "" : "s"} ({stockTotals.marketCount}{" "}
+                  {stockTotals.marketCount === 1 ? "market" : "markets"})
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {stockTotals.totalOnHand.toLocaleString()}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {stockTotals.totalUpcomingDemos.toLocaleString()} demos
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {stockTotals.totalEstimatedNeeded != null
+                    ? `${stockTotals.totalEstimatedNeeded} cs`
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2 text-right tab-num">
+                  {stockTotals.medianWeeksOfSupply != null
+                    ? `${stockTotals.medianWeeksOfSupply}w med`
+                    : "—"}
+                </td>
+                <td className="py-2.5 px-2 text-right text-[11px] font-normal" style={META}>
+                  {stockTotals.lowStockCount > 0
+                    ? `${stockTotals.lowStockCount} low`
+                    : "All healthy"}
+                </td>
+                <td className="py-2.5 pl-2" />
+              </tr>
+            </tfoot>
           </table>
         </div>
         )}

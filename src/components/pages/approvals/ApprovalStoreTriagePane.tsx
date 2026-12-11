@@ -34,7 +34,7 @@ import {
   storeHref,
   visitStatusLabel,
 } from "@/lib/storeProfile";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { approvalNumberParts, type ApprovalNumbers } from "./approvalNumbers";
 
 const LazyLocationMap = lazy(() => import("@/shared/LocationMap"));
@@ -445,12 +445,14 @@ const ResolvedStoreProfilePanel: React.FC<{
                 style={{ border: RULE }}
                 aria-label={`Inspect photo ${idx + 1}`}
               >
-                <img
-                  src={directThumbUrl(p.url, 400)}
-                  onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                <RecapPhotoImg
+                  displayUrl={p.url}
+                  rawUrl={p.url}
+                  width={400}
+                  preferDirectThumb
+                  eager
                   alt={p.category || "Store photo"}
-                  loading="lazy"
-                  className="w-full aspect-[4/3] object-cover block"
+                  className="w-full aspect-[4/3]"
                 />
               </button>
             ))}
@@ -672,10 +674,15 @@ export const ApprovalStoreTriagePane: React.FC<{
 
         <div className="flex items-start gap-3">
           {item.heroImage ? (
-            <img
-              src={item.heroImage}
-              alt=""
-              className="w-16 h-16 rounded-xl object-cover shrink-0"
+            <RecapPhotoImg
+              displayUrl={item.heroImage}
+              rawUrl={item.heroImage}
+              width={400}
+              preferDirectThumb
+              eager
+              unavailableLabel=""
+              alt={item.venue || item.title || "Recap photo"}
+              className="w-16 h-16 rounded-xl shrink-0 overflow-hidden"
               style={{ border: RULE }}
             />
           ) : null}

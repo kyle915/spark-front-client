@@ -1,8 +1,9 @@
 import StatusChip from "@/shared/StatusChip";
-import SparkOverlay from "@/shared/SparkOverlay";
-import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { AlertTriangle, CheckCircle2, Download, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Copy, Download, RefreshCw, Search, X } from "lucide-react";
+
+const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
 import TimesheetShiftRows from "./TimesheetShiftRows";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { PayrollTimesheetQuery } from "@/api/queries/PayrollTimesheetQuery";
@@ -34,6 +35,16 @@ import type { PayrollTimesheetExportQuery as ExportQueryType } from "@api/querie
 import { timesheetCsv } from "./timesheetCsv";
 import { payrollSummaryCsv } from "./payrollSummaryCsv";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import {
+  countPayrollQuickFilters,
+  filterAndSortPayrollRows,
+  formatPayrollCloseoutBrief,
+  summarizePayrollRows,
+  type PayrollQuickFilter,
+  type PayrollSortDir,
+  type PayrollSortKey,
+} from "./staffingPayrollHelpers";
 
 /**
  * Payroll timesheet — per-BA worked hours, base pay, reimbursements/extras
@@ -167,12 +178,13 @@ const WingspanReconcileModal: React.FC<{
   const matchCount = preview?.matches.length ?? 0;
 
   return (
-    <SparkOverlay
-      onClose={onClose}
-      saving={saving}
-      size="lg"
-      label="Reconcile Wingspan Payouts"
-    >
+    <Suspense fallback={null}>
+      <LazySparkOverlay
+        onClose={onClose}
+        saving={saving}
+        size="lg"
+        label="Reconcile Wingspan Payouts"
+      >
       <div className="max-h-[84dvh] flex flex-col">
         <div
           className="flex items-start justify-between gap-3 px-5 py-4 shrink-0"
@@ -413,7 +425,8 @@ const WingspanReconcileModal: React.FC<{
           ) : null}
         </div>
       </div>
-    </SparkOverlay>
+      </LazySparkOverlay>
+    </Suspense>
   );
 };
 
@@ -423,6 +436,7 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
   tenantId,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const { tenantMeta, tenantSlug } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
   const data = useLazyLoadQuery<PayrollTimesheetQueryType>(
     PayrollTimesheetQuery,
@@ -430,9 +444,14 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
     { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   );
   const sheet = data?.payrollTimesheet;
-  const rows: Row[] = (sheet?.rows ?? []) as Row[];
+  const rows: Row[] = useMemo(() => (sheet?.rows ?? []) as Row[], [sheet?.rows]);
   const [reviewOnly, setReviewOnly] = useState(false);
   const [highOnly, setHighOnly] = useState(false);
+  const [baQuery, setBaQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<PayrollQuickFilter>("all");
+  const [sortKey, setSortKey] = useState<PayrollSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<PayrollSortDir>("desc");
+  const [briefCopied, setBriefCopied] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
   // Hours check: rule-based flags on padded or impossible shifts. Staff
   // decide; nothing here blocks an approval.
@@ -443,7 +462,14 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
     { startDate, endDate, tenantId, explain },
     { fetchPolicy: "store-and-network", fetchKey: refreshKey },
   )?.payrollHoursCheck;
-  const flagsByBa = shiftsByAmbassador(check);
+  const flagsByBa = useMemo(() => shiftsByAmbassador(check), [check]);
+  const lookBaUuids = useMemo(() => {
+    const set = new Set<string>();
+    for (const [uuid, shifts] of flagsByBa.entries()) {
+      if (shifts.some((s) => s.needsLook)) set.add(uuid);
+    }
+    return set;
+  }, [flagsByBa]);
   // "Approve all" is two-step: the first click arms it, the second commits.
   // True while an approve-all sits in its undo window.
   const [held, setHeld] = useState(false);
@@ -453,12 +479,71 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
   const [openUuid, setOpenUuid] = useState<string | null>(
     () => searchParams.get("ba") || null,
   );
-  const shown = rows.filter(
-    (r) =>
-      (!reviewOnly || r.needsReview) &&
-      (!highOnly || r.highHoursCheckWarnings > 0) &&
-      (!lookOnly || (flagsByBa.get(r.ambassadorUuid) ?? []).some((s) => s.needsLook)),
+  const statusCounts = useMemo(
+    () => countPayrollQuickFilters(rows, lookBaUuids),
+    [rows, lookBaUuids],
   );
+  const shown = useMemo(() => {
+    const base = rows.filter(
+      (r) =>
+        (!reviewOnly || r.needsReview) &&
+        (!highOnly || r.highHoursCheckWarnings > 0) &&
+        (!lookOnly || lookBaUuids.has(r.ambassadorUuid)),
+    );
+    return filterAndSortPayrollRows(base, {
+      query: baQuery,
+      statusFilter,
+      sortKey,
+      sortDir,
+      lookBaUuids,
+    });
+  }, [rows, reviewOnly, highOnly, lookOnly, lookBaUuids, baQuery, statusFilter, sortKey, sortDir]);
+
+  const sliceTotals = useMemo(
+    () => summarizePayrollRows(shown, lookBaUuids),
+    [shown, lookBaUuids],
+  );
+  const hasAnyFilter = Boolean(
+    reviewOnly || highOnly || lookOnly || baQuery.trim() || statusFilter !== "all",
+  );
+  const toggleSort = useCallback(
+    (key: PayrollSortKey) => {
+      if (sortKey === key) {
+        setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+      } else {
+        setSortKey(key);
+        setSortDir(key === "name" || key === "status" ? "asc" : "desc");
+      }
+    },
+    [sortKey],
+  );
+  const sortArrow = (key: PayrollSortKey) =>
+    sortKey === key ? (sortDir === "asc" ? " ↑" : " ↓") : "";
+  const ariaSortFor = (
+    key: PayrollSortKey,
+  ): "ascending" | "descending" | "none" =>
+    sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none";
+
+  const handleCopyCloseoutBrief = async () => {
+    const tenantLabel =
+      tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || "All clients";
+    const brief = formatPayrollCloseoutBrief({
+      startDate,
+      endDate,
+      tenantLabel,
+      rows: shown,
+      totalRowCount: rows.length,
+      lookBaUuids,
+    });
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      showAlert("Payroll closeout brief copied to clipboard.", "success");
+      window.setTimeout(() => setBriefCopied(false), 2200);
+    } catch {
+      showAlert("Couldn't copy payroll brief.", "warning");
+    }
+  };
 
   const [commitApprove, approving] = useMutation<ApproveType>(ApprovePayrollHoursMutation);
   const [commitMarkPaid, paying] = useMutation<MarkPaidType>(MarkPayrollPaidMutation);
@@ -640,6 +725,94 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
         />
       ) : null}
 
+      <div className="flex items-center gap-2 mb-3 flex-wrap">
+        <div className="relative">
+          <Search
+            size={13}
+            aria-hidden="true"
+            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            style={{ color: "var(--spark-text-meta)" }}
+          />
+          <input
+            type="search"
+            data-testid="payroll-ba-search-input"
+            value={baQuery}
+            onChange={(e) => setBaQuery(e.target.value)}
+            placeholder="Search BA, email, or phone…"
+            aria-label="Search ambassadors"
+            className="text-xs rounded-xl pl-8 pr-3 py-2"
+            style={{
+              background: "transparent",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+              minWidth: 210,
+            }}
+          />
+        </div>
+        <div
+          data-testid="payroll-status-pills"
+          className="flex items-center gap-1.5 flex-wrap"
+          role="group"
+          aria-label="Filter payroll rows"
+        >
+          {(
+            [
+              { key: "all", label: "All", n: statusCounts.all },
+              { key: "flagged", label: "Flagged hours", n: statusCounts.flagged },
+              { key: "unapproved", label: "Unapproved", n: statusCounts.unapproved },
+              {
+                key: "approved_unpaid",
+                label: "Approved · Unpaid",
+                n: statusCounts.approved_unpaid,
+              },
+              { key: "has_extras", label: "Has extras", n: statusCounts.has_extras },
+            ] as const
+          ).map((pill) => {
+            const active = statusFilter === pill.key;
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                onClick={() => setStatusFilter(pill.key)}
+                aria-pressed={active}
+                className="text-xs rounded-full px-3 py-1 font-semibold tab-num cursor-pointer transition"
+                style={
+                  active
+                    ? {
+                        background: "var(--spark-text)",
+                        color: "var(--spark-surface)",
+                        border: "1px solid var(--spark-text)",
+                      }
+                    : {
+                        background: "transparent",
+                        color: "var(--spark-text-secondary)",
+                        border: "1px solid var(--spark-border)",
+                      }
+                }
+              >
+                {pill.label} · {pill.n}
+              </button>
+            );
+          })}
+        </div>
+        {hasAnyFilter ? (
+          <button
+            type="button"
+            onClick={() => {
+              setReviewOnly(false);
+              setHighOnly(false);
+              setLookOnly(false);
+              setBaQuery("");
+              setStatusFilter("all");
+            }}
+            className="text-xs px-2 py-1 underline cursor-pointer bg-transparent border-0"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            Reset
+          </button>
+        ) : null}
+      </div>
+
       <div className="flex items-center gap-2.5 mb-4 flex-wrap">
         {sheet.flaggedRows > 0 ? (
           <button
@@ -720,6 +893,25 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
           ) : null}
           <button
             type="button"
+            data-testid="payroll-copy-closeout-brief-btn"
+            onClick={() => void handleCopyCloseoutBrief()}
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            style={{
+              background: "transparent",
+              color: "var(--spark-text)",
+              border: "1px solid var(--spark-border)",
+            }}
+            title="Copy payroll closeout summary for finance / ops review"
+          >
+            {briefCopied ? (
+              <Check size={13} strokeWidth={2.1} aria-hidden />
+            ) : (
+              <Copy size={13} strokeWidth={1.9} aria-hidden />
+            )}
+            <span>{briefCopied ? "Brief copied" : "Copy Closeout Brief"}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setReconcileOpen(true)}
             className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             style={{
@@ -766,31 +958,60 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
         <table className="w-full text-sm" style={{ borderCollapse: "collapse", minWidth: 880 }}>
           <thead className="spark-sticky-thead">
             <tr style={{ borderBottom: "1px solid var(--spark-border)" }}>
-              {[
-                { label: "BA", align: "left" },
-                { label: "Shifts", align: "right" },
-                { label: "Hours", align: "right" },
-                { label: "Base pay", align: "right" },
-                { label: "Extras", align: "right" },
-                { label: "Total payout", align: "right" },
-                { label: "Status", align: "left" },
-                { label: "Notes", align: "left" },
-              ].map((h) => (
+              {(
+                [
+                  { label: "BA", align: "left", key: "name" as PayrollSortKey },
+                  { label: "Shifts", align: "right", key: "shifts" as PayrollSortKey },
+                  { label: "Hours", align: "right", key: "hours" as PayrollSortKey },
+                  { label: "Base pay", align: "right", key: "base_pay" as PayrollSortKey },
+                  { label: "Extras", align: "right", key: "extras" as PayrollSortKey },
+                  {
+                    label: "Total payout",
+                    align: "right",
+                    key: "total_payout" as PayrollSortKey,
+                  },
+                  { label: "Status", align: "left", key: "status" as PayrollSortKey },
+                  { label: "Notes", align: "left", key: null },
+                ] as const
+              ).map((h) => (
                 <th
                   key={h.label}
+                  aria-sort={h.key ? ariaSortFor(h.key) : undefined}
                   className="mono text-[10px] px-3 py-2 whitespace-nowrap"
                   style={{
                     letterSpacing: "0.12em",
                     color: "var(--spark-text-meta)",
-                    textAlign: h.align as "left" | "right",
+                    textAlign: h.align,
                   }}
                 >
-                  {h.label}
+                  {h.key ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(h.key)}
+                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.12em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                    >
+                      {h.label}
+                      {sortArrow(h.key)}
+                    </button>
+                  ) : (
+                    h.label
+                  )}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
+            {shown.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={8}
+                  className="px-4 py-8 text-center text-xs"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  No ambassadors match the current filter.
+                </td>
+              </tr>
+            ) : null}
             {shown.map((r) => {
               const extras = rowExtrasTotal(r);
               const hasHigh = r.highHoursCheckWarnings > 0;
@@ -1012,45 +1233,71 @@ const Inner: React.FC<{ startDate: string; endDate: string; tenantId: string }> 
                 </Fragment>
               );
             })}
-            <tr>
-              <td className="px-3 py-2.5 font-bold">Total</td>
-              <td
-                className="px-3 py-2.5 text-right font-bold"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {totalShifts}
-              </td>
-              <td
-                className="px-3 py-2.5 text-right font-bold"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {sheet.totalHours}
-              </td>
-              <td
-                className="px-3 py-2.5 text-right font-bold"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {money(sheet.totalEstimatedPay)}
-              </td>
-              <td
-                className="px-3 py-2.5 text-right font-bold"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {money(totalExtras)}
-              </td>
-              <td
-                className="px-3 py-2.5 text-right font-bold"
-                style={{
-                  fontVariantNumeric: "tabular-nums",
-                  color: "var(--spark-ok-ink, var(--spark-lime))",
-                }}
-              >
-                {money(sheet.totalPayout ?? sheet.totalEstimatedPay)}
-              </td>
-              <td />
-              <td />
-            </tr>
           </tbody>
+          {shown.length > 0 ? (
+            <tfoot
+              className="sticky bottom-0 z-[2]"
+              style={{
+                background: "var(--spark-surface-2)",
+                borderTop: "2px solid var(--spark-border)",
+              }}
+            >
+              <tr>
+                <td className="px-3 py-2.5 font-bold whitespace-nowrap">
+                  {hasAnyFilter ? `Filtered total (${shown.length})` : "Total"}
+                </td>
+                <td
+                  className="px-3 py-2.5 text-right font-bold"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {hasAnyFilter ? sliceTotals.shifts : totalShifts}
+                </td>
+                <td
+                  className="px-3 py-2.5 text-right font-bold"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {hasAnyFilter
+                    ? Number(sliceTotals.hours.toFixed(2))
+                    : sheet.totalHours}
+                </td>
+                <td
+                  className="px-3 py-2.5 text-right font-bold"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {money(
+                    hasAnyFilter ? sliceTotals.basePay : sheet.totalEstimatedPay,
+                  )}
+                </td>
+                <td
+                  className="px-3 py-2.5 text-right font-bold"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {money(hasAnyFilter ? sliceTotals.extras : totalExtras)}
+                </td>
+                <td
+                  className="px-3 py-2.5 text-right font-bold"
+                  style={{
+                    fontVariantNumeric: "tabular-nums",
+                    color: "var(--spark-ok-ink, var(--spark-lime))",
+                  }}
+                >
+                  {money(
+                    hasAnyFilter
+                      ? sliceTotals.totalPayout
+                      : (sheet.totalPayout ?? sheet.totalEstimatedPay),
+                  )}
+                </td>
+                <td
+                  className="px-3 py-2.5 text-xs tab-num"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  {sliceTotals.paidCount} paid ·{" "}
+                  {sliceTotals.approvedCount - sliceTotals.paidCount} ready
+                </td>
+                <td />
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
 

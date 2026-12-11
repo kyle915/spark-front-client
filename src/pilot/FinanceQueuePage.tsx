@@ -1,12 +1,17 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
+import { Check, Copy, Download, Search } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { FinanceExceptionDisputePackQuery } from "@/api/queries/FinanceDisputePackQuery";
 import type { FinanceDisputePackQuery as FinanceDisputePackQueryType } from "@/api/queries/__generated__/FinanceDisputePackQuery.graphql";
 import {
   exceptionStatusLabel,
+  filterAndSortFinanceExceptions,
+  formatFinanceReconciliationBrief,
   formatHonestMoney,
+  summarizeFinanceExceptions,
+  type FinanceExceptionSortKey,
   type FinanceExceptionStatusKind,
 } from "./pilotHelpers";
 import { PlanGateCallout } from "./PlanGateCallout";
@@ -111,6 +116,69 @@ const FinanceBody: React.FC<{
   >({});
   const [polishingUuid, setPolishingUuid] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortKey, setSortKey] =
+    useState<FinanceExceptionSortKey>("affected_amount");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [briefCopied, setBriefCopied] = useState(false);
+
+  const visibleExceptions = useMemo(
+    () =>
+      filterAndSortFinanceExceptions(q?.exceptions ?? [], {
+        query: searchQuery,
+        sortKey,
+        sortDir,
+      }),
+    [q?.exceptions, searchQuery, sortKey, sortDir],
+  );
+
+  const excSummary = useMemo(
+    () => summarizeFinanceExceptions(visibleExceptions),
+    [visibleExceptions],
+  );
+
+  const downloadExceptionsCsv = () => {
+    const esc = (v: string | number | null | undefined) => {
+      const s = v == null ? "" : String(v);
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const headers = [
+      "Status",
+      "Severity",
+      "Exception Type",
+      "Store",
+      "Visit Date",
+      "Provider",
+      "Affected Amount",
+      "Source",
+      "Owner",
+      "Explanation",
+    ];
+    const csvRows = visibleExceptions.map((exc) => [
+      exc.status,
+      exc.severity,
+      exc.exceptionType,
+      exc.storeLabel ?? "",
+      exc.visitDate ?? "",
+      exc.providerName ?? "",
+      exc.affectedAmount ?? "",
+      exc.sourceLabel ?? "",
+      exc.ownerEmail ?? "",
+      exc.explanation,
+    ]);
+    const csv = [
+      headers.map(esc).join(","),
+      ...csvRows.map((r) => r.map(esc).join(",")),
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `finance-exceptions-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   if (!ws || !q) {
     return <p className="text-sm mono">Loading finance queue…</p>;
@@ -150,8 +218,83 @@ const FinanceBody: React.FC<{
         </div>
       )}
 
+      {/* Summary Strip */}
+      <div className="spark-card overflow-hidden">
+        <div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px"
+          style={{ background: "var(--spark-hairline, var(--spark-border))" }}
+        >
+          <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-[11px] font-medium m-0" style={META}>
+              Open / Needs clarification
+            </p>
+            <p className="tab-num text-xl font-bold mt-1 mb-0">
+              {excSummary.openOrClarifyCount}
+            </p>
+          </div>
+          <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-[11px] font-medium m-0" style={META}>
+              Known amount at risk
+            </p>
+            <p className="tab-num text-xl font-bold mt-1 mb-0">
+              {formatHonestMoney(excSummary.knownAmountAtRisk.toFixed(2), {
+                isConfirmedZero: true,
+              })}
+            </p>
+            {excSummary.unknownAmountCount > 0 ? (
+              <p className="text-[11px] m-0 mt-0.5" style={META}>
+                +{excSummary.unknownAmountCount} unknown amount
+              </p>
+            ) : null}
+          </div>
+          <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-[11px] font-medium m-0" style={META}>
+              High severity
+            </p>
+            <p
+              className="tab-num text-xl font-bold mt-1 mb-0"
+              style={{
+                color:
+                  excSummary.highSeverityCount > 0
+                    ? "var(--spark-flag-ink, #ef5a2a)"
+                    : "var(--spark-text)",
+              }}
+            >
+              {excSummary.highSeverityCount}
+            </p>
+          </div>
+          <div className="px-4 py-3" style={{ background: "var(--spark-surface)" }}>
+            <p className="text-[11px] font-medium m-0" style={META}>
+              Unassigned active
+            </p>
+            <p className="tab-num text-xl font-bold mt-1 mb-0">
+              {excSummary.unassignedCount}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Filters */}
-      <div className="spark-card p-4 flex flex-wrap items-center gap-3 text-xs">
+      <div className="spark-card p-4 flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="relative">
+          <Search
+            size={12}
+            aria-hidden="true"
+            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            style={META}
+          />
+          <input
+            type="search"
+            data-testid="finance-queue-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search store, provider, owner…"
+            aria-label="Search finance exceptions"
+            className="pl-8 pr-3 py-2 rounded-xl"
+            style={{ ...FIELD_STYLE, minWidth: 200 }}
+          />
+        </div>
+
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -181,19 +324,85 @@ const FinanceBody: React.FC<{
           <option value="allocation_discrepancy">Allocation discrepancy</option>
         </select>
 
-        <span className="ml-auto mono" style={META}>
-          {q.exceptions.length} exception{q.exceptions.length === 1 ? "" : "s"}
-        </span>
+        <select
+          value={sortKey}
+          onChange={(e) =>
+            setSortKey(e.target.value as FinanceExceptionSortKey)
+          }
+          aria-label="Sort exceptions by"
+          className="px-3 py-2 rounded-xl"
+          style={FIELD_STYLE}
+        >
+          <option value="affected_amount">Sort: Affected $</option>
+          <option value="severity">Sort: Severity</option>
+          <option value="visit_date">Sort: Visit Date</option>
+          <option value="created_at">Sort: Created</option>
+          <option value="store">Sort: Store</option>
+          <option value="status">Sort: Status</option>
+        </select>
+
+        <button
+          type="button"
+          onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          className="spark-btn-ghost !py-2 !px-2.5 !text-xs cursor-pointer"
+          aria-label="Toggle exception sort direction"
+        >
+          {sortDir === "desc" ? "↓" : "↑"}
+        </button>
+
+        <div className="ml-auto flex items-center gap-2 flex-wrap">
+          <span className="mono" style={META}>
+            {visibleExceptions.length} exception
+            {visibleExceptions.length === 1 ? "" : "s"}
+          </span>
+          <button
+            type="button"
+            data-testid="finance-queue-copy-brief-btn"
+            onClick={() => {
+              const brief = formatFinanceReconciliationBrief({
+                brandName: ws.tenantName || "Brand",
+                exceptions: visibleExceptions,
+              });
+              void navigator.clipboard
+                ?.writeText(brief)
+                .then(() => {
+                  setBriefCopied(true);
+                  setBanner("Finance reconciliation brief copied to clipboard.");
+                  window.setTimeout(() => setBriefCopied(false), 2200);
+                })
+                .catch(() => {
+                  setBanner("Could not copy reconciliation brief.");
+                });
+            }}
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {briefCopied ? (
+              <Check size={12.5} aria-hidden="true" />
+            ) : (
+              <Copy size={12.5} aria-hidden="true" />
+            )}
+            <span>{briefCopied ? "Brief copied" : "Copy Reconciliation Brief"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={visibleExceptions.length === 0}
+            onClick={downloadExceptionsCsv}
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+          >
+            <Download size={12.5} aria-hidden="true" />
+            <span>Export CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* Exceptions List */}
       <section className="space-y-3">
-        {q.exceptions.length === 0 ? (
+        {visibleExceptions.length === 0 ? (
           <div className="spark-card p-6 text-xs" style={META}>
             No financial exceptions match the selected filters.
           </div>
         ) : (
-          q.exceptions.map((exc) => {
+          visibleExceptions.map((exc) => {
             const expanded = activeUuid === exc.uuid;
             const noteVal = reasonByUuid[exc.uuid] ?? "";
             const statusLabel = exceptionStatusLabel(
@@ -224,6 +433,27 @@ const FinanceBody: React.FC<{
                       <span className="mono uppercase text-[11px]" style={META}>
                         {exc.exceptionType.replace(/_/g, " ")}
                       </span>
+                      {exc.severity ? (
+                        <span
+                          className="mono uppercase text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style={
+                            exc.severity.toLowerCase() === "high" ||
+                            exc.severity.toLowerCase() === "critical"
+                              ? {
+                                  background: "rgba(239,90,42,0.12)",
+                                  color: "var(--spark-flag-ink, #ef5a2a)",
+                                  border: "1px solid rgba(239,90,42,0.34)",
+                                }
+                              : {
+                                  background: "var(--spark-surface-2)",
+                                  color: "var(--spark-text-meta)",
+                                  border: "1px solid var(--spark-border)",
+                                }
+                          }
+                        >
+                          {exc.severity}
+                        </span>
+                      ) : null}
                       {exc.storeLabel && (
                         <span className="font-semibold">
                           · {exc.storeLabel} ({exc.visitDate ?? "—"})

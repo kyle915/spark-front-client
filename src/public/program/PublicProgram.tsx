@@ -12,7 +12,8 @@ import { formatProgramShareBrief } from "@/reports/campaignReportBriefHelpers";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { PhotoLightbox } from "@/shared/PhotoLightbox";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { directThumbUrl } from "@/utils/thumb";
 import { programStats, type ProgramSharePayload } from "./programShare";
 
 function apiOrigin(): string {
@@ -443,12 +444,15 @@ const PublicProgram: React.FC = () => {
                       title={p.caption || "Inspect field photo"}
                     >
                       <div className="relative">
-                        <img
-                          src={directThumbUrl(p.url, 800) || p.url}
-                          onError={(e) => handleThumbError(e.currentTarget, p.url, 800)}
+                        <RecapPhotoImg
+                          displayUrl={p.url}
+                          rawUrl={p.url}
+                          width={800}
+                          preferDirectThumb
+                          eager={idx < 4}
                           alt={p.caption || "Field photo"}
-                          loading="lazy"
-                          className="w-full aspect-[4/3] object-cover transition-transform duration-200 group-hover:scale-[1.02] block"
+                          className="w-full aspect-[4/3]"
+                          imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
                         />
                         {isOverflowTile ? (
                           <span

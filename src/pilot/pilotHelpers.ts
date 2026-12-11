@@ -1009,4 +1009,464 @@ export function formatWorkspaceOptionSubtitle(
   return opt.tenantSlug || opt.requestUrlName || null;
 }
 
+/* ── Demo Costs & Finance Exception Queue sorting, filtering & briefs ── */
+
+export function parsePilotDecimal(
+  val: string | number | null | undefined,
+): number | null {
+  if (val == null || val === "") return null;
+  const n = typeof val === "number" ? val : Number(val);
+  return Number.isFinite(n) ? n : null;
+}
+
+function compareNullablePilotNum(
+  a: number | null,
+  b: number | null,
+  dir: "asc" | "desc",
+): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return dir === "asc" ? a - b : b - a;
+}
+
+export type DemoCostRollupSortKey =
+  | "label"
+  | "visits"
+  | "total_cost"
+  | "supported_cost"
+  | "settled_cost"
+  | "cost_per_sample"
+  | "cost_per_unit";
+
+export interface DemoCostRollupLike {
+  readonly key: string;
+  readonly label: string;
+  readonly visitCount: number;
+  readonly completeVisitCount: number;
+  readonly incompleteVisitCount: number;
+  readonly totalCost?: string | null;
+  readonly knownTotalCost?: string | null;
+  readonly supportedCost?: string | null;
+  readonly invoicedCost?: string | null;
+  readonly paidCost?: string | null;
+  readonly hasIncompleteCosts: boolean;
+  readonly costPerSample?: string | null;
+  readonly costPerObservedUnit?: string | null;
+}
+
+export function filterAndSortDemoCostRollups<T extends DemoCostRollupLike>(
+  rollups: ReadonlyArray<T>,
+  opts: {
+    query: string;
+    sortKey: DemoCostRollupSortKey | null;
+    sortDir: "asc" | "desc";
+  },
+): T[] {
+  const q = opts.query.trim().toLowerCase();
+  const filtered = q
+    ? rollups.filter((r) => r.label.toLowerCase().includes(q))
+    : [...rollups];
+  if (!opts.sortKey) return filtered;
+
+  const dir = opts.sortDir;
+  filtered.sort((a, b) => {
+    let cmp = 0;
+    switch (opts.sortKey) {
+      case "label":
+        cmp = a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
+        if (dir === "desc") cmp = -cmp;
+        break;
+      case "visits":
+        cmp = dir === "asc" ? a.visitCount - b.visitCount : b.visitCount - a.visitCount;
+        break;
+      case "total_cost":
+        cmp = compareNullablePilotNum(
+          parsePilotDecimal(a.totalCost ?? a.knownTotalCost),
+          parsePilotDecimal(b.totalCost ?? b.knownTotalCost),
+          dir,
+        );
+        break;
+      case "supported_cost":
+        cmp = compareNullablePilotNum(
+          parsePilotDecimal(a.supportedCost),
+          parsePilotDecimal(b.supportedCost),
+          dir,
+        );
+        break;
+      case "settled_cost": {
+        const sa =
+          (parsePilotDecimal(a.invoicedCost) ?? 0) +
+          (parsePilotDecimal(a.paidCost) ?? 0);
+        const sb =
+          (parsePilotDecimal(b.invoicedCost) ?? 0) +
+          (parsePilotDecimal(b.paidCost) ?? 0);
+        cmp = dir === "asc" ? sa - sb : sb - sa;
+        break;
+      }
+      case "cost_per_sample":
+        cmp = compareNullablePilotNum(
+          parsePilotDecimal(a.costPerSample),
+          parsePilotDecimal(b.costPerSample),
+          dir,
+        );
+        break;
+      case "cost_per_unit":
+        cmp = compareNullablePilotNum(
+          parsePilotDecimal(a.costPerObservedUnit),
+          parsePilotDecimal(b.costPerObservedUnit),
+          dir,
+        );
+        break;
+    }
+    if (cmp !== 0) return cmp;
+    return a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
+  });
+  return filtered;
+}
+
+export interface DemoCostRollupSummary {
+  rowCount: number;
+  visitCount: number;
+  completeVisitCount: number;
+  incompleteVisitCount: number;
+  knownTotalCost: number;
+  supportedCost: number;
+  invoicedCost: number;
+  paidCost: number;
+  hasAnyIncomplete: boolean;
+}
+
+export function summarizeDemoCostRollups(
+  rollups: ReadonlyArray<DemoCostRollupLike>,
+): DemoCostRollupSummary {
+  let visitCount = 0;
+  let completeVisitCount = 0;
+  let incompleteVisitCount = 0;
+  let knownTotalCost = 0;
+  let supportedCost = 0;
+  let invoicedCost = 0;
+  let paidCost = 0;
+  let hasAnyIncomplete = false;
+
+  for (const r of rollups) {
+    visitCount += r.visitCount;
+    completeVisitCount += r.completeVisitCount;
+    incompleteVisitCount += r.incompleteVisitCount;
+    knownTotalCost += parsePilotDecimal(r.totalCost ?? r.knownTotalCost) ?? 0;
+    supportedCost += parsePilotDecimal(r.supportedCost) ?? 0;
+    invoicedCost += parsePilotDecimal(r.invoicedCost) ?? 0;
+    paidCost += parsePilotDecimal(r.paidCost) ?? 0;
+    if (r.hasIncompleteCosts || r.totalCost == null) hasAnyIncomplete = true;
+  }
+
+  return {
+    rowCount: rollups.length,
+    visitCount,
+    completeVisitCount,
+    incompleteVisitCount,
+    knownTotalCost,
+    supportedCost,
+    invoicedCost,
+    paidCost,
+    hasAnyIncomplete,
+  };
+}
+
+export type DemoCostVisitSortKey =
+  | "date"
+  | "total_cost"
+  | "supported_cost"
+  | "cost_per_sample"
+  | "store";
+
+export interface DemoCostVisitLike {
+  readonly uuid: string;
+  readonly storeLabel: string;
+  readonly chainLabel?: string | null;
+  readonly market?: string | null;
+  readonly visitDate: string;
+  readonly primaryProviderName?: string | null;
+  readonly totalCost?: string | null;
+  readonly supportedCost?: string | null;
+  readonly costPerSample?: string | null;
+  readonly settlementStatus: string;
+  readonly evidenceStatus: string;
+}
+
+export function filterAndSortDemoCostVisits<T extends DemoCostVisitLike>(
+  visits: ReadonlyArray<T>,
+  opts: {
+    query: string;
+    sortKey: DemoCostVisitSortKey;
+    sortDir: "asc" | "desc";
+  },
+): T[] {
+  const q = opts.query.trim().toLowerCase();
+  const filtered = q
+    ? visits.filter((v) =>
+        `${v.storeLabel} ${v.chainLabel ?? ""} ${v.market ?? ""} ${v.primaryProviderName ?? ""} ${v.visitDate} ${v.settlementStatus} ${v.evidenceStatus}`
+          .toLowerCase()
+          .includes(q),
+      )
+    : [...visits];
+
+  const dir = opts.sortDir;
+  filtered.sort((a, b) => {
+    let cmp = 0;
+    switch (opts.sortKey) {
+      case "date":
+        cmp = (a.visitDate || "").localeCompare(b.visitDate || "");
+        if (dir === "desc") cmp = -cmp;
+        break;
+      case "store":
+        cmp = a.storeLabel.localeCompare(b.storeLabel, undefined, {
+          sensitivity: "base",
+        });
+        if (dir === "desc") cmp = -cmp;
+        break;
+      case "total_cost":
+        cmp = compareNullablePilotNum(
+          parsePilotDecimal(a.totalCost),
+          parsePilotDecimal(b.totalCost),
+          dir,
+        );
+        break;
+      case "supported_cost":
+        cmp = compareNullablePilotNum(
+          parsePilotDecimal(a.supportedCost),
+          parsePilotDecimal(b.supportedCost),
+          dir,
+        );
+        break;
+      case "cost_per_sample":
+        cmp = compareNullablePilotNum(
+          parsePilotDecimal(a.costPerSample),
+          parsePilotDecimal(b.costPerSample),
+          dir,
+        );
+        break;
+    }
+    if (cmp !== 0) return cmp;
+    return (b.visitDate || "").localeCompare(a.visitDate || "");
+  });
+  return filtered;
+}
+
+export function formatDemoSpendBrief(opts: {
+  brandName: string;
+  groupByLabel: string;
+  periodLabel: string;
+  rollups: ReadonlyArray<DemoCostRollupLike>;
+}): string {
+  const s = summarizeDemoCostRollups(opts.rollups);
+  const totalStr = s.hasAnyIncomplete
+    ? `${formatHonestMoney(s.knownTotalCost.toFixed(2), { isConfirmedZero: true })} + Unknown`
+    : formatHonestMoney(s.knownTotalCost.toFixed(2), { isConfirmedZero: true });
+  const supportPct =
+    s.knownTotalCost > 0
+      ? ` (${Math.round((s.supportedCost / s.knownTotalCost) * 100)}% supported)`
+      : "";
+  const lines: string[] = [
+    `${opts.brandName || "Brand"} — Demo Spend & Reconciliation Brief (${opts.periodLabel})`,
+    `Grouped by ${opts.groupByLabel}: ${s.rowCount} groups · ${s.visitCount} visits (${s.completeVisitCount} complete / ${s.incompleteVisitCount} incomplete)`,
+    `Total Known Cost: ${totalStr} · Supported: ${formatHonestMoney(s.supportedCost.toFixed(2), { isConfirmedZero: true })}${supportPct} · Invoiced: ${formatHonestMoney(s.invoicedCost.toFixed(2), { isConfirmedZero: true })} · Paid: ${formatHonestMoney(s.paidCost.toFixed(2), { isConfirmedZero: true })}`,
+  ];
+
+  const top = [...opts.rollups]
+    .sort(
+      (a, b) =>
+        (parsePilotDecimal(b.totalCost ?? b.knownTotalCost) ?? 0) -
+        (parsePilotDecimal(a.totalCost ?? a.knownTotalCost) ?? 0),
+    )
+    .slice(0, 5);
+  if (top.length > 0) {
+    lines.push("", `Top ${opts.groupByLabel.toLowerCase()}s by spend:`);
+    for (const r of top) {
+      const costText =
+        r.totalCost != null
+          ? formatHonestMoney(r.totalCost, { isConfirmedZero: true })
+          : `${formatHonestMoney(r.knownTotalCost, { isConfirmedZero: true })} + Unknown`;
+      const cps = r.costPerSample ? ` · $${r.costPerSample}/sample` : "";
+      lines.push(
+        `• ${r.label}: ${costText} (${r.visitCount} visit${r.visitCount === 1 ? "" : "s"}, supported ${formatHonestMoney(r.supportedCost, { isConfirmedZero: true })}${cps})`,
+      );
+    }
+  }
+  return lines.join("\n");
+}
+
+export type FinanceExceptionSortKey =
+  | "affected_amount"
+  | "severity"
+  | "visit_date"
+  | "created_at"
+  | "store"
+  | "status";
+
+export interface FinanceExceptionLike {
+  readonly uuid: string;
+  readonly exceptionType: string;
+  readonly severity: string;
+  readonly status: string;
+  readonly affectedAmount?: string | null;
+  readonly sourceLabel: string;
+  readonly explanation: string;
+  readonly storeLabel?: string | null;
+  readonly visitDate?: string | null;
+  readonly providerName?: string | null;
+  readonly ownerEmail?: string | null;
+  readonly createdAt: string;
+}
+
+const SEVERITY_RANK: Record<string, number> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+};
+
+const EXCEPTION_STATUS_RANK: Record<string, number> = {
+  open: 4,
+  needs_clarification: 3,
+  exception_granted: 2,
+  resolved: 1,
+  auto_cleared: 0,
+};
+
+export function filterAndSortFinanceExceptions<T extends FinanceExceptionLike>(
+  exceptions: ReadonlyArray<T>,
+  opts: {
+    query: string;
+    sortKey: FinanceExceptionSortKey;
+    sortDir: "asc" | "desc";
+  },
+): T[] {
+  const q = opts.query.trim().toLowerCase();
+  const filtered = q
+    ? exceptions.filter((exc) =>
+        `${exc.storeLabel ?? ""} ${exc.providerName ?? ""} ${exc.explanation} ${exc.sourceLabel} ${exc.ownerEmail ?? ""} ${exc.exceptionType} ${exc.severity}`
+          .toLowerCase()
+          .includes(q),
+      )
+    : [...exceptions];
+
+  const dir = opts.sortDir;
+  filtered.sort((a, b) => {
+    let cmp = 0;
+    switch (opts.sortKey) {
+      case "affected_amount":
+        cmp = compareNullablePilotNum(
+          parsePilotDecimal(a.affectedAmount),
+          parsePilotDecimal(b.affectedAmount),
+          dir,
+        );
+        break;
+      case "severity": {
+        const sa = SEVERITY_RANK[(a.severity || "").toLowerCase()] ?? 0;
+        const sb = SEVERITY_RANK[(b.severity || "").toLowerCase()] ?? 0;
+        cmp = dir === "asc" ? sa - sb : sb - sa;
+        break;
+      }
+      case "visit_date":
+        cmp = (a.visitDate || "").localeCompare(b.visitDate || "");
+        if (dir === "desc") cmp = -cmp;
+        break;
+      case "created_at":
+        cmp = (a.createdAt || "").localeCompare(b.createdAt || "");
+        if (dir === "desc") cmp = -cmp;
+        break;
+      case "store":
+        cmp = (a.storeLabel || "").localeCompare(b.storeLabel || "", undefined, {
+          sensitivity: "base",
+        });
+        if (dir === "desc") cmp = -cmp;
+        break;
+      case "status": {
+        const ra = EXCEPTION_STATUS_RANK[a.status] ?? 0;
+        const rb = EXCEPTION_STATUS_RANK[b.status] ?? 0;
+        cmp = dir === "asc" ? ra - rb : rb - ra;
+        break;
+      }
+    }
+    if (cmp !== 0) return cmp;
+    return (b.createdAt || "").localeCompare(a.createdAt || "");
+  });
+  return filtered;
+}
+
+export interface FinanceExceptionSummary {
+  totalCount: number;
+  openOrClarifyCount: number;
+  knownAmountAtRisk: number;
+  unknownAmountCount: number;
+  highSeverityCount: number;
+  unassignedCount: number;
+}
+
+export function summarizeFinanceExceptions(
+  exceptions: ReadonlyArray<FinanceExceptionLike>,
+): FinanceExceptionSummary {
+  let openOrClarifyCount = 0;
+  let knownAmountAtRisk = 0;
+  let unknownAmountCount = 0;
+  let highSeverityCount = 0;
+  let unassignedCount = 0;
+
+  for (const exc of exceptions) {
+    const isActive =
+      exc.status === "open" || exc.status === "needs_clarification";
+    if (isActive) {
+      openOrClarifyCount += 1;
+      const amt = parsePilotDecimal(exc.affectedAmount);
+      if (amt != null) knownAmountAtRisk += amt;
+      else unknownAmountCount += 1;
+      if (!exc.ownerEmail) unassignedCount += 1;
+    }
+    const sev = (exc.severity || "").toLowerCase();
+    if (sev === "high" || sev === "critical") highSeverityCount += 1;
+  }
+
+  return {
+    totalCount: exceptions.length,
+    openOrClarifyCount,
+    knownAmountAtRisk,
+    unknownAmountCount,
+    highSeverityCount,
+    unassignedCount,
+  };
+}
+
+export function formatFinanceReconciliationBrief(opts: {
+  brandName: string;
+  exceptions: ReadonlyArray<FinanceExceptionLike>;
+}): string {
+  const s = summarizeFinanceExceptions(opts.exceptions);
+  const riskStr =
+    s.unknownAmountCount > 0
+      ? `${formatHonestMoney(s.knownAmountAtRisk.toFixed(2), { isConfirmedZero: true })} + ${s.unknownAmountCount} unknown`
+      : formatHonestMoney(s.knownAmountAtRisk.toFixed(2), { isConfirmedZero: true });
+  const lines: string[] = [
+    `${opts.brandName || "Brand"} — Finance Exceptions & Reconciliation Brief`,
+    `${s.openOrClarifyCount} open / needs clarification (of ${s.totalCount} shown) · Amount at risk: ${riskStr} · ${s.highSeverityCount} high severity · ${s.unassignedCount} unassigned`,
+  ];
+
+  const topOpen = opts.exceptions
+    .filter((e) => e.status === "open" || e.status === "needs_clarification")
+    .slice(0, 6);
+  if (topOpen.length > 0) {
+    lines.push("", "Open exceptions requiring action:");
+    for (const exc of topOpen) {
+      const store = exc.storeLabel ? `${exc.storeLabel} (${exc.visitDate ?? "—"})` : exc.sourceLabel || "Unmatched";
+      const amt = formatHonestMoney(exc.affectedAmount);
+      const owner = exc.ownerEmail || "Unassigned";
+      lines.push(
+        `• [${exc.exceptionType.replace(/_/g, " ")}] ${store} — ${amt} · Owner: ${owner}`,
+      );
+    }
+  }
+  return lines.join("\n");
+}
+
+
 

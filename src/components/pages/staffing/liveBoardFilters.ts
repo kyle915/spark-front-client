@@ -16,6 +16,8 @@ export interface FilterableLiveBa {
 }
 
 export interface FilterableLiveShift<TBa extends FilterableLiveBa = FilterableLiveBa> {
+  eventUuid?: string | null;
+  requestUuid?: string | null;
   venue?: string | null;
   store?: string | null;
   eventName?: string | null;
@@ -127,6 +129,10 @@ export interface LiveShiftMapPoint {
   subtitle: string;
   tone: "on_clock" | "late" | "awaiting" | "done" | "upcoming";
   kind: "ba_gps" | "venue";
+  eventUuid?: string | null;
+  requestUuid?: string | null;
+  storeName?: string | null;
+  address?: string | null;
 }
 
 function isValidCoord(lat: number | null | undefined, lng: number | null | undefined): boolean {
@@ -181,6 +187,10 @@ export function buildLiveShiftMapPoints<T extends FilterableLiveShift>(
           subtitle: `BA GPS · ${ba.status.replace("_", " ")}`,
           tone: statusToTone(ba.status),
           kind: "ba_gps",
+          eventUuid: s.eventUuid ?? null,
+          requestUuid: s.requestUuid ?? null,
+          storeName: s.store ?? s.venue ?? null,
+          address: s.address ?? null,
         });
       });
     }
@@ -200,6 +210,10 @@ export function buildLiveShiftMapPoints<T extends FilterableLiveShift>(
         subtitle: summary,
         tone: dominantShiftTone(statuses),
         kind: "venue",
+        eventUuid: s.eventUuid ?? null,
+        requestUuid: s.requestUuid ?? null,
+        storeName: s.store ?? s.venue ?? null,
+        address: s.address ?? null,
       });
     }
   });

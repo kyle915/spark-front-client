@@ -13,6 +13,7 @@ import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   Camera,
   Check,
+  Copy,
   Download,
   ExternalLink,
   Link2,
@@ -20,6 +21,7 @@ import {
   Maximize2,
   MessageSquare,
   MoreHorizontal,
+  Presentation,
   RotateCcw,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
@@ -35,6 +37,16 @@ import useSparkRole from "@/hooks/useSparkRole";
 import { dispatchOpenAskSpark } from "@/lib/askSparkEvent";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
+import {
+  extractRetailerBannerName,
+  useBuyerPackStore,
+} from "@/store/buyerPackStore";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
+import {
+  classifyAndFilterStoreVisits,
+  formatStoreDossierBrief,
+  type StoreVisitQuickFilter,
+} from "@/public/store/storeDossierBriefHelpers";
 import { StoreProfileQuery } from "@/api/queries/StoreProfileQuery";
 import type { StoreProfileQuery as StoreProfileQueryType } from "@api/queries/__generated__/StoreProfileQuery.graphql";
 import { RebookLastCrewMutation } from "@/api/mutations/RebookLastCrewMutation";
@@ -43,7 +55,8 @@ import { SaveStoreLogisticsNotesMutation } from "@/api/mutations/SaveStoreLogist
 import type { SaveStoreLogisticsNotesMutation as SaveStoreLogisticsNotesMutationType } from "@api/mutations/__generated__/SaveStoreLogisticsNotesMutation.graphql";
 import { barSeries, chartOptions, peakIndex, percentLabel, valueLabels } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { directThumbUrl } from "@/utils/thumb";
 import { storeDossierPublicUrl } from "@/utils/publicHosts";
 import {
   activationLabel,
@@ -200,11 +213,14 @@ export const StoreProfileContent: React.FC<{
   useAppearance();
   const navigate = useNavigate();
   const { isAdmin, isClient, canToggleRole } = useSparkRole();
+  const { tenantMeta, tenantSlug } = useAuthStore();
   const showAlert = useAlertStore((s) => s.showAlert);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [visitChartMetric, setVisitChartMetric] = useState<"sampled" | "sold" | "conversion">("sampled");
+  const [visitFilter, setVisitFilter] = useState<StoreVisitQuickFilter>("all");
   const [dossierCopied, setDossierCopied] = useState(false);
+  const [briefCopied, setBriefCopied] = useState(false);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   const moreActionsRef = useRef<HTMLDivElement | null>(null);
 
@@ -254,7 +270,32 @@ export const StoreProfileContent: React.FC<{
 
   useEffect(() => {
     setLightboxIndex(null);
+    setVisitFilter("all");
   }, [storeKey]);
+
+  const topSkus = useMemo(() => {
+    return [...(store?.products ?? [])]
+      .sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0))
+      .map((p) => p.label.trim())
+      .filter(Boolean)
+      .slice(0, 5);
+  }, [store?.products]);
+
+  const visitClassification = useMemo(
+    () =>
+      classifyAndFilterStoreVisits(store?.visits ?? [], visitFilter, {
+        photos: store?.photos,
+        recentShelfChecks: store?.shelfAudit?.recentChecks,
+        fieldSignals: store?.fieldSignals,
+      }),
+    [
+      store?.visits,
+      visitFilter,
+      store?.photos,
+      store?.shelfAudit?.recentChecks,
+      store?.fieldSignals,
+    ],
+  );
 
   const upcomingVisits = useMemo(() => {
     const rows = (store?.visits ?? []).filter((v) => v.status === "upcoming");
@@ -361,6 +402,37 @@ export const StoreProfileContent: React.FC<{
     });
   };
 
+  const brandName =
+    tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || "Brand";
+  const buyerDeckRetailer =
+    store.benchmark?.chainName?.trim() ||
+    extractRetailerBannerName(store.name);
+
+  const handleCopyStoreBrief = async () => {
+    const brief = formatStoreDossierBrief(brandName, store, where || market);
+    try {
+      await navigator.clipboard.writeText(brief);
+      setBriefCopied(true);
+      showAlert("Store proof brief copied to clipboard.", "success");
+      window.setTimeout(() => setBriefCopied(false), 2200);
+    } catch {
+      showAlert("Could not copy store brief.", "warning");
+    }
+  };
+
+  const handleOpenBuyerDeck = () => {
+    if (!buyerDeckRetailer) return;
+    onNavigateAway?.();
+    useBuyerPackStore.getState().openBuyerPack({
+      retailer: buyerDeckRetailer,
+      market: store.state || undefined,
+      tenantId,
+      brandName,
+      skuFocus: topSkus.length > 0 ? topSkus : undefined,
+      autoGenerate: true,
+    });
+  };
+
   const actionBar = (
     <div className="flex flex-wrap items-center gap-2">
       <button
@@ -375,6 +447,34 @@ export const StoreProfileContent: React.FC<{
       >
         Schedule visit
       </button>
+
+      <button
+        type="button"
+        data-testid="store-profile-copy-brief-btn"
+        onClick={() => void handleCopyStoreBrief()}
+        className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+        title="Copy a paste-ready text brief with store performance, SKUs, signals, and shopper quotes"
+      >
+        {briefCopied ? (
+          <Check size={13} strokeWidth={2.2} />
+        ) : (
+          <Copy size={13} strokeWidth={1.85} />
+        )}
+        <span>{briefCopied ? "Brief copied" : "Copy Store Brief"}</span>
+      </button>
+
+      {!inDrawer && buyerDeckRetailer ? (
+        <button
+          type="button"
+          data-testid="store-profile-buyer-deck-btn"
+          onClick={handleOpenBuyerDeck}
+          className="spark-btn-ghost text-xs px-3 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+          title={`Build a Buyer Proof Pack scoped to ${buyerDeckRetailer}`}
+        >
+          <Presentation size={13} strokeWidth={1.85} aria-hidden="true" />
+          <span>Build Buyer Deck</span>
+        </button>
+      ) : null}
 
       {store.shareToken ? (
         <button
@@ -841,12 +941,15 @@ export const StoreProfileContent: React.FC<{
                   background: "var(--spark-surface-2)",
                 }}
               >
-                <img
-                  src={directThumbUrl(p.url, 400)}
-                  onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                <RecapPhotoImg
+                  displayUrl={p.url}
+                  rawUrl={p.url}
+                  width={400}
+                  preferDirectThumb
+                  eager={idx < 4}
                   alt={captionText || "Store field photo"}
-                  loading="lazy"
-                  className="w-full aspect-[4/3] object-cover block transition duration-200 group-hover:scale-[1.03]"
+                  className="w-full aspect-[4/3]"
+                  imgClassName="transition duration-200 group-hover:scale-[1.03]"
                 />
                 {isLastWithMore ? (
                   <span
@@ -1156,51 +1259,158 @@ export const StoreProfileContent: React.FC<{
           No visits yet.
         </p>
       ) : (
-        <ul className="m-0 p-0 list-none">
-          {store.visits.map((v, i) => {
-            const figures = [
-              v.consumers != null ? `${count(v.consumers)} sampled` : "",
-              v.unitsSold != null ? `${count(v.unitsSold)} sold` : "",
-              v.conversion != null ? `${v.conversion}% conversion` : "",
-            ].filter(Boolean);
-            return (
-              <li
-                key={v.eventUuid}
-                className="py-3 flex flex-wrap gap-x-4 gap-y-1 items-baseline justify-between"
-                style={i > 0 ? { borderTop: RULE } : undefined}
+        <div className="space-y-3">
+          <div
+            data-testid="store-visit-filter-pills"
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filter visits"
+          >
+            {(
+              [
+                { key: "all", label: "All", n: visitClassification.counts.all },
+                {
+                  key: "with_photos",
+                  label: "With photos",
+                  n: visitClassification.counts.with_photos,
+                },
+                {
+                  key: "shelf_signal",
+                  label: "Shelf / OOS signal",
+                  n: visitClassification.counts.shelf_signal,
+                },
+                {
+                  key: "upcoming",
+                  label: "Upcoming",
+                  n: visitClassification.counts.upcoming,
+                },
+              ] as const
+            ).map((pill) => {
+              const active = visitFilter === pill.key;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setVisitFilter(pill.key)}
+                  aria-pressed={active}
+                  className="px-2.5 py-1 rounded-full text-xs font-medium tab-num transition cursor-pointer"
+                  style={
+                    active
+                      ? {
+                          background: "var(--spark-text)",
+                          color: "var(--spark-surface)",
+                          border: "1px solid var(--spark-text)",
+                        }
+                      : {
+                          background: "transparent",
+                          color: "var(--spark-text-secondary)",
+                          border: RULE,
+                        }
+                  }
+                >
+                  {pill.label} · {pill.n}
+                </button>
+              );
+            })}
+          </div>
+
+          {visitClassification.filtered.length === 0 ? (
+            <div className="py-5 text-center space-y-2">
+              <p className="text-sm m-0" style={META}>
+                No visits match this filter.
+              </p>
+              <button
+                type="button"
+                className="spark-btn-ghost text-xs px-3 py-1 rounded-lg cursor-pointer"
+                onClick={() => setVisitFilter("all")}
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold" style={INK}>
-                    {dayLabel(v.date) || "No date"}
-                    <span className="font-normal" style={SECONDARY}>
-                      {activationLabel(v.activationType)
-                        ? ` · ${activationLabel(v.activationType)}`
-                        : ""}
-                    </span>
-                  </p>
-                  {figures.length > 0 ? (
-                    <p className="text-[13px] tab-num" style={SECONDARY}>
-                      {figures.join(" · ")}
-                    </p>
-                  ) : null}
-                </div>
-                <p className="text-[13px] flex gap-3 shrink-0" style={META}>
-                  <span>{visitStatusLabel(v.status, isStaff)}</span>
-                  {v.recapUuid && (isStaff || v.status === "recap_approved") ? (
-                    <Link
-                      to={recapHref(v.recapKind, v.recapUuid)}
-                      onClick={onNavigateAway}
-                      className="underline"
-                      style={SECONDARY}
-                    >
-                      Recap
-                    </Link>
-                  ) : null}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+                Show all visits
+              </button>
+            </div>
+          ) : (
+            <ul className="m-0 p-0 list-none">
+              {visitClassification.filtered.map((v, i) => {
+                const figures = [
+                  v.consumers != null ? `${count(v.consumers)} sampled` : "",
+                  v.unitsSold != null ? `${count(v.unitsSold)} sold` : "",
+                  v.conversion != null ? `${v.conversion}% conversion` : "",
+                ].filter(Boolean);
+                const photoInfo = visitClassification.photoInfoByVisitUuid.get(
+                  v.eventUuid,
+                );
+                const hasShelfSignal =
+                  visitClassification.shelfSignalVisitUuids.has(v.eventUuid);
+                return (
+                  <li
+                    key={v.eventUuid}
+                    className="py-3 flex flex-wrap gap-x-4 gap-y-1 items-baseline justify-between"
+                    style={i > 0 ? { borderTop: RULE } : undefined}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold" style={INK}>
+                        {dayLabel(v.date) || "No date"}
+                        <span className="font-normal" style={SECONDARY}>
+                          {activationLabel(v.activationType)
+                            ? ` · ${activationLabel(v.activationType)}`
+                            : ""}
+                        </span>
+                      </p>
+                      {figures.length > 0 ? (
+                        <p className="text-[13px] tab-num" style={SECONDARY}>
+                          {figures.join(" · ")}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="text-[13px] flex flex-wrap items-center gap-2.5 shrink-0" style={META}>
+                      {hasShelfSignal ? (
+                        <span
+                          className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                          style={{
+                            border: RULE,
+                            color: "var(--spark-text-secondary)",
+                            background: "var(--spark-surface-2)",
+                          }}
+                        >
+                          Shelf signal
+                        </span>
+                      ) : null}
+                      {photoInfo ? (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxIndex(photoInfo.firstIndex)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80"
+                          style={{
+                            border: RULE,
+                            color: "var(--spark-text-secondary)",
+                            background: "transparent",
+                          }}
+                          title="Inspect photos from this visit"
+                        >
+                          <Camera size={11} aria-hidden="true" />
+                          <span className="tab-num">
+                            {photoInfo.count}{" "}
+                            {photoInfo.count === 1 ? "photo" : "photos"}
+                          </span>
+                        </button>
+                      ) : null}
+                      <span>{visitStatusLabel(v.status, isStaff)}</span>
+                      {v.recapUuid && (isStaff || v.status === "recap_approved") ? (
+                        <Link
+                          to={recapHref(v.recapKind, v.recapUuid)}
+                          onClick={onNavigateAway}
+                          className="underline"
+                          style={SECONDARY}
+                        >
+                          Recap
+                        </Link>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       )}
     </Section>
   );
@@ -1275,15 +1485,17 @@ export const StoreProfileContent: React.FC<{
                 onClick={() => setLightboxIndex(idx)}
                 className="block w-full text-left cursor-zoom-in group"
               >
-                <img
-                  src={directThumbUrl(p.url, 400)}
-                  onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                <RecapPhotoImg
+                  displayUrl={p.url}
+                  rawUrl={p.url}
+                  width={400}
+                  preferDirectThumb
                   alt={
                     [p.category, dayLabel(p.eventDate)].filter(Boolean).join(", ") ||
                     "Recap photo"
                   }
-                  loading="lazy"
-                  className="w-full aspect-square object-cover rounded-xl transition duration-200 group-hover:scale-[1.02]"
+                  className="w-full aspect-square rounded-xl"
+                  imgClassName="transition duration-200 group-hover:scale-[1.02]"
                   style={{ border: RULE }}
                 />
               </button>

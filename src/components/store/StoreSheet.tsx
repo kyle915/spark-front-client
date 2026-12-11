@@ -22,6 +22,7 @@ import { buildStoreScheduleHref, isStoreKey, storeHref } from "@/lib/storeProfil
 import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import { storeDossierPublicUrl } from "@/utils/publicHosts";
 import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
+import { tenantDisplayName } from "@/utils/tenantDisplayName";
 
 const UnresolvedStoreCard: React.FC<{
   target: StoreSheetTarget;
@@ -196,7 +197,9 @@ const ResolvedStoreLoader: React.FC<{
  */
 export const StoreSheet: React.FC = () => {
   const navigate = useNavigate();
-  const { tenantId } = useAuthStore();
+  const { tenantId, tenantMeta, tenantSlug } = useAuthStore();
+  const brandName =
+    tenantDisplayName(tenantMeta?.requestUrlName, tenantSlug) || undefined;
   const showAlert = useAlertStore((s) => s.showAlert);
   const target = useStoreSheetStore((s) => s.target);
   const closeStoreSheet = useStoreSheetStore((s) => s.closeStoreSheet);
@@ -334,6 +337,11 @@ export const StoreSheet: React.FC = () => {
                   retailer: chain,
                   market: resolvedMeta?.state ?? target?.state ?? "",
                   tenantId: tenant,
+                  brandName,
+                  skuFocus:
+                    resolvedMeta?.topSkus && resolvedMeta.topSkus.length > 0
+                      ? resolvedMeta.topSkus
+                      : undefined,
                   autoGenerate: true,
                 });
               }}

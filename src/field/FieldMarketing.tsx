@@ -1,5 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { MoreHorizontal } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { useAuthStore } from "@/store/authStore";
@@ -36,9 +37,14 @@ import {
 } from "./fieldMarketingRules";
 import {
   classifyFieldPlanRows,
+  effectiveFieldPlanMetrics,
   filterFieldPlanRows,
   formatRmmFieldPlanBrief,
+  sortFieldPlanRows,
+  summarizeFieldPlanTotals,
   type FieldPlanQuickFilter,
+  type FieldPlanSortDir,
+  type FieldPlanSortKey,
 } from "./fieldMarketingBriefHelpers";
 import type { Board, FmEvent, Manager } from "./fieldMarketingTypes";
 
@@ -271,8 +277,25 @@ export default function FieldMarketing() {
     emails: "",
     setupDay: false,
   });
+  const [sortKey, setSortKey] = useState<FieldPlanSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<FieldPlanSortDir>("desc");
+  const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const loadSeq = useRef(0);
   const formRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openActionMenuId) return;
+    const onDocClick = () => setOpenActionMenuId(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenActionMenuId(null);
+    };
+    document.addEventListener("click", onDocClick);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("click", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openActionMenuId]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -337,6 +360,44 @@ export default function FieldMarketing() {
     () => filterFieldPlanRows(events, { query: searchQuery, statusFilter }),
     [events, searchQuery, statusFilter],
   );
+
+  const sortedVisibleEvents = useMemo(
+    () =>
+      sortKey ? sortFieldPlanRows(visibleEvents, sortKey, sortDir) : visibleEvents,
+    [visibleEvents, sortKey, sortDir],
+  );
+
+  const filteredTotals = useMemo(
+    () => summarizeFieldPlanTotals(sortedVisibleEvents),
+    [sortedVisibleEvents],
+  );
+
+  const toggleSort = useCallback(
+    (key: FieldPlanSortKey) => {
+      if (sortKey === key) {
+        setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+      } else {
+        setSortKey(key);
+        const numericDefaultDesc =
+          key === "date" ||
+          key === "days" ||
+          key === "cans" ||
+          key === "pours" ||
+          key === "cases" ||
+          key === "emails";
+        setSortDir(numericDefaultDesc ? "desc" : "asc");
+      }
+    },
+    [sortKey],
+  );
+
+  const sortArrow = (key: FieldPlanSortKey) =>
+    sortKey === key ? (sortDir === "asc" ? " ↑" : " ↓") : "";
+
+  const ariaSortFor = (
+    key: FieldPlanSortKey,
+  ): "ascending" | "descending" | "none" =>
+    sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none";
 
   const hasLocalFilter = Boolean(searchQuery.trim()) || statusFilter !== "all";
 
@@ -1077,17 +1138,123 @@ export default function FieldMarketing() {
                       aria-label="Select all drafts"
                     />
                   </th>
-                  <th className="px-3 py-2.5">Date</th>
-                  <th className="px-3 py-2.5">Market</th>
-                  <th className="px-3 py-2.5 hidden 2xl:table-cell">RMM</th>
-                  <th className="px-3 py-2.5">Activity</th>
-                  <th className="px-3 py-2.5">Name</th>
-                  <th className="px-2.5 py-2.5 text-right">Days</th>
-                  <th className="px-2.5 py-2.5 text-right">Cans</th>
-                  <th className="px-2.5 py-2.5 text-right">Pours</th>
-                  <th className="px-2.5 py-2.5 text-right">Cases</th>
-                  <th className="px-2.5 py-2.5 text-right">Emails</th>
-                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5" aria-sort={ariaSortFor("date")}>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("date")}
+                    >
+                      Date{sortArrow("date")}
+                    </button>
+                  </th>
+                  <th className="px-3 py-2.5" aria-sort={ariaSortFor("market")}>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("market")}
+                    >
+                      Market{sortArrow("market")}
+                    </button>
+                  </th>
+                  <th
+                    className="px-3 py-2.5 hidden 2xl:table-cell"
+                    aria-sort={ariaSortFor("rmm")}
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("rmm")}
+                    >
+                      RMM{sortArrow("rmm")}
+                    </button>
+                  </th>
+                  <th className="px-3 py-2.5" aria-sort={ariaSortFor("activity")}>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("activity")}
+                    >
+                      Activity{sortArrow("activity")}
+                    </button>
+                  </th>
+                  <th className="px-3 py-2.5" aria-sort={ariaSortFor("name")}>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("name")}
+                    >
+                      Name{sortArrow("name")}
+                    </button>
+                  </th>
+                  <th
+                    className="px-2.5 py-2.5 text-right"
+                    aria-sort={ariaSortFor("days")}
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("days")}
+                    >
+                      Days{sortArrow("days")}
+                    </button>
+                  </th>
+                  <th
+                    className="px-2.5 py-2.5 text-right"
+                    aria-sort={ariaSortFor("cans")}
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("cans")}
+                    >
+                      Cans{sortArrow("cans")}
+                    </button>
+                  </th>
+                  <th
+                    className="px-2.5 py-2.5 text-right"
+                    aria-sort={ariaSortFor("pours")}
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("pours")}
+                    >
+                      Pours{sortArrow("pours")}
+                    </button>
+                  </th>
+                  <th
+                    className="px-2.5 py-2.5 text-right"
+                    aria-sort={ariaSortFor("cases")}
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("cases")}
+                    >
+                      Cases{sortArrow("cases")}
+                    </button>
+                  </th>
+                  <th
+                    className="px-2.5 py-2.5 text-right"
+                    aria-sort={ariaSortFor("emails")}
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex items-center justify-end gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("emails")}
+                    >
+                      Emails{sortArrow("emails")}
+                    </button>
+                  </th>
+                  <th className="px-3 py-2.5" aria-sort={ariaSortFor("status")}>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-0.5 uppercase tracking-[0.08em] font-semibold cursor-pointer hover:underline bg-transparent border-0 p-0 text-inherit"
+                      onClick={() => toggleSort("status")}
+                    >
+                      Status{sortArrow("status")}
+                    </button>
+                  </th>
                   <th className="px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -1124,23 +1291,30 @@ export default function FieldMarketing() {
                     </td>
                   </tr>
                 ) : null}
-                {visibleEvents.map((row) => {
+                {sortedVisibleEvents.map((row) => {
                   const isDraft = row.status !== "submitted";
                   const booked = isBooked(row);
-                  const cansVal = row.loggedFullCans ?? (row.plannedFullCans || null);
-                  const poursVal = row.loggedPourSamples ?? (row.plannedPourSamples || null);
-                  const casesVal = row.loggedCases;
-                  const emailsVal = row.loggedEmails ?? (row.plannedEmails || null);
+                  const metrics = effectiveFieldPlanMetrics(row);
+                  const cansVal = metrics.cans;
+                  const poursVal = metrics.pours;
+                  const casesVal = metrics.cases;
+                  const emailsVal = metrics.emails;
                   const badgeText = resultsBadge(
                     row.resultsCounted,
                     isClient ? 0 : row.resultsPending,
                   );
+                  const isForecastOpen = forecastId === row.id;
+                  const isLogOpen = loggingId === row.id;
+                  const isMenuOpen = openActionMenuId === row.id;
                   return (
+                    <Fragment key={row.id}>
                     <tr
-                      key={row.id}
                       className="spark-row-hover transition-colors"
                       style={{
-                        borderBottom: "1px solid var(--spark-hairline)",
+                        borderBottom:
+                          isForecastOpen || isLogOpen
+                            ? "none"
+                            : "1px solid var(--spark-hairline)",
                         boxShadow: row.setupDay
                           ? `inset 3px 0 0 ${ORANGE}`
                           : undefined,
@@ -1316,7 +1490,7 @@ export default function FieldMarketing() {
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors no-underline hover:underline underline-offset-2"
                               style={{
                                 color: "var(--spark-text)",
-                                background: "var(--spark-surface-2)",
+                                background: "var(--spark-surface)",
                                 border: "1px solid var(--spark-border)",
                               }}
                               title="Open the request"
@@ -1330,8 +1504,8 @@ export default function FieldMarketing() {
                                 row.requestCancelled
                                   ? {
                                       color: DANGER_INK,
-                                      background: "rgba(210, 72, 27, 0.10)",
-                                      border: "1px solid rgba(210, 72, 27, 0.30)",
+                                      background: "rgba(210, 72, 27, 0.12)",
+                                      border: "1px solid rgba(210, 72, 27, 0.36)",
                                     }
                                   : row.status === "submitted"
                                     ? {
@@ -1342,12 +1516,12 @@ export default function FieldMarketing() {
                                     : hasLogged(row)
                                       ? {
                                           color: "var(--spark-text)",
-                                          background: "var(--spark-surface-2)",
+                                          background: "var(--spark-surface)",
                                           border: "1px solid var(--spark-border)",
                                         }
                                       : {
-                                          color: "var(--spark-text-meta)",
-                                          background: "transparent",
+                                          color: "var(--spark-text-secondary)",
+                                          background: "var(--spark-surface)",
                                           border: "1px solid var(--spark-border)",
                                         }
                               }
@@ -1360,16 +1534,16 @@ export default function FieldMarketing() {
                               type="button"
                               className="inline-flex items-center mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full cursor-pointer transition-opacity hover:opacity-85"
                               style={{
-                                letterSpacing: "0.03em",
+                                letterSpacing: "0.02em",
                                 color: row.resultsCounted
                                   ? "var(--spark-ok-ink)"
                                   : DANGER_INK,
                                 background: row.resultsCounted
                                   ? "var(--spark-ok-bg)"
-                                  : "rgba(210, 72, 27, 0.10)",
+                                  : "rgba(210, 72, 27, 0.12)",
                                 border: row.resultsCounted
                                   ? "1px solid var(--spark-ok-border)"
-                                  : "1px solid rgba(210, 72, 27, 0.32)",
+                                  : "1px solid rgba(210, 72, 27, 0.38)",
                               }}
                               onClick={() => setResultsFor(row)}
                               title="Planned vs actual from the recaps pushed to this plan"
@@ -1380,7 +1554,7 @@ export default function FieldMarketing() {
                         </div>
                       </td>
                       <td className="px-3 py-3 align-top text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap relative">
                           {row.canBook ? (
                             <button
                               type="button"
@@ -1400,15 +1574,6 @@ export default function FieldMarketing() {
                                 : "Confirm"}
                             </button>
                           ) : null}
-                          {row.canBook && booksWithIgnite(row) ? (
-                            <a
-                              className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium inline-flex items-center"
-                              href={requestFormHref(row)}
-                              title="Open the full Event Activation request form, prefilled from this plan row"
-                            >
-                              Full form
-                            </a>
-                          ) : null}
                           {!booked ? (
                             <button
                               type="button"
@@ -1421,6 +1586,15 @@ export default function FieldMarketing() {
                             <button
                               type="button"
                               className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
+                              aria-expanded={isForecastOpen}
+                              style={
+                                isForecastOpen
+                                  ? {
+                                      background: "var(--spark-surface-2)",
+                                      borderColor: "var(--spark-text)",
+                                    }
+                                  : undefined
+                              }
                               onClick={() => openForecast(row)}
                               title="Planned full cans / 4oz pours / emails for the scorecard"
                             >
@@ -1430,231 +1604,485 @@ export default function FieldMarketing() {
                           <button
                             type="button"
                             className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
+                            aria-expanded={isLogOpen}
+                            style={
+                              isLogOpen
+                                ? {
+                                    background: "var(--spark-surface-2)",
+                                    borderColor: "var(--spark-text)",
+                                  }
+                                : undefined
+                            }
                             onClick={() => {
                               setForecastId(null);
-                              setLoggingId(loggingId === row.id ? null : row.id);
+                              if (loggingId === row.id) {
+                                setLoggingId(null);
+                                return;
+                              }
+                              setLoggingId(row.id);
                               setLogDraft({
-                                cans: "",
-                                pours: "",
-                                emails: "",
-                                days: "",
-                                cases: "",
+                                cans:
+                                  row.loggedFullCans != null
+                                    ? String(row.loggedFullCans)
+                                    : "",
+                                pours:
+                                  row.loggedPourSamples != null
+                                    ? String(row.loggedPourSamples)
+                                    : "",
+                                emails:
+                                  row.loggedEmails != null
+                                    ? String(row.loggedEmails)
+                                    : "",
+                                days:
+                                  row.loggedDays != null
+                                    ? String(row.loggedDays)
+                                    : "",
+                                cases:
+                                  row.loggedCases != null
+                                    ? String(row.loggedCases)
+                                    : "",
                               });
                             }}
                           >
                             Log
                           </button>
-                          <button
-                            type="button"
-                            className="spark-btn-ghost !px-2.5 !py-1 !text-xs font-medium"
-                            style={{
-                              color: DANGER_INK,
-                              borderColor: "rgba(210, 72, 27, 0.28)",
-                            }}
-                            disabled={deleting}
-                            onClick={() => setConfirmRow(row)}
-                            aria-label={`Delete ${row.name}`}
+                          <div
+                            className="relative inline-block"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            Delete
-                          </button>
+                            <button
+                              type="button"
+                              className="spark-btn-ghost !px-2 !py-1 !text-xs inline-flex items-center justify-center"
+                              aria-label={`More actions for ${row.name}`}
+                              aria-expanded={isMenuOpen}
+                              onClick={() =>
+                                setOpenActionMenuId((cur) =>
+                                  cur === row.id ? null : row.id,
+                                )
+                              }
+                            >
+                              <MoreHorizontal size={14} aria-hidden="true" />
+                            </button>
+                            {isMenuOpen ? (
+                              <div
+                                role="menu"
+                                className="absolute right-0 mt-1 w-40 rounded-lg py-1 z-20 text-left shadow-lg"
+                                style={{
+                                  background: "var(--spark-surface)",
+                                  border: "1px solid var(--spark-border)",
+                                }}
+                              >
+                                {booked ? (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="w-full px-3 py-1.5 text-xs text-left hover:bg-[var(--spark-surface-2)] cursor-pointer bg-transparent border-0"
+                                    style={{ color: "var(--spark-text)" }}
+                                    onClick={() => {
+                                      setOpenActionMenuId(null);
+                                      openEdit(row);
+                                    }}
+                                  >
+                                    Edit details
+                                  </button>
+                                ) : null}
+                                {row.canBook && booksWithIgnite(row) ? (
+                                  <a
+                                    role="menuitem"
+                                    className="block w-full px-3 py-1.5 text-xs text-left no-underline hover:bg-[var(--spark-surface-2)]"
+                                    style={{ color: "var(--spark-text)" }}
+                                    href={requestFormHref(row)}
+                                    onClick={() => setOpenActionMenuId(null)}
+                                  >
+                                    Open full form ↗
+                                  </a>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="w-full px-3 py-1.5 text-xs text-left font-medium hover:bg-[var(--spark-surface-2)] cursor-pointer bg-transparent border-0"
+                                  style={{ color: DANGER_INK }}
+                                  disabled={deleting}
+                                  onClick={() => {
+                                    setOpenActionMenuId(null);
+                                    setConfirmRow(row);
+                                  }}
+                                  aria-label={`Delete ${row.name}`}
+                                >
+                                  Delete plan
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
                         </div>
                       </td>
                     </tr>
+                    {isForecastOpen ? (
+                      <tr
+                        data-testid="field-plan-inline-editor"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          borderBottom: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <td colSpan={13} className="px-4 py-3">
+                          <form
+                            className="flex flex-wrap gap-3 items-end"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void saveForecast(row);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") setForecastId(null);
+                            }}
+                          >
+                            <p
+                              className="text-xs font-semibold w-full m-0"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              Forecast · {row.name}
+                              <span
+                                className="font-normal ml-1.5"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                (blank = not forecast · Enter to save, Esc to close)
+                              </span>
+                            </p>
+                            {showsCans(row.activity) ? (
+                              <label className="text-xs space-y-1">
+                                <span
+                                  className="block"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Planned full cans
+                                </span>
+                                <input
+                                  className="input input-bordered input-sm w-32"
+                                  inputMode="numeric"
+                                  value={forecastDraft.cans}
+                                  onChange={(e) =>
+                                    setForecastDraft({
+                                      ...forecastDraft,
+                                      cans: e.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                            ) : null}
+                            {showsPours(row.activity) ? (
+                              <label className="text-xs space-y-1">
+                                <span
+                                  className="block"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Planned 4oz pours
+                                </span>
+                                <input
+                                  className="input input-bordered input-sm w-32"
+                                  inputMode="numeric"
+                                  value={forecastDraft.pours}
+                                  onChange={(e) =>
+                                    setForecastDraft({
+                                      ...forecastDraft,
+                                      pours: e.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                            ) : null}
+                            <label className="text-xs space-y-1">
+                              <span
+                                className="block"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                Planned emails
+                              </span>
+                              <input
+                                className="input input-bordered input-sm w-32"
+                                inputMode="numeric"
+                                value={forecastDraft.emails}
+                                onChange={(e) =>
+                                  setForecastDraft({
+                                    ...forecastDraft,
+                                    emails: e.target.value,
+                                  })
+                                }
+                              />
+                            </label>
+                            {showsDays(row.activity) ? (
+                              <label
+                                className="text-xs inline-flex items-center gap-2 pb-2"
+                                style={{ color: "var(--spark-text-secondary)" }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="checkbox checkbox-xs"
+                                  checked={forecastDraft.setupDay}
+                                  onChange={(e) =>
+                                    setForecastDraft({
+                                      ...forecastDraft,
+                                      setupDay: e.target.checked,
+                                    })
+                                  }
+                                />
+                                Setup / load-in day (doesn't count as an event day)
+                              </label>
+                            ) : null}
+                            <div className="flex items-center gap-2 ml-auto">
+                              <button type="submit" className="spark-btn-primary">
+                                Save forecast
+                              </button>
+                              <button
+                                type="button"
+                                className="spark-btn-ghost"
+                                onClick={() => setForecastId(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        </td>
+                      </tr>
+                    ) : null}
+                    {isLogOpen ? (
+                      <tr
+                        data-testid="field-plan-inline-editor"
+                        style={{
+                          background: "var(--spark-surface-2)",
+                          borderBottom: "1px solid var(--spark-border)",
+                        }}
+                      >
+                        <td colSpan={13} className="px-4 py-3">
+                          <form
+                            className="flex flex-wrap gap-3 items-end"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void logEvent(row);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") setLoggingId(null);
+                            }}
+                          >
+                            <p
+                              className="text-xs font-semibold w-full m-0"
+                              style={{ color: "var(--spark-text)" }}
+                            >
+                              Log results · {row.name}
+                              <span
+                                className="font-normal ml-1.5"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                (Enter to save, Esc to close)
+                              </span>
+                            </p>
+                            {showsCans(row.activity) ? (
+                              <label className="text-xs space-y-1">
+                                <span
+                                  className="block"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Cans logged
+                                </span>
+                                <input
+                                  className="input input-bordered input-sm w-32"
+                                  inputMode="numeric"
+                                  placeholder="Cans logged"
+                                  value={logDraft.cans}
+                                  onChange={(e) =>
+                                    setLogDraft({ ...logDraft, cans: e.target.value })
+                                  }
+                                />
+                              </label>
+                            ) : null}
+                            {showsPours(row.activity) ? (
+                              <label className="text-xs space-y-1">
+                                <span
+                                  className="block"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Pours logged
+                                </span>
+                                <input
+                                  className="input input-bordered input-sm w-32"
+                                  inputMode="numeric"
+                                  placeholder="Pours logged"
+                                  value={logDraft.pours}
+                                  onChange={(e) =>
+                                    setLogDraft({
+                                      ...logDraft,
+                                      pours: e.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                            ) : null}
+                            {row.activity === "product_seeding" ? (
+                              <label className="text-xs space-y-1">
+                                <span
+                                  className="block"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Cases seeded
+                                </span>
+                                <input
+                                  className="input input-bordered input-sm w-32"
+                                  inputMode="numeric"
+                                  placeholder="Cases seeded"
+                                  value={logDraft.cases}
+                                  onChange={(e) =>
+                                    setLogDraft({
+                                      ...logDraft,
+                                      cases: e.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                            ) : null}
+                            {showsDays(row.activity) ? (
+                              <label className="text-xs space-y-1">
+                                <span
+                                  className="block"
+                                  style={{ color: "var(--spark-text-meta)" }}
+                                >
+                                  Days logged
+                                </span>
+                                <input
+                                  className="input input-bordered input-sm w-28"
+                                  inputMode="numeric"
+                                  placeholder="Days logged"
+                                  value={logDraft.days}
+                                  onChange={(e) =>
+                                    setLogDraft({ ...logDraft, days: e.target.value })
+                                  }
+                                />
+                              </label>
+                            ) : null}
+                            <label className="text-xs space-y-1">
+                              <span
+                                className="block"
+                                style={{ color: "var(--spark-text-meta)" }}
+                              >
+                                Emails logged
+                              </span>
+                              <input
+                                className="input input-bordered input-sm w-32"
+                                inputMode="numeric"
+                                placeholder="Emails logged"
+                                value={logDraft.emails}
+                                onChange={(e) =>
+                                  setLogDraft({ ...logDraft, emails: e.target.value })
+                                }
+                              />
+                            </label>
+                            <div className="flex items-center gap-2 ml-auto">
+                              <button type="submit" className="spark-btn-primary">
+                                {row.activity === "retail_support" ||
+                                row.activity === "sales_support"
+                                  ? "Save / mark done"
+                                  : "Save logged"}
+                              </button>
+                              <button
+                                type="button"
+                                className="spark-btn-ghost"
+                                onClick={() => setLoggingId(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        </td>
+                      </tr>
+                    ) : null}
+                    </Fragment>
                   );
                 })}
               </tbody>
+              {sortedVisibleEvents.length > 0 ? (
+                <tfoot
+                  className="sticky bottom-0 z-[2]"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    borderTop: "2px solid var(--spark-border)",
+                  }}
+                >
+                  <tr className="text-[12px] font-semibold">
+                    <td className="px-3.5 py-2.5" />
+                    <td
+                      className="px-3 py-2.5 whitespace-nowrap"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      Filtered totals
+                    </td>
+                    <td
+                      className="px-3 py-2.5 whitespace-nowrap tab-num font-normal"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {filteredTotals.rowCount}{" "}
+                      {filteredTotals.rowCount === 1 ? "plan" : "plans"}
+                    </td>
+                    <td className="px-3 py-2.5 hidden 2xl:table-cell" />
+                    <td
+                      className="px-3 py-2.5 text-[11px] font-normal whitespace-nowrap"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {filteredTotals.bookedCount} booked · {filteredTotals.draftCount} draft
+                    </td>
+                    <td
+                      className="px-3 py-2.5 text-[11px] font-normal whitespace-nowrap"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {filteredTotals.setupCount > 0
+                        ? `${filteredTotals.setupCount} setup excl.`
+                        : ""}
+                    </td>
+                    <td
+                      className="px-2.5 py-2.5 text-right tab-num whitespace-nowrap"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {filteredTotals.eventDays > 0
+                        ? fmtNum(filteredTotals.eventDays)
+                        : "—"}
+                    </td>
+                    <td
+                      className="px-2.5 py-2.5 text-right tab-num whitespace-nowrap"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {filteredTotals.cans > 0 ? fmtNum(filteredTotals.cans) : "—"}
+                    </td>
+                    <td
+                      className="px-2.5 py-2.5 text-right tab-num whitespace-nowrap"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {filteredTotals.pours > 0 ? fmtNum(filteredTotals.pours) : "—"}
+                    </td>
+                    <td
+                      className="px-2.5 py-2.5 text-right tab-num whitespace-nowrap"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {filteredTotals.cases > 0 ? fmtNum(filteredTotals.cases) : "—"}
+                    </td>
+                    <td
+                      className="px-2.5 py-2.5 text-right tab-num whitespace-nowrap"
+                      style={{ color: "var(--spark-text)" }}
+                    >
+                      {filteredTotals.emails > 0
+                        ? fmtNum(filteredTotals.emails)
+                        : "—"}
+                    </td>
+                    <td
+                      className="px-3 py-2.5 text-[11px] font-normal whitespace-nowrap tab-num"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {filteredTotals.resultsCounted > 0
+                        ? `${filteredTotals.resultsCounted} recaps in`
+                        : ""}
+                    </td>
+                    <td className="px-3 py-2.5" />
+                  </tr>
+                </tfoot>
+              ) : null}
             </table>
           </div>
-          {forecastId ? (
-            <div
-              className="p-4 flex flex-wrap gap-3 items-end"
-              style={{
-                borderTop: "1px solid var(--spark-border)",
-                background: "var(--spark-surface-2)",
-              }}
-            >
-              {(() => {
-                const row = events.find((r) => r.id === forecastId);
-                if (!row) return null;
-                return (
-                  <>
-                    <p
-                      className="text-xs font-medium w-full"
-                      style={{ color: "var(--spark-text-secondary)" }}
-                    >
-                      Forecast · {row.name} · blank = not forecast
-                    </p>
-                    {showsCans(row.activity) ? (
-                      <label className="text-xs space-y-1">
-                        <span className="block" style={{ color: "var(--spark-text-meta)" }}>
-                          Planned full cans
-                        </span>
-                        <input
-                          className="input input-bordered input-sm"
-                          inputMode="numeric"
-                          value={forecastDraft.cans}
-                          onChange={(e) =>
-                            setForecastDraft({ ...forecastDraft, cans: e.target.value })
-                          }
-                        />
-                      </label>
-                    ) : null}
-                    {showsPours(row.activity) ? (
-                      <label className="text-xs space-y-1">
-                        <span className="block" style={{ color: "var(--spark-text-meta)" }}>
-                          Planned 4oz pours
-                        </span>
-                        <input
-                          className="input input-bordered input-sm"
-                          inputMode="numeric"
-                          value={forecastDraft.pours}
-                          onChange={(e) =>
-                            setForecastDraft({ ...forecastDraft, pours: e.target.value })
-                          }
-                        />
-                      </label>
-                    ) : null}
-                    <label className="text-xs space-y-1">
-                      <span className="block" style={{ color: "var(--spark-text-meta)" }}>
-                        Planned emails
-                      </span>
-                      <input
-                        className="input input-bordered input-sm"
-                        inputMode="numeric"
-                        value={forecastDraft.emails}
-                        onChange={(e) =>
-                          setForecastDraft({ ...forecastDraft, emails: e.target.value })
-                        }
-                      />
-                    </label>
-                    {showsDays(row.activity) ? (
-                      <label
-                        className="text-xs inline-flex items-center gap-2 pb-2"
-                        style={{ color: "var(--spark-text-secondary)" }}
-                      >
-                        <input
-                          type="checkbox"
-                          className="checkbox checkbox-xs"
-                          checked={forecastDraft.setupDay}
-                          onChange={(e) =>
-                            setForecastDraft({ ...forecastDraft, setupDay: e.target.checked })
-                          }
-                        />
-                        Setup / load-in day (doesn't count as an event day)
-                      </label>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="spark-btn-primary"
-                      onClick={() => void saveForecast(row)}
-                    >
-                      Save forecast
-                    </button>
-                    <button
-                      type="button"
-                      className="spark-btn-ghost"
-                      onClick={() => setForecastId(null)}
-                    >
-                      Cancel
-                    </button>
-                  </>
-                );
-              })()}
-            </div>
-          ) : null}
-          {loggingId ? (
-            <div
-              className="p-4 flex flex-wrap gap-3 items-end"
-              style={{
-                borderTop: "1px solid var(--spark-border)",
-                background: "var(--spark-surface-2)",
-              }}
-            >
-              {(() => {
-                const row = events.find((r) => r.id === loggingId);
-                if (!row) return null;
-                return (
-                  <>
-                    <p
-                      className="text-xs font-medium w-full"
-                      style={{ color: "var(--spark-text-secondary)" }}
-                    >
-                      Log results · {row.name}
-                    </p>
-                    {showsCans(row.activity) ? (
-                      <input
-                        className="input input-bordered input-sm"
-                        inputMode="numeric"
-                        placeholder="Cans logged"
-                        value={logDraft.cans}
-                        onChange={(e) =>
-                          setLogDraft({ ...logDraft, cans: e.target.value })
-                        }
-                      />
-                    ) : null}
-                    {showsPours(row.activity) ? (
-                      <input
-                        className="input input-bordered input-sm"
-                        inputMode="numeric"
-                        placeholder="Pours logged"
-                        value={logDraft.pours}
-                        onChange={(e) =>
-                          setLogDraft({ ...logDraft, pours: e.target.value })
-                        }
-                      />
-                    ) : null}
-                    {row.activity === "product_seeding" ? (
-                      <input
-                        className="input input-bordered input-sm"
-                        inputMode="numeric"
-                        placeholder="Cases seeded"
-                        value={logDraft.cases}
-                        onChange={(e) =>
-                          setLogDraft({ ...logDraft, cases: e.target.value })
-                        }
-                      />
-                    ) : null}
-                    {showsDays(row.activity) ? (
-                      <input
-                        className="input input-bordered input-sm"
-                        inputMode="numeric"
-                        placeholder="Days logged"
-                        value={logDraft.days}
-                        onChange={(e) =>
-                          setLogDraft({ ...logDraft, days: e.target.value })
-                        }
-                      />
-                    ) : null}
-                    <input
-                      className="input input-bordered input-sm"
-                      inputMode="numeric"
-                      placeholder="Emails logged"
-                      value={logDraft.emails}
-                      onChange={(e) =>
-                        setLogDraft({ ...logDraft, emails: e.target.value })
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="spark-btn-primary"
-                      onClick={() => void logEvent(row)}
-                    >
-                      {row.activity === "retail_support" || row.activity === "sales_support"
-                        ? "Save / mark done"
-                        : "Save logged"}
-                    </button>
-                    <button
-                      type="button"
-                      className="spark-btn-ghost"
-                      onClick={() => setLoggingId(null)}
-                    >
-                      Cancel
-                    </button>
-                  </>
-                );
-              })()}
-            </div>
-          ) : null}
         </section>
         )}
 

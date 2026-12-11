@@ -23,6 +23,7 @@ import { rememberWorkspaceJumpRecent } from "@/layout/jumpRecents";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { clientSafeBaName } from "@/utils/clientSafeBaName";
 import { pickHeroImage } from "@/utils/recapFileUrl";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { handleThumbError } from "@/utils/thumb";
 import {
   resolveQuickPeekKeyAction,
@@ -390,6 +391,9 @@ export const RequestQuickPeekSheet: React.FC<{
   );
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [brokenHeadshots, setBrokenHeadshots] = useState<Set<string>>(
+    () => new Set(),
+  );
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useDismissableLayer(menuOpen, () => setMenuOpen(false), menuRef, {
@@ -957,13 +961,31 @@ export const RequestQuickPeekSheet: React.FC<{
                       const inner = (
                         <>
                           <span className="flex items-center gap-2 min-w-0">
-                            {ba.headshotUrl && !isClient ? (
+                            {ba.headshotUrl &&
+                            !isClient &&
+                            !brokenHeadshots.has(ba.headshotUrl) ? (
                               <img
                                 src={ba.headshotUrl}
                                 alt={display}
-                                onError={(e) =>
-                                  handleThumbError(e.currentTarget, ba.headshotUrl)
-                                }
+                                onError={(e) => {
+                                  handleThumbError(
+                                    e.currentTarget,
+                                    ba.headshotUrl,
+                                  );
+                                  if (
+                                    e.currentTarget.dataset.sparkThumbStep ===
+                                      "done" &&
+                                    ba.headshotUrl
+                                  ) {
+                                    const failedUrl = ba.headshotUrl;
+                                    setBrokenHeadshots((prev) => {
+                                      if (prev.has(failedUrl)) return prev;
+                                      const next = new Set(prev);
+                                      next.add(failedUrl);
+                                      return next;
+                                    });
+                                  }
+                                }}
                                 className="w-6 h-6 rounded-[6px] object-cover shrink-0"
                               />
                             ) : (
@@ -1121,13 +1143,14 @@ export const RequestQuickPeekSheet: React.FC<{
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         {rc.heroUrl ? (
-                          <img
-                            src={rc.heroUrl}
-                            alt=""
-                            onError={(e) =>
-                              handleThumbError(e.currentTarget, rc.heroUrl)
-                            }
-                            className="w-9 h-9 rounded-[6px] object-cover shrink-0"
+                          <RecapPhotoImg
+                            displayUrl={rc.heroUrl}
+                            rawUrl={rc.heroUrl}
+                            width={400}
+                            preferDirectThumb
+                            unavailableLabel=""
+                            alt={rc.name || "Recap photo"}
+                            className="w-9 h-9 rounded-[6px] shrink-0 overflow-hidden"
                           />
                         ) : null}
                         <span className="min-w-0">

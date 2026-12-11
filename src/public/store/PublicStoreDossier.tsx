@@ -10,7 +10,8 @@ import {
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
-import { directThumbUrl, handleThumbError } from "@/utils/thumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
+import { directThumbUrl } from "@/utils/thumb";
 import { formatEventDate } from "@/utils/eventLabel";
 import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
 import {
@@ -1151,12 +1152,14 @@ export const PublicStoreDossier: React.FC = () => {
                       style={{ border: `1px solid ${border}` }}
                     >
                       <div className="relative">
-                        <img
-                          src={directThumbUrl(p.url, 400)}
-                          onError={(e) => handleThumbError(e.currentTarget, p.url, 400)}
+                        <RecapPhotoImg
+                          displayUrl={p.url}
+                          rawUrl={p.url}
+                          width={400}
+                          preferDirectThumb
+                          eager={idx < 4}
                           alt={p.category || "Store photo"}
-                          loading="lazy"
-                          className="w-full aspect-[4/3] object-cover block"
+                          className="w-full aspect-[4/3]"
                         />
                         {isOverflowTile ? (
                           <span

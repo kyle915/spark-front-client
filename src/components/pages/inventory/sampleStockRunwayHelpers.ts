@@ -143,3 +143,161 @@ export function format3plRestockBrief(opts: {
 
   return lines.join("\n").trim();
 }
+
+export type SampleStockSortKey =
+  | "runway"
+  | "on_hand"
+  | "upcoming_demos"
+  | "est_needed"
+  | "market"
+  | "sku";
+
+export type SampleStockSortDir = "asc" | "desc";
+
+export interface SortableSampleStockLike {
+  readonly market: string;
+  readonly skuLabel?: string | null;
+  readonly productName?: string | null;
+  readonly quantityOnHand: number;
+  readonly upcomingDemosInMarket?: number | null;
+  readonly estimatedCasesNeeded?: number | null;
+  readonly estimatedWeeksOfSupply?: number | null;
+  readonly isLowStock: boolean;
+}
+
+function compareNullableStockNum(
+  a: number | null | undefined,
+  b: number | null | undefined,
+  dir: SampleStockSortDir,
+): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return dir === "asc" ? a - b : b - a;
+}
+
+export function sortSampleStockItems<T extends SortableSampleStockLike>(
+  items: ReadonlyArray<T>,
+  sortKey: SampleStockSortKey,
+  sortDir: SampleStockSortDir,
+): T[] {
+  const copy = [...items];
+  copy.sort((a, b) => {
+    let cmp = 0;
+    switch (sortKey) {
+      case "runway":
+        cmp = compareNullableStockNum(
+          a.estimatedWeeksOfSupply,
+          b.estimatedWeeksOfSupply,
+          sortDir,
+        );
+        break;
+      case "on_hand":
+        cmp =
+          sortDir === "asc"
+            ? a.quantityOnHand - b.quantityOnHand
+            : b.quantityOnHand - a.quantityOnHand;
+        break;
+      case "upcoming_demos": {
+        const ua = a.upcomingDemosInMarket ?? 0;
+        const ub = b.upcomingDemosInMarket ?? 0;
+        cmp = sortDir === "asc" ? ua - ub : ub - ua;
+        break;
+      }
+      case "est_needed":
+        cmp = compareNullableStockNum(
+          a.estimatedCasesNeeded,
+          b.estimatedCasesNeeded,
+          sortDir,
+        );
+        break;
+      case "market":
+        cmp = a.market.localeCompare(b.market, undefined, {
+          sensitivity: "base",
+        });
+        if (sortDir === "desc") cmp = -cmp;
+        break;
+      case "sku": {
+        const sa = (a.skuLabel || a.productName || "").trim();
+        const sb = (b.skuLabel || b.productName || "").trim();
+        cmp = sa.localeCompare(sb, undefined, { sensitivity: "base" });
+        if (sortDir === "desc") cmp = -cmp;
+        break;
+      }
+    }
+    if (cmp !== 0) return cmp;
+    if (a.isLowStock !== b.isLowStock) return a.isLowStock ? -1 : 1;
+    const marketTie = a.market.localeCompare(b.market, undefined, {
+      sensitivity: "base",
+    });
+    if (marketTie !== 0) return marketTie;
+    return (a.skuLabel || a.productName || "").localeCompare(
+      b.skuLabel || b.productName || "",
+      undefined,
+      { sensitivity: "base" },
+    );
+  });
+  return copy;
+}
+
+export interface SampleStockTotalsSummary {
+  rowCount: number;
+  marketCount: number;
+  totalOnHand: number;
+  totalUpcomingDemos: number;
+  totalEstimatedNeeded: number | null;
+  lowStockCount: number;
+  urgentRunwayCount: number;
+  medianWeeksOfSupply: number | null;
+}
+
+export function summarizeSampleStockTotals(
+  items: ReadonlyArray<SortableSampleStockLike>,
+): SampleStockTotalsSummary {
+  const markets = new Set<string>();
+  let totalOnHand = 0;
+  let totalUpcomingDemos = 0;
+  let estimatedNeededSum = 0;
+  let hasEstimatedNeeded = false;
+  let lowStockCount = 0;
+  let urgentRunwayCount = 0;
+  const runways: number[] = [];
+
+  for (const item of items) {
+    if (item.market) markets.add(item.market);
+    totalOnHand += item.quantityOnHand || 0;
+    totalUpcomingDemos += item.upcomingDemosInMarket || 0;
+    if (item.estimatedCasesNeeded != null) {
+      estimatedNeededSum += item.estimatedCasesNeeded;
+      hasEstimatedNeeded = true;
+    }
+    if (item.isLowStock) lowStockCount += 1;
+    if (item.estimatedWeeksOfSupply != null) {
+      runways.push(item.estimatedWeeksOfSupply);
+      if (item.estimatedWeeksOfSupply <= 2) urgentRunwayCount += 1;
+    }
+  }
+
+  let medianWeeksOfSupply: number | null = null;
+  if (runways.length > 0) {
+    runways.sort((a, b) => a - b);
+    const mid = Math.floor(runways.length / 2);
+    medianWeeksOfSupply =
+      runways.length % 2 === 1
+        ? runways[mid]
+        : Number(((runways[mid - 1] + runways[mid]) / 2).toFixed(1));
+  }
+
+  return {
+    rowCount: items.length,
+    marketCount: markets.size,
+    totalOnHand,
+    totalUpcomingDemos,
+    totalEstimatedNeeded: hasEstimatedNeeded
+      ? Number(estimatedNeededSum.toFixed(1))
+      : null,
+    lowStockCount,
+    urgentRunwayCount,
+    medianWeeksOfSupply,
+  };
+}

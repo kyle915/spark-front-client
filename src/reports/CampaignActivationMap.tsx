@@ -1,8 +1,13 @@
-import { useMemo, useState } from "react";
-import { InfoWindow, Map as GMap } from "@vis.gl/react-google-maps";
+import { useMemo, useRef, useState } from "react";
+import { Map as GMap } from "@vis.gl/react-google-maps";
 import { MapCamera } from "@/shared/map/MapCamera";
 import { FIT_PADDING, fitTarget, US_DEFAULT } from "@/shared/map/mapFit";
-import { PIN_INK, dotPinSvg } from "@/shared/map/markerIcons";
+import {
+  MapOverlayAnchor,
+  SparkMapPopoverShell,
+} from "@/shared/map/MapOverlayAnchor";
+import { mapDirectionsHref } from "@/shared/map/mapPopoverPlacement";
+import { dotPinSvg } from "@/shared/map/markerIcons";
 import {
   SparkGoogleClusters,
   type SparkGooglePin,
@@ -15,6 +20,8 @@ import {
 } from "@/shared/map/SparkMapProvider";
 import { sparkMapBackground, sparkMapStyle } from "@/shared/map/sparkMapStyle";
 import { STATUS_COLOR } from "@/shared/map/sparkMapTokens";
+import { useAuthStore } from "@/store/authStore";
+import { useStoreSheetStore } from "@/store/storeSheetStore";
 import type { CampaignReportEventRow } from "./CampaignReportView";
 
 const C = {
@@ -76,6 +83,9 @@ const CampaignActivationMap: React.FC<{
   apiKey?: string;
 }> = ({ events, apiKey }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const arrowRef = useRef<HTMLSpanElement | null>(null);
+  const hasWorkspaceSession = Boolean(useAuthStore((s) => s.token));
   const authFailed = useMapsAuthFailure();
   const resolvedApiKey = apiKey ?? getGoogleMapsApiKey();
   const hasAuthFailure = Boolean(resolvedApiKey && authFailed);
@@ -108,6 +118,7 @@ const CampaignActivationMap: React.FC<{
   );
 
   const latLngs = useMemo(() => points.map((p) => p.pos), [points]);
+  const initial = useMemo(() => fitTarget(latLngs), [latLngs]);
   const fitKey = useMemo(
     () => points.map((p) => p.event.id).join(","),
     [points],
@@ -169,7 +180,6 @@ const CampaignActivationMap: React.FC<{
     );
   }
 
-  const initial = fitTarget(latLngs);
   const selectedPoint = selectedId
     ? (points.find((p) => p.event.id === selectedId) ?? null)
     : null;
@@ -211,6 +221,7 @@ const CampaignActivationMap: React.FC<{
           mapTypeControl={false}
           streetViewControl={false}
           clickableIcons={false}
+          onClick={() => setSelectedId(null)}
           style={{ width: "100%", height: "100%" }}
         >
           <SparkGoogleClusters
@@ -218,31 +229,79 @@ const CampaignActivationMap: React.FC<{
             onSelect={setSelectedId}
             groupNoun="activations"
           />
-          {selectedPoint && (
-            <InfoWindow
-              key={`act-${selectedPoint.event.id}`}
-              position={selectedPoint.pos}
-              pixelOffset={[0, -10]}
-              onCloseClick={() => setSelectedId(null)}
-            >
-              <div style={{ minWidth: 140, color: PIN_INK, fontSize: 13 }}>
-                <p style={{ margin: 0, fontWeight: 700 }}>
-                  {selectedPoint.event.name ||
-                    selectedPoint.event.locationName ||
-                    "Activation"}
-                </p>
-                <p style={{ margin: "2px 0 0", fontSize: 12 }}>
-                  {locationLabel(selectedPoint.event)}
-                </p>
-                <p style={{ margin: "4px 0 0", fontSize: 12 }}>
-                  {formatEventDate(selectedPoint.event.date)} ·{" "}
-                  {selectedPoint.event.recapCount} recap
-                  {selectedPoint.event.recapCount === 1 ? "" : "s"}
-                </p>
-              </div>
-            </InfoWindow>
-          )}
+          <MapOverlayAnchor
+            position={selectedPoint ? selectedPoint.pos : null}
+            cardRef={cardRef}
+            arrowRef={arrowRef}
+            pinOffset={18}
+            arrowBorderColor={C.border}
+          />
         </GMap>
+
+        <SparkMapPopoverShell
+          open={Boolean(selectedPoint)}
+          onClose={() => setSelectedId(null)}
+          cardRef={cardRef}
+          arrowRef={arrowRef}
+          tone="paper"
+          eyebrow={
+            selectedPoint
+              ? `${formatEventDate(selectedPoint.event.date)} · ${selectedPoint.event.recapCount} recap${selectedPoint.event.recapCount === 1 ? "" : "s"}`
+              : null
+          }
+          title={
+            selectedPoint
+              ? selectedPoint.event.name ||
+                selectedPoint.event.locationName ||
+                "Activation"
+              : ""
+          }
+          testId="campaign-activation-map-pin-card"
+        >
+          {selectedPoint ? (
+            <div className="space-y-1.5">
+              <p className="m-0 text-[12px]" style={{ color: C.muted }}>
+                {locationLabel(selectedPoint.event)}
+              </p>
+              <div
+                className="flex flex-wrap items-center gap-2 pt-2 mt-2"
+                style={{ borderTop: `1px solid ${C.border}` }}
+              >
+                {hasWorkspaceSession ? (
+                  <button
+                    type="button"
+                    className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold"
+                    onClick={() =>
+                      useStoreSheetStore.getState().openStoreSheet({
+                        storeName:
+                          selectedPoint.event.locationName ||
+                          selectedPoint.event.name ||
+                          "Store",
+                        state: selectedPoint.event.state ?? null,
+                        fallbackTitle:
+                          selectedPoint.event.locationName ||
+                          selectedPoint.event.name ||
+                          "Store",
+                      })
+                    }
+                  >
+                    Store details
+                  </button>
+                ) : null}
+                <a
+                  href={mapDirectionsHref(selectedPoint.pos)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                  style={{ color: C.muted }}
+                >
+                  Directions ↗
+                </a>
+              </div>
+            </div>
+          ) : null}
+        </SparkMapPopoverShell>
+
         <MapCamera
           points={latLngs}
           fitKey={fitKey}

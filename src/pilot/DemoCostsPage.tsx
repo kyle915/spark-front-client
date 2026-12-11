@@ -3,12 +3,18 @@ import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   evidenceBadgeMeta,
+  filterAndSortDemoCostRollups,
+  filterAndSortDemoCostVisits,
+  formatDemoSpendBrief,
   formatHonestMoney,
   settlementBadgeMeta,
+  summarizeDemoCostRollups,
   type CostEvidenceKind,
   type CostSettlementKind,
+  type DemoCostRollupSortKey,
+  type DemoCostVisitSortKey,
 } from "./pilotHelpers";
-import { ArrowUpRight, Download, Plus, Split, Trash2 } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Download, Plus, Search, Split, Trash2 } from "lucide-react";
 import { PlanGateCallout } from "./PlanGateCallout";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -177,6 +183,59 @@ const DemoCostsBody: React.FC<{
   const [lineSettlement, setLineSettlement] = useState("invoiced");
   const [lineDesc, setLineDesc] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
+  const [rollupQuery, setRollupQuery] = useState("");
+  const [rollupSortKey, setRollupSortKey] = useState<DemoCostRollupSortKey | null>(
+    null,
+  );
+  const [rollupSortDir, setRollupSortDir] = useState<"asc" | "desc">("desc");
+  const [visitQuery, setVisitQuery] = useState("");
+  const [visitSortKey, setVisitSortKey] = useState<DemoCostVisitSortKey>("date");
+  const [visitSortDir, setVisitSortDir] = useState<"asc" | "desc">("desc");
+  const [briefCopied, setBriefCopied] = useState(false);
+
+  const visibleRollups = useMemo(
+    () =>
+      filterAndSortDemoCostRollups(dash?.rollups ?? [], {
+        query: rollupQuery,
+        sortKey: rollupSortKey,
+        sortDir: rollupSortDir,
+      }),
+    [dash?.rollups, rollupQuery, rollupSortKey, rollupSortDir],
+  );
+
+  const rollupSummary = useMemo(
+    () => summarizeDemoCostRollups(visibleRollups),
+    [visibleRollups],
+  );
+
+  const visibleVisits = useMemo(
+    () =>
+      filterAndSortDemoCostVisits(visits, {
+        query: visitQuery,
+        sortKey: visitSortKey,
+        sortDir: visitSortDir,
+      }),
+    [visits, visitQuery, visitSortKey, visitSortDir],
+  );
+
+  const toggleRollupSort = (key: DemoCostRollupSortKey) => {
+    if (rollupSortKey === key) {
+      setRollupSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setRollupSortKey(key);
+      setRollupSortDir(key === "label" ? "asc" : "desc");
+    }
+  };
+  const rollupSortArrow = (key: DemoCostRollupSortKey) =>
+    rollupSortKey === key ? (rollupSortDir === "asc" ? " ↑" : " ↓") : "";
+  const rollupAriaSort = (
+    key: DemoCostRollupSortKey,
+  ): "ascending" | "descending" | "none" =>
+    rollupSortKey === key
+      ? rollupSortDir === "asc"
+        ? "ascending"
+        : "descending"
+      : "none";
 
   if (!ws || !dash) {
     return (
@@ -230,44 +289,98 @@ const DemoCostsBody: React.FC<{
               ))}
             </div>
             {dash.rollups.length > 0 ? (
-              <button
-                type="button"
-                onClick={() =>
-                  downloadDemoCostsCsv(
-                    `demo-costs-${groupBy}-${periodStart || "all"}-to-${periodEnd || "now"}.csv`,
-                    [
-                      GROUP_BY_LABELS[groupBy] ?? groupBy,
-                      "Visits",
-                      "Complete Visits",
-                      "Incomplete Visits",
-                      "Total Brand Cost ($)",
-                      "Known Cost ($)",
-                      "Supported Cost ($)",
-                      "Invoiced ($)",
-                      "Paid ($)",
-                      "Cost / Sample ($)",
-                      "Cost / Observed Unit ($)",
-                    ],
-                    dash.rollups.map((r) => [
-                      r.label,
-                      r.visitCount,
-                      r.completeVisitCount,
-                      r.incompleteVisitCount,
-                      r.totalCost ?? "",
-                      r.knownTotalCost,
-                      r.supportedCost,
-                      r.invoicedCost,
-                      r.paidCost,
-                      r.costPerSample ?? "",
-                      r.costPerObservedUnit ?? "",
-                    ]),
-                  )
-                }
-                className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Download size={12.5} aria-hidden="true" />
-                <span>Export CSV</span>
-              </button>
+              <>
+                <div className="relative">
+                  <Search
+                    size={12}
+                    aria-hidden="true"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    style={META}
+                  />
+                  <input
+                    type="search"
+                    data-testid="demo-costs-rollup-search"
+                    value={rollupQuery}
+                    onChange={(e) => setRollupQuery(e.target.value)}
+                    placeholder={`Filter ${GROUP_BY_LABELS[groupBy]?.toLowerCase() ?? groupBy}s…`}
+                    aria-label="Filter cost rollups"
+                    className="rounded-lg pl-7 pr-2.5 py-1.5 text-xs"
+                    style={{ ...FIELD_STYLE, width: 170 }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  data-testid="demo-costs-copy-brief-btn"
+                  onClick={() => {
+                    const periodLabel =
+                      periodStart && periodEnd
+                        ? `${periodStart} to ${periodEnd}`
+                        : "All time";
+                    const brief = formatDemoSpendBrief({
+                      brandName: ws.tenantName || "Brand",
+                      groupByLabel: GROUP_BY_LABELS[groupBy] ?? groupBy,
+                      periodLabel,
+                      rollups: visibleRollups,
+                    });
+                    void navigator.clipboard
+                      ?.writeText(brief)
+                      .then(() => {
+                        setBriefCopied(true);
+                        setBanner("Spend & reconciliation brief copied to clipboard.");
+                        window.setTimeout(() => setBriefCopied(false), 2200);
+                      })
+                      .catch(() => {
+                        setBanner("Could not copy spend brief.");
+                      });
+                  }}
+                  className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {briefCopied ? (
+                    <Check size={12.5} aria-hidden="true" />
+                  ) : (
+                    <Copy size={12.5} aria-hidden="true" />
+                  )}
+                  <span>{briefCopied ? "Brief copied" : "Copy Spend Brief"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadDemoCostsCsv(
+                      `demo-costs-${groupBy}-${periodStart || "all"}-to-${periodEnd || "now"}.csv`,
+                      [
+                        GROUP_BY_LABELS[groupBy] ?? groupBy,
+                        "Visits",
+                        "Complete Visits",
+                        "Incomplete Visits",
+                        "Total Brand Cost ($)",
+                        "Known Cost ($)",
+                        "Supported Cost ($)",
+                        "Invoiced ($)",
+                        "Paid ($)",
+                        "Cost / Sample ($)",
+                        "Cost / Observed Unit ($)",
+                      ],
+                      visibleRollups.map((r) => [
+                        r.label,
+                        r.visitCount,
+                        r.completeVisitCount,
+                        r.incompleteVisitCount,
+                        r.totalCost ?? "",
+                        r.knownTotalCost,
+                        r.supportedCost,
+                        r.invoicedCost,
+                        r.paidCost,
+                        r.costPerSample ?? "",
+                        r.costPerObservedUnit ?? "",
+                      ]),
+                    )
+                  }
+                  className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download size={12.5} aria-hidden="true" />
+                  <span>Export CSV</span>
+                </button>
+              </>
             ) : null}
           </div>
         </div>
@@ -276,24 +389,98 @@ const DemoCostsBody: React.FC<{
           <p className="text-xs" style={META}>
             No canonical visits in range yet.
           </p>
+        ) : visibleRollups.length === 0 ? (
+          <p className="text-xs" style={META}>
+            No cost rollups match "{rollupQuery}".
+          </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr style={META}>
-                  <th className="py-2 pr-3">
-                    {GROUP_BY_LABELS[groupBy] ?? groupBy}
+                  <th className="py-2 pr-3" aria-sort={rollupAriaSort("label")}>
+                    <button
+                      type="button"
+                      onClick={() => toggleRollupSort("label")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      {GROUP_BY_LABELS[groupBy] ?? groupBy}
+                      {rollupSortArrow("label")}
+                    </button>
                   </th>
-                  <th className="py-2 pr-3">Visits (Complete / Incomplete)</th>
-                  <th className="py-2 pr-3">Total Brand Cost</th>
-                  <th className="py-2 pr-3">Supported Cost</th>
-                  <th className="py-2 pr-3">Invoiced / Paid</th>
-                  <th className="py-2 pr-3">Cost / Sample</th>
-                  <th className="py-2 text-right">Cost / Observed Unit</th>
+                  <th className="py-2 pr-3" aria-sort={rollupAriaSort("visits")}>
+                    <button
+                      type="button"
+                      onClick={() => toggleRollupSort("visits")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      Visits (Complete / Incomplete){rollupSortArrow("visits")}
+                    </button>
+                  </th>
+                  <th
+                    className="py-2 pr-3"
+                    aria-sort={rollupAriaSort("total_cost")}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleRollupSort("total_cost")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      Total Brand Cost{rollupSortArrow("total_cost")}
+                    </button>
+                  </th>
+                  <th
+                    className="py-2 pr-3"
+                    aria-sort={rollupAriaSort("supported_cost")}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleRollupSort("supported_cost")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      Supported Cost{rollupSortArrow("supported_cost")}
+                    </button>
+                  </th>
+                  <th
+                    className="py-2 pr-3"
+                    aria-sort={rollupAriaSort("settled_cost")}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleRollupSort("settled_cost")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      Invoiced / Paid{rollupSortArrow("settled_cost")}
+                    </button>
+                  </th>
+                  <th
+                    className="py-2 pr-3"
+                    aria-sort={rollupAriaSort("cost_per_sample")}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleRollupSort("cost_per_sample")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      Cost / Sample{rollupSortArrow("cost_per_sample")}
+                    </button>
+                  </th>
+                  <th
+                    className="py-2 text-right"
+                    aria-sort={rollupAriaSort("cost_per_unit")}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleRollupSort("cost_per_unit")}
+                      className="font-semibold hover:underline cursor-pointer bg-transparent border-0 p-0 text-inherit"
+                    >
+                      Cost / Observed Unit{rollupSortArrow("cost_per_unit")}
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {dash.rollups.map((r) => (
+                {visibleRollups.map((r) => (
                   <tr
                     key={r.key}
                     style={{ borderTop: "1px solid var(--spark-border)" }}
@@ -351,6 +538,49 @@ const DemoCostsBody: React.FC<{
                   </tr>
                 ))}
               </tbody>
+              <tfoot
+                className="sticky bottom-0 z-[2]"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  borderTop: "2px solid var(--spark-border)",
+                }}
+              >
+                <tr className="font-semibold">
+                  <td className="py-2.5 pr-3">
+                    Filtered totals ({rollupSummary.rowCount})
+                  </td>
+                  <td className="py-2.5 pr-3 tab-num">
+                    {rollupSummary.visitCount} ({rollupSummary.completeVisitCount} ok /{" "}
+                    {rollupSummary.incompleteVisitCount} inc)
+                  </td>
+                  <td className="py-2.5 pr-3 tab-num">
+                    {rollupSummary.hasAnyIncomplete
+                      ? `${formatHonestMoney(rollupSummary.knownTotalCost.toFixed(2), { isConfirmedZero: true })} + Unknown`
+                      : formatHonestMoney(rollupSummary.knownTotalCost.toFixed(2), {
+                          isConfirmedZero: true,
+                        })}
+                  </td>
+                  <td
+                    className="py-2.5 pr-3 tab-num"
+                    style={{ color: "var(--spark-ok-ink)" }}
+                  >
+                    {formatHonestMoney(rollupSummary.supportedCost.toFixed(2), {
+                      isConfirmedZero: true,
+                    })}
+                  </td>
+                  <td className="py-2.5 pr-3 tab-num" style={META}>
+                    {formatHonestMoney(rollupSummary.invoicedCost.toFixed(2), {
+                      isConfirmedZero: true,
+                    })}{" "}
+                    /{" "}
+                    {formatHonestMoney(rollupSummary.paidCost.toFixed(2), {
+                      isConfirmedZero: true,
+                    })}
+                  </td>
+                  <td className="py-2.5 pr-3" />
+                  <td className="py-2.5 text-right" />
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
@@ -909,11 +1139,58 @@ const DemoCostsBody: React.FC<{
 
       {/* Per-Visit Breakdown */}
       <section className="spark-card p-5 space-y-4">
-        <h2 className="display text-lg font-bold tab-num">
-          Visit-Level Cost Breakdown ({visits.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="display text-lg font-bold tab-num">
+            Visit-Level Cost Breakdown ({visibleVisits.length}
+            {visitQuery.trim() ? ` of ${visits.length}` : ""})
+          </h2>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="relative">
+              <Search
+                size={12}
+                aria-hidden="true"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                style={META}
+              />
+              <input
+                type="search"
+                value={visitQuery}
+                onChange={(e) => setVisitQuery(e.target.value)}
+                placeholder="Search store, market, provider…"
+                aria-label="Search visit cost breakdown"
+                className="rounded-lg pl-7 pr-2.5 py-1.5 text-xs"
+                style={{ ...FIELD_STYLE, width: 210 }}
+              />
+            </div>
+            <select
+              value={visitSortKey}
+              onChange={(e) =>
+                setVisitSortKey(e.target.value as DemoCostVisitSortKey)
+              }
+              aria-label="Sort visit breakdown by"
+              className="rounded-lg px-2.5 py-1.5 text-xs"
+              style={FIELD_STYLE}
+            >
+              <option value="date">Sort: Date</option>
+              <option value="total_cost">Sort: Total Cost</option>
+              <option value="supported_cost">Sort: Supported Cost</option>
+              <option value="cost_per_sample">Sort: Cost / Sample</option>
+              <option value="store">Sort: Store</option>
+            </select>
+            <button
+              type="button"
+              onClick={() =>
+                setVisitSortDir((d) => (d === "asc" ? "desc" : "asc"))
+              }
+              className="spark-btn-ghost !py-1.5 !px-2 !text-xs cursor-pointer"
+              aria-label="Toggle visit sort direction"
+            >
+              {visitSortDir === "desc" ? "↓ Desc" : "↑ Asc"}
+            </button>
+          </div>
+        </div>
         <div className="space-y-3">
-          {visits.map((v) => {
+          {visibleVisits.map((v) => {
             const setMeta = settlementBadgeMeta(
               (v.settlementStatus as CostSettlementKind) || "estimated",
             );

@@ -1,8 +1,13 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
-import { InfoWindow, Map as GMap, useMap } from "@vis.gl/react-google-maps";
+import { Map as GMap, useMap } from "@vis.gl/react-google-maps";
 import { EventLocationTrailQuery } from "@/api/queries/EventLocationTrailQuery";
 import type { EventLocationTrailQuery as EventLocationTrailQueryType } from "@api/queries/__generated__/EventLocationTrailQuery.graphql";
+import {
+  MapOverlayAnchor,
+  SparkMapPopoverShell,
+} from "@/shared/map/MapOverlayAnchor";
+import { mapDirectionsHref } from "@/shared/map/mapPopoverPlacement";
 import {
   SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
   SparkMapFallback,
@@ -197,6 +202,20 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
   const endSvg = useMemo(() => endPinSvg(pinRing), [pinRing]);
   const pingSvg = useMemo(() => pingDotSvg(trailInk), [trailInk]);
 
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const arrowRef = useRef<HTMLSpanElement | null>(null);
+  const pathPoints = useMemo(
+    () => points.map((p) => ({ lat: p.lat, lng: p.lng })),
+    [points],
+  );
+  const activePoint =
+    openIdx != null && points[openIdx] ? points[openIdx] : null;
+  const activePosition = useMemo(
+    () =>
+      activePoint ? { lat: activePoint.lat, lng: activePoint.lng } : null,
+    [activePoint],
+  );
+
   if (points.length === 0) return null;
 
   const fmtMeters = (m: number): string => {
@@ -263,6 +282,7 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
               styles={(isLight ? LIGHT_MAP_STYLES : DARK_MAP_STYLES) as never}
               backgroundColor={isLight ? "#f6f6f2" : "#0a0d09"}
               gestureHandling="greedy"
+              onClick={() => setOpenIdx(null)}
               style={{ width: "100%", height: "100%" }}
             >
               {/* Start + end markers */}
@@ -302,48 +322,93 @@ const Inner: React.FC<{ eventUuid: string; apiKey: string }> = ({
                 />
               ))}
 
-              {openIdx != null && points[openIdx] && (
-                <InfoWindow
-                  position={{
-                    lat: points[openIdx].lat,
-                    lng: points[openIdx].lng,
-                  }}
-                  onCloseClick={() => setOpenIdx(null)}
-                >
-                  <div
-                    style={{
-                      fontFamily: "Space Grotesk, sans-serif",
-                      color: "#14160f",
-                      minWidth: 160,
-                    }}
-                  >
-                    <p style={{ fontWeight: 700 }}>
-                      {openIdx === 0
-                        ? "Clock-in"
-                        : openIdx === points.length - 1
-                          ? "Clock-out"
-                          : `Ping ${openIdx + 1} / ${points.length}`}
-                    </p>
-                    <p
-                      style={{
-                        fontSize: 11,
-                        marginTop: 2,
-                        fontFamily: "JetBrains Mono, monospace",
-                        letterSpacing: "0.14em",
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      {fmtTimeLabel(points[openIdx].recordedAt)}
-                    </p>
-                  </div>
-                </InfoWindow>
-              )}
+              <MapOverlayAnchor
+                position={activePosition}
+                cardRef={cardRef}
+                arrowRef={arrowRef}
+                pinOffset={14}
+              />
 
               <PolylineLayer
-                points={points.map((p) => ({ lat: p.lat, lng: p.lng }))}
+                points={pathPoints}
                 strokeColor={trailInk}
               />
             </GMap>
+
+            <SparkMapPopoverShell
+              open={Boolean(activePoint)}
+              onClose={() => setOpenIdx(null)}
+              cardRef={cardRef}
+              arrowRef={arrowRef}
+              tone="theme"
+              eyebrow={
+                activePoint
+                  ? fmtTimeLabel(activePoint.recordedAt)
+                  : null
+              }
+              title={
+                openIdx == null
+                  ? ""
+                  : openIdx === 0
+                    ? "Clock-in"
+                    : openIdx === points.length - 1
+                      ? "Clock-out"
+                      : `Ping ${openIdx + 1} / ${points.length}`
+              }
+              testId="shift-replay-pin-card"
+            >
+              {activePoint && openIdx != null ? (
+                <div className="space-y-1.5">
+                  {activePoint.source ? (
+                    <p
+                      className="m-0 text-[11px] uppercase tracking-[0.08em] mono"
+                      style={{ color: "var(--spark-text-meta)" }}
+                    >
+                      {activePoint.source.replace(/_/g, " ")}
+                    </p>
+                  ) : null}
+                  <div
+                    className="flex flex-wrap items-center gap-1.5 pt-2 mt-2"
+                    style={{ borderTop: "1px solid var(--spark-border)" }}
+                  >
+                    {points.length > 1 ? (
+                      <>
+                        <button
+                          type="button"
+                          className="spark-btn-ghost !px-2 !py-0.5 !text-[11px]"
+                          disabled={openIdx <= 0}
+                          onClick={() => setOpenIdx(Math.max(0, openIdx - 1))}
+                        >
+                          ‹ Prev
+                        </button>
+                        <button
+                          type="button"
+                          className="spark-btn-ghost !px-2 !py-0.5 !text-[11px]"
+                          disabled={openIdx >= points.length - 1}
+                          onClick={() =>
+                            setOpenIdx(Math.min(points.length - 1, openIdx + 1))
+                          }
+                        >
+                          Next ›
+                        </button>
+                      </>
+                    ) : null}
+                    <a
+                      href={mapDirectionsHref({
+                        lat: activePoint.lat,
+                        lng: activePoint.lng,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      Open in Maps ↗
+                    </a>
+                  </div>
+                </div>
+              ) : null}
+            </SparkMapPopoverShell>
           </SparkMapProvider>
         )}
       </div>

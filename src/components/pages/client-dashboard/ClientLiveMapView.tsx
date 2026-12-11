@@ -1,8 +1,13 @@
-import React from "react";
-import { InfoWindow, Map as GMap } from "@vis.gl/react-google-maps";
+import React, { useMemo, useRef } from "react";
+import { Map as GMap } from "@vis.gl/react-google-maps";
 import { MapCamera } from "@/shared/map/MapCamera";
 import { FIT_PADDING, fitTarget, US_DEFAULT, type LatLng } from "@/shared/map/mapFit";
-import { dotPinSvg, PIN_INK } from "@/shared/map/markerIcons";
+import {
+  MapOverlayAnchor,
+  SparkMapPopoverShell,
+} from "@/shared/map/MapOverlayAnchor";
+import { mapDirectionsHref } from "@/shared/map/mapPopoverPlacement";
+import { dotPinSvg } from "@/shared/map/markerIcons";
 import {
   SPARK_GOOGLE_MAPS_ATTRIBUTION_IDS,
   SparkMapFallback,
@@ -11,6 +16,7 @@ import {
 } from "@/shared/map/SparkMapProvider";
 import { SvgMarker } from "@/shared/map/SvgMarker";
 import { useSparkMapStyle } from "@/shared/map/useSparkMapStyle";
+import { useStoreSheetStore } from "@/store/storeSheetStore";
 import {
   CLIENT_LIVE_STATUS_META,
   formatLiveFloorLine,
@@ -49,16 +55,26 @@ export const ClientLiveMapView: React.FC<{
   onSelectPin,
   onCloseCard,
 }) => {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const arrowRef = useRef<HTMLSpanElement | null>(null);
   const mapStyle = useSparkMapStyle();
   const authFailed = useMapsAuthFailure();
   const hasAuthFailure = Boolean(apiKey && authFailed);
+
+  const points = useMemo(() => pins.map((p) => p.position), [pins]);
+  const initial = useMemo(() => fitTarget(points), [points]);
 
   const selected = pins.find((p) => p.eventUuid === selectedUuid) ?? null;
   const focusPin = focus
     ? pins.find((p) => p.eventUuid === focus.uuid) ?? null
     : null;
-  const points = pins.map((p) => p.position);
-  const initial = fitTarget(points);
+  const selectedMeta = selected ? CLIENT_LIVE_STATUS_META[selected.status] : null;
+  const placeLabel = selected
+    ? [selected.city, selected.state].filter(Boolean).join(", ")
+    : "";
+  const windowLabel = selected
+    ? formatScheduledWindow(selected.startLocal, selected.endLocal)
+    : "";
 
   return (
     <div
@@ -109,6 +125,7 @@ export const ClientLiveMapView: React.FC<{
             zoomControl
             fullscreenControl={false}
             clickableIcons={false}
+            onClick={onCloseCard}
             style={{ width: "100%", height: "100%" }}
           >
             {pins.map((pin) => {
@@ -128,50 +145,82 @@ export const ClientLiveMapView: React.FC<{
               );
             })}
 
-            {selected ? (
-              <InfoWindow
-                key={`live-card-${selected.eventUuid}`}
-                position={selected.position}
-                pixelOffset={[0, -14]}
-                onCloseClick={onCloseCard}
-                headerContent={
-                  <span
-                    style={{
-                      color: PIN_INK,
-                      fontSize: 13,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {selected.store}
-                  </span>
-                }
-              >
-                <div
-                  style={{
-                    color: PIN_INK,
-                    fontSize: 12,
-                    lineHeight: 1.45,
-                    minWidth: 170,
-                    maxWidth: 240,
-                  }}
-                >
-                  {[selected.city, selected.state].filter(Boolean).length > 0 ? (
-                    <p style={{ margin: 0 }}>
-                      {[selected.city, selected.state].filter(Boolean).join(", ")}
-                    </p>
-                  ) : null}
-                  {formatScheduledWindow(selected.startLocal, selected.endLocal) ? (
-                    <p style={{ margin: "3px 0 0" }}>
-                      {formatScheduledWindow(selected.startLocal, selected.endLocal)}
-                    </p>
-                  ) : null}
-                  <p style={{ margin: "4px 0 0", fontWeight: 600 }}>
-                    {formatLiveFloorLine(selected)}
-                  </p>
-                </div>
-              </InfoWindow>
-            ) : null}
+            <MapOverlayAnchor
+              position={selected ? selected.position : null}
+              cardRef={cardRef}
+              arrowRef={arrowRef}
+              pinOffset={16}
+            />
           </GMap>
+
+          <SparkMapPopoverShell
+            open={Boolean(selected)}
+            onClose={onCloseCard}
+            cardRef={cardRef}
+            arrowRef={arrowRef}
+            tone="theme"
+            eyebrow={
+              selectedMeta ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2 h-2 rounded-full"
+                    style={{ background: selectedMeta.color }}
+                    aria-hidden="true"
+                  />
+                  {selectedMeta.label}
+                </span>
+              ) : null
+            }
+            title={selected?.store ?? ""}
+            testId="client-live-map-pin-card"
+          >
+            {selected ? (
+              <div className="space-y-1">
+                {placeLabel ? (
+                  <p className="m-0 text-[12px]" style={{ color: "var(--spark-text-meta)" }}>
+                    {placeLabel}
+                  </p>
+                ) : null}
+                {windowLabel ? (
+                  <p className="m-0 text-[12px] tab-num">{windowLabel}</p>
+                ) : null}
+                <p
+                  className="m-0 text-[12px] font-semibold"
+                  style={{ color: "var(--spark-text)" }}
+                >
+                  {formatLiveFloorLine(selected)}
+                </p>
+                <div
+                  className="flex flex-wrap items-center gap-2 pt-2 mt-2"
+                  style={{ borderTop: "1px solid var(--spark-border)" }}
+                >
+                  <button
+                    type="button"
+                    className="spark-btn-ghost !px-2 !py-1 !text-[11px] font-semibold"
+                    onClick={() =>
+                      useStoreSheetStore.getState().openStoreSheet({
+                        storeName: selected.store,
+                        state: selected.state,
+                        fallbackTitle: selected.store,
+                      })
+                    }
+                  >
+                    Store details
+                  </button>
+                  <a
+                    href={mapDirectionsHref(selected.position)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] font-medium underline underline-offset-2 ml-auto"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    Directions ↗
+                  </a>
+                </div>
+              </div>
+            ) : null}
+          </SparkMapPopoverShell>
+
           <MapCamera
             points={points}
             fitKey={fitKey}
