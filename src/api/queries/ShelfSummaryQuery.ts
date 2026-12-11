@@ -9,8 +9,20 @@ import { graphql } from "react-relay";
  * (no visit has an answer yet) or "unavailable".
  */
 export const ShelfSummaryQuery = graphql`
-  query ShelfSummaryQuery($tenantId: ID!, $startDate: String, $endDate: String) {
-    shelfSummary(tenantId: $tenantId, startDate: $startDate, endDate: $endDate) {
+  query ShelfSummaryQuery(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    shelfSummary(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
       status
       visits
       onShelf

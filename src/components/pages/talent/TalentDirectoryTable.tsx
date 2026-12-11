@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { AmbassadorReadiness } from "./talentReadinessClient";
 import {
@@ -132,6 +132,36 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
   const [failedAvatars, setFailedAvatars] = useState<Set<string>>(
     () => new Set(),
   );
+  const [sort, setSort] = useState<{
+    key: "name" | "location" | "rating" | "jobs";
+    dir: "asc" | "desc";
+  } | null>(null);
+
+  const sortedRows = useMemo(() => {
+    if (!sort) return rows;
+    const dir = sort.dir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      if (sort.key === "name") return dir * a.name.localeCompare(b.name);
+      if (sort.key === "location") {
+        return dir * (a.location || a.homeCity || "").localeCompare(b.location || b.homeCity || "");
+      }
+      if (sort.key === "rating") return dir * ((a.rating ?? -1) - (b.rating ?? -1));
+      return dir * ((a.jobs ?? -1) - (b.jobs ?? -1));
+    });
+  }, [rows, sort]);
+
+  const toggleSort = (key: "name" | "location" | "rating" | "jobs") => {
+    setSort((prev) =>
+      prev?.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "name" || key === "location" ? "asc" : "desc" },
+    );
+  };
+
+  const totalGigs = useMemo(
+    () => sortedRows.reduce((sum, r) => sum + (r.jobs ?? 0), 0),
+    [sortedRows],
+  );
   const selectedVisibleCount = rows.reduce(
     (acc, r) => acc + (selectedIds.has(r.id) ? 1 : 0),
     0,
@@ -174,10 +204,25 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
               </th>
               <th
                 scope="col"
+                aria-sort={
+                  sort?.key === "name"
+                    ? sort.dir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                }
                 className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Ambassador
+                <button
+                  type="button"
+                  onClick={() => toggleSort("name")}
+                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-[0.1em] font-semibold"
+                  style={{ color: "inherit" }}
+                >
+                  Ambassador
+                  {sort?.key === "name" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                </button>
               </th>
               <th
                 scope="col"
@@ -188,24 +233,69 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
               </th>
               <th
                 scope="col"
+                aria-sort={
+                  sort?.key === "location"
+                    ? sort.dir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                }
                 className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Location &amp; TZ
+                <button
+                  type="button"
+                  onClick={() => toggleSort("location")}
+                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-[0.1em] font-semibold"
+                  style={{ color: "inherit" }}
+                >
+                  Location &amp; TZ
+                  {sort?.key === "location" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                </button>
               </th>
               <th
                 scope="col"
+                aria-sort={
+                  sort?.key === "rating"
+                    ? sort.dir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                }
                 className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Tier &amp; Rating
+                <button
+                  type="button"
+                  onClick={() => toggleSort("rating")}
+                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-[0.1em] font-semibold"
+                  style={{ color: "inherit" }}
+                >
+                  Tier &amp; Rating
+                  {sort?.key === "rating" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                </button>
               </th>
               <th
                 scope="col"
+                aria-sort={
+                  sort?.key === "jobs"
+                    ? sort.dir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                }
                 className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em]"
                 style={{ color: "var(--spark-text-meta)" }}
               >
-                Gigs
+                <button
+                  type="button"
+                  onClick={() => toggleSort("jobs")}
+                  className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-[0.1em] font-semibold"
+                  style={{ color: "inherit" }}
+                >
+                  Gigs
+                  {sort?.key === "jobs" ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                </button>
               </th>
               <th
                 scope="col"
@@ -217,7 +307,7 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
             </tr>
           </thead>
           <tbody>
-            {rows.map((b) => {
+            {sortedRows.map((b) => {
               const isSelected = selectedIds.has(b.id);
               const readiness = readinessById.get(b.id);
               const tz = inferUsTimezoneFromLocation(b.location, b.rawAddress);
@@ -472,6 +562,26 @@ export const TalentDirectoryTable: React.FC<TalentDirectoryTableProps> = ({
               );
             })}
           </tbody>
+          {sortedRows.length > 0 ? (
+            <tfoot>
+              <tr
+                className="text-xs font-semibold"
+                style={{
+                  borderTop: "1.5px solid var(--spark-border)",
+                  background: "var(--spark-surface-2)",
+                }}
+              >
+                <td colSpan={5} className="px-3 py-2.5 tab-num">
+                  Showing {sortedRows.length} ambassador{sortedRows.length === 1 ? "" : "s"}
+                  {selectedVisibleCount > 0 ? ` · ${selectedVisibleCount} selected` : ""}
+                </td>
+                <td className="px-3 py-2.5 tab-num">
+                  {totalGigs.toLocaleString("en-US")} gigs
+                </td>
+                <td className="px-3 py-2.5" />
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
     </div>

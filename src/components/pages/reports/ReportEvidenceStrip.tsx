@@ -129,12 +129,9 @@ const VoiceCardPreloader: React.FC<Window> = ({ tenantId, startDate, endDate }) 
   const [shelfRef, loadShelf] = useQueryLoader<ShelfQuery>(ShelfSummaryQuery);
 
   useEffect(() => {
-    const vars = { tenantId, startDate, endDate };
+    const vars = { tenantId, startDate, endDate, ...territoryArgs };
     loadThemes(vars, { fetchPolicy: "store-or-network" });
-    loadMentions(
-      { ...vars, ...territoryArgs },
-      { fetchPolicy: "store-or-network" },
-    );
+    loadMentions(vars, { fetchPolicy: "store-or-network" });
     loadShelf(vars, { fetchPolicy: "store-or-network" });
   }, [tenantId, startDate, endDate, territoryArgs, loadThemes, loadMentions, loadShelf]);
 

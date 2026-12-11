@@ -303,8 +303,13 @@ const ApplicantsCard: React.FC<{
                       <img
                         src={a.ambassadorImage}
                         alt={name}
+                        loading="lazy"
+                        decoding="async"
                         className="spark-avatar"
                         style={{ objectFit: "cover", cursor: "pointer" }}
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
                       />
                     </button>
                   ) : (

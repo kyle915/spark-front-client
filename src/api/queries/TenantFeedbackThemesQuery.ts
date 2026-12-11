@@ -18,11 +18,15 @@ export const TenantFeedbackThemesQuery = graphql`
     $tenantId: ID!
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     tenantFeedbackThemes(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       status
       recapCount

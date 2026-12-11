@@ -33,7 +33,7 @@ export function useRecapTypeCounts(
         environment,
         RecapTypeCountsQuery,
         JSON.parse(key) as RecapTypeCountsQuery$variables,
-        { fetchPolicy: "network-only" },
+        { fetchPolicy: refreshKey === 0 ? "store-or-network" : "network-only" },
       ).subscribe({
         next: (data) => setCounts(data.recapTypeCounts ?? null),
         error: () => {},

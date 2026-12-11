@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import CampaignPhotoHighlights from "./CampaignPhotoHighlights";
 import { getGoogleMapsApiKey } from "@/shared/map/mapsApiKey";
 import { RecapKpiStrip, type RecapKpiItem } from "@/recap/RecapDetailShell";
@@ -260,19 +260,66 @@ const CampaignReportView: React.FC<{
 
   const [selectedState, setSelectedState] = useState("");
   const [venueQuery, setVenueQuery] = useState("");
+  const [eventSort, setEventSort] = useState<{
+    key: "name" | "date" | "location" | "recapCount";
+    dir: "asc" | "desc";
+  }>({ key: "date", dir: "desc" });
+  const venueSearchRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      if (venueSearchRef.current) {
+        e.preventDefault();
+        venueSearchRef.current.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const reportStates = useMemo(
     () => extractCampaignReportStates(report.events),
     [report.events],
   );
   const isFiltering = Boolean(selectedState || venueQuery.trim());
-  const visibleEvents = useMemo(
-    () =>
-      filterCampaignReportEvents(report.events, {
-        state: selectedState,
-        query: venueQuery,
-      }),
-    [report.events, selectedState, venueQuery],
-  );
+  const visibleEvents = useMemo(() => {
+    const filtered = filterCampaignReportEvents(report.events, {
+      state: selectedState,
+      query: venueQuery,
+    });
+    const dir = eventSort.dir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      if (eventSort.key === "name") {
+        return dir * (a.name ?? "").localeCompare(b.name ?? "");
+      }
+      if (eventSort.key === "date") {
+        return dir * (a.date ?? "").localeCompare(b.date ?? "");
+      }
+      if (eventSort.key === "location") {
+        return dir * locationLabel(a).localeCompare(locationLabel(b));
+      }
+      return dir * (a.recapCount - b.recapCount);
+    });
+  }, [report.events, selectedState, venueQuery, eventSort]);
+
+  const toggleEventSort = (key: "name" | "date" | "location" | "recapCount") => {
+    setEventSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "name" || key === "location" ? "asc" : "desc" },
+    );
+  };
   const visiblePhotos = useMemo(() => {
     if (!isFiltering) return report.photos;
     const matched = filterCampaignReportPhotos(report.photos, visibleEvents, {
@@ -478,10 +525,11 @@ const CampaignReportView: React.FC<{
                 </div>
               ) : null}
               <input
+                ref={venueSearchRef}
                 type="search"
                 value={venueQuery}
                 onChange={(e) => setVenueQuery(e.target.value)}
-                placeholder="Filter venue or city…"
+                placeholder="Filter venue or city… (/)"
                 aria-label="Filter activations by venue or city"
                 className="px-3 py-1.5 rounded-lg text-xs"
                 style={{
@@ -526,11 +574,85 @@ const CampaignReportView: React.FC<{
                     borderBottom: `1px solid ${C.border}`,
                   }}
                 >
-                  <th style={{ padding: "0.7rem 1rem", fontWeight: 500 }}>Event</th>
-                  <th style={{ padding: "0.7rem 1rem", fontWeight: 500 }}>Date</th>
-                  <th style={{ padding: "0.7rem 1rem", fontWeight: 500 }}>Location</th>
-                  <th style={{ padding: "0.7rem 1rem", textAlign: "right", fontWeight: 500 }}>
-                    Recaps
+                  <th
+                    style={{ padding: "0.7rem 1rem", fontWeight: 500 }}
+                    aria-sort={
+                      eventSort.key === "name"
+                        ? eventSort.dir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleEventSort("name")}
+                      className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+                      style={{ color: "inherit", fontWeight: 500 }}
+                    >
+                      Event
+                      {eventSort.key === "name" ? (eventSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                    </button>
+                  </th>
+                  <th
+                    style={{ padding: "0.7rem 1rem", fontWeight: 500 }}
+                    aria-sort={
+                      eventSort.key === "date"
+                        ? eventSort.dir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleEventSort("date")}
+                      className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+                      style={{ color: "inherit", fontWeight: 500 }}
+                    >
+                      Date
+                      {eventSort.key === "date" ? (eventSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                    </button>
+                  </th>
+                  <th
+                    style={{ padding: "0.7rem 1rem", fontWeight: 500 }}
+                    aria-sort={
+                      eventSort.key === "location"
+                        ? eventSort.dir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleEventSort("location")}
+                      className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+                      style={{ color: "inherit", fontWeight: 500 }}
+                    >
+                      Location
+                      {eventSort.key === "location" ? (eventSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                    </button>
+                  </th>
+                  <th
+                    style={{ padding: "0.7rem 1rem", textAlign: "right", fontWeight: 500 }}
+                    aria-sort={
+                      eventSort.key === "recapCount"
+                        ? eventSort.dir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleEventSort("recapCount")}
+                      className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+                      style={{ color: "inherit", fontWeight: 500 }}
+                    >
+                      Recaps
+                      {eventSort.key === "recapCount" ? (eventSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                    </button>
                   </th>
                 </tr>
               </thead>
@@ -588,6 +710,33 @@ const CampaignReportView: React.FC<{
                   ))
                 )}
               </tbody>
+              {visibleEvents.length > 0 ? (
+                <tfoot>
+                  <tr
+                    style={{
+                      borderTop: `1.5px solid ${C.border}`,
+                      fontWeight: 600,
+                      fontSize: 13,
+                      color: C.text,
+                    }}
+                  >
+                    <td colSpan={3} style={{ padding: "0.7rem 1rem" }}>
+                      Total · {nf(visibleEvents.length)}{" "}
+                      {visibleEvents.length === 1 ? "activation" : "activations"}
+                    </td>
+                    <td
+                      className="tab-num"
+                      style={{
+                        padding: "0.7rem 1rem",
+                        textAlign: "right",
+                        color: C.accent,
+                      }}
+                    >
+                      {nf(visibleEvents.reduce((s, e) => s + e.recapCount, 0))}
+                    </td>
+                  </tr>
+                </tfoot>
+              ) : null}
             </table>
           </div>
         </div>

@@ -122,6 +122,7 @@ const BuyerReportBody: React.FC<{
   >("observed");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [briefCopied, setBriefCopied] = useState(false);
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<BuyerQueryType>(
     PilotQueriesBuyerReportPageQuery,
     {
@@ -130,6 +131,7 @@ const BuyerReportBody: React.FC<{
       retailerFilter: retailerFilter || null,
       marketFilter: marketFilter || null,
       providerUuid: providerUuid || null,
+      ...territoryArgs,
     },
     { fetchPolicy: "store-or-network", fetchKey },
   );

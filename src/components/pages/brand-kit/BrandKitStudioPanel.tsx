@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import SparkThumb from "@/shared/SparkThumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { directThumbUrl } from "@/utils/thumb";
 import {
   fetchBrandKitStudioStatus,
@@ -941,6 +942,9 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       src={packshotResult.imageUrl}
                       alt={`${packshotResult.productName} studio cutout`}
                       className="w-full h-full object-contain p-3"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                     />
                     {/* Before (Original Photo) clipped by slider */}
                     <div
@@ -954,6 +958,9 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         src={compareBeforeUrl}
                         alt={`${packshotResult.productName} original photo`}
                         className="w-full h-full object-contain p-3"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
                       />
                     </div>
                     {/* Split Line */}
@@ -1028,6 +1035,9 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                           src={pickedPreviewUrl}
                           alt="Uploaded source preview"
                           className="w-full h-full object-contain"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
                         />
                       ) : selectedSku?.imageUrl ? (
                         <SparkThumb
@@ -1093,6 +1103,9 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                           src={packshotResult.imageUrl}
                           alt={`${packshotResult.productName} studio packshot`}
                           className="w-full h-full object-contain"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
                         />
                       ) : (
                         <span
@@ -1276,10 +1289,12 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
               }}
             >
               <div className="aspect-[4/3] w-full overflow-hidden editorial-photo-frame bg-black/5">
-                <img
-                  src={currentIdealSetupUrl}
+                <RecapPhotoImg
+                  displayUrl={currentIdealSetupUrl}
+                  rawUrl={currentIdealSetupUrl}
+                  width={800}
                   alt={`Ideal Tasting Table Setup for ${tenantName}`}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full"
                 />
               </div>
               <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
@@ -1447,10 +1462,12 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   }}
                 >
                   <div className="aspect-[16/9] w-full overflow-hidden editorial-photo-frame bg-black/5">
-                    <img
-                      src={currentPitchCoverUrl}
+                    <RecapPhotoImg
+                      displayUrl={currentPitchCoverUrl}
+                      rawUrl={currentPitchCoverUrl}
+                      width={800}
                       alt={`${tenantName} buyer proof pack cover`}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full"
                     />
                   </div>
                   <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">
@@ -1635,10 +1652,12 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   }}
                 >
                   <div className="aspect-[16/9] w-full overflow-hidden editorial-photo-frame bg-black/5">
-                    <img
-                      src={currentShelfConceptUrl}
+                    <RecapPhotoImg
+                      displayUrl={currentShelfConceptUrl}
+                      rawUrl={currentShelfConceptUrl}
+                      width={800}
                       alt={`${tenantName} retailer shelf placement concept`}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full"
                     />
                   </div>
                   <figcaption className="p-3 flex flex-wrap items-center justify-between gap-2">

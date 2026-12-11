@@ -1,10 +1,16 @@
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Download } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkConfirm from "@/shared/SparkConfirm";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
 import { useAlertStore } from "@/store/alertStore";
 import { useAuthStore } from "@/store/authStore";
 import { WeeklyClientSummariesQuery } from "@/api/queries/WeeklyClientSummariesQuery";
@@ -91,6 +97,15 @@ const BrandSummary: React.FC<{
   };
 
   const dirty = summary ? isEdited(text, summary.text) : false;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+
+  useEffect(() => {
+    if (dirtyRef.current) return;
+    setSummary(row.summary ?? null);
+    setText(row.summary?.text ?? "");
+  }, [row.summary]);
+
   const reviewed = summary?.status === "reviewed";
 
   const runGenerate = () => {
@@ -291,6 +306,16 @@ const BrandSummary: React.FC<{
   );
 };
 
+type SummaryQueueFilter = "all" | "needs_draft" | "draft" | "reviewed" | "sent";
+
+function classifySummaryRow(row: Row): Exclude<SummaryQueueFilter, "all"> {
+  const s = row.summary;
+  if (!s) return "needs_draft";
+  if (s.sentAt) return "sent";
+  if (s.status === "reviewed") return "reviewed";
+  return "draft";
+}
+
 const WeekBody: React.FC<{
   period: SummaryPeriod;
   weekStart: string | null;
@@ -300,12 +325,70 @@ const WeekBody: React.FC<{
   const [scopeMode, setScopeMode] = useState<"workspace" | "all">(() =>
     activeTenantId ? "workspace" : "all",
   );
+  const [statusFilter, setStatusFilter] = useState<SummaryQueueFilter>("all");
+  const [brandQuery, setBrandQuery] = useState("");
+  const brandSearchRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      if (brandSearchRef.current) {
+        e.preventDefault();
+        brandSearchRef.current.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const data = useLazyLoadQuery<WeekQueryType>(
     WeeklyClientSummariesQuery,
     { weekStart, period },
     { fetchPolicy: "store-and-network" },
   );
   const week = data.weeklyClientSummaries;
+
+  const scopedRows = useMemo(() => {
+    if (!week) return [];
+    return scopeMode === "workspace" && activeTenantId
+      ? week.rows.filter((r) => String(r.tenantId) === String(activeTenantId))
+      : week.rows;
+  }, [week, scopeMode, activeTenantId]);
+
+  const queueCounts = useMemo(() => {
+    const counts = {
+      all: scopedRows.length,
+      needs_draft: 0,
+      draft: 0,
+      reviewed: 0,
+      sent: 0,
+    };
+    for (const r of scopedRows) {
+      counts[classifySummaryRow(r)] += 1;
+    }
+    return counts;
+  }, [scopedRows]);
+
+  const visibleRows = useMemo(() => {
+    const q = brandQuery.trim().toLowerCase();
+    return scopedRows.filter((r) => {
+      if (statusFilter !== "all" && classifySummaryRow(r) !== statusFilter) {
+        return false;
+      }
+      if (q && !r.tenantName.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [scopedRows, statusFilter, brandQuery]);
 
   // With no week asked for, the server answers with the last finished one;
   // the arrows step from whichever week came back.
@@ -323,10 +406,36 @@ const WeekBody: React.FC<{
   const step = (by: number) =>
     onWeek(monthly ? shiftMonth(week.weekStart, by) : shiftWeek(week.weekStart, by));
 
-  const scopedRows =
-    scopeMode === "workspace" && activeTenantId
-      ? week.rows.filter((r) => String(r.tenantId) === String(activeTenantId))
-      : week.rows;
+  const exportStatusCsv = () => {
+    const rows: unknown[][] = [
+      ["Brand", "Period", "Status", "Approved Recaps", "Pending Recaps", "Sent At", "Summary Preview"],
+      ...visibleRows.map((r) => {
+        const st = classifySummaryRow(r);
+        const label =
+          st === "needs_draft"
+            ? "Needs draft"
+            : st === "sent"
+              ? "Sent"
+              : st === "reviewed"
+                ? "Reviewed"
+                : "Draft";
+        return [
+          r.tenantName,
+          monthly ? monthLabel(week.weekStart) : weekLabel(week.weekStart, week.weekEnd),
+          label,
+          r.approvedRecaps,
+          r.pendingRecaps,
+          r.summary?.sentAt ?? "",
+          (r.summary?.text ?? "").slice(0, 180),
+        ];
+      }),
+    ];
+    const csv = rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
+    downloadCsvFile(
+      sanitizeCsvFilename(`client-summaries-${period}-${week.weekStart}`, "status"),
+      csv,
+    );
+  };
 
   return (
     <>
@@ -352,34 +461,93 @@ const WeekBody: React.FC<{
             {monthly ? "Later month" : "Later week"}
           </button>
         </div>
-        {activeTenantId && (
-          <div className="pill-group" role="group" aria-label="Workspace scope">
-            <button
-              type="button"
-              onClick={() => setScopeMode("workspace")}
-              className={`pill-btn ${scopeMode === "workspace" ? "on" : ""}`}
-            >
-              This workspace
-            </button>
-            <button
-              type="button"
-              onClick={() => setScopeMode("all")}
-              className={`pill-btn ${scopeMode === "all" ? "on" : ""}`}
-            >
-              All brands ({week.rows.length})
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {activeTenantId && (
+            <div className="pill-group" role="group" aria-label="Workspace scope">
+              <button
+                type="button"
+                onClick={() => setScopeMode("workspace")}
+                className={`pill-btn ${scopeMode === "workspace" ? "on" : ""}`}
+              >
+                This workspace
+              </button>
+              <button
+                type="button"
+                onClick={() => setScopeMode("all")}
+                className={`pill-btn ${scopeMode === "all" ? "on" : ""}`}
+              >
+                All brands ({week.rows.length})
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={exportStatusCsv}
+            disabled={visibleRows.length === 0}
+            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
+          >
+            <Download size={13} aria-hidden />
+            Export Status CSV
+          </button>
+        </div>
       </div>
 
+      {scopedRows.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="pill-group flex-wrap" role="group" aria-label="Filter summaries by status">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "needs_draft", label: "Needs draft" },
+                { id: "draft", label: "Draft" },
+                { id: "reviewed", label: "Reviewed" },
+                { id: "sent", label: "Sent" },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={statusFilter === f.id}
+                onClick={() => setStatusFilter(f.id)}
+                className={`pill-btn ${statusFilter === f.id ? "on" : ""}`}
+              >
+                {f.label} ({queueCounts[f.id]})
+              </button>
+            ))}
+          </div>
+          <input
+            ref={brandSearchRef}
+            type="search"
+            value={brandQuery}
+            onChange={(e) => setBrandQuery(e.target.value)}
+            placeholder="Filter brands… (/)"
+            aria-label="Filter brands"
+            className="spark-input text-xs px-3 py-1.5 rounded-xl w-48"
+          />
+        </div>
+      ) : null}
+
       <section className="spark-card p-5 sm:p-6">
-        {scopedRows.length === 0 ? (
+        {visibleRows.length === 0 ? (
           <div className="text-sm flex flex-wrap items-center gap-3" style={META}>
             <span>
-              No approved or waiting recaps for{" "}
-              {scopeMode === "workspace" ? "this workspace" : "any brand"} in this {period}.
+              {scopedRows.length === 0
+                ? `No approved or waiting recaps for ${scopeMode === "workspace" ? "this workspace" : "any brand"} in this ${period}.`
+                : "No brands match those status or search filters."}
             </span>
-            {scopeMode === "workspace" && week.rows.length > 0 ? (
+            {scopedRows.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter("all");
+                  setBrandQuery("");
+                }}
+                className="underline font-semibold"
+                style={{ color: "var(--spark-text)" }}
+              >
+                Reset filters
+              </button>
+            ) : scopeMode === "workspace" && week.rows.length > 0 ? (
               <button
                 type="button"
                 onClick={() => setScopeMode("all")}
@@ -392,7 +560,7 @@ const WeekBody: React.FC<{
           </div>
         ) : (
           <ul className="m-0 p-0 list-none">
-            {scopedRows.map((row, i) => (
+            {visibleRows.map((row, i) => (
               <BrandSummary
                 key={`${period}|${week.weekStart}|${row.tenantId}`}
                 row={row}

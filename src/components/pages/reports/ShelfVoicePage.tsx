@@ -50,7 +50,11 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { REPORTS_HUB_TABS } from "@/shared/sparkHubNav";
-import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
+import type { PhotoLightboxItem } from "@/shared/PhotoLightbox";
+
+const PhotoLightbox = lazy(() =>
+  import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
+);
 import { TideProgress } from "@/motion/PlanAndTideMoments";
 import {
   KpiDeltaBadge,
@@ -1581,12 +1585,14 @@ const ShelfVoiceBody: React.FC<{
       ) : null}
 
       {lightboxIndex !== null && lightboxItems[lightboxIndex] ? (
-        <PhotoLightbox
-          photos={lightboxItems}
-          index={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
-          onStep={setLightboxIndex}
-        />
+        <Suspense fallback={null}>
+          <PhotoLightbox
+            photos={lightboxItems}
+            index={lightboxIndex}
+            onClose={() => setLightboxIndex(null)}
+            onStep={setLightboxIndex}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

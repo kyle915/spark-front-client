@@ -14,7 +14,10 @@ import {
   Store,
 } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { PhotoLightbox } from "@/shared/PhotoLightbox";
+
+const PhotoLightbox = lazy(() =>
+  import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
+);
 import { ResolveStoreKeyQuery } from "@/api/queries/ResolveStoreKeyQuery";
 import type { ResolveStoreKeyQuery as ResolveStoreKeyQueryType } from "@api/queries/__generated__/ResolveStoreKeyQuery.graphql";
 import { StoreProfileQuery } from "@/api/queries/StoreProfileQuery";
@@ -544,15 +547,17 @@ const ResolvedStoreProfilePanel: React.FC<{
       </section>
 
       {lightboxIdx !== null ? (
-        <PhotoLightbox
-          photos={store.photos.map((p) => ({
-            url: p.url,
-            caption: [p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · "),
-          }))}
-          index={lightboxIdx}
-          onClose={() => setLightboxIdx(null)}
-          onStep={(next) => setLightboxIdx(next)}
-        />
+        <Suspense fallback={null}>
+          <PhotoLightbox
+            photos={store.photos.map((p) => ({
+              url: p.url,
+              caption: [p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · "),
+            }))}
+            index={lightboxIdx}
+            onClose={() => setLightboxIdx(null)}
+            onStep={(next) => setLightboxIdx(next)}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

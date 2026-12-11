@@ -6,8 +6,20 @@ import { graphql } from "react-relay";
  * behind it, and the filters for the recaps list that show those recaps.
  */
 export const TenantCalloutsQuery = graphql`
-  query TenantCalloutsQuery($tenantId: ID!, $startDate: String, $endDate: String) {
-    tenantCallouts(tenantId: $tenantId, startDate: $startDate, endDate: $endDate) {
+  query TenantCalloutsQuery(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantCallouts(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
       key
       kind
       text

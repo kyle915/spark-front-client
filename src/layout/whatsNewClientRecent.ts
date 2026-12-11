@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s35",
+    date: "December 10, 2026",
+    title: "Territory-Aware Ask Spark & Reports, Faster Page Loads, Upgraded Store Dossiers & Campaign Reports, and Smooth Photo Wall Pinning",
+    items: [
+      "Ask Spark now respects your pinned territory filter automatically, fixes product scorecard lookups so regional flavor and chain questions work reliably, and keeps every chart callout, feedback summary, shelf health view, buyer readout, and demo cost report aligned with your active states and chains.",
+      "Navigating between your dashboard, account map, inbox, upcoming schedule, and activation plans is snappier with fewer round-trips, fixed account map shortcut links, and read-only calendar protection so scheduled visits stay locked.",
+      "Shared Store Dossiers add 1-click Photos (.zip) downloads, sortable product and visit tables with totals, expandable full visit and shopper quote lists, and enriched CSV exports; Campaign Reports add sortable activation tables with totals and quick search, recaps add 1-click Copy Recap Brief (and CSV export on shared links) with universal iPhone photo support, and Photo Wall pinning updates instantaneously without losing your place.",
+    ],
+  },
+  {
     id: "2026-12-10s34",
     date: "December 10, 2026",
     title: "Schedule Table & Readiness, Faster Approvals & Inbox Triage, Sortable Billing & Rebate Ledgers, and Upgraded Buyer Pitch Decks",

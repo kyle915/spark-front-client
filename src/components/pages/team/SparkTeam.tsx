@@ -387,11 +387,16 @@ const MemberCard: React.FC<{
           <img
             src={user.image}
             alt=""
+            loading="lazy"
+            decoding="async"
             style={{
               width: 40,
               height: 40,
               borderRadius: "50%",
               objectFit: "cover",
+            }}
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
             }}
           />
         ) : (

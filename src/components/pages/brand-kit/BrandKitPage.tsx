@@ -5,6 +5,7 @@ import {
   Aperture,
   BookOpen,
   Clock,
+  Copy,
   Download,
   ExternalLink,
   FileText,
@@ -22,6 +23,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkThumb from "@/shared/SparkThumb";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { directThumbUrl } from "@/utils/thumb";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
@@ -188,6 +190,32 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     }
   };
 
+  const handleCopyBaPrepBrief = async () => {
+    const lines = [
+      `${kit.tenantName} — Ambassador Prep Brief`,
+      kit.targetMsrp ? `Target MSRP: ${formatMsrpDisplay(kit.targetMsrp)}` : null,
+      kit.talkingPoints.trim() ? `\nTalking Points:\n${kit.talkingPoints.trim()}` : null,
+      kit.activeSkus.length > 0
+        ? `\nActive SKUs (${kit.activeSkus.length}):\n${kit.activeSkus
+            .map((s) => `- ${s.name}${s.category ? ` (${s.category})` : ""}`)
+            .join("\n")}`
+        : null,
+      kit.shopperFaqs.length > 0
+        ? `\nTop Shopper FAQs:\n${kit.shopperFaqs
+            .slice(0, 6)
+            .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
+            .join("\n")}`
+        : null,
+      kit.trainingUrl ? `\nTraining Hub: ${kit.trainingUrl}` : null,
+    ].filter(Boolean);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showAlert("BA Prep Brief copied.", "success");
+    } catch {
+      showAlert("Could not copy BA Prep Brief.", "error");
+    }
+  };
+
   return (
     <>
       <SparkPageHeader
@@ -196,6 +224,14 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         support="One source of truth for talking points, shopper FAQs, training media, readiness checks, and BA certification status."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyBaPrepBrief()}
+              className="spark-btn-ghost px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Copy size={14} strokeWidth={1.9} />
+              Copy BA Prep Brief
+            </button>
             <button
               type="button"
               data-testid="brand-kit-visual-pack-btn"
@@ -556,10 +592,12 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   className="block rounded-xl overflow-hidden border"
                   style={{ borderColor: "var(--spark-border)" }}
                 >
-                  <img
-                    src={idealSetupResource.url}
+                  <RecapPhotoImg
+                    displayUrl={idealSetupResource.url}
+                    rawUrl={idealSetupResource.url}
+                    width={800}
                     alt="Ideal Tasting Table Setup"
-                    className="w-full aspect-[4/3] object-cover block"
+                    className="w-full aspect-[4/3] block"
                   />
                 </a>
                 {idealSetupResource.note ? (

@@ -46,6 +46,20 @@ export const SparkMobileDock: React.FC = () => {
   const activeKey = activeMobileDockKey(location.pathname);
   const activeIndex = items.findIndex((item) => item.key === activeKey);
 
+  const warmDockPath = (to: string | undefined) => {
+    if (import.meta.env.VITEST || !tenantId || !to) return;
+    void Promise.all([
+      import("@/api/relay/environment"),
+      import("@/lib/prefetchHotRelayData"),
+    ])
+      .then(([envMod, prefetchMod]) => {
+        prefetchMod.prefetchRouteDataOnIntent(envMod.default, tenantId, to, {
+          isClient,
+        });
+      })
+      .catch(() => {});
+  };
+
   return (
     <nav
       aria-label="Mobile quick navigation"
@@ -110,6 +124,9 @@ export const SparkMobileDock: React.FC = () => {
               key={item.key}
               to={item.to ?? "/"}
               aria-current={on ? "page" : undefined}
+              onPointerEnter={() => warmDockPath(item.to)}
+              onTouchStart={() => warmDockPath(item.to)}
+              onFocus={() => warmDockPath(item.to)}
               onClick={() => setOpen(false)}
               className={`relative flex flex-col items-center justify-center gap-1 text-[10.5px] leading-none no-underline transition ${
                 on ? "font-semibold" : "font-medium"

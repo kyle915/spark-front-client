@@ -5,6 +5,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { MonthHighlightQuery } from "@/api/queries/MonthHighlightQuery";
 import type { MonthHighlightQuery as MonthHighlightQueryType } from "@api/queries/__generated__/MonthHighlightQuery.graphql";
 import { monthKey, previousMonth, recapHref, storeHref } from "@/lib/storeProfile";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 
 const count = (n: number): string => n.toLocaleString("en-US");
 
@@ -72,11 +73,13 @@ const Inner: React.FC<Props> = ({ tenantId, month, heading, fallbackMonth, class
       <div className="flex flex-col sm:flex-row gap-4 items-start">
         {h.photo ? (
           <Link to={recapHref("custom", h.photo.recapUuid)} className="shrink-0 block">
-            <img
-              src={h.photo.url}
+            <RecapPhotoImg
+              displayUrl={h.photo.url}
+              rawUrl={h.photo.url}
+              width={400}
+              preferDirectThumb
               alt={h.photo.category || "Photo from an approved recap"}
-              loading="lazy"
-              className="w-full sm:w-40 aspect-[4/3] object-cover rounded-xl"
+              className="w-full sm:w-40 aspect-[4/3] rounded-xl overflow-hidden"
               style={{ border: "1px solid var(--spark-border)" }}
             />
           </Link>

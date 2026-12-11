@@ -1286,6 +1286,7 @@ const EventsLinks = {
       isPublic: false,
     },
     { path: "/events/today", component: <Navigate to="/today" replace />, isPublic: false },
+    { path: "/map", component: <Navigate to="/account-map" replace />, isPublic: false },
     { path: "/events/map", component: <Navigate to="/account-map" replace />, isPublic: false },
     {
       path: "/events/archived",

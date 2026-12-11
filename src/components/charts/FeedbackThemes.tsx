@@ -15,6 +15,10 @@ import { shortLabel } from "@/lib/consumerBreakdown";
 import { recapsLabel, themeBars, themeSections, themesBasis } from "@/lib/feedbackThemes";
 import { barSeries, chartOptions, valueLabels } from "@/lib/sparkChart";
 import { useAppearance } from "@/theme/appearance";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 
 const everyValue = valueLabels("all");
 
@@ -48,9 +52,11 @@ const Quiet: React.FC<{ children: ReactNode; action?: ReactNode }> = ({ children
 const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
   useAppearance();
   const { isAdmin } = useSparkRole();
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantFeedbackThemesQueryType>(
     TenantFeedbackThemesQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   // A refresh answers with the new grouping; show it without a second load.
@@ -68,7 +74,7 @@ const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
     if (refreshing) return;
     setFailed(false);
     commit({
-      variables: { tenantId, startDate, endDate },
+      variables: { tenantId, startDate, endDate, ...territoryArgs },
       onCompleted: (res) => {
         const next = res.refreshTenantFeedbackThemes;
         if (next) setRefreshed(next);

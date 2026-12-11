@@ -9,11 +9,15 @@ export const RefreshTenantFeedbackThemesMutation = graphql`
     $tenantId: ID!
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     refreshTenantFeedbackThemes(
       tenantId: $tenantId
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       status
       recapCount

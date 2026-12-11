@@ -180,7 +180,7 @@ export const FieldReorderLeadsCard: React.FC<FieldReorderLeadsCardProps> = ({
             })}
           </div>
           <Link
-            to="/map"
+            to="/account-map"
             className="text-xs font-medium inline-flex items-center gap-1 no-underline hover:underline px-2 py-1"
             style={{ color: "var(--spark-text-secondary)" }}
           >

@@ -7,6 +7,8 @@ export const PilotQueriesBuyerReportPageQuery = graphql`
     $retailerFilter: String
     $marketFilter: String
     $providerUuid: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     workspaceOverview {
       tenantName
@@ -36,6 +38,8 @@ export const PilotQueriesBuyerReportPageQuery = graphql`
       retailerFilter: $retailerFilter
       marketFilter: $marketFilter
       providerUuid: $providerUuid
+      states: $states
+      chains: $chains
     ) {
       periodStart
       periodEnd

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
-import { ArrowUpRight, Check, PanelRight, Search, X } from "lucide-react";
-import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Link, useSearchParams } from "react-router";
+import { ArrowUpRight, Check, Copy, Download, PanelRight, Search, X } from "lucide-react";
+import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import { WalkupShiftsQuery } from "@/api/queries/WalkupShiftsQuery";
 import type { WalkupShiftsQuery as WalkupShiftsQueryType } from "@api/queries/__generated__/WalkupShiftsQuery.graphql";
 import {
@@ -15,13 +15,21 @@ import type { WalkupMutationsRejectMutation as RejectType } from "@api/mutations
 import type { WalkupMutationsBulkConfirmMutation as BulkConfirmType } from "@api/mutations/__generated__/WalkupMutationsBulkConfirmMutation.graphql";
 import type { WalkupMutationsBulkRejectMutation as BulkRejectType } from "@api/mutations/__generated__/WalkupMutationsBulkRejectMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
+import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SidebarTabCount from "@/shared/SidebarTabCount";
-import StandingCheckinStudio from "./StandingCheckinStudio";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
+import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
 import CheckinIssuesCard from "./CheckinIssuesCard";
-import ClockLinks from "./ClockLinks";
-import WalkupQuickInspectPane from "./WalkupQuickInspectPane";
 
+const StandingCheckinStudio = lazy(() => import("./StandingCheckinStudio"));
+const ClockLinks = lazy(() => import("./ClockLinks"));
+const WalkupQuickInspectPane = lazy(() => import("./WalkupQuickInspectPane"));
 const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 import { programChangeNote } from "./walkupProgramChange";
 import { createdStoreLink, storeChangeNote, storeChangeOverrideNote } from "./walkupStoreChange";
@@ -60,6 +68,8 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   bump,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantId = useAuthStore((s) => s.tenantId);
+  const relayEnv = useRelayEnvironment();
   const data = useLazyLoadQuery<WalkupShiftsQueryType>(
     WalkupShiftsQuery,
     { status: filter === "pending" ? "pending" : null },
@@ -72,6 +82,8 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   const [search, setSearch] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
   const [dateWindow, setDateWindow] = useState<DateWindowFilter>("all");
+  const [anomalyFilter, setAnomalyFilter] = useState<"" | "far" | "store_changed" | "no_recap">("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const brandOptions = useMemo(
     () =>
@@ -85,17 +97,26 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
     [allRows],
   );
 
-  const rows: Row[] = useMemo(
-    () =>
-      filterWalkupRows(allRows, {
-        search,
-        brand: brandFilter,
-        dateWindow,
-      }),
-    [allRows, search, brandFilter, dateWindow],
-  );
+  const rows: Row[] = useMemo(() => {
+    const base = filterWalkupRows(allRows, {
+      search,
+      brand: brandFilter,
+      dateWindow,
+    });
+    if (!anomalyFilter) return base;
+    return base.filter((r) => {
+      if (anomalyFilter === "far") {
+        return r.distanceFromVenueMi != null && r.distanceFromVenueMi > 0.5;
+      }
+      if (anomalyFilter === "store_changed") return Boolean(storeChangeNote(r));
+      return !r.hasRecap;
+    });
+  }, [allRows, search, brandFilter, dateWindow, anomalyFilter]);
   const hasActiveFilters =
-    Boolean(search.trim()) || Boolean(brandFilter) || dateWindow !== "all";
+    Boolean(search.trim()) ||
+    Boolean(brandFilter) ||
+    dateWindow !== "all" ||
+    Boolean(anomalyFilter);
 
   const [commitConfirm, confirming] = useMutation<ConfirmType>(
     ConfirmWalkupShiftMutation,
@@ -170,7 +191,10 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
         const r = resp.bulkConfirmWalkupShifts;
         showAlert(r?.message || "Done.", r?.success ? "success" : "error");
         setSelected(new Set());
-        if (r?.success) bump();
+        if (r?.success) {
+          bump();
+          void refreshSidebarCounts(relayEnv, tenantId);
+        }
       },
       onError: (e) => showAlert(e.message, "error"),
     });
@@ -192,12 +216,13 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
               setInspectUuid(advanceToUuid);
             }
             bump();
+            void refreshSidebarCounts(relayEnv, tenantId);
           }
         },
         onError: (e) => showAlert(e.message, "error"),
       });
     },
-    [commitConfirm, showAlert, bump],
+    [commitConfirm, showAlert, bump, relayEnv, tenantId],
   );
 
   const onConfirmAndNext = useCallback(
@@ -234,7 +259,10 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
         return;
       }
       const key = e.key.toLowerCase();
-      if (key === "j") {
+      if (e.key === "/" && searchInputRef.current) {
+        e.preventDefault();
+        searchInputRef.current.focus();
+      } else if (key === "j") {
         e.preventDefault();
         if (!splitInspect) {
           setSplitInspect(true);
@@ -283,7 +311,10 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
           showAlert(r?.message || "Done.", r?.success ? "success" : "error");
           setSelected(new Set());
           setRejectPrompt(null);
-          if (r?.success) bump();
+          if (r?.success) {
+          bump();
+          void refreshSidebarCounts(relayEnv, tenantId);
+        }
         },
         onError: (e) => showAlert(e.message, "error"),
       });
@@ -300,7 +331,10 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
           ok ? "success" : "error",
         );
         setRejectPrompt(null);
-        if (ok) bump();
+        if (ok) {
+          bump();
+          void refreshSidebarCounts(relayEnv, tenantId);
+        }
       },
       onError: (e) => showAlert(e.message, "error"),
     });
@@ -331,10 +365,11 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
         >
           <Search size={14} style={{ color: "var(--spark-text-meta)" }} aria-hidden />
           <input
+            ref={searchInputRef}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search BA, email, phone, store, or brand…"
+            placeholder="Search BA, email, phone, store, or brand… (/)"
             aria-label="Search walk-ups"
             className="w-full bg-transparent text-xs outline-none"
             style={{ color: "var(--spark-text)" }}
@@ -438,6 +473,104 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
           <span>Split</span>
         </button>
 
+        <div className="inline-flex items-center gap-1 flex-wrap" role="group" aria-label="Filter walk-up anomalies">
+          {(
+            [
+              ["far", "> 0.5 mi"],
+              ["store_changed", "Store changed"],
+              ["no_recap", "No recap"],
+            ] as const
+          ).map(([val, label]) => {
+            const active = anomalyFilter === val;
+            return (
+              <button
+                key={val}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setAnomalyFilter(active ? "" : val)}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition"
+                style={{
+                  background: active ? "var(--spark-selected-bg)" : "var(--spark-surface)",
+                  color: active ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
+                  border: active ? "1px solid transparent" : "1px solid var(--spark-border)",
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={async () => {
+            const farCount = rows.filter(
+              (r) => r.distanceFromVenueMi != null && r.distanceFromVenueMi > 0.5,
+            ).length;
+            const noRecapCount = rows.filter((r) => !r.hasRecap).length;
+            const lines = [
+              `Walk-ups Brief (${rows.length} shifts shown)`,
+              `Auto-approved: ${rows.filter((r) => r.isApproved).length} · Needs review: ${rows.filter((r) => !r.isApproved).length}`,
+              `Anomalies: ${farCount} > 0.5 mi · ${noRecapCount} without recap`,
+              ...rows.slice(0, 10).map(
+                (r) =>
+                  `- ${r.ambassadorName || "BA"} · ${r.brandName} · ${r.eventName} · IN ${fmt(r.clockInAt)}${r.distanceFromVenueMi != null ? ` (${r.distanceFromVenueMi.toFixed(2)} mi)` : ""}`,
+              ),
+            ];
+            try {
+              await navigator.clipboard.writeText(lines.join("\n"));
+              showAlert("Walk-ups brief copied.", "success");
+            } catch {
+              showAlert("Could not copy brief.", "error");
+            }
+          }}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+          style={{
+            background: "var(--spark-surface)",
+            color: "var(--spark-text-secondary)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <Copy size={12.5} aria-hidden />
+          <span>Copy Brief</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={rows.length === 0}
+          onClick={() => {
+            const csvRows: unknown[][] = [
+              ["Ambassador", "Brand", "Event", "Status", "Clock In", "Clock Out", "Distance (mi)", "Has Recap", "Store Changed", "Email", "Phone"],
+              ...rows.map((r) => [
+                r.ambassadorName ?? "",
+                r.brandName ?? "",
+                r.eventName ?? "",
+                r.isApproved ? "Auto-approved" : "Needs review",
+                r.clockInAt ?? "",
+                r.clockOutAt ?? "",
+                r.distanceFromVenueMi != null ? r.distanceFromVenueMi.toFixed(2) : "",
+                r.hasRecap ? "Yes" : "No",
+                storeChangeNote(r) ? "Yes" : "No",
+                r.ambassadorEmail ?? "",
+                r.ambassadorPhone ?? "",
+              ]),
+            ];
+            downloadCsvFile(
+              sanitizeCsvFilename("walkups-queue", filter),
+              csvRows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n"),
+            );
+          }}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition disabled:opacity-50"
+          style={{
+            background: "var(--spark-surface)",
+            color: "var(--spark-text-secondary)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <Download size={12.5} aria-hidden />
+          <span>Export Walk-ups CSV</span>
+        </button>
+
         {hasActiveFilters ? (
           <button
             type="button"
@@ -445,6 +578,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
               setSearch("");
               setBrandFilter("");
               setDateWindow("all");
+              setAnomalyFilter("");
             }}
             className="text-xs font-medium underline cursor-pointer"
             style={{
@@ -470,6 +604,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
               setSearch("");
               setBrandFilter("");
               setDateWindow("all");
+              setAnomalyFilter("");
             }}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
             style={{
@@ -723,27 +858,29 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
       })}
       </div>
       {splitInspect && inspectedRow ? (
-        <WalkupQuickInspectPane
-          row={inspectedRow}
-          index={inspectedIndex}
-          total={rows.length}
-          busy={busy}
-          onPrev={() => stepInspect(-1)}
-          onNext={() => stepInspect(1)}
-          onConfirmAndNext={(row) => {
-            const match = rows.find(
-              (item) => item.ambassadorEventUuid === row.ambassadorEventUuid,
-            );
-            if (match) onConfirmAndNext(match);
-          }}
-          onReject={(row) => {
-            const match = rows.find(
-              (item) => item.ambassadorEventUuid === row.ambassadorEventUuid,
-            );
-            if (match) onReject(match);
-          }}
-          onClose={() => setSplitInspect(false)}
-        />
+        <Suspense fallback={null}>
+          <WalkupQuickInspectPane
+            row={inspectedRow}
+            index={inspectedIndex}
+            total={rows.length}
+            busy={busy}
+            onPrev={() => stepInspect(-1)}
+            onNext={() => stepInspect(1)}
+            onConfirmAndNext={(row) => {
+              const match = rows.find(
+                (item) => item.ambassadorEventUuid === row.ambassadorEventUuid,
+              );
+              if (match) onConfirmAndNext(match);
+            }}
+            onReject={(row) => {
+              const match = rows.find(
+                (item) => item.ambassadorEventUuid === row.ambassadorEventUuid,
+              );
+              if (match) onReject(match);
+            }}
+            onClose={() => setSplitInspect(false)}
+          />
+        </Suspense>
       ) : null}
       </div>
       {rejectPrompt ? (
@@ -817,10 +954,29 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
 };
 
 export default function SparkWalkups() {
-  const [tab, setTab] = useState<WalkupsTab>("codes");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = (searchParams.get("tab") ?? "").toLowerCase();
+  const initialTab: WalkupsTab =
+    rawTab === "queue" || rawTab === "clock" || rawTab === "codes" ? rawTab : "codes";
+  const [tab, setTabState] = useState<WalkupsTab>(initialTab);
   const [filter, setFilter] = useState<Filter>("all");
   const [refreshKey, setRefreshKey] = useState(0);
   const bump = () => setRefreshKey((k) => k + 1);
+
+  useEffect(() => {
+    const paramTab = (searchParams.get("tab") ?? "").toLowerCase();
+    if (paramTab === "queue" || paramTab === "clock" || paramTab === "codes") {
+      setTabState(paramTab);
+    }
+  }, [searchParams]);
+
+  const setTab = (next: WalkupsTab) => {
+    setTabState(next);
+    const updated = new URLSearchParams(searchParams);
+    if (next === "codes") updated.delete("tab");
+    else updated.set("tab", next);
+    setSearchParams(updated, { replace: true });
+  };
 
   return (
     <div className="p-5 md:p-8 w-full max-w-7xl mx-auto">
@@ -837,7 +993,12 @@ export default function SparkWalkups() {
         }
       />
 
-      <div className="flex items-center gap-5 mb-5" style={{ borderBottom: "1px solid var(--spark-border)" }}>
+      <div
+        role="tablist"
+        aria-label="Walk-ups sections"
+        className="flex items-center gap-5 mb-5"
+        style={{ borderBottom: "1px solid var(--spark-border)" }}
+      >
         {(
           [
             ["codes", "Standing codes"],
@@ -848,6 +1009,8 @@ export default function SparkWalkups() {
           <button
             key={id}
             type="button"
+            role="tab"
+            aria-selected={tab === id}
             onClick={() => setTab(id)}
             className="text-sm pb-2"
             style={{
@@ -900,7 +1063,9 @@ export default function SparkWalkups() {
           </div>
         </Suspense>
       ) : tab === "clock" ? (
-        <ClockLinks />
+        <Suspense fallback={null}>
+          <ClockLinks />
+        </Suspense>
       ) : (
         <>
           <div className="flex items-center gap-1 mb-5">
@@ -922,16 +1087,7 @@ export default function SparkWalkups() {
             ))}
           </div>
 
-          <Suspense
-            fallback={
-              <p
-                className="p-8 text-center text-sm"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Loading walk-ups…
-              </p>
-            }
-          >
+          <Suspense fallback={<PanelSkeleton label="Loading walk-ups" />}>
             <Inner filter={filter} refreshKey={refreshKey} bump={bump} />
           </Suspense>
         </>

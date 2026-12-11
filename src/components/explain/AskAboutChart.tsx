@@ -5,6 +5,10 @@ import AskAiButton from "@/components/ai/AskAiButton";
 import { ChartAnswerQuery } from "@/api/queries/ChartAnswerQuery";
 import type { ChartAnswerQuery as ChartAnswerQueryType } from "@api/queries/__generated__/ChartAnswerQuery.graphql";
 import { cleanChartQuestion, MAX_CHART_QUESTION, type ChartKind } from "@/lib/dashboardExplain";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 
@@ -28,6 +32,7 @@ const AskAboutChart: React.FC<{
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<Reply | null>(null);
+  const scope = useActiveTerritoryScope();
   const inputId = useId();
 
   const ask = async () => {
@@ -39,7 +44,14 @@ const AskAboutChart: React.FC<{
       const data = await fetchQuery<ChartAnswerQueryType>(
         environment,
         ChartAnswerQuery,
-        { tenantId, chart, question: q, startDate, endDate },
+        {
+          tenantId,
+          chart,
+          question: q,
+          startDate,
+          endDate,
+          ...territoryFilterArgs(scope),
+        },
         { fetchPolicy: "network-only" },
       ).toPromise();
       const res = data?.chartAnswer;

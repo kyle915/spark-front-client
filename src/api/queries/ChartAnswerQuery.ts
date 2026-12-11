@@ -12,6 +12,8 @@ export const ChartAnswerQuery = graphql`
     $question: String!
     $startDate: String
     $endDate: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     chartAnswer(
       tenantId: $tenantId
@@ -19,6 +21,8 @@ export const ChartAnswerQuery = graphql`
       question: $question
       startDate: $startDate
       endDate: $endDate
+      states: $states
+      chains: $chains
     ) {
       ok
       answered

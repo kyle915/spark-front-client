@@ -1,7 +1,11 @@
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 import { ShelfSummaryQuery } from "@/api/queries/ShelfSummaryQuery";
 import type { ShelfSummaryQuery as ShelfSummaryQueryType } from "@api/queries/__generated__/ShelfSummaryQuery.graphql";
 import {
@@ -137,9 +141,11 @@ export const OnShelfSummaryView: React.FC<{ summary: ShelfSummaryResult }> = ({
 };
 
 const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<ShelfSummaryQueryType>(
     ShelfSummaryQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   return <OnShelfSummaryView summary={data.shelfSummary} />;

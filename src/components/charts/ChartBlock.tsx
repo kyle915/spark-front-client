@@ -390,7 +390,7 @@ export default function ChartBlock({
     <div>
       {renderDistributionStrip()}
       <div
-        className="overflow-y-auto rounded-lg"
+        className="overflow-x-auto overflow-y-auto rounded-lg"
         style={{
           maxHeight: inModal ? "65vh" : Math.max(height, 220),
           border: "1px solid var(--spark-hairline, var(--spark-border))",

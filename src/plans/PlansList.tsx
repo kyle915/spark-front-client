@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useAuthStore } from "@/store/authStore";
 import { isTorchTenant } from "@/field/torch";
@@ -947,16 +948,7 @@ export default function PlansList() {
         ) : null}
 
         <ErrorBoundary>
-          <Suspense
-            fallback={
-              <div
-                className="spark-card p-10 text-center text-sm"
-                style={{ color: "var(--plan-muted)" }}
-              >
-                Loading plans…
-              </div>
-            }
-          >
+          <Suspense fallback={<PanelSkeleton label="Loading plans" />}>
             <PortfolioInner
               refreshKey={refreshKey}
               canCreatePlan={canCreatePlan}

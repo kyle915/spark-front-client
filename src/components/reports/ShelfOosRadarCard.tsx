@@ -1,11 +1,15 @@
-import React, { useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { ShelfOosRadarQuery } from "@/api/queries/ShelfOosRadarQuery";
 import type { ShelfOosRadarQuery as ShelfOosRadarQueryType } from "@/api/queries/__generated__/ShelfOosRadarQuery.graphql";
 import { CopyMorphButton } from "@/motion/CopyMorphButton";
 import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
-import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
+import type { PhotoLightboxItem } from "@/shared/PhotoLightbox";
+
+const PhotoLightbox = lazy(() =>
+  import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
+);
 import SparkThumb from "@/shared/SparkThumb";
 import { directThumbUrl, thumbSources } from "@/utils/thumb";
 import { formatEventDate } from "@/utils/eventLabel";
@@ -350,12 +354,14 @@ export const ShelfOosRadarCard: React.FC<{
       ) : null}
 
       {lightboxUrl ? (
-        <PhotoLightbox
-          photos={lightboxPhotos}
-          index={0}
-          onClose={() => setLightboxUrl(null)}
-          onStep={() => {}}
-        />
+        <Suspense fallback={null}>
+          <PhotoLightbox
+            photos={lightboxPhotos}
+            index={0}
+            onClose={() => setLightboxUrl(null)}
+            onStep={() => {}}
+          />
+        </Suspense>
       ) : null}
     </section>
   );

@@ -13,6 +13,7 @@ import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { SparkGhostLink } from "@/shared/SparkGhostButton";
 import SparkConfirm from "@/shared/SparkConfirm";
@@ -80,7 +81,7 @@ function Connections() {
   const data = useLazyLoadQuery<MyAiConnectionsQueryType>(
     MyAiConnectionsQuery,
     {},
-    { fetchPolicy: "network-only", fetchKey },
+    { fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only", fetchKey },
   );
   const [revoke, revoking] = useMutation<RevokeAiConnectionMutationType>(RevokeAiConnectionMutation);
   const [pendingDisconnect, setPendingDisconnect] = useState<{ id: string; appName: string } | null>(null);
@@ -185,7 +186,7 @@ export default function SparkAiConnector() {
 
         <DataSyncPanel />
 
-        <Suspense fallback={<div className="spark-card p-5 text-sm" style={meta}>Loading…</div>}>
+        <Suspense fallback={<PanelSkeleton label="Loading AI connections" />}>
           <Connections />
         </Suspense>
 

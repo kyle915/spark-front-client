@@ -7,8 +7,20 @@ import { graphql } from "react-relay";
  * failed load never touches the dashboard's main query.
  */
 export const TenantWhatChangedQuery = graphql`
-  query TenantWhatChangedQuery($tenantId: ID!, $startDate: String, $endDate: String) {
-    tenantWhatChanged(tenantId: $tenantId, startDate: $startDate, endDate: $endDate) {
+  query TenantWhatChangedQuery(
+    $tenantId: ID!
+    $startDate: String
+    $endDate: String
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantWhatChanged(
+      tenantId: $tenantId
+      startDate: $startDate
+      endDate: $endDate
+      states: $states
+      chains: $chains
+    ) {
       text
       source
       previousStartDate

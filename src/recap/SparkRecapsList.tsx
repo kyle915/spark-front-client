@@ -4732,6 +4732,7 @@ export default function SparkRecapsList() {
                         if (out?.success) {
                           showAlert(out.message || "Sent back to ambassador.", "success");
                           setRefreshKey((k) => k + 1);
+                          void refreshSidebarCounts(environment, tenantId);
                           if (dockedIdx >= 0 && dockedIdx < visibleRecaps.length - 1) {
                             const nxt = visibleRecaps[dockedIdx + 1];
                             if (nxt) openPeek(nxt.uuid);
@@ -4971,6 +4972,7 @@ export default function SparkRecapsList() {
                     if (out?.success) {
                       showAlert(out.message || "Sent back to ambassador.", "success");
                       setRefreshKey((k) => k + 1);
+                      void refreshSidebarCounts(environment, tenantId);
                       if (peekIdx >= 0 && peekIdx < visibleRecaps.length - 1) {
                         const nxt = visibleRecaps[peekIdx + 1];
                         if (nxt) openPeek(nxt.uuid);

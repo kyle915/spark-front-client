@@ -16,8 +16,20 @@ import { graphql } from "react-relay";
  * "unavailable".
  */
 export const TenantMentionTrendsQuery = graphql`
-  query TenantMentionTrendsQuery($tenantId: ID!, $endDate: String, $months: Int) {
-    tenantMentionTrends(tenantId: $tenantId, endDate: $endDate, months: $months) {
+  query TenantMentionTrendsQuery(
+    $tenantId: ID!
+    $endDate: String
+    $months: Int
+    $states: [String!]
+    $chains: [String!]
+  ) {
+    tenantMentionTrends(
+      tenantId: $tenantId
+      endDate: $endDate
+      months: $months
+      states: $states
+      chains: $chains
+    ) {
       status
       months
       recapCounts

@@ -86,11 +86,19 @@ import {
   type InboxHubStream,
   type InboxQuickFilter,
 } from "./inboxListFilters";
-import {
-  ClientFeedbackStream,
-  RecentActivityStream,
-} from "./InboxActivityStreams";
-import InboxDetailPane, { type InboxActionItem } from "./InboxDetailPane";
+import type { InboxActionItem } from "./InboxDetailPane";
+
+const LazyRecentActivityStream = lazy(() =>
+  import("./InboxActivityStreams").then((m) => ({
+    default: m.RecentActivityStream,
+  })),
+);
+const LazyClientFeedbackStream = lazy(() =>
+  import("./InboxActivityStreams").then((m) => ({
+    default: m.ClientFeedbackStream,
+  })),
+);
+const InboxDetailPane = lazy(() => import("./InboxDetailPane"));
 
 const LazyCrossTenantOpsTriageStrip = lazy(
   () => import("@/components/dashboard/CrossTenantOpsTriageStrip"),
@@ -416,6 +424,15 @@ const Inner: React.FC = () => {
 
   // Server-filtered pages (not silent first:500). Pending + recent
   // declined each get their own cursor window; Load more walks pending.
+  const declinedVars = useMemo(
+    () => ({
+      first: INBOX_PAGE_SIZE,
+      filters: tenantId
+        ? { tenantId, statusSlug: "declined", dateSort: "desc", ...territoryArgs }
+        : null,
+    }),
+    [tenantId, territoryArgs],
+  );
   const pendingData = useLazyLoadQuery<RequestsQueryType>(
     RequestsQuery,
     {
@@ -428,12 +445,7 @@ const Inner: React.FC = () => {
   );
   const declinedData = useLazyLoadQuery<RequestsQueryType>(
     RequestsQuery,
-    {
-      first: INBOX_PAGE_SIZE,
-      filters: tenantId
-        ? { tenantId, statusSlug: "declined", dateSort: "desc", ...territoryArgs }
-        : null,
-    },
+    declinedVars,
     { fetchPolicy: "store-or-network" },
   );
 
@@ -1480,7 +1492,7 @@ const Inner: React.FC = () => {
           <Suspense
             fallback={<StreamFallback label="Loading recent activity" />}
           >
-            <RecentActivityStream
+            <LazyRecentActivityStream
               searchQuery={searchQuery}
               scope={scope}
               onSummaryChange={handleActivitySummary}
@@ -1501,7 +1513,7 @@ const Inner: React.FC = () => {
           <Suspense
             fallback={<StreamFallback label="Loading client feedback" />}
           >
-            <ClientFeedbackStream
+            <LazyClientFeedbackStream
               searchQuery={searchQuery}
               scope={scope}
               onCountChange={handleFeedbackCount}
@@ -2115,8 +2127,10 @@ const Inner: React.FC = () => {
 
               {/* Right Pane: Sticky Desktop Triage Workbench (>= lg) */}
               <div className="hidden lg:block flex-1 min-w-0 sticky top-4">
-                <InboxDetailPane
-                  item={activeItem}
+                {isDesktopSplit ? (
+                  <Suspense fallback={<StreamFallback label="Loading detail pane" />}>
+                    <InboxDetailPane
+                      item={activeItem}
                   nextItem={nextItem}
                   index={effectiveActiveIndex >= 0 ? effectiveActiveIndex : 0}
                   total={items.length}
@@ -2155,6 +2169,8 @@ const Inner: React.FC = () => {
                   onOpenStore={handleOpenStore}
                   onStep={stepActiveItem}
                 />
+                  </Suspense>
+                ) : null}
               </div>
             </div>
           )}

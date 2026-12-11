@@ -237,20 +237,32 @@ async function fetchInboxDetailEnrichment(item: {
 
   const task = (async (): Promise<InboxDetailEnrichment | null> => {
     try {
-      const reqRes = await executeAuthenticatedGraphQL<RawDetailPayload>(
+      const detailPromise = executeAuthenticatedGraphQL<RawDetailPayload>(
         INBOX_DETAIL_QUERY,
         { uuid: item.uuid },
       );
+      const initialRosterPromise = item.eventId
+        ? executeAuthenticatedGraphQL<RawRosterPayload>(INBOX_ROSTER_QUERY, {
+            eventId: item.eventId,
+          }).catch(() => null)
+        : null;
+
+      const [reqRes, initialRosterRes] = await Promise.all([
+        detailPromise,
+        initialRosterPromise,
+      ]);
       const req = reqRes.data?.request;
       const resolvedEventId =
         item.eventId || req?.events?.find((ev) => ev?.id)?.id || null;
 
       let roster: InboxDetailRosterEntry[] = [];
       if (resolvedEventId) {
-        const rosterRes = await executeAuthenticatedGraphQL<RawRosterPayload>(
-          INBOX_ROSTER_QUERY,
-          { eventId: resolvedEventId },
-        ).catch(() => null);
+        const rosterRes =
+          initialRosterRes ??
+          (await executeAuthenticatedGraphQL<RawRosterPayload>(
+            INBOX_ROSTER_QUERY,
+            { eventId: resolvedEventId },
+          ).catch(() => null));
         const edges = rosterRes?.data?.ambassadorEvents?.edges ?? [];
         roster = edges
           .map((e) => e?.node)

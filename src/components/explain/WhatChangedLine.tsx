@@ -1,8 +1,12 @@
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { TenantWhatChangedQuery } from "@/api/queries/TenantWhatChangedQuery";
 import type { TenantWhatChangedQuery as TenantWhatChangedQueryType } from "@api/queries/__generated__/TenantWhatChangedQuery.graphql";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 
 type Window = { tenantId: string; startDate: string; endDate: string };
 
@@ -12,9 +16,11 @@ const Inner: React.FC<Window & { className?: string }> = ({
   endDate,
   className,
 }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantWhatChangedQueryType>(
     TenantWhatChangedQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   const text = data.tenantWhatChanged?.text?.trim();

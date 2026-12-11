@@ -2,6 +2,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { RefreshCw } from "lucide-react";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
 import { EventConfirmationFormQuery } from "@/api/queries/EventConfirmationFormQuery";
@@ -461,7 +462,11 @@ const Inner: React.FC<{ tenantId: string; refreshKey: number }> = ({
   const data = useLazyLoadQuery<EventConfirmationFormQueryType>(
     EventConfirmationFormQuery,
     { tenantId },
-    { fetchPolicy: "network-only", fetchKey: refreshKey + localRefresh },
+    {
+      fetchPolicy:
+        refreshKey + localRefresh === 0 ? "store-and-network" : "network-only",
+      fetchKey: refreshKey + localRefresh,
+    },
   );
 
   const opts = data.eventConfirmationFormOptions;
@@ -915,16 +920,7 @@ export default function SparkEventConfirmation() {
           Pick a client to send a confirmation.
         </p>
       ) : (
-        <Suspense
-          fallback={
-            <p
-              className="p-10 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Loading…
-            </p>
-          }
-        >
+        <Suspense fallback={<PanelSkeleton label="Loading event confirmations" />}>
           <Inner tenantId={tenantId} refreshKey={refreshKey} />
         </Suspense>
       )}

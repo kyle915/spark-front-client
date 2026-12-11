@@ -31,6 +31,7 @@ import {
   KpiDeltaBadge,
   type KpiDirection,
 } from "@/motion/StudioKpiCard";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { ExecutiveSnapshotQuery } from "@/api/queries/RetentionAutomationQueries";
 import {
   ExportExecutiveSnapshotPdfMutation,
@@ -639,7 +640,7 @@ export const ExecutiveSnapshotCard: React.FC<{
               </h4>
               {snap.topDoors.length > 0 ? (
                 <div
-                  className="rounded-xl overflow-hidden"
+                  className="rounded-xl overflow-x-auto"
                   style={{ background: "var(--spark-surface)", ...BORDER }}
                 >
                   <table className="w-full text-xs">
@@ -841,11 +842,14 @@ export const ExecutiveSnapshotCard: React.FC<{
                     className="group rounded-xl overflow-hidden block no-underline"
                     style={{ background: "var(--spark-surface)", ...BORDER }}
                   >
-                    <img
-                      src={p.url}
+                    <RecapPhotoImg
+                      displayUrl={p.url}
+                      rawUrl={p.url}
+                      width={400}
+                      preferDirectThumb
                       alt={p.store}
-                      loading="lazy"
-                      className="w-full h-28 object-cover transition group-hover:scale-[1.02]"
+                      className="w-full h-28"
+                      imgClassName="transition group-hover:scale-[1.02]"
                     />
                     <div className="px-2.5 py-2">
                       <p className="text-[11.5px] font-semibold truncate" style={TEXT}>

@@ -6,6 +6,8 @@ export const PilotQueriesDemoCostsPageQuery = graphql`
     $periodStart: String
     $periodEnd: String
     $providerUuid: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     workspaceOverview {
       tenantName
@@ -23,6 +25,8 @@ export const PilotQueriesDemoCostsPageQuery = graphql`
       periodStart: $periodStart
       periodEnd: $periodEnd
       providerUuid: $providerUuid
+      states: $states
+      chains: $chains
     ) {
       groupBy
       planGated

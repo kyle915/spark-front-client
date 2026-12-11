@@ -435,6 +435,30 @@ const BaSearch: React.FC<{
   );
 };
 
+const FileRecapCategoriesLoader: React.FC<{
+  tenantId: string;
+  onLoaded: (
+    options: ReturnType<typeof buildFileRecapCategoryOptions>,
+  ) => void;
+}> = ({ tenantId, onLoaded }) => {
+  const categoriesData = useLazyLoadQuery<FileRecapCategoriesQueryType>(
+    FileRecapCategoriesQuery,
+    { filters: { tenantId } },
+    { fetchPolicy: "store-and-network" },
+  );
+  const options = useMemo(
+    () =>
+      buildFileRecapCategoryOptions(
+        categoriesData.fileRecapCategories.edges.map((e) => e?.node),
+      ),
+    [categoriesData],
+  );
+  useEffect(() => {
+    onLoaded(options);
+  }, [options, onLoaded]);
+  return null;
+};
+
 const SparkRecapInner: React.FC<{
   uuid: string;
   refreshKey: number;
@@ -539,18 +563,9 @@ const SparkRecapInner: React.FC<{
   const lastEditedNote = editedNote(recap?.metricEdits);
   const fileCategoryTenantId =
     recap?.event?.tenant?.id ?? recap?.event?.tenantId ?? "0";
-  const categoriesData = useLazyLoadQuery<FileRecapCategoriesQueryType>(
-    FileRecapCategoriesQuery,
-    { filters: { tenantId: String(fileCategoryTenantId) } },
-    { fetchPolicy: "store-and-network" },
-  );
-  const fileCategoryOptions = useMemo(
-    () =>
-      buildFileRecapCategoryOptions(
-        categoriesData.fileRecapCategories.edges.map((e) => e?.node),
-      ),
-    [categoriesData],
-  );
+  const [fileCategoryOptions, setFileCategoryOptions] = useState<
+    ReturnType<typeof buildFileRecapCategoryOptions>
+  >(() => buildFileRecapCategoryOptions([]));
   const [uploadCategory, setUploadCategory] = useState(
     FALLBACK_FILE_CATEGORY_PHOTOS,
   );
@@ -1108,6 +1123,13 @@ const SparkRecapInner: React.FC<{
         {` / ${fmtDate(fieldDate)}`}
       </RecapDetailBackLink>
 
+      <Suspense fallback={null}>
+        <FileRecapCategoriesLoader
+          tenantId={String(fileCategoryTenantId)}
+          onLoaded={setFileCategoryOptions}
+        />
+      </Suspense>
+
       <RecapDocument
         status={recap.approved ? "APPROVED" : "DRAFT"}
         brandLogoUrl={isClient ? useAuthStore.getState().tenantMeta?.logo : null}
@@ -1288,6 +1310,41 @@ const SparkRecapInner: React.FC<{
               {isZipping
                 ? `Zipping ${allFiles.length}…`
                 : `⬇ Download photos (${allFiles.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const lines = [
+                  recap.name || recap.event?.name || "Field Recap",
+                  [recap.event?.name, recap.event?.date]
+                    .filter(Boolean)
+                    .join(" · "),
+                  kpiTiles.length > 0
+                    ? kpiTiles
+                        .map((t) => `${t.label}: ${fmtNum(t.value)}`)
+                        .join(" · ")
+                    : null,
+                  allFiles.length > 0
+                    ? `Field photos: ${allFiles.length}`
+                    : null,
+                  typeof window !== "undefined" ? window.location.href : null,
+                ].filter(Boolean);
+                try {
+                  await navigator.clipboard.writeText(lines.join("\n"));
+                  showAlert("Recap brief copied.", "success");
+                } catch {
+                  showAlert("Could not copy recap brief.", "error");
+                }
+              }}
+              className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
+              style={{
+                background: "transparent",
+                color: "var(--spark-text)",
+                border: "1px solid var(--spark-border)",
+              }}
+              title="Copy a plain-text summary of this recap for Slack or email"
+            >
+              Copy Recap Brief
             </button>
             {!isClient && fileCategoryTenantId !== "0" ? (
               <AskAiButton

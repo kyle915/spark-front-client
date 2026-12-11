@@ -1,4 +1,5 @@
 import {
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -14,7 +15,10 @@ import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { SparkIllustration } from "@/shared/SparkIllustration";
-import { PhotoLightbox } from "@/shared/PhotoLightbox";
+
+const PhotoLightbox = lazy(() =>
+  import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
+);
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { LikeBurst } from "@/motion/LikeBurst";
 import { LeafTabs } from "@/motion/LeafTabs";
@@ -40,6 +44,11 @@ import { useAlertStore } from "@/store/alertStore";
 import { tenantDisplayName } from "@/utils/tenantDisplayName";
 import { directThumbUrl } from "@/utils/thumb";
 import { photoAlbumPublicUrl } from "@/utils/publicHosts";
+import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
 import {
   DATE_RANGES,
   DECK_LAYOUTS,
@@ -1537,6 +1546,45 @@ const SparkPhotoGallery: React.FC = () => {
 
                 <button
                   type="button"
+                  onClick={() => {
+                    const rows: unknown[][] = [
+                      ["Category", "Caption", "Store / Venue", "Date", "Pinned", "Photo URL"],
+                      ...chosen.map((p) => [
+                        p.category ?? "",
+                        p.caption ?? "",
+                        photoCaption(p),
+                        p.eventDate ?? "",
+                        pinnedIds.has(p.id) ? "Yes" : "No",
+                        p.url,
+                      ]),
+                    ];
+                    const csv = rows
+                      .map((r) => r.map(escapeCsvCell).join(","))
+                      .join("\r\n");
+                    downloadCsvFile(
+                      sanitizeCsvFilename(
+                        `${tenantDisplayName(tenantSlug) || "spark"}-selected-photos`,
+                        "manifest",
+                      ),
+                      csv,
+                    );
+                    showAlert(
+                      `Exported manifest for ${chosen.length} selected photo${chosen.length === 1 ? "" : "s"}.`,
+                      "success",
+                    );
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 cursor-pointer"
+                  style={{
+                    border: "1px solid var(--spark-border)",
+                    color: "var(--spark-text)",
+                  }}
+                >
+                  <FileDown size={13} strokeWidth={1.9} />
+                  Export Photo Manifest CSV
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => void downloadZip()}
                   disabled={zipping}
                   className="px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
@@ -1717,36 +1765,38 @@ const SparkPhotoGallery: React.FC = () => {
           const activePhoto = preview.photos[preview.index];
           const isSelected = selected.has(activePhoto.id);
           return (
-            <PhotoLightbox
-              photos={preview.photos.map((p) => ({
-                url: p.url,
-                thumb: directThumbUrl(p.url, 400),
-                name: photoCaption(p) || p.category || undefined,
-                caption: p.caption || p.category || undefined,
-              }))}
-              index={preview.index}
-              onClose={() => setPreview(null)}
-              onStep={(next) =>
-                setPreview((cur) => (cur ? { ...cur, index: next } : null))
-              }
-              loop
-              headerAction={
-                <LikeBurst active={isSelected} className="rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => toggle(activePhoto)}
-                    className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
-                    style={{
-                      background: isSelected ? "#f2f3ee" : "rgba(10, 13, 9, 0.72)",
-                      color: isSelected ? "#14160f" : "#f2f3ee",
-                      border: "1px solid rgba(255, 255, 255, 0.34)",
-                    }}
-                  >
-                    {isSelected ? "✓ Selected for deck" : "+ Select for deck"}
-                  </button>
-                </LikeBurst>
-              }
-            />
+            <Suspense fallback={null}>
+              <PhotoLightbox
+                photos={preview.photos.map((p) => ({
+                  url: p.url,
+                  thumb: directThumbUrl(p.url, 400),
+                  name: photoCaption(p) || p.category || undefined,
+                  caption: p.caption || p.category || undefined,
+                }))}
+                index={preview.index}
+                onClose={() => setPreview(null)}
+                onStep={(next) =>
+                  setPreview((cur) => (cur ? { ...cur, index: next } : null))
+                }
+                loop
+                headerAction={
+                  <LikeBurst active={isSelected} className="rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => toggle(activePhoto)}
+                      className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                      style={{
+                        background: isSelected ? "#f2f3ee" : "rgba(10, 13, 9, 0.72)",
+                        color: isSelected ? "#14160f" : "#f2f3ee",
+                        border: "1px solid rgba(255, 255, 255, 0.34)",
+                      }}
+                    >
+                      {isSelected ? "✓ Selected for deck" : "+ Select for deck"}
+                    </button>
+                  </LikeBurst>
+                }
+              />
+            </Suspense>
           );
         })() : null}
       </div>

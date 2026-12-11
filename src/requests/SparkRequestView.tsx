@@ -1405,7 +1405,12 @@ const Inner: React.FC<{ uuid: string; from: string }> = ({ uuid, from }) => {
                   <img
                     src={p.image}
                     alt={p.name ?? ""}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full aspect-square object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
                   />
                 ) : (
                   <div

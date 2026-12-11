@@ -1651,7 +1651,7 @@ export async function installSprintR2Mocks(
     // ── R2-Tracker: /requests/list ─────────────────────────────────────────
     if (
       operationName === "TrackerListQuery" ||
-      /\brequests\s*\(/.test(queryText)
+      (operationName !== "RequestsQuery" && /\brequests\s*\(/.test(queryText))
     ) {
       if (state.trackerMode === "empty") {
         await fulfill({

@@ -1,10 +1,14 @@
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { TenantCalloutsQuery } from "@/api/queries/TenantCalloutsQuery";
 import type { TenantCalloutsQuery as TenantCalloutsQueryType } from "@api/queries/__generated__/TenantCalloutsQuery.graphql";
 import { calloutLinkLabel, calloutRecapsHref } from "@/lib/dashboardExplain";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 
 type Window = { tenantId: string; startDate: string; endDate: string };
 
@@ -35,9 +39,11 @@ const detectStateCode = (text: string): string | null => {
 };
 
 const Inner: React.FC<Window> = ({ tenantId, startDate, endDate }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TenantCalloutsQueryType>(
     TenantCalloutsQuery,
-    { tenantId, startDate, endDate },
+    { tenantId, startDate, endDate, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   const callouts = data.tenantCallouts ?? [];

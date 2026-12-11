@@ -8,6 +8,7 @@ import {
 import { isCompactRecapMetricRow } from "./recapFieldLayout";
 import { DropOffLocationsReadout } from "./DropOffLocationsReadout";
 import { isDropOffLocationsField } from "./dropOffLocations";
+import RecapPhotoImg from "./RecapPhotoImg";
 
 const rowBorder = "1px solid var(--recap-border, var(--spark-border, #e2e4d8))";
 const labelInk = "var(--recap-muted, #5c6154)";
@@ -202,23 +203,34 @@ export function RecapShareFieldSections({
                 })}
               </RecapFieldStack>
             )}
-            {images.map((f) => (
-              <div key={f.name} className="mt-4">
-                {!recapLabelsMatch(f.name, section.name) && (
-                  <RecapFieldBlockLabel label={f.name} />
-                )}
-                <img
-                  src={shareImageSrc(f) ?? ""}
-                  alt={formatRecapFieldLabel(f.name)}
-                  className="max-h-64 w-auto rounded-lg object-contain"
-                  style={
-                    (shareImageSrc(f) ?? "").startsWith("data:image/")
-                      ? { background: "#ffffff", border: "1px solid #1c1917" }
-                      : undefined
-                  }
-                />
-              </div>
-            ))}
+            {images.map((f) => {
+              const src = shareImageSrc(f);
+              if (!src) return null;
+              return (
+                <div key={f.name} className="mt-4">
+                  {!recapLabelsMatch(f.name, section.name) && (
+                    <RecapFieldBlockLabel label={f.name} />
+                  )}
+                  {src.startsWith("data:image/") ? (
+                    <img
+                      src={src}
+                      alt={formatRecapFieldLabel(f.name)}
+                      className="max-h-64 w-auto rounded-lg object-contain"
+                      style={{ background: "#ffffff", border: "1px solid #1c1917" }}
+                    />
+                  ) : (
+                    <RecapPhotoImg
+                      displayUrl={src}
+                      rawUrl={src}
+                      width={800}
+                      fit="contain"
+                      alt={formatRecapFieldLabel(f.name)}
+                      className="max-h-64 w-auto rounded-lg overflow-hidden"
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         );
       })}

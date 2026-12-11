@@ -1,15 +1,24 @@
-import { Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { useNavigate } from "react-router";
+import { Copy, Download } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { JobsQuery } from "@/api/queries/JobsQuery";
 import type { JobsQuery as JobsQueryType } from "@api/queries/__generated__/JobsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
-import DeleteJobModal from "./DeleteJobModal";
+import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
+
+const DeleteJobModal = lazy(() => import("./DeleteJobModal"));
 
 /**
  * Spark v2 — Jobs board.
@@ -63,10 +72,36 @@ const fmtDate = (raw: string | null | undefined) => {
 
 const JobsInner: React.FC = () => {
   const navigate = useNavigate();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const { tenantId } = useAuthStore();
   const { isAdmin } = useSparkRole();
+  const [statusFilter, setStatusFilter] = useState<"all" | JobRow["status"]>("all");
+  const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement | null>(null);
   // Bumped after a delete to refetch the board so the removed job drops off.
   const [fetchKey, setFetchKey] = useState(0);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      if (searchRef.current) {
+        e.preventDefault();
+        searchRef.current.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   // The job pending deletion (its request id + a friendly label) → drives
   // the shared DeleteRequestModal.
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -129,6 +164,20 @@ const JobsInner: React.FC = () => {
     return { open, filling, confirmed, todayCount, fillRate };
   }, [jobs]);
 
+  const visibleJobs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return jobs.filter((j) => {
+      if (statusFilter !== "all" && j.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        j.venue.toLowerCase().includes(q) ||
+        j.code.toLowerCase().includes(q) ||
+        j.role.toLowerCase().includes(q) ||
+        j.when.toLowerCase().includes(q)
+      );
+    });
+  }, [jobs, statusFilter, search]);
+
   const statsStrip = (
     <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
       <div className="spark-card p-4">
@@ -148,7 +197,7 @@ const JobsInner: React.FC = () => {
         <p className="label-mini">CONFIRMED</p>
         <p
           className="tab-num text-3xl font-bold mt-1"
-          style={{ color: "var(--spark-lime)" }}
+          style={{ color: "var(--spark-ok-ink)" }}
         >
           {stats.confirmed}
         </p>
@@ -161,7 +210,7 @@ const JobsInner: React.FC = () => {
         <p className="label-mini">FILL RATE</p>
         <p
           className="tab-num text-3xl font-bold mt-1"
-          style={{ color: "var(--spark-lime)" }}
+          style={{ color: "var(--spark-ok-ink)" }}
         >
           {stats.fillRate}
         </p>
@@ -181,8 +230,92 @@ const JobsInner: React.FC = () => {
   return (
     <div className="space-y-6">
       {statsStrip}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="pill-group flex-wrap" role="group" aria-label="Filter jobs by status">
+          {(
+            [
+              ["all", `All (${jobs.length})`],
+              ["open", `Open (${stats.open})`],
+              ["filling", `Filling (${stats.filling})`],
+              ["confirmed", `Confirmed (${stats.confirmed})`],
+            ] as const
+          ).map(([st, label]) => (
+            <button
+              key={st}
+              type="button"
+              aria-pressed={statusFilter === st}
+              onClick={() => setStatusFilter(st)}
+              className={`pill-btn ${statusFilter === st ? "on" : ""}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={searchRef}
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search venue, code, or role… (/)"
+            aria-label="Search posted jobs"
+            className="spark-input text-xs px-3 py-1.5 rounded-xl w-56"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              const lines = [
+                `Job Board Brief (${visibleJobs.length} jobs · Fill rate ${stats.fillRate})`,
+                `Open: ${stats.open} · Filling: ${stats.filling} · Confirmed: ${stats.confirmed} · Today: ${stats.todayCount}`,
+                ...visibleJobs.slice(0, 12).map(
+                  (j) => `- ${j.code} · ${j.venue} (${j.when}) · ${j.status.toUpperCase()}`,
+                ),
+              ];
+              try {
+                await navigator.clipboard.writeText(lines.join("\n"));
+                showAlert("Job board brief copied.", "success");
+              } catch {
+                showAlert("Could not copy job board brief.", "error");
+              }
+            }}
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1"
+          >
+            <Copy size={12.5} aria-hidden />
+            Copy Brief
+          </button>
+          <button
+            type="button"
+            disabled={visibleJobs.length === 0}
+            onClick={() => {
+              const rows: unknown[][] = [
+                ["Code", "Venue", "When", "Role", "Status", "Urgent"],
+                ...visibleJobs.map((j) => [
+                  j.code,
+                  j.venue,
+                  j.when,
+                  j.role,
+                  j.status,
+                  j.urgent ? "Yes" : "No",
+                ]),
+              ];
+              downloadCsvFile(
+                sanitizeCsvFilename("job-board", statusFilter),
+                rows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n"),
+              );
+            }}
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1 disabled:opacity-50"
+          >
+            <Download size={12.5} aria-hidden />
+            Export CSV
+          </button>
+        </div>
+      </div>
+
       <div className="space-y-3">
-      {jobs.map((j) => (
+      {visibleJobs.length === 0 ? (
+        <SparkEmptyState title="No jobs match those filters." />
+      ) : null}
+      {visibleJobs.map((j) => (
         <div
           key={j.uuid}
           onClick={() => navigate(`/job/view/${j.uuid}`)}
@@ -271,15 +404,17 @@ const JobsInner: React.FC = () => {
       ))}
 
       {deleteTarget && (
-        <DeleteJobModal
-          jobId={deleteTarget.jobId}
-          label={deleteTarget.label}
-          onClose={() => setDeleteTarget(null)}
-          onDeleted={() => {
-            setDeleteTarget(null);
-            setFetchKey((k) => k + 1);
-          }}
-        />
+        <Suspense fallback={null}>
+          <DeleteJobModal
+            jobId={deleteTarget.jobId}
+            label={deleteTarget.label}
+            onClose={() => setDeleteTarget(null)}
+            onDeleted={() => {
+              setDeleteTarget(null);
+              setFetchKey((k) => k + 1);
+            }}
+          />
+        </Suspense>
       )}
       </div>
     </div>
@@ -315,12 +450,7 @@ export default function SparkJobs() {
                   </div>
                 ))}
               </div>
-              <div
-                className="spark-card p-8 text-center text-sm"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Loading jobs…
-              </div>
+              <PanelSkeleton label="Loading jobs" />
             </div>
           }
         >

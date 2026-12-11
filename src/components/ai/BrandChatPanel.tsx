@@ -36,6 +36,10 @@ import {
 import { deriveAskSparkFollowups } from "./askSparkFollowups";
 import { routeContextLabel } from "./routeAskSparkPrompts";
 import { streamBrandChat } from "./brandChatStream";
+import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
 
 /**
  * Client Ask Spark floating bottom-right pop-up.
@@ -277,6 +281,7 @@ export default function BrandChatPanel({
   onClose: () => void;
 }) {
   const location = useLocation();
+  const territoryScope = useActiveTerritoryScope();
   const [view, setView] = useState<View | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -456,6 +461,7 @@ export default function BrandChatPanel({
       const controller = new AbortController();
       streamAbortRef.current = controller;
       const activePath = location.pathname || "/";
+      const tArgs = territoryFilterArgs(territoryScope);
 
       const runGraphQlFallback = () => {
         setStreamStatus(null);
@@ -467,6 +473,7 @@ export default function BrandChatPanel({
             question: q,
             conversationId,
             currentPath: activePath,
+            ...tArgs,
           },
           onCompleted: (res) => {
             const reply = res.askBrandChat;
@@ -499,6 +506,7 @@ export default function BrandChatPanel({
           question: q,
           conversationId,
           currentPath: activePath,
+          ...tArgs,
           signal: controller.signal,
         },
         {
@@ -540,7 +548,15 @@ export default function BrandChatPanel({
         }
       });
     },
-    [question, pending, tenantId, conversationId, location.pathname, upsertSessionEntry],
+    [
+      question,
+      pending,
+      tenantId,
+      conversationId,
+      location.pathname,
+      territoryScope,
+      upsertSessionEntry,
+    ],
   );
 
   const stopStreaming = useCallback(() => {

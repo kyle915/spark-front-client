@@ -13,6 +13,7 @@ import {
   type PreloadedQuery,
 } from "react-relay/hooks";
 import { Link, useNavigate } from "react-router";
+import { Check, Copy, Download } from "lucide-react";
 import Layout from "@/layout/Layout";
 import { DashboardSkeleton } from "@/layout/PageSkeletons";
 import { useAllEventPages } from "@/hooks/useAllEventPages";
@@ -26,6 +27,7 @@ import type { UpcomingLowStockShiftsQuery as UpcomingLowStockShiftsQueryType } f
 import { LowStockGuardrailBanner } from "./LowStockGuardrailBanner";
 import type { LowStockShiftItem } from "./lowStockGuardrail";
 import { useAuthStore } from "@/store/authStore";
+import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import useSidebarCounts from "@/hooks/useSidebarCounts";
 import { showsMissingRecaps } from "@/field/missingRecaps";
@@ -35,7 +37,14 @@ import { SparkBentoTile } from "@/shared/SparkStatBlocks";
 import { todayGroundKpis, todayShowsGroundTiles } from "@/shared/sparkStat";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+} from "@/store/territoryStore";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import TodayMapView, { MapLegend, StatusPin } from "./TodayMapView";
 import {
   STATUS_META,
@@ -250,18 +259,64 @@ const TodayLowStockSection: React.FC<{
   return <LowStockGuardrailBanner alerts={lowStockAlerts} />;
 };
 
+const TodayPingsLoader: React.FC<{
+  queryRef: PreloadedQuery<RecentLocationPingsQueryType>;
+  onLoaded: (pings: PingRow[]) => void;
+}> = ({ queryRef, onLoaded }) => {
+  const pingData = usePreloadedQuery<RecentLocationPingsQueryType>(
+    RecentLocationPingsQuery,
+    queryRef,
+  );
+  useEffect(() => {
+    const pings: PingRow[] = (pingData?.recentLocationPings ?? []).map((p) => ({
+      ambassadorUuid: String(p.ambassadorUuid),
+      eventUuid: String(p.eventUuid),
+      lat: p.lat,
+      lng: p.lng,
+      recordedAt: p.recordedAt,
+    }));
+    onLoaded(pings);
+  }, [pingData, onLoaded]);
+  return null;
+};
+
 const Inner: React.FC<{
   apiKey: string | undefined;
-  pingQueryRef: PreloadedQuery<RecentLocationPingsQueryType>;
+  pingQueryRef: PreloadedQuery<RecentLocationPingsQueryType> | null;
   shiftQueryRef: PreloadedQuery<LiveShiftBoardQueryType>;
   lowStockQueryRef: PreloadedQuery<UpcomingLowStockShiftsQueryType>;
   now: Date;
 }> = ({ apiKey, pingQueryRef, shiftQueryRef, lowStockQueryRef, now }) => {
   const navigate = useNavigate();
   const { tenantId } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
   const { isClient } = useSparkRole();
+  const territoryScope = useActiveTerritoryScope();
+  const setTerritoryMode = useTerritoryStore((s) => s.setMode);
   const baLabel = useBaLabel();
   const nameOf = useCallback((name: string) => baLabel(name), [baLabel]);
+  const [pings, setPings] = useState<PingRow[]>([]);
+  const [briefCopied, setBriefCopied] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        (e.target as HTMLElement | null)?.isContentEditable
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // The ops day (Pacific), the same "today" the live board uses, never the
   // viewer's browser day.
@@ -300,10 +355,6 @@ const Inner: React.FC<{
     );
   }, [todaysEvents, today]);
 
-  const pingData = usePreloadedQuery<RecentLocationPingsQueryType>(
-    RecentLocationPingsQuery,
-    pingQueryRef,
-  );
   const shiftData = usePreloadedQuery<LiveShiftBoardQueryType>(
     LiveShiftBoardQuery,
     shiftQueryRef,
@@ -342,24 +393,25 @@ const Inner: React.FC<{
       }));
   }, [shiftData]);
 
-  const events = useMemo(
-    () => buildTodayEvents({ listed, board, now, today }),
-    [listed, board, now, today],
-  );
+  const events = useMemo(() => {
+    const all = buildTodayEvents({ listed, board, now, today });
+    if (!territoryScope.active) return all;
+    return all.filter((e) =>
+      matchesTerritoryScope(territoryScope, {
+        storeLabel: e.name,
+        retailer: e.place,
+        market: e.address,
+        text: e.address,
+      }),
+    );
+  }, [listed, board, now, today, territoryScope]);
 
   // Brand users never get ambassador phone locations: the markers are an
   // Ignite-ops tool. Their names come through `useBaLabel` ("First L.").
   const bas = useMemo(() => {
     if (isClient) return [];
-    const pings: PingRow[] = (pingData?.recentLocationPings ?? []).map((p) => ({
-      ambassadorUuid: String(p.ambassadorUuid),
-      eventUuid: String(p.eventUuid),
-      lat: p.lat,
-      lng: p.lng,
-      recordedAt: p.recordedAt,
-    }));
     return baMarkers(events, pings, now);
-  }, [isClient, pingData, events, now]);
+  }, [isClient, pings, events, now]);
 
   const counts = useMemo(() => todayCounts(events, now), [events, now]);
   const coverage = useMemo(() => mapCoverage(events, bas.length), [events, bas]);
@@ -477,9 +529,60 @@ const Inner: React.FC<{
     </div>
   ) : null;
 
+  const handleCopyTodayBrief = useCallback(() => {
+    const lines = [
+      `Today Brief · ${today} (${filteredEvents.length} shifts · ${counts.onClock} on clock · ${clockSummary.noShows} no-shows)`,
+      ...filteredEvents.slice(0, 25).map(
+        (e) =>
+          `- ${e.startLabel || "TBD"}${e.endLabel ? `–${e.endLabel}` : ""} · ${e.name}${e.place ? ` (${e.place})` : ""} [${STATUS_META[e.status].label}]`,
+      ),
+    ];
+    void navigator.clipboard?.writeText(lines.join("\n"));
+    setBriefCopied(true);
+    showAlert("Today brief copied.", "success");
+    window.setTimeout(() => setBriefCopied(false), 2000);
+  }, [today, filteredEvents, counts.onClock, clockSummary.noShows, showAlert]);
+
+  const handleExportTodayCsv = useCallback(() => {
+    const esc = (v: string) => {
+      const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+      return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const csv = [
+      ["Date", "Event", "Store", "Address", "Start", "End", "Status", "Staff"].join(","),
+      ...filteredEvents.map((e) =>
+        [
+          today,
+          e.name,
+          e.place,
+          e.address,
+          e.startLabel || "",
+          e.endLabel || "",
+          STATUS_META[e.status].label,
+          peopleLines(e, nameOf).join("; "),
+        ]
+          .map(esc)
+          .join(","),
+      ),
+    ].join("\n");
+    downloadCsvFile(`spark-today-${today}.csv`, `\uFEFF${csv}`);
+    showAlert(`Exported ${filteredEvents.length} shifts to CSV.`, "success");
+  }, [filteredEvents, today, nameOf, showAlert]);
+
   if (coverage.layout === "empty") {
     return (
       <div className="space-y-4">
+        {!isClient && pingQueryRef ? (
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <TodayPingsLoader queryRef={pingQueryRef} onLoaded={setPings} />
+            </Suspense>
+          </ErrorBoundary>
+        ) : null}
+        <TerritoryScopeBadge
+          scope={territoryScope}
+          onResetToNational={() => setTerritoryMode("national")}
+        />
         {tiles}
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
@@ -515,6 +618,17 @@ const Inner: React.FC<{
 
   return (
     <div className="space-y-4">
+      {!isClient && pingQueryRef ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <TodayPingsLoader queryRef={pingQueryRef} onLoaded={setPings} />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
+      <TerritoryScopeBadge
+        scope={territoryScope}
+        onResetToNational={() => setTerritoryMode("national")}
+      />
       {tiles}
       <ErrorBoundary fallback={null}>
         <Suspense fallback={null}>
@@ -558,10 +672,11 @@ const Inner: React.FC<{
 
         <div className="flex items-center gap-2 flex-wrap">
           <input
+            ref={searchInputRef}
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search store, market, or BA…"
+            placeholder="Search store, market, or BA… (/)"
             aria-label="Search today's events by store, market, or BA"
             className="px-3 py-1.5 rounded-xl text-xs"
             style={{
@@ -571,6 +686,24 @@ const Inner: React.FC<{
               minWidth: 215,
             }}
           />
+          <button
+            type="button"
+            onClick={handleCopyTodayBrief}
+            disabled={filteredEvents.length === 0}
+            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+          >
+            {briefCopied ? <Check size={13} /> : <Copy size={13} />}
+            {briefCopied ? "Brief copied" : "Copy Today Brief"}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportTodayCsv}
+            disabled={filteredEvents.length === 0}
+            className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+          >
+            <Download size={13} />
+            Export CSV
+          </button>
           {showMap ? (
             <div
               className="pill-group lg:hidden"
@@ -732,6 +865,7 @@ const Inner: React.FC<{
 
 const TodayPreloader: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const { tenantId } = useAuthStore();
+  const { isClient } = useSparkRole();
   const [tick, setTick] = useState(0);
   const [now, setNow] = useState(() => new Date());
 
@@ -758,13 +892,14 @@ const TodayPreloader: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) =>
 
   useEffect(() => {
     const fire = () => {
-      // 120 min: walk-up may only ping at clock-in + while the check-in
-      // tab stays open; 30 min dropped anyone who clocked early and put
-      // the phone away.
-      loadPings(
-        { withinMinutes: 120, tenantId: tenantId || null },
-        { fetchPolicy: "network-only" },
-      );
+      // Clients never receive BA phone GPS pings — skip the query completely
+      // on mount and 60s polls instead of firing an empty/discarded request.
+      if (!isClient) {
+        loadPings(
+          { withinMinutes: 120, tenantId: tenantId || null },
+          { fetchPolicy: "network-only" },
+        );
+      }
       loadShifts(
         { tenantId: tenantId || null },
         { fetchPolicy: tick === 0 ? "store-and-network" : "network-only" },
@@ -779,16 +914,16 @@ const TodayPreloader: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) =>
     } else {
       fire();
     }
-  }, [tenantId, tick, loadPings, loadShifts, loadLowStock]);
+  }, [tenantId, isClient, tick, loadPings, loadShifts, loadLowStock]);
 
-  if (!pingQueryRef || !shiftQueryRef || !lowStockQueryRef) {
+  if (!shiftQueryRef || !lowStockQueryRef || (!isClient && !pingQueryRef)) {
     return <DashboardSkeleton />;
   }
 
   return (
     <Inner
       apiKey={apiKey}
-      pingQueryRef={pingQueryRef}
+      pingQueryRef={isClient ? null : (pingQueryRef ?? null)}
       shiftQueryRef={shiftQueryRef}
       lowStockQueryRef={lowStockQueryRef}
       now={now}

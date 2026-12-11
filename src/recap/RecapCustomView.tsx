@@ -590,6 +590,9 @@ const ProductSamplesEditor = ({
                     loading="lazy"
                     decoding="async"
                     className="w-full h-full object-contain"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
                   />
                 ) : (
                   <span
@@ -1993,6 +1996,47 @@ const RecapCustomViewInner = ({
                     : `⬇ Photos (${flatImages.length})`}
                 </button>
                 )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const stats = [
+                      recap.consumersSampled != null
+                        ? `Sampled: ${recap.consumersSampled.toLocaleString("en-US")}`
+                        : null,
+                      recap.soldUnits != null
+                        ? `Units sold: ${recap.soldUnits.toLocaleString("en-US")}`
+                        : null,
+                      recap.totalEngagements != null && recap.consumersSampled == null
+                        ? `Engagements: ${recap.totalEngagements.toLocaleString("en-US")}`
+                        : null,
+                    ].filter(Boolean);
+                    const sampledProducts = (recap.customRecapProductSample ?? [])
+                      .filter((s) => s.product?.name)
+                      .slice(0, 6)
+                      .map((s) => `${s.product?.name}${s.quantity != null ? ` (${s.quantity})` : ""}`);
+                    const lines = [
+                      recap.name || recap.event?.name || "Field Recap",
+                      [recap.event?.name, recap.event?.date].filter(Boolean).join(" · "),
+                      stats.length > 0 ? stats.join(" · ") : null,
+                      sampledProducts.length > 0
+                        ? `Products: ${sampledProducts.join(", ")}`
+                        : null,
+                      flatImages.length > 0 ? `Field photos: ${flatImages.length}` : null,
+                      typeof window !== "undefined" ? window.location.href : null,
+                    ].filter(Boolean);
+                    try {
+                      await navigator.clipboard.writeText(lines.join("\n"));
+                      showAlert("Recap brief copied.", "success");
+                    } catch {
+                      showAlert("Could not copy recap brief.", "error");
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"
+                  style={ghostBtn}
+                  title="Copy a plain-text summary of this recap for Slack or email"
+                >
+                  Copy Recap Brief
+                </button>
                 {isClient && (
                   <button
                     onClick={openShare}
@@ -2601,7 +2645,12 @@ const RecapCustomViewInner = ({
                               <img
                                 src={sale.product.image}
                                 alt={sale.product.name}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-contain"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                }}
                               />
                             </div>
                           )}
@@ -2678,6 +2727,9 @@ const RecapCustomViewInner = ({
                                 loading="lazy"
                                 decoding="async"
                                 className="w-full h-full object-contain"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                }}
                               />
                             </div>
                           )}
@@ -2889,6 +2941,9 @@ const RecapCustomViewInner = ({
                               alt={field.name ?? "Signature"}
                               className="max-h-40 w-auto rounded-lg bg-white object-contain"
                               style={{ border: "1px solid #1c1917" }}
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                              }}
                             />
                           ) : (
                             <p className="text-sm md:text-base" style={{ color: "var(--recap-text, #14160f)" }}>

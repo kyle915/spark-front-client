@@ -8,12 +8,16 @@ export const AskBrandChatMutation = graphql`
     $question: String!
     $conversationId: ID
     $currentPath: String
+    $states: [String!]
+    $chains: [String!]
   ) {
     askBrandChat(
       tenantId: $tenantId
       question: $question
       conversationId: $conversationId
       currentPath: $currentPath
+      states: $states
+      chains: $chains
     ) {
       ok
       reason

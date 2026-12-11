@@ -5,6 +5,10 @@ import { SparkWorkingIndicator } from "@/motion/SparkWorkingIndicator";
 import { TenantMentionTrendsQuery } from "@/api/queries/TenantMentionTrendsQuery";
 import type { TenantMentionTrendsQuery as TrendsQueryType } from "@api/queries/__generated__/TenantMentionTrendsQuery.graphql";
 import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
+import {
   changeWords,
   columns,
   directionWord,
@@ -358,9 +362,11 @@ export const MentionTrendsView: React.FC<{ result: Result }> = ({ result }) => {
 };
 
 const Inner: React.FC<Props> = ({ tenantId, endDate }) => {
+  const scope = useActiveTerritoryScope();
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<TrendsQueryType>(
     TenantMentionTrendsQuery,
-    { tenantId, endDate: endDate ?? null, months: 6 },
+    { tenantId, endDate: endDate ?? null, months: 6, ...territoryArgs },
     { fetchPolicy: "store-or-network" },
   );
   return <MentionTrendsView result={data.tenantMentionTrends} />;

@@ -16,6 +16,11 @@ import { ProgramPerformanceStageQuery } from "@/api/queries/ProgramPerformanceSt
 import { TenantSkuScorecardQuery } from "@/api/queries/TenantSkuScorecardQuery";
 import { ShelfVoiceHubQuery } from "@/api/queries/ShelfVoiceHubQuery";
 import { TenantCompetitorMentionsQuery } from "@/api/queries/TenantCompetitorMentionsQuery";
+import { EventsQuery } from "@/api/queries/EventsQuery";
+import { RequestsQuery } from "@/api/queries/RequestsQuery";
+import { ActivationPlansQuery } from "@/api/queries/ActivationPlansQuery";
+import { addDaysIso, opsTodayIso } from "@/utils/venueDay";
+import { INBOX_PAGE_SIZE } from "@/components/pages/inbox/inboxListFilters";
 import { accountMapPageSize } from "@/components/pages/map/accountMapPages";
 import { readCurrentTerritoryFilterArgs } from "@/store/territoryStore";
 import {
@@ -313,7 +318,10 @@ export function prefetchRouteDataOnIntent(
       void fetchQuery(
         environment,
         ShelfVoiceHubQuery,
-        shelfVoiceDefaultVariables(String(tenantId)),
+        {
+          ...shelfVoiceDefaultVariables(String(tenantId)),
+          ...readCurrentTerritoryFilterArgs(isClient),
+        },
       )
         .toPromise()
         .catch(() => {});
@@ -339,7 +347,10 @@ export function prefetchRouteDataOnIntent(
     void fetchQuery(
       environment,
       ShelfVoiceHubQuery,
-      shelfVoiceDefaultVariables(String(tenantId)),
+      {
+        ...shelfVoiceDefaultVariables(String(tenantId)),
+        ...readCurrentTerritoryFilterArgs(isClient),
+      },
     )
       .toPromise()
       .catch(() => {});
@@ -356,12 +367,67 @@ export function prefetchRouteDataOnIntent(
     return;
   }
 
-  if (path === "/map") {
+  if (path === "/account-map" || path === "/map") {
     void fetchQuery(
       environment,
       AccountMapQuery,
       { first: accountMapPageSize(isClient), offset: 0, tenantId },
     )
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/inbox") {
+    const tArgs = readCurrentTerritoryFilterArgs(isClient);
+    void fetchQuery(environment, RequestsQuery, {
+      first: INBOX_PAGE_SIZE,
+      filters: { tenantId, statusSlugs: ["pending", "queue"], ...tArgs },
+    })
+      .toPromise()
+      .catch(() => {});
+    void fetchQuery(environment, RequestsQuery, {
+      first: INBOX_PAGE_SIZE,
+      filters: { tenantId, statusSlug: "declined", dateSort: "desc", ...tArgs },
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/upcoming") {
+    const today = opsTodayIso();
+    const end = addDaysIso(today, 7);
+    const tArgs = readCurrentTerritoryFilterArgs(isClient);
+    void fetchQuery(environment, EventsQuery, {
+      first: 500,
+      filters: {
+        tenantId,
+        startDate: addDaysIso(today, -1),
+        endDate: addDaysIso(end, 1),
+      },
+    })
+      .toPromise()
+      .catch(() => {});
+    void fetchQuery(environment, RequestsQuery, {
+      first: 500,
+      filters: {
+        tenantId,
+        startDate: addDaysIso(today, -1),
+        endDate: addDaysIso(end, 1),
+        ...tArgs,
+      },
+    })
+      .toPromise()
+      .catch(() => {});
+    return;
+  }
+
+  if (path === "/plans") {
+    void fetchQuery(environment, ActivationPlansQuery, {
+      tenantId,
+      first: 200,
+    })
       .toPromise()
       .catch(() => {});
   }

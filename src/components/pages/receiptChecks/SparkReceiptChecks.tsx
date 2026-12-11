@@ -9,6 +9,7 @@ import type {
 import type { SparkReceiptChecksCsvQuery as CsvQueryType } from "./__generated__/SparkReceiptChecksCsvQuery.graphql";
 import environment from "@/api/relay/environment";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import { inputColorScheme } from "@/theme/inputColorScheme";
@@ -397,13 +398,7 @@ export default function SparkReceiptChecks() {
       </div>
 
       <Boundary key={JSON.stringify(filters)}>
-        <Suspense
-          fallback={
-            <p className="text-[14px]" style={meta}>
-              Loading…
-            </p>
-          }
-        >
+        <Suspense fallback={<PanelSkeleton label="Loading receipt checks" />}>
           <Results filters={filters} />
         </Suspense>
       </Boundary>

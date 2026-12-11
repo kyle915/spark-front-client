@@ -2,7 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { fetchQuery } from "relay-runtime";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { Link, useSearchParams } from "react-router";
-import { ArrowRight, Download, ExternalLink, Link2, Pin, Search, X } from "lucide-react";
+import { ArrowRight, Download, ExternalLink, FileSpreadsheet, Link2, Pin, Search, X } from "lucide-react";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -26,6 +26,11 @@ import {
   buildRecapPhotosZipFilename,
   downloadRecapPhotosZip,
 } from "@/recap/recapPhotosZip";
+import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
 import {
   DATE_RANGES,
   rangeDates,
@@ -128,8 +133,8 @@ const PhotoWallBody: React.FC<{
   onOptions: (opts: WallFilterOptions) => void;
   zipTriggerRef: React.MutableRefObject<(() => void) | null>;
   shareTriggerRef: React.MutableRefObject<(() => void) | null>;
+  csvTriggerRef: React.MutableRefObject<(() => void) | null>;
   fetchKey: number;
-  bump: () => void;
 }> = ({
   scope,
   startDate,
@@ -147,8 +152,8 @@ const PhotoWallBody: React.FC<{
   onOptions,
   zipTriggerRef,
   shareTriggerRef,
+  csvTriggerRef,
   fetchKey,
-  bump,
 }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const tenantId = useAuthStore((s) => s.tenantId);
@@ -332,6 +337,41 @@ const PhotoWallBody: React.FC<{
     };
   }, [downloadWallZip, zipTriggerRef]);
 
+  const exportManifestCsv = useCallback(() => {
+    if (visiblePhotos.length === 0) return;
+    const rows: unknown[][] = [
+      ["Store", "Retailer", "Market", "State", "Event Date", "Category", "SKUs", "Pinned", "Caption", "Photo URL"],
+      ...visiblePhotos.map((p) => [
+        p.store ?? "",
+        p.retailer ?? "",
+        p.market ?? "",
+        p.state ?? "",
+        p.eventDate ?? "",
+        p.category ?? "",
+        (p.skus ?? []).join("; "),
+        p.isPinned ? "Yes" : "No",
+        p.caption ?? "",
+        p.url,
+      ]),
+    ];
+    const csv = rows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n");
+    downloadCsvFile(
+      sanitizeCsvFilename(
+        `${tenantSlug || "spark"}-${pinnedOnly ? "pinned-photos" : "photo-wall"}`,
+        "manifest",
+      ),
+      csv,
+    );
+    showAlert(`Exported manifest for ${visiblePhotos.length} photo${visiblePhotos.length === 1 ? "" : "s"}.`, "success");
+  }, [visiblePhotos, tenantSlug, pinnedOnly, showAlert]);
+
+  useEffect(() => {
+    csvTriggerRef.current = exportManifestCsv;
+    return () => {
+      csvTriggerRef.current = null;
+    };
+  }, [exportManifestCsv, csvTriggerRef]);
+
   useEffect(() => {
     shareTriggerRef.current = () => {
       shareCuratedAlbum();
@@ -373,22 +413,53 @@ const PhotoWallBody: React.FC<{
   );
 
   const togglePin = (photoId: string, currentlyPinned: boolean) => {
+    const nextPinned = !currentlyPinned;
+    const prevPhotos = photos;
+    const prevPinnedCount = pinnedCount;
+    const prevTotal = total;
+
+    // Optimistically update local photo state so pagination and any open
+    // lightbox stay intact without triggering a full query reset.
+    setPhotos((cur) =>
+      pinnedOnly && !nextPinned
+        ? cur.filter((p) => p.id !== photoId)
+        : cur.map((p) => (p.id === photoId ? { ...p, isPinned: nextPinned } : p)),
+    );
+    setPinnedCount((c) => Math.max(0, c + (nextPinned ? 1 : -1)));
+    if (pinnedOnly && !nextPinned) {
+      setTotal((t) => Math.max(0, t - 1));
+    }
+
     commitPin({
-      variables: { photoId, pinned: !currentlyPinned },
+      variables: { photoId, pinned: nextPinned },
       onCompleted: (res) => {
         const out = res.togglePhotoWallPin;
         if (!out?.ok) {
+          setPhotos(prevPhotos);
+          setPinnedCount(prevPinnedCount);
+          setTotal(prevTotal);
           setBanner(out?.error || "Could not update pin.");
           return;
         }
+        setPhotos((cur) =>
+          pinnedOnly && !out.isPinned
+            ? cur.filter((p) => p.id !== photoId)
+            : cur.map((p) =>
+                p.id === photoId ? { ...p, isPinned: Boolean(out.isPinned) } : p,
+              ),
+        );
         setBanner(
           out.isPinned
             ? "Pinned for Buyer Pitch Decks."
             : "Removed from pitch-deck pins.",
         );
-        bump();
       },
-      onError: () => setBanner("Could not update pin."),
+      onError: () => {
+        setPhotos(prevPhotos);
+        setPinnedCount(prevPinnedCount);
+        setTotal(prevTotal);
+        setBanner("Could not update pin.");
+      },
     });
   };
 
@@ -663,6 +734,30 @@ export const PhotoWallPage: React.FC = () => {
   const [filterOptions, setFilterOptions] = useState<WallFilterOptions>(EMPTY_WALL_OPTIONS);
   const zipTriggerRef = useRef<(() => void) | null>(null);
   const shareTriggerRef = useRef<(() => void) | null>(null);
+  const csvTriggerRef = useRef<(() => void) | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      if (searchInputRef.current) {
+        e.preventDefault();
+        searchInputRef.current.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const mergeOptions = useCallback((next: WallFilterOptions) => {
     setFilterOptions((prev) => ({
@@ -798,6 +893,17 @@ export const PhotoWallPage: React.FC = () => {
             {summary.visibleCount > 0 ? (
               <button
                 type="button"
+                onClick={() => csvTriggerRef.current?.()}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85"
+                style={GHOST_BTN_STYLE}
+              >
+                <FileSpreadsheet size={13.5} strokeWidth={1.9} aria-hidden />
+                <span>Export Photo Manifest CSV</span>
+              </button>
+            ) : null}
+            {summary.visibleCount > 0 ? (
+              <button
+                type="button"
                 disabled={Boolean(summary.zipProgress)}
                 onClick={() => zipTriggerRef.current?.()}
                 className="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition hover:opacity-85"
@@ -843,11 +949,12 @@ export const PhotoWallPage: React.FC = () => {
               style={META}
             />
             <input
+              ref={searchInputRef}
               type="search"
               aria-label="Search captions or stores"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search captions, stores, or notes…"
+              placeholder="Search captions, stores, or notes… (/)"
               className="w-full pl-8 pr-8 py-2 rounded-xl text-xs"
               style={FIELD_STYLE}
             />
@@ -1013,8 +1120,8 @@ export const PhotoWallPage: React.FC = () => {
           onOptions={mergeOptions}
           zipTriggerRef={zipTriggerRef}
           shareTriggerRef={shareTriggerRef}
+          csvTriggerRef={csvTriggerRef}
           fetchKey={fetchKey}
-          bump={() => setFetchKey((k) => k + 1)}
         />
       </Suspense>
     </div>

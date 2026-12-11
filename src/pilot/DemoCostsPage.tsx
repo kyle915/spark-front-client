@@ -25,6 +25,7 @@ import { useStoreSheetStore } from "@/store/storeSheetStore";
 import { useAuthStore } from "@/store/authStore";
 import {
   matchesTerritoryScope,
+  territoryFilterArgs,
   useActiveTerritoryScope,
   useTerritoryStore,
   type ActiveTerritoryScope,
@@ -112,6 +113,7 @@ const DemoCostsBody: React.FC<{
   bump,
 }) => {
   const openStoreSheet = useStoreSheetStore((s) => s.openStoreSheet);
+  const territoryArgs = useMemo(() => territoryFilterArgs(scope), [scope]);
   const data = useLazyLoadQuery<CostsQueryType>(
     PilotQueriesDemoCostsPageQuery,
     {
@@ -119,6 +121,7 @@ const DemoCostsBody: React.FC<{
       periodStart,
       periodEnd,
       providerUuid: null,
+      ...territoryArgs,
     },
     { fetchPolicy: "store-and-network", fetchKey },
   );

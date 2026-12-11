@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { commitMutation, fetchQuery } from "react-relay";
 import { useLazyLoadQuery } from "react-relay/hooks";
 import { Link } from "react-router";
@@ -58,7 +58,30 @@ export const LibrarySearchBar: React.FC<{
   const [draft, setDraft] = useState(filters.text);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const chips = useMemo(() => filterChips(filters, options), [filters, options]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      if (searchInputRef.current) {
+        e.preventDefault();
+        searchInputRef.current.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     setDraft(filters.text);
@@ -105,9 +128,10 @@ export const LibrarySearchBar: React.FC<{
         role="search"
       >
         <input
+          ref={searchInputRef}
           type="search"
           aria-label="Search photos"
-          placeholder="Search photos, like “best crowd photos at Kroger in Texas”"
+          placeholder="Search photos, like “best crowd photos at Kroger in Texas” (/)"
           style={{ ...fieldStyle, flex: "1 1 320px", minWidth: 220 }}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}

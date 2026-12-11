@@ -28,7 +28,10 @@ import Layout from "@/layout/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import ChartBlock from "@/components/charts/ChartBlock";
 import SparkPageHeader from "@/shared/SparkPageHeader";
-import { PhotoLightbox } from "@/shared/PhotoLightbox";
+
+const PhotoLightbox = lazy(() =>
+  import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
+);
 import { CopyBrandedCardButton } from "@/shared/CopyBrandedCardButton";
 import { BeforeAfterPhotoSlider } from "@/components/reports/BeforeAfterPhotoSlider";
 import { StoreFieldSignalsStrip } from "@/components/reports/StoreFieldSignalsStrip";
@@ -1658,39 +1661,41 @@ export const StoreProfileContent: React.FC<{
       )}
 
       {lightboxIndex !== null && store.photos[lightboxIndex] ? (
-        <PhotoLightbox
-          photos={store.photos.map((p) => ({
-            url: p.url,
-            thumb: directThumbUrl(p.url, 400),
-            name: store.name || undefined,
-            caption:
-              [p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · ") ||
-              undefined,
-          }))}
-          index={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
-          onStep={(next) => setLightboxIndex(next)}
-          loop
-          headerAction={
-            store.photos[lightboxIndex].recapUuid ? (
-              <Link
-                to={recapHref("custom", store.photos[lightboxIndex].recapUuid)}
-                onClick={() => {
-                  setLightboxIndex(null);
-                  onNavigateAway?.();
-                }}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold no-underline"
-                style={{
-                  background: "rgba(10, 13, 9, 0.72)",
-                  color: "#f2f3ee",
-                  border: "1px solid rgba(255, 255, 255, 0.34)",
-                }}
-              >
-                Open recap ↗
-              </Link>
-            ) : null
-          }
-        />
+        <Suspense fallback={null}>
+          <PhotoLightbox
+            photos={store.photos.map((p) => ({
+              url: p.url,
+              thumb: directThumbUrl(p.url, 400),
+              name: store.name || undefined,
+              caption:
+                [p.category, dayLabel(p.eventDate)].filter(Boolean).join(" · ") ||
+                undefined,
+            }))}
+            index={lightboxIndex}
+            onClose={() => setLightboxIndex(null)}
+            onStep={(next) => setLightboxIndex(next)}
+            loop
+            headerAction={
+              store.photos[lightboxIndex].recapUuid ? (
+                <Link
+                  to={recapHref("custom", store.photos[lightboxIndex].recapUuid)}
+                  onClick={() => {
+                    setLightboxIndex(null);
+                    onNavigateAway?.();
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold no-underline"
+                  style={{
+                    background: "rgba(10, 13, 9, 0.72)",
+                    color: "#f2f3ee",
+                    border: "1px solid rgba(255, 255, 255, 0.34)",
+                  }}
+                >
+                  Open recap ↗
+                </Link>
+              ) : null
+            }
+          />
+        </Suspense>
       ) : null}
     </div>
   );

@@ -1,7 +1,10 @@
 import { Link } from "react-router";
 import { shiftTime } from "@/components/dashboard/todayAttention";
-import { lazy, Suspense, startTransition, useEffect, useMemo, useRef, useState } from "react";
-import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { lazy, Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useLazyLoadQuery,
+  useMutation,
+} from "react-relay/hooks";
 import { LiveShiftBoardQuery } from "@/api/queries/LiveShiftBoardQuery";
 import type { LiveShiftBoardQuery as LiveShiftBoardQueryType } from "@api/queries/__generated__/LiveShiftBoardQuery.graphql";
 import { NoShowCascadeAlertsQuery } from "@/api/queries/NoShowCascadeAlertsQuery";
@@ -13,12 +16,19 @@ import type { TriggerNoShowCascadeMutation as TriggerNoShowCascadeMutationType }
 import { useAuthStore } from "@/store/authStore";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
+import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
+import {
+  matchesTerritoryScope,
+  useActiveTerritoryScope,
+  useTerritoryStore,
+} from "@/store/territoryStore";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import { PanelSkeleton } from "@/layout/PageSkeletons";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { LowStockGuardrailBanner } from "@/components/pages/today/LowStockGuardrailBanner";
 import type { LowStockShiftItem } from "@/components/pages/today/lowStockGuardrail";
-import { MessageCircle, MessageSquare, MoreHorizontal, Phone, RotateCw } from "lucide-react";
+import { Check, Copy, Download, MessageCircle, MessageSquare, MoreHorizontal, Phone, RotateCw } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
@@ -36,6 +46,7 @@ import {
 } from "./liveBoardFilters";
 
 const LazyLiveShiftMapPanel = lazy(() => import("./LiveShiftMapPanel"));
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 
 /**
  * Live "on the clock" board — today's shifts and who's actually working right
@@ -106,9 +117,27 @@ const TriggerBackupAlertButton: React.FC<{
   onDone: () => void;
 }> = ({ eventUuid, eventName, hasCascade, onDone }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [commit, busy] = useMutation<TriggerNoShowCascadeMutationType>(
     TriggerNoShowCascadeMutation,
   );
+
+  const runCascade = () => {
+    setConfirmOpen(false);
+    commit({
+      variables: { input: { eventId: eventUuid } },
+      onCompleted: (resp) => {
+        const r = resp.triggerNoShowCascade;
+        if (!r?.success) {
+          showAlert(r?.message ?? "Could not trigger cascade.", "error");
+          return;
+        }
+        showAlert(r.message ?? "Backup alert sent.", "success");
+        onDone();
+      },
+      onError: (err) => showAlert(err.message, "error"),
+    });
+  };
 
   return (
     <div className="flex items-center gap-2 shrink-0">
@@ -129,23 +158,9 @@ const TriggerBackupAlertButton: React.FC<{
       ) : null}
       <button
         type="button"
-        disabled={busy}
-        onClick={() =>
-          commit({
-            variables: { input: { eventId: eventUuid } },
-            onCompleted: (resp) => {
-              const r = resp.triggerNoShowCascade;
-              if (!r?.success) {
-                showAlert(r?.message ?? "Could not trigger cascade.", "error");
-                return;
-              }
-              showAlert(r.message ?? "Backup alert sent.", "success");
-              onDone();
-            },
-            onError: (err) => showAlert(err.message, "error"),
-          })
-        }
-        className="mono text-[9px] uppercase"
+        disabled={busy || hasCascade}
+        onClick={() => setConfirmOpen(true)}
+        className="mono text-[9px] uppercase disabled:opacity-50"
         style={{
           letterSpacing: "0.08em",
           padding: "3px 8px",
@@ -153,12 +168,29 @@ const TriggerBackupAlertButton: React.FC<{
           border: "1px solid var(--spark-border)",
           background: "transparent",
           color: "var(--spark-text-secondary)",
-          cursor: busy ? "wait" : "pointer",
+          cursor: busy || hasCascade ? "not-allowed" : "pointer",
         }}
-        title={`Trigger backup BA cascade for ${eventName}`}
+        title={
+          hasCascade
+            ? "A backup cascade is already open for this shift"
+            : `Trigger backup BA cascade for ${eventName}`
+        }
       >
-        {busy ? "…" : "Backup alert"}
+        {busy ? "…" : hasCascade ? "Alert open" : "Backup alert"}
       </button>
+      {confirmOpen ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker="Backup rescue blast"
+            title={`Send backup SMS/email alerts for ${eventName}?`}
+            body="Nearby eligible backup ambassadors will immediately receive 1-tap rescue claim links via SMS and email."
+            confirmLabel="Send backup alerts"
+            onCancel={() => setConfirmOpen(false)}
+            onConfirm={runCascade}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };
@@ -397,29 +429,64 @@ const BARow: React.FC<{
   );
 };
 
-const Inner: React.FC<{
-  refreshKey: number;
-  tenantId: string;
-  bump: () => void;
-  staffTools: boolean;
-}> = ({
-  refreshKey,
-  tenantId,
-  bump,
-  staffTools,
-}) => {
-  const data = useLazyLoadQuery<LiveShiftBoardQueryType>(
-    LiveShiftBoardQuery,
-    { tenantId },
-    { fetchKey: refreshKey, fetchPolicy: "store-and-network" },
-  );
-  const shifts: Shift[] = (data?.liveShiftBoard ?? []).filter(Boolean) as Shift[];
+type CascadeAlertRow = NonNullable<
+  NoShowCascadeAlertsQueryType["response"]["noShowCascadeAlerts"][number]
+>;
 
+const LiveBoardCascadeSlot: React.FC<{
+  tenantId: string | null;
+  refreshKey: number;
+  onData: (rows: ReadonlyArray<CascadeAlertRow | null | undefined>) => void;
+}> = ({ tenantId, refreshKey, onData }) => {
   const cascadeData = useLazyLoadQuery<NoShowCascadeAlertsQueryType>(
     NoShowCascadeAlertsQuery,
     { tenantId, first: 100 },
     { fetchKey: refreshKey, fetchPolicy: "store-and-network" },
   );
+  useEffect(() => {
+    onData(cascadeData?.noShowCascadeAlerts ?? []);
+  }, [cascadeData?.noShowCascadeAlerts, onData]);
+  return null;
+};
+
+const Inner: React.FC<{
+  refreshKey: number;
+  tenantId: string | null;
+  bump: () => void;
+  staffTools: boolean;
+  cascadeAlerts: ReadonlyArray<CascadeAlertRow | null | undefined>;
+}> = ({
+  refreshKey,
+  tenantId,
+  bump,
+  staffTools,
+  cascadeAlerts,
+}) => {
+  const showAlert = useAlertStore((s) => s.showAlert);
+  const scope = useActiveTerritoryScope();
+  const setTerritoryMode = useTerritoryStore((s) => s.setMode);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [briefCopied, setBriefCopied] = useState(false);
+
+  const data = useLazyLoadQuery<LiveShiftBoardQueryType>(
+    LiveShiftBoardQuery,
+    { tenantId },
+    { fetchKey: refreshKey, fetchPolicy: "store-and-network" },
+  );
+  const rawShifts: Shift[] = useMemo(
+    () => (data?.liveShiftBoard ?? []).filter(Boolean) as Shift[],
+    [data?.liveShiftBoard],
+  );
+  const shifts: Shift[] = useMemo(() => {
+    if (!scope.active) return rawShifts;
+    return rawShifts.filter((s) =>
+      matchesTerritoryScope(scope, {
+        storeLabel: s.store || s.eventName,
+        market: s.address ?? "",
+        text: s.address ?? "",
+      }),
+    );
+  }, [rawShifts, scope]);
 
   const { cascadeEventKeys, cascadeSummaryByEvent } = useMemo(() => {
     const keys = new Set<string>();
@@ -427,7 +494,7 @@ const Inner: React.FC<{
       string,
       { status: string; rescueCount: number; claimedByName: string | null }
     >();
-    for (const a of cascadeData?.noShowCascadeAlerts ?? []) {
+    for (const a of cascadeAlerts) {
       if (!a) continue;
       const key = a.eventUuid
         ? String(a.eventUuid)
@@ -453,7 +520,7 @@ const Inner: React.FC<{
       }
     }
     return { cascadeEventKeys: keys, cascadeSummaryByEvent: summary };
-  }, [cascadeData]);
+  }, [cascadeAlerts]);
 
   const appearance = useAppearance();
   const [statusFilter, setStatusFilter] = useState<LiveBoardFilterKey>("all");
@@ -476,8 +543,78 @@ const Inner: React.FC<{
     [visibleShifts],
   );
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        (e.target as HTMLElement | null)?.isContentEditable
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const handleCopyLiveBrief = useCallback(() => {
+    const lines = [
+      `Live Ops Brief (${visibleShifts.length} shifts · ${filterCounts.clocked_in} on clock · ${filterCounts.late} late/no-show · ${filterCounts.awaiting} not in yet)`,
+      ...visibleShifts.slice(0, 25).map((s) => {
+        const roster = s.assigned
+          .map((ba) => `${ba.name} (${STATUS[ba.status]?.label ?? ba.status})`)
+          .join(", ");
+        return `- ${s.store || s.eventName} [${s.brandName}]: ${roster || "Unassigned"}`;
+      }),
+    ];
+    void navigator.clipboard?.writeText(lines.join("\n"));
+    setBriefCopied(true);
+    showAlert("Live Ops brief copied.", "success");
+    window.setTimeout(() => setBriefCopied(false), 2000);
+  }, [visibleShifts, filterCounts, showAlert]);
+
+  const handleExportAttendanceCsv = useCallback(() => {
+    const esc = (v: string) => {
+      const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+      return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const rows: string[] = [
+      ["Brand", "Store / Shift", "Address", "BA", "Status", "Clock In", "Clock Out", "Worked Hours"].join(","),
+    ];
+    for (const s of visibleShifts) {
+      for (const ba of s.assigned) {
+        rows.push(
+          [
+            s.brandName ?? "",
+            s.store || s.eventName || "",
+            s.address ?? "",
+            ba.name ?? "",
+            STATUS[ba.status]?.label ?? ba.status ?? "",
+            fmtTime(ba.clockInAt),
+            fmtTime(ba.clockOutAt),
+            ba.workedHours != null ? String(ba.workedHours) : "",
+          ]
+            .map(esc)
+            .join(","),
+        );
+      }
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`spark-live-attendance-${stamp}.csv`, `\uFEFF${rows.join("\n")}`);
+    showAlert(`Exported ${rows.length - 1} attendance rows to CSV.`, "success");
+  }, [visibleShifts, showAlert]);
+
   return (
     <>
+      <TerritoryScopeBadge
+        scope={scope}
+        onResetToNational={() => setTerritoryMode("national")}
+      />
       {shifts.length > 0 ? (
         <div className="space-y-3 mb-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -519,20 +656,41 @@ const Inner: React.FC<{
                 );
               })}
             </div>
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search store, BA, phone, or address…"
-              aria-label="Search today's shifts"
-              className="px-3 py-1.5 rounded-xl text-xs"
-              style={{
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                minWidth: 225,
-              }}
-            />
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search store, BA, phone, or address… (/)"
+                aria-label="Search today's shifts"
+                className="px-3 py-1.5 rounded-xl text-xs"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                  minWidth: 225,
+                }}
+              />
+              <button
+                type="button"
+                onClick={handleCopyLiveBrief}
+                disabled={visibleShifts.length === 0}
+                className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+              >
+                {briefCopied ? <Check size={13} /> : <Copy size={13} />}
+                {briefCopied ? "Brief copied" : "Copy Live Ops Brief"}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportAttendanceCsv}
+                disabled={visibleShifts.length === 0}
+                className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+              >
+                <Download size={13} />
+                Export Attendance CSV
+              </button>
+            </div>
           </div>
 
           {mapPoints.length > 0 ? (
@@ -691,7 +849,7 @@ const Inner: React.FC<{
 };
 
 const LiveBoardLowStockSlot: React.FC<{
-  tenantId: string;
+  tenantId: string | null;
   refreshKey: number;
 }> = ({ tenantId, refreshKey }) => {
   const lowStockData = useLazyLoadQuery<UpcomingLowStockShiftsQueryType>(
@@ -728,8 +886,18 @@ const LiveBoardLowStockSlot: React.FC<{
 
 export default function SparkLiveBoard() {
   const [refreshKey, setRefreshKey] = useState(0);
+  const [cascadeAlerts, setCascadeAlerts] = useState<
+    ReadonlyArray<CascadeAlertRow | null | undefined>
+  >([]);
   const { tenantId } = useAuthStore();
   const { canToggleRole } = useSparkRole();
+
+  const handleCascadeData = useCallback(
+    (rows: ReadonlyArray<CascadeAlertRow | null | undefined>) => {
+      setCascadeAlerts(rows);
+    },
+    [],
+  );
 
   const triggerRefresh = () => {
     startTransition(() => setRefreshKey((k) => k + 1));
@@ -778,33 +946,32 @@ export default function SparkLiveBoard() {
         }
       />
 
-      {!tenantId ? (
-        <p
-          className="p-10 text-center text-sm"
-          style={{ color: "var(--spark-text-meta)" }}
-        >
-          Pick a client to see who's on the clock.
-        </p>
-      ) : (
-        <>
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <LiveBoardLowStockSlot
-                tenantId={tenantId}
-                refreshKey={refreshKey}
-              />
-            </Suspense>
-          </ErrorBoundary>
-          <Suspense fallback={<PanelSkeleton label="Loading today's shifts" />}>
-            <Inner
-              refreshKey={refreshKey}
-              tenantId={tenantId}
-              bump={triggerRefresh}
-              staffTools={canToggleRole}
-            />
-          </Suspense>
-        </>
-      )}
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <LiveBoardLowStockSlot
+            tenantId={tenantId || null}
+            refreshKey={refreshKey}
+          />
+        </Suspense>
+      </ErrorBoundary>
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <LiveBoardCascadeSlot
+            tenantId={tenantId || null}
+            refreshKey={refreshKey}
+            onData={handleCascadeData}
+          />
+        </Suspense>
+      </ErrorBoundary>
+      <Suspense fallback={<PanelSkeleton label="Loading today's shifts" />}>
+        <Inner
+          refreshKey={refreshKey}
+          tenantId={tenantId || null}
+          bump={triggerRefresh}
+          staffTools={canToggleRole}
+          cascadeAlerts={cascadeAlerts}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkHubTabs from "@/shared/SparkHubTabs";
@@ -16,9 +16,11 @@ import useSparkRole from "@/hooks/useSparkRole";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import { matchesTerritoryEvent } from "@/shared/usStates";
 import {
+  matchesTerritoryScope,
   useActiveTerritoryScope,
   useTerritoryStore,
 } from "@/store/territoryStore";
+import { downloadCsvFile } from "@/public/pitch/pitchCsvExport";
 import EventQuickPeekSheet from "@/components/dashboard/EventQuickPeekSheet";
 import {
   fetchCalendarShiftSignals,
@@ -28,8 +30,11 @@ import {
 } from "@/components/dashboard/eventPeekClient";
 import {
   CalendarPlus,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
+  Download,
   PanelRight,
   Plus,
 } from "lucide-react";
@@ -71,6 +76,7 @@ const BAProfileModal = lazy(
 );
 const CalendarByBaGrid = lazy(() => import("./CalendarByBaGrid"));
 const CalendarCoverageRail = lazy(() => import("./CalendarCoverageRail"));
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 
 /**
  * Spark v2 — Shifts Board, Studio Calendar.
@@ -260,6 +266,7 @@ const TimeGrid: React.FC<{
   days: Date[];
   hourStart: number;
   hourEnd: number;
+  canReschedule: boolean;
   reschedulingUuid: string | null;
   onScheduleSlot: (day: Date, hour?: number) => void;
   onOpenShift: (uuid: string, e: React.MouseEvent) => void;
@@ -269,6 +276,7 @@ const TimeGrid: React.FC<{
   days,
   hourStart,
   hourEnd,
+  canReschedule,
   reschedulingUuid,
   onScheduleSlot,
   onOpenShift,
@@ -430,6 +438,7 @@ const TimeGrid: React.FC<{
                         type="button"
                         onClick={() => onScheduleSlot(day, h)}
                         onDragOver={(e) => {
+                          if (!canReschedule) return;
                           e.preventDefault();
                           e.dataTransfer.dropEffect = "move";
                           if (dragOverKey !== slotKey) setDragOverKey(slotKey);
@@ -438,6 +447,7 @@ const TimeGrid: React.FC<{
                           if (dragOverKey === slotKey) setDragOverKey(null);
                         }}
                         onDrop={(e) => {
+                          if (!canReschedule) return;
                           e.preventDefault();
                           setDragOverKey(null);
                           const droppedId = e.dataTransfer.getData("text/spark-shift-id");
@@ -539,7 +549,8 @@ const TimeGrid: React.FC<{
                     ]
                       .filter(Boolean)
                       .join(" · ");
-                    const canDrag = isShiftDraggable(s) && !reschedulingUuid;
+                    const canDrag =
+                      canReschedule && isShiftDraggable(s) && !reschedulingUuid;
                     return (
                       <button
                         key={s.uuid}
@@ -664,6 +675,7 @@ const MonthGrid: React.FC<{
   anchor: Date;
   days: Date[];
   shifts: Shift[];
+  canReschedule: boolean;
   reschedulingUuid: string | null;
   onSelectDay: (day: Date) => void;
   onScheduleSlot: (day: Date) => void;
@@ -673,6 +685,7 @@ const MonthGrid: React.FC<{
   anchor,
   days,
   shifts,
+  canReschedule,
   reschedulingUuid,
   onSelectDay,
   onScheduleSlot,
@@ -719,6 +732,7 @@ const MonthGrid: React.FC<{
                 <div
                   key={dayIdx}
                   onDragOver={(e) => {
+                    if (!canReschedule) return;
                     e.preventDefault();
                     e.dataTransfer.dropEffect = "move";
                     if (dragOverYmd !== dayYmd) setDragOverYmd(dayYmd);
@@ -727,6 +741,7 @@ const MonthGrid: React.FC<{
                     if (dragOverYmd === dayYmd) setDragOverYmd(null);
                   }}
                   onDrop={(e) => {
+                    if (!canReschedule) return;
                     e.preventDefault();
                     setDragOverYmd(null);
                     const droppedId = e.dataTransfer.getData("text/spark-shift-id");
@@ -777,7 +792,8 @@ const MonthGrid: React.FC<{
                   </div>
                   <div className="space-y-1">
                     {visibleShifts.map((s) => {
-                      const canDrag = isShiftDraggable(s) && !reschedulingUuid;
+                      const canDrag =
+                        canReschedule && isShiftDraggable(s) && !reschedulingUuid;
                       return (
                       <button
                         key={s.uuid}
@@ -873,6 +889,7 @@ const SparkCalendarInner: React.FC<{
   onOpenBaProfile: (target: BaProfileTarget) => void;
   onBumpRefresh: () => void;
   onSelectDay: (d: Date) => void;
+  onVisibleShiftsChange?: (shifts: Shift[]) => void;
 }> = ({
   anchor,
   view,
@@ -886,6 +903,7 @@ const SparkCalendarInner: React.FC<{
   onOpenBaProfile,
   onBumpRefresh,
   onSelectDay,
+  onVisibleShiftsChange,
 }) => {
   const navigate = useNavigate();
   const { isClient } = useSparkRole();
@@ -902,6 +920,12 @@ const SparkCalendarInner: React.FC<{
     RescheduleEventMutation,
   );
   const [reschedulingUuid, setReschedulingUuid] = useState<string | null>(null);
+  const [pendingDrop, setPendingDrop] = useState<{
+    shift: Shift;
+    targetDayYmd: string;
+    targetHour?: number;
+    bookedCount: number;
+  } | null>(null);
 
   const { events } = useAllEventPages(
     {
@@ -1003,6 +1027,10 @@ const SparkCalendarInner: React.FC<{
     [shifts],
   );
 
+  useEffect(() => {
+    onVisibleShiftsChange?.(orderedShifts);
+  }, [orderedShifts, onVisibleShiftsChange]);
+
   const peekIndex = useMemo(
     () =>
       peekUuid
@@ -1035,19 +1063,11 @@ const SparkCalendarInner: React.FC<{
     navigate(buildScheduleHref(day, hour));
   };
 
-  const handleDropShift = (
-    shiftId: string,
+  const executeRescheduleDrop = (
+    shift: Shift,
     targetDayYmd: string,
     targetHour?: number,
   ) => {
-    if (reschedulingUuid) return;
-    const shift = shifts.find((s) => s.id === shiftId);
-    if (!shift) return;
-    const sameDay = shift.dayYmd === targetDayYmd;
-    const sameHour =
-      targetHour == null || Math.abs(shift.startHour - targetHour) < 0.05;
-    if (sameDay && sameHour) return;
-
     const input: {
       eventId: string;
       date: string;
@@ -1094,7 +1114,29 @@ const SparkCalendarInner: React.FC<{
     });
   };
 
+  const handleDropShift = (
+    shiftId: string,
+    targetDayYmd: string,
+    targetHour?: number,
+  ) => {
+    if (isClient || reschedulingUuid) return;
+    const shift = shifts.find((s) => s.id === shiftId);
+    if (!shift) return;
+    const sameDay = shift.dayYmd === targetDayYmd;
+    const sameHour =
+      targetHour == null || Math.abs(shift.startHour - targetHour) < 0.05;
+    if (sameDay && sameHour) return;
+
+    const bookedCount = signals.get(shift.uuid)?.ambassadorCount ?? 0;
+    if (bookedCount > 0 || shift.opsState === "scheduled") {
+      setPendingDrop({ shift, targetDayYmd, targetHour, bookedCount });
+      return;
+    }
+    executeRescheduleDrop(shift, targetDayYmd, targetHour);
+  };
+
   const activeLiveShift = peekUuid ? (signals.get(peekUuid)?.liveShift ?? null) : null;
+  const canReschedule = !isClient;
 
   return (
     <>
@@ -1103,6 +1145,7 @@ const SparkCalendarInner: React.FC<{
           anchor={anchor}
           days={visibleDays}
           shifts={shifts}
+          canReschedule={canReschedule}
           reschedulingUuid={reschedulingUuid}
           onSelectDay={onSelectDay}
           onScheduleSlot={handleScheduleSlot}
@@ -1122,6 +1165,7 @@ const SparkCalendarInner: React.FC<{
             days={visibleDays}
             hourStart={hourStart}
             hourEnd={hourEnd}
+            canReschedule={canReschedule}
             reschedulingUuid={reschedulingUuid}
             onScheduleSlot={handleScheduleSlot}
             onOpenShift={handleOpenShift}
@@ -1220,12 +1264,39 @@ const SparkCalendarInner: React.FC<{
           days={visibleDays}
           hourStart={hourStart}
           hourEnd={hourEnd}
+          canReschedule={canReschedule}
           reschedulingUuid={reschedulingUuid}
           onScheduleSlot={handleScheduleSlot}
           onOpenShift={handleOpenShift}
           onDropShift={handleDropShift}
         />
       )}
+
+      {pendingDrop ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="default"
+            kicker="Reschedule booked shift"
+            title={`Move "${pendingDrop.shift.title}" to ${pendingDrop.targetDayYmd}?`}
+            body={
+              pendingDrop.bookedCount > 0
+                ? `${pendingDrop.bookedCount} booked ${pendingDrop.bookedCount === 1 ? "BA is" : "BAs are"} assigned to this shift. Rescheduling updates the shift date/time for everyone booked.`
+                : "This shift is already scheduled. Confirm to move it to the new slot."
+            }
+            confirmLabel="Move shift"
+            onCancel={() => setPendingDrop(null)}
+            onConfirm={() => {
+              const next = pendingDrop;
+              setPendingDrop(null);
+              executeRescheduleDrop(
+                next.shift,
+                next.targetDayYmd,
+                next.targetHour,
+              );
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       <EventQuickPeekSheet
         open={peekUuid !== null}
@@ -1271,6 +1342,29 @@ export default function SparkCalendar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [unstaffedOnly, setUnstaffedOnly] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const [visibleGridShifts, setVisibleGridShifts] = useState<Shift[]>([]);
+  const [briefCopied, setBriefCopied] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const showAlert = useAlertStore((s) => s.showAlert);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        (e.target as HTMLElement | null)?.isContentEditable
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const [refreshKey, setRefreshKey] = useState(0);
   const [peekUuid, setPeekUuid] = useState<string | null>(null);
@@ -1337,16 +1431,27 @@ export default function SparkCalendar() {
     };
   }, [isAdmin, staffingStartDate, staffingEndDate, tenantId, refreshKey]);
 
-  const filteredStaffingData = useMemo(
-    () =>
-      staffingData
-        ? filterStaffingWeekData(staffingData, {
-            searchQuery,
-            unstaffedOnly: !isClient && unstaffedOnly,
-          })
-        : null,
-    [staffingData, searchQuery, isClient, unstaffedOnly],
-  );
+  const filteredStaffingData = useMemo(() => {
+    if (!staffingData) return null;
+    const base = filterStaffingWeekData(staffingData, {
+      searchQuery,
+      unstaffedOnly: !isClient && unstaffedOnly,
+    });
+    if (!scope.active) return base;
+    const matchShift = (s: { store?: string | null; address?: string | null; eventName?: string | null }) =>
+      matchesTerritoryScope(scope, {
+        storeLabel: s.store ?? s.eventName ?? "",
+        market: s.address ?? "",
+        text: s.address ?? "",
+      });
+    return {
+      ...base,
+      baRows: base.baRows
+        .map((row) => ({ ...row, shifts: row.shifts.filter(matchShift) }))
+        .filter((row) => row.shifts.length > 0),
+      openShifts: base.openShifts.filter(matchShift),
+    };
+  }, [staffingData, searchQuery, isClient, unstaffedOnly, scope]);
 
   const orderedByBaShiftUuids = useMemo(() => {
     if (!filteredStaffingData) return [];
@@ -1445,6 +1550,79 @@ export default function SparkCalendar() {
         : monthLabel(anchor);
   const stepUnitLabel = effectiveView === "by_ba" ? "week" : effectiveView;
   const filtersActive = Boolean(searchQuery.trim() || unstaffedOnly);
+
+  const exportRows = useMemo(() => {
+    if (effectiveView === "by_ba" && filteredStaffingData) {
+      const byUuid = new Map<
+        string,
+        { date: string; time: string; title: string; market: string; status: string }
+      >();
+      for (const row of filteredStaffingData.baRows) {
+        for (const s of row.shifts) {
+          if (byUuid.has(s.eventUuid)) continue;
+          byUuid.set(s.eventUuid, {
+            date: s.date,
+            time: [s.startTime, s.endTime].filter(Boolean).join("–"),
+            title: s.eventName,
+            market: s.store ?? "",
+            status: row.name || "Assigned",
+          });
+        }
+      }
+      for (const s of filteredStaffingData.openShifts) {
+        if (byUuid.has(s.eventUuid)) continue;
+        byUuid.set(s.eventUuid, {
+          date: s.date,
+          time: [s.startTime, s.endTime].filter(Boolean).join("–"),
+          title: s.eventName,
+          market: s.store ?? "",
+          status: "Unstaffed",
+        });
+      }
+      return Array.from(byUuid.values()).sort((a, b) => a.date.localeCompare(b.date));
+    }
+    return visibleGridShifts.map((s) => ({
+      date: s.dayYmd,
+      time: `${s.startLabel}–${s.endLabel}`,
+      title: s.title,
+      market: s.market,
+      status: s.opsState,
+    }));
+  }, [effectiveView, filteredStaffingData, visibleGridShifts]);
+
+  const handleCopyCalendarBrief = useCallback(() => {
+    const lines = [
+      `Calendar Brief · ${rangeHeading} (${exportRows.length} shifts)`,
+      ...exportRows
+        .slice(0, 25)
+        .map(
+          (r) =>
+            `- ${r.date} ${r.time} · ${r.title}${r.market ? ` (${r.market})` : ""} [${r.status}]`,
+        ),
+    ];
+    if (exportRows.length > 25) {
+      lines.push(`…and ${exportRows.length - 25} more shifts`);
+    }
+    void navigator.clipboard?.writeText(lines.join("\n"));
+    setBriefCopied(true);
+    showAlert("Calendar brief copied.", "success");
+    window.setTimeout(() => setBriefCopied(false), 2000);
+  }, [rangeHeading, exportRows, showAlert]);
+
+  const handleExportCalendarCsv = useCallback(() => {
+    const esc = (v: string) => {
+      const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+      return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const csv = [
+      ["Date", "Time", "Shift", "Store / Market", "Status"].join(","),
+      ...exportRows.map((r) =>
+        [r.date, r.time, r.title, r.market, r.status].map(esc).join(","),
+      ),
+    ].join("\n");
+    downloadCsvFile(`spark-calendar-${ymdOf(anchor)}.csv`, `\uFEFF${csv}`);
+    showAlert(`Exported ${exportRows.length} shifts to CSV.`, "success");
+  }, [exportRows, anchor, showAlert]);
 
   return (
     <Layout>
@@ -1568,15 +1746,17 @@ export default function SparkCalendar() {
         />
 
         {/* Compact search + unstaffed filter toolbar */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
           <input
+            ref={searchInputRef}
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               effectiveView === "by_ba"
-                ? "Search BA, store, or brand…"
-                : "Search store or event…"
+                ? "Search BA, store, or brand… (/)"
+                : "Search store or event… (/)"
             }
             aria-label="Search calendar by store or event"
             className="px-3 py-1.5 rounded-xl text-xs"
@@ -1619,6 +1799,27 @@ export default function SparkCalendar() {
               Reset
             </button>
           ) : null}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={handleCopyCalendarBrief}
+              disabled={exportRows.length === 0}
+              className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+            >
+              {briefCopied ? <Check size={13} /> : <Copy size={13} />}
+              {briefCopied ? "Brief copied" : "Copy Calendar Brief"}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCalendarCsv}
+              disabled={exportRows.length === 0}
+              className="spark-btn-ghost inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+            >
+              <Download size={13} />
+              Export CSV
+            </button>
+          </div>
         </div>
 
         {/* Grid + optional admin Coverage rail */}
@@ -1691,6 +1892,7 @@ export default function SparkCalendar() {
                   onAssignTarget={setAssignTarget}
                   onOpenBaProfile={setBaProfileTarget}
                   onBumpRefresh={() => setRefreshKey((k) => k + 1)}
+                  onVisibleShiftsChange={setVisibleGridShifts}
                   onSelectDay={(d) => {
                     setAnchor(d);
                     setView("day");

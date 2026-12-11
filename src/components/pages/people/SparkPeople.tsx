@@ -1,5 +1,10 @@
 import { isWalkupPlaceholderEmail, walkupPhoneFromEmail } from "@/utils/clientSafeBaName";
 import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
+import {
   lazy,
   Suspense,
   useCallback,
@@ -284,11 +289,51 @@ const Inner: React.FC<{
   const [removing, setRemoving] = useState<PersonRow | null>(null);
   const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
   const [removeBusy, setRemoveBusy] = useState(false);
+  const [peopleSort, setPeopleSort] = useState<{
+    key: "name" | "email" | "role";
+    dir: "asc" | "desc";
+  }>({ key: "name", dir: "asc" });
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const visibleFiltered = useMemo(
-    () => filtered.filter((r) => !removedIds.has(r.id)),
-    [filtered, removedIds],
-  );
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      if (searchInputRef.current) {
+        e.preventDefault();
+        searchInputRef.current.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const visibleFiltered = useMemo(() => {
+    const base = filtered.filter((r) => !removedIds.has(r.id));
+    const dir = peopleSort.dir === "asc" ? 1 : -1;
+    return [...base].sort((a, b) => {
+      if (peopleSort.key === "email") return dir * a.email.localeCompare(b.email);
+      if (peopleSort.key === "role") return dir * a.role.localeCompare(b.role);
+      return dir * a.name.localeCompare(b.name);
+    });
+  }, [filtered, removedIds, peopleSort]);
+
+  const togglePeopleSort = (key: "name" | "email" | "role") => {
+    setPeopleSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: "asc" },
+    );
+  };
 
   // Default-external-RMM routing — pick one person who catches ALL
   // public-form requests for this tenant, instead of falling through
@@ -572,7 +617,7 @@ const Inner: React.FC<{
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
+          Authorization: `JWT ${useAuthStore.getState().token ?? localStorage.getItem("@token") ?? ""}`,
         },
         body: JSON.stringify({
           query: `
@@ -698,9 +743,10 @@ const Inner: React.FC<{
             ))}
             <span className="flex-1" />
             <input
+              ref={searchInputRef}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or email"
+              placeholder="Search name or email (/)"
               aria-label="Search people by name or email"
               className="rounded-xl text-xs"
               style={{
@@ -712,6 +758,29 @@ const Inner: React.FC<{
                 outline: "none",
               }}
             />
+            <button
+              type="button"
+              disabled={visibleFiltered.length === 0}
+              onClick={() => {
+                const csvRows: unknown[][] = [
+                  ["Name", "Contact", "Role"],
+                  ...visibleFiltered.map((p) => [
+                    p.name,
+                    isWalkupPlaceholderEmail(p.email)
+                      ? walkupPhoneFromEmail(p.email) || "Walk-up (no phone)"
+                      : p.email,
+                    p.role,
+                  ]),
+                ];
+                downloadCsvFile(
+                  sanitizeCsvFilename("workspace-people", roleFilter),
+                  csvRows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n"),
+                );
+              }}
+              className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer disabled:opacity-50"
+            >
+              Export People CSV
+            </button>
           </div>
 
           {searching && (
@@ -758,9 +827,66 @@ const Inner: React.FC<{
                       color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
                     }}
                   >
-                    <th className="px-4 py-2">PERSON</th>
-                    <th className="px-4 py-2">EMAIL</th>
-                    <th className="px-4 py-2">ROLE</th>
+                    <th
+                      className="px-4 py-2"
+                      aria-sort={
+                        peopleSort.key === "name"
+                          ? peopleSort.dir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => togglePeopleSort("name")}
+                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
+                        style={{ color: "inherit", letterSpacing: "inherit" }}
+                      >
+                        PERSON
+                        {peopleSort.key === "name" ? (peopleSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      </button>
+                    </th>
+                    <th
+                      className="px-4 py-2"
+                      aria-sort={
+                        peopleSort.key === "email"
+                          ? peopleSort.dir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => togglePeopleSort("email")}
+                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
+                        style={{ color: "inherit", letterSpacing: "inherit" }}
+                      >
+                        EMAIL
+                        {peopleSort.key === "email" ? (peopleSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      </button>
+                    </th>
+                    <th
+                      className="px-4 py-2"
+                      aria-sort={
+                        peopleSort.key === "role"
+                          ? peopleSort.dir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => togglePeopleSort("role")}
+                        className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase"
+                        style={{ color: "inherit", letterSpacing: "inherit" }}
+                      >
+                        ROLE
+                        {peopleSort.key === "role" ? (peopleSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                      </button>
+                    </th>
                     <th className="px-4 py-2 text-right">ACTIONS</th>
                   </tr>
                 </thead>
@@ -809,80 +935,106 @@ const Inner: React.FC<{
                       </td>
                       <td className="px-4 py-2 text-right">
                         <div className="spark-row-actions justify-end">
-                          <button
-                            onClick={() => {
-                              navigator.clipboard.writeText(p.email);
-                              showAlert(`Copied ${p.email}.`, "info");
-                            }}
-                            className="mono text-[10px]"
-                            style={{
-                              letterSpacing: "0.14em",
-                              color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
-                            }}
-                          >
-                            COPY EMAIL
-                          </button>
-                          <button
-                            onClick={async () => {
-                              try {
-                                const res = await fetch(
-                                  import.meta.env.VITE_GRAPHQL_ENDPOINT,
-                                  {
-                                    method: "POST",
-                                    headers: {
-                                      "Content-Type": "application/json",
-                                      Authorization: `JWT ${localStorage.getItem("@token") ?? ""}`,
-                                    },
-                                    body: JSON.stringify({
-                                      query: `
-                                        mutation RequestMagicLink($input: RequestMagicLinkInput!) {
-                                          requestMagicLink(input: $input) { success message }
-                                        }
-                                      `,
-                                      variables: {
-                                        input: {
-                                          email: p.email,
-                                          // Admin-frontend magic-link entry.
-                                          redirect: "/",
+                          {isWalkupPlaceholderEmail(p.email) ? (
+                            walkupPhoneFromEmail(p.email) ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const phone = walkupPhoneFromEmail(p.email) ?? "";
+                                  if (!phone) return;
+                                  void navigator.clipboard.writeText(phone);
+                                  showAlert(`Copied ${phone}.`, "info");
+                                }}
+                                className="mono text-[10px]"
+                                style={{
+                                  letterSpacing: "0.14em",
+                                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+                                }}
+                              >
+                                COPY PHONE
+                              </button>
+                            ) : null
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(p.email);
+                                  showAlert(`Copied ${p.email}.`, "info");
+                                }}
+                                className="mono text-[10px]"
+                                style={{
+                                  letterSpacing: "0.14em",
+                                  color: "var(--spark-muted, rgba(var(--spark-ink-rgb),0.5))",
+                                }}
+                              >
+                                COPY EMAIL
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    const res = await fetch(
+                                      import.meta.env.VITE_GRAPHQL_ENDPOINT,
+                                      {
+                                        method: "POST",
+                                        headers: {
+                                          "Content-Type": "application/json",
+                                          Authorization: `JWT ${useAuthStore.getState().token ?? localStorage.getItem("@token") ?? ""}`,
                                         },
+                                        body: JSON.stringify({
+                                          query: `
+                                            mutation RequestMagicLink($input: RequestMagicLinkInput!) {
+                                              requestMagicLink(input: $input) { success message }
+                                            }
+                                          `,
+                                          variables: {
+                                            input: {
+                                              email: p.email,
+                                              // Admin-frontend magic-link entry.
+                                              redirect: "/",
+                                            },
+                                          },
+                                        }),
                                       },
-                                    }),
-                                  },
-                                );
-                                const json = await res.json();
-                                const r = json?.data?.requestMagicLink;
-                                if (json.errors?.length || !r?.success) {
-                                  showAlert(
-                                    `Couldn't resend: ${
-                                      r?.message ??
-                                      json.errors?.[0]?.message ??
-                                      "unknown error"
-                                    }`,
-                                    "error",
-                                  );
-                                  return;
-                                }
-                                showAlert(
-                                  `Sign-in link sent to ${p.email}.`,
-                                  "success",
-                                );
-                              } catch (e) {
-                                showAlert(
-                                  `Resend failed: ${(e as Error).message}`,
-                                  "error",
-                                );
-                              }
-                            }}
-                            className="mono text-[10px]"
-                            style={{
-                              letterSpacing: "0.14em",
-                              color: "var(--spark-sky)",
-                            }}
-                            title="Re-send a magic-link sign-in email to this user"
-                          >
-                            RESEND LINK
-                          </button>
+                                    );
+                                    const json = await res.json();
+                                    const r = json?.data?.requestMagicLink;
+                                    if (json.errors?.length || !r?.success) {
+                                      showAlert(
+                                        `Couldn't resend: ${
+                                          r?.message ??
+                                          json.errors?.[0]?.message ??
+                                          "unknown error"
+                                        }`,
+                                        "error",
+                                      );
+                                      return;
+                                    }
+                                    showAlert(
+                                      `Sign-in link sent to ${p.email}.`,
+                                      "success",
+                                    );
+                                  } catch (e) {
+                                    showAlert(
+                                      `Resend failed: ${(e as Error).message}`,
+                                      "error",
+                                    );
+                                  }
+                                }}
+                                className="mono text-[10px]"
+                                style={{
+                                  letterSpacing: "0.14em",
+                                  color: "var(--spark-sky)",
+                                }}
+                                title="Re-send a magic-link sign-in email to this user"
+                              >
+                                RESEND LINK
+                              </button>
+                            </>
+                          )}
                           <button
+                            type="button"
                             onClick={() => setRemoving(p)}
                             className="mono text-[10px]"
                             style={{
@@ -897,6 +1049,22 @@ const Inner: React.FC<{
                     </tr>
                   ))}
                 </tbody>
+                {visibleFiltered.length > 0 ? (
+                  <tfoot>
+                    <tr
+                      className="text-xs font-semibold"
+                      style={{
+                        borderTop: "1.5px solid var(--spark-border)",
+                        background: "var(--spark-surface-2)",
+                      }}
+                    >
+                      <td colSpan={4} className="px-4 py-2.5 tab-num">
+                        Showing {visibleFiltered.length} of {totalPeople} workspace{" "}
+                        {totalPeople === 1 ? "member" : "members"}
+                      </td>
+                    </tr>
+                  </tfoot>
+                ) : null}
               </table>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Paperclip } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
@@ -44,15 +44,19 @@ import {
   splitChoiceOptionsWithUnlisted,
 } from "./productsSampledQty";
 import {
-  DropOffLocationsField,
-} from "./DropOffLocationsField";
-import {
   isDropOffLocationsField,
   parseDropOffLocations,
   productSamplesFromDropOffs,
   validateDropOffLocationsValue,
 } from "./dropOffLocations";
-import { SignaturePad } from "./SignaturePad";
+const DropOffLocationsField = lazy(() =>
+  import("./DropOffLocationsField").then((m) => ({
+    default: m.DropOffLocationsField,
+  })),
+);
+const SignaturePad = lazy(() =>
+  import("./SignaturePad").then((m) => ({ default: m.SignaturePad })),
+);
 import {
   clerkFirstNameError,
   clerkFirstNameValue,
@@ -1766,11 +1770,13 @@ const CustomTemplateFields: React.FC<{
                 return (
                   <div key={id} className="sm:col-span-2">
                     <Field label={label}>
-                      <SignaturePad
-                        value={values[id] ?? ""}
-                        onChange={(v) => onChange(id, v)}
-                        helperColor="var(--spark-text)"
-                      />
+                      <Suspense fallback={null}>
+                        <SignaturePad
+                          value={values[id] ?? ""}
+                          onChange={(v) => onChange(id, v)}
+                          helperColor="var(--spark-text)"
+                        />
+                      </Suspense>
                     </Field>
                   </div>
                 );
@@ -1853,15 +1859,17 @@ const DropOffLocationsOpsField: React.FC<{
     [productNodes],
   );
   return (
-    <DropOffLocationsField
-      label={label}
-      required={required}
-      value={value}
-      onChange={onChange}
-      products={products}
-      theme="ops"
-      accent="var(--spark-lime)"
-    />
+    <Suspense fallback={null}>
+      <DropOffLocationsField
+        label={label}
+        required={required}
+        value={value}
+        onChange={onChange}
+        products={products}
+        theme="ops"
+        accent="var(--spark-lime)"
+      />
+    </Suspense>
   );
 };
 

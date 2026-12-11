@@ -1,12 +1,16 @@
-import React, { useEffect, useState, type FormEvent } from "react";
+import React, { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useParams } from "react-router";
-import { Check, CheckCircle2, Copy, Download, Link2, Printer, Send } from "lucide-react";
+import { Archive, Check, CheckCircle2, Copy, Download, Link2, Printer, Send } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
 import {
   downloadCsvFile,
   escapeCsvCell,
   sanitizeCsvFilename,
 } from "@/public/pitch/pitchCsvExport";
+import {
+  buildRecapPhotosZipFilename,
+  downloadRecapPhotosZip,
+} from "@/recap/recapPhotosZip";
 import { RecapDocument } from "@/recap/RecapDocument";
 import { RecapKpiStrip } from "@/recap/RecapDetailShell";
 import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
@@ -166,6 +170,81 @@ function buildStoreDossierCsv(
       store.totals.conversion != null ? `${store.totals.conversion}%` : "",
     ],
   ];
+
+  if (
+    store.benchmark &&
+    (store.benchmark.brandAvgConversion != null ||
+      store.benchmark.chainAvgConversion != null)
+  ) {
+    rows.push([]);
+    rows.push(["Store Benchmarks"]);
+    rows.push(["Metric", "Value"]);
+    if (store.benchmark.chainName && store.benchmark.chainAvgConversion != null) {
+      rows.push([
+        `${store.benchmark.chainName} Avg Conversion %`,
+        `${store.benchmark.chainAvgConversion}%`,
+      ]);
+      if (store.benchmark.conversionVsChainPp != null) {
+        rows.push([
+          `vs ${store.benchmark.chainName} (pp)`,
+          store.benchmark.conversionVsChainPp,
+        ]);
+      }
+    }
+    if (store.benchmark.brandAvgConversion != null) {
+      rows.push(["Brand Avg Conversion %", `${store.benchmark.brandAvgConversion}%`]);
+      if (store.benchmark.conversionVsBrandPp != null) {
+        rows.push(["vs Brand Avg (pp)", store.benchmark.conversionVsBrandPp]);
+      }
+    }
+  }
+
+  if (store.shelfAudit && store.shelfAudit.auditedVisits > 0) {
+    rows.push([]);
+    rows.push(["Shelf Audit & Pricing"]);
+    rows.push(["Metric", "Value"]);
+    rows.push(["Audited Visits", store.shelfAudit.auditedVisits]);
+    if (store.shelfAudit.osaRatePct != null) {
+      rows.push(["OSA %", `${store.shelfAudit.osaRatePct}%`]);
+    }
+    if (store.shelfAudit.priceTagRatePct != null) {
+      rows.push(["Price Tag %", `${store.shelfAudit.priceTagRatePct}%`]);
+    }
+    rows.push(["OOS Gap Visits", store.shelfAudit.oosGapVisits]);
+    if (store.shelfAudit.avgFacings != null) {
+      rows.push(["Avg Facings", store.shelfAudit.avgFacings]);
+    }
+    if (store.shelfAudit.latestPrice) {
+      rows.push(["Latest Price", `$${store.shelfAudit.latestPrice}`]);
+    }
+    if (store.shelfAudit.targetMsrp) {
+      rows.push(["Target MSRP", `$${store.shelfAudit.targetMsrp}`]);
+    }
+    if (store.shelfAudit.priceDriftPct != null) {
+      rows.push(["Price Drift %", `${store.shelfAudit.priceDriftPct}%`]);
+    }
+  }
+
+  if (store.posHalo?.available) {
+    rows.push([]);
+    rows.push(["2-4 Week POS Halo"]);
+    rows.push(["Metric", "Value"]);
+    if (store.posHalo.baselineAvgUnits != null) {
+      rows.push(["Baseline Units / Wk", store.posHalo.baselineAvgUnits]);
+    }
+    if (store.posHalo.demoWeekLiftPct != null) {
+      rows.push(["Demo Week Lift %", `${store.posHalo.demoWeekLiftPct}%`]);
+    }
+    if (store.posHalo.postDemoHaloPct != null) {
+      rows.push(["Post-Demo Halo (Wks +1-+4) %", `${store.posHalo.postDemoHaloPct}%`]);
+    }
+    if ((store.posHalo.weeks?.length ?? 0) > 0) {
+      rows.push(["Week", "Avg Units", "Lift %"]);
+      for (const w of store.posHalo.weeks ?? []) {
+        rows.push([w.label, w.avgUnits, w.liftPct != null ? `${w.liftPct}%` : ""]);
+      }
+    }
+  }
 
   if (store.products && store.products.length > 0) {
     rows.push([]);
@@ -605,6 +684,17 @@ export const PublicStoreDossier: React.FC = () => {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
+  const [zipBusy, setZipBusy] = useState(false);
+  const [showAllVisits, setShowAllVisits] = useState(false);
+  const [showAllQuotes, setShowAllQuotes] = useState(false);
+  const [prodSort, setProdSort] = useState<{
+    key: "label" | "samples" | "sold" | "conv";
+    dir: "asc" | "desc";
+  }>({ key: "samples", dir: "desc" });
+  const [visitSort, setVisitSort] = useState<{
+    key: "date" | "consumers" | "unitsSold" | "conversion";
+    dir: "asc" | "desc";
+  }>({ key: "date", dir: "desc" });
 
   useEffect(() => {
     const root = document.documentElement;
@@ -653,6 +743,55 @@ export const PublicStoreDossier: React.FC = () => {
       active = false;
     };
   }, [token]);
+
+  const rawProducts = data?.profile?.products ?? data?.store?.products;
+  const rawVisits = data?.profile?.visits ?? data?.store?.visits;
+
+  const sortedProducts = useMemo(() => {
+    const list = [...(rawProducts ?? [])];
+    const dir = prodSort.dir === "asc" ? 1 : -1;
+    return list.sort((a, b) => {
+      if (prodSort.key === "label") return dir * a.label.localeCompare(b.label);
+      if (prodSort.key === "samples") return dir * (a.samples - b.samples);
+      if (prodSort.key === "sold") return dir * ((a.sold ?? -1) - (b.sold ?? -1));
+      const convA = a.sold != null && a.samples > 0 ? a.sold / a.samples : -1;
+      const convB = b.sold != null && b.samples > 0 ? b.sold / b.samples : -1;
+      return dir * (convA - convB);
+    });
+  }, [rawProducts, prodSort]);
+
+  const sortedVisits = useMemo(() => {
+    const list = [...(rawVisits ?? [])];
+    const dir = visitSort.dir === "asc" ? 1 : -1;
+    return list.sort((a, b) => {
+      if (visitSort.key === "date") {
+        return dir * (a.date ?? "").localeCompare(b.date ?? "");
+      }
+      if (visitSort.key === "consumers") {
+        return dir * ((a.consumers ?? -1) - (b.consumers ?? -1));
+      }
+      if (visitSort.key === "unitsSold") {
+        return dir * ((a.unitsSold ?? -1) - (b.unitsSold ?? -1));
+      }
+      return dir * ((a.conversion ?? -1) - (b.conversion ?? -1));
+    });
+  }, [rawVisits, visitSort]);
+
+  const toggleProdSort = (key: "label" | "samples" | "sold" | "conv") => {
+    setProdSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "label" ? "asc" : "desc" },
+    );
+  };
+
+  const toggleVisitSort = (key: "date" | "consumers" | "unitsSold" | "conversion") => {
+    setVisitSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: "desc" },
+    );
+  };
 
   if (loading) {
     return (
@@ -817,6 +956,42 @@ export const PublicStoreDossier: React.FC = () => {
               <Download size={13} strokeWidth={1.9} aria-hidden="true" />
               <span>Export CSV</span>
             </button>
+            {allPhotos.length > 0 ? (
+              <button
+                type="button"
+                disabled={zipBusy}
+                onClick={async () => {
+                  if (zipBusy) return;
+                  setZipBusy(true);
+                  try {
+                    const zipName = buildRecapPhotosZipFilename({
+                      brand: brandName,
+                      store: store.name,
+                      date: store.totals.lastVisit ?? undefined,
+                      fallback: "store-photos",
+                    });
+                    await downloadRecapPhotosZip(
+                      allPhotos.map((p) => ({
+                        url: p.url,
+                        prefix: [p.eventDate, p.category].filter(Boolean).join("_"),
+                      })),
+                      zipName,
+                    );
+                  } finally {
+                    setZipBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                style={{
+                  background: "#ffffff",
+                  color: ink,
+                  border: `1px solid ${border}`,
+                }}
+              >
+                <Archive size={13} strokeWidth={1.9} aria-hidden="true" />
+                <span>{zipBusy ? "Zipping…" : "Photos (.zip)"}</span>
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => window.print()}
@@ -1070,14 +1245,90 @@ export const PublicStoreDossier: React.FC = () => {
                       className="text-[11px] uppercase tracking-wider"
                       style={{ color: muted, borderBottom: `1px solid ${border}` }}
                     >
-                      <th className="text-left py-2 pr-3 font-semibold">SKU</th>
-                      <th className="text-right py-2 px-3 font-semibold">Samples</th>
-                      <th className="text-right py-2 px-3 font-semibold">Units Sold</th>
-                      <th className="text-right py-2 pl-3 font-semibold">Conversion %</th>
+                      <th
+                        className="text-left py-2 pr-3 font-semibold"
+                        aria-sort={
+                          prodSort.key === "label"
+                            ? prodSort.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleProdSort("label")}
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          style={{ color: "inherit" }}
+                        >
+                          SKU
+                          {prodSort.key === "label" ? (prodSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        </button>
+                      </th>
+                      <th
+                        className="text-right py-2 px-3 font-semibold"
+                        aria-sort={
+                          prodSort.key === "samples"
+                            ? prodSort.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleProdSort("samples")}
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          style={{ color: "inherit" }}
+                        >
+                          Samples
+                          {prodSort.key === "samples" ? (prodSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        </button>
+                      </th>
+                      <th
+                        className="text-right py-2 px-3 font-semibold"
+                        aria-sort={
+                          prodSort.key === "sold"
+                            ? prodSort.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleProdSort("sold")}
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          style={{ color: "inherit" }}
+                        >
+                          Units Sold
+                          {prodSort.key === "sold" ? (prodSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        </button>
+                      </th>
+                      <th
+                        className="text-right py-2 pl-3 font-semibold"
+                        aria-sort={
+                          prodSort.key === "conv"
+                            ? prodSort.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleProdSort("conv")}
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          style={{ color: "inherit" }}
+                        >
+                          Conversion %
+                          {prodSort.key === "conv" ? (prodSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {store.products.map((p, i) => {
+                    {sortedProducts.map((p, i) => {
                       const convPct =
                         p.sold != null && p.samples > 0
                           ? `${((p.sold / p.samples) * 100).toFixed(1)}%`
@@ -1103,6 +1354,36 @@ export const PublicStoreDossier: React.FC = () => {
                       );
                     })}
                   </tbody>
+                  <tfoot>
+                    {(() => {
+                      const totSamples = sortedProducts.reduce((s, p) => s + p.samples, 0);
+                      const hasSold = sortedProducts.some((p) => p.sold != null);
+                      const totSold = sortedProducts.reduce((s, p) => s + (p.sold ?? 0), 0);
+                      const totConv =
+                        hasSold && totSamples > 0
+                          ? `${((totSold / totSamples) * 100).toFixed(1)}%`
+                          : "—";
+                      return (
+                        <tr
+                          className="font-semibold"
+                          style={{ borderTop: `1.5px solid ${border}`, background: "#fafaf6" }}
+                        >
+                          <td className="py-2.5 pr-3" style={{ color: ink }}>
+                            Total ({sortedProducts.length} {sortedProducts.length === 1 ? "SKU" : "SKUs"})
+                          </td>
+                          <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                            {totSamples.toLocaleString("en-US")}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tab-num" style={{ color: ink }}>
+                            {hasSold ? totSold.toLocaleString("en-US") : "—"}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right tab-num" style={{ color: muted }}>
+                            {totConv}
+                          </td>
+                        </tr>
+                      );
+                    })()}
+                  </tfoot>
                 </table>
               </div>
             </section>
@@ -1194,9 +1475,27 @@ export const PublicStoreDossier: React.FC = () => {
 
           {store.visits.length > 0 ? (
             <section className="rounded-2xl p-5 space-y-3" style={paperCardStyle}>
-              <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
-                Visit History
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
+                  Visit History ({store.visits.length})
+                </h2>
+                {store.visits.length > 20 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllVisits((v) => !v)}
+                    className="no-print print:hidden text-xs font-semibold px-3 py-1 rounded-full cursor-pointer transition hover:opacity-85"
+                    style={{
+                      background: "#fafaf6",
+                      color: ink,
+                      border: `1px solid ${border}`,
+                    }}
+                  >
+                    {showAllVisits
+                      ? "Show recent 20"
+                      : `Show all ${store.visits.length} visits`}
+                  </button>
+                ) : null}
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs sm:text-sm border-collapse">
                   <thead>
@@ -1204,14 +1503,90 @@ export const PublicStoreDossier: React.FC = () => {
                       className="text-[11px] uppercase tracking-wider"
                       style={{ color: muted, borderBottom: `1px solid ${border}` }}
                     >
-                      <th className="text-left py-2 pr-3 font-semibold">Date</th>
-                      <th className="text-right py-2 px-3 font-semibold">Sampled</th>
-                      <th className="text-right py-2 px-3 font-semibold">Units sold</th>
-                      <th className="text-right py-2 pl-3 font-semibold">Conv %</th>
+                      <th
+                        className="text-left py-2 pr-3 font-semibold"
+                        aria-sort={
+                          visitSort.key === "date"
+                            ? visitSort.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleVisitSort("date")}
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          style={{ color: "inherit" }}
+                        >
+                          Date
+                          {visitSort.key === "date" ? (visitSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        </button>
+                      </th>
+                      <th
+                        className="text-right py-2 px-3 font-semibold"
+                        aria-sort={
+                          visitSort.key === "consumers"
+                            ? visitSort.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleVisitSort("consumers")}
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          style={{ color: "inherit" }}
+                        >
+                          Sampled
+                          {visitSort.key === "consumers" ? (visitSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        </button>
+                      </th>
+                      <th
+                        className="text-right py-2 px-3 font-semibold"
+                        aria-sort={
+                          visitSort.key === "unitsSold"
+                            ? visitSort.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleVisitSort("unitsSold")}
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          style={{ color: "inherit" }}
+                        >
+                          Units sold
+                          {visitSort.key === "unitsSold" ? (visitSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        </button>
+                      </th>
+                      <th
+                        className="text-right py-2 pl-3 font-semibold"
+                        aria-sort={
+                          visitSort.key === "conversion"
+                            ? visitSort.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleVisitSort("conversion")}
+                          className="inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0 uppercase tracking-wider font-semibold"
+                          style={{ color: "inherit" }}
+                        >
+                          Conv %
+                          {visitSort.key === "conversion" ? (visitSort.dir === "asc" ? " ▲" : " ▼") : ""}
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {store.visits.slice(0, 20).map((v, i) => (
+                    {(showAllVisits ? sortedVisits : sortedVisits.slice(0, 20)).map((v, i) => (
                       <tr
                         key={`${v.date}-${i}`}
                         style={i > 0 ? { borderTop: `1px solid ${border}` } : undefined}
@@ -1231,6 +1606,36 @@ export const PublicStoreDossier: React.FC = () => {
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot>
+                    {(() => {
+                      const shown = showAllVisits ? sortedVisits : sortedVisits.slice(0, 20);
+                      const sumSampled = shown.reduce((s, v) => s + (v.consumers ?? 0), 0);
+                      const sumSold = shown.reduce((s, v) => s + (v.unitsSold ?? 0), 0);
+                      const avgConv =
+                        sumSampled > 0 ? `${((sumSold / sumSampled) * 100).toFixed(1)}%` : "—";
+                      return (
+                        <tr
+                          className="font-semibold"
+                          style={{ borderTop: `1.5px solid ${border}`, background: "#fafaf6" }}
+                        >
+                          <td className="py-2 pr-3" style={{ color: ink }}>
+                            {showAllVisits || sortedVisits.length <= 20
+                              ? `All ${sortedVisits.length} visits`
+                              : `Showing 20 of ${sortedVisits.length} visits`}
+                          </td>
+                          <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
+                            {sumSampled.toLocaleString("en-US")}
+                          </td>
+                          <td className="py-2 px-3 text-right tab-num" style={{ color: ink }}>
+                            {sumSold.toLocaleString("en-US")}
+                          </td>
+                          <td className="py-2 pl-3 text-right tab-num" style={{ color: muted }}>
+                            {avgConv}
+                          </td>
+                        </tr>
+                      );
+                    })()}
+                  </tfoot>
                 </table>
               </div>
             </section>
@@ -1238,11 +1643,29 @@ export const PublicStoreDossier: React.FC = () => {
 
           {store.comments.length > 0 ? (
             <section className="rounded-2xl p-5 space-y-3" style={paperCardStyle}>
-              <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
-                Shopper Quotes
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="display text-base font-bold m-0" style={{ color: ink }}>
+                  Shopper Quotes ({store.comments.length})
+                </h2>
+                {store.comments.length > 8 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllQuotes((q) => !q)}
+                    className="no-print print:hidden text-xs font-semibold px-3 py-1 rounded-full cursor-pointer transition hover:opacity-85"
+                    style={{
+                      background: "#fafaf6",
+                      color: ink,
+                      border: `1px solid ${border}`,
+                    }}
+                  >
+                    {showAllQuotes
+                      ? "Show top 8"
+                      : `Show all ${store.comments.length} quotes`}
+                  </button>
+                ) : null}
+              </div>
               <ul className="m-0 p-0 list-none space-y-3">
-                {store.comments.slice(0, 8).map((c, idx) => (
+                {(showAllQuotes ? store.comments : store.comments.slice(0, 8)).map((c, idx) => (
                   <li
                     key={idx}
                     className="editorial-serif italic text-[15px] leading-relaxed pl-3.5 py-1"

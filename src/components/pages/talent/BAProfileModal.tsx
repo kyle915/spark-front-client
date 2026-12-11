@@ -216,6 +216,9 @@ const ProfileInner: React.FC<{
                 borderRadius: 16,
                 objectFit: "cover",
               }}
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
             />
           ) : (
             <span
@@ -430,12 +433,17 @@ const ProfileInner: React.FC<{
                   <img
                     src={ph.imageUrl}
                     alt={ph.caption || "Event photo"}
+                    loading="lazy"
+                    decoding="async"
                     style={{
                       width: "100%",
                       aspectRatio: "1 / 1",
                       objectFit: "cover",
                       borderRadius: 10,
                       border: "1px solid var(--spark-border)",
+                    }}
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
                     }}
                   />
                 </a>

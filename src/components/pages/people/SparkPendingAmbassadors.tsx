@@ -67,7 +67,10 @@ const Inner: React.FC = () => {
   const data = useLazyLoadQuery<PendingAmbassadorsQueryType>(
     PendingAmbassadorsQuery,
     { first: pageSize },
-    { fetchPolicy: "network-only", fetchKey: `${refreshKey}:${pageSize}` },
+    {
+      fetchPolicy: refreshKey === 0 ? "store-and-network" : "network-only",
+      fetchKey: `${refreshKey}:${pageSize}`,
+    },
   );
 
   const [commitApprove, isApproving] =
@@ -446,6 +449,7 @@ const Inner: React.FC = () => {
             </span>
           </div>
 
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr
@@ -577,6 +581,7 @@ const Inner: React.FC = () => {
               })}
             </tbody>
           </table>
+          </div>
 
           {hasNextPage ? (
             <div

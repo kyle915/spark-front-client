@@ -138,6 +138,8 @@ export async function streamBrandChat(
     question: string;
     conversationId: string | null;
     currentPath: string;
+    states?: string[] | null;
+    chains?: string[] | null;
     signal?: AbortSignal;
     endpointOverride?: string;
   },
@@ -155,6 +157,12 @@ export async function streamBrandChat(
     };
     if (params.tenantId) {
       bodyPayload.tenantId = params.tenantId;
+    }
+    if (params.states && params.states.length > 0) {
+      bodyPayload.states = params.states;
+    }
+    if (params.chains && params.chains.length > 0) {
+      bodyPayload.chains = params.chains;
     }
     response = await fetch(url, {
       method: "POST",

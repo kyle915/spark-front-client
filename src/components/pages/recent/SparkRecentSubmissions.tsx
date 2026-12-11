@@ -5,6 +5,7 @@ import { useAllConnectionPages } from "@/hooks/useAllConnectionPages";
 import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
 import { useNavigate } from "react-router";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import { RequestsQuery } from "@/api/queries/RequestsQuery";
 import type { RequestsQuery as RequestsQueryType } from "@api/queries/__generated__/RequestsQuery.graphql";
 import { useAuthStore } from "@/store/authStore";
@@ -474,16 +475,7 @@ export default function SparkRecentSubmissions() {
             time. Approve pending requests inline — no admin access needed.
           </p>
         </div>
-        <Suspense
-          fallback={
-            <div
-              className="spark-card p-8 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Loading…
-            </div>
-          }
-        >
+        <Suspense fallback={<PanelSkeleton label="Loading recent submissions" />}>
           <Inner />
         </Suspense>
       </div>

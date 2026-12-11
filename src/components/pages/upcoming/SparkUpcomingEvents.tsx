@@ -177,6 +177,19 @@ const Inner: React.FC<{
     [today, horizonDays],
   );
 
+  const requestsVars = useMemo(
+    () => ({
+      first: 500,
+      filters: {
+        ...(tenantId ? { tenantId } : {}),
+        startDate: addDaysIso(today, -1),
+        endDate: addDaysIso(end, 1),
+        ...territoryArgs,
+      },
+    }),
+    [tenantId, today, end, territoryArgs],
+  );
+
   const { events, loadingMore: loadingMoreEvents } = useAllEventPages(
     {
       ...(tenantId ? { tenantId } : {}),
@@ -189,15 +202,7 @@ const Inner: React.FC<{
   const { nodes: requests, loadingMore: loadingMoreRequests } =
     useAllConnectionPages<RequestsQueryType, UpcomingRequestRow>(
       RequestsQuery,
-      {
-        first: 500,
-        filters: {
-          ...(tenantId ? { tenantId } : {}),
-          startDate: addDaysIso(today, -1),
-          endDate: addDaysIso(end, 1),
-          ...territoryArgs,
-        },
-      },
+      requestsVars,
       (response) => response.requests,
     );
   const loadingMore = loadingMoreEvents || loadingMoreRequests;

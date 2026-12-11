@@ -44,6 +44,10 @@ import {
   type StreamBrandChatSource,
 } from "./brandChatStream";
 import {
+  territoryFilterArgs,
+  useActiveTerritoryScope,
+} from "@/store/territoryStore";
+import {
   ASK_AI_FOLLOWUPS,
   EVENT_ASK_AI_FOLLOWUPS,
   RECAP_ASK_AI_FOLLOWUPS,
@@ -194,6 +198,7 @@ export const AskAiModal: React.FC<{
   onClose,
 }) => {
   const location = useLocation();
+  const territoryScope = useActiveTerritoryScope();
   const { isAdmin } = useSparkRole();
   const isOpsAllBrands = scope === "tenant" && !tenantId;
   const effectiveStorageTenant = tenantId || "ops-all-brands";
@@ -409,6 +414,7 @@ export const AskAiModal: React.FC<{
             question: q,
             conversationId,
             currentPath: location.pathname,
+            ...territoryFilterArgs(territoryScope),
             signal: controller.signal,
           },
           {
@@ -566,6 +572,7 @@ export const AskAiModal: React.FC<{
       eventId,
       conversationId,
       location.pathname,
+      territoryScope,
     ],
   );
 

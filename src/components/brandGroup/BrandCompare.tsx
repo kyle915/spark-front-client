@@ -24,6 +24,7 @@ import type { BrandGroupAccessQuery as BrandGroupAccessQueryType } from "@api/qu
 import { SetBrandGroupAccessMutation } from "@/api/mutations/SetBrandGroupAccessMutation";
 import type { SetBrandGroupAccessMutation as SetBrandGroupAccessMutationType } from "@api/mutations/__generated__/SetBrandGroupAccessMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 export { BrandViewSwitch } from "./BrandViewSwitch";
 
 const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
@@ -226,7 +227,10 @@ function AccessManager({ tenantId }: { tenantId: string }) {
   const data = useLazyLoadQuery<BrandGroupAccessQueryType>(
     BrandGroupAccessQuery,
     { tenantId },
-    { fetchPolicy: "network-only", fetchKey },
+    {
+      fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only",
+      fetchKey,
+    },
   );
   const [commit, busy] = useMutation<SetBrandGroupAccessMutationType>(SetBrandGroupAccessMutation);
   const [email, setEmail] = useState("");
@@ -1497,11 +1501,12 @@ export function BrandComparePanel({
                         className="aspect-[4/3] w-full overflow-hidden relative"
                         style={{ background: "var(--spark-surface-2)" }}
                       >
-                        <img
-                          src={photo.thumbUrl || photo.url}
+                        <RecapPhotoImg
+                          displayUrl={photo.thumbUrl || photo.url}
+                          rawUrl={photo.url}
+                          width={400}
                           alt={`${photo.brandName} at ${photo.storeName}`}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full"
                         />
                         <span
                           className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold"
@@ -1738,10 +1743,14 @@ export function BrandComparePanel({
                 className="rounded-xl overflow-hidden flex items-center justify-center max-h-[65vh]"
                 style={{ background: "var(--spark-surface-2)" }}
               >
-                <img
-                  src={activePhoto.url}
+                <RecapPhotoImg
+                  displayUrl={activePhoto.url}
+                  rawUrl={activePhoto.url}
+                  width="full"
+                  fit="contain"
                   alt={`${activePhoto.brandName} at ${activePhoto.storeName}`}
-                  className="max-h-[65vh] w-auto max-w-full object-contain"
+                  className="max-h-[65vh] w-full"
+                  imgClassName="max-h-[65vh] w-auto max-w-full mx-auto"
                 />
               </div>
 

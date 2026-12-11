@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { reportFieldIssue } from "./fieldIssues";
 import { numberHint, wantsDecimalKeypad } from "./numberSanity";
 import {
@@ -21,7 +21,15 @@ import {
   type VoiceConflict,
   type VoiceDraftResult,
 } from "./voiceDraft";
-import { VoiceConflictRow, VoiceFilledMark, VoiceRecapCard } from "./VoiceRecapCard";
+const VoiceRecapCard = lazy(() =>
+  import("./VoiceRecapCard").then((m) => ({ default: m.VoiceRecapCard })),
+);
+const VoiceConflictRow = lazy(() =>
+  import("./VoiceRecapCard").then((m) => ({ default: m.VoiceConflictRow })),
+);
+const VoiceFilledMark = lazy(() =>
+  import("./VoiceRecapCard").then((m) => ({ default: m.VoiceFilledMark })),
+);
 import { PHOTO_CAP } from "./photoCap";
 import {
   AUTO_RETRY_DELAYS_MS,
@@ -66,7 +74,9 @@ import {
   safeButtonAccent,
   secondaryBtn,
 } from "./checkinStyles";
-import { SignaturePad } from "@/recap/SignaturePad";
+const SignaturePad = lazy(() =>
+  import("@/recap/SignaturePad").then((m) => ({ default: m.SignaturePad })),
+);
 import {
   clerkFirstNameError,
   clerkFirstNameValue,
@@ -80,9 +90,11 @@ import {
   engagementsFromSamplesGiven,
   templateHasConsumersSampledField,
 } from "@/recap/engagementsFromSamples";
-import {
-  DropOffLocationsField,
-} from "@/recap/DropOffLocationsField";
+const DropOffLocationsField = lazy(() =>
+  import("@/recap/DropOffLocationsField").then((m) => ({
+    default: m.DropOffLocationsField,
+  })),
+);
 import {
   isDropOffLocationsField,
   parseDropOffLocations,
@@ -212,7 +224,12 @@ import {
   useCoBrandRecap,
   type CoBrandOptions,
 } from "./coBrandRecap";
-import { CoBrandSections, CoBrandToggleCard } from "./CoBrandRecapCards";
+const CoBrandToggleCard = lazy(() =>
+  import("./CoBrandRecapCards").then((m) => ({ default: m.CoBrandToggleCard })),
+);
+const CoBrandSections = lazy(() =>
+  import("./CoBrandRecapCards").then((m) => ({ default: m.CoBrandSections })),
+);
 import { isFieldShown, withoutHiddenValues } from "./fieldConditions";
 import {
   formatPayableMiles,
@@ -719,20 +736,26 @@ export default function RecapForm({
   };
   const voiceMark = (id: string) =>
     voiceFilled[id] !== undefined && sameAnswer(values[id], voiceFilled[id]) ? (
-      <VoiceFilledMark check={voiceCheck.has(id)} />
+      <Suspense fallback={null}>
+        <VoiceFilledMark check={voiceCheck.has(id)} />
+      </Suspense>
     ) : null;
   const voiceProductMark = (id: string) =>
     voiceProducts[id] !== undefined && sameAnswer(samples[id], voiceProducts[id]) ? (
-      <VoiceFilledMark check={false} />
+      <Suspense fallback={null}>
+        <VoiceFilledMark check={false} />
+      </Suspense>
     ) : null;
   const voiceConflictFor = (kind: VoiceConflict["kind"], id: string) => {
     const conflict = voiceConflicts.find((c) => c.kind === kind && c.id === id);
     return conflict ? (
-      <VoiceConflictRow
-        proposed={conflict.proposed}
-        onReplace={() => replaceWithVoice(conflict)}
-        onKeep={() => dropVoiceConflict(conflict)}
-      />
+      <Suspense fallback={null}>
+        <VoiceConflictRow
+          proposed={conflict.proposed}
+          onReplace={() => replaceWithVoice(conflict)}
+          onKeep={() => dropVoiceConflict(conflict)}
+        />
+      </Suspense>
     ) : null;
   };
 
@@ -2419,24 +2442,28 @@ export default function RecapForm({
         </div>
       ) : null}
       {!isPhotosOnly ? (
-        <CoBrandToggleCard
-          state={coBrand}
-          hostName={brandName}
-          accent={accent}
-          cardStyle={card}
-          headingStyle={h2}
-        />
+        <Suspense fallback={null}>
+          <CoBrandToggleCard
+            state={coBrand}
+            hostName={brandName}
+            accent={accent}
+            cardStyle={card}
+            headingStyle={h2}
+          />
+        </Suspense>
       ) : null}
       {token && !isPhotosOnly ? (
         <div style={card}>
-          <VoiceRecapCard
-            origin={apiOrigin()}
-            code={code}
-            session={token}
-            accent={accent}
-            onDraft={onVoiceDraft}
-            onTextOnly={onVoiceTextOnly}
-          />
+          <Suspense fallback={null}>
+            <VoiceRecapCard
+              origin={apiOrigin()}
+              code={code}
+              session={token}
+              accent={accent}
+              onDraft={onVoiceDraft}
+              onTextOnly={onVoiceTextOnly}
+            />
+          </Suspense>
           {!showProductGrid
             ? voiceConflicts
                 .filter((c) => c.kind === "product")
@@ -2573,36 +2600,38 @@ export default function RecapForm({
         : null}
 
       {!isPhotosOnly ? (
-        <CoBrandSections
-        state={coBrand}
-        cardStyle={card}
-        headingStyle={h2}
-        renderField={({ brand, field, value, onChange, sampleQtys, onSampleQtyChange }) => {
-          const photoCategory = coBrandPhotoCategory(brand.tenantId, field.id);
-          return (
-            <FieldInput
-              field={field}
-              value={value}
-              accent={brand.primaryColor || accent}
-              onChange={onChange}
-              onAddPhotos={(files) => void uploadFiles(files, photoCategory)}
-              photos={photos.filter((p) => p.category === photoCategory)}
-              onRemovePhoto={removePhoto}
-              onKeepPhoto={keepPhotoCheck}
-              products={brand.products}
-              sampleQtys={sampleQtys}
-              onSampleQtyChange={onSampleQtyChange}
-              qtyContextName={brand.name}
-              qtyLabel={template.sampleQtyLabel}
-              qtyTotalLabel={template.sampleQtyTotalLabel}
-              registerCameraTrigger={
-                isPhotoType(field.type) ? registerCameraTrigger : undefined
-              }
-              cameraTriggerKey={photoCategory}
-            />
-          );
-        }}
-      />
+        <Suspense fallback={null}>
+          <CoBrandSections
+          state={coBrand}
+          cardStyle={card}
+          headingStyle={h2}
+          renderField={({ brand, field, value, onChange, sampleQtys, onSampleQtyChange }) => {
+            const photoCategory = coBrandPhotoCategory(brand.tenantId, field.id);
+            return (
+              <FieldInput
+                field={field}
+                value={value}
+                accent={brand.primaryColor || accent}
+                onChange={onChange}
+                onAddPhotos={(files) => void uploadFiles(files, photoCategory)}
+                photos={photos.filter((p) => p.category === photoCategory)}
+                onRemovePhoto={removePhoto}
+                onKeepPhoto={keepPhotoCheck}
+                products={brand.products}
+                sampleQtys={sampleQtys}
+                onSampleQtyChange={onSampleQtyChange}
+                qtyContextName={brand.name}
+                qtyLabel={template.sampleQtyLabel}
+                qtyTotalLabel={template.sampleQtyTotalLabel}
+                registerCameraTrigger={
+                  isPhotoType(field.type) ? registerCameraTrigger : undefined
+                }
+                cameraTriggerKey={photoCategory}
+              />
+            );
+          }}
+        />
+        </Suspense>
       ) : null}
 
       {/* Full per-SKU qty grid only when there is no Products Sampled
@@ -2620,7 +2649,16 @@ export default function RecapForm({
               <div key={p.id}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 {p.imageUrl ? (
-                  <img src={p.imageUrl} alt="" style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover" }} />
+                  <img
+                    src={p.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover" }}
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
                 ) : null}
                 <span style={{ flex: "1 1 120px", fontSize: 14 }}>{p.name}</span>
                 <QuickCountSteppers
@@ -2724,7 +2762,12 @@ export default function RecapForm({
                     <img
                       src={p.imageUrl}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover" }}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                     />
                   ) : null}
                   <span style={{ flex: "1 1 120px", fontSize: 14 }}>{p.name}</span>
@@ -3333,11 +3376,16 @@ function MultiselectFieldInput({
                 <img
                   src={product.imageUrl}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   style={{
                     width: 34,
                     height: 34,
                     borderRadius: 8,
                     objectFit: "cover",
+                  }}
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
                   }}
                 />
               ) : null}
@@ -3436,15 +3484,17 @@ function FieldInput({
 
   if (isDropOffLocationsField(field)) {
     return (
-      <DropOffLocationsField
-        label={field.name}
-        value={typeof value === "string" ? value : Array.isArray(value) ? JSON.stringify(value) : ""}
-        onChange={(v) => onChange(v)}
-        products={products}
-        required={field.required}
-        theme="checkin"
-        accent={accent}
-      />
+      <Suspense fallback={null}>
+        <DropOffLocationsField
+          label={field.name}
+          value={typeof value === "string" ? value : Array.isArray(value) ? JSON.stringify(value) : ""}
+          onChange={(v) => onChange(v)}
+          products={products}
+          required={field.required}
+          theme="checkin"
+          accent={accent}
+        />
+      </Suspense>
     );
   }
 
@@ -3455,10 +3505,12 @@ function FieldInput({
           {field.name}
           {req}
         </label>
-        <SignaturePad
-          value={typeof value === "string" ? value : ""}
-          onChange={(v) => onChange(v)}
-        />
+        <Suspense fallback={null}>
+          <SignaturePad
+            value={typeof value === "string" ? value : ""}
+            onChange={(v) => onChange(v)}
+          />
+        </Suspense>
       </div>
     );
   }

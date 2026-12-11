@@ -28,6 +28,11 @@ import {
   buildRecapPhotosZipFilename,
   downloadRecapPhotosZip,
 } from "@/recap/recapPhotosZip";
+import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
 import { buildRepeatDemoHref } from "@/recap/repeatDemoUrl";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { recapFileKind, recapVideoPlayUrl } from "@/utils/recapFileUrl";
@@ -617,6 +622,66 @@ const PublicRecap: React.FC = () => {
   }));
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
 
+  const recapBriefText = (() => {
+    const lines = [
+      `${brandName} — ${recap.name}`,
+      [place || recap.address, fmtDate(recap.date)].filter(Boolean).join(" · "),
+      kpis.length > 0
+        ? kpis
+            .slice(0, 4)
+            .map((k) =>
+              `${k.label}: ${
+                typeof k.value === "number" && k.label.includes("$")
+                  ? `$${k.value.toFixed(2)}`
+                  : fmtNum(k.value)
+              }`,
+            )
+            .join(" · ")
+        : null,
+      (recap.samples ?? []).length > 0
+        ? `Products: ${(recap.samples ?? [])
+            .filter((s) => s.name)
+            .slice(0, 6)
+            .map((s) => `${s.name}${s.quantity != null ? ` (${s.quantity})` : ""}`)
+            .join(", ")}`
+        : null,
+      shareUrl ? `Recap link: ${shareUrl}` : null,
+    ].filter(Boolean);
+    return lines.join("\n");
+  })();
+
+  const handleExportRecapCsv = () => {
+    const rows: unknown[][] = [
+      ["Field Recap Export", recap.name],
+      ["Brand", brandName],
+      ["Date", recap.date ?? ""],
+      ["Location", place || recap.address || ""],
+      ["Status", recap.approved ? "Approved" : "Draft"],
+    ];
+    if (kpis.length > 0) {
+      rows.push([], ["Key Metrics"], ["Metric", "Value"]);
+      for (const k of kpis) rows.push([k.label, k.value ?? ""]);
+    }
+    if ((recap.samples ?? []).length > 0) {
+      rows.push([], ["Products Sampled"], ["Product", "Quantity"]);
+      for (const s of recap.samples ?? []) {
+        rows.push([s.name ?? "", s.quantity ?? ""]);
+      }
+    }
+    if ((recap.fields ?? []).length > 0) {
+      rows.push([], ["Recap Fields"], ["Section", "Field", "Value"]);
+      for (const f of recap.fields ?? []) {
+        if (!f.value && !f.imageUrl) continue;
+        rows.push([f.section, f.name, f.value || f.imageUrl || ""]);
+      }
+    }
+    const csv = rows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n");
+    downloadCsvFile(
+      sanitizeCsvFilename(`${brandName}-${recap.name}`, "recap"),
+      csv,
+    );
+  };
+
   return (
     <>
       {shell(
@@ -924,6 +989,30 @@ const PublicRecap: React.FC = () => {
               color: "var(--recap-text, #14160f)",
             }}
           />
+          <CopyMorphButton
+            text={recapBriefText}
+            label="Copy Recap Brief"
+            copiedLabel="Brief copied"
+            className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold"
+            style={{
+              background: "transparent",
+              border: "1px solid var(--recap-border, #e2e4d8)",
+              color: "var(--recap-text, #14160f)",
+            }}
+          />
+          <button
+            type="button"
+            onClick={handleExportRecapCsv}
+            className="no-print print:hidden px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition hover:opacity-85"
+            style={{
+              background: "transparent",
+              border: "1px solid var(--recap-border, #e2e4d8)",
+              color: "var(--recap-text, #14160f)",
+            }}
+            title="Export recap metrics, SKUs, and field responses as CSV"
+          >
+            Export CSV
+          </button>
           {photos.length > 0 && (
             <button
               type="button"

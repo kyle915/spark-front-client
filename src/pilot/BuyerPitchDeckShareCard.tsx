@@ -22,6 +22,7 @@ import { pitchPublicUrl } from "@/utils/publicHosts";
 import { thumbUrl } from "@/utils/thumb";
 import { downloadBuyerDeckPptx } from "@/public/pitch/buyerDeckPptx";
 import { fetchPublicPitchPayload } from "@/public/pitch/pitchDeckTypes";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 
 const META = { color: "var(--spark-text-meta)" } as const;
 const FIELD_STYLE = {
@@ -481,14 +482,14 @@ const DecksList: React.FC<
         {effectivePins.length > 0 ? (
           <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
             {effectivePins.slice(0, 8).map((p) => (
-              <img
+              <RecapPhotoImg
                 key={p.id}
-                src={thumbUrl(p.url, 400) || p.url}
+                displayUrl={thumbUrl(p.url, 400) || p.url}
+                rawUrl={p.url}
+                width={400}
                 alt={p.store || p.retailer || "Pinned photo"}
-                title={p.store || p.retailer || "Pinned photo"}
-                className="h-12 w-16 rounded-lg object-cover shrink-0"
+                className="h-12 w-16 rounded-lg overflow-hidden shrink-0"
                 style={{ border: "1px solid var(--spark-border)" }}
-                loading="lazy"
               />
             ))}
             {effectivePins.length > 8 ? (

@@ -806,11 +806,11 @@ textarea::placeholder {
   border-radius: var(--spark-radius-control, 8px);
   border: 1px solid var(--spark-border);
   background: transparent;
-  color: var(--spark-muted);
+  color: var(--spark-text-secondary);
   font-size: 0.875rem;
   cursor: pointer;
   text-decoration: none;
-  transition: color 0.15s ease, border-color 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .spark-btn-ghost:hover {
   color: var(--spark-text);

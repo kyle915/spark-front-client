@@ -1,9 +1,12 @@
-import React, { Suspense, useMemo, useState } from "react";
-import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useLazyLoadQuery, useMutation, useRelayEnvironment } from "react-relay/hooks";
 import {
   AlertTriangle,
   CheckCircle2,
+  Copy,
+  Download,
   ExternalLink,
+  Eye,
   ScanSearch,
   ShieldCheck,
   Trash2,
@@ -25,6 +28,19 @@ import type { ComplianceDocumentsMutationsAnalyzeMutation as AnalyzeType } from 
 import type { ComplianceDocumentsMutationsVerifyMutation as VerifyType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsVerifyMutation.graphql";
 import type { ComplianceDocumentsMutationsDeleteAdminMutation as DeleteType } from "@api/mutations/__generated__/ComplianceDocumentsMutationsDeleteAdminMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
+import { refreshSidebarCounts } from "@/hooks/useSidebarCounts";
+import {
+  downloadCsvFile,
+  escapeCsvCell,
+  sanitizeCsvFilename,
+} from "@/public/pitch/pitchCsvExport";
+
+const LazySparkOverlay = lazy(() => import("@/shared/SparkOverlay"));
+
+function isSafeHttpUrl(url: string | null | undefined): boolean {
+  return Boolean(url && /^https?:\/\//i.test(url.trim()));
+}
 
 type QueueFilter = "pending" | "expiring" | "expired" | "all";
 
@@ -40,6 +56,8 @@ const DOC_TYPES: Array<{ value: string; label: string }> = [
 
 const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
+  const tenantId = useAuthStore((s) => s.tenantId);
+  const relayEnv = useRelayEnvironment();
   const [filter, setFilter] = useState<QueueFilter>("pending");
   const [docType, setDocType] = useState("");
   const [search, setSearch] = useState("");
@@ -50,6 +68,35 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; label: string } | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    ambassadorName: string;
+    url: string;
+    isPdf: boolean;
+  } | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+      if (searchInputRef.current) {
+        e.preventDefault();
+        searchInputRef.current.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const vars = useMemo(
     () => ({
@@ -75,7 +122,7 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     const q = search.trim().toLowerCase();
     return (data.complianceDocumentsQueue ?? []).filter((d) => {
       if (filter === "expired" && d.expiryState !== "expired") return false;
-      if (filter === "expiring" && d.expiryState === "valid") return false;
+      if (filter === "expiring" && d.expiryState !== "expiring_soon") return false;
       if (!q) return true;
       return (
         d.ambassadorName.toLowerCase().includes(q) ||
@@ -111,7 +158,10 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
           out?.message || (decision === "VERIFY" ? "Credential verified." : "Credential rejected."),
           out?.success ? "success" : "error",
         );
-        if (out?.success) setFetchKey((k) => k + 1);
+        if (out?.success) {
+          setFetchKey((k) => k + 1);
+          void refreshSidebarCounts(relayEnv, tenantId);
+        }
       },
       onError: (err) => {
         setBusyId(null);
@@ -135,7 +185,10 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         if (extractedExp) {
           setExpiryOverrides((prev) => (prev[documentId] ? prev : { ...prev, [documentId]: extractedExp }));
         }
-        if (out?.success) setFetchKey((k) => k + 1);
+        if (out?.success) {
+          setFetchKey((k) => k + 1);
+          void refreshSidebarCounts(relayEnv, tenantId);
+        }
       },
       onError: (err) => {
         setScanningId(null);
@@ -158,7 +211,10 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
           out?.message || (out?.success ? "Document archived." : "Could not archive document."),
           out?.success ? "success" : "error",
         );
-        if (out?.success) setFetchKey((k) => k + 1);
+        if (out?.success) {
+          setFetchKey((k) => k + 1);
+          void refreshSidebarCounts(relayEnv, tenantId);
+        }
       },
       onError: (err) => {
         setBusyId(null);
@@ -275,10 +331,12 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             ))}
           </select>
           <input
+            ref={searchInputRef}
             type="search"
+            aria-label="Search compliance credentials"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search ambassador or doc…"
+            placeholder="Search ambassador or doc… (/)"
             className="rounded-lg px-3 py-1.5 text-xs min-w-[200px]"
             style={{
               background: "var(--spark-field-bg, var(--spark-surface))",
@@ -286,6 +344,58 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
               color: "var(--spark-text)",
             }}
           />
+          <button
+            type="button"
+            onClick={async () => {
+              const lines = [
+                `Compliance Queue Brief (${filter})`,
+                `Pending: ${summary.pendingCount} · Expiring <=30d: ${summary.expiringSoonCount} · Expired: ${summary.expiredCount}`,
+                `Showing ${rows.length} credential${rows.length === 1 ? "" : "s"}:`,
+                ...rows.slice(0, 12).map(
+                  (d) =>
+                    `- ${d.ambassadorName} · ${d.docTypeLabel} · ${d.verificationStatus}${d.expiresOn ? ` (exp ${d.expiresOn})` : ""}`,
+                ),
+              ];
+              try {
+                await navigator.clipboard.writeText(lines.join("\n"));
+                showAlert("Compliance brief copied.", "success");
+              } catch {
+                showAlert("Could not copy compliance brief.", "error");
+              }
+            }}
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Copy size={12} />
+            Copy Brief
+          </button>
+          <button
+            type="button"
+            disabled={rows.length === 0}
+            onClick={() => {
+              const csvRows: unknown[][] = [
+                ["Ambassador", "Email", "Document Type", "Title", "Verification Status", "Expiry State", "Expires On", "Reviewed By", "Rejection Reason"],
+                ...rows.map((d) => [
+                  d.ambassadorName,
+                  d.ambassadorEmail,
+                  d.docTypeLabel,
+                  d.title || d.originalFilename || d.docTypeLabel,
+                  d.verificationStatus,
+                  d.expiryState,
+                  d.expiresOn ?? "",
+                  d.verifiedByName ?? "",
+                  d.rejectionReason ?? "",
+                ]),
+              ];
+              downloadCsvFile(
+                sanitizeCsvFilename(`compliance-${filter}`, "credentials"),
+                csvRows.map((r) => r.map(escapeCsvCell).join(",")).join("\r\n"),
+              );
+            }}
+            className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+          >
+            <Download size={12} />
+            Export CSV
+          </button>
         </div>
       </div>
 
@@ -409,16 +519,34 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {doc.fileUrl ? (
-                      <a
-                        href={doc.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1 no-underline"
-                      >
-                        <ExternalLink size={12} />
-                        View file
-                      </a>
+                    {isSafeHttpUrl(doc.fileUrl) ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const safeUrl = (doc.fileUrl ?? "").trim();
+                            setPreviewDoc({
+                              title: doc.title || doc.originalFilename || doc.docTypeLabel,
+                              ambassadorName: doc.ambassadorName,
+                              url: safeUrl,
+                              isPdf: /\.pdf($|\?)/i.test(safeUrl),
+                            });
+                          }}
+                          className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Eye size={12} />
+                          Preview
+                        </button>
+                        <a
+                          href={doc.fileUrl!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="spark-btn-ghost !py-1.5 !px-2.5 !text-xs inline-flex items-center gap-1 no-underline"
+                          title="Open document in new tab"
+                        >
+                          <ExternalLink size={12} />
+                        </a>
+                      </>
                     ) : null}
                     <button
                       type="button"
@@ -533,6 +661,60 @@ const ComplianceQueueInner: React.FC<{ embedded?: boolean }> = ({ embedded = fal
           })}
         </div>
       )}
+
+      {previewDoc && isSafeHttpUrl(previewDoc.url) ? (
+        <Suspense fallback={null}>
+          <LazySparkOverlay
+            onClose={() => setPreviewDoc(null)}
+            size="lg"
+            label={`Preview ${previewDoc.title}`}
+          >
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold m-0 truncate">{previewDoc.title}</p>
+                  <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+                    {previewDoc.ambassadorName}
+                  </p>
+                </div>
+                <a
+                  href={previewDoc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs inline-flex items-center gap-1 no-underline"
+                >
+                  <ExternalLink size={12} />
+                  Open original
+                </a>
+              </div>
+              <div
+                className="rounded-xl overflow-hidden flex items-center justify-center min-h-[320px] max-h-[70vh]"
+                style={{
+                  background: "var(--spark-surface-2)",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                {previewDoc.isPdf ? (
+                  <iframe
+                    src={previewDoc.url}
+                    title={previewDoc.title}
+                    className="w-full h-[65vh] border-0"
+                  />
+                ) : (
+                  <img
+                    src={previewDoc.url}
+                    alt={previewDoc.title}
+                    className="max-h-[68vh] w-auto max-w-full object-contain"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          </LazySparkOverlay>
+        </Suspense>
+      ) : null}
 
       {deleteTarget ? (
         <SparkConfirm

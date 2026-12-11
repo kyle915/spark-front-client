@@ -10,6 +10,7 @@ import {
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import { ArrowUpDown, Check, Copy, Download, Plus, Table2 } from "lucide-react";
 import Layout from "@/layout/Layout";
+import { PanelSkeleton } from "@/layout/PageSkeletons";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { escapeCsvCell } from "@/lib/sparkChart";
@@ -3581,16 +3582,7 @@ export default function SparkReceipts() {
         ) : null}
 
         {/* Campaign list */}
-        <Suspense
-          fallback={
-            <div
-              className="spark-card p-8 text-center text-sm"
-              style={{ color: "var(--spark-text-meta)" }}
-            >
-              Loading campaigns…
-            </div>
-          }
-        >
+        <Suspense fallback={<PanelSkeleton label="Loading campaigns" />}>
           <CampaignList
             tenantId={tenantId}
             refreshKey={campaignsKey}
@@ -3655,16 +3647,7 @@ export default function SparkReceipts() {
               })}
             </div>
 
-            <Suspense
-              fallback={
-                <div
-                  className="spark-card p-8 text-center text-sm"
-                  style={{ color: "var(--spark-text-meta)" }}
-                >
-                  Loading submissions…
-                </div>
-              }
-            >
+            <Suspense fallback={<PanelSkeleton label="Loading submissions" />}>
               <SubmissionsQueue
                 key={`${selected.id}:${tab}`}
                 campaignId={selected.id}

@@ -63,7 +63,7 @@ const Body: React.FC<Props> = ({ startDate, endDate, tenantId, ambassadorUuid, h
   const data = useLazyLoadQuery<ShiftsQueryType>(
     PayrollTimesheetShiftsQuery,
     { startDate, endDate, ambassadorUuid, tenantId: tenantId || null },
-    { fetchPolicy: "network-only", fetchKey },
+    { fetchPolicy: fetchKey === 0 ? "store-and-network" : "network-only", fetchKey },
   );
   const shifts = data.payrollTimesheetShifts ?? [];
   if (shifts.length === 0) {

@@ -8,7 +8,11 @@ import { AccountMapQuery } from "@/api/queries/AccountMapQuery";
 import type { AccountMapQuery as AccountMapQueryType } from "@api/queries/__generated__/AccountMapQuery.graphql";
 import { isPlottable, type LatLng } from "@/shared/map/mapFit";
 import { getGoogleMapsApiKey } from "@/shared/map/mapsApiKey";
-import { PhotoLightbox, type PhotoLightboxItem } from "@/shared/PhotoLightbox";
+import type { PhotoLightboxItem } from "@/shared/PhotoLightbox";
+
+const PhotoLightbox = lazy(() =>
+  import("@/shared/PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })),
+);
 import SparkSheet from "@/shared/SparkSheet";
 import SparkThumb from "@/shared/SparkThumb";
 import { TerritoryScopeBadge } from "@/shared/TerritoryScopeBadge";
@@ -455,13 +459,15 @@ const HappeningTodaySheet: React.FC<HappeningTodaySheetProps> = ({
       </SparkSheet>
 
       {lightboxIdx !== null && lightboxPhotos.length > 0 ? (
-        <PhotoLightbox
-          photos={lightboxPhotos}
-          index={lightboxIdx}
-          loop={lightboxPhotos.length > 1}
-          onClose={() => setLightboxIdx(null)}
-          onStep={setLightboxIdx}
-        />
+        <Suspense fallback={null}>
+          <PhotoLightbox
+            photos={lightboxPhotos}
+            index={lightboxIdx}
+            loop={lightboxPhotos.length > 1}
+            onClose={() => setLightboxIdx(null)}
+            onStep={setLightboxIdx}
+          />
+        </Suspense>
       ) : null}
     </>
   );

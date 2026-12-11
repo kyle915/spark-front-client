@@ -16,6 +16,7 @@ import { FusedKpiHeaderBand } from "@/components/charts/FusedKpiHeaderBand";
 import type { FusedKpiTabItem } from "@/components/charts/fusedKpiTabs";
 import { PLAN_CHANNELS, isPlanChannelKey } from "./planChannels";
 import { isPureCaseDropChannels } from "./planHealth";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 
 export interface PlanResultsTargets {
   name: string;
@@ -555,11 +556,14 @@ export const PlanResultsTab: React.FC<{
                 className="group relative aspect-square rounded-xl overflow-hidden cursor-pointer text-left"
                 style={{ border: "1px solid var(--spark-border)" }}
               >
-                <img
-                  src={p.url}
+                <RecapPhotoImg
+                  displayUrl={p.url}
+                  rawUrl={p.url}
+                  width={400}
+                  preferDirectThumb
                   alt={p.caption || p.venue || "Activation proof photo"}
-                  loading="lazy"
-                  className="w-full h-full object-cover transition group-hover:scale-105"
+                  className="w-full h-full"
+                  imgClassName="transition group-hover:scale-105"
                 />
                 {p.venue ? (
                   <span

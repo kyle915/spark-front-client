@@ -17,6 +17,7 @@ import {
   useBuyerPackStore,
 } from "@/store/buyerPackStore";
 import { useStoreSheetStore } from "@/store/storeSheetStore";
+import RecapPhotoImg from "@/recap/RecapPhotoImg";
 
 export type InsightsData = NonNullable<
   InsightsQueryType["response"]["tenantProgramDashboardInsights"]
@@ -1140,21 +1141,27 @@ export const ShelfBeforeAfterPanel: React.FC<{
                 background: "#14160F",
               }}
             >
-              <img
-                src={active.afterPhotoUrl!}
+              <RecapPhotoImg
+                displayUrl={active.afterPhotoUrl!}
+                rawUrl={active.afterPhotoUrl!}
+                width={800}
+                fit="contain"
+                darkSurface
                 alt={`Latest shelf at ${active.storeName} (${active.afterPhotoDate ?? ""})`}
-                className="absolute inset-0 w-full h-full object-contain"
-                loading="lazy"
+                className="absolute inset-0 w-full h-full"
               />
               <div
                 className="absolute inset-0 overflow-hidden"
                 style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
               >
-                <img
-                  src={active.beforePhotoUrl!}
+                <RecapPhotoImg
+                  displayUrl={active.beforePhotoUrl!}
+                  rawUrl={active.beforePhotoUrl!}
+                  width={800}
+                  fit="contain"
+                  darkSurface
                   alt={`Earlier shelf at ${active.storeName} (${active.beforePhotoDate ?? ""})`}
-                  className="w-full h-full object-contain"
-                  loading="lazy"
+                  className="w-full h-full"
                 />
               </div>
               <div

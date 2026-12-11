@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-10s35o",
+    date: "December 10, 2026",
+    title: "Ask Spark & MCP Scorecard Fix, Full Territory Parity, Off-Thread Async/AI Sweep, Ops Safety Guards & Complete Admin Ledger Parity",
+    staffOnly: true,
+    items: [
+      "Fixed `spark_mcp/tools.py` `get_sku_scorecard` attribute crash (`retailer_name`/`demos_count`/`samples_count`), wired territory & distributor intersection across `ToolContext` + `brand_chat` (keeping `stream_instructions` static for prompt caching, fixing `_NON_NUMERIC_IDIOM_RE` grounding, and blocking distributor consolidated cost/POS leaks), added `states`/`chains` territory parity across 10 GraphQL report/POS/buyer/cost/explain resolvers, and completed the `utils/db.py:run_offthread` Hypercorn sweep + parallel recap AI (`recaps/recap_ai.py`), 4-way SKU ref loader (`tenants/brand_kit_studio.py`), `small=True` micro-JSON, and public/BI caching.",
+      "Collapsed frontend Relay waterfalls (`SparkInbox`, `InboxDetailPane`, `SparkUpcomingEvents`, non-blocking `FileRecapCategoriesLoader`), fixed the broken `/map` 404 link in `FieldReorderLeadsCard` + `AppRoutes` redirect + `prefetchHotRelayData` + `SparkMobileDock` warmup, lazy-split `RecapForm`, `SparkWalkups`, `SparkRecapCreate`, and 6 `PhotoLightbox` consumers, and hardened `SparkCalendar` (`canReschedule={!isClient}` + booked-drop `SparkConfirm`), `SparkToday` (skipping GPS pings for clients), and `SparkLiveBoard` (unblocked cross-brand All Clients + `SparkConfirm` before rescue SMS cascades).",
+      "Rolled out `<RecapPhotoImg>` & `onError` fallbacks across all remaining proof/packshot/avatar sites, added Quick-Peek decline badge sync + Copy Recap Brief + PublicStoreDossier `.zip`/sorting/uncapped visits/enriched CSV + CampaignReportView sorting/`/`, fixed `PhotoWallPage` optimistic pinning + Photo Manifest CSV, upgraded `SparkWeeklySummaries` (`!dirty` sync, status pills, CSV) and Brand Kit (`TrainingStudioTab` `SparkConfirm` guards, sortable `ReadinessRosterTab` + bulk nudge + CSV, `Copy BA Prep Brief`), fixed `SparkComplianceQueue` `expiring_soon` filter + inline doc preview modal, fixed `SparkPeople` walk-up placeholder email suppression + token lookup + sorting, and upgraded `SparkWalkups`, `SparkPayments`, `SparkJobs`, `TalentDirectoryTable`, `MarketTable`, `overflow-x-auto`, and `PanelSkeleton` loaders.",
+    ],
+  },
+  {
     id: "2026-12-10s34o",
     date: "December 10, 2026",
     title: "Universal HEIC Vision & PDF Fix, Off-Thread AI/PDF Resolvers, Territory Comment Insights & Full Operational Triage Upgrades",
@@ -433,6 +444,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-10s35o",
+  "2026-12-10s35",
   "2026-12-10s34o",
   "2026-12-10s34",
   "2026-12-10s33o",

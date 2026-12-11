@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, type ChangeEvent } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
   BookOpen,
@@ -32,6 +32,8 @@ import type { BrandTrainingStudioMutationsDeleteResourceMutation as DeleteResTyp
 import type { BrandTrainingStudioMutationsSaveQuizMutation as SaveQuizType } from "@api/mutations/__generated__/BrandTrainingStudioMutationsSaveQuizMutation.graphql";
 import type { BrandTrainingStudioMutationsDraftQuizAiMutation as DraftQuizType } from "@api/mutations/__generated__/BrandTrainingStudioMutationsDraftQuizAiMutation.graphql";
 import { uploadBrandAsset } from "./uploadBrandAsset";
+
+const LazySparkConfirm = lazy(() => import("@/shared/SparkConfirm"));
 
 const FIELD_STYLE: React.CSSProperties = {
   background: "var(--spark-field-bg, var(--spark-surface-2))",
@@ -89,6 +91,11 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
   const [attestationText, setAttestationText] = useState(studio.attestationText || "");
   const [bumpVersionOnQuizSave, setBumpVersionOnQuizSave] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [pendingDeleteResource, setPendingDeleteResource] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [confirmOverwriteQuiz, setConfirmOverwriteQuiz] = useState(false);
 
   // Add/edit resource draft
   const [resTitle, setResTitle] = useState("");
@@ -230,6 +237,7 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
     commitDelRes({
       variables: { tenantId, resourceId },
       onCompleted: (res) => {
+        setPendingDeleteResource(null);
         if (!res.deleteTrainingResource.success) {
           showAlert(res.deleteTrainingResource.message, "error");
           return;
@@ -237,11 +245,15 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
         showAlert("Resource removed.", "success");
         reload();
       },
-      onError: (err) => showAlert(err.message, "error"),
+      onError: (err) => {
+        setPendingDeleteResource(null);
+        showAlert(err.message, "error");
+      },
     });
   };
 
-  const handleGenerateQuizAi = () => {
+  const runGenerateQuizAi = () => {
+    setConfirmOverwriteQuiz(false);
     commitAiQuiz({
       variables: { tenantId },
       onCompleted: (res) => {
@@ -268,6 +280,14 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
       },
       onError: (err) => showAlert(err.message, "error"),
     });
+  };
+
+  const handleGenerateQuizAi = () => {
+    if (questions.length > 0) {
+      setConfirmOverwriteQuiz(true);
+      return;
+    }
+    runGenerateQuizAi();
   };
 
   const handleSaveQuiz = () => {
@@ -562,7 +582,9 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
                     <button
                       type="button"
                       disabled={deletingRes}
-                      onClick={() => handleDeleteResource(res.id)}
+                      onClick={() =>
+                        setPendingDeleteResource({ id: res.id, title: res.title })
+                      }
                       aria-label={`Remove ${res.title}`}
                       className="p-1.5 rounded-lg cursor-pointer opacity-70 hover:opacity-100"
                       style={{ color: "var(--spark-text-meta)" }}
@@ -848,6 +870,36 @@ export const TrainingStudioTab: React.FC<{ tenantId: string }> = ({ tenantId }) 
           </section>
         </div>
       </div>
+
+      {pendingDeleteResource ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker="Training media"
+            title={`Remove "${pendingDeleteResource.title}"?`}
+            body="Ambassadors will no longer see this guide on the public Brand Hub. You can re-upload it at any time."
+            confirmLabel="Remove resource"
+            busy={deletingRes}
+            onConfirm={() => handleDeleteResource(pendingDeleteResource.id)}
+            onCancel={() => setPendingDeleteResource(null)}
+          />
+        </Suspense>
+      ) : null}
+
+      {confirmOverwriteQuiz ? (
+        <Suspense fallback={null}>
+          <LazySparkConfirm
+            tone="danger"
+            kicker="AI quiz draft"
+            title="Replace current quiz questions?"
+            body={`Drafting a new quiz with AI will replace your ${questions.length} current question${questions.length === 1 ? "" : "s"} in the editor. Live certifications stay unchanged until you click Save readiness check.`}
+            confirmLabel="Replace draft"
+            busy={draftingQuiz}
+            onConfirm={runGenerateQuizAi}
+            onCancel={() => setConfirmOverwriteQuiz(false)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };
