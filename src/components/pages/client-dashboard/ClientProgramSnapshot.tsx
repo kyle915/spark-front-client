@@ -32,6 +32,13 @@ import {
 const fmtNum = (v: number | null | undefined) =>
   typeof v === "number" ? v.toLocaleString() : "—";
 
+const EMPTY_DASHBOARD_METRICS = {
+  totalEvents: 0,
+  consumersSampled: 0,
+  purchaseIntent: 0,
+  purchaseIntentBase: 0,
+};
+
 export interface ClientProgramSnapshotProps {
   tenantId: string;
   /** Controlled horizon lifted into SparkClientDashboard (falls back to internal state when omitted). */
@@ -122,9 +129,9 @@ export const ClientProgramSnapshot: React.FC<ClientProgramSnapshotProps> = ({
     { fetchPolicy: "store-or-network" },
   );
 
-  const m = snapshotData.currentDashboard.metrics;
-  const prior = snapshotData.priorDashboard.metrics;
-  const convKpis = snapshotData.tenantConversionKpis;
+  const m = snapshotData?.currentDashboard?.metrics ?? EMPTY_DASHBOARD_METRICS;
+  const prior = snapshotData?.priorDashboard?.metrics ?? EMPTY_DASHBOARD_METRICS;
+  const convKpis = snapshotData?.tenantConversionKpis;
   const sold = convKpis?.sold ?? 0;
   const convSampled = convKpis?.engagements ?? 0;
   const convPct = convKpis?.pct ?? null;

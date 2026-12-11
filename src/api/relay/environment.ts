@@ -180,7 +180,9 @@ function clearStaleSession(hadToken: boolean): void {
 async function postGraphQLOnce(
   payload: Record<string, unknown>,
   token: string | null,
+  keepalive = false,
 ): Promise<GraphQLResponse> {
+  const body = JSON.stringify(payload);
   const response = await fetch(import.meta.env.VITE_GRAPHQL_ENDPOINT, {
     method: "POST",
     headers: {
@@ -188,7 +190,8 @@ async function postGraphQLOnce(
       ...(token ? { Authorization: `JWT ${token}` } : {}),
       ...selectedTenantHeader(),
     },
-    body: JSON.stringify(payload),
+    body,
+    ...(keepalive && body.length < 60_000 ? { keepalive: true } : {}),
   });
 
   // A bare HTTP 429 (no JSON body) reads as the GraphQL-level refusal.
@@ -259,15 +262,37 @@ async function postGraphQLWithApq(
   return first;
 }
 
+async function postGraphQLMutation(
+  query: string,
+  variables: Variables,
+  token: string | null,
+  operationName?: string,
+): Promise<GraphQLResponse> {
+  const opName = operationName || inferOperationName(query);
+  return postGraphQLOnce(
+    {
+      query,
+      ...(opName ? { operationName: opName } : {}),
+      variables,
+    },
+    token,
+    true,
+  );
+}
+
 async function fetchGraphQLRaw(
   query: string,
   variables: Variables,
   operationName?: string,
+  operationKind: "query" | "mutation" | "subscription" = "query",
 ): Promise<GraphQLResponse> {
   const token =
     sanitizeToken(readLocalStorage("@token")) ??
     sanitizeToken(useAuthStore.getState().token);
-  const result = await postGraphQLWithApq(query, variables, token, operationName);
+  const result =
+    operationKind === "mutation"
+      ? await postGraphQLMutation(query, variables, token, operationName)
+      : await postGraphQLWithApq(query, variables, token, operationName);
 
   // Terms not accepted yet (LEGAL_ACCEPTANCE_REQUIRED): show the clickwrap.
   noteLegalGate(result);
@@ -288,12 +313,10 @@ async function fetchGraphQLRaw(
       return result;
     }
 
-    const retried = await postGraphQLWithApq(
-      query,
-      variables,
-      newToken,
-      operationName,
-    );
+    const retried =
+      operationKind === "mutation"
+        ? await postGraphQLMutation(query, variables, newToken, operationName)
+        : await postGraphQLWithApq(query, variables, newToken, operationName);
     noteLegalGate(retried);
     const retriedBody = retried as { errors?: unknown };
     if (isAuthErrors(retriedBody.errors)) {
@@ -381,9 +404,15 @@ export async function executeAuthenticatedGraphQL<
           query,
           variables,
           force: Boolean(options.bypassCache),
-          execute: () => fetchGraphQLRaw(query, variables, options.operationName),
+          execute: () =>
+            fetchGraphQLRaw(query, variables, options.operationName, operationKind),
         })
-      : await fetchGraphQLRaw(query, variables, options.operationName);
+      : await fetchGraphQLRaw(
+          query,
+          variables,
+          options.operationName,
+          operationKind,
+        );
   const checked = surfaceGuardrail(operationKind, raw);
   const typed = checked as unknown as AuthenticatedGraphQLResult<TData>;
   if (operationKind === "mutation" && !typed.errors?.length && typed.data != null) {
@@ -409,9 +438,10 @@ function fetchRelay(
           query: queryText,
           variables,
           force: Boolean(cacheConfig?.force),
-          execute: () => fetchGraphQLRaw(queryText, variables, params.name),
+          execute: () =>
+            fetchGraphQLRaw(queryText, variables, params.name, params.operationKind),
         })
-      : fetchGraphQLRaw(queryText, variables, params.name);
+      : fetchGraphQLRaw(queryText, variables, params.name, params.operationKind);
   const pending = rawPromise.then((response) => {
     const checked = surfaceGuardrail(params.operationKind, response);
     const body = checked as { errors?: unknown };

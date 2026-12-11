@@ -688,6 +688,89 @@ function buildGraphqlData(
     };
   }
 
+  if (
+    op === "ClientProgramSnapshotQuery" ||
+    queryText.includes("currentDashboard: eventDashboard")
+  ) {
+    return {
+      currentDashboard: {
+        metrics: {
+          totalEvents: 0,
+          consumersSampled: 0,
+          purchaseIntent: 0,
+          purchaseIntentBase: 0,
+        },
+      },
+      priorDashboard: {
+        metrics: {
+          totalEvents: 0,
+          consumersSampled: 0,
+          purchaseIntent: 0,
+          purchaseIntentBase: 0,
+        },
+      },
+      tenantConversionKpis: {
+        sold: 312,
+        engagements: 810,
+        pct: 38.5,
+        previousSold: 260,
+        previousEngagements: 760,
+        previousPct: 34.1,
+        recaps: 18,
+        previousRecaps: 14,
+      },
+      tenantRequestsRollup: {
+        byDay: [],
+        topRetailers: [],
+      },
+    };
+  }
+
+  if (
+    op === "ProgramPerformanceStageQuery" ||
+    queryText.includes("currentBreakdown: tenantConsumerBreakdown")
+  ) {
+    return {
+      currentBreakdown: {
+        total: 810,
+        recaps: 18,
+        byStore: [
+          {
+            label: "Whole Foods #104 — Austin, TX",
+            kind: "named",
+            consumers: 420,
+          },
+          {
+            label: "Sprouts #218 — Denver, CO",
+            kind: "named",
+            consumers: 390,
+          },
+        ],
+      },
+      priorBreakdown: {
+        total: 690,
+        recaps: 14,
+      },
+      tenantConversionKpis: {
+        sold: 312,
+        engagements: 810,
+        pct: 38.5,
+        previousSold: 260,
+        previousEngagements: 760,
+        previousPct: 34.1,
+        previousLabel: "prior 30d",
+        currentLabel: "This period",
+        sparseNote: null,
+        drySold: 0,
+        dryEngagements: 0,
+        dryRecaps: 0,
+        unpairedDryRecaps: 0,
+        recaps: 18,
+        previousRecaps: 14,
+      },
+    };
+  }
+
   if (queryText.includes("tenantConversionKpis")) {
     return {
       tenantConversionKpis: {

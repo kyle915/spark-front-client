@@ -412,6 +412,177 @@ export async function installSprintR2Mocks(
       });
     };
 
+    // ── Consolidated Client Home snapshot & performance stage queries ───────
+    if (
+      operationName === "ClientProgramSnapshotQuery" ||
+      queryText.includes("currentDashboard: eventDashboard")
+    ) {
+      const today = opsTodayYmd();
+      await fulfill({
+        currentDashboard: {
+          metrics: {
+            totalEvents: 18,
+            consumersSampled: 1290,
+            purchaseIntent: 74.2,
+            purchaseIntentBase: 900,
+          },
+        },
+        priorDashboard: {
+          metrics: {
+            totalEvents: 14,
+            consumersSampled: 980,
+            purchaseIntent: 69.5,
+            purchaseIntentBase: 900,
+          },
+        },
+        tenantConversionKpis: {
+          sold: 492,
+          engagements: 1290,
+          pct: 38.1,
+          previousSold: 380,
+          previousEngagements: 1090,
+          previousPct: 34.9,
+          recaps: 18,
+          previousRecaps: 14,
+        },
+        tenantRequestsRollup: {
+          byDay: [
+            { date: mondayWeeksAgo(2), count: 2 },
+            { date: mondayWeeksAgo(1), count: 2 },
+            { date: today, count: 2 },
+          ],
+          topRetailers: [
+            { name: "Whole Foods Market", count: 3 },
+            { name: "Sprouts Farmers Market", count: 2 },
+          ],
+        },
+      });
+      return;
+    }
+
+    if (
+      operationName === "ProgramPerformanceStageQuery" ||
+      queryText.includes("currentBreakdown: tenantConsumerBreakdown")
+    ) {
+      if (state.chartMode === "empty") {
+        await fulfill({
+          currentBreakdown: {
+            total: 0,
+            recaps: 0,
+            byStore: [],
+          },
+          priorBreakdown: {
+            total: 0,
+            recaps: 0,
+          },
+          tenantConversionKpis: {
+            sold: 0,
+            engagements: 0,
+            pct: null,
+            previousSold: 0,
+            previousEngagements: 0,
+            previousPct: null,
+            drySold: 0,
+            dryEngagements: 0,
+            dryRecaps: 0,
+            unpairedDryRecaps: 0,
+            recaps: 0,
+            previousRecaps: 0,
+            sparseNote: null,
+            currentLabel: "This period",
+            previousLabel: "prior window",
+          },
+        });
+        return;
+      }
+
+      if (state.chartMode === "single") {
+        await fulfill({
+          currentBreakdown: {
+            total: 145,
+            recaps: 2,
+            byStore: [
+              {
+                label: "Whole Foods #104 — Austin, TX",
+                kind: "named",
+                consumers: 145,
+              },
+            ],
+          },
+          priorBreakdown: {
+            total: 108,
+            recaps: 2,
+          },
+          tenantConversionKpis: {
+            sold: 492,
+            engagements: 1290,
+            pct: 38.1,
+            previousSold: 380,
+            previousEngagements: 1090,
+            previousPct: 34.9,
+            drySold: 0,
+            dryEngagements: 0,
+            dryRecaps: 0,
+            unpairedDryRecaps: 0,
+            recaps: 18,
+            previousRecaps: 14,
+            sparseNote: null,
+            currentLabel: "This period",
+            previousLabel: "prior window",
+          },
+        });
+        return;
+      }
+
+      const total = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.consumers, 0);
+      const recaps = R2_WEEKLY_BUCKETS.reduce((s, w) => s + w.recaps, 0);
+      await fulfill({
+        currentBreakdown: {
+          total,
+          recaps,
+          byStore: [
+            {
+              label: "Whole Foods #104 — Austin, TX",
+              kind: "named",
+              consumers: 480,
+            },
+            {
+              label: "Sprouts #218 — Denver, CO",
+              kind: "named",
+              consumers: 350,
+            },
+            {
+              label: "Publix #412 — Tampa, FL",
+              kind: "named",
+              consumers: 270,
+            },
+          ],
+        },
+        priorBreakdown: {
+          total: 960,
+          recaps: 15,
+        },
+        tenantConversionKpis: {
+          sold: 492,
+          engagements: 1290,
+          pct: 38.1,
+          previousSold: 380,
+          previousEngagements: 1090,
+          previousPct: 34.9,
+          drySold: 0,
+          dryEngagements: 0,
+          dryRecaps: 0,
+          unpairedDryRecaps: 0,
+          recaps: 18,
+          previousRecaps: 14,
+          sparseNote: null,
+          currentLabel: "This period",
+          previousLabel: "prior window",
+        },
+      });
+      return;
+    }
+
     // ── R2-Charts: ConsumerBreakdownQuery & ConsumersPerEventQuery ──────────
     if (
       operationName === "ConsumerBreakdownQuery" ||
@@ -805,6 +976,9 @@ export async function installSprintR2Mocks(
       queryText.includes("tenantPhotoGallery(")
     ) {
       if (state.fieldProofMode === "populated") {
+        const statesFilter = Array.isArray(variables.states)
+          ? (variables.states as string[]).map((s) => s.toUpperCase())
+          : [];
         const stateFilter =
           typeof variables.state === "string"
             ? variables.state.toUpperCase()
@@ -835,7 +1009,9 @@ export async function installSprintR2Mocks(
         ];
         const filtered = stateFilter
           ? allPhotos.filter((p) => p.state === stateFilter)
-          : allPhotos;
+          : statesFilter.length > 0
+            ? allPhotos.filter((p) => statesFilter.includes(p.state))
+            : allPhotos;
         await fulfill({
           tenantPhotoGallery: {
             total: filtered.length,
