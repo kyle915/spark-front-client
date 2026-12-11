@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s37o",
+    date: "December 11, 2026",
+    title: "Strength of Nature (Motions Xpress) Client Workspace, Event Recap & Walk-Up Check-In",
+    staffOnly: true,
+    items: [
+      "Provisioned the Strength of Nature client tenant (`strength-of-nature`) with full onboarding defaults, active admin workspace access, and the Motions Xpress catalog entry (`Motions — Motions Xpress`).",
+      "Added the non-beverage `Strength of Nature · Event Recap` custom template (Event Details, Consumer Engagement, Feedback & Account Notes, and catalog-backed Products Sampled counting `Samples distributed` per SKU), labelled multi-upload photo buckets (Activation Set Up, Consumer Sampling Pictures, Expense Receipts), and a durable `SON-` standing walk-up check-in link.",
+      "Added the idempotent `setup_strength_of_nature_checkin` command and `/internal/cron/setup-strength-of-nature-checkin` endpoint so future catalog SKUs and existing check-in codes stay intact on re-runs.",
+    ],
+  },
+  {
     id: "2026-12-11s36o",
     date: "December 11, 2026",
     title: "Backend Accuracy & Hypercorn Hardening, Live Board Timezone Alignment, Recap SKU Cleanup & Mobile Check-In/HEIC Guards",
@@ -455,6 +466,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s37o",
   "2026-12-11s36o",
   "2026-12-11s36",
   "2026-12-10s35o",
