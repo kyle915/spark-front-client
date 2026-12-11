@@ -96,7 +96,7 @@ export const ShiftReceiptCard: React.FC<{
               style={{
                 fontSize: 19,
                 fontWeight: 800,
-                color: "#1c1917",
+                color: c.value === "No punch" ? "#b45309" : "#1c1917",
                 letterSpacing: "-0.02em",
                 marginTop: 2,
               }}

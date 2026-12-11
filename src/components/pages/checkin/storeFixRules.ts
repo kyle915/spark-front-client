@@ -63,13 +63,13 @@ export type StoreLookup = {
 };
 
 /** Refusals the BA can't act on from the page: show nothing at all. */
-const HIDDEN_CODES = new Set(["not_clocked_in", "market_mode"]);
+const HIDDEN_CODES = new Set(["market_mode"]);
 
 /**
- * Show the control at all? Only once the BA has clocked in (or out) and
- * before the recap is filed. Never on a recap-only link, on a prior-day
- * leftover, or while a recap is waiting to send (it was filed against this
- * store).
+ * Show the control at all? Available before clock-in (`not_started`) and while
+ * clocked in or out, before the recap is filed. Never on a recap-only link,
+ * on a prior-day leftover, or while a recap is waiting to send (it was filed
+ * against this store).
  */
 export function showStoreFix(opts: {
   state: StoreChangeState | undefined;
@@ -81,7 +81,13 @@ export function showStoreFix(opts: {
 }): boolean {
   if (!opts.state) return false;
   if (opts.hasRecap || opts.recapOnly || opts.recapQueued || opts.leftover) return false;
-  if (opts.clockState !== "clocked_in" && opts.clockState !== "clocked_out") return false;
+  if (
+    opts.clockState !== "not_started" &&
+    opts.clockState !== "clocked_in" &&
+    opts.clockState !== "clocked_out"
+  ) {
+    return false;
+  }
   if (!opts.state.allowed && HIDDEN_CODES.has(opts.state.code ?? "")) return false;
   return true;
 }

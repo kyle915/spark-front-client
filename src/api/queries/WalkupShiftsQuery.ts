@@ -8,6 +8,7 @@ export const WalkupShiftsQuery = graphql`
   query WalkupShiftsQuery($status: String, $tenantId: ID) {
     walkupShifts(status: $status, tenantId: $tenantId) {
       ambassadorEventUuid
+      ambassadorUuid
       eventUuid
       eventName
       brandName

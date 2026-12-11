@@ -23,6 +23,8 @@ export type HistoryShift = {
   recapFiled: boolean;
   /** Staff dismissed the missing recap: none is owed for this shift. */
   recapDismissed?: boolean;
+  /** Recap filed with no recorded clock-in punch on this shift. */
+  noClock?: boolean;
 };
 
 export type ShiftHistory = {
@@ -52,6 +54,13 @@ export function shiftStatusView(shift: HistoryShift): StatusView {
     return {
       label: "Recap needed",
       detail: "File the recap so your hours can be reviewed.",
+      tone: "wait",
+    };
+  }
+  if (shift.recapFiled && !shift.clockInAt && shift.hours == null && !shift.onTheClock) {
+    return {
+      label: "Hours needed",
+      detail: "Recap received — waiting on lead to log your hours",
       tone: "wait",
     };
   }
@@ -107,6 +116,7 @@ export function parseShiftHistory(raw: unknown): ShiftHistory {
       paidAt: typeof s.paidAt === "string" ? s.paidAt : null,
       recapFiled: s.recapFiled === true,
       recapDismissed: s.recapDismissed === true,
+      noClock: Boolean(s.noClock),
     }));
   return {
     shifts,

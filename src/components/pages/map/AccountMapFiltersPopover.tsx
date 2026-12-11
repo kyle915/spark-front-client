@@ -242,7 +242,7 @@ export default function AccountMapFiltersPopover({
           buildShareUrl={buildShareUrl}
           placeholder="e.g. TX H-E-B Unvisited Doors"
         />
-        {filteredCount > 0 && filtering ? (
+        {filteredCount > 0 && (filtering || hasActiveMapBounds) ? (
           <button
             type="button"
             onClick={() => {

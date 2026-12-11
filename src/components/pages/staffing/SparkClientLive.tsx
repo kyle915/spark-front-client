@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
+import { useVisibilityInterval } from "@/hooks/useVisibilityInterval";
 import {
   inkAccentOnLight,
   inkOnAccent,
@@ -77,10 +78,9 @@ export default function SparkClientLive() {
   const [tick, setTick] = useState(0);
   const [logoFailed, setLogoFailed] = useState(false);
 
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+  useVisibilityInterval(() => {
+    setTick((t) => t + 1);
+  }, 60_000);
 
   useEffect(() => {
     if (!token) return;

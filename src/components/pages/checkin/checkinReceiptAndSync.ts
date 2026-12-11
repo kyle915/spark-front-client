@@ -181,6 +181,8 @@ export function buildShiftReceiptMetrics(opts: {
     hoursLabel = "Recap only";
   } else if (opts.clockInAt && !opts.clockOutAt) {
     hoursLabel = "On clock";
+  } else if (!opts.clockInAt && !opts.photosOnly) {
+    hoursLabel = "No punch";
   }
 
   const samplesCount =

@@ -63,9 +63,28 @@ function rememberMismatch(key: string, value: number | null): void {
   mismatchCache.set(key, value);
 }
 
+/**
+ * Seed the geofence mismatch cache from a batched Quick-Peek response so
+ * `useRecapGeofenceMismatch` resolves synchronously without extra network POSTs.
+ */
+export function seedRecapGeofenceCache(
+  uuid: string,
+  maxMiles: number | null,
+  kind?: "legacy" | "custom",
+): void {
+  if (!uuid) return;
+  if (kind) {
+    rememberMismatch(`${kind}:${uuid}`, maxMiles);
+    return;
+  }
+  rememberMismatch(`custom:${uuid}`, maxMiles);
+  rememberMismatch(`legacy:${uuid}`, maxMiles);
+}
+
 async function fetchRecapGeofenceMismatch(
   kind: "legacy" | "custom",
   uuid: string,
+  knownEventId?: string | null,
 ): Promise<number | null> {
   const key = `${kind}:${uuid}`;
   if (mismatchCache.has(key)) return mismatchCache.get(key) ?? null;
@@ -74,21 +93,23 @@ async function fetchRecapGeofenceMismatch(
 
   const task = (async () => {
     try {
-      let eventId: string | null = null;
-      if (kind === "custom") {
-        const res = await executeAuthenticatedGraphQL<CustomEventIdPayload>(
-          CUSTOM_EVENT_ID_QUERY,
-          { uuid },
-          { operationKind: "query" },
-        );
-        eventId = res.data?.customRecap?.eventId ?? null;
-      } else {
-        const res = await executeAuthenticatedGraphQL<LegacyEventIdPayload>(
-          LEGACY_EVENT_ID_QUERY,
-          { uuid },
-          { operationKind: "query" },
-        );
-        eventId = res.data?.recap?.eventId ?? null;
+      let eventId: string | null = knownEventId ?? null;
+      if (!eventId) {
+        if (kind === "custom") {
+          const res = await executeAuthenticatedGraphQL<CustomEventIdPayload>(
+            CUSTOM_EVENT_ID_QUERY,
+            { uuid },
+            { operationKind: "query" },
+          );
+          eventId = res.data?.customRecap?.eventId ?? null;
+        } else {
+          const res = await executeAuthenticatedGraphQL<LegacyEventIdPayload>(
+            LEGACY_EVENT_ID_QUERY,
+            { uuid },
+            { operationKind: "query" },
+          );
+          eventId = res.data?.recap?.eventId ?? null;
+        }
       }
 
       if (!eventId) {
@@ -123,12 +144,15 @@ async function fetchRecapGeofenceMismatch(
  * the recap's linked event. Skips network entirely for client users or closed sheets.
  */
 export function useRecapGeofenceMismatch(
-  recap: { kind: "legacy" | "custom"; uuid: string } | null,
+  recap: { kind: "legacy" | "custom"; uuid: string; eventId?: string | null } | null,
   open: boolean,
   isClient: boolean,
+  options?: { skipFetch?: boolean; knownEventId?: string | null },
 ): number | null {
   const kind = recap?.kind ?? "custom";
   const uuid = recap?.uuid ?? "";
+  const knownEventId = options?.knownEventId ?? recap?.eventId ?? null;
+  const skipFetch = Boolean(options?.skipFetch);
   const cacheKey = recap ? `${kind}:${uuid}` : "";
   const [resolved, setResolved] = useState<{
     key: string;
@@ -142,14 +166,15 @@ export function useRecapGeofenceMismatch(
       setResolved({ key, miles: mismatchCache.get(key) ?? null });
       return;
     }
+    if (skipFetch) return;
     let cancelled = false;
-    void fetchRecapGeofenceMismatch(kind, uuid).then((miles) => {
+    void fetchRecapGeofenceMismatch(kind, uuid, knownEventId).then((miles) => {
       if (!cancelled) setResolved({ key, miles });
     });
     return () => {
       cancelled = true;
     };
-  }, [open, isClient, kind, uuid]);
+  }, [open, isClient, kind, uuid, skipFetch, knownEventId]);
 
   if (!open || isClient || !recap) return null;
   if (mismatchCache.has(cacheKey)) return mismatchCache.get(cacheKey) ?? null;

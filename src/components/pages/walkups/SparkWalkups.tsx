@@ -48,7 +48,14 @@ import {
 type Filter = "pending" | "all";
 type WalkupsTab = "codes" | "queue" | "clock";
 type Row = WalkupShiftsQueryType["response"]["walkupShifts"][number];
+type RowWithAmbassadorUuid = Row & { readonly ambassadorUuid?: string | null };
 type RejectPrompt = { kind: "bulk" } | { kind: "one"; row: Row };
+
+const walkupAmbassadorUuid = (r: Row): string | null =>
+  (r as RowWithAmbassadorUuid).ambassadorUuid ?? null;
+
+const isWalkupMissingHours = (r: Pick<Row, "hasRecap" | "clockInAt" | "clockOutAt">): boolean =>
+  (r.hasRecap && !r.clockInAt) || Boolean(r.clockInAt && !r.clockOutAt);
 
 const fmt = (iso: string | null | undefined): string => {
   if (!iso) return "—";
@@ -82,7 +89,9 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
   const [search, setSearch] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
   const [dateWindow, setDateWindow] = useState<DateWindowFilter>("all");
-  const [anomalyFilter, setAnomalyFilter] = useState<"" | "far" | "store_changed" | "no_recap">("");
+  const [anomalyFilter, setAnomalyFilter] = useState<
+    "" | "far" | "store_changed" | "no_recap" | "missing_hours"
+  >("");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const brandOptions = useMemo(
@@ -97,21 +106,32 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
     [allRows],
   );
 
+  const baseRows: Row[] = useMemo(
+    () =>
+      filterWalkupRows(allRows, {
+        search,
+        brand: brandFilter,
+        dateWindow,
+      }),
+    [allRows, search, brandFilter, dateWindow],
+  );
+
+  const missingHoursCount = useMemo(
+    () => baseRows.filter((r) => isWalkupMissingHours(r)).length,
+    [baseRows],
+  );
+
   const rows: Row[] = useMemo(() => {
-    const base = filterWalkupRows(allRows, {
-      search,
-      brand: brandFilter,
-      dateWindow,
-    });
-    if (!anomalyFilter) return base;
-    return base.filter((r) => {
+    if (!anomalyFilter) return baseRows;
+    return baseRows.filter((r) => {
       if (anomalyFilter === "far") {
         return r.distanceFromVenueMi != null && r.distanceFromVenueMi > 0.5;
       }
       if (anomalyFilter === "store_changed") return Boolean(storeChangeNote(r));
+      if (anomalyFilter === "missing_hours") return isWalkupMissingHours(r);
       return !r.hasRecap;
     });
-  }, [allRows, search, brandFilter, dateWindow, anomalyFilter]);
+  }, [baseRows, anomalyFilter]);
   const hasActiveFilters =
     Boolean(search.trim()) ||
     Boolean(brandFilter) ||
@@ -479,6 +499,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
               ["far", "> 0.5 mi"],
               ["store_changed", "Store changed"],
               ["no_recap", "No recap"],
+              ["missing_hours", "Missing hours"],
             ] as const
           ).map(([val, label]) => {
             const active = anomalyFilter === val;
@@ -486,16 +507,36 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
               <button
                 key={val}
                 type="button"
+                data-testid={val === "missing_hours" ? "walkups-filter-missing-hours" : undefined}
                 aria-pressed={active}
                 onClick={() => setAnomalyFilter(active ? "" : val)}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition"
                 style={{
                   background: active ? "var(--spark-selected-bg)" : "var(--spark-surface)",
                   color: active ? "var(--spark-selected-ink)" : "var(--spark-text-secondary)",
                   border: active ? "1px solid transparent" : "1px solid var(--spark-border)",
                 }}
               >
-                {label}
+                <span>{label}</span>
+                {val === "missing_hours" ? (
+                  <span
+                    className="tab-num text-[11px] font-semibold px-1.5 rounded-full"
+                    style={{
+                      background: active
+                        ? "rgba(0,0,0,0.16)"
+                        : missingHoursCount > 0
+                          ? "var(--spark-warn-bg)"
+                          : "rgba(var(--spark-ink-rgb),0.06)",
+                      color: active
+                        ? "var(--spark-selected-ink)"
+                        : missingHoursCount > 0
+                          ? "var(--spark-warn-ink)"
+                          : "var(--spark-text-meta)",
+                    }}
+                  >
+                    {missingHoursCount}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -735,6 +776,29 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
                     Needs review
                   </span>
                 )}
+                {r.hasRecap && !r.clockInAt ? (
+                  <span
+                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    style={{
+                      color: "var(--spark-warn-ink)",
+                      background: "var(--spark-warn-bg)",
+                      border: "1px solid var(--spark-warn-border)",
+                    }}
+                  >
+                    Recap · no punch
+                  </span>
+                ) : r.clockInAt && !r.clockOutAt ? (
+                  <span
+                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    style={{
+                      color: "var(--spark-warn-ink)",
+                      background: "var(--spark-warn-bg)",
+                      border: "1px solid var(--spark-warn-border)",
+                    }}
+                  >
+                    Open punch
+                  </span>
+                ) : null}
               </div>
               <p
                 className="mono text-[11px] mt-1"
@@ -860,7 +924,10 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
       {splitInspect && inspectedRow ? (
         <Suspense fallback={null}>
           <WalkupQuickInspectPane
-            row={inspectedRow}
+            row={{
+              ...inspectedRow,
+              ambassadorUuid: walkupAmbassadorUuid(inspectedRow),
+            }}
             index={inspectedIndex}
             total={rows.length}
             busy={busy}
@@ -878,6 +945,7 @@ const Inner: React.FC<{ filter: Filter; refreshKey: number; bump: () => void }> 
               );
               if (match) onReject(match);
             }}
+            onPunchSaved={bump}
             onClose={() => setSplitInspect(false)}
           />
         </Suspense>

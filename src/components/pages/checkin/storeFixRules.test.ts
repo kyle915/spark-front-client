@@ -33,12 +33,12 @@ const base = {
 };
 
 describe("showStoreFix", () => {
-  it("shows while clocked in or out before the recap", () => {
+  it("shows before clock-in and while clocked in or out before the recap", () => {
+    expect(showStoreFix({ ...base, clockState: "not_started" })).toBe(true);
     expect(showStoreFix(base)).toBe(true);
     expect(showStoreFix({ ...base, clockState: "clocked_out" })).toBe(true);
   });
-  it("hides before clock-in, after the recap, while one is queued, and on recap-only links", () => {
-    expect(showStoreFix({ ...base, clockState: "not_started" })).toBe(false);
+  it("hides after the recap, while one is queued, on leftovers, and on recap-only links", () => {
     expect(showStoreFix({ ...base, hasRecap: true })).toBe(false);
     expect(showStoreFix({ ...base, recapQueued: true })).toBe(false);
     expect(showStoreFix({ ...base, recapOnly: true })).toBe(false);

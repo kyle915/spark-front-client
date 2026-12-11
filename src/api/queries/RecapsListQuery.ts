@@ -61,6 +61,7 @@ export const RecapsListQuery = graphql`
           heroFile {
             file
           }
+          eventId
           eventDate
           eventRetailer
           eventState

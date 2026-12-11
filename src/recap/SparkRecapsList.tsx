@@ -249,6 +249,7 @@ export type Recap = {
   // short-code (last 4 chars are surfaced as R-XXXX).
   id: string;
   uuid: string;
+  eventId?: string | null;
   name: string;
   date: string;
   eventDate: string | null;
@@ -406,10 +407,12 @@ const mapLegacyRecap = (n: LegacyRecapNode): Recap => {
     linkedBaName ||
     (n.externalBaName ?? "").trim() ||
     "";
+  const rawEventId = (n as LegacyRecapNode & { eventId?: string | null }).eventId;
   return {
     kind: "legacy" as const,
     id: String(n.id),
     uuid: String(n.uuid),
+    eventId: rawEventId ? String(rawEventId) : null,
     name: n.name ?? "Untitled recap",
     date: n.eventDate ?? n.createdAt ?? "",
     eventDate: n.eventDate ?? null,
@@ -450,10 +453,13 @@ const mapLegacyRecap = (n: LegacyRecapNode): Recap => {
   };
 };
 
-const mapCustomRecap = (n: CustomRecapNode): Recap => ({
+const mapCustomRecap = (n: CustomRecapNode): Recap => {
+  const rawEventId = (n as CustomRecapNode & { eventId?: string | null }).eventId;
+  return {
   kind: "custom" as const,
   id: String(n.id),
   uuid: String(n.uuid),
+  eventId: rawEventId ? String(rawEventId) : null,
   name: n.name ?? n.customRecapTemplate?.name ?? "Custom recap",
   date: n.eventDate ?? n.createdAt ?? "",
   eventDate: n.eventDate ?? null,
@@ -495,7 +501,8 @@ const mapCustomRecap = (n: CustomRecapNode): Recap => ({
     .filter(Boolean)
     .join(" · "),
   storeMappingStatus: n.storeMappingStatus ?? "",
-});
+  };
+};
 
 const recapsFromConnection = <
   TEdge extends { node?: TNode | null } | null | undefined,
@@ -586,7 +593,11 @@ export const RecapCard: React.FC<{
         hoverTimerRef.current = null;
         void loadRecapQuickPeekSheet().catch(() => {});
         void import("./useQuickPeekPhotos")
-          .then((m) => m.prefetchQuickPeekPhotos(recap))
+          .then((m) =>
+            m.prefetchQuickPeekPhotos(recap, {
+              includeOps: !isClient && !emptyShell,
+            }),
+          )
           .catch(() => {});
       }, 120);
     }}
@@ -1051,6 +1062,14 @@ const RecapCompactRow: React.FC<{
   needsEyesWhy,
 }) => {
   const baLabel = useBaLabel();
+  const hoverTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current != null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
+    };
+  }, []);
   const emptyShell = recapIsEmptyShell(recap);
   const approved = recap.approved || Boolean(forceApproved);
   const { isClient } = useSparkRole();
@@ -1071,6 +1090,28 @@ const RecapCompactRow: React.FC<{
   return (
     <div
       className="spark-inset-row relative"
+      onPointerEnter={() => {
+        if (hoverTimerRef.current != null) {
+          window.clearTimeout(hoverTimerRef.current);
+        }
+        hoverTimerRef.current = window.setTimeout(() => {
+          hoverTimerRef.current = null;
+          void loadRecapQuickPeekSheet().catch(() => {});
+          void import("./useQuickPeekPhotos")
+            .then((m) =>
+              m.prefetchQuickPeekPhotos(recap, {
+                includeOps: !isClient && !emptyShell,
+              }),
+            )
+            .catch(() => {});
+        }, 120);
+      }}
+      onPointerLeave={() => {
+        if (hoverTimerRef.current != null) {
+          window.clearTimeout(hoverTimerRef.current);
+          hoverTimerRef.current = null;
+        }
+      }}
       style={{
         minHeight: 40,
         padding: "8px 12px",

@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s41o",
+    date: "December 11, 2026",
+    title: "No-Clock Recap Hours Loop, 250+ Door Store Discovery, Inline Program/Store Fixes, O(1) Triage & Walkups Batching, 1-POST Quick-Peek & Off-Thread Check-In",
+    staffOnly: true,
+    items: [
+      "Closed the no-clock recap hours loop end to end: Shift Receipt highlights \"No punch\" with an inline \"Send hours to lead\" form (POST `/report-hours` stored in `submit_checks.clockAtSubmit`), \"My hours & shifts\" surfaces unclocked filed shifts as \"Hours needed\", `recap_review_checks` adds a staff-only `clock_punches` check, `payroll.py` & `hours_check` flag 0-punch walk-ups as `unverified_hours`, and `/walkups` adds a \"Missing hours\" anomaly filter plus 1-click inline `AdminPunchControls`.",
+      "Expanded standing-link `recentLocations` from 30 to 250+ doors across `Event`, `Retailer`, `AccountListEntry`, and `Request` with soft-key numbered-door merging and `photon_reverse(limit=5)` housenumber preference; promoted `ProgramSwitch` alongside `StoreFix` above `CheckedInFlow` & `RecapForm`, allowed pre-clock `not_started` in-place `StoreFix`, and added a post-submit \"Wrong store? Flag for lead\" action.",
+      "Replaced N+1 loops in `recap_review_checks`, `review_triage`, `ops_clean_queue`, `bulk_approve_clean_recaps`, and `walkup_shifts` (plus `EventMapPoint` distance fallback and house-number SQL prefilters in `known_store_name`/`known_store_number`) with `O(1)` bulk loaders off-thread; collapsed Recap Quick-Peek from 5 GraphQL POSTs to 1 preloaded bundle (and parallelized Request Quick-Peek), added `@_offthread_view` on `/clock` and `/shift-status`, fixed `public_checkin_realtime_token` to flatten `sections[*].fields` + SKUs, viewport-gated below-the-fold `/reports` bands, fixed `/account-map` viewport wave selection, and made `/live`, `/today`, and `/client-live` polling visibility-aware.",
+    ],
+  },
+  {
     id: "2026-12-11s40o",
     date: "December 11, 2026",
     title: "Walk-Up Check-In Same-Day No-Clock Recap & Past-Recap Exit Escape",
@@ -496,6 +507,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s41o",
+  "2026-12-11s41",
   "2026-12-11s40o",
   "2026-12-11s39o",
   "2026-12-11s38o",

@@ -30,6 +30,7 @@ import type { LowStockShiftItem } from "./lowStockGuardrail";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import { useVisibilityInterval } from "@/hooks/useVisibilityInterval";
 import useSidebarCounts from "@/hooks/useSidebarCounts";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -904,17 +905,14 @@ const TodayPreloader: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) =>
   const [lowStockQueryRef, loadLowStock] =
     useQueryLoader<UpcomingLowStockShiftsQueryType>(UpcomingLowStockShiftsQuery);
 
-  // Re-read the board and phone locations every minute inside startTransition
-  // so the page and map camera stay put while refreshed queries stream in parallel.
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      startTransition(() => {
-        setTick((t) => t + 1);
-        setNow(new Date());
-      });
-    }, 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+  // Re-read the board and locations every minute when the tab is visible inside
+  // startTransition so the page and map camera stay put while queries refresh.
+  useVisibilityInterval(() => {
+    startTransition(() => {
+      setTick((t) => t + 1);
+      setNow(new Date());
+    });
+  }, 60_000);
 
   useEffect(() => {
     const fire = () => {

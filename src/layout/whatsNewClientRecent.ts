@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s41",
+    date: "December 11, 2026",
+    title: "Faster Reports Loading, Viewport-Scoped Account Map Waves, Snappier Quick-Peek Previews & Smarter Live Refresh",
+    items: [
+      "Reports Hub now prioritizes headline metrics and charts first while loading lower sections smoothly as you scroll (and automatically expands every section for jump-links and PDF exports), making date and cross-filter switches noticeably faster.",
+      "Account Map's \"Filter to map area\" now keeps \"Select all\" and \"Book wave\" strictly aligned with the stores inside your zoomed map viewport, making regional wave scheduling faster and more accurate.",
+      "Recap and Request quick-peek panels load photos and shift context in a single fast pass with next-row prefetching, and live shift views pause background refresh while your tab is hidden and catch up the moment you return.",
+    ],
+  },
+  {
     id: "2026-12-11s36",
     date: "December 11, 2026",
     title: "Smarter Ask Spark Analysis, Persistent Field Plan & Report Views, Clear Return Paths, Smooth Large Account Maps & Faster Pitch Loads",

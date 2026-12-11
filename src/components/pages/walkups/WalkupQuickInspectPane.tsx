@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { ArrowUpRight, Check, Mail, MapPin, Phone, X } from "lucide-react";
 import QuickPeekQueueStepper from "@/shared/QuickPeekQueueStepper";
+import AdminPunchControls from "@/components/staffing/AdminPunchControls";
 import { programChangeNote } from "./walkupProgramChange";
 import {
   createdStoreLink,
@@ -12,6 +13,7 @@ import { walkupRecapHref } from "./walkupQueueFilters";
 
 export interface WalkupInspectRow {
   readonly ambassadorEventUuid: string;
+  readonly ambassadorUuid?: string | null;
   readonly eventUuid?: string | null;
   readonly eventName: string;
   readonly brandName: string;
@@ -47,6 +49,7 @@ export interface WalkupQuickInspectPaneProps {
   onNext: () => void;
   onConfirmAndNext: (row: WalkupInspectRow) => void;
   onReject: (row: WalkupInspectRow) => void;
+  onPunchSaved?: () => void;
   onClose: () => void;
 }
 
@@ -71,6 +74,7 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
   onNext,
   onConfirmAndNext,
   onReject,
+  onPunchSaved,
   onClose,
 }) => {
   if (!row) return null;
@@ -138,6 +142,29 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
                 }}
               >
                 New BA
+              </span>
+            ) : null}
+            {row.hasRecap && !row.clockInAt ? (
+              <span
+                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                style={{
+                  color: "var(--spark-warn-ink)",
+                  background: "var(--spark-warn-bg)",
+                  border: "1px solid var(--spark-warn-border)",
+                }}
+              >
+                Recap · no punch
+              </span>
+            ) : row.clockInAt && !row.clockOutAt ? (
+              <span
+                className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                style={{
+                  color: "var(--spark-warn-ink)",
+                  background: "var(--spark-warn-bg)",
+                  border: "1px solid var(--spark-warn-border)",
+                }}
+              >
+                Open punch
               </span>
             ) : null}
           </div>
@@ -295,6 +322,29 @@ export const WalkupQuickInspectPane: React.FC<WalkupQuickInspectPaneProps> = ({
           </dd>
         </div>
       </dl>
+
+      {/* Manual Punch Controls — strictly guarded so SSR tests without ambassadorUuid never invoke Relay hooks */}
+      {Boolean(row.eventUuid && row.ambassadorUuid) && row.eventUuid && row.ambassadorUuid ? (
+        <div
+          data-testid="walkup-inspector-punch-controls"
+          className="rounded-xl p-3 space-y-2"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+          }}
+        >
+          <p className="label-mini m-0" style={{ color: "var(--spark-text-meta)" }}>
+            Time clock override
+          </p>
+          <AdminPunchControls
+            eventUuid={row.eventUuid}
+            ambassadorUuid={row.ambassadorUuid}
+            clockInAt={row.clockInAt}
+            clockOutAt={row.clockOutAt}
+            onDone={onPunchSaved}
+          />
+        </div>
+      ) : null}
 
       {/* Store / Program Change Notes */}
       {(storeNote || programNote) ? (

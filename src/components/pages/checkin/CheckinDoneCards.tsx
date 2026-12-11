@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CodeShakeBox } from "@/motion/CopyMorphButton";
 import { CheckinDoneCheck } from "./CheckinReceiptCard";
 import { ShiftReceiptCard } from "./ShiftReceiptCard";
@@ -7,9 +7,10 @@ import {
   computeRecapSamplesCount,
   readShiftReceiptSnapshot,
 } from "./checkinReceiptAndSync";
-import { fmtDay, fmtTime } from "./checkinHelpers";
-import { card, errText, h2, primaryBtn, secondaryBtn } from "./checkinStyles";
+import { apiOrigin, fetchWithTimeout, fmtDay, fmtTime } from "./checkinHelpers";
+import { card, errText, h2, input, primaryBtn, secondaryBtn } from "./checkinStyles";
 import type { Context } from "./checkinTypes";
+import { reportFieldIssue } from "./fieldIssues";
 import {
   FORGOT_PAST_RECAP_CTA,
   writePastRecapIntent,
@@ -168,6 +169,86 @@ export function ShiftCompleteCard({
     ? `In ${fmtTime(clockInAt)}${outAt ? ` · Out ${fmtTime(outAt)}` : ""}`
     : undefined;
 
+  const showReportHours = !ctx.recapOnly && !photosOnly && !clockInAt;
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [hoursNote, setHoursNote] = useState("");
+  const [hoursBusy, setHoursBusy] = useState(false);
+  const [hoursErr, setHoursErr] = useState<string | null>(null);
+  const [hoursSent, setHoursSent] = useState(false);
+
+  const showWrongStoreFlag = !photosOnly && Boolean(ctx.event?.address);
+  const [wrongStoreOpen, setWrongStoreOpen] = useState(false);
+  const [actualStore, setActualStore] = useState("");
+  const [wrongStoreErr, setWrongStoreErr] = useState<string | null>(null);
+  const [wrongStoreSent, setWrongStoreSent] = useState(false);
+
+  const submitReportedHours = async () => {
+    setHoursErr(null);
+    if (!startTime || !endTime) {
+      setHoursErr("Enter both a start time and end time.");
+      return;
+    }
+    setHoursBusy(true);
+    const origin = apiOrigin();
+    const note = hoursNote.trim();
+    const detail = `Shift hours ${startTime}-${endTime}${note ? ` · ${note}` : ""}`;
+    try {
+      const res = await fetchWithTimeout(
+        `${origin}/api/public/checkin/${encodeURIComponent(code)}/report-hours`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session: token,
+            startTime,
+            endTime,
+            note,
+          }),
+        },
+        15_000,
+      );
+      if (!res.ok) {
+        reportFieldIssue({
+          origin,
+          code,
+          kind: "hours_reported",
+          detail,
+          session: token,
+        });
+      }
+    } catch {
+      reportFieldIssue({
+        origin,
+        code,
+        kind: "hours_reported",
+        detail,
+        session: token,
+      });
+    } finally {
+      setHoursBusy(false);
+      setHoursSent(true);
+    }
+  };
+
+  const submitWrongStore = () => {
+    setWrongStoreErr(null);
+    const typed = actualStore.trim();
+    if (!typed) {
+      setWrongStoreErr("Enter the actual store or address.");
+      return;
+    }
+    reportFieldIssue({
+      origin: apiOrigin(),
+      code,
+      kind: "wrong_store_flagged",
+      detail: `Receipt: ${ctx.event?.address ?? ""}; actual: ${typed}`,
+      session: token,
+    });
+    setWrongStoreSent(true);
+    setWrongStoreOpen(false);
+  };
+
   return (
     <div style={{ ...card, textAlign: "center" }}>
       <CheckinDoneCheck />
@@ -182,6 +263,274 @@ export function ShiftCompleteCard({
         dateAndPlace={receiptDateAndPlace}
         punchLine={receiptPunchLine}
       />
+      {showReportHours ? (
+        <div
+          data-testid="checkin-report-hours-card"
+          style={{
+            marginTop: 14,
+            padding: 14,
+            borderRadius: 14,
+            background: "#fffbeb",
+            border: "1px solid rgba(180, 83, 9, 0.35)",
+            textAlign: "left",
+          }}
+        >
+          {hoursSent ? (
+            <div role="status" style={{ color: "#14532d" }}>
+              <div style={{ fontSize: 14.5, fontWeight: 700 }}>
+                Hours sent to your lead
+              </div>
+              <div style={{ fontSize: 13, color: "#166534", marginTop: 3 }}>
+                Reported {startTime} – {endTime}. Your lead will log them for payroll.
+              </div>
+            </div>
+          ) : (
+            <>
+              <p
+                style={{
+                  margin: "0 0 10px",
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  lineHeight: 1.45,
+                  color: "#78350f",
+                }}
+              >
+                No clock-in was recorded for this shift. Send your shift hours so your lead can log them:
+              </p>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <label
+                    htmlFor="checkin-report-start-time"
+                    style={{
+                      display: "block",
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: "#78350f",
+                    }}
+                  >
+                    Start time
+                  </label>
+                  <input
+                    id="checkin-report-start-time"
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    style={{
+                      ...input,
+                      marginTop: 4,
+                      minHeight: 44,
+                      padding: "10px 10px",
+                      borderColor: "rgba(180, 83, 9, 0.3)",
+                    }}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="checkin-report-end-time"
+                    style={{
+                      display: "block",
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: "#78350f",
+                    }}
+                  >
+                    End time
+                  </label>
+                  <input
+                    id="checkin-report-end-time"
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    style={{
+                      ...input,
+                      marginTop: 4,
+                      minHeight: 44,
+                      padding: "10px 10px",
+                      borderColor: "rgba(180, 83, 9, 0.3)",
+                    }}
+                  />
+                </div>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <label
+                  htmlFor="checkin-report-hours-note"
+                  style={{
+                    display: "block",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: "#78350f",
+                  }}
+                >
+                  Note (optional)
+                </label>
+                <input
+                  id="checkin-report-hours-note"
+                  type="text"
+                  value={hoursNote}
+                  onChange={(e) => setHoursNote(e.target.value)}
+                  placeholder="e.g. No signal at start of shift"
+                  style={{
+                    ...input,
+                    marginTop: 4,
+                    minHeight: 44,
+                    padding: "10px 12px",
+                    borderColor: "rgba(180, 83, 9, 0.3)",
+                  }}
+                />
+              </div>
+              {hoursErr ? (
+                <p role="alert" style={{ ...errText, marginTop: 8 }}>
+                  {hoursErr}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                disabled={hoursBusy}
+                onClick={() => void submitReportedHours()}
+                style={{
+                  marginTop: 10,
+                  width: "100%",
+                  minHeight: 46,
+                  padding: "11px 14px",
+                  borderRadius: 10,
+                  border: "none",
+                  background: "#92400e",
+                  color: "#ffffff",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  cursor: hoursBusy ? "wait" : "pointer",
+                  opacity: hoursBusy ? 0.7 : 1,
+                }}
+              >
+                {hoursBusy ? "Sending hours…" : "Send hours to lead"}
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+      {showWrongStoreFlag ? (
+        <div style={{ marginTop: 10, textAlign: "left" }}>
+          {wrongStoreSent ? (
+            <p
+              role="status"
+              style={{
+                margin: 0,
+                textAlign: "center",
+                fontSize: 13,
+                fontWeight: 600,
+                color: "#166534",
+              }}
+            >
+              Flagged for your lead
+            </p>
+          ) : (
+            <>
+              <div style={{ textAlign: "center" }}>
+                <button
+                  type="button"
+                  data-testid="checkin-flag-wrong-store"
+                  aria-expanded={wrongStoreOpen}
+                  onClick={() => {
+                    setWrongStoreOpen((prev) => !prev);
+                    setWrongStoreErr(null);
+                  }}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    padding: "6px 4px",
+                    minHeight: 40,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: "#57534e",
+                    textDecoration: "underline",
+                    textUnderlineOffset: 3,
+                    cursor: "pointer",
+                  }}
+                >
+                  Wrong store on receipt? Flag for lead
+                </button>
+              </div>
+              {wrongStoreOpen ? (
+                <div
+                  style={{
+                    marginTop: 6,
+                    padding: 12,
+                    borderRadius: 12,
+                    background: "#fafaf9",
+                    border: "1px solid #e7e5e4",
+                  }}
+                >
+                  <label
+                    htmlFor="checkin-actual-store"
+                    style={{
+                      display: "block",
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: "#1c1917",
+                    }}
+                  >
+                    Actual store or address
+                  </label>
+                  <input
+                    id="checkin-actual-store"
+                    type="text"
+                    value={actualStore}
+                    onChange={(e) => setActualStore(e.target.value)}
+                    placeholder="e.g. Whole Foods Lamar, 525 N Lamar Blvd"
+                    style={{
+                      ...input,
+                      marginTop: 4,
+                      minHeight: 44,
+                      padding: "10px 12px",
+                    }}
+                  />
+                  {wrongStoreErr ? (
+                    <p role="alert" style={{ ...errText, marginTop: 6 }}>
+                      {wrongStoreErr}
+                    </p>
+                  ) : null}
+                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                    <button
+                      type="button"
+                      onClick={submitWrongStore}
+                      style={{
+                        ...primaryBtn(accent),
+                        minHeight: 44,
+                        padding: "10px 14px",
+                        fontSize: 14,
+                      }}
+                    >
+                      Flag for lead
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWrongStoreOpen(false);
+                        setWrongStoreErr(null);
+                      }}
+                      style={{
+                        ...secondaryBtn,
+                        flex: "none",
+                        minHeight: 44,
+                        padding: "10px 14px",
+                        fontSize: 14,
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
       {/* Standing clock links share one event per place/day. Gloria (Feel
           Free Tampa) was stuck here after a 12-minute morning punch + recap:
           "You're all set" hid Clock in, so the riverwalk shift could not

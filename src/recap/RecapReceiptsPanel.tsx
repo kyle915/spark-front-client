@@ -94,7 +94,7 @@ const Query = graphql`
   }
 `;
 
-type Audit = NonNullable<RecapReceiptsPanelQuery$data["recapReceiptAudit"]>;
+export type Audit = NonNullable<RecapReceiptsPanelQuery$data["recapReceiptAudit"]>;
 type Reading = Audit["readings"][number];
 
 const meta = { color: "var(--spark-text-meta)" } as const;
@@ -218,18 +218,15 @@ const RecheckMutation = graphql`
   }
 `;
 
-const Body: React.FC<{ recapId: string }> = ({ recapId }) => {
+const RecapReceiptsView: React.FC<{
+  recapId: string;
+  audit: Audit | null;
+  onRecheckSuccess: () => void;
+}> = ({ recapId, audit, onRecheckSuccess }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
-  const [fetchKey, setFetchKey] = useState(0);
   const [commitRecheck, isRechecking] =
     useMutation<RecapReceiptsPanelRecheckMutation>(RecheckMutation);
 
-  const data = useLazyLoadQuery<QueryType>(
-    Query,
-    { recapId },
-    { fetchPolicy: "store-and-network", fetchKey },
-  );
-  const audit = data.recapReceiptAudit;
   if (!audit) return null;
   const { readings, totals, waitingCount, flagsEnabled } = audit;
   const flags = sortFlags(audit.flags);
@@ -249,7 +246,7 @@ const Body: React.FC<{ recapId: string }> = ({ recapId }) => {
         const payload = res.recheckRecapReceipts;
         if (payload?.success) {
           showAlert(payload.message, "success");
-          setFetchKey((k) => k + 1);
+          onRecheckSuccess();
         } else {
           showAlert(
             payload?.message ?? "Couldn't re-check receipts.",
@@ -361,6 +358,28 @@ const Body: React.FC<{ recapId: string }> = ({ recapId }) => {
   );
 };
 
+const Body: React.FC<{ recapId: string; forceNetwork?: boolean }> = ({
+  recapId,
+  forceNetwork = false,
+}) => {
+  const [fetchKey, setFetchKey] = useState(0);
+  const data = useLazyLoadQuery<QueryType>(
+    Query,
+    { recapId },
+    {
+      fetchPolicy: forceNetwork || fetchKey > 0 ? "network-only" : "store-and-network",
+      fetchKey,
+    },
+  );
+  return (
+    <RecapReceiptsView
+      recapId={recapId}
+      audit={data.recapReceiptAudit ?? null}
+      onRecheckSuccess={() => setFetchKey((k) => k + 1)}
+    />
+  );
+};
+
 /** A staff aid must never take the recap page down with it. */
 class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -372,13 +391,34 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-const RecapReceiptsPanel: React.FC<{ recapId: string }> = ({ recapId }) => {
+const RecapReceiptsPanel: React.FC<{
+  recapId: string;
+  preloadedAudit?: Audit | null;
+  preloadedReady?: boolean;
+  preloadedPending?: boolean;
+}> = ({
+  recapId,
+  preloadedAudit,
+  preloadedReady = false,
+  preloadedPending = false,
+}) => {
   const { isAdmin, canToggleRole, isClient } = useSparkRole();
+  const [refetchForId, setRefetchForId] = useState<string | null>(null);
   if (!isAdmin || !canToggleRole || isClient) return null;
+  if (preloadedPending && !preloadedReady) return null;
+  const usePreloaded = preloadedReady && refetchForId !== recapId;
   return (
     <Quiet>
       <Suspense fallback={null}>
-        <Body recapId={recapId} />
+        {usePreloaded ? (
+          <RecapReceiptsView
+            recapId={recapId}
+            audit={preloadedAudit ?? null}
+            onRecheckSuccess={() => setRefetchForId(recapId)}
+          />
+        ) : (
+          <Body recapId={recapId} forceNetwork={refetchForId === recapId} />
+        )}
       </Suspense>
     </Quiet>
   );

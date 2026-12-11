@@ -61,6 +61,7 @@ export interface RecapQuickPeekItem {
   kind: "legacy" | "custom";
   id: string;
   uuid: string;
+  eventId?: string | null;
   name: string;
   date: string;
   retailerName: string;
@@ -166,8 +167,31 @@ export function RecapQuickPeekSheet({
   const [declineNotifyBa, setDeclineNotifyBa] = useState(true);
   const [declineRetake, setDeclineRetake] = useState(true);
 
-  const { photos, loadingPhotos } = useQuickPeekPhotos(recap, open);
-  const geofenceMismatchMiles = useRecapGeofenceMismatch(recap, open, isClient);
+  const emptyShell = recap ? recapIsEmptyShell(recap) : false;
+  const includeOps = Boolean(!isClient && !emptyShell && recap?.id);
+  const {
+    photos,
+    loadingPhotos,
+    eventId: bundleEventId,
+    geofenceMismatchMiles: bundledGeofenceMiles,
+    geofenceResolved,
+    reviewerSummary,
+    receiptAudit,
+    opsReady,
+    opsPending,
+  } = useQuickPeekPhotos(recap, open, { includeOps });
+  const fallbackGeofenceMiles = useRecapGeofenceMismatch(
+    recap,
+    open,
+    isClient,
+    {
+      skipFetch: Boolean(opsPending || geofenceResolved),
+      knownEventId: bundleEventId ?? recap?.eventId ?? null,
+    },
+  );
+  const geofenceMismatchMiles = geofenceResolved
+    ? (bundledGeofenceMiles ?? null)
+    : fallbackGeofenceMiles;
   const tenantId = useAuthStore((s) => s.tenantId);
 
   useEffect(() => {
@@ -186,9 +210,11 @@ export function RecapQuickPeekSheet({
 
   useEffect(() => {
     if (open && nextRecap) {
-      prefetchQuickPeekPhotos(nextRecap);
+      prefetchQuickPeekPhotos(nextRecap, {
+        includeOps: !isClient && !recapIsEmptyShell(nextRecap),
+      });
     }
-  }, [open, nextRecap]);
+  }, [open, nextRecap, isClient]);
 
   useEffect(() => {
     setCopiedShare(false);
@@ -203,7 +229,6 @@ export function RecapQuickPeekSheet({
     setDeclineRetake(true);
   }, [recap?.uuid]);
 
-  const emptyShell = recap ? recapIsEmptyShell(recap) : false;
   const approved = Boolean(recap?.approved || forceApproved);
   const canApprove = Boolean(
     recap &&
@@ -481,18 +506,26 @@ export function RecapQuickPeekSheet({
             </ErrorBoundary>
           ) : null}
 
-          {!isClient && !emptyShell && recap.id ? (
+          {!isClient && !emptyShell && recap.id && open ? (
             <RecapAiQaCard
               recapId={recap.id}
               isCustom={recap.kind === "custom"}
               compact
+              preloadedSummary={reviewerSummary}
+              preloadedReady={Boolean(opsReady)}
+              preloadedPending={Boolean(opsPending)}
             />
           ) : null}
 
           {!isClient && !emptyShell && recap.kind === "custom" && recap.id && open ? (
             <ErrorBoundary fallback={null}>
               <Suspense fallback={null}>
-                <RecapReceiptsPanel recapId={recap.id} />
+                <RecapReceiptsPanel
+                  recapId={recap.id}
+                  preloadedAudit={receiptAudit}
+                  preloadedReady={Boolean(opsReady)}
+                  preloadedPending={Boolean(opsPending)}
+                />
               </Suspense>
             </ErrorBoundary>
           ) : null}

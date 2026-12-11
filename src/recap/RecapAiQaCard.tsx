@@ -8,7 +8,7 @@ import { RunRecapAiQaMutation } from "@/api/mutations/RecapOpsQaMutations";
 import type { RecapOpsQaMutationsSummarizeMutation as SummarizeMutType } from "@api/mutations/__generated__/RecapOpsQaMutationsSummarizeMutation.graphql";
 import { useAlertStore } from "@/store/alertStore";
 
-type QaData = {
+export type QaData = {
   whatHappened: string;
   followUpQuestion: string;
   cached: boolean;
@@ -19,29 +19,31 @@ type QaData = {
   safetyWarning?: string;
 };
 
-const RecapAiQaInner: React.FC<{
+const RecapAiQaView: React.FC<{
   recapId: string;
   isCustom: boolean;
   compact?: boolean;
-}> = ({ recapId, isCustom, compact = false }) => {
+  initialSummary: QaData | null;
+}> = ({ recapId, isCustom, compact = false, initialSummary }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
-  const data = useLazyLoadQuery<QaQueryType>(
-    RecapAiQaQuery,
-    { recapId, isCustom },
-    { fetchPolicy: "store-or-network" },
-  );
-  const [generated, setGenerated] = useState<QaData | null>(null);
+  const [generated, setGenerated] = useState<{
+    forRecapId: string;
+    data: QaData;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [commitSummarize, summarizing] = useMutation<SummarizeMutType>(RunRecapAiQaMutation);
 
-  const qa: QaData | null = generated ?? data.recapReviewerSummary ?? null;
+  const qa: QaData | null =
+    (generated && generated.forRecapId === recapId ? generated.data : null) ??
+    initialSummary ??
+    null;
 
   const handleRun = () => {
     commitSummarize({
       variables: { recapId, isCustom },
       onCompleted: (res) => {
         if (res.summarizeRecap) {
-          setGenerated(res.summarizeRecap);
+          setGenerated({ forRecapId: recapId, data: res.summarizeRecap });
         } else {
           showAlert("Could not generate AI QA check for this recap.", "warning");
         }
@@ -203,16 +205,56 @@ const RecapAiQaInner: React.FC<{
   );
 };
 
-export const RecapAiQaCard: React.FC<{
+const RecapAiQaInner: React.FC<{
   recapId: string;
   isCustom: boolean;
   compact?: boolean;
 }> = ({ recapId, isCustom, compact = false }) => {
+  const data = useLazyLoadQuery<QaQueryType>(
+    RecapAiQaQuery,
+    { recapId, isCustom },
+    { fetchPolicy: "store-or-network" },
+  );
+  return (
+    <RecapAiQaView
+      recapId={recapId}
+      isCustom={isCustom}
+      compact={compact}
+      initialSummary={data.recapReviewerSummary ?? null}
+    />
+  );
+};
+
+export const RecapAiQaCard: React.FC<{
+  recapId: string;
+  isCustom: boolean;
+  compact?: boolean;
+  preloadedSummary?: QaData | null;
+  preloadedReady?: boolean;
+  preloadedPending?: boolean;
+}> = ({
+  recapId,
+  isCustom,
+  compact = false,
+  preloadedSummary,
+  preloadedReady = false,
+  preloadedPending = false,
+}) => {
   if (!recapId) return null;
+  if (preloadedPending && !preloadedReady) return null;
   return (
     <ErrorBoundary fallback={null}>
       <Suspense fallback={null}>
-        <RecapAiQaInner recapId={recapId} isCustom={isCustom} compact={compact} />
+        {preloadedReady ? (
+          <RecapAiQaView
+            recapId={recapId}
+            isCustom={isCustom}
+            compact={compact}
+            initialSummary={preloadedSummary ?? null}
+          />
+        ) : (
+          <RecapAiQaInner recapId={recapId} isCustom={isCustom} compact={compact} />
+        )}
       </Suspense>
     </ErrorBoundary>
   );

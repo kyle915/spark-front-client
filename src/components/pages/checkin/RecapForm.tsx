@@ -247,6 +247,9 @@ export default function RecapForm({
   accent,
   brandName,
   eventDate,
+  eventAddress = null,
+  eventName = null,
+  programName = null,
   forceNew = false,
   shiftLabel,
   payableMiles = null,
@@ -266,6 +269,9 @@ export default function RecapForm({
   accent: string;
   brandName: string;
   eventDate?: string | null;
+  eventAddress?: string | null;
+  eventName?: string | null;
+  programName?: string | null;
   forceNew?: boolean;
   shiftLabel?: string;
   /** When set, pre-fills the Mileage field from the itinerary (editable for detours). */
@@ -2015,6 +2021,15 @@ export default function RecapForm({
 
   const submitAccentBg = safeButtonAccent(accent);
   const submitAccentInk = inkOnAccent(submitAccentBg);
+  const trimmedEventAddress = (eventAddress ?? "").trim();
+  const trimmedEventName = (eventName ?? "").trim();
+  const activeStoreLabel =
+    trimmedEventAddress &&
+    trimmedEventName &&
+    !trimmedEventName.toLowerCase().includes(trimmedEventAddress.toLowerCase())
+      ? `${trimmedEventName} · ${trimmedEventAddress}`
+      : trimmedEventAddress || trimmedEventName;
+  const activeProgramLabel = (programName ?? "").trim();
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -2265,6 +2280,48 @@ export default function RecapForm({
           </>
         ) : null}
       </div>
+      {!isPhotosOnly && (activeStoreLabel || activeProgramLabel) ? (
+        <div
+          data-testid="recap-form-shift-context"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "4px 10px",
+            padding: "10px 14px",
+            borderRadius: 12,
+            background: "#ffffff",
+            border: "1px solid rgba(28, 25, 23, 0.1)",
+            fontSize: 12.5,
+            lineHeight: 1.4,
+            color: "#44403c",
+          }}
+        >
+          {activeStoreLabel ? (
+            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+              <span style={{ color: "#78716c", fontWeight: 600 }}>Store: </span>
+              <strong style={{ color: "#1c1917" }}>{activeStoreLabel}</strong>
+            </div>
+          ) : null}
+          {activeProgramLabel ? (
+            <span
+              style={{
+                flexShrink: 0,
+                fontSize: 11.5,
+                fontWeight: 700,
+                padding: "2px 8px",
+                borderRadius: 999,
+                background: "#fafaf9",
+                border: "1px solid rgba(28, 25, 23, 0.12)",
+                color: "#1c1917",
+              }}
+            >
+              {activeProgramLabel}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {/* ── Sync & Signal Status Bar ── */}
       {(isOffline || uploadingCount > 0 || failedCount > 0) && (
         <div

@@ -545,7 +545,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   const [prospectsBusy, setProspectsBusy] = useState(false);
   const [addingProspectId, setAddingProspectId] = useState<string | null>(null);
 
-  const { canToggleRole } = useSparkRole();
+  const { canToggleRole, isClient } = useSparkRole();
   const pageSize = accountMapPageSize(!canToggleRole);
   const [scanned, setScanned] = useState(pageSize);
   const [loadingRest, setLoadingRest] = useState(false);
@@ -556,8 +556,9 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
   }, []);
 
   // Self-healing geocode repair on mount: places any unplaced or cross-state
-  // mismatched request/recap pins into RequestMapPoint / EventMapPoint.
+  // mismatched request/recap pins into RequestMapPoint / EventMapPoint (staff only).
   useEffect(() => {
+    if (!canToggleRole || isClient) return;
     let active = true;
     void runAccountMapPinRepair({
       tenantId: tenantId || null,
@@ -576,7 +577,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     return () => {
       active = false;
     };
-  }, [tenantId, pageSize]);
+  }, [tenantId, pageSize, canToggleRole, isClient]);
 
   const mapViewSnapshot = useMemo<AccountMapViewSnapshot>(
     () => ({
@@ -1541,10 +1542,10 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
     [selectedWaveList],
   );
   const allFilteredSelected =
-    filtered.length > 0 && filtered.every((s) => selectedWaveMap.has(s.key));
+    listStores.length > 0 && listStores.every((s) => selectedWaveMap.has(s.key));
   const toggleSelectAllFiltered = useCallback(() => {
-    selectManyWaveStores(filtered.map(toWaveStore));
-  }, [filtered, selectManyWaveStores, toWaveStore]);
+    selectManyWaveStores(listStores.map(toWaveStore));
+  }, [listStores, selectManyWaveStores, toWaveStore]);
 
   const handlePlanBlitzRoute = useCallback(async () => {
     if (plottableWaveStores.length < 2) {
@@ -1819,7 +1820,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
         }
         trailing={
           <div className="inline-flex items-center gap-2 shrink-0">
-            {filtering && filtered.length > 0 && filtered.length <= 50 ? (
+            {(filtering || Boolean(activeMapBounds)) && listStores.length > 0 && listStores.length <= 50 ? (
               <button
                 type="button"
                 onPointerEnter={() => {
@@ -1830,7 +1831,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                 }}
                 onClick={() => {
                   const next = new Map(selectedWaveMap);
-                  for (const s of filtered) next.set(s.key, toWaveStore(s));
+                  for (const s of listStores) next.set(s.key, toWaveStore(s));
                   setSelectedWaveMap(next);
                   setWaveSheetOpen(true);
                 }}
@@ -1841,7 +1842,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                   border: "none",
                 }}
               >
-                Book wave ({filtered.length}) →
+                Book wave ({listStores.length}) →
               </button>
             ) : null}
 
@@ -1901,7 +1902,7 @@ const Inner: React.FC<{ apiKey: string | undefined }> = ({ apiKey }) => {
                     retailerFilter={retailerFilter}
                     retailers={retailers}
                     mapViewSnapshot={mapViewSnapshot}
-                    filteredCount={filtered.length}
+                    filteredCount={listStores.length}
                     allFilteredSelected={allFilteredSelected}
                     roster={roster}
                     onClearFilters={clearFilters}

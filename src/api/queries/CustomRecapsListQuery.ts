@@ -58,6 +58,7 @@ export const CustomRecapsListQuery = graphql`
           shareToken
           sharedAt
           archivedAt
+          eventId
           eventDate
           eventAddress
           eventRetailer

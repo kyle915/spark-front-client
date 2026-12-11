@@ -125,6 +125,7 @@ import {
   type DeltaBadge,
   type ReportChartMetric,
 } from "./programReportHelpers";
+import { DeferredReportBand } from "./DeferredReportBand";
 
 const BuyerProofPackSheet = lazy(() => import("./BuyerProofPackSheet"));
 const TenantGeoHeatmap = lazy(() => import("@/components/ai/TenantGeoHeatmap"));
@@ -1071,6 +1072,7 @@ export function ProgramReportBody({
     initialUrlPatch.photos ?? "best",
   );
   const [lens, setLens] = useState<ReportLens>(initialUrlPatch.lens ?? "all");
+  const [forceMountBands, setForceMountBands] = useState(false);
   const [crossChain, setCrossChain] = useState<string>(initialUrlPatch.chain ?? "");
   const [crossState, setCrossState] = useState<string>(initialUrlPatch.state ?? "");
   const [activeSectionId, setActiveSectionId] = useState<string>(REPORT_SECTIONS[0].id);
@@ -1166,7 +1168,14 @@ export function ProgramReportBody({
     );
     targets.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [lens, tenantId]);
+  }, [lens, tenantId, forceMountBands]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onBeforePrint = () => setForceMountBands(true);
+    window.addEventListener("beforeprint", onBeforePrint);
+    return () => window.removeEventListener("beforeprint", onBeforePrint);
+  }, []);
 
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const rangePopoverRef = useRef<HTMLDivElement | null>(null);
@@ -1203,6 +1212,7 @@ export function ProgramReportBody({
     (sec: (typeof REPORT_SECTIONS)[number]) => {
       setSectionMenuOpen(false);
       setActiveSectionId(sec.id);
+      setForceMountBands(true);
       const hiddenByLens = sec.band !== null && !isBandVisibleInLens(sec.band, lens);
       if (hiddenByLens && sec.band) {
         startTransition(() => setLens(sec.band!));
@@ -1212,7 +1222,7 @@ export function ProgramReportBody({
           .getElementById(sec.id)
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
       };
-      if (hiddenByLens) {
+      if (hiddenByLens || !forceMountBands) {
         window.requestAnimationFrame(() => {
           window.setTimeout(scrollToTarget, 60);
         });
@@ -1220,7 +1230,7 @@ export function ProgramReportBody({
         scrollToTarget();
       }
     },
-    [lens, startTransition],
+    [lens, forceMountBands, startTransition],
   );
 
   const range = useMemo(
@@ -1509,7 +1519,8 @@ export function ProgramReportBody({
             role="menuitem"
             onClick={() => {
               setExportMenuOpen(false);
-              window.setTimeout(() => window.print(), 50);
+              setForceMountBands(true);
+              window.setTimeout(() => window.print(), 120);
             }}
             title="Save the current view as a print-ready PDF"
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-left cursor-pointer border-0 bg-transparent transition hover:bg-[var(--spark-surface-2)]"
@@ -2930,61 +2941,67 @@ export function ProgramReportBody({
           ) : null}
 
           {isBandVisibleInLens("stores", lens) && tenantId ? (
-            <Suspense fallback={<PanelSkeleton label="Loading recap totals" />}>
-              <RecapFieldTotalsSection
-                tenantId={tenantId}
-                startDate={startYmd}
-                endDate={endYmd}
-                states={territoryArgs.states}
-                chains={territoryArgs.chains}
-              />
-            </Suspense>
+            <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+              <Suspense fallback={<PanelSkeleton label="Loading recap totals" />}>
+                <RecapFieldTotalsSection
+                  tenantId={tenantId}
+                  startDate={startYmd}
+                  endDate={endYmd}
+                  states={territoryArgs.states}
+                  chains={territoryArgs.chains}
+                />
+              </Suspense>
+            </DeferredReportBand>
           ) : null}
 
           {isBandVisibleInLens("stores", lens) && tenantId ? (
             <div id="report-efficiency" className="spark-print-keep">
-              <Suspense fallback={<PanelSkeleton label="Loading field efficiency" />}>
-                <FieldEfficiencySection
+              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+                <Suspense fallback={<PanelSkeleton label="Loading field efficiency" />}>
+                  <FieldEfficiencySection
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    extraChains={territoryArgs.chains}
+                    extraStates={territoryArgs.states}
+                    periodLabel={range.label}
+                  />
+                </Suspense>
+                <ErrorBoundary
+                  key={`insights-stores|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
+                  fallback={null}
+                >
+                  <Suspense fallback={<PanelSkeleton label="Loading store insights" />}>
+                    <ProgramInsightsBand
+                      tenantId={tenantId}
+                      startDate={startYmd}
+                      endDate={endYmd}
+                      states={territoryArgs.states}
+                      chains={territoryArgs.chains}
+                      periodLabel={range.label}
+                      band="stores"
+                      onCrossFilterChain={toggleCrossChain}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              </DeferredReportBand>
+            </div>
+          ) : null}
+
+          {isBandVisibleInLens("stores", lens) && tenantId ? (
+            <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+              <Suspense fallback={<PanelSkeleton label="Loading repeat-store analysis" />}>
+                <CohortAndRepeatSection
                   tenantId={tenantId}
                   startDate={startYmd}
                   endDate={endYmd}
                   extraChains={territoryArgs.chains}
                   extraStates={territoryArgs.states}
-                  periodLabel={range.label}
+                  onCrossFilterChain={toggleCrossChain}
+                  onCrossFilterState={toggleCrossState}
                 />
               </Suspense>
-              <ErrorBoundary
-                key={`insights-stores|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
-                fallback={null}
-              >
-                <Suspense fallback={<PanelSkeleton label="Loading store insights" />}>
-                  <ProgramInsightsBand
-                    tenantId={tenantId}
-                    startDate={startYmd}
-                    endDate={endYmd}
-                    states={territoryArgs.states}
-                    chains={territoryArgs.chains}
-                    periodLabel={range.label}
-                    band="stores"
-                    onCrossFilterChain={toggleCrossChain}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-          ) : null}
-
-          {isBandVisibleInLens("stores", lens) && tenantId ? (
-            <Suspense fallback={<PanelSkeleton label="Loading repeat-store analysis" />}>
-              <CohortAndRepeatSection
-                tenantId={tenantId}
-                startDate={startYmd}
-                endDate={endYmd}
-                extraChains={territoryArgs.chains}
-                extraStates={territoryArgs.states}
-                onCrossFilterChain={toggleCrossChain}
-                onCrossFilterState={toggleCrossState}
-              />
-            </Suspense>
+            </DeferredReportBand>
           ) : null}
 
           {isBandVisibleInLens("stores", lens) && tenantId ? (
@@ -2992,59 +3009,69 @@ export function ProgramReportBody({
               <h3 className="display font-bold mb-3" style={{ letterSpacing: "-0.02em" }}>
                 Where we activated
               </h3>
-              <Suspense fallback={<PanelSkeleton label="Loading the map" />}>
-                <TenantGeoHeatmap
-                  tenantId={tenantId}
-                  startDate={startYmd}
-                  endDate={endYmd}
-                  states={territoryArgs.states}
-                  chains={territoryArgs.chains}
-                  rangeLabel={range.label}
-                />
-              </Suspense>
+              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+                <Suspense fallback={<PanelSkeleton label="Loading the map" />}>
+                  <TenantGeoHeatmap
+                    tenantId={tenantId}
+                    startDate={startYmd}
+                    endDate={endYmd}
+                    states={territoryArgs.states}
+                    chains={territoryArgs.chains}
+                    rangeLabel={range.label}
+                  />
+                </Suspense>
+              </DeferredReportBand>
             </div>
           ) : null}
 
           {isBandVisibleInLens("shelf", lens) && tenantId ? (
             <section className="spark-card p-5 sm:p-6 spark-print-keep space-y-6" id="report-themes">
-              <Suspense fallback={<div className="min-h-[180px]" aria-hidden="true" />}>
-                <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-              </Suspense>
-              <div
-                className="pt-5"
-                style={{
-                  borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
-                }}
-              >
-                <Suspense
-                  fallback={
-                    <div
-                      className="min-h-[220px] rounded-lg animate-pulse"
-                      style={{ background: "var(--spark-surface-2)" }}
-                      aria-hidden="true"
-                    />
-                  }
-                >
-                  <VoiceIntelligencePanel
-                    tenantId={tenantId}
-                    startDate={startYmd}
-                    endDate={endYmd}
-                    scope={territoryScope}
-                    compact
-                  />
+              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+                <Suspense fallback={<div className="min-h-[180px]" aria-hidden="true" />}>
+                  <FeedbackThemes tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
                 </Suspense>
-              </div>
+                <div
+                  className="pt-5"
+                  style={{
+                    borderTop: "1px solid var(--spark-hairline, var(--spark-border))",
+                  }}
+                >
+                  <Suspense
+                    fallback={
+                      <div
+                        className="min-h-[220px] rounded-lg animate-pulse"
+                        style={{ background: "var(--spark-surface-2)" }}
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    <VoiceIntelligencePanel
+                      tenantId={tenantId}
+                      startDate={startYmd}
+                      endDate={endYmd}
+                      scope={territoryScope}
+                      compact
+                    />
+                  </Suspense>
+                </div>
+              </DeferredReportBand>
             </section>
           ) : null}
           {isBandVisibleInLens("photos", lens) ? (
-            <Suspense fallback={<PanelSkeleton label="Loading photos" />}>
-              <FieldPhotos
-                view={photosView}
-                onViewChange={setPhotosView}
-                states={territoryArgs.states}
-                chains={territoryArgs.chains}
-              />
-            </Suspense>
+            <DeferredReportBand
+              forceMount={forceMountBands || lens !== "all"}
+              minHeight={260}
+              anchorId="report-photos"
+            >
+              <Suspense fallback={<PanelSkeleton label="Loading photos" />}>
+                <FieldPhotos
+                  view={photosView}
+                  onViewChange={setPhotosView}
+                  states={territoryArgs.states}
+                  chains={territoryArgs.chains}
+                />
+              </Suspense>
+            </DeferredReportBand>
           ) : null}
           {/* Move 4: Borderless 2-up analytical grid on #FAF9F5 canvas */}
           {isBandVisibleInLens("shelf", lens) && tenantId ? (
@@ -3055,40 +3082,44 @@ export function ProgramReportBody({
               }}
               id="report-competitors"
             >
-              <section className="min-w-0">
-                <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
-                  <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-                </Suspense>
-              </section>
-              <section className="min-w-0">
-                <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
-                  <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-                </Suspense>
-              </section>
+              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+                <section className="min-w-0">
+                  <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
+                    <CompetitorMentions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+                  </Suspense>
+                </section>
+                <section className="min-w-0">
+                  <Suspense fallback={<div className="min-h-[160px]" aria-hidden="true" />}>
+                    <ProductRegions tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
+                  </Suspense>
+                </section>
+              </DeferredReportBand>
             </div>
           ) : null}
           {isBandVisibleInLens("shelf", lens) && tenantId ? (
             <div id="report-shelf" className="spark-print-keep">
-              <Suspense fallback={<PanelSkeleton label="Loading shelf summary" />}>
-                <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
-              </Suspense>
-              <ErrorBoundary
-                key={`insights-shelf|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
-                fallback={null}
-              >
-                <Suspense fallback={<PanelSkeleton label="Loading shelf insights" />}>
-                  <ProgramInsightsBand
-                    tenantId={tenantId}
-                    startDate={startYmd}
-                    endDate={endYmd}
-                    states={territoryArgs.states}
-                    chains={territoryArgs.chains}
-                    periodLabel={range.label}
-                    band="shelf"
-                    onCrossFilterChain={toggleCrossChain}
-                  />
+              <DeferredReportBand forceMount={forceMountBands || lens !== "all"} minHeight={260}>
+                <Suspense fallback={<PanelSkeleton label="Loading shelf summary" />}>
+                  <OnShelfSummary tenantId={tenantId} startDate={startYmd} endDate={endYmd} />
                 </Suspense>
-              </ErrorBoundary>
+                <ErrorBoundary
+                  key={`insights-shelf|${tenantId}|${startYmd}|${endYmd}|${crossChain}|${crossState}`}
+                  fallback={null}
+                >
+                  <Suspense fallback={<PanelSkeleton label="Loading shelf insights" />}>
+                    <ProgramInsightsBand
+                      tenantId={tenantId}
+                      startDate={startYmd}
+                      endDate={endYmd}
+                      states={territoryArgs.states}
+                      chains={territoryArgs.chains}
+                      periodLabel={range.label}
+                      band="shelf"
+                      onCrossFilterChain={toggleCrossChain}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              </DeferredReportBand>
             </div>
           ) : null}
           </div>

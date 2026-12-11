@@ -190,8 +190,16 @@ export const MyShiftsCard: React.FC<{
                         </span>
                       </div>
                       <div style={{ fontSize: 13, color: "#1c1917", marginTop: 6 }}>
-                        {s.clockInAt ? `In ${fmtTime(s.clockInAt)}` : ""}
-                        {s.clockOutAt ? ` · Out ${fmtTime(s.clockOutAt)}` : ""}
+                        {!s.clockInAt && s.recapFiled ? (
+                          <span style={{ color: "#78350f", fontWeight: 600 }}>
+                            No clock punch · recap filed
+                          </span>
+                        ) : (
+                          <>
+                            {s.clockInAt ? `In ${fmtTime(s.clockInAt)}` : ""}
+                            {s.clockOutAt ? ` · Out ${fmtTime(s.clockOutAt)}` : ""}
+                          </>
+                        )}
                         {formatHours(s.hours) ? (
                           <strong>
                             {" "}

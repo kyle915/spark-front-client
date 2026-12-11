@@ -747,7 +747,6 @@ export default function SparkCheckin() {
     resources.length +
     (hasPrepKit ? 1 : 0) +
     (hasBrandReadiness ? 1 : 0) +
-    (hasProgramSwitch ? 1 : 0) +
     (hasRecapPreview ? 1 : 0);
 
   return (
@@ -803,17 +802,44 @@ export default function SparkCheckin() {
           </Suspense>
         ) : (
           <>
-            {hasStoreFix && !hidePriorEvent ? (
-              <div style={{ marginBottom: 12 }}>
-                <Suspense fallback={null}>
-                  <StoreFix
-                    code={code}
-                    token={token as string}
-                    ctx={ctx}
-                    accent={accent}
-                    onMoved={refresh}
-                  />
-                </Suspense>
+            {(hasStoreFix || hasProgramSwitch) && !hidePriorEvent ? (
+              <div
+                style={{
+                  marginBottom: 12,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                }}
+              >
+                {hasStoreFix ? (
+                  <Suspense fallback={null}>
+                    <StoreFix
+                      code={code}
+                      token={token as string}
+                      ctx={ctx}
+                      accent={accent}
+                      onMoved={refresh}
+                    />
+                  </Suspense>
+                ) : null}
+                {hasProgramSwitch ? (
+                  <Suspense fallback={null}>
+                    <ProgramSwitch
+                      code={code}
+                      token={token as string}
+                      ctx={ctx}
+                      accent={accent}
+                      onSwitchStart={() => setProgramSwitching(true)}
+                      onSwitchEnd={async (changed) => {
+                        if (changed) {
+                          await refresh();
+                          setProgramEpoch((n) => n + 1);
+                        }
+                        setProgramSwitching(false);
+                      }}
+                    />
+                  </Suspense>
+                ) : null}
               </div>
             ) : null}
             <CheckedInFlow
@@ -968,24 +994,6 @@ export default function SparkCheckin() {
                       sessionToken={token}
                       readiness={ctx.brandReadiness}
                       onUploaded={() => void refresh()}
-                    />
-                  </Suspense>
-                ) : null}
-                {hasProgramSwitch ? (
-                  <Suspense fallback={null}>
-                    <ProgramSwitch
-                      code={code}
-                      token={token as string}
-                      ctx={ctx}
-                      accent={accent}
-                      onSwitchStart={() => setProgramSwitching(true)}
-                      onSwitchEnd={async (changed) => {
-                        if (changed) {
-                          await refresh();
-                          setProgramEpoch((n) => n + 1);
-                        }
-                        setProgramSwitching(false);
-                      }}
                     />
                   </Suspense>
                 ) : null}
@@ -2338,6 +2346,9 @@ function CheckedInFlow({
             accent={accent}
             brandName={ctx.brand.name || ""}
             eventDate={ctx.event?.date}
+            eventAddress={ctx.event?.address ?? null}
+            eventName={ctx.event?.name ?? null}
+            programName={ctx.event?.eventType?.name ?? null}
             photosOnly={photosOnly}
             forceNew={(recapAsNew || Boolean(ctx.recapOnly && hasRecap)) && ctx.mode === "tenant"}
             serverDraft={
@@ -2959,8 +2970,7 @@ function CheckedInFlow({
                 ctx.mode === "tenant" &&
                 !ctx.recapOnly &&
                 !photosOnly &&
-                !leftover &&
-                !pastDay ? (
+                !leftover ? (
                   <button
                     type="button"
                     data-testid="checkin-preclock-change-store"

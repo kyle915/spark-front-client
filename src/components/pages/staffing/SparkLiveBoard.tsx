@@ -32,6 +32,7 @@ import { Check, Copy, Download, MessageCircle, MessageSquare, MoreHorizontal, Ph
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
+import { useVisibilityInterval } from "@/hooks/useVisibilityInterval";
 import { useAppearance } from "@/theme/appearance";
 import AdminPunchControls from "@/components/staffing/AdminPunchControls";
 import GeofenceBadge from "@/components/staffing/GeofenceBadge";
@@ -1013,15 +1014,11 @@ export default function SparkLiveBoard() {
     startTransition(() => setRefreshKey((k) => k + 1));
   };
 
-  // Live board: auto-refresh every 60s inside startTransition so the live list
-  // and open contact menus stay mounted without flashing a loading fallback.
-  useEffect(() => {
-    const id = window.setInterval(
-      () => startTransition(() => setRefreshKey((k) => k + 1)),
-      60_000,
-    );
-    return () => window.clearInterval(id);
-  }, []);
+  // Live board: auto-refresh every 60s when visible inside startTransition so
+  // the live list and open contact menus stay mounted without background polling.
+  useVisibilityInterval(() => {
+    startTransition(() => setRefreshKey((k) => k + 1));
+  }, 60_000);
 
   const today = useMemo(
     () =>
@@ -1064,15 +1061,17 @@ export default function SparkLiveBoard() {
           />
         </Suspense>
       </ErrorBoundary>
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <LiveBoardCascadeSlot
-            tenantId={tenantId || null}
-            refreshKey={refreshKey}
-            onData={handleCascadeData}
-          />
-        </Suspense>
-      </ErrorBoundary>
+      {canToggleRole ? (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <LiveBoardCascadeSlot
+              tenantId={tenantId || null}
+              refreshKey={refreshKey}
+              onData={handleCascadeData}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
       <Suspense fallback={<PanelSkeleton label="Loading today's shifts" />}>
         <Inner
           refreshKey={refreshKey}

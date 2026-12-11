@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
+import { maxGeofenceMismatch } from "@/components/staffing/geofenceHelpers";
+import type { RecapAiQaQueriesSummaryQuery$data } from "@api/queries/__generated__/RecapAiQaQueriesSummaryQuery.graphql";
+import type { RecapReceiptsPanelQuery$data } from "./__generated__/RecapReceiptsPanelQuery.graphql";
+import { seedRecapGeofenceCache } from "./useRecapGeofenceMismatch";
 import {
   recapDisplayUrl,
   recapFileKind,
@@ -19,8 +23,53 @@ export interface QuickPeekPhoto {
   category: string;
 }
 
-type CustomPhotosPayload = {
+export type QuickPeekReviewerSummary = NonNullable<
+  RecapAiQaQueriesSummaryQuery$data["recapReviewerSummary"]
+>;
+
+export type QuickPeekReceiptAudit = NonNullable<
+  RecapReceiptsPanelQuery$data["recapReceiptAudit"]
+>;
+
+export interface QuickPeekRecapInput {
+  uuid: string;
+  id?: string;
+  eventId?: string | null;
+  kind: "legacy" | "custom";
+  name: string;
+  heroImage: string | null;
+  fileCount: number;
+}
+
+export interface QuickPeekBundleOptions {
+  includeOps?: boolean;
+}
+
+export interface QuickPeekBundleData {
+  photos: QuickPeekPhoto[];
+  eventId: string | null;
+  geofenceMismatchMiles: number | null;
+  geofenceResolved: boolean;
+  reviewerSummary: QuickPeekReviewerSummary | null;
+  receiptAudit: QuickPeekReceiptAudit | null;
+  includesOps: boolean;
+}
+
+export interface QuickPeekBundleResult {
+  photos: QuickPeekPhoto[];
+  loadingPhotos: boolean;
+  eventId?: string | null;
+  geofenceMismatchMiles?: number | null;
+  geofenceResolved?: boolean;
+  reviewerSummary?: QuickPeekReviewerSummary | null;
+  receiptAudit?: QuickPeekReceiptAudit | null;
+  opsReady?: boolean;
+  opsPending?: boolean;
+}
+
+type QuickPeekBundlePayload = {
   customRecap?: {
+    eventId?: string | null;
     customRecapFiles?: ReadonlyArray<{
       url?: string | null;
       displayUrl?: string | null;
@@ -29,10 +78,8 @@ type CustomPhotosPayload = {
       fileRecapCategory?: { name?: string | null } | null;
     } | null> | null;
   } | null;
-};
-
-type LegacyPhotosPayload = {
   recap?: {
+    eventId?: string | null;
     recapFiles?: ReadonlyArray<{
       file?: string | null;
       displayUrl?: string | null;
@@ -41,11 +88,30 @@ type LegacyPhotosPayload = {
       fileRecapCategory?: { name?: string | null } | null;
     } | null> | null;
   } | null;
+  attendances?: {
+    edges?: ReadonlyArray<{
+      node?: {
+        geofenceMismatchMiles?: number | null;
+      } | null;
+    } | null> | null;
+  } | null;
+  recapReviewerSummary?: QuickPeekReviewerSummary | null;
+  recapReceiptAudit?: QuickPeekReceiptAudit | null;
 };
 
-const CUSTOM_PHOTOS_QUERY = `
-  query QuickPeekCustomRecapPhotos($uuid: ID) {
-    customRecap(uuid: $uuid) {
+const QUICK_PEEK_BUNDLE_QUERY = `
+  query QuickPeekRecapBundle(
+    $uuid: ID!
+    $recapId: ID!
+    $eventId: ID
+    $isCustom: Boolean!
+    $isLegacy: Boolean!
+    $includeAttendance: Boolean!
+    $includeOps: Boolean!
+    $includeReceiptAudit: Boolean!
+  ) {
+    customRecap(uuid: $uuid) @include(if: $isCustom) {
+      eventId
       customRecapFiles {
         url
         displayUrl
@@ -58,12 +124,8 @@ const CUSTOM_PHOTOS_QUERY = `
         }
       }
     }
-  }
-`;
-
-const LEGACY_PHOTOS_QUERY = `
-  query QuickPeekLegacyRecapPhotos($uuid: ID!) {
-    recap(uuid: $uuid) {
+    recap(uuid: $uuid) @include(if: $isLegacy) {
+      eventId
       recapFiles {
         file
         displayUrl
@@ -76,11 +138,105 @@ const LEGACY_PHOTOS_QUERY = `
         }
       }
     }
+    attendances(first: 25, filters: { eventId: $eventId }) @include(if: $includeAttendance) {
+      edges {
+        node {
+          geofenceMismatchMiles
+        }
+      }
+    }
+    recapReviewerSummary(
+      recapId: $recapId
+      isCustom: $isCustom
+      generateIfMissing: false
+    ) @include(if: $includeOps) {
+      whatHappened
+      followUpQuestion
+      cached
+      source
+      looksOff {
+        code
+        label
+        severity
+      }
+      feedback {
+        themes
+        competitorProducts
+        objections
+        purchaseIntent
+      }
+      visualQaNotes
+      moderationFlags
+      safetyWarning
+    }
+    recapReceiptAudit(recapId: $recapId) @include(if: $includeReceiptAudit) {
+      waitingCount
+      flagsEnabled
+      totals {
+        product
+        other
+        unitemized
+        fees
+        tax
+        total
+        receipts
+      }
+      readings {
+        id
+        fileId
+        fileUrl
+        status
+        merchant
+        storeNumber
+        address
+        city
+        stateCode
+        ticketNumber
+        register
+        receiptDate
+        purchaseTime
+        subtotal
+        fees
+        tax
+        total
+        cardLast4
+        confidence
+        arithmeticOk
+        arithmeticNote
+        model
+        readAt
+        error
+        countedHere
+        alsoOnRecapUuids
+        lineItems {
+          name
+          qty
+          unitPrice
+          amount
+          isBrand
+        }
+      }
+      flags {
+        id
+        recapUuid
+        kind
+        kindLabel
+        severity
+        explanation
+        otherRecapUuid
+        createdAt
+        resolvedAt
+        resolvedByName
+        resolutionNote
+        autoCleared
+      }
+    }
   }
 `;
 
 const photoCache = new Map<string, QuickPeekPhoto[]>();
-const photoInFlight = new Map<string, Promise<QuickPeekPhoto[]>>();
+const bundleCache = new Map<string, QuickPeekBundleData>();
+const bundleInFlight = new Map<string, Promise<QuickPeekBundleData>>();
 
 function rememberCachedPhotos(cacheKey: string, items: QuickPeekPhoto[]): void {
   if (photoCache.size >= 120) {
@@ -90,72 +246,156 @@ function rememberCachedPhotos(cacheKey: string, items: QuickPeekPhoto[]): void {
   photoCache.set(cacheKey, items);
 }
 
-async function fetchAndCacheQuickPeekPhotos(recap: {
-  uuid: string;
-  kind: "legacy" | "custom";
-  name: string;
-  heroImage: string | null;
-  fileCount: number;
-}): Promise<QuickPeekPhoto[]> {
-  const key = `${recap.kind}:${recap.uuid}`;
-  const existing = photoCache.get(key);
+function rememberCachedBundle(cacheKey: string, data: QuickPeekBundleData): void {
+  if (bundleCache.size >= 120) {
+    const oldest = bundleCache.keys().next().value;
+    if (oldest) bundleCache.delete(oldest);
+  }
+  bundleCache.set(cacheKey, data);
+}
+
+function bundleKeyFor(
+  kind: "legacy" | "custom",
+  uuid: string,
+  includeOps: boolean,
+): string {
+  return `${kind}:${uuid}:${includeOps ? "ops" : "client"}`;
+}
+
+function readCachedBundle(
+  kind: "legacy" | "custom",
+  uuid: string,
+  includeOps: boolean,
+): QuickPeekBundleData | undefined {
+  if (includeOps) {
+    return bundleCache.get(bundleKeyFor(kind, uuid, true));
+  }
+  return (
+    bundleCache.get(bundleKeyFor(kind, uuid, false)) ??
+    bundleCache.get(bundleKeyFor(kind, uuid, true))
+  );
+}
+
+function normalizeFilesFromPayload(
+  payload: QuickPeekBundlePayload | undefined,
+  recap: Pick<QuickPeekRecapInput, "kind" | "heroImage" | "name">,
+): QuickPeekPhoto[] {
+  if (recap.kind === "custom") {
+    const files = payload?.customRecap?.customRecapFiles ?? [];
+    return normalizeQuickPeekPhotos(
+      files
+        .filter((f): f is NonNullable<typeof f> => Boolean(f))
+        .map((f) => ({
+          rawUrl: (f.url ?? "").trim(),
+          displayUrl: (f.displayUrl ?? f.url ?? "").trim(),
+          name: (f.name ?? "").trim(),
+          fileTypeName: (f.fileType?.name ?? "").trim(),
+          category: (f.fileRecapCategory?.name ?? "").trim(),
+        })),
+      recap.heroImage,
+      recap.name,
+    );
+  }
+  const files = payload?.recap?.recapFiles ?? [];
+  return normalizeQuickPeekPhotos(
+    files
+      .filter((f): f is NonNullable<typeof f> => Boolean(f))
+      .map((f) => ({
+        rawUrl: (f.file ?? "").trim(),
+        displayUrl: (f.displayUrl ?? f.file ?? "").trim(),
+        name: (f.name ?? "").trim(),
+        fileTypeName: (f.fileType?.name ?? "").trim(),
+        category: (f.fileRecapCategory?.name ?? "").trim(),
+      })),
+    recap.heroImage,
+    recap.name,
+  );
+}
+
+async function fetchAndCacheQuickPeekBundle(
+  recap: QuickPeekRecapInput,
+  options?: QuickPeekBundleOptions,
+): Promise<QuickPeekBundleData> {
+  const wantOps = Boolean(options?.includeOps && recap.id);
+  const key = bundleKeyFor(recap.kind, recap.uuid, wantOps);
+  const existing = readCachedBundle(recap.kind, recap.uuid, wantOps);
   if (existing) return existing;
-  const pending = photoInFlight.get(key);
+
+  const pending =
+    bundleInFlight.get(key) ??
+    (!wantOps ? bundleInFlight.get(bundleKeyFor(recap.kind, recap.uuid, true)) : undefined);
   if (pending) return pending;
 
-  const task = (async () => {
+  const isCustom = recap.kind === "custom";
+  const isLegacy = !isCustom;
+  const knownEventId = recap.eventId ? String(recap.eventId) : null;
+  const includeAttendance = Boolean(wantOps && knownEventId);
+  const includeReceiptAudit = Boolean(wantOps && isCustom && recap.id);
+
+  const task = (async (): Promise<QuickPeekBundleData> => {
     try {
-      if (recap.kind === "custom") {
-        const res = await executeAuthenticatedGraphQL<CustomPhotosPayload>(
-          CUSTOM_PHOTOS_QUERY,
-          { uuid: recap.uuid },
-          { operationKind: "query" },
-        );
-        const files = res.data?.customRecap?.customRecapFiles ?? [];
-        const normalized = normalizeQuickPeekPhotos(
-          files
-            .filter((f): f is NonNullable<typeof f> => Boolean(f))
-            .map((f) => ({
-              rawUrl: (f.url ?? "").trim(),
-              displayUrl: (f.displayUrl ?? f.url ?? "").trim(),
-              name: (f.name ?? "").trim(),
-              fileTypeName: (f.fileType?.name ?? "").trim(),
-              category: (f.fileRecapCategory?.name ?? "").trim(),
-            })),
-          recap.heroImage,
-          recap.name,
-        );
-        rememberCachedPhotos(key, normalized);
-        return normalized;
-      }
-      const res = await executeAuthenticatedGraphQL<LegacyPhotosPayload>(
-        LEGACY_PHOTOS_QUERY,
-        { uuid: recap.uuid },
+      const res = await executeAuthenticatedGraphQL<QuickPeekBundlePayload>(
+        QUICK_PEEK_BUNDLE_QUERY,
+        {
+          uuid: recap.uuid,
+          recapId: recap.id || recap.uuid,
+          eventId: includeAttendance ? knownEventId : null,
+          isCustom,
+          isLegacy,
+          includeAttendance,
+          includeOps: wantOps,
+          includeReceiptAudit,
+        },
         { operationKind: "query" },
       );
-      const files = res.data?.recap?.recapFiles ?? [];
-      const normalized = normalizeQuickPeekPhotos(
-        files
-          .filter((f): f is NonNullable<typeof f> => Boolean(f))
-          .map((f) => ({
-            rawUrl: (f.file ?? "").trim(),
-            displayUrl: (f.displayUrl ?? f.file ?? "").trim(),
-            name: (f.name ?? "").trim(),
-            fileTypeName: (f.fileType?.name ?? "").trim(),
-            category: (f.fileRecapCategory?.name ?? "").trim(),
-          })),
-        recap.heroImage,
-        recap.name,
-      );
-      rememberCachedPhotos(key, normalized);
-      return normalized;
+      const data = res.data;
+      const photos = normalizeFilesFromPayload(data ?? undefined, recap);
+      rememberCachedPhotos(`${recap.kind}:${recap.uuid}`, photos);
+
+      const resolvedEventId =
+        knownEventId ??
+        (isCustom ? data?.customRecap?.eventId : data?.recap?.eventId) ??
+        null;
+
+      let geofenceMismatchMiles: number | null = null;
+      let geofenceResolved = false;
+      if (includeAttendance) {
+        const milesList = (data?.attendances?.edges ?? []).map(
+          (e) => e?.node?.geofenceMismatchMiles ?? null,
+        );
+        geofenceMismatchMiles = maxGeofenceMismatch(milesList);
+        geofenceResolved = true;
+        seedRecapGeofenceCache(recap.uuid, geofenceMismatchMiles, recap.kind);
+      } else if (wantOps && !resolvedEventId) {
+        geofenceResolved = true;
+        seedRecapGeofenceCache(recap.uuid, null, recap.kind);
+      }
+
+      const bundle: QuickPeekBundleData = {
+        photos,
+        eventId: resolvedEventId ? String(resolvedEventId) : null,
+        geofenceMismatchMiles,
+        geofenceResolved,
+        reviewerSummary: wantOps ? (data?.recapReviewerSummary ?? null) : null,
+        receiptAudit: includeReceiptAudit ? (data?.recapReceiptAudit ?? null) : null,
+        includesOps: wantOps,
+      };
+      rememberCachedBundle(key, bundle);
+      return bundle;
     } finally {
-      photoInFlight.delete(key);
+      bundleInFlight.delete(key);
     }
   })();
 
-  photoInFlight.set(key, task);
+  bundleInFlight.set(key, task);
   return task;
+}
+
+export async function fetchQuickPeekBundle(
+  recap: QuickPeekRecapInput,
+  options?: QuickPeekBundleOptions,
+): Promise<QuickPeekBundleData> {
+  return fetchAndCacheQuickPeekBundle(recap, options);
 }
 
 export async function fetchQuickPeekPhotos(recap: {
@@ -165,29 +405,41 @@ export async function fetchQuickPeekPhotos(recap: {
   heroImage: string | null;
   fileCount: number;
 }): Promise<QuickPeekPhoto[]> {
-  return fetchAndCacheQuickPeekPhotos(recap);
+  const photoKey = `${recap.kind}:${recap.uuid}`;
+  const cached = photoCache.get(photoKey);
+  if (cached) return cached;
+  const bundle = await fetchAndCacheQuickPeekBundle(recap, { includeOps: false });
+  return bundle.photos;
 }
 
 /**
  * Hover-intent (`120ms`) and queue `i + 1` preloader so opening or stepping
- * Recap Quick-Peek renders the filmstrip immediately with zero spinner.
+ * Recap Quick-Peek renders the filmstrip (and ops QA/geofence/receipts when
+ * `includeOps` is enabled) immediately with a single GraphQL POST.
  */
 export function prefetchQuickPeekPhotos(
-  recap:
-    | {
-        uuid: string;
-        kind: "legacy" | "custom";
-        name: string;
-        heroImage: string | null;
-        fileCount: number;
-      }
-    | null
-    | undefined,
+  recap: QuickPeekRecapInput | null | undefined,
+  options?: QuickPeekBundleOptions,
 ): void {
-  if (!recap?.uuid || recap.fileCount <= 0) return;
-  const key = `${recap.kind}:${recap.uuid}`;
-  if (photoCache.has(key) || photoInFlight.has(key)) return;
-  void fetchAndCacheQuickPeekPhotos(recap).catch(() => {});
+  if (!recap?.uuid) return;
+  const wantOps = Boolean(options?.includeOps && recap.id);
+  if (!wantOps && recap.fileCount <= 0) return;
+  const key = bundleKeyFor(recap.kind, recap.uuid, wantOps);
+  if (
+    readCachedBundle(recap.kind, recap.uuid, wantOps) ||
+    bundleInFlight.has(key) ||
+    (!wantOps && bundleInFlight.has(bundleKeyFor(recap.kind, recap.uuid, true)))
+  ) {
+    return;
+  }
+  void fetchAndCacheQuickPeekBundle(recap, { includeOps: wantOps }).catch(() => {});
+}
+
+export function prefetchQuickPeekBundle(
+  recap: QuickPeekRecapInput | null | undefined,
+  options?: QuickPeekBundleOptions,
+): void {
+  prefetchQuickPeekPhotos(recap, options);
 }
 
 /**
@@ -325,111 +577,119 @@ export function normalizeQuickPeekPhotos(
 }
 
 export function useQuickPeekPhotos(
-  recap: {
-    uuid: string;
-    kind: "legacy" | "custom";
-    name: string;
-    heroImage: string | null;
-    fileCount: number;
-  } | null,
+  recap: QuickPeekRecapInput | null,
   open: boolean,
-): { photos: QuickPeekPhoto[]; loadingPhotos: boolean } {
+  options?: QuickPeekBundleOptions,
+): QuickPeekBundleResult {
   const recapUuid = recap?.uuid ?? "";
+  const recapId = recap?.id ?? "";
+  const recapEventId = recap?.eventId ?? null;
   const recapKind = recap?.kind ?? "custom";
   const recapFileCount = recap?.fileCount ?? 0;
   const recapHeroImage = recap?.heroImage ?? null;
   const recapName = recap?.name ?? "";
-  const cacheKey = recap ? `${recapKind}:${recapUuid}` : "";
+  const wantOps = Boolean(options?.includeOps && recapId);
+  const photoCacheKey = recap ? `${recapKind}:${recapUuid}` : "";
+  const bundleKey = recap ? bundleKeyFor(recapKind, recapUuid, wantOps) : "";
+
   const [fetched, setFetched] = useState<{
     key: string;
-    items: QuickPeekPhoto[];
+    bundle: QuickPeekBundleData;
   } | null>(null);
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || !recapUuid || recapFileCount <= 0) return;
-    const key = `${recapKind}:${recapUuid}`;
-    const cached = photoCache.get(key);
+    if (!open || !recapUuid) return;
+    if (!wantOps && recapFileCount <= 0) return;
+
+    const cached = readCachedBundle(recapKind, recapUuid, wantOps);
     if (cached) {
-      setFetched({ key, items: cached });
+      setFetched({ key: bundleKey, bundle: cached });
+      setFailedKey((cur) => (cur === bundleKey ? null : cur));
       return;
     }
 
     let cancelled = false;
-    setLoadingKey(key);
+    setLoadingKey(bundleKey);
+    setFailedKey((cur) => (cur === bundleKey ? null : cur));
 
-    const load = async () => {
-      try {
-        if (recapKind === "custom") {
-          const res = await executeAuthenticatedGraphQL<CustomPhotosPayload>(
-            CUSTOM_PHOTOS_QUERY,
-            { uuid: recapUuid },
-            { operationKind: "query" },
-          );
-          if (cancelled) return;
-          const files = res.data?.customRecap?.customRecapFiles ?? [];
-          const normalized = normalizeQuickPeekPhotos(
-            files
-              .filter((f): f is NonNullable<typeof f> => Boolean(f))
-              .map((f) => ({
-                rawUrl: (f.url ?? "").trim(),
-                displayUrl: (f.displayUrl ?? f.url ?? "").trim(),
-                name: (f.name ?? "").trim(),
-                fileTypeName: (f.fileType?.name ?? "").trim(),
-                category: (f.fileRecapCategory?.name ?? "").trim(),
-              })),
-            recapHeroImage,
-            recapName,
-          );
-          rememberCachedPhotos(key, normalized);
-          setFetched({ key, items: normalized });
-        } else {
-          const res = await executeAuthenticatedGraphQL<LegacyPhotosPayload>(
-            LEGACY_PHOTOS_QUERY,
-            { uuid: recapUuid },
-            { operationKind: "query" },
-          );
-          if (cancelled) return;
-          const files = res.data?.recap?.recapFiles ?? [];
-          const normalized = normalizeQuickPeekPhotos(
-            files
-              .filter((f): f is NonNullable<typeof f> => Boolean(f))
-              .map((f) => ({
-                rawUrl: (f.file ?? "").trim(),
-                displayUrl: (f.displayUrl ?? f.file ?? "").trim(),
-                name: (f.name ?? "").trim(),
-                fileTypeName: (f.fileType?.name ?? "").trim(),
-                category: (f.fileRecapCategory?.name ?? "").trim(),
-              })),
-            recapHeroImage,
-            recapName,
-          );
-          rememberCachedPhotos(key, normalized);
-          setFetched({ key, items: normalized });
-        }
-      } catch {
-        // Keep hero image fallback silently on network error.
-      } finally {
+    void fetchAndCacheQuickPeekBundle(
+      {
+        uuid: recapUuid,
+        id: recapId || undefined,
+        eventId: recapEventId,
+        kind: recapKind,
+        name: recapName,
+        heroImage: recapHeroImage,
+        fileCount: recapFileCount,
+      },
+      { includeOps: wantOps },
+    )
+      .then((bundle) => {
         if (!cancelled) {
-          setLoadingKey((cur) => (cur === key ? null : cur));
+          setFetched({ key: bundleKey, bundle });
         }
-      }
-    };
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFailedKey(bundleKey);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingKey((cur) => (cur === bundleKey ? null : cur));
+        }
+      });
 
-    void load();
     return () => {
       cancelled = true;
     };
-  }, [open, recapUuid, recapKind, recapFileCount, recapHeroImage, recapName]);
+  }, [
+    open,
+    recapUuid,
+    recapId,
+    recapEventId,
+    recapKind,
+    recapFileCount,
+    recapHeroImage,
+    recapName,
+    wantOps,
+    bundleKey,
+  ]);
 
-  if (!recap) return { photos: [], loadingPhotos: false };
-
-  const cached = photoCache.get(cacheKey);
-  if (cached && cached.length > 0) {
-    return { photos: cached, loadingPhotos: false };
+  if (!recap) {
+    return { photos: [], loadingPhotos: false, opsReady: false, opsPending: false };
   }
-  if (fetched && fetched.key === cacheKey && fetched.items.length > 0) {
-    return { photos: fetched.items, loadingPhotos: false };
+
+  const cachedBundle = readCachedBundle(recapKind, recapUuid, wantOps);
+  const activeBundle =
+    cachedBundle ?? (fetched && fetched.key === bundleKey ? fetched.bundle : null);
+  const opsReady = Boolean(wantOps && activeBundle?.includesOps);
+  const opsPending = Boolean(
+    open && wantOps && !opsReady && failedKey !== bundleKey,
+  );
+
+  const cachedPhotos = photoCache.get(photoCacheKey);
+  const resolvedPhotos =
+    activeBundle && activeBundle.photos.length > 0
+      ? activeBundle.photos
+      : cachedPhotos && cachedPhotos.length > 0
+        ? cachedPhotos
+        : null;
+
+  if (resolvedPhotos) {
+    return {
+      photos: resolvedPhotos,
+      loadingPhotos: false,
+      eventId: activeBundle?.eventId ?? recap.eventId ?? null,
+      geofenceMismatchMiles: activeBundle?.geofenceMismatchMiles ?? null,
+      geofenceResolved: activeBundle?.geofenceResolved ?? false,
+      reviewerSummary: activeBundle?.reviewerSummary ?? null,
+      receiptAudit: activeBundle?.receiptAudit ?? null,
+      opsReady,
+      opsPending,
+    };
   }
 
   const fallback: QuickPeekPhoto[] = recap.heroImage
@@ -446,6 +706,15 @@ export function useQuickPeekPhotos(
 
   return {
     photos: fallback,
-    loadingPhotos: loadingKey === cacheKey,
+    loadingPhotos: loadingKey === bundleKey && recap.fileCount > 0,
+    eventId: activeBundle?.eventId ?? recap.eventId ?? null,
+    geofenceMismatchMiles: activeBundle?.geofenceMismatchMiles ?? null,
+    geofenceResolved: activeBundle?.geofenceResolved ?? false,
+    reviewerSummary: activeBundle?.reviewerSummary ?? null,
+    receiptAudit: activeBundle?.receiptAudit ?? null,
+    opsReady,
+    opsPending,
   };
 }
+
+export const useQuickPeekBundle = useQuickPeekPhotos;

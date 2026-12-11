@@ -153,23 +153,39 @@ async function fetchAndCachePeekDetail(item: {
 
   const task = (async (): Promise<PeekEnrichment | null> => {
     try {
-      const reqRes = await executeAuthenticatedGraphQL<RawPeekDetailPayload>(
-        REQUEST_PEEK_DETAIL_QUERY,
-        { uuid: item.uuid },
-      );
+      const preknownEventId = item.eventId || null;
+      const [reqRes, preloadedRosterRes] = preknownEventId
+        ? await Promise.all([
+            executeAuthenticatedGraphQL<RawPeekDetailPayload>(
+              REQUEST_PEEK_DETAIL_QUERY,
+              { uuid: item.uuid },
+            ),
+            executeAuthenticatedGraphQL<RawPeekRosterPayload>(
+              REQUEST_PEEK_ROSTER_QUERY,
+              { eventId: preknownEventId },
+            ).catch(() => null),
+          ])
+        : [
+            await executeAuthenticatedGraphQL<RawPeekDetailPayload>(
+              REQUEST_PEEK_DETAIL_QUERY,
+              { uuid: item.uuid },
+            ),
+            null,
+          ];
       const reqData = reqRes.data?.request;
       const resolvedEventId =
-        item.eventId ||
+        preknownEventId ||
         reqData?.events?.find((ev) => ev?.id)?.id ||
         null;
 
       let roster: PeekBaEntry[] = [];
       if (resolvedEventId) {
-        const rosterRes =
-          await executeAuthenticatedGraphQL<RawPeekRosterPayload>(
-            REQUEST_PEEK_ROSTER_QUERY,
-            { eventId: resolvedEventId },
-          ).catch(() => null);
+        const rosterRes = preknownEventId
+          ? preloadedRosterRes
+          : await executeAuthenticatedGraphQL<RawPeekRosterPayload>(
+              REQUEST_PEEK_ROSTER_QUERY,
+              { eventId: resolvedEventId },
+            ).catch(() => null);
         const edges = rosterRes?.data?.ambassadorEvents?.edges ?? [];
         roster = edges
           .map((e) => e?.node)
