@@ -144,6 +144,7 @@ import {
   CHECK_IN_SOMEWHERE_ELSE,
   CLEAR_LEFTOVER_ERROR,
   clearChosenShiftDate,
+  clearSkipClockSession,
   eventCalendarDate,
   finishPriorRecapLabel,
   FORGOT_PAST_RECAP_CTA,
@@ -155,6 +156,7 @@ import {
   offerFinishPriorRecap,
   PAST_DAY_NO_CLOCK,
   readChosenShiftDate,
+  readSkipClockSession,
   showNewDayGate,
   START_OVER_LINK,
   writePastRecapIntent,
@@ -571,6 +573,7 @@ export default function SparkCheckin() {
       clearPendingMileage(code);
       clearPendingRoaming(code);
       clearCachedContext(code);
+      if (token) clearSkipClockSession(code, token);
       // A recap the server refused is not retrying, so it does not hold the
       // BA here, but it is the only copy of those answers: leave it (and its
       // draft) on the phone for Try again / Ignite.
@@ -1297,6 +1300,7 @@ function CheckedInFlow({
       chosen: readChosenShiftDate(code),
     });
   const pastDay = isPastDayWalkupSession(ctx.event?.date, ctx.event?.startTime);
+  const skipClockToday = !pastDay && readSkipClockSession(code, token);
   // Second shift is Feel Free + same calendar day only. A prior-day session
   // never presents as a second shift, including while they finish that recap.
   const secondShiftOk = supportsStandingSecondShift({
@@ -1310,9 +1314,10 @@ function CheckedInFlow({
   const [inPhase, setInPhase] = useState<ActionPhase>("idle");
   // Recap-only first landing must still go through payable mileage when enabled
   // — jumping straight to RecapForm used to 400 with needs_payable_mileage.
-  // Past-day sessions also skip the clock UI and open the recap directly.
+  // Past-day sessions (and same-day no-clock recap sessions) also skip the
+  // clock UI and open the recap directly.
   const bootRecapOnly = Boolean(ctx.recapOnly) && !hasRecap && !leftover;
-  const bootPastRecap = !ts && pastDay && !hasRecap && !leftover;
+  const bootPastRecap = !ts && (pastDay || skipClockToday) && !hasRecap && !leftover;
   const bootNeedMiles =
     (bootRecapOnly || bootPastRecap) &&
     shouldCollectPayableMileage({
@@ -1494,7 +1499,7 @@ function CheckedInFlow({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [showRecap, showMileageStep, leftover, effectiveClock, hasRecap, pastDay, secondShiftOk]);
+  }, [showRecap, showMileageStep, leftover, effectiveClock, hasRecap, pastDay, skipClockToday, secondShiftOk]);
 
   const post = (path: string, body: Record<string, unknown>, timeoutMs?: number) =>
     fetchWithTimeout(
@@ -2665,16 +2670,23 @@ function CheckedInFlow({
     }
     return (
       <>
-          {effectiveClock === "not_started" && !leftover && pastDay ? (
-            <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
-              {ownQueuedRecap
-                ? "Edit saved recap"
-                : draftWaiting
-                  ? "Continue your recap"
-                  : "File recap"}
-            </button>
+          {effectiveClock === "not_started" && !leftover && (pastDay || skipClockToday) ? (
+            <>
+              <button style={fit(primaryBtn(accent))} onClick={() => openRecap(false)}>
+                {ownQueuedRecap
+                  ? "Edit saved recap"
+                  : draftWaiting
+                    ? "Continue your recap"
+                    : "File recap"}
+              </button>
+              {!pastDay && skipClockToday ? (
+                <button style={fit(secondaryBtn)} disabled={busy !== ""} onClick={() => clock("in")}>
+                  {busy === "in" ? "Clocking in…" : "Clock in"}
+                </button>
+              ) : null}
+            </>
           ) : null}
-          {effectiveClock === "not_started" && !leftover && !pastDay ? (
+          {effectiveClock === "not_started" && !leftover && !pastDay && !skipClockToday ? (
             compact ? (
               <ActionMorphButton
                 style={fit(primaryBtn(accent))}
@@ -2898,7 +2910,9 @@ function CheckedInFlow({
                   fontSize: 18,
                   fontWeight: 700,
                   color:
-                    effectiveClock === "not_started" && !pastDay ? "#a8340f" : "#1c1917",
+                    effectiveClock === "not_started" && !pastDay && !skipClockToday
+                      ? "#a8340f"
+                      : "#1c1917",
                 }}
               >
                 {effectiveClock === "clocked_in"
@@ -2907,7 +2921,9 @@ function CheckedInFlow({
                     ? "Clocked out"
                     : pastDay
                       ? "Not started"
-                      : "You are not clocked in yet"}
+                      : skipClockToday
+                        ? "No clock-in recorded"
+                        : "You are not clocked in yet"}
               </div>
             </div>
             {effectiveClock === "clocked_in" ? (
@@ -2927,7 +2943,9 @@ function CheckedInFlow({
             ) : null}
             {effectiveClock === "not_started" && !pastDay ? (
               <div style={{ color: "#44403c", fontSize: 13, marginTop: 2 }}>
-                Tap Clock in when you arrive. Your hours start then.
+                {skipClockToday
+                  ? "File your recap below — your lead adds the hours, or tap Clock in if your shift is starting now."
+                  : "Tap Clock in when you arrive. Your hours start then."}
               </div>
             ) : null}
             {ctx.event?.date || ctx.event?.address ? (
@@ -3044,6 +3062,35 @@ function CheckedInFlow({
         <div ref={shiftActionsRef} style={{ display: "flex", gap: 10, marginTop: 14 }}>
           {renderShiftActions(false)}
         </div>
+        {effectiveClock === "not_started" &&
+        !ts &&
+        !photosOnly &&
+        !ctx.recapOnly &&
+        !leftover &&
+        !pastDay &&
+        !skipClockToday &&
+        !hasRecap ? (
+          <div style={{ marginTop: 10, textAlign: "center" }}>
+            <button
+              type="button"
+              data-testid="checkin-skip-clock-file-recap"
+              onClick={() => openRecap(false)}
+              style={{
+                background: "none",
+                border: "none",
+                padding: "4px 6px",
+                fontSize: 13,
+                fontWeight: 600,
+                color: "#44403c",
+                textDecoration: "underline",
+                textUnderlineOffset: 3,
+                cursor: "pointer",
+              }}
+            >
+              Shift already ended and forgot to clock in? File recap
+            </button>
+          </div>
+        ) : null}
         {gpsDenied ? (
           <div
             role="status"

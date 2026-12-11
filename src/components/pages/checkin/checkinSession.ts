@@ -95,10 +95,10 @@ export function identityAskQuestion(hint: string): string {
 export const IDENTITY_ASK_HINT =
   "Use that same number so your shift, hours and saved recap come back. A different number starts a brand-new account.";
 
-/** Under the past-day date picker: that path can't be today, and a BA who
- *  lost the page mid-shift should not pick yesterday to get her recap in. */
+/** Under the past-day date picker: a BA who clocked in earlier today should
+ *  switch back to today's check-in with the same phone number to resume. */
 export const TODAY_RECAP_ELSEWHERE =
-  "Finishing today's recap? Go back and check in with the same phone number you used this morning — your shift and saved answers will come back.";
+  'Already clocked in earlier today? Tap "Back to today\'s check-in" above and enter the same phone number — your shift and saved answers will come back.';
 
 export function hasLookupPhone(phone: string | null | undefined): boolean {
   return (phone || "").replace(/\D/g, "").length >= 10;

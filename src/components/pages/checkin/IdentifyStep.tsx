@@ -73,6 +73,7 @@ import {
   shiftDateForFindOrCreate,
   writeChosenShiftDate,
   writePastRecapIntent,
+  writeSkipClockSession,
 } from "./leftoverCheckin";
 import {
   hasLookupPhone,
@@ -755,18 +756,19 @@ export default function IdentifyStep({
     }
     const today = todayISO();
     const pickedRaw = overrides?.eventDate ?? eventDate;
-    // Past-recap intent must not fall back to today — that would re-open the clock path.
+    // Past-recap / no-clock intent accepts today or any past day in the window,
+    // refusing only blank or future dates.
     const pickedCal = eventCalendarDate(pickedRaw);
     if (pastRecap && !overrides) {
       if (!pickedCal) {
         dateInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
         dateInputRef.current?.focus();
-        return setErr("Pick the past day for that recap.");
+        return setErr("Pick the date you worked for this recap.");
       }
-      if (pickedCal >= today) {
+      if (pickedCal > today) {
         dateInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
         dateInputRef.current?.focus();
-        return setErr("Pick a day before today — this path skips clock-in.");
+        return setErr("That date hasn't happened yet — pick today or an earlier day.");
       }
     }
     const date = pastRecap && pickedCal && !overrides
@@ -861,8 +863,9 @@ export default function IdentifyStep({
           phone,
           email,
           eventDate: date,
-          // Only after the BA answered "Yes, I'm working now".
-          ...(opts?.shiftIsToday ? { shiftIsToday: true } : {}),
+          // Only after the BA answered "Yes, I'm working now" or explicitly chose
+          // today on the no-clock recap path.
+          ...(opts?.shiftIsToday || (pastRecap && date === today) ? { shiftIsToday: true } : {}),
           // Only after "No, I'm new here" for this exact name + number.
           ...(newIdentityFor.current === identityKey ? { newIdentityConfirmed: true } : {}),
           ...(hasPrograms ? { eventTypeId } : {}),
@@ -956,8 +959,12 @@ export default function IdentifyStep({
           ? { lastEventTypeId: eventTypeId.trim() }
           : {}),
       });
-      // Intent did its job — past-day session opens File recap (no clock).
-      if (pastRecap) clearPastRecapIntent(code);
+      // Intent did its job — open File recap directly (no clock), including
+      // when the BA forgot to clock in earlier today.
+      if (pastRecap) {
+        writeSkipClockSession(code, json.sessionToken);
+        clearPastRecapIntent(code);
+      }
       onDone(json.sessionToken);
     } catch (identifyError) {
       reportFieldIssue({
@@ -990,6 +997,14 @@ export default function IdentifyStep({
     }, 50);
   };
 
+  const exitPastRecap = () => {
+    clearPastRecapIntent(code);
+    clearChosenShiftDate(code);
+    setPastRecap(false);
+    setEventDate(todayISO());
+    setErr(null);
+  };
+
   useEffect(() => {
     let cancelled = false;
     let inflight = false;
@@ -1019,6 +1034,27 @@ export default function IdentifyStep({
 
   return (
     <div style={card}>
+      {pastRecap ? (
+        <div style={{ marginBottom: 10 }}>
+          <button
+            type="button"
+            data-testid="checkin-exit-past-recap"
+            onClick={exitPastRecap}
+            style={{
+              background: "#fafaf9",
+              border: "1px solid rgba(28, 25, 23, 0.22)",
+              borderRadius: 999,
+              padding: "7px 13px",
+              fontSize: 13,
+              fontWeight: 700,
+              color: "#1c1917",
+              cursor: "pointer",
+            }}
+          >
+            ← Back to today's check-in
+          </button>
+        </div>
+      ) : null}
       <h2 style={h2}>
         {pastRecap ? "File a past-day recap" : recapOnly ? "Your name" : "Who's working?"}
       </h2>
@@ -1510,7 +1546,7 @@ export default function IdentifyStep({
           </label>
           <p style={{ color: "#44403c", fontSize: 12, opacity: 1, margin: "0 0 6px" }}>
             {pastRecap
-              ? `The day you forgot to file. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days (not today). ${TODAY_RECAP_ELSEWHERE}`
+              ? `Pick the day you worked (today or any day in the last ${CHECKIN_MAX_PAST_DAYS} days). ${TODAY_RECAP_ELSEWHERE}`
               : recapOnly
                 ? `The day the sampling happened. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days.`
                 : `Working a past shift? Change this to the day you actually worked. You can pick any day in the last ${CHECKIN_MAX_PAST_DAYS} days.`}
@@ -1527,7 +1563,7 @@ export default function IdentifyStep({
             }}
             type="date"
             min={shiftedISO(-CHECKIN_MAX_PAST_DAYS)}
-            max={pastRecap ? shiftedISO(-1) : shiftedISO(CHECKIN_MAX_FUTURE_DAYS)}
+            max={pastRecap ? todayISO() : shiftedISO(CHECKIN_MAX_FUTURE_DAYS)}
             value={eventDate}
             onChange={(e) => {
               const next = e.target.value;
@@ -1684,6 +1720,29 @@ export default function IdentifyStep({
           onClick={beginPastRecap}
         >
           {FORGOT_PAST_RECAP_CTA}
+        </button>
+      ) : null}
+      {pastRecap && !openShift && !shiftDayAsk && !shiftLater && !identityAsk ? (
+        <button
+          type="button"
+          data-testid="checkin-switch-to-today"
+          style={{
+            ...secondaryBtn,
+            width: "100%",
+            flex: "none",
+            marginTop: 12,
+            minHeight: 48,
+            padding: "12px 16px",
+            fontSize: 14,
+            fontWeight: 700,
+            lineHeight: 1.35,
+            background: "#fff",
+            whiteSpace: "normal",
+          }}
+          disabled={busy}
+          onClick={exitPastRecap}
+        >
+          Clocking in for today's shift? Back to check-in
         </button>
       ) : null}
       {showLocationGuide ? (

@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s40o",
+    date: "December 11, 2026",
+    title: "Walk-Up Check-In Same-Day No-Clock Recap & Past-Recap Exit Escape",
+    staffOnly: true,
+    items: [
+      "Added explicit \"← Back to today's check-in\" (top) and \"Clocking in for today's shift? Back to check-in\" (bottom) controls inside the walk-up \"File a past-day recap\" view so ambassadors who enter that mode or reload the tab are never trapped on Step 1.",
+      "Allowed today's date on the no-clock recap path (still blocking future dates) and added a per-session skip-clock handoff that opens the Recap form directly when a BA forgot to clock in earlier the same day, plus a Step 2 \"Shift already ended and forgot to clock in? File recap\" escape link.",
+    ],
+  },
+  {
     id: "2026-12-11s39o",
     date: "December 11, 2026",
     title: "Walk-Up Check-In Live GPS Store Pinning, Proximity Sorting & Inline Store Fix",
@@ -486,6 +496,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s40o",
   "2026-12-11s39o",
   "2026-12-11s38o",
   "2026-12-11s37o",

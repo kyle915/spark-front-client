@@ -120,6 +120,63 @@ export function clearPastRecapIntent(
   }
 }
 
+export const SKIP_CLOCK_SESSION_KEY = (code: string, token: string) =>
+  `@spark.checkin.skipClock/${code}/${token}`;
+
+const memorySkipClock = new Set<string>();
+
+function skipClockMemoryKey(code: string, token: string): string {
+  return `${code}:${token}`;
+}
+
+/** Remember that this session came from the no-clock recap path so today's
+ *  shift opens the recap directly instead of forcing a late clock-in. */
+export function writeSkipClockSession(
+  code: string,
+  token: string,
+  storage?: IntentStorage | null,
+): void {
+  if (!code || !token) return;
+  memorySkipClock.add(skipClockMemoryKey(code, token));
+  const store = storage === undefined ? browserSessionStorage() : storage;
+  try {
+    store?.setItem(SKIP_CLOCK_SESSION_KEY(code, token), "1");
+  } catch {
+    /* private mode — memory still holds this visit */
+  }
+}
+
+export function readSkipClockSession(
+  code: string,
+  token: string | null | undefined,
+  storage?: IntentStorage | null,
+): boolean {
+  if (!code || !token) return false;
+  if (memorySkipClock.has(skipClockMemoryKey(code, token))) return true;
+  const store = storage === undefined ? browserSessionStorage() : storage;
+  if (!store) return false;
+  try {
+    return store.getItem(SKIP_CLOCK_SESSION_KEY(code, token)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function clearSkipClockSession(
+  code: string,
+  token: string | null | undefined,
+  storage?: IntentStorage | null,
+): void {
+  if (!code || !token) return;
+  memorySkipClock.delete(skipClockMemoryKey(code, token));
+  const store = storage === undefined ? browserSessionStorage() : storage;
+  try {
+    store?.removeItem(SKIP_CLOCK_SESSION_KEY(code, token));
+  } catch {
+    /* private mode */
+  }
+}
+
 /** Civil YYYY-MM-DD from Event.date (noon-UTC ISO). Matches API event_calendar_date. */
 export function eventCalendarDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
