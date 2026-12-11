@@ -12,6 +12,15 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s38o",
+    date: "December 11, 2026",
+    title: "Strength of Nature No-Clock Recap Walk-Up Link",
+    staffOnly: true,
+    items: [
+      "Added a dedicated no-clock recap walk-up link (`Tenant.checkin_team_code`) for Strength of Nature (`strength-of-nature`) alongside its standing BA clock-in link (`SON-N4TSZV`), so event recaps can be filed without a time clock while still counting in program totals and staying human-reviewed.",
+    ],
+  },
+  {
     id: "2026-12-11s37o",
     date: "December 11, 2026",
     title: "Strength of Nature (Motions Xpress) Client Workspace, Event Recap & Walk-Up Check-In",
@@ -466,6 +475,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s38o",
   "2026-12-11s37o",
   "2026-12-11s36o",
   "2026-12-11s36",
