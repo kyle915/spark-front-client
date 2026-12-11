@@ -745,7 +745,6 @@ export default function SparkCheckin() {
     (hasPrepKit ? 1 : 0) +
     (hasBrandReadiness ? 1 : 0) +
     (hasProgramSwitch ? 1 : 0) +
-    (hasStoreFix ? 1 : 0) +
     (hasRecapPreview ? 1 : 0);
 
   return (
@@ -800,19 +799,34 @@ export default function SparkCheckin() {
             />
           </Suspense>
         ) : (
-          <CheckedInFlow
-            code={code}
-            token={token as string}
-            ctx={ctx}
-            accent={accent}
-            clockState={clockState}
-            hasRecap={hasRecap}
-            onRefresh={refresh}
-            onStartAnother={startAnother}
-            onPriorRecapOpen={setPriorRecapOpen}
-            programSwitching={programSwitching}
-            programEpoch={programEpoch}
-          />
+          <>
+            {hasStoreFix && !hidePriorEvent ? (
+              <div style={{ marginBottom: 12 }}>
+                <Suspense fallback={null}>
+                  <StoreFix
+                    code={code}
+                    token={token as string}
+                    ctx={ctx}
+                    accent={accent}
+                    onMoved={refresh}
+                  />
+                </Suspense>
+              </div>
+            ) : null}
+            <CheckedInFlow
+              code={code}
+              token={token as string}
+              ctx={ctx}
+              accent={accent}
+              clockState={clockState}
+              hasRecap={hasRecap}
+              onRefresh={refresh}
+              onStartAnother={startAnother}
+              onPriorRecapOpen={setPriorRecapOpen}
+              programSwitching={programSwitching}
+              programEpoch={programEpoch}
+            />
+          </>
         )}
 
         {/* Secondary pre-shift guides, store prep kit, readiness, and shift adjustments
@@ -969,17 +983,6 @@ export default function SparkCheckin() {
                         }
                         setProgramSwitching(false);
                       }}
-                    />
-                  </Suspense>
-                ) : null}
-                {hasStoreFix ? (
-                  <Suspense fallback={null}>
-                    <StoreFix
-                      code={code}
-                      token={token as string}
-                      ctx={ctx}
-                      accent={accent}
-                      onMoved={refresh}
                     />
                   </Suspense>
                 ) : null}
@@ -2934,6 +2937,32 @@ function CheckedInFlow({
                 {ctx.event?.address ? (
                   <MapAddressLink address={ctx.event.address} />
                 ) : null}
+                {effectiveClock === "not_started" &&
+                ctx.mode === "tenant" &&
+                !ctx.recapOnly &&
+                !photosOnly &&
+                !leftover &&
+                !pastDay ? (
+                  <button
+                    type="button"
+                    data-testid="checkin-preclock-change-store"
+                    onClick={() => requestStartAnother()}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      marginLeft: 8,
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: "#1c1917",
+                      textDecoration: "underline",
+                      textUnderlineOffset: 3,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {ts ? "Wrong location? Change it" : "Wrong store? Change it"}
+                  </button>
+                ) : null}
               </div>
             ) : null}
             {clockInAt && effectiveClock !== "clocked_in" ? (
@@ -3548,6 +3577,27 @@ function CheckedInFlow({
               >
                 {busy === "in" ? "Clocking in…" : "Confirm & Clock In Anyway"}
               </button>
+              {ctx.mode === "tenant" && !ctx.recapOnly ? (
+                <button
+                  type="button"
+                  data-testid="geofence-change-store-btn"
+                  disabled={busy === "in"}
+                  onClick={() => {
+                    setGeofencePrompt(null);
+                    requestStartAnother();
+                  }}
+                  style={{
+                    ...secondaryBtn,
+                    width: "100%",
+                    minHeight: 44,
+                    fontWeight: 700,
+                  }}
+                >
+                  {ts || photosOnly
+                    ? "Wrong location? Change it"
+                    : "Wrong store? Change location"}
+                </button>
+              ) : null}
               <button
                 type="button"
                 disabled={busy === "in"}

@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s39o",
+    date: "December 11, 2026",
+    title: "Walk-Up Check-In Live GPS Store Pinning, Proximity Sorting & Inline Store Fix",
+    staffOnly: true,
+    items: [
+      "Promoted \"Wrong store? Fix it\" out of the collapsed Shift prep drawer directly onto the active walk-up shift view, added a pre-clock \"Wrong store? Change it\" action next to the shift address, and added a 1-tap \"Wrong store? Change location\" button inside the geofence mismatch dialog.",
+      "Upgraded \"Use my current location\" (`/where`) to snap within 150 m to a brand's known numbered store address and store name, and stamped live GPS or known-store venue coordinates onto walk-in events immediately at check-in so out-of-area clock-ins warn on the spot instead of flagging after background geocoding.",
+      "Added `lat`/`lng` proximity sorting and distance badges to walk-up store suggestions and prevented typing a chain name (such as Circle K) in the Store name box from overwriting an already-entered store address.",
+    ],
+  },
+  {
     id: "2026-12-11s38o",
     date: "December 11, 2026",
     title: "Strength of Nature No-Clock Recap Walk-Up Link",
@@ -475,6 +486,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s39o",
   "2026-12-11s38o",
   "2026-12-11s37o",
   "2026-12-11s36o",

@@ -9,13 +9,15 @@ import { MapPin } from "lucide-react";
 import { reportFieldIssue } from "./fieldIssues";
 import {
   looksLikeAddress,
-  matchingStores,
   newLocationNote,
+  rankMatchingStores,
+  storeDistanceMiles,
   storeNameForPicker,
   type StoreSuggestion,
 } from "./storeSuggestions";
 import {
   decideStoreProximity,
+  formatMilesForConfirm,
   geocodeStoreAddress,
   haversineMiles,
   isFiniteLatLng,
@@ -135,12 +137,14 @@ function CheckinStoreSuggestions({
   onPick,
   typed,
   onKeepTyped,
+  gps,
 }: {
   hits: StoreSuggestion[];
   onPick: (store: StoreSuggestion) => void;
   /** What the person typed; with `onKeepTyped`, offered as "not listed". */
   typed?: string;
   onKeepTyped?: () => void;
+  gps?: LatLng | null;
 }) {
   if (hits.length === 0) return null;
   return (
@@ -157,6 +161,8 @@ function CheckinStoreSuggestions({
     >
       {hits.map((store) => {
         const label = storeNameForPicker(store) || store.address;
+        const dist = storeDistanceMiles(store, gps);
+        const nearby = dist !== null && dist <= 0.75;
         return (
           <button
             key={`${store.name}-${store.address}`}
@@ -177,7 +183,25 @@ function CheckinStoreSuggestions({
               cursor: "pointer",
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 600, color: "#14181a" }}>{label}</div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "#14181a", minWidth: 0 }}>{label}</div>
+              {dist !== null ? (
+                <span
+                  style={{
+                    flexShrink: 0,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: "2px 7px",
+                    borderRadius: 999,
+                    background: nearby ? "rgba(63, 92, 18, 0.11)" : "rgba(239, 90, 42, 0.09)",
+                    color: nearby ? "#2b4c08" : "#9a3412",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {formatMilesForConfirm(dist)} mi
+                </span>
+              ) : null}
+            </div>
             {label !== store.address ? (
               <div style={{ color: "#44403c", fontSize: 12, opacity: 1, marginTop: 2 }}>{store.address}</div>
             ) : null}
@@ -372,8 +396,10 @@ export default function IdentifyStep({
   /** The BA said the shift is another day: nothing was created. */
   const [shiftLater, setShiftLater] = useState(false);
   const [locating, setLocating] = useState(false);
-  /** GPS from "Use my current location" — required for proximity confirm. */
+  /** GPS from "Use my current location" (or passive already-granted check). */
   const [gpsFix, setGpsFix] = useState<LatLng | null>(null);
+  /** True only when the current address came from "Use my current location". */
+  const [gpsCoordsTrusted, setGpsCoordsTrusted] = useState(false);
   /** Normalized address accepted unchanged from that GPS snap (never nags). */
   const [gpsTrustedKey, setGpsTrustedKey] = useState<string | null>(null);
   /** Store the BA already said "continue anyway" for this GPS session. */
@@ -385,6 +411,48 @@ export default function IdentifyStep({
     miles: number;
     label: string;
   } | null>(null);
+
+  // Quietly capture a fresh GPS fix ONLY when geolocation permission was
+  // already granted on an earlier visit — zero surprise permission prompts,
+  // while sorting nearby stores first and catching far-away dropdown taps.
+  useEffect(() => {
+    if (!needsEventDetails || recapOnly) return;
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.geolocation ||
+      !navigator.permissions?.query
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((perm) => {
+        if (cancelled || perm.state !== "granted") return;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (cancelled) return;
+            const fix = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+            };
+            if (isFiniteLatLng(fix)) {
+              setGpsFix((prev) => prev ?? fix);
+            }
+          },
+          () => {
+            /* passive check — never surface an error before they tap */
+          },
+          { enableHighAccuracy: false, timeout: 5000, maximumAge: 0 },
+        );
+      })
+      .catch(() => {
+        /* Safari/older browsers without geolocation permissions.query */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsEventDetails, recapOnly]);
   const [unfiled, setUnfiled] = useState<UnfiledShift[]>([]);
   const [openShift, setOpenShift] = useState<OpenShift | null>(null);
   const [planGigs, setPlanGigs] = useState<PlanGig[]>([]);
@@ -507,8 +575,13 @@ export default function IdentifyStep({
     const label = hit ? storeNameForPicker(hit) : "";
     if (label && !storeName.trim()) setStoreName(label);
   };
-  const addressHits = matchingStores(recentLocations, address);
-  const nameHits = matchingStores(recentLocations, storeName);
+  const addressHits = rankMatchingStores(recentLocations, address, gpsFix);
+  const nameHits = rankMatchingStores(recentLocations, storeName, gpsFix);
+  // Once the BA has entered or GPS-located a street address, typing a chain
+  // name like "Circle K" into Store name must name THAT store rather than pop
+  // a dropdown that overwrites the address with another city's Circle K.
+  const allowNameStorePicker =
+    !address.trim() || (!gpsTrustedKey && !looksLikeAddress(address));
   const [locationDenied, setLocationDenied] = useState(false);
   const [showLocationGuide, setShowLocationGuide] = useState(false);
 
@@ -554,21 +627,34 @@ export default function IdentifyStep({
               }),
             },
           );
-          const json = await res.json();
+          const json = (await res.json()) as {
+            address?: string | null;
+            storeName?: string | null;
+          };
           if (json.address) {
             const known = recentLocations.find(
-              (l) => normalizePlace(l.address) === normalizePlace(json.address),
+              (l) => normalizePlace(l.address) === normalizePlace(json.address || ""),
             );
             const trustedAddress = known?.address || String(json.address);
             setGpsTrustedKey(normalizePlace(trustedAddress));
+            setGpsCoordsTrusted(true);
             if (known) pickStore(known.address);
             else setAddress(json.address);
+            if (
+              typeof json.storeName === "string" &&
+              json.storeName.trim() &&
+              !storeName.trim()
+            ) {
+              setStoreName(json.storeName.trim());
+            }
           } else {
             setGpsTrustedKey(null);
+            setGpsCoordsTrusted(false);
             setErr("Couldn't name that spot — type the address instead.");
           }
         } catch {
           setGpsTrustedKey(null);
+          setGpsCoordsTrusted(false);
           setErr("Couldn't look that up. Type the address instead.");
         } finally {
           setLocating(false);
@@ -578,6 +664,7 @@ export default function IdentifyStep({
         setLocating(false);
         setGpsFix(null);
         setGpsTrustedKey(null);
+        setGpsCoordsTrusted(false);
         if (geoErr?.code === 1) {
           setLocationDenied(true);
           setShowLocationGuide(true);
@@ -590,7 +677,7 @@ export default function IdentifyStep({
           setErr("Location is off for this site. Type the address instead.");
         }
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     );
   };
 
@@ -791,6 +878,17 @@ export default function IdentifyStep({
               : {
                   storeName,
                   address: addr,
+                  ...(gpsFix
+                    ? {
+                        latitude: gpsFix.lat,
+                        longitude: gpsFix.lng,
+                        ...(gpsCoordsTrusted &&
+                        gpsTrustedKey &&
+                        normalizePlace(addr) === gpsTrustedKey
+                          ? { gpsTrusted: true }
+                          : {}),
+                      }
+                    : {}),
                   ...proximityIdentifyFields({
                     miles: proximityMiles,
                     confirmedDespiteDistance: confirmedDespite,
@@ -1240,6 +1338,7 @@ export default function IdentifyStep({
               onPick={chooseStore}
               typed={address}
               onKeepTyped={() => setStoreSuggestField(null)}
+              gps={gpsFix}
             />
           ) : null}
           {newLocationNote(address, addressHits) ? (
@@ -1301,8 +1400,8 @@ export default function IdentifyStep({
               }, 180);
             }}
           />
-          {storeSuggestField === "name" ? (
-            <CheckinStoreSuggestions hits={nameHits} onPick={chooseStore} />
+          {storeSuggestField === "name" && allowNameStorePicker ? (
+            <CheckinStoreSuggestions hits={nameHits} onPick={chooseStore} gps={gpsFix} />
           ) : null}
           {proximityChecking ? (
             <p style={{ color: "#44403c", fontSize: 12, margin: "8px 0 0" }}>

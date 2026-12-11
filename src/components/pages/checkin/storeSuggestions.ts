@@ -1,4 +1,5 @@
 import { retailerMatchesSearch } from "@/utils/retailerOptionLabel";
+import { haversineMiles, isFiniteLatLng, type LatLng } from "./storeProximity";
 
 export type StoreSuggestion = {
   name: string;
@@ -6,6 +7,18 @@ export type StoreSuggestion = {
   lat?: number | null;
   lng?: number | null;
 };
+
+/** Distance in miles from `gps` to `store`, or null when either lacks coords. */
+export function storeDistanceMiles(
+  store: StoreSuggestion,
+  gps: LatLng | null | undefined,
+): number | null {
+  if (!isFiniteLatLng(gps)) return null;
+  if (store.lat == null || store.lng == null) return null;
+  const point = { lat: Number(store.lat), lng: Number(store.lng) };
+  if (!isFiniteLatLng(point)) return null;
+  return haversineMiles(gps, point);
+}
 
 /** Roster accounts whose trading name or address contains every typed word. */
 export function matchingStores(
@@ -23,6 +36,49 @@ export function matchingStores(
     if (hits.length >= limit) break;
   }
   return hits;
+}
+
+const NEARBY_RANK_MILES = 5;
+
+/**
+ * Matching stores sorted so doors near the BA's phone appear first instead of
+ * yesterday's store in another city (e.g. Chandler Circle K ahead of Phoenix).
+ * Falls back to `matchingStores` unchanged when no GPS fix is available.
+ */
+export function rankMatchingStores(
+  stores: readonly StoreSuggestion[],
+  query: string,
+  gps: LatLng | null | undefined,
+  limit = 8,
+): StoreSuggestion[] {
+  if (!isFiniteLatLng(gps)) return matchingStores(stores, query, limit);
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const matched: Array<{
+    store: StoreSuggestion;
+    index: number;
+    miles: number | null;
+  }> = [];
+  for (let i = 0; i < stores.length; i += 1) {
+    const store = stores[i];
+    if (!store.address.trim()) continue;
+    if (!retailerMatchesSearch(store, q)) continue;
+    matched.push({
+      store,
+      index: i,
+      miles: storeDistanceMiles(store, gps),
+    });
+  }
+  matched.sort((a, b) => {
+    const aNear = a.miles !== null && a.miles <= NEARBY_RANK_MILES;
+    const bNear = b.miles !== null && b.miles <= NEARBY_RANK_MILES;
+    if (aNear !== bNear) return aNear ? -1 : 1;
+    if (a.miles !== null && b.miles !== null) {
+      if (a.miles !== b.miles) return a.miles - b.miles;
+    }
+    return a.index - b.index;
+  });
+  return matched.slice(0, limit).map((row) => row.store);
 }
 
 /** A picker label that names the store. Walk-in event titles are not names. */
