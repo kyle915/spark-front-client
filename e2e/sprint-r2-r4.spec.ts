@@ -369,6 +369,7 @@ test.describe("R2-Charts: Weekly consumer chart hover/scrub readout & prior-wind
       .locator('canvas[aria-label*="Consumers sampled per week"]')
       .first();
     await expect(canvas).toBeVisible();
+    await canvas.scrollIntoViewIfNeeded();
 
     const box = await canvas.boundingBox();
     expect(box).not.toBeNull();

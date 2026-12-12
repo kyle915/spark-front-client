@@ -787,6 +787,38 @@ export async function installSprintR2Mocks(
     }
 
     if (
+      operationName === "ProgramReportHeaderQuery" ||
+      (queryText.includes("eventDashboard(") &&
+        !queryText.includes("eventDashboardFilterOptions"))
+    ) {
+      await fulfill({
+        eventDashboard: {
+          metrics: {
+            totalEvents: 18,
+            consumersSampled: 1290,
+            brandAwareness: 61.5,
+            purchaseIntent: 74.2,
+            brandAwarenessBase: 900,
+            purchaseIntentBase: 900,
+          },
+        },
+        ...(variables?.comparePrior
+          ? {
+              priorDashboard: {
+                metrics: {
+                  totalEvents: 14,
+                  consumersSampled: 980,
+                  brandAwareness: 58.0,
+                  purchaseIntent: 69.5,
+                },
+              },
+            }
+          : {}),
+      });
+      return;
+    }
+
+    if (
       operationName === "EventDashboardQuery" ||
       (queryText.includes("eventDashboard(") &&
         queryText.includes("eventDashboardFilterOptions"))

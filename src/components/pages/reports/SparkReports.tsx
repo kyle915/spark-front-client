@@ -771,20 +771,24 @@ const SummaryItem: React.FC<{
 }) => (
   <div className={`min-w-0 ${className}`.trim()} style={style}>
     <dt
-      className={`inline-flex items-center gap-1.5 flex-wrap ${
+      className={`inline align-middle ${
         tier === "headline" ? "text-[13px] font-medium" : "text-xs font-medium"
       }`}
       style={{ color: "var(--spark-text-secondary)" }}
     >
-      <span>{label}</span>
-      {infoTip ? (
-        <SparkInfoTip
-          note={infoTip}
-          label={`How ${label.toLowerCase()} is calculated`}
-        />
-      ) : null}
-      {explainSlot ? <span className="print:hidden">{explainSlot}</span> : null}
+      {label}
     </dt>
+    {infoTip || explainSlot ? (
+      <span className="inline-flex items-center gap-1 ml-1.5 align-middle print:hidden">
+        {infoTip ? (
+          <SparkInfoTip
+            note={infoTip}
+            label={`How ${label.toLowerCase()} is calculated`}
+          />
+        ) : null}
+        {explainSlot}
+      </span>
+    ) : null}
     <dd
       className={
         tier === "headline"
