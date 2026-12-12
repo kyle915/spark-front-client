@@ -561,11 +561,14 @@ export function computePerformanceDateWindow(
 export function InsightsBody({
   embedded = false,
   omitNarration = false,
+  omitStage = false,
   initialRange,
 }: {
   embedded?: boolean;
   /** Client home renders the weekly summary above Performance itself. */
   omitNarration?: boolean;
+  /** Client home Overview renders the top range bar and ProgramPerformanceStage itself. */
+  omitStage?: boolean;
   /** Preserves the parent dashboard's selected reporting period (30d / 90d / ytd). */
   initialRange?: SharedInsightsHorizon;
 }) {
@@ -758,7 +761,7 @@ export function InsightsBody({
       className="space-y-6 lg:space-y-8 w-full"
     >
       {embedded ? (
-        stickyRangeBar
+        omitStage ? null : stickyRangeBar
       ) : (
         <div className="flex flex-col gap-3">
           <SparkPageHeader
@@ -779,13 +782,15 @@ export function InsightsBody({
           followed by the narrative summary paired alongside Next Moves only when populated. */}
       {tenantId && (
         <div className="space-y-6 w-full">
-          <ProgramPerformanceStage
-            tenantId={tenantId}
-            startDate={startDate}
-            endDate={endDate}
-            range={stageRange}
-            rangeLabel={rangeLabel}
-          />
+          {!omitStage ? (
+            <ProgramPerformanceStage
+              tenantId={tenantId}
+              startDate={startDate}
+              endDate={endDate}
+              range={stageRange}
+              rangeLabel={rangeLabel}
+            />
+          ) : null}
 
           <div
             className={

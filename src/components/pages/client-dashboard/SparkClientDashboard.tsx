@@ -518,19 +518,17 @@ const ClientInner: React.FC = () => {
   const warmHubTab = useCallback(
     (next: TabKey) => {
       if (next === activeTab) return;
-      if (next === "performance") {
-        void loadInsightsModule();
-      } else if (next === "program-report") {
+      if (next === "program-report") {
         void loadProgramReportModule();
-      }
-      if ((next === "performance" || next === "program-report") && tenantId) {
-        void import("@/lib/prefetchHotRelayData")
-          .then((m) =>
-            m.prefetchRouteDataOnIntent(environment, tenantId, "/reports", {
-              isClient: true,
-            }),
-          )
-          .catch(() => {});
+        if (tenantId) {
+          void import("@/lib/prefetchHotRelayData")
+            .then((m) =>
+              m.prefetchRouteDataOnIntent(environment, tenantId, "/reports", {
+                isClient: true,
+              }),
+            )
+            .catch(() => {});
+        }
       }
     },
     [activeTab, tenantId],
@@ -653,7 +651,6 @@ const ClientInner: React.FC = () => {
               {(
                 [
                   { key: "overview", label: "Overview" },
-                  { key: "performance", label: "Performance" },
                   { key: "program-report", label: "Program Report" },
                 ] as { key: TabKey; label: string }[]
               ).map((t) => {
@@ -859,7 +856,7 @@ const ClientInner: React.FC = () => {
               headerControls={
                 <button
                   type="button"
-                  onClick={() => switchTab("performance")}
+                  onClick={() => switchTab("program-report")}
                   className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-[8px] cursor-pointer transition hover:opacity-80"
                   style={{
                     color: "var(--spark-text-secondary)",
@@ -867,7 +864,7 @@ const ClientInner: React.FC = () => {
                     background: "transparent",
                   }}
                 >
-                  <span>Deep dive</span>
+                  <span>Program report</span>
                   <ArrowRight size={12.5} strokeWidth={2} aria-hidden="true" />
                 </button>
               }
@@ -974,7 +971,28 @@ const ClientInner: React.FC = () => {
             ) : null}
           </section>
 
-          {/* 6. Compact Onboarding Strip (auto-collapsed once brand has active reporting) */}
+          {/* 6. Merged Performance Insights & Expandable Detail (synced to Overview horizon) */}
+          {tenantId ? (
+            <section
+              id="client-performance"
+              data-testid="client-home-performance-detail"
+              aria-label="Performance insights and breakdown"
+              className="space-y-4"
+            >
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={<PanelSkeleton label="Loading performance insights" />}>
+                  <InsightsBody
+                    embedded
+                    omitNarration
+                    omitStage
+                    initialRange={horizon}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </section>
+          ) : null}
+
+          {/* 7. Compact Onboarding Strip (auto-collapsed once brand has active reporting) */}
           {hasLiveProgram ? (
             <ErrorBoundary fallback={null}>
               <Suspense fallback={null}>
@@ -989,14 +1007,6 @@ const ClientInner: React.FC = () => {
         </div>
 
       </>)}
-
-      {activeTab === "performance" && (
-        <section id="client-performance" className="space-y-4">
-          <Suspense fallback={<DashboardSkeleton />}>
-            <InsightsBody embedded omitNarration initialRange={horizon} />
-          </Suspense>
-        </section>
-      )}
 
       {activeTab === "program-report" && (
         <section id="client-program-report" className="space-y-4">

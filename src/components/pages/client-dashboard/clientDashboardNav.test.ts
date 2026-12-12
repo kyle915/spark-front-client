@@ -13,11 +13,11 @@ describe("clientDashboardNav (R7 tab consolidation & legacy hash redirects)", ()
     expect(resolveClientDashboardLegacyHash("")).toBeNull();
   });
 
-  it("resolves active tab between overview, performance, and program-report", () => {
+  it("resolves active tab between overview (including legacy #performance) and program-report", () => {
     expect(readClientDashboardTabFromHash("")).toBe("overview");
     expect(readClientDashboardTabFromHash("#overview")).toBe("overview");
-    expect(readClientDashboardTabFromHash("#performance")).toBe("performance");
-    expect(readClientDashboardTabFromHash("#PERFORMANCE")).toBe("performance");
+    expect(readClientDashboardTabFromHash("#performance")).toBe("overview");
+    expect(readClientDashboardTabFromHash("#PERFORMANCE")).toBe("overview");
     expect(readClientDashboardTabFromHash("#program-report")).toBe("program-report");
     expect(readClientDashboardTabFromHash("#PROGRAM-REPORT")).toBe("program-report");
     expect(readClientDashboardTabFromHash("#report")).toBe("program-report");

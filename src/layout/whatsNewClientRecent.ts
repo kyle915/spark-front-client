@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s52",
+    date: "December 11, 2026",
+    title: "Streamlined Home Navigation: Overview & Program Report",
+    items: [
+      "Merged the separate Performance tab directly into Home Overview so your headline KPIs, interactive charts, Executive Takeaway, field photography, recommended actions, upcoming schedule, and expandable performance insights all live together in one view alongside Program Report.",
+    ],
+  },
+  {
     id: "2026-12-11s48",
     date: "December 11, 2026",
     title: "Performance-First Home Dashboard, Exact Reporting Windows & Conversion Math, Clean Recap Titles & Photo Counts, Pre-Filled Repeat Bookings, and Sharper Readability",

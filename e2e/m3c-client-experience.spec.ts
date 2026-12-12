@@ -47,10 +47,11 @@ test.describe("M3c Client Experience (R7–R11)", () => {
       sidebar.getByRole("link", { name: "Finance Queue" }),
     ).toHaveCount(0);
 
-    // R7 Tab consolidation: Overview & Performance only (no Approvals / Account map tabs)
+    // Tab consolidation: Overview (merged with Performance) & Program Report only
     const tablist = page.getByRole("tablist", { name: "Dashboard views" });
     await expect(tablist.getByRole("tab", { name: "Overview" })).toBeVisible();
-    await expect(tablist.getByRole("tab", { name: "Performance" })).toBeVisible();
+    await expect(tablist.getByRole("tab", { name: "Program Report" })).toBeVisible();
+    await expect(tablist.getByRole("tab", { name: "Performance" })).toHaveCount(0);
     await expect(tablist.getByRole("tab", { name: /Approvals/i })).toHaveCount(0);
     await expect(tablist.getByRole("tab", { name: /Account map/i })).toHaveCount(0);
 

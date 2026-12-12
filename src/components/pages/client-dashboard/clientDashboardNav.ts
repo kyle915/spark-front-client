@@ -1,4 +1,4 @@
-export type ClientDashboardTabKey = "overview" | "performance" | "program-report";
+export type ClientDashboardTabKey = "overview" | "program-report";
 
 /**
  * Legacy `#approvals` and `#map` hash deep-links on `/client-dashboard`
@@ -18,7 +18,6 @@ export function readClientDashboardTabFromHash(
   const raw =
     hash ?? (typeof window !== "undefined" ? window.location.hash : "");
   const normalized = (raw || "").replace(/^#/, "").trim().toLowerCase();
-  if (normalized === "performance") return "performance";
   if (
     normalized === "program-report" ||
     normalized === "program_report" ||
@@ -27,5 +26,6 @@ export function readClientDashboardTabFromHash(
   ) {
     return "program-report";
   }
+  // Legacy `#performance` bookmarks map directly into the merged Overview tab.
   return "overview";
 }

@@ -262,9 +262,10 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       const dash = readSrc(
         "src/components/pages/client-dashboard/SparkClientDashboard.tsx",
       );
-      expect(dash).toContain(
-        "<InsightsBody embedded omitNarration initialRange={horizon} />",
-      );
+      expect(dash).toContain("<InsightsBody");
+      expect(dash).toContain("omitStage");
+      expect(dash).toContain("initialRange={horizon}");
+      expect(dash).not.toContain('label: "Performance"');
       expect(dash).toContain(
         "<ProgramReportBody embedded initialRange={horizon} />",
       );
@@ -468,11 +469,11 @@ describe("Wave 16 — Track F1: Reporting Accuracy & Client Home Redesign", () =
       );
 
       const overviewStart = dash.indexOf('activeTab === "overview"');
-      const perfTabStart = dash.indexOf('activeTab === "performance"');
+      const reportTabStart = dash.indexOf('activeTab === "program-report"');
       expect(overviewStart).toBeGreaterThan(0);
-      expect(perfTabStart).toBeGreaterThan(overviewStart);
+      expect(reportTabStart).toBeGreaterThan(overviewStart);
 
-      const overviewBlock = dash.slice(overviewStart, perfTabStart);
+      const overviewBlock = dash.slice(overviewStart, reportTabStart);
 
       const idxTopBar = overviewBlock.indexOf('aria-label="Overview date horizon"');
       const idxAttention = overviewBlock.indexOf('aria-label="Items needing your attention"');

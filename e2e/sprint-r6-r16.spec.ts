@@ -292,12 +292,15 @@ test.describe("F19: R7 Client sidebar declutter, + New Request CTA & tab consoli
     await expect(requestDemosCta).toHaveAttribute("title", "New Request");
     await sidebar.getByRole("button", { name: /Expand sidebar/i }).click();
 
-    // Dashboard tabs only contain Overview & Performance
+    // Dashboard tabs only contain Overview (merged with Performance) & Program Report
     const tablist = page.getByRole("tablist", { name: "Dashboard views" });
     await expect(tablist.getByRole("tab", { name: "Overview" })).toBeVisible();
     await expect(
-      tablist.getByRole("tab", { name: "Performance" }),
+      tablist.getByRole("tab", { name: "Program Report" }),
     ).toBeVisible();
+    await expect(
+      tablist.getByRole("tab", { name: "Performance" }),
+    ).toHaveCount(0);
     await expect(tablist.getByRole("tab", { name: /Approvals/i })).toHaveCount(
       0,
     );
