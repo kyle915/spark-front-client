@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router";
 import { fetchQuery } from "react-relay";
 import environment, { useWorkspaceEpoch } from "@/api/relay/environment";
@@ -487,7 +488,7 @@ const dotToneClass = (tone: ChipTone): string => {
 
 const RailTooltip: React.FC<{ tip: RailTipState | null }> = ({ tip }) => {
   if (!tip) return null;
-  return (
+  const node = (
     <div
       role="tooltip"
       data-testid="spark-rail-tooltip"
@@ -517,6 +518,10 @@ const RailTooltip: React.FC<{ tip: RailTipState | null }> = ({ tip }) => {
       ) : null}
     </div>
   );
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(node, document.body);
+  }
+  return node;
 };
 
 const RailMoreFlyout: React.FC<{
@@ -528,12 +533,14 @@ const RailMoreFlyout: React.FC<{
   const [menuOpen, setMenuOpen] = useState(false);
   const [panelTop, setPanelTop] = useState(140);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const flyoutRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const { setOpen } = useMobileNav();
   const { showTip, hideTip } = useContext(RailTipContext);
 
   useDismissableLayer(menuOpen, () => setMenuOpen(false), containerRef, {
     priority: LAYER_PRIORITY.MENU,
+    ignoreRefs: [flyoutRef],
   });
 
   const attention = useMemo(() => {
@@ -625,115 +632,124 @@ const RailMoreFlyout: React.FC<{
         ) : null}
       </button>
 
-      {menuOpen ? (
-        <div
-          role="menu"
-          data-testid="spark-rail-more-flyout"
-          aria-label="Secondary navigation"
-          className="spark-rail-flyout spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
-          style={{
-            top: panelTop,
-            background: "#131519",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            boxShadow:
-              "0 20px 48px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.05)",
-          }}
-        >
-          {sections.map((section, idx) => {
-            const sectionTitle =
-              isClient && section.clientTitle ? section.clientTitle : section.title;
-            return (
+      {menuOpen
+        ? (() => {
+            const flyoutNode = (
               <div
-                key={section.title}
-                className={idx > 0 ? "mt-1.5 pt-1.5" : ""}
-                style={
-                  idx > 0
-                    ? { borderTop: "1px solid rgba(255, 255, 255, 0.08)" }
-                    : undefined
-                }
+                ref={flyoutRef}
+                role="menu"
+                data-testid="spark-rail-more-flyout"
+                aria-label="Secondary navigation"
+                className="spark-rail-flyout spark-scroll-thin fixed left-[78px] z-[85] w-[252px] max-h-[min(72vh,460px)] overflow-y-auto rounded-xl p-1.5"
+                style={{
+                  top: panelTop,
+                  background: "#131519",
+                  border: "1px solid rgba(255, 255, 255, 0.12)",
+                  boxShadow:
+                    "0 20px 48px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.05)",
+                }}
               >
-                <div
-                  className="px-2.5 py-1 text-[11px] font-medium select-none"
-                  style={{ color: "rgba(242, 243, 238, 0.48)" }}
-                >
-                  {sectionTitle}
-                </div>
-                <div className="space-y-0.5">
-                  {section.items.map((item) => {
-                    const effectiveTo =
-                      isClient && item.clientTo ? item.clientTo : item.to;
-                    const active =
-                      Boolean(effectiveTo) && effectiveTo === activePath;
-                    const Icon = item.Icon;
-                    const label =
-                      isClient && item.clientLabel ? item.clientLabel : item.label;
-                    const rowClass =
-                      "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors cursor-pointer text-left no-underline";
-                    const rowStyle: React.CSSProperties = {
-                      background: active
-                        ? "rgba(255, 255, 255, 0.1)"
-                        : "transparent",
-                      color: active
-                        ? "#f2f3ee"
-                        : "rgba(242, 243, 238, 0.78)",
-                      fontWeight: active ? 600 : 500,
-                    };
-                    const rowInner = (
-                      <>
-                        <Icon
-                          size={15}
-                          strokeWidth={1.75}
-                          className="shrink-0 opacity-85"
-                          aria-hidden="true"
-                        />
-                        <span className="truncate flex-1">{label}</span>
-                        {item.chip && !item.chip.quiet ? (
-                          <span className={`nav-badge ${badgeClass(item.chip.tone)}`}>
-                            {item.chip.text}
-                          </span>
-                        ) : null}
-                      </>
-                    );
-                    if (item.stub || !effectiveTo) {
-                      return (
-                        <button
-                          key={item.label}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            onStub(item.label);
-                          }}
-                          className={`${rowClass} hover:bg-white/[0.07]`}
-                          style={{ ...rowStyle, border: "none" }}
-                        >
-                          {rowInner}
-                        </button>
-                      );
-                    }
-                    return (
-                      <Link
-                        key={item.label}
-                        to={effectiveTo}
-                        role="menuitem"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setOpen(false);
-                        }}
-                        onPointerEnter={() => prefetchRouteChunk(effectiveTo)}
-                        className={`${rowClass} hover:bg-white/[0.07]`}
-                        style={rowStyle}
+                {sections.map((section, idx) => {
+                  const sectionTitle =
+                    isClient && section.clientTitle ? section.clientTitle : section.title;
+                  return (
+                    <div
+                      key={section.title}
+                      className={idx > 0 ? "mt-1.5 pt-1.5" : ""}
+                      style={
+                        idx > 0
+                          ? { borderTop: "1px solid rgba(255, 255, 255, 0.08)" }
+                          : undefined
+                      }
+                    >
+                      <div
+                        className="px-2.5 py-1 text-[11px] font-medium select-none"
+                        style={{ color: "rgba(242, 243, 238, 0.48)" }}
                       >
-                        {rowInner}
-                      </Link>
-                    );
-                  })}
-                </div>
+                        {sectionTitle}
+                      </div>
+                      <div className="space-y-0.5">
+                        {section.items.map((item) => {
+                          const effectiveTo =
+                            isClient && item.clientTo ? item.clientTo : item.to;
+                          const active =
+                            Boolean(effectiveTo) && effectiveTo === activePath;
+                          const Icon = item.Icon;
+                          const label =
+                            isClient && item.clientLabel ? item.clientLabel : item.label;
+                          const rowClass =
+                            "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors cursor-pointer text-left no-underline";
+                          const rowStyle: React.CSSProperties = {
+                            background: active
+                              ? "rgba(255, 255, 255, 0.1)"
+                              : "transparent",
+                            color: active
+                              ? "#f2f3ee"
+                              : "rgba(242, 243, 238, 0.78)",
+                            fontWeight: active ? 600 : 500,
+                          };
+                          const rowInner = (
+                            <>
+                              <Icon
+                                size={15}
+                                strokeWidth={1.75}
+                                className="shrink-0 opacity-85"
+                                aria-hidden="true"
+                              />
+                              <span className="truncate flex-1">{label}</span>
+                              {item.chip && !item.chip.quiet ? (
+                                <span className={`nav-badge ${badgeClass(item.chip.tone)}`}>
+                                  {item.chip.text}
+                                </span>
+                              ) : null}
+                            </>
+                          );
+                          if (item.stub || !effectiveTo) {
+                            return (
+                              <button
+                                key={item.label}
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMenuOpen(false);
+                                  onStub(item.label);
+                                }}
+                                className={`${rowClass} hover:bg-white/[0.07]`}
+                                style={{ ...rowStyle, border: "none" }}
+                              >
+                                {rowInner}
+                              </button>
+                            );
+                          }
+                          return (
+                            <Link
+                              key={item.label}
+                              to={effectiveTo}
+                              role="menuitem"
+                              onClick={() => {
+                                setMenuOpen(false);
+                                setOpen(false);
+                              }}
+                              onPointerEnter={() => prefetchRouteChunk(effectiveTo)}
+                              className={`${rowClass} hover:bg-white/[0.07]`}
+                              style={rowStyle}
+                            >
+                              {rowInner}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             );
-          })}
-        </div>
-      ) : null}
+            if (typeof document !== "undefined" && document.body) {
+              return createPortal(flyoutNode, document.body);
+            }
+            return flyoutNode;
+          })()
+        : null}
     </div>
   );
 };
@@ -1422,7 +1438,7 @@ export const SparkSidebar: React.FC = () => {
         className={[
           "spark-sidebar shrink-0 flex flex-col h-dvh min-h-0 w-64",
           collapsed ? "md:w-16 is-collapsed md:w-[4.5rem]" : "md:w-64",
-          "fixed inset-y-0 left-0 z-50 backdrop-blur-md md:backdrop-blur-none transition-[width,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:sticky md:top-0 md:bottom-auto md:translate-x-0 md:z-auto",
+          "fixed inset-y-0 left-0 z-50 backdrop-blur-md md:backdrop-blur-none transition-[width,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:sticky md:top-0 md:bottom-auto md:translate-x-0 md:z-40",
           open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         ].join(" ")}
         style={{

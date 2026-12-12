@@ -12,6 +12,15 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s47o",
+    date: "December 11, 2026",
+    title: "Collapsed Rail Overlay Layering Fix",
+    staffOnly: true,
+    items: [
+      "Portaled `RailTooltip` (`z-[90]`) and `RailMoreFlyout` (`z-[85]`) into `document.body` (with `ignoreRefs` on `useDismissableLayer`) and lifted desktop `<aside class=\"spark-sidebar\">` from `md:z-auto` to `md:z-40` so rail tooltips, the `More` menu, and the compact `TenantPicker` popover always paint cleanly above `.spark-studio-frame`.",
+    ],
+  },
+  {
     id: "2026-12-11s46o",
     date: "December 11, 2026",
     title: "Fluid Collapsed Sidebar Rail: Vector Monogram, Compact Tenant Flyout, Scrubbing Tooltips, Status Dots & Secondary More Menu",
@@ -561,6 +570,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s47o",
+  "2026-12-11s47",
   "2026-12-11s46o",
   "2026-12-11s46",
   "2026-12-11s45o",

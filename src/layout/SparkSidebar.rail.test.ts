@@ -43,6 +43,10 @@ describe("collapsible 64px sidebar rail and hub consolidation", () => {
     expect(sidebar).toContain('data-testid="spark-rail-more-flyout"');
     expect(sidebar).toContain('data-testid="sidebar-footer-expand"');
     expect(sidebar).toContain("cubic-bezier(0.22,1,0.36,1)");
+    // Tooltips and More flyout portal into document.body and sidebar stacks at md:z-40 above studio frame
+    expect(sidebar).toContain("createPortal(");
+    expect(sidebar).toContain("md:z-40");
+    expect(sidebar).not.toContain("md:z-auto");
 
     // Compact workspace switcher avatar + right-side floating flyout
     expect(sidebar).toContain("compactRail={collapsed}");

@@ -14,6 +14,14 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s47",
+    date: "December 11, 2026",
+    title: "Collapsed Navigation Rail Tooltip & Flyout Layering Fix",
+    items: [
+      "Portaled collapsed sidebar tooltips and the More navigation menu to the top viewport layer and raised the desktop rail above the workspace frame so hover labels, brand switching, and secondary menus never tuck behind page content.",
+    ],
+  },
+  {
     id: "2026-12-11s46",
     date: "December 11, 2026",
     title: "Refined Collapsed Navigation Rail, Compact Brand Switcher Flyout, Instant Scrubbing Tooltips & More Menu",
