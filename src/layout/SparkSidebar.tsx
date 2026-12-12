@@ -1433,11 +1433,10 @@ export const SparkSidebar: React.FC = () => {
         aria-label="Main navigation"
       >
         {/* Whisper-quiet clickable rail edge seam for fluid desktop toggle */}
-        <button
-          type="button"
+        <div
+          role="presentation"
+          aria-hidden="true"
           onClick={handleToggleCollapsed}
-          aria-label={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
-          tabIndex={-1}
           className="spark-sidebar-edge-handle"
         />
 
@@ -1542,7 +1541,7 @@ export const SparkSidebar: React.FC = () => {
         <div className="spark-sidebar-cta-wrap px-3 pt-2.5 pb-1 shrink-0">
           <Link
             to="/requests/create"
-            title={collapsed ? undefined : ctaLabel}
+            title={ctaLabel}
             aria-label={ctaLabel}
             onClick={() => {
               hideTip(true);
@@ -1615,7 +1614,7 @@ export const SparkSidebar: React.FC = () => {
                 )
               }
               onBlur={() => hideTip()}
-              aria-label="Expand sidebar ([)"
+              aria-label="Show full navigation"
               className="hidden md:inline-flex spark-focus-ring items-center justify-center w-[34px] h-[34px] rounded-[9px] transition-colors hover:bg-white/10 active:scale-95 cursor-pointer"
               style={{
                 background: "transparent",
