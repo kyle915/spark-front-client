@@ -274,7 +274,7 @@ describe("Brand Kit Visual Studio client & Training Hub integration", () => {
                 askSparkProvider: "anthropic",
                 failoverEnabled: true,
                 anthropicModel: "claude-sonnet-5-5",
-                openaiReasoningModel: "gpt-6.2-sol",
+                openaiReasoningModel: "gpt-6.3-astra",
               },
               byFeature: [],
               byModel: [],

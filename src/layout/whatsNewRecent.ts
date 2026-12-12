@@ -12,6 +12,16 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s50o",
+    date: "December 11, 2026",
+    title: "Upgraded Spark Reasoning Tier to GPT-6.3 Astra (`gpt-6.3-astra`) with Automatic 6.2 Sol Fallback",
+    staffOnly: true,
+    items: [
+      "Upgraded `OPENAI_MODEL_REASONING` to `gpt-6.3-astra` in both `config/settings.py` and Cloud Run deploys (`.github/workflows/deploy-cloud-run.yml`) for Ask Spark, Campaign Report executive summaries/Q&A, and Sales Assist drafts, while keeping high-volume sorting, OCR, and tagging on fast `gpt-6.1-terra`.",
+      "Added GPT-6.3 API guardrails (`_supports_service_tier` excludes Flex on `gpt-6.3`, omits `24h` cache retention to use native automatic prompt caching cleanly, preserves `reasoning_effort='low'` floor), wired an automatic `gpt-6.3-astra` → `gpt-6.2-sol` → `gpt-6.1-terra` → `gpt-4o-mini` fallback cascade, and updated `ai_telemetry.py` and `brand_chat/conf.py` rate cards ($8/$0.40 cached/$40 per 1M tokens).",
+    ],
+  },
+  {
     id: "2026-12-11s49o",
     date: "December 11, 2026",
     title: "Optional Claude Prose, Ask Spark Streaming & Bidirectional OpenAI↔Claude Failover Layer",
@@ -591,6 +601,7 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s50o",
   "2026-12-11s49o",
   "2026-12-11s48o",
   "2026-12-11s48",

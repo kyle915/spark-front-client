@@ -182,7 +182,7 @@ const AdminAiSpendCard: React.FC = () => {
               <span
                 className={`chip chip-sm ${data.providers.openaiConfigured ? "chip-ok" : "chip-muted"}`}
               >
-                OpenAI: {data.providers.openaiConfigured ? `Active (${data.providers.openaiReasoningModel || "gpt-6.2-sol"})` : "Unset"}
+                OpenAI: {data.providers.openaiConfigured ? `Active (${data.providers.openaiReasoningModel || "gpt-6.3-astra"})` : "Unset"}
               </span>
               <span
                 className={`chip chip-sm ${data.providers.anthropicConfigured ? "chip-ok" : "chip-muted"}`}
