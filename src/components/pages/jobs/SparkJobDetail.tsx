@@ -74,42 +74,57 @@ type AcademyModuleRow = {
 const readMinutes = (body: string): number =>
   Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 200));
 
-/**
- * Job brief lives in localStorage keyed by job uuid until a backend
- * model lands. Each brief: free-form "what to do / expect / bring"
- * text + a list of required academy module ids that the BA must
- * complete before clocking in.
- */
-type JobBrief = {
-  whatToDo: string;
-  whatToExpect: string;
-  whatToBring: string;
-  talkingPoints: string;
-  requiredModules: string[];
+const parseOptionalNonNegativeNumber = (raw: string): number | null => {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 };
 
-const briefKey = (uuid: string) => `@spark.jobBrief/${uuid}`;
-const loadBrief = (uuid: string): JobBrief => {
+const fmtTime = (raw: string | null | undefined): string => {
+  if (!raw || !/[T ]\d{2}:\d{2}/.test(raw)) return "";
   try {
-    const raw = localStorage.getItem(briefKey(uuid));
-    if (raw) return JSON.parse(raw);
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
   } catch {
-    /* ignore */
+    return "";
   }
-  return {
-    whatToDo: "",
-    whatToExpect: "",
-    whatToBring: "",
-    talkingPoints: "",
-    requiredModules: [],
-  };
 };
-const saveBrief = (uuid: string, b: JobBrief) => {
-  try {
-    localStorage.setItem(briefKey(uuid), JSON.stringify(b));
-  } catch {
-    /* ignore */
+
+const fmtTimeRange = (
+  startRaw: string | null | undefined,
+  endRaw: string | null | undefined,
+): string => {
+  const start = fmtTime(startRaw);
+  const end = fmtTime(endRaw);
+  if (start && end) return `${start} – ${end}`;
+  return start || end || "—";
+};
+
+const ALCOHOL_REQUIREMENT_PATTERN =
+  /\b(tabc|tips|alcohol|spirits|liquor|wine|winery|brewery|brewing|beer|hard\s+seltzer|white\s+claw|daou|drekker|21\+)\b/i;
+
+const resolveShiftRequirements = (parts: ReadonlyArray<string | null | undefined>): string[] => {
+  const combined = parts.filter(Boolean).join(" ");
+  const requiresAlcoholCert = ALCOHOL_REQUIREMENT_PATTERN.test(combined);
+  if (requiresAlcoholCert) {
+    return [
+      "21+ with required state alcohol server certification (e.g., TABC / TIPS)",
+      "On-site demo shift · check-in required",
+      "Review pre-shift briefing and brand talking points before arrival",
+      "Submit shift recap and required photos before clocking out",
+    ];
   }
+  return [
+    "On-site demo shift · check-in required",
+    "Review pre-shift briefing and brand talking points before arrival",
+    "Arrive 15 minutes early in clean brand-appropriate attire",
+    "Submit shift recap and required photos before clocking out",
+  ];
 };
 
 /**
@@ -198,6 +213,9 @@ const ApplicantsCard: React.FC<{
   const [profile, setProfile] = useState<{ uuid: string; name: string } | null>(
     null,
   );
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "applied" | "accepted" | "declined"
+  >("all");
 
   const counts = useMemo(() => {
     const c = { applied: 0, accepted: 0, declined: 0, withdrawn: 0 };
@@ -206,6 +224,11 @@ const ApplicantsCard: React.FC<{
     }
     return c;
   }, [apps]);
+
+  const filteredApps = useMemo(() => {
+    if (statusFilter === "all") return apps;
+    return apps.filter((a) => a.status === statusFilter);
+  }, [apps, statusFilter]);
 
   const accept = (ambassadorId: string, name: string) => {
     if (inFlight) return;
@@ -264,19 +287,63 @@ const ApplicantsCard: React.FC<{
         </h3>
       </div>
 
-      <div className="px-4 pt-3 flex gap-1 overflow-x-auto hide-scroll">
-        <button className="chip chip-lime">Applied {counts.applied}</button>
-        <button className="chip chip-muted">Accepted {counts.accepted}</button>
-        <button className="chip chip-muted">Declined {counts.declined}</button>
+      <div
+        className="px-4 pt-3 pb-2 flex gap-1.5 overflow-x-auto hide-scroll"
+        role="group"
+        aria-label="Filter applicants by status"
+      >
+        {(
+          [
+            { key: "all", label: `All ${apps.length}` },
+            { key: "applied", label: `Applied ${counts.applied}` },
+            { key: "accepted", label: `Accepted ${counts.accepted}` },
+            { key: "declined", label: `Declined ${counts.declined}` },
+          ] as const
+        ).map((tab) => {
+          const active = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={active}
+              onClick={() =>
+                setStatusFilter((prev) =>
+                  tab.key === "all"
+                    ? "all"
+                    : prev === tab.key
+                      ? "all"
+                      : tab.key,
+                )
+              }
+              className={`chip cursor-pointer transition ${
+                active ? "chip-lime" : "chip-muted"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {apps.length === 0 ? (
         <div className="p-6 text-sm" style={{ color: "var(--spark-text-meta)" }}>
-          No applications yet. BAs who apply from the mobile app will show up here.
+          No applications yet. Ambassadors who apply from the job board will show up here.
+        </div>
+      ) : filteredApps.length === 0 ? (
+        <div className="p-6 text-sm space-y-2" style={{ color: "var(--spark-text-meta)" }}>
+          <p className="m-0">No {statusFilter} applicants for this shift.</p>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className="text-xs font-semibold underline cursor-pointer bg-transparent border-0 p-0"
+            style={{ color: "var(--spark-lime)" }}
+          >
+            Show all applicants ({apps.length})
+          </button>
         </div>
       ) : (
         <ul className="flex-1 overflow-y-auto">
-          {apps.map((a, i) => {
+          {filteredApps.map((a, i) => {
             const name =
               `${a.ambassadorFirstName} ${a.ambassadorLastName}`.trim() ||
               a.ambassadorEmail ||
@@ -293,7 +360,9 @@ const ApplicantsCard: React.FC<{
                 className="p-3"
                 style={{
                   borderBottom:
-                    i < apps.length - 1 ? "1px solid var(--spark-border)" : "none",
+                    i < filteredApps.length - 1
+                      ? "1px solid var(--spark-border)"
+                      : "none",
                 }}
               >
                 <div className="flex items-center gap-3">
@@ -692,12 +761,10 @@ const BriefingTemplatePicker: React.FC<{
 };
 
 /**
- * BA Briefing editor (#191, #253). The real, backend-backed pre-shift
- * briefing the mobile app reads via job.briefing / jobBriefingForEvent.
- * Loads the current title+body off the JobsQuery node and saves via
- * setJobBriefing. Distinct from the localStorage "Job brief" card
- * above (which holds the structured what-to-do / academy links until a
- * model lands).
+ * BA Briefing editor (#191, #253). The single server-backed pre-shift
+ * briefing shared with teammates and assigned ambassadors via
+ * job.briefing / jobBriefingForEvent. Loads the current title+body off
+ * the JobsQuery node and saves via setJobBriefing.
  *
  * Admins can prefill from a saved tenant template (#253) and save the
  * current briefing back as a reusable template.
@@ -901,6 +968,9 @@ const BABriefingCard: React.FC<{
           >
             Pre-shift briefing
           </h3>
+          <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+            Saved to Spark and shared with teammates and assigned ambassadors.
+          </p>
         </div>
         {isAdmin && (
           <button
@@ -1830,23 +1900,17 @@ const fromLocalInput = (v: string): string | null => {
 };
 
 /**
- * Focused "Edit job" modal (#edit). Edits the job's core fields only —
+ * Focused "Edit job" modal (#edit). Edits the job's core fields —
  * name, start/end datetime, hourly rate, total hours, location, and
  * description — via updateJob (read-modify-write: every other required
- * UpdateJobInput field is echoed from the current job). Deliberately not
- * the full request/event form.
- *
- * Note: hourly rate + total hours aren't first-class Job columns (pay
- * lives on the Rate record), so they're captured here and threaded into
- * the briefing description rather than dropped — the dedicated pay model
- * is owned by postJob.
+ * UpdateJobInput field is echoed from the current job).
  */
 const EditJobModal: React.FC<{
   node: JobNode;
   defaultHours: number | null;
   defaultRate: number | null;
   onClose: () => void;
-  onSaved?: () => void;
+  onSaved?: (savedPay?: { hourlyRate: number | null; totalHours: number | null }) => void;
 }> = ({ node, defaultHours, defaultRate, onClose, onSaved }) => {
   const showAlert = useAlertStore((s) => s.showAlert);
   const [name, setName] = useState(node.name ?? "");
@@ -1865,7 +1929,11 @@ const EditJobModal: React.FC<{
 
   const nameValid = name.trim().length > 0;
   const addressValid = address.trim().length > 0;
-  const valid = nameValid && addressValid;
+  const parsedHourlyRate = parseOptionalNonNegativeNumber(hourlyRate);
+  const parsedTotalHours = parseOptionalNonNegativeNumber(totalHours);
+  const rateValid = hourlyRate.trim() === "" || parsedHourlyRate !== null;
+  const hoursValid = totalHours.trim() === "" || parsedTotalHours !== null;
+  const valid = nameValid && addressValid && rateValid && hoursValid;
 
   const submit = () => {
     setAttempted(true);
@@ -1887,6 +1955,8 @@ const EditJobModal: React.FC<{
           otherTitleId: node.otherTitle?.id ?? null,
           eventId: node.event.id,
           rateId: node.rate?.id ?? null,
+          hourlyRate: parsedHourlyRate,
+          totalHours: parsedTotalHours,
           public: node.public,
           closed: node.closed,
           national: node.national,
@@ -1896,7 +1966,10 @@ const EditJobModal: React.FC<{
       onCompleted: (res) => {
         if (res.updateJob?.success) {
           showAlert(res.updateJob.message || "Job updated.", "success");
-          onSaved?.();
+          onSaved?.({
+            hourlyRate: parsedHourlyRate,
+            totalHours: parsedTotalHours,
+          });
           onClose();
         } else {
           showAlert(res.updateJob?.message ?? "Couldn't update the job.", "error");
@@ -2029,7 +2102,9 @@ const EditJobModal: React.FC<{
               className="text-[11px]"
               style={{ color: "var(--spark-orange, #ef5a2a)" }}
             >
-              Title and location are required.
+              {!nameValid || !addressValid
+                ? "Title and location are required."
+                : "Hourly rate and total hours must be 0 or greater."}
             </p>
           )}
         </div>
@@ -2076,12 +2151,14 @@ const JobDetailLoader: React.FC<{
 }> = ({ uuid, refetchKey, onMutated }) => {
   const navigate = useNavigate();
   const environment = useRelayEnvironment();
-  const { tenantId } = useAuthStore();
+  const { tenantId, tenantSlug } = useAuthStore();
   const { isAdmin } = useSparkRole();
-  const [brief, setBrief] = useState<JobBrief>(() => loadBrief(uuid));
-  const [briefOpen, setBriefOpen] = useState(false);
   const [showPost, setShowPost] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [savedPay, setSavedPay] = useState<{
+    hourlyRate: number | null;
+    totalHours: number | null;
+  }>({ hourlyRate: null, totalHours: null });
   const [fallbackCopyUrl, setFallbackCopyUrl] = useState<string | null>(null);
   const [dupOpen, setDupOpen] = useState(false);
   const [dupDate, setDupDate] = useState("");
@@ -2096,19 +2173,15 @@ const JobDetailLoader: React.FC<{
     saving: cloning,
   });
 
-  useEffect(() => {
-    setBrief(loadBrief(uuid));
-  }, [uuid]);
-
   const academyData = useLazyLoadQuery<AcademyModulesAdminQueryType>(
     AcademyModulesAdminQuery,
     { filters: tenantId ? { tenantId } : {} },
     { fetchPolicy: "store-and-network" },
   );
-  const modules = useMemo<AcademyModuleRow[]>(
+  const publishedModules = useMemo<AcademyModuleRow[]>(
     () =>
       (academyData.academyModulesAdmin ?? [])
-        .filter((m): m is NonNullable<typeof m> => Boolean(m))
+        .filter((m): m is NonNullable<typeof m> => Boolean(m) && Boolean(m.published))
         .map((m) => ({
           uuid: String(m.uuid),
           title: m.title,
@@ -2117,24 +2190,6 @@ const JobDetailLoader: React.FC<{
           published: m.published,
         })),
     [academyData],
-  );
-
-  const updateBrief = (patch: Partial<JobBrief>) => {
-    const next = { ...brief, ...patch };
-    setBrief(next);
-    saveBrief(uuid, next);
-  };
-
-  const linkedModules = useMemo(
-    () => modules.filter((m) => brief.requiredModules.includes(m.uuid)),
-    [modules, brief.requiredModules],
-  );
-  const unlinkedModules = useMemo(
-    () =>
-      modules.filter(
-        (m) => !brief.requiredModules.includes(m.uuid) && m.published,
-      ),
-    [modules, brief.requiredModules],
   );
   const handleJobMutated = useCallback(() => {
     void refreshSidebarCounts(environment, tenantId);
@@ -2172,7 +2227,7 @@ const JobDetailLoader: React.FC<{
       : "open";
   const urgent = !node.closed && !node.ongoing;
   const dateLabel = fmtDate(node.startDate);
-  const startTime = "—"; // not on the list query
+  const startTime = fmtTimeRange(node.startDate, node.endDate);
   const code = `JOB-${(node.code ?? String(node.id)).toString().slice(-4).toUpperCase()}`;
 
   // Copy a shareable link to this job to the clipboard. This is the admin
@@ -2244,10 +2299,23 @@ const JobDetailLoader: React.FC<{
   // A job is live to BAs exactly when lifecycle_status == "posted" — that's
   // what the BA job board filters on (NOT the `public` flag).
   const isLive = node.lifecycleStatus === "posted";
-  // Hours/rate aren't first-class Job columns (pay lives on Rate, which the
-  // list query only carries the id for), so there's nothing to pre-fill yet.
-  const defaultHours: number | null = null;
-  const defaultRate: number | null = null;
+  const defaultHours: number | null = savedPay.totalHours;
+  const defaultRate: number | null = savedPay.hourlyRate;
+  const paySummary = [
+    defaultRate != null ? `$${defaultRate}/hr` : "",
+    defaultHours != null ? `${defaultHours}h` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const shiftRequirements = resolveShiftRequirements([
+    tenantSlug,
+    node.name,
+    node.event?.name,
+    node.jobTitle?.name,
+    node.description,
+    node.briefing?.title,
+    node.briefing?.body,
+  ]);
 
   return (
     <div className="space-y-6 max-w-7xl">
@@ -2432,10 +2500,10 @@ const JobDetailLoader: React.FC<{
           <div>
             <p className="label-mini">PAY</p>
             <p
-              className="font-bold mt-1"
+              className="font-bold mt-1 tab-num"
               style={{ color: "var(--spark-lime)" }}
             >
-              —
+              {paySummary || "—"}
             </p>
           </div>
           <div>
@@ -2483,183 +2551,39 @@ const JobDetailLoader: React.FC<{
         tenantId={tenantId ?? null}
       />
 
-      {/* Job brief — what to do, expect, bring + linked academy modules */}
-      <div className="spark-card p-6 space-y-5">
+      {/* Published Academy training modules (server-backed) */}
+      <div className="spark-card p-6 space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <p
-              className="mono text-[10px]"
-              style={{
-                letterSpacing: "0.18em",
-                color: "var(--spark-lime)",
-              }}
-            >
-              JOB BRIEF
+            <h3 className="display font-bold">Brand training library</h3>
+            <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-meta)" }}>
+              Published Academy modules for this workspace. Put shift-specific notes in the Pre-shift briefing above so teammates and ambassadors see them.
             </p>
-            <h3
-              className="display text-lg font-bold mt-1"
-              style={{ letterSpacing: "-0.02em" }}
-            >
-              What the BA needs to know
-            </h3>
           </div>
           {isAdmin && (
             <button
-              onClick={() => setBriefOpen((v) => !v)}
-              className="mono text-[10px]"
+              type="button"
+              onClick={() => navigate("/academy")}
+              className="mono text-[10px] cursor-pointer"
               style={{
                 letterSpacing: "0.14em",
-                color: briefOpen
-                  ? "var(--spark-orange)"
-                  : "var(--spark-lime)",
+                color: "var(--spark-lime)",
               }}
             >
-              {briefOpen ? "× CLOSE EDITOR" : "✎ EDIT BRIEF"}
+              MANAGE ACADEMY →
             </button>
           )}
         </div>
-
-        {briefOpen && isAdmin ? (
-          <div className="grid sm:grid-cols-2 gap-4">
-            {(
-              [
-                {
-                  key: "whatToDo" as const,
-                  label: "What to do",
-                  ph: "Pour 6oz samples. Greet every shopper. Log every wastage.",
-                },
-                {
-                  key: "whatToExpect" as const,
-                  label: "What to expect",
-                  ph: "Foot traffic peaks 5-7pm. Manager Joe is the contact. Cooler stock is in back-of-house.",
-                },
-                {
-                  key: "whatToBring" as const,
-                  label: "What to bring",
-                  ph: "Black tee + black pants. Reliable car. Pour cups (Ignite provides product + ice).",
-                },
-                {
-                  key: "talkingPoints" as const,
-                  label: "Talking points",
-                  ph: "Lead with humor. Cans are 100% aluminum + recyclable. Mango Chainsaw is the top-seller in TX.",
-                },
-              ]
-            ).map((row) => (
-              <div key={row.key}>
-                <label className="label-mini block mb-1.5">
-                  {row.label.toUpperCase()}
-                </label>
-                <textarea
-                  style={{
-                    background: "var(--spark-bg)",
-                    border: "1px solid var(--spark-border)",
-                    borderRadius: 12,
-                    padding: "0.65rem 0.85rem",
-                    color: "var(--spark-text)",
-                    fontSize: "0.875rem",
-                    outline: "none",
-                    width: "100%",
-                    resize: "vertical",
-                    minHeight: 110,
-                  }}
-                  rows={5}
-                  value={brief[row.key]}
-                  onChange={(e) => updateBrief({ [row.key]: e.target.value })}
-                  placeholder={row.ph}
-                />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid sm:grid-cols-2 gap-5">
-            {(
-              [
-                ["What to do", brief.whatToDo, "var(--spark-lime)"],
-                ["What to expect", brief.whatToExpect, "var(--spark-sky)"],
-                ["What to bring", brief.whatToBring, "var(--spark-gold)"],
-                ["Talking points", brief.talkingPoints, "var(--spark-purple)"],
-              ] as const
-            ).map(([label, value, color]) => (
-              <div key={label}>
-                <p
-                  className="mono text-[10px] mb-2"
-                  style={{
-                    letterSpacing: "0.18em",
-                    color,
-                  }}
-                >
-                  {label.toUpperCase()}
-                </p>
-                {value ? (
-                  <p
-                    className="text-sm leading-relaxed whitespace-pre-wrap"
-                    style={{ color: "var(--spark-text)" }}
-                  >
-                    {value}
-                  </p>
-                ) : (
-                  <p
-                    className="text-xs italic"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    {isAdmin
-                      ? "Empty — click EDIT BRIEF to fill in."
-                      : "TBD"}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Required Academy modules */}
-      <div className="spark-card p-6">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="display font-bold">Required reading</h3>
-          {isAdmin && unlinkedModules.length > 0 && (
-            <select
-              onChange={(e) => {
-                const id = e.target.value;
-                if (!id) return;
-                updateBrief({
-                  requiredModules: [...brief.requiredModules, id],
-                });
-                e.target.value = "";
-              }}
-              defaultValue=""
-              className="rounded-xl text-xs"
-              style={{
-                padding: "0.45rem 0.9rem",
-                background: "var(--spark-bg)",
-                border: "1px solid var(--spark-border)",
-                color: "var(--spark-text)",
-                maxWidth: 240,
-                outline: "none",
-              }}
-            >
-              <option value="">+ Link an Academy module</option>
-              {unlinkedModules.map((m) => (
-                <option key={m.uuid} value={m.uuid}>
-                  {kindLabel(m.kind)} · {m.title}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-        {linkedModules.length === 0 ? (
+        {publishedModules.length === 0 ? (
           <p
             className="text-xs"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            No academy modules linked yet.
-            {isAdmin
-              ? " Use the dropdown above to add brand/product/playbook training."
-              : ""}
+            No published Academy modules yet for this workspace.
           </p>
         ) : (
           <div className="space-y-2">
-            {linkedModules.map((m) => {
+            {publishedModules.slice(0, 6).map((m) => {
               const color = kindColor(m.kind);
               return (
                 <div
@@ -2671,7 +2595,7 @@ const JobDetailLoader: React.FC<{
                   }}
                 >
                   <span
-                    className="mono text-[10px] w-20"
+                    className="mono text-[10px] w-20 shrink-0"
                     style={{
                       letterSpacing: "0.14em",
                       color,
@@ -2692,8 +2616,9 @@ const JobDetailLoader: React.FC<{
                     </p>
                   </div>
                   <button
+                    type="button"
                     onClick={() => navigate(`/academy/${m.uuid}`)}
-                    className="mono text-[10px]"
+                    className="mono text-[10px] cursor-pointer shrink-0"
                     style={{
                       letterSpacing: "0.14em",
                       color: "var(--spark-lime)",
@@ -2701,24 +2626,6 @@ const JobDetailLoader: React.FC<{
                   >
                     READ →
                   </button>
-                  {isAdmin && (
-                    <button
-                      onClick={() =>
-                        updateBrief({
-                          requiredModules: brief.requiredModules.filter(
-                            (id) => id !== m.uuid,
-                          ),
-                        })
-                      }
-                      className="mono text-[10px]"
-                      style={{
-                        letterSpacing: "0.14em",
-                        color: "var(--spark-orange)",
-                      }}
-                    >
-                      ×
-                    </button>
-                  )}
                 </div>
               );
             })}
@@ -2726,43 +2633,47 @@ const JobDetailLoader: React.FC<{
         )}
       </div>
 
-      {/* Two-col: Role overview | Applicants */}
-      <div
-        className="grid gap-5"
-        style={{ gridTemplateColumns: "1fr 1.1fr" }}
-      >
-        <div className="spark-card p-6">
+      {/* Responsive two-col: Role overview | Applicants */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(340px,1.1fr)] gap-5 items-start">
+        <div className="spark-card p-6 min-w-0">
           <h3 className="font-bold mb-3">Role overview</h3>
-          <p
-            className="text-sm leading-relaxed"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            {node.description ??
-              "High-energy, sales-focused Brand Ambassador. Pour 6oz samples, photo upload hourly, log every cooler-stock pull."}
-          </p>
-          <h4 className="font-semibold text-sm mt-5 mb-2">Requirements</h4>
+          {node.description?.trim() ? (
+            <p
+              className="text-sm leading-relaxed whitespace-pre-wrap"
+              style={{ color: "var(--spark-text-secondary)" }}
+            >
+              {node.description}
+            </p>
+          ) : (
+            <p
+              className="text-sm leading-relaxed"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              No role overview added yet. Click Edit to add shift responsibilities and brand notes.
+            </p>
+          )}
+          <h4 className="font-semibold text-sm mt-5 mb-2">Shift credentials &amp; expectations</h4>
           <ul
             className="text-sm space-y-1.5 list-disc list-inside"
             style={{ color: "var(--spark-text-secondary)" }}
           >
-            <li>21+ TABC certified</li>
-            <li>Own black uniform tee + pants</li>
-            <li>Reliable vehicle</li>
-            <li>3+ months prior sampling preferred</li>
+            {shiftRequirements.map((req) => (
+              <li key={req}>{req}</li>
+            ))}
           </ul>
         </div>
 
         <Suspense
           fallback={
             <div
-              className="spark-card p-6 text-sm"
+              className="spark-card p-6 text-sm min-w-0"
               style={{ color: "var(--spark-text-meta)" }}
             >
               Loading applicants…
             </div>
           }
         >
-          <div id="job-applicants" style={{ scrollMarginTop: 24 }}>
+          <div id="job-applicants" className="min-w-0" style={{ scrollMarginTop: 24 }}>
             {isAdmin ? (
               <Suspense fallback={null}>
                 <InviteTalentPoolCard
@@ -2800,7 +2711,10 @@ const JobDetailLoader: React.FC<{
           defaultHours={defaultHours}
           defaultRate={defaultRate}
           onClose={() => setShowEdit(false)}
-          onSaved={handleJobMutated}
+          onSaved={(pay) => {
+            if (pay) setSavedPay(pay);
+            handleJobMutated();
+          }}
         />
       )}
       <SparkPromptOverlay

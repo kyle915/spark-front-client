@@ -75,6 +75,7 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     useMutation<DeleteAcademyModuleMutationType>(DeleteAcademyModuleMutation);
 
   const [editing, setEditing] = useState<ModuleRow | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all");
   const [draftTitle, setDraftTitle] = useState("");
   const [draftKind, setDraftKind] = useState("training");
   const [draftBody, setDraftBody] = useState("");
@@ -224,6 +225,15 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   }, [pendingDelete, deleteCommit, showAlert]);
 
   const busy = creating || updating || deleting;
+  const filteredModules = useMemo(
+    () =>
+      modules.filter((m) => {
+        if (statusFilter === "published") return m.published;
+        if (statusFilter === "draft") return !m.published;
+        return true;
+      }),
+    [modules, statusFilter],
+  );
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -261,9 +271,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           </p>
         </div>
         <button
+          type="button"
           onClick={startCreate}
           disabled={busy}
-          className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+          className="px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer"
           style={{
             background: "var(--spark-lime)",
             color: "var(--spark-on-accent)",
@@ -274,14 +285,49 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         </button>
       </div>
 
+      {modules.length > 0 ? (
+        <div
+          className="pill-group"
+          role="tablist"
+          aria-label="Filter modules by publish status"
+        >
+          {(
+            [
+              ["all", `All (${modules.length})`],
+              ["published", `Published (${modules.filter((m) => m.published).length})`],
+              ["draft", `Draft (${modules.filter((m) => !m.published).length})`],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === key}
+              onClick={() => setStatusFilter(key)}
+              className={`pill-btn tab-num ${statusFilter === key ? "on" : ""}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <div className="space-y-2">
         {modules.length === 0 ? (
           <SparkEmptyState
+            illustration="academy"
             title="No modules yet"
             body="Create your first to publish it to mobile."
           />
+        ) : filteredModules.length === 0 ? (
+          <SparkEmptyState
+            illustration="academy"
+            illustrationSize="sm"
+            title="No modules match this filter"
+            body="Switch back to All to inspect every module in this library."
+          />
         ) : (
-          modules.map((m) => (
+          filteredModules.map((m) => (
             <div
               key={m.uuid}
               className="spark-card p-4 flex items-center justify-between gap-3 flex-wrap"
@@ -307,9 +353,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
               </div>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   disabled={busy}
                   onClick={() => togglePublish(m)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
                   style={{
                     background: "transparent",
                     color: m.published ? "var(--spark-orange)" : "var(--spark-lime)",
@@ -321,9 +368,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   {m.published ? "UNPUBLISH" : "PUBLISH"}
                 </button>
                 <button
+                  type="button"
                   disabled={busy}
                   onClick={() => startEdit(m)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
                   style={{
                     background: "transparent",
                     color: "var(--spark-text)",
@@ -333,9 +381,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                   EDIT
                 </button>
                 <button
+                  type="button"
                   disabled={busy}
                   onClick={() => onDelete(m)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
                   style={{
                     background: "transparent",
                     color: "rgba(255,90,42,0.95)",
@@ -490,9 +539,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             </div>
             <div className="flex justify-end gap-2 mt-6">
               <button
+                type="button"
                 onClick={() => setEditing(null)}
                 disabled={busy}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
+                className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
                 style={{
                   background: "transparent",
                   color: "var(--spark-text)",
@@ -502,9 +552,10 @@ const ManageInner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
                 CANCEL
               </button>
               <button
+                type="button"
                 onClick={saveDraft}
                 disabled={busy}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
+                className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
                 style={{
                   background: "var(--spark-lime)",
                   color: "var(--spark-on-accent)",
@@ -546,8 +597,9 @@ export default function SparkAcademyManage() {
           <p style={{ color: "var(--spark-text-meta)" }}>
             Manage Academy is a Spark Admin feature.{" "}
             <button
+              type="button"
               onClick={() => navigate("/academy")}
-              className="underline"
+              className="underline cursor-pointer"
             >
               Back to Academy
             </button>
@@ -562,10 +614,13 @@ export default function SparkAcademyManage() {
       <Suspense
         fallback={
           <div
-            className="grid place-items-center text-xs py-12"
-            style={{ color: "var(--spark-text-meta)" }}
+            className="space-y-3 max-w-5xl py-4"
+            aria-busy="true"
+            aria-label="Loading Academy library"
           >
-            Loading Academy library…
+            <div className="skeleton-block h-8 w-56 rounded-lg" />
+            <div className="skeleton-block h-16 w-full rounded-xl" />
+            <div className="skeleton-block h-16 w-full rounded-xl" />
           </div>
         }
       >

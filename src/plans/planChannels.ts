@@ -1,4 +1,5 @@
 import { isPlottable, type LatLng } from "@/shared/map/mapFit";
+import type { SparkIllustrationKind } from "@/shared/sparkIllustrationRegistry";
 
 /**
  * Multi-channel activation metadata, client-side channel classifier,
@@ -20,6 +21,7 @@ export interface PlanChannelMeta {
   description: string;
   venuePlaceholder: string;
   targetCountLabel: string;
+  illustration: SparkIllustrationKind;
   pinColor: string;
   badgeBg: string;
   badgeText: string;
@@ -40,6 +42,7 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     description: "In-store demos & sampling shifts with brand ambassadors",
     venuePlaceholder: "Whole Foods Market — South Lamar",
     targetCountLabel: "Target retail demos",
+    illustration: "channel-retail",
     pinColor: "#00795c",
     badgeBg: "var(--spark-ok-bg)",
     badgeText: "var(--spark-ok-ink)",
@@ -51,6 +54,7 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     description: "Festivals, sponsorships, run clubs & on-premise events",
     venuePlaceholder: "ACL Run Club / Zilker Park",
     targetCountLabel: "Target events",
+    illustration: "channel-event",
     pinColor: "#1f5fa8",
     badgeBg: "var(--spark-info-bg)",
     badgeText: "var(--spark-info-ink)",
@@ -62,6 +66,7 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     description: "Street teams, guerilla drops & high-traffic sampling",
     venuePlaceholder: "Venice Beach Boardwalk",
     targetCountLabel: "Target field drops",
+    illustration: "channel-field",
     pinColor: "#a16207",
     badgeBg: "var(--spark-warn-badge-bg)",
     badgeText: "var(--spark-warn-badge-ink)",
@@ -73,6 +78,7 @@ export const PLAN_CHANNELS: Record<PlanChannelKey, PlanChannelMeta> = {
     description: "Account, buyer & office case drops — no BA staffing needed",
     venuePlaceholder: "Equinox Venice / Buyer Office",
     targetCountLabel: "Target case drops",
+    illustration: "channel-seeding",
     pinColor: "#c8501a",
     badgeBg: "rgba(239, 90, 42, 0.13)",
     badgeText: "var(--spark-flag-ink)",
@@ -154,14 +160,18 @@ export function classifyRequestChannelClient(
     low.includes("seed") ||
     low.includes("case drop") ||
     low.includes("case_drop") ||
-    low.includes("drop")
+    low.includes("drop") ||
+    low.includes("gift") ||
+    low.includes("influencer") ||
+    low.includes("wholesale")
   ) {
     return "product_seeding";
   }
   if (
     low.includes("field") ||
     low.includes("guerilla") ||
-    low.includes("street")
+    low.includes("street") ||
+    low.includes("merchandis")
   ) {
     return "field_sampling";
   }
@@ -170,14 +180,18 @@ export function classifyRequestChannelClient(
     low.includes("festival") ||
     low.includes("sponsor") ||
     low.includes("on-premise") ||
-    low.includes("on premise")
+    low.includes("on premise") ||
+    low.includes("trade show") ||
+    low.includes("tradeshow")
   ) {
     return "event_activation";
   }
   if (
     low.includes("retail") ||
     low.includes("demo") ||
-    low.includes("store")
+    low.includes("store") ||
+    low.includes("tasting") ||
+    low.includes("sampling")
   ) {
     return "retail";
   }
@@ -185,6 +199,21 @@ export function classifyRequestChannelClient(
     return "product_seeding";
   }
   return "retail";
+}
+
+export function channelIllustrationForKey(
+  channel: PlanChannelKey,
+): SparkIllustrationKind {
+  return PLAN_CHANNELS[channel].illustration;
+}
+
+export function channelIllustrationForActivationType(
+  requestTypeName?: string | null,
+  casesToBeShipped?: string | null,
+): SparkIllustrationKind {
+  return PLAN_CHANNELS[
+    classifyRequestChannelClient(requestTypeName, casesToBeShipped)
+  ].illustration;
 }
 
 export function targetUnitLabelForChannels(

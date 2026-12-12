@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import { SparkIllustration } from "./SparkIllustration";
 import {
   SPARK_ILLUSTRATIONS,
+  SPARK_STUDIO_SPECIMENS,
   type SparkIllustrationKind,
+  type SparkStudioSpecimenKind,
 } from "./sparkIllustrationRegistry";
 import { SparkEmptyState } from "./SparkEmptyState";
 import SparkNotFound from "@/layout/SparkNotFound";
@@ -17,13 +19,22 @@ const ROOT = path.resolve(__dirname, "../..");
 describe("Spark transparent editorial illustration pack", () => {
   const kinds = Object.keys(SPARK_ILLUSTRATIONS) as SparkIllustrationKind[];
 
-  it("ships all 10 lightweight WebP assets under public/illustrations/ (Wave 2 strictly <20 kB)", () => {
-    const wave2 = new Set<SparkIllustrationKind>([
+  it("ships all 19 lightweight transparent WebP spot assets under public/illustrations/ (Waves 2 & 3 strictly <20 kB) plus 2 studio specimen plates", () => {
+    const strict20kb = new Set<SparkIllustrationKind>([
       "inventory",
       "billing",
       "talent",
       "reports-pos",
       "brand-setup",
+      "receipts",
+      "rebate-reward",
+      "pitch-folio",
+      "ba-certified",
+      "academy",
+      "channel-retail",
+      "channel-event",
+      "channel-field",
+      "channel-seeding",
     ]);
     expect(kinds).toEqual([
       "inbox-zero",
@@ -36,13 +47,22 @@ describe("Spark transparent editorial illustration pack", () => {
       "talent",
       "reports-pos",
       "brand-setup",
+      "receipts",
+      "rebate-reward",
+      "pitch-folio",
+      "ba-certified",
+      "academy",
+      "channel-retail",
+      "channel-event",
+      "channel-field",
+      "channel-seeding",
     ]);
 
     for (const kind of kinds) {
       const spec = SPARK_ILLUSTRATIONS[kind];
       const absPath = path.join(ROOT, "public", spec.src.replace(/^\//, ""));
       const stat = statSync(absPath);
-      const maxBytes = wave2.has(kind) ? 20 * 1024 : 25 * 1024;
+      const maxBytes = strict20kb.has(kind) ? 20 * 1024 : 25 * 1024;
       expect(
         stat.size,
         `${spec.src} should stay under ${maxBytes / 1024} kB`,
@@ -51,6 +71,25 @@ describe("Spark transparent editorial illustration pack", () => {
         1024,
       );
 
+      const header = readFileSync(absPath).subarray(0, 12);
+      expect(header.subarray(0, 4).toString("ascii")).toBe("RIFF");
+      expect(header.subarray(8, 12).toString("ascii")).toBe("WEBP");
+    }
+
+    const specimenKinds = Object.keys(
+      SPARK_STUDIO_SPECIMENS,
+    ) as SparkStudioSpecimenKind[];
+    expect(specimenKinds).toEqual(["tasting-table", "shelf-concept"]);
+    for (const kind of specimenKinds) {
+      const spec = SPARK_STUDIO_SPECIMENS[kind];
+      const absPath = path.join(ROOT, "public", spec.src.replace(/^\//, ""));
+      const stat = statSync(absPath);
+      expect(stat.size, `${spec.src} should stay under 80 kB`).toBeLessThan(
+        80 * 1024,
+      );
+      expect(stat.size, `${spec.src} should be non-empty`).toBeGreaterThan(
+        4096,
+      );
       const header = readFileSync(absPath).subarray(0, 12);
       expect(header.subarray(0, 4).toString("ascii")).toBe("RIFF");
       expect(header.subarray(8, 12).toString("ascii")).toBe("WEBP");

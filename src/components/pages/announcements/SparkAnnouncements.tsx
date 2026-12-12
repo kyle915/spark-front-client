@@ -3,14 +3,16 @@
  * Ambassadors in the current tenant and pushes them a notification.
  * Lives at /announcements. Modeled on SparkAcademyManage.
  */
-import React, { Suspense, useCallback, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkConfirm from "@/shared/SparkConfirm";
+import SparkOverlay from "@/shared/SparkOverlay";
 import useSparkRole from "@/hooks/useSparkRole";
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
@@ -22,12 +24,22 @@ import { DeleteAnnouncementMutation } from "@/api/mutations/DeleteAnnouncementMu
 import type { DeleteAnnouncementMutation as DeleteAnnouncementMutationType } from "@api/mutations/__generated__/DeleteAnnouncementMutation.graphql";
 
 type AudienceOption = "all_bas" | "all_clients" | "all";
+type AudienceFilter = "all" | "ambassadors" | "clients";
 
 const AUDIENCE_LABELS: Record<AudienceOption, string> = {
   all_bas: "All Brand Ambassadors",
   all_clients: "All Brand Clients",
   all: "Everyone (BAs + Brand Clients)",
 };
+
+const AUDIENCE_FILTER_OPTIONS: ReadonlyArray<{
+  id: AudienceFilter;
+  label: string;
+}> = [
+  { id: "all", label: "All" },
+  { id: "ambassadors", label: "Ambassadors" },
+  { id: "clients", label: "Clients" },
+];
 
 type Row = {
   uuid: string;
@@ -37,6 +49,17 @@ type Row = {
   publishedAt: string | null;
   createdByName: string;
 };
+
+function matchesAnnouncementAudienceFilter(
+  audience: string,
+  filter: AudienceFilter,
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "ambassadors") {
+    return audience === "all_bas" || audience === "all";
+  }
+  return audience === "all_clients" || audience === "all";
+}
 
 function fmtWhen(iso: string | null): string {
   if (!iso) return "Draft";
@@ -77,12 +100,24 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   const [deleteCommit, deleting] =
     useMutation<DeleteAnnouncementMutationType>(DeleteAnnouncementMutation);
 
+  const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>("all");
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState<AudienceOption>("all_bas");
   const [confirmSend, setConfirmSend] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
+
+  const hasUnsavedDraft = Boolean(title.trim() || body.trim());
+
+  const filteredRows = useMemo(
+    () =>
+      rows.filter((r) =>
+        matchesAnnouncementAudienceFilter(r.audience, audienceFilter),
+      ),
+    [rows, audienceFilter],
+  );
 
   const reset = useCallback(() => {
     setTitle("");
@@ -90,6 +125,29 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
     setAudience("all_bas");
     setComposing(false);
   }, []);
+
+  const handleComposerKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key !== "Tab" || !modalBodyRef.current) return;
+      const focusable = Array.from(
+        modalBodyRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey && (!active || active === first)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    },
+    [],
+  );
 
   const executeSend = useCallback(() => {
     setConfirmSend(false);
@@ -159,10 +217,42 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         support="Broadcast updates to Brand Ambassadors (mobile push), Brand Clients (in-app notifications), or everyone in this workspace."
         action={
           <SparkPrimaryButton onClick={() => setComposing(true)} disabled={busy}>
-            New announcement
+            {hasUnsavedDraft && !composing ? "Resume draft" : "New announcement"}
           </SparkPrimaryButton>
         }
       />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="pill-group"
+          role="group"
+          aria-label="Filter announcements by audience"
+          data-testid="announcements-audience-filter"
+        >
+          {AUDIENCE_FILTER_OPTIONS.map((opt) => {
+            const active = audienceFilter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setAudienceFilter(opt.id)}
+                className={`pill-btn ${active ? "on" : ""}`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {rows.length > 0 ? (
+          <span
+            className="text-xs tab-num"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {filteredRows.length} of {rows.length} shown
+          </span>
+        ) : null}
+      </div>
 
       <div className="space-y-2">
         {rows.length === 0 ? (
@@ -170,39 +260,64 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             title="No announcements yet"
             body="Post your first to reach every BA."
           />
+        ) : filteredRows.length === 0 ? (
+          <SparkEmptyState
+            title="No matching announcements"
+            body="No announcements matched the selected audience filter."
+            action={
+              <button
+                type="button"
+                onClick={() => setAudienceFilter("all")}
+                className="spark-btn-ghost !py-1.5 !px-3 !text-xs cursor-pointer"
+              >
+                Show all announcements
+              </button>
+            }
+          />
         ) : (
-          rows.map((r) => (
-            <div key={r.uuid} className="spark-card p-4 flex items-start justify-between gap-3">
+          filteredRows.map((r) => (
+            <div
+              key={r.uuid}
+              className="spark-card p-4 flex items-start justify-between gap-3"
+            >
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-bold text-sm">{r.title}</p>
                   <span className="chip chip-sm chip-muted">
-                    {AUDIENCE_LABELS[(r.audience as AudienceOption)] ?? r.audience}
+                    {AUDIENCE_LABELS[r.audience as AudienceOption] ?? r.audience}
                   </span>
                 </div>
                 {r.body ? (
                   <p
                     className="text-sm mt-1"
-                    style={{ color: "var(--spark-text-secondary)", whiteSpace: "pre-wrap" }}
+                    style={{
+                      color: "var(--spark-text-secondary)",
+                      whiteSpace: "pre-wrap",
+                    }}
                   >
                     {r.body}
                   </p>
                 ) : null}
                 <p
                   className="mono text-[10px] mt-2"
-                  style={{ letterSpacing: "0.12em", color: "var(--spark-text-meta)" }}
+                  style={{
+                    letterSpacing: "0.12em",
+                    color: "var(--spark-text-meta)",
+                  }}
                 >
                   {fmtWhen(r.publishedAt).toUpperCase()} · {r.createdByName}
                 </p>
               </div>
               <button
+                type="button"
                 disabled={busy}
                 onClick={() => onDelete(r)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition shrink-0"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition shrink-0 cursor-pointer"
                 style={{
                   background: "transparent",
-                  color: "rgba(255,90,42,0.95)",
-                  border: "1px solid rgba(255,90,42,0.4)",
+                  color: "var(--spark-orange)",
+                  border:
+                    "1px solid color-mix(in srgb, var(--spark-orange) 40%, transparent)",
                 }}
               >
                 DELETE
@@ -212,75 +327,145 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
         )}
       </div>
 
-      {composing && (
+      <SparkOverlay
+        open={composing}
+        onClose={() => setComposing(false)}
+        closeOnScrim={!hasUnsavedDraft}
+        saving={busy}
+        size="lg"
+        labelledBy="spark-new-announcement-heading"
+      >
         <div
-          onClick={reset}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "grid", placeItems: "center", zIndex: 50 }}
+          ref={modalBodyRef}
+          onKeyDown={handleComposerKeyDown}
+          className="max-h-[82vh] overflow-y-auto"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="spark-card"
-            style={{ width: "min(620px, 92vw)", padding: "1.5rem", maxHeight: "90vh", overflowY: "auto" }}
-          >
-            <h2 className="display text-2xl font-bold mb-4" style={{ letterSpacing: "-0.02em" }}>
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h2
+              id="spark-new-announcement-heading"
+              className="display text-2xl font-bold m-0"
+              style={{ letterSpacing: "-0.02em" }}
+            >
               New announcement
             </h2>
-            <div className="space-y-3">
-              <label className="block">
-                <span className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}>
-                  TITLE
-                </span>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  maxLength={200}
-                  className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
-                  style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)", color: "var(--spark-text)" }}
-                />
-              </label>
-              <label className="block">
-                <span className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}>
-                  MESSAGE
-                </span>
-                <textarea
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  rows={8}
-                  className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
-                  style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)", color: "var(--spark-text)" }}
-                />
-              </label>
-              <label className="block">
-                <span className="mono text-[10px]" style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}>
-                  AUDIENCE
-                </span>
-                <select
-                  value={audience}
-                  onChange={(e) => setAudience(e.target.value as AudienceOption)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
-                  style={{ background: "var(--spark-bg)", border: "1px solid var(--spark-border)", color: "var(--spark-text)" }}
-                >
-                  <option value="all_bas">All Brand Ambassadors (mobile push)</option>
-                  <option value="all_clients">All Brand Clients (in-app bell)</option>
-                  <option value="all">Everyone (BAs + Brand Clients)</option>
-                </select>
-              </label>
-            </div>
-            <div className="flex justify-end gap-2 mt-6">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setComposing(false)}
+              aria-label="Close announcement composer"
+              className="spark-btn-ghost !p-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <X size={15} aria-hidden />
+            </button>
+          </div>
+          <div className="space-y-3">
+            <label className="block">
+              <span
+                className="mono text-[10px]"
+                style={{
+                  letterSpacing: "0.16em",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                TITLE
+              </span>
+              <input
+                type="text"
+                autoFocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={200}
+                className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+            </label>
+            <label className="block">
+              <span
+                className="mono text-[10px]"
+                style={{
+                  letterSpacing: "0.16em",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                MESSAGE
+              </span>
+              <textarea
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                rows={8}
+                className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              />
+            </label>
+            <label className="block">
+              <span
+                className="mono text-[10px]"
+                style={{
+                  letterSpacing: "0.16em",
+                  color: "var(--spark-text-meta)",
+                }}
+              >
+                AUDIENCE
+              </span>
+              <select
+                value={audience}
+                onChange={(e) => setAudience(e.target.value as AudienceOption)}
+                className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
+                style={{
+                  background: "var(--spark-bg)",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                <option value="all_bas">All Brand Ambassadors (mobile push)</option>
+                <option value="all_clients">All Brand Clients (in-app bell)</option>
+                <option value="all">Everyone (BAs + Brand Clients)</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-6">
+            {hasUnsavedDraft ? (
+              <span
+                className="text-xs"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Unsaved draft protected from outside clicks
+              </span>
+            ) : (
+              <span />
+            )}
+            <div className="flex justify-end gap-2">
               <button
+                type="button"
                 onClick={reset}
                 disabled={busy}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
-                style={{ background: "transparent", color: "var(--spark-text)", border: "1px solid var(--spark-border)" }}
+                className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+                style={{
+                  background: "transparent",
+                  color: "var(--spark-text)",
+                  border: "1px solid var(--spark-border)",
+                }}
               >
-                CANCEL
+                {hasUnsavedDraft ? "DISCARD" : "CANCEL"}
               </button>
               <button
+                type="button"
                 onClick={send}
                 disabled={busy}
-                className="px-4 py-2 rounded-xl text-sm font-semibold"
-                style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)", border: "none" }}
+                className="px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+                style={{
+                  background: "var(--spark-lime)",
+                  color: "var(--spark-on-accent)",
+                  border: "none",
+                }}
               >
                 {busy
                   ? "SENDING…"
@@ -293,7 +478,7 @@ const Inner: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             </div>
           </div>
         </div>
-      )}
+      </SparkOverlay>
       {confirmSend ? (
         <SparkConfirm
           kicker="Broadcast"
@@ -352,7 +537,10 @@ export default function SparkAnnouncements() {
     <Layout>
       <Suspense
         fallback={
-          <div className="grid place-items-center text-xs py-12" style={{ color: "var(--spark-text-meta)" }}>
+          <div
+            className="grid place-items-center text-xs py-12"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
             Loading announcements…
           </div>
         }

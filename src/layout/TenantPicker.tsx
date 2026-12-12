@@ -50,7 +50,12 @@ import {
  */
 
 const sectionLabel =
-  "mono sticky top-0 z-[1] px-2 py-1.5 text-[9px] tracking-[0.16em] text-base-content/50 bg-[color-mix(in_srgb,var(--spark-surface,#141416)_94%,transparent)] backdrop-blur-sm";
+  "sticky top-0 z-[1] px-2.5 py-1.5 text-[11px] font-medium backdrop-blur-sm";
+
+const sectionLabelStyle: React.CSSProperties = {
+  color: "var(--spark-text-meta)",
+  background: "color-mix(in srgb, var(--spark-surface) 94%, transparent)",
+};
 
 export interface WorkspaceSwitcherViewProps {
   options: readonly UnifiedWorkspaceOption[];
@@ -91,8 +96,11 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
     loadTenantFavorites(),
   );
   const [recents, setRecents] = useState<string[]>(() => loadTenantRecents());
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const keyboardNavRef = useRef(false);
 
   const setOpen = useCallback(
     (next: boolean | ((prev: boolean) => boolean)) => {
@@ -196,6 +204,47 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
     [useLetterGrouping, remainingRows],
   );
 
+  const orderedRows = useMemo<UnifiedWorkspaceOption[]>(() => {
+    const tail = useLetterGrouping
+      ? letterGroups.flatMap((g) => g.tenants)
+      : remainingRows;
+    return [...favoriteRows, ...recentRows, ...tail];
+  }, [favoriteRows, recentRows, useLetterGrouping, letterGroups, remainingRows]);
+
+  const orderedIndexByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    orderedRows.forEach((opt, idx) => map.set(opt.key, idx));
+    return map;
+  }, [orderedRows]);
+
+  const wasOpenRef = useRef(false);
+
+  // Initialize highlighted row to the currently active workspace on open transition.
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      keyboardNavRef.current = false;
+      const activeIdx = orderedRows.findIndex((opt) => opt.key === activeKey);
+      setHighlightedIndex(activeIdx >= 0 ? activeIdx : 0);
+    }
+    wasOpenRef.current = open;
+  }, [open, orderedRows, activeKey]);
+
+  // Keep highlighted index in bounds as filtering narrows the list.
+  useEffect(() => {
+    if (!open) return;
+    setHighlightedIndex((prev) =>
+      orderedRows.length === 0 ? 0 : Math.min(prev, orderedRows.length - 1),
+    );
+  }, [open, orderedRows.length]);
+
+  // Keep keyboard-selected row scrolled into view.
+  useEffect(() => {
+    if (!open || !keyboardNavRef.current) return;
+    const opt = orderedRows[highlightedIndex];
+    if (!opt) return;
+    rowRefs.current.get(opt.key)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, highlightedIndex, orderedRows]);
+
   if (options.length === 0) {
     const label = (fallbackName ?? "").trim();
     if (!label) return null;
@@ -203,7 +252,12 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
       <div className="space-y-1.5">
         <div
           data-testid="workspace-single-pill"
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-md bg-base-300/40 border border-base-300"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-md"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
           title={label}
         >
           <TenantLogo
@@ -219,7 +273,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           <button
             type="button"
             onClick={onOpenPortfolio}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",
@@ -231,10 +285,10 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
               Portfolio Portal
             </span>
             <span
-              className="mono text-[9px] uppercase tracking-[0.12em]"
+              className="text-[11px] font-medium"
               style={{ color: "var(--spark-text-meta)" }}
             >
-              ROLLUP
+              Rollup
             </span>
           </button>
         ) : null}
@@ -254,7 +308,12 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
       <div className="space-y-1.5">
         <div
           data-testid="workspace-single-pill"
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-md bg-base-300/40 border border-base-300"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-md"
+          style={{
+            background: "var(--spark-surface-2)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
           title={single.displayLabel}
         >
           <TenantLogo
@@ -270,7 +329,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           <button
             type="button"
             onClick={onOpenPortfolio}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
             style={{
               background: "var(--spark-surface-2)",
               border: "1px solid var(--spark-border)",
@@ -281,8 +340,11 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
               <Layers size={13} strokeWidth={1.9} />
               Portfolio Portal
             </span>
-            <span className="mono text-[9px] uppercase tracking-[0.12em]" style={{ color: "var(--spark-text-meta)" }}>
-              ROLLUP
+            <span
+              className="text-[11px] font-medium"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              Rollup
             </span>
           </button>
         ) : null}
@@ -311,8 +373,41 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
     setFavorites(toggleTenantFavorite(uuid));
   };
 
+  const handleSearchKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      keyboardNavRef.current = true;
+      setHighlightedIndex((prev) =>
+        orderedRows.length === 0 ? 0 : Math.min(orderedRows.length - 1, prev + 1),
+      );
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      keyboardNavRef.current = true;
+      setHighlightedIndex((prev) => Math.max(0, prev - 1));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      keyboardNavRef.current = true;
+      setHighlightedIndex(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      keyboardNavRef.current = true;
+      setHighlightedIndex(Math.max(0, orderedRows.length - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const target = orderedRows[highlightedIndex] ?? orderedRows[0];
+      if (target) handlePick(target);
+    }
+  };
+
+  const activeDescendantId =
+    orderedRows[highlightedIndex] != null
+      ? `workspace-option-${highlightedIndex}`
+      : undefined;
+
   const renderRow = (opt: UnifiedWorkspaceOption) => {
     const active = opt.key === activeKey;
+    const rowIdx = orderedIndexByKey.get(opt.key) ?? -1;
+    const isHighlighted = rowIdx >= 0 && rowIdx === highlightedIndex;
     const pinned = favorites.includes(opt.tenantUuid);
     const subtitle = formatWorkspaceOptionSubtitle(opt, {
       hasDuplicateTenant: duplicateTenantUuids.has(opt.tenantUuid),
@@ -321,20 +416,46 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
     return (
       <div
         key={opt.key}
-        className={[
-          "w-full flex items-center gap-1 rounded-md text-sm transition",
-          active
-            ? "bg-primary/15 text-primary font-semibold"
-            : "hover:bg-base-300/40 text-base-content/85",
-        ].join(" ")}
+        data-highlighted={isHighlighted ? "true" : "false"}
+        onMouseEnter={() => {
+          if (rowIdx >= 0) {
+            keyboardNavRef.current = false;
+            setHighlightedIndex(rowIdx);
+          }
+        }}
+        className={`w-full flex items-center gap-1 rounded-md text-sm transition-colors ${active ? "font-semibold" : "font-normal"}`}
+        style={{
+          background: isHighlighted
+            ? "var(--spark-surface-2)"
+            : active
+              ? "var(--spark-selection-bg, rgba(var(--spark-ink-rgb), 0.06))"
+              : "transparent",
+          color: active ? "var(--spark-text)" : "var(--spark-text-secondary)",
+          outline: isHighlighted
+            ? "1px solid var(--spark-border-strong, var(--spark-border))"
+            : "1px solid transparent",
+        }}
       >
         <button
+          ref={(el) => {
+            if (el) {
+              rowRefs.current.set(opt.key, el);
+            } else {
+              rowRefs.current.delete(opt.key);
+            }
+          }}
+          id={rowIdx >= 0 ? `workspace-option-${rowIdx}` : undefined}
           type="button"
           role="option"
           aria-selected={active}
           data-workspace-key={opt.key}
           onClick={() => handlePick(opt)}
-          className="flex-1 min-w-0 flex items-center gap-2 px-2 py-2 text-left"
+          className="flex-1 min-w-0 flex items-center gap-2 px-2 py-2 text-left cursor-pointer"
+          style={{
+            background: "transparent",
+            border: "none",
+            color: "inherit",
+          }}
         >
           <TenantLogo
             name={opt.name}
@@ -346,14 +467,25 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           <span className="truncate flex-1 min-w-0">
             <span className="block truncate">{opt.name}</span>
             {subtitle ? (
-              <span className="block truncate mono text-[9px] tracking-[0.08em] text-base-content/50 font-normal">
+              <span
+                className="block truncate text-[11px] font-normal"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
                 {subtitle}
               </span>
             ) : null}
           </span>
           {active && (
-            <span className="mono text-[9px] tracking-[0.16em] text-primary shrink-0">
-              ACTIVE
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ background: "var(--spark-lime)" }}
+                aria-hidden="true"
+              />
+              Active
             </span>
           )}
         </button>
@@ -368,15 +500,15 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
                 : "Pin to Favorites"
           }
           onClick={(e) => onToggleFavorite(e, opt.tenantUuid)}
-          className="shrink-0 p-2 rounded-md hover:bg-base-300/50 text-base-content/45 hover:text-primary"
+          className="shrink-0 p-2 rounded-md transition-colors cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.08)]"
+          style={{
+            background: "transparent",
+            border: "none",
+            color: pinned ? "var(--spark-orange)" : "var(--spark-text-meta)",
+          }}
         >
           {pinned ? (
-            <Star
-              size={14}
-              strokeWidth={1.85}
-              fill="currentColor"
-              className="text-primary"
-            />
+            <Star size={14} strokeWidth={1.85} fill="currentColor" />
           ) : (
             <Star size={14} strokeWidth={1.75} />
           )}
@@ -395,7 +527,12 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         aria-label="Switch workspace"
         aria-busy={switching || undefined}
         onClick={() => setOpen((v) => !v)}
-        className="spark-focus-ring w-full flex items-center gap-2 px-3 py-2 rounded-md bg-base-300/40 border border-base-300 hover:border-primary/40 transition"
+        className="spark-focus-ring w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors cursor-pointer"
+        style={{
+          background: "var(--spark-surface-2)",
+          border: "1px solid var(--spark-border)",
+          color: "var(--spark-text)",
+        }}
         title={current.displayLabel}
       >
         <TenantLogo
@@ -408,7 +545,10 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         <span className="flex-1 min-w-0 text-left">
           <span className="block text-sm truncate">{current.name}</span>
           {triggerSubtitle ? (
-            <span className="block mono text-[9px] tracking-[0.08em] text-base-content/55 truncate">
+            <span
+              className="block text-[11px] truncate"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
               {triggerSubtitle}
             </span>
           ) : null}
@@ -416,7 +556,8 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         <ChevronDown
           size={14}
           strokeWidth={2}
-          className={`shrink-0 text-base-content/60 transition ${open ? "rotate-180" : ""}`}
+          className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+          style={{ color: "var(--spark-text-meta)" }}
         />
       </button>
 
@@ -424,42 +565,65 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         <div
           role="listbox"
           aria-label="Available workspaces"
-          className="spark-popover absolute left-0 right-0 top-full mt-1 z-50 max-h-[min(65vh,34rem)] overflow-y-auto p-1"
+          className="spark-popover spark-scroll-thin absolute left-0 right-0 top-full mt-1 z-50 max-h-[min(65vh,34rem)] overflow-y-auto p-1"
+          style={{
+            background: "var(--spark-surface)",
+            border: "1px solid var(--spark-border)",
+            color: "var(--spark-text)",
+          }}
         >
-          <div className="sticky top-0 z-[2] p-1 mb-1 bg-[color-mix(in_srgb,var(--spark-surface,#141416)_96%,transparent)] backdrop-blur-sm">
+          <div
+            className="sticky top-0 z-[2] p-1 mb-1 backdrop-blur-sm"
+            style={{
+              background:
+                "color-mix(in srgb, var(--spark-surface) 96%, transparent)",
+            }}
+          >
             <input
               ref={searchRef}
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                keyboardNavRef.current = false;
+                setQuery(e.target.value);
+                setHighlightedIndex(0);
+              }}
               placeholder="Filter workspaces…"
               aria-label="Filter workspaces"
-              className="w-full px-3 py-2 rounded-md text-sm bg-base-300/50 border border-base-300 focus:border-primary/50 outline-none"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && filtered.length === 1) {
-                  e.preventDefault();
-                  handlePick(filtered[0]);
-                }
+              aria-activedescendant={activeDescendantId}
+              className="w-full px-3 py-2 rounded-md text-sm outline-none transition-colors"
+              style={{
+                background: "var(--spark-surface-2)",
+                border: "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
               }}
+              onKeyDown={handleSearchKeyDown}
             />
           </div>
 
           {filtered.length === 0 && (
-            <div className="px-3 py-2 text-xs text-base-content/60">
+            <div
+              className="px-3 py-2 text-xs"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
               No workspaces match “{query.trim()}”
             </div>
           )}
 
           {favoriteRows.length > 0 && (
             <div className="mb-1">
-              <div className={sectionLabel}>FAVORITES</div>
+              <div className={sectionLabel} style={sectionLabelStyle}>
+                Favorites
+              </div>
               {favoriteRows.map((opt) => renderRow(opt))}
             </div>
           )}
 
           {recentRows.length > 0 && (
             <div className="mb-1">
-              <div className={sectionLabel}>RECENT</div>
+              <div className={sectionLabel} style={sectionLabelStyle}>
+                Recent
+              </div>
               {recentRows.map((opt) => renderRow(opt))}
             </div>
           )}
@@ -467,14 +631,18 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
           {useLetterGrouping
             ? letterGroups.map(({ letter, tenants: rows }) => (
                 <div key={letter} className="mb-0.5">
-                  <div className={sectionLabel}>{letter}</div>
+                  <div className={sectionLabel} style={sectionLabelStyle}>
+                    {letter}
+                  </div>
                   {rows.map((opt) => renderRow(opt))}
                 </div>
               ))
             : remainingRows.length > 0 && (
                 <div className="mb-0.5">
                   {(favoriteRows.length > 0 || recentRows.length > 0) && (
-                    <div className={sectionLabel}>WORKSPACES</div>
+                    <div className={sectionLabel} style={sectionLabelStyle}>
+                      Workspaces
+                    </div>
                   )}
                   {remainingRows.map((opt) => renderRow(opt))}
                 </div>
@@ -486,7 +654,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
               style={{
                 borderTop: "1px solid var(--spark-border)",
                 background:
-                  "color-mix(in srgb, var(--spark-surface, #141416) 96%, transparent)",
+                  "color-mix(in srgb, var(--spark-surface) 96%, transparent)",
               }}
             >
               <button
@@ -495,7 +663,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
                   setOpen(false);
                   onOpenPortfolio();
                 }}
-                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-semibold cursor-pointer transition"
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
                 style={{
                   background: "var(--spark-surface-2)",
                   border: "1px solid var(--spark-border)",
@@ -507,10 +675,10 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
                   Portfolio Portal
                 </span>
                 <span
-                  className="mono text-[9px] uppercase tracking-[0.12em]"
+                  className="text-[11px] font-medium"
                   style={{ color: "var(--spark-text-meta)" }}
                 >
-                  MULTI-BRAND
+                  Multi-brand
                 </span>
               </button>
             </div>
@@ -522,7 +690,7 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
         <button
           type="button"
           onClick={onOpenPortfolio}
-          className="mt-1.5 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition"
+          className="mt-1.5 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition hover:opacity-90"
           style={{
             background: "var(--spark-surface-2)",
             border: "1px solid var(--spark-border)",
@@ -534,10 +702,10 @@ export const WorkspaceSwitcherView: React.FC<WorkspaceSwitcherViewProps> = ({
             Portfolio Portal
           </span>
           <span
-            className="mono text-[9px] uppercase tracking-[0.12em]"
+            className="text-[11px] font-medium"
             style={{ color: "var(--spark-text-meta)" }}
           >
-            ROLLUP
+            Rollup
           </span>
         </button>
       ) : null}

@@ -416,22 +416,14 @@ function StoreBuyerNextStepCard({
   return (
     <section
       aria-label="Buyer next steps"
-      className="no-print print:hidden rounded-[1.5rem] p-1.5"
+      className="no-print print:hidden rounded-2xl p-5 sm:p-6 space-y-4"
       style={{
-        background: "rgba(20, 22, 15, 0.035)",
-        border: "1px solid rgba(20, 22, 15, 0.07)",
+        background: "#ffffff",
+        border: `1px solid ${border}`,
+        boxShadow: "0 1px 3px rgba(20, 22, 15, 0.04)",
       }}
     >
-      <div
-        className="rounded-[1.125rem] p-5 sm:p-6 space-y-4"
-        style={{
-          background: "#ffffff",
-          border: `1px solid ${border}`,
-          boxShadow:
-            "inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 24px -18px rgba(20,22,15,0.12)",
-        }}
-      >
-        <div className="space-y-1">
+      <div className="space-y-1">
           <p
             className="text-[11px] font-semibold uppercase tracking-[0.08em] m-0"
             style={{ color: muted }}
@@ -671,6 +663,98 @@ function StoreBuyerNextStepCard({
             </div>
           </form>
         )}
+    </section>
+  );
+}
+
+export interface StoreProofTriptychPhoto {
+  url: string;
+  category?: string;
+  eventDate?: string | null;
+}
+
+/**
+ * Above-the-fold 3-photo proof triptych masthead strip for shared Store
+ * Dossiers. Gracefully omits when zero photos exist.
+ */
+export function StoreProofTriptych({
+  photos,
+  totalCount,
+  storeName,
+  onInspect,
+}: {
+  photos: readonly StoreProofTriptychPhoto[];
+  totalCount: number;
+  storeName: string;
+  onInspect: (idx: number) => void;
+}) {
+  const triptych = photos.slice(0, 3);
+  if (triptych.length === 0) return null;
+
+  const gridClass =
+    triptych.length === 1
+      ? "grid-cols-1 max-w-2xl"
+      : triptych.length === 2
+        ? "grid-cols-1 sm:grid-cols-2"
+        : "grid-cols-1 sm:grid-cols-3";
+
+  return (
+    <section
+      aria-label="In-store proof highlights"
+      data-testid="store-dossier-proof-triptych"
+      className="space-y-2.5"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+        <span
+          className="mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+          style={{ color: muted }}
+        >
+          In-store proof · {storeName}
+        </span>
+        <span className="text-xs tab-num" style={{ color: muted }}>
+          {totalCount} {totalCount === 1 ? "photo" : "photos"} · click to zoom
+        </span>
+      </div>
+      <div className={`grid ${gridClass} gap-3`}>
+        {triptych.map((p, idx) => {
+          const caption = [p.category, p.eventDate].filter(Boolean).join(" · ");
+          return (
+            <button
+              key={`${p.url}-${idx}`}
+              type="button"
+              onClick={() => onInspect(idx)}
+              aria-label={caption || `Inspect ${storeName} photo ${idx + 1}`}
+              className="group relative rounded-xl overflow-hidden editorial-photo-frame text-left cursor-zoom-in block p-0 bg-transparent"
+              style={{
+                background: "#ffffff",
+                border: `1px solid ${border}`,
+              }}
+            >
+              <RecapPhotoImg
+                displayUrl={p.url}
+                rawUrl={p.url}
+                width={800}
+                preferDirectThumb
+                eager
+                alt={p.category || `${storeName} proof photo ${idx + 1}`}
+                className="w-full aspect-[16/10]"
+                imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+              />
+              {caption ? (
+                <span
+                  className="block px-3 py-1.5 text-[11px] truncate"
+                  style={{
+                    background: "#ffffff",
+                    color: muted,
+                    borderTop: `1px solid ${border}`,
+                  }}
+                >
+                  {caption}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
     </section>
   );
@@ -1052,6 +1136,15 @@ export const PublicStoreDossier: React.FC = () => {
               </p>
             ) : null}
           </header>
+
+          {allPhotos.length > 0 ? (
+            <StoreProofTriptych
+              photos={allPhotos}
+              totalCount={allPhotos.length}
+              storeName={store.name}
+              onInspect={(idx) => setLightboxIdx(idx)}
+            />
+          ) : null}
 
           <section aria-label="Store totals">
             <RecapKpiStrip

@@ -1319,7 +1319,9 @@ const Inner: React.FC<{
                     width: 20,
                     height: 20,
                     borderRadius: "9999px",
-                    background: reportEnabled ? "#0a0d09" : "var(--spark-text)",
+                    background: reportEnabled
+                      ? "var(--spark-on-accent, #ffffff)"
+                      : "var(--spark-text)",
                     transition: "left 0.15s ease",
                   }}
                 />
@@ -1423,7 +1425,9 @@ const Inner: React.FC<{
                     width: 20,
                     height: 20,
                     borderRadius: "9999px",
-                    background: digestEnabled ? "#0a0d09" : "var(--spark-text)",
+                    background: digestEnabled
+                      ? "var(--spark-on-accent, #ffffff)"
+                      : "var(--spark-text)",
                     transition: "left 0.15s ease",
                   }}
                 />

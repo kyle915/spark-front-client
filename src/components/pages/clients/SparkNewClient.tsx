@@ -4,6 +4,7 @@ import { executeAuthenticatedGraphQL } from "@/api/relay/environment";
 import CheckinQr from "@/components/pages/walkups/CheckinQr";
 import Layout from "@/layout/Layout";
 import { useAlertStore } from "@/store/alertStore";
+import { useAuthStore } from "@/store/authStore";
 import {
   WIZARD_STEPS,
   countCatalogCsv,
@@ -69,10 +70,17 @@ type LaunchPreview = {
 };
 
 type LaunchResult = {
+  tenantId: string;
+  tenantUuid: string;
+  tenantSlug: string;
+  requestUrlName: string | null;
+  logoUrl: string | null;
   checkinCode: string;
   checkinUrl: string;
   sparkFormUrl: string;
   tenantName: string;
+  setupConfirmations: string[];
+  setupWarnings: string[];
 };
 
 type Draft = {
@@ -120,7 +128,7 @@ export default function SparkNewClient() {
   const [draft, setDraft] = useState<Draft>({
     name: "",
     slug: "",
-    brandColor: "#f2f3ee",
+    brandColor: "#14160f",
     logoUrl: "",
     donorTemplateId: "",
     newTemplateName: "",
@@ -308,7 +316,15 @@ export default function SparkNewClient() {
           checkinCode: string | null;
           checkinUrl: string | null;
           sparkFormUrl: string | null;
-          tenant: { id: string; name: string } | null;
+          tenant: {
+            id: string;
+            uuid?: string | null;
+            name: string;
+            slug?: string | null;
+            requestUrlName?: string | null;
+            image?: string | null;
+            checkinCode?: string | null;
+          } | null;
           catalogCreated: number;
           catalogReused: number;
           warnings: string[];
@@ -318,7 +334,7 @@ export default function SparkNewClient() {
           launchTenant(input: $input) {
             success message checkinCode checkinUrl sparkFormUrl
             catalogCreated catalogReused warnings
-            tenant { id name }
+            tenant { id uuid name slug requestUrlName image checkinCode }
           }
         }`,
         launchVariables(),
@@ -328,10 +344,13 @@ export default function SparkNewClient() {
         throw new Error(result.message || "Launch failed.");
       }
       const tenantId = result.tenant.id;
+      const setupConfirmations: string[] = [];
+      const setupWarnings: string[] = [];
 
       // Primary contact invite reuses the existing invite flow.
       let inviteNote = "";
       if (draft.primaryContactEmail.trim()) {
+        const cleanPrimaryEmail = draft.primaryContactEmail.trim();
         try {
           const [firstName, ...rest] = draft.primaryContactName.trim().split(/\s+/);
           const invite = await gqlPost<{ inviteUser: { success: boolean; message: string } }>(
@@ -340,7 +359,7 @@ export default function SparkNewClient() {
             }`,
             {
               input: {
-                email: draft.primaryContactEmail.trim(),
+                email: cleanPrimaryEmail,
                 firstName: firstName || null,
                 lastName: rest.join(" ") || null,
                 role: "client",
@@ -348,31 +367,205 @@ export default function SparkNewClient() {
               },
             },
           );
-          inviteNote = invite.inviteUser.success
-            ? ` Invite sent to ${draft.primaryContactEmail.trim()}.`
-            : ` Invite did not send: ${invite.inviteUser.message} — invite manually from People.`;
+          if (invite.inviteUser.success) {
+            inviteNote = ` Invite sent to ${cleanPrimaryEmail}.`;
+            setupConfirmations.push(`Primary contact invited: ${cleanPrimaryEmail}.`);
+          } else {
+            const msg = `Invite did not send to ${cleanPrimaryEmail}: ${invite.inviteUser.message} — invite manually from People.`;
+            inviteNote = ` ${msg}`;
+            setupWarnings.push(msg);
+          }
         } catch (err) {
-          inviteNote = ` Invite did not send: ${(err as Error).message} — invite manually from People.`;
+          const msg = `Invite did not send to ${cleanPrimaryEmail}: ${(err as Error).message} — invite manually from People.`;
+          inviteNote = ` ${msg}`;
+          setupWarnings.push(msg);
         }
       }
-      if (draft.linkedSheetUrl.trim()) {
+
+      // Persist AI-drafted or edited Brand Kit talking points & notes.
+      const cleanNotes = draft.notes.trim();
+      if (cleanNotes) {
+        try {
+          await gqlPost<{
+            setBaProductNotes: { notes: string; hasMaterial: boolean };
+          }>(
+            `mutation LaunchSetBrandKitNotes($tenantId: ID!, $notes: String!) {
+              setBaProductNotes(tenantId: $tenantId, notes: $notes) {
+                notes
+                hasMaterial
+              }
+            }`,
+            { tenantId, notes: cleanNotes },
+          );
+          setupConfirmations.push("Brand Kit summary, talking points & notes saved.");
+        } catch (err) {
+          setupWarnings.push(
+            `Brand Kit notes could not be saved: ${(err as Error).message} — update in Brand Kit.`,
+          );
+        }
+      }
+
+      // Persist default RMM routing: locate existing tenant user or invite, then assign via setDefaultExternalRmm.
+      const cleanRmmEmail = draft.rmmEmail.trim();
+      if (cleanRmmEmail) {
+        try {
+          const findTenantUserIdByEmail = async (): Promise<string | null> => {
+            const found = await gqlPost<{
+              users?: {
+                edges?: Array<{
+                  node?: { id: string; email?: string | null } | null;
+                } | null>;
+              } | null;
+            }>(
+              `query FindLaunchRmmUser($filters: UserFiltersInput) {
+                users(filters: $filters, first: 5) {
+                  edges {
+                    node { id email }
+                  }
+                }
+              }`,
+              { filters: { tenantId, email: cleanRmmEmail } },
+            );
+            const match = (found.users?.edges ?? [])
+              .map((e) => e?.node)
+              .find(
+                (n): n is { id: string; email?: string | null } =>
+                  Boolean(n?.id) &&
+                  (!n?.email ||
+                    n.email.trim().toLowerCase() === cleanRmmEmail.toLowerCase()),
+              );
+            return match?.id ?? null;
+          };
+
+          let rmmUserId = await findTenantUserIdByEmail();
+          let rmmInvited = false;
+          const alreadyInvitedAsPrimary =
+            cleanRmmEmail.toLowerCase() ===
+            draft.primaryContactEmail.trim().toLowerCase();
+
+          if (!rmmUserId && !alreadyInvitedAsPrimary) {
+            const rmmInvite = await gqlPost<{
+              inviteUser: { success: boolean; message: string };
+            }>(
+              `mutation InviteDefaultRmm($input: InviteUserInput!) {
+                inviteUser(input: $input) { success message }
+              }`,
+              {
+                input: {
+                  email: cleanRmmEmail,
+                  role: "client",
+                  tenantId,
+                },
+              },
+            );
+            if (rmmInvite.inviteUser?.success) {
+              rmmInvited = true;
+              rmmUserId = await findTenantUserIdByEmail();
+            } else {
+              setupWarnings.push(
+                `Default RMM invite did not send for ${cleanRmmEmail}: ${rmmInvite.inviteUser?.message || "unknown error"}.`,
+              );
+            }
+          }
+
+          if (rmmUserId) {
+            const rmmAssign = await gqlPost<{
+              setDefaultExternalRmm: { success: boolean; message: string };
+            }>(
+              `mutation LaunchSetDefaultExternalRmm($input: SetDefaultExternalRmmInput!) {
+                setDefaultExternalRmm(input: $input) {
+                  success
+                  message
+                }
+              }`,
+              { input: { tenantId, userId: rmmUserId } },
+            );
+            if (rmmAssign.setDefaultExternalRmm?.success) {
+              setupConfirmations.push(
+                rmmInvited
+                  ? `Default RMM invited & assigned: ${cleanRmmEmail}.`
+                  : `Default RMM assigned: ${cleanRmmEmail}.`,
+              );
+            } else {
+              setupWarnings.push(
+                `Could not assign ${cleanRmmEmail} as default RMM: ${rmmAssign.setDefaultExternalRmm?.message || "unknown error"} — finish in People → Notifications & Routing.`,
+              );
+            }
+          } else if (rmmInvited) {
+            setupConfirmations.push(
+              `Default RMM invite sent to ${cleanRmmEmail} — finish routing assignment in People → Notifications & Routing.`,
+            );
+          }
+        } catch (err) {
+          setupWarnings.push(
+            `Default RMM setup for ${cleanRmmEmail} did not complete: ${(err as Error).message} — finish in People → Notifications & Routing.`,
+          );
+        }
+      }
+
+      // Persist linked Google Sheet to backend (SetLinkedSheetMutation) + localStorage fallback.
+      const cleanSheetUrl = draft.linkedSheetUrl.trim();
+      if (cleanSheetUrl) {
+        try {
+          const sheetResp = await gqlPost<{
+            setLinkedSheet: { success: boolean; message: string };
+          }>(
+            `mutation SetLinkedSheet($input: SetLinkedSheetInput!) {
+              setLinkedSheet(input: $input) {
+                success
+                message
+                tenant { id linkedSheetUrl }
+              }
+            }`,
+            { input: { tenantId, sheetUrl: cleanSheetUrl } },
+          );
+          if (sheetResp.setLinkedSheet?.success) {
+            setupConfirmations.push("Linked Google Sheet saved to workspace.");
+          } else {
+            setupWarnings.push(
+              `Linked Google Sheet did not save to backend: ${sheetResp.setLinkedSheet?.message || "unknown error"} — update in Settings.`,
+            );
+          }
+        } catch (err) {
+          setupWarnings.push(
+            `Linked Google Sheet did not save to backend: ${(err as Error).message} — update in Settings.`,
+          );
+        }
         try {
           localStorage.setItem(
             `@spark.linkedSheet.url/${tenantId}`,
-            draft.linkedSheetUrl.trim(),
+            cleanSheetUrl,
           );
         } catch {
           /* ignore quota */
         }
       }
+
+      const resolvedSlug =
+        result.tenant.slug?.trim() || draft.slug.trim().toLowerCase();
       setLaunched({
+        tenantId,
+        tenantUuid: result.tenant.uuid ? String(result.tenant.uuid) : tenantId,
+        tenantSlug: resolvedSlug,
+        requestUrlName: result.tenant.requestUrlName ?? resolvedSlug,
+        logoUrl: result.tenant.image ?? (draft.logoUrl.trim() || null),
         checkinCode: result.checkinCode,
-        checkinUrl: result.checkinUrl ?? `https://client.igniteproductions.co/checkin/${result.checkinCode}`,
-        sparkFormUrl: result.sparkFormUrl ?? `https://client.igniteproductions.co/spark-form/${draft.slug.trim().toLowerCase()}`,
+        checkinUrl:
+          result.checkinUrl ??
+          `https://client.igniteproductions.co/checkin/${result.checkinCode}`,
+        sparkFormUrl:
+          result.sparkFormUrl ??
+          `https://client.igniteproductions.co/spark-form/${resolvedSlug}`,
         tenantName: result.tenant.name,
+        setupConfirmations,
+        setupWarnings,
       });
-      const warningNote = result.warnings.length ? ` ${result.warnings.join(" ")}` : "";
-      showAlert(`${result.tenant.name} is live.${inviteNote}${warningNote}`, result.warnings.length ? "warning" : "success");
+      const allWarnings = [...result.warnings, ...setupWarnings];
+      const warningNote = allWarnings.length ? ` ${allWarnings.join(" ")}` : "";
+      showAlert(
+        `${result.tenant.name} is live.${inviteNote}${warningNote}`,
+        allWarnings.length ? "warning" : "success",
+      );
     } catch (err) {
       showAlert(`Couldn't launch ${draft.name}: ${(err as Error).message}`, "error");
     } finally {
@@ -429,10 +622,9 @@ export default function SparkNewClient() {
             Launch a client
           </h1>
           <p className="mt-2" style={{ color: "var(--spark-text-meta)" }}>
-            The Drink Lyft pattern, codified: brand basics, a cloned recap
-            template, the Product catalog, and a standing walk-up code —
-            previewed before anything goes live. Requests stay Pending and
-            recaps still need admin approval.
+            Launch a new client workspace with defaults, recap template, and
+            brand kit. Preview everything before it goes live — requests stay
+            Pending and recaps still need admin approval.
           </p>
         </div>
 
@@ -469,9 +661,64 @@ export default function SparkNewClient() {
               <p>Check-in: <a href={launched.checkinUrl} target="_blank" rel="noreferrer" style={{ color: "var(--spark-lime)" }}>{launched.checkinUrl}</a></p>
               <p>Request form: <a href={launched.sparkFormUrl} target="_blank" rel="noreferrer" style={{ color: "var(--spark-lime)" }}>{launched.sparkFormUrl}</a></p>
             </div>
-            <button type="button" onClick={() => navigate("/clients")} className="px-5 py-3 rounded-2xl text-sm font-semibold" style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}>
-              Done
-            </button>
+            {launched.setupConfirmations.length > 0 ? (
+              <div
+                className="rounded-xl p-3.5 space-y-1 text-xs"
+                style={{
+                  background: "var(--spark-surface-2, rgba(128,128,128,0.06))",
+                  border: "1px solid var(--spark-border)",
+                }}
+              >
+                <p className="label-mini m-0">POST-LAUNCH SETUP</p>
+                <ul className="m-0 pl-4 space-y-0.5" style={{ color: "var(--spark-text-secondary)" }}>
+                  {launched.setupConfirmations.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {launched.setupWarnings.length > 0 ? (
+              <ul className="m-0 pl-4 space-y-1 text-xs" style={{ color: "var(--spark-orange)" }}>
+                {launched.setupWarnings.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                data-testid="launch-open-workspace-btn"
+                onClick={() => {
+                  useAuthStore
+                    .getState()
+                    .setTenant(
+                      launched.tenantUuid || launched.tenantId,
+                      launched.tenantId,
+                      launched.logoUrl,
+                      launched.requestUrlName,
+                      launched.tenantSlug,
+                      launched.checkinCode,
+                    );
+                  navigate("/");
+                }}
+                className="px-5 py-3 rounded-2xl text-sm font-semibold cursor-pointer"
+                style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
+              >
+                Open Brand Workspace →
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/clients")}
+                className="px-5 py-3 rounded-2xl text-sm font-semibold cursor-pointer"
+                style={{
+                  background: "transparent",
+                  border: "1px solid var(--spark-border)",
+                  color: "var(--spark-text)",
+                }}
+              >
+                Done
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -521,12 +768,12 @@ export default function SparkNewClient() {
                       const name = e.target.value;
                       set("name", name);
                       if (!draft.slug || draft.slug === slugifyBrand(draft.name)) set("slug", slugifyBrand(name));
-                    }} placeholder="Drink Lyft" required />
+                    }} placeholder="Acme Beverage Co." required />
                   </div>
                   <div>
                     <label className="label-mini block mb-1.5">Exact slug *</label>
-                    <input style={inputStyle} value={draft.slug} onChange={(e) => set("slug", e.target.value)} placeholder="drink-lyft" />
-                    {slugError && <p className="text-xs mt-1" style={{ color: "#ef5a2a" }}>{slugError}</p>}
+                    <input style={inputStyle} value={draft.slug} onChange={(e) => set("slug", e.target.value)} placeholder="acme-beverage" />
+                    {slugError && <p className="text-xs mt-1" style={{ color: "var(--spark-orange)" }}>{slugError}</p>}
                     <p className="mono text-[10px] mt-1" style={{ color: "var(--spark-text-meta)" }}>RESOLVED EXACTLY — NEVER A SUBSTRING MATCH.</p>
                   </div>
                   <div>
@@ -572,7 +819,7 @@ export default function SparkNewClient() {
                 <div>
                   <label className="label-mini block mb-1.5">Label swaps, one OLD=NEW per line</label>
                   <textarea style={{ ...inputStyle, minHeight: 80 }} value={draft.labelSwaps} onChange={(e) => set("labelSwaps", e.target.value)} placeholder={"Liquid Death=Acme Drinks"} />
-                  {swapError && <p className="text-xs mt-1" style={{ color: "#ef5a2a" }}>{swapError}</p>}
+                  {swapError && <p className="text-xs mt-1" style={{ color: "var(--spark-orange)" }}>{swapError}</p>}
                 </div>
               </div>
             )}
@@ -596,6 +843,28 @@ export default function SparkNewClient() {
                 <div>
                   <label className="label-mini block mb-1.5">Or upload a .csv / .json file</label>
                   <input type="file" accept=".csv,.json,text/csv,application/json" onChange={(e) => void onCatalogFile(e.target.files?.[0] ?? null)} />
+                </div>
+                <div>
+                  <label
+                    htmlFor="launch-brand-kit-notes"
+                    className="label-mini block mb-1.5"
+                  >
+                    Brand Kit summary, talking points &amp; notes
+                  </label>
+                  <textarea
+                    id="launch-brand-kit-notes"
+                    data-testid="launch-brand-kit-notes"
+                    style={{ ...inputStyle, minHeight: 130 }}
+                    value={draft.notes}
+                    onChange={(e) => set("notes", e.target.value)}
+                    placeholder="Brand summary, target MSRP, BA talking points, and shelf competitors (auto-populated when you research a website URL)…"
+                  />
+                  <p
+                    className="text-xs mt-1"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    Saved directly to the new brand&apos;s Brand Kit on launch.
+                  </p>
                 </div>
               </div>
             )}
@@ -646,7 +915,7 @@ export default function SparkNewClient() {
                 ) : (
                   <div className="space-y-4 text-sm">
                     {preview.existingTenant && (
-                      <p style={{ color: "#ef5a2a" }}>
+                      <p style={{ color: "var(--spark-orange)" }}>
                         Slug already belongs to {preview.existingTenant.name} — launch
                         resumes that tenant{preview.existingCheckinCode ? ` and keeps code ${preview.existingCheckinCode}` : ""}.
                       </p>
@@ -655,8 +924,17 @@ export default function SparkNewClient() {
                     <p>Request form: {preview.sparkFormUrl}</p>
                     <p>Location mode: {preview.locationMode || "—"} · Catalog rows: {preview.catalogCount}</p>
                     <p>Photo buckets: {preview.photoBuckets.map((b) => b.name).join(", ") || "—"}</p>
+                    {draft.notes.trim() ? (
+                      <p>Brand Kit notes: ready to save ({draft.notes.trim().length} chars)</p>
+                    ) : null}
+                    {draft.rmmEmail.trim() ? (
+                      <p>Default RMM: {draft.rmmEmail.trim()}</p>
+                    ) : null}
+                    {draft.linkedSheetUrl.trim() ? (
+                      <p>Linked Google Sheet: {draft.linkedSheetUrl.trim()}</p>
+                    ) : null}
                     {preview.warnings.length > 0 && (
-                      <ul className="space-y-1" style={{ color: "#ef5a2a" }}>
+                      <ul className="space-y-1" style={{ color: "var(--spark-orange)" }}>
                         {preview.warnings.map((w) => (
                           <li key={w}>{w}</li>
                         ))}
@@ -674,7 +952,7 @@ export default function SparkNewClient() {
                             ))}
                           </ul>
                         ) : (
-                          <p className="mt-2" style={{ color: "#ef5a2a" }}>
+                          <p className="mt-2" style={{ color: "var(--spark-orange)" }}>
                             No products yet. Options will be empty until the catalog is added.
                           </p>
                         )}

@@ -2,6 +2,8 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import SparkFormLayout from "./layout/FormLayout";
 import SparkOverlay from "@/shared/SparkOverlay";
+import { SparkIllustration } from "@/shared/SparkIllustration";
+import { channelIllustrationForActivationType } from "@/plans/planChannels";
 import { PublicFormTenantContext } from "./layout/publicFormTenantContext";
 import {
   usePublicProducts,
@@ -63,6 +65,22 @@ import {
   formatRecurringDatePreview,
   type ActiveRecurringCadence,
 } from "@/requests/recurringSeriesHelpers";
+
+export function ExpressConfirmationChannelSpot({
+  requestTypeName,
+  casesToBeShipped,
+}: {
+  requestTypeName?: string | null;
+  casesToBeShipped?: string | null;
+}) {
+  return (
+    <SparkIllustration
+      kind={channelIllustrationForActivationType(requestTypeName, casesToBeShipped)}
+      size="xs"
+      className="shrink-0"
+    />
+  );
+}
 
 const EXPRESS_CONTACT_STORAGE_KEY = "@spark.expressContact.v1";
 const EXPRESS_REPEAT_COUNTS = [2, 3, 4, 6] as const;
@@ -406,6 +424,7 @@ function ExpressFormBody() {
     routedTo: string | null;
     requestorName: string;
     approved: boolean;
+    requestTypeName: string;
     submittedSetup: SubmittedSetupSnapshot;
   } | null>(null);
 
@@ -967,6 +986,7 @@ function ExpressFormBody() {
         routedTo: lastRouted,
         requestorName: requestorName || requestorEmail.split("@")[0],
         approved: successes > 0 && allApproved,
+        requestTypeName: selectedRequestTypeName,
         submittedSetup,
       });
       setVenue("");
@@ -2255,48 +2275,56 @@ function ExpressFormBody() {
             </div>
 
             <div className="p-6">
-              <h2
-                className="display text-2xl font-bold"
-                style={{
-                  letterSpacing: "-0.02em",
-                  lineHeight: 1.1,
-                  color: "var(--spark-text, #14160f)",
-                }}
-              >
-                Thanks, {confirmation.requestorName}.
-              </h2>
-              <p
-                className="text-sm mt-3"
-                style={{
-                  color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
-                  lineHeight: 1.55,
-                }}
-              >
-                {confirmation.approved ? (
-                  confirmation.count === 1 ? (
-                    "Your request is approved. A confirmation email is on its way."
-                  ) : (
-                    `${confirmation.count} requests are approved. Confirmation emails are on their way.`
-                  )
-                ) : (
-                  <>
-                    {confirmation.count === 1
-                      ? "Your request has been submitted."
-                      : `${confirmation.count} requests have been submitted.`}{" "}
-                    {confirmation.routedTo ? (
-                      <>
-                        They've been routed to{" "}
-                        <strong style={{ color: "var(--spark-text, #14160f)" }}>
-                          {confirmation.routedTo}
-                        </strong>{" "}
-                        for review.
-                      </>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2
+                    className="display text-2xl font-bold"
+                    style={{
+                      letterSpacing: "-0.02em",
+                      lineHeight: 1.1,
+                      color: "var(--spark-text, #14160f)",
+                    }}
+                  >
+                    Thanks, {confirmation.requestorName}.
+                  </h2>
+                  <p
+                    className="text-sm mt-3"
+                    style={{
+                      color: "var(--spark-text-secondary, rgba(20, 22, 15, 0.78))",
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    {confirmation.approved ? (
+                      confirmation.count === 1 ? (
+                        "Your request is approved. A confirmation email is on its way."
+                      ) : (
+                        `${confirmation.count} requests are approved. Confirmation emails are on their way.`
+                      )
                     ) : (
-                      <>It's been routed to the {brandName} RMM for review.</>
+                      <>
+                        {confirmation.count === 1
+                          ? "Your request has been submitted."
+                          : `${confirmation.count} requests have been submitted.`}{" "}
+                        {confirmation.routedTo ? (
+                          <>
+                            They've been routed to{" "}
+                            <strong style={{ color: "var(--spark-text, #14160f)" }}>
+                              {confirmation.routedTo}
+                            </strong>{" "}
+                            for review.
+                          </>
+                        ) : (
+                          <>It's been routed to the {brandName} RMM for review.</>
+                        )}
+                      </>
                     )}
-                  </>
-                )}
-              </p>
+                  </p>
+                </div>
+                <ExpressConfirmationChannelSpot
+                  requestTypeName={confirmation.requestTypeName}
+                  casesToBeShipped={confirmation.submittedSetup.casesToBeShipped}
+                />
+              </div>
 
               <div
                 className="mt-5 rounded-xl p-4 space-y-1.5"

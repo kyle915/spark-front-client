@@ -291,12 +291,8 @@ const Inner: React.FC = () => {
           Nobody waiting.
         </p>
         <p className="mt-2 text-sm">
-          New BAs who sign up via Apple, Google, or email will land here for
-          approval. We email{" "}
-          <code style={{ color: "var(--spark-lime)" }}>
-            NEW_AMBASSADOR_ALERT_EMAILS
-          </code>{" "}
-          the moment one lands.
+          New ambassador applications will appear here as soon as someone signs
+          up.
         </p>
         <button
           onClick={() => navigate("/people")}
@@ -314,7 +310,9 @@ const Inner: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
+    <div
+      className={`space-y-4 ${selectedVisibleIds.length > 0 ? "pb-28 md:pb-20" : ""}`}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <div
           className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1 min-w-[220px]"
@@ -449,7 +447,127 @@ const Inner: React.FC = () => {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile thumb-friendly card list */}
+          <div
+            className="md:hidden divide-y"
+            style={{ borderColor: "var(--spark-border)" }}
+            data-testid="pending-ambassadors-mobile-cards"
+          >
+            {rows.map((row) => {
+              const u = row.user;
+              const ambassadorId = String(row.id);
+              const name =
+                [u?.firstName, u?.lastName].filter(Boolean).join(" ") ||
+                u?.email ||
+                "(unknown)";
+              const busy = pendingId === ambassadorId || bulkBusy;
+              const isSelected = selectedIds.has(ambassadorId);
+              return (
+                <div
+                  key={ambassadorId}
+                  className={`p-4 space-y-3 ${isSelected ? "spark-row-selected" : ""}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelect(ambassadorId)}
+                      disabled={bulkBusy}
+                      aria-label={`Select ${name}`}
+                      className="w-4 h-4 mt-1 shrink-0 cursor-pointer accent-[var(--spark-lime)]"
+                    />
+                    <div
+                      className="rounded-full grid place-items-center font-bold shrink-0"
+                      style={{
+                        width: 36,
+                        height: 36,
+                        background: "rgba(var(--spark-accent-rgb),0.10)",
+                        color: "var(--spark-lime)",
+                        fontSize: 13,
+                      }}
+                    >
+                      {initialsOf(
+                        u?.firstName ?? null,
+                        u?.lastName ?? null,
+                        u?.email ?? "?",
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p
+                          className="font-semibold text-sm truncate m-0"
+                          style={{ color: "var(--spark-text)" }}
+                        >
+                          {name}
+                        </p>
+                        <span
+                          className="mono text-[10px] shrink-0"
+                          style={{
+                            letterSpacing: "0.06em",
+                            color: "var(--spark-text-secondary)",
+                          }}
+                        >
+                          {fmtDate(row.createdAt)}
+                        </span>
+                      </div>
+                      <p
+                        className="mono text-[10px] mt-0.5 m-0"
+                        style={{
+                          letterSpacing: "0.14em",
+                          color: "var(--spark-text-meta)",
+                        }}
+                      >
+                        A-{String(row.uuid).slice(-4).toUpperCase()}
+                      </p>
+                      <p
+                        className="text-xs mt-1.5 m-0 break-all"
+                        style={{ color: "var(--spark-text-secondary)" }}
+                      >
+                        {u?.email ?? "—"}
+                      </p>
+                      {row.phone ? (
+                        <p
+                          className="mono text-[11px] mt-0.5 m-0"
+                          style={{ color: "var(--spark-text-meta)" }}
+                        >
+                          {row.phone}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => disable(ambassadorId)}
+                      disabled={busy}
+                      className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      style={{
+                        background: "transparent",
+                        border: "1px solid rgba(239,90,42,0.45)",
+                        color: "var(--spark-orange)",
+                      }}
+                    >
+                      Disable
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => approve(ambassadorId)}
+                      disabled={busy}
+                      className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      style={{
+                        background: "var(--spark-lime)",
+                        color: "var(--spark-on-accent)",
+                      }}
+                    >
+                      {pendingId === ambassadorId ? "Working…" : "Approve →"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr
@@ -607,7 +725,7 @@ const Inner: React.FC = () => {
 
       {selectedVisibleIds.length > 0 ? (
         <div
-          className="spark-floating-bulk-bar fixed bottom-5 left-1/2 -translate-x-1/2 z-30"
+          className="spark-floating-bulk-bar fixed bottom-[4.5rem] md:bottom-5 left-1/2 -translate-x-1/2 z-40 md:z-30"
           role="region"
           aria-label="Bulk actions for selected pending ambassadors"
         >

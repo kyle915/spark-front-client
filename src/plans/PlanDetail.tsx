@@ -108,6 +108,8 @@ import {
   type QuickPeekItem,
 } from "@/requests/quickPeekNav";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkEmptyState from "@/shared/SparkEmptyState";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import SparkPrimaryButton, {
   SparkPrimaryLink,
 } from "@/shared/SparkPrimaryButton";
@@ -376,6 +378,7 @@ const PlanScheduleSection: React.FC<{
   refreshKey: number;
   canEdit: boolean;
   pureDrop: boolean;
+  primaryChannel: PlanChannelKey;
   onOpenAdd: (defaultDate?: string) => void;
   onChanged: () => void;
   onStatusRows?: (rows: NonNullable<PlanRequestNode>[]) => void;
@@ -392,6 +395,7 @@ const PlanScheduleSection: React.FC<{
   refreshKey,
   canEdit,
   pureDrop,
+  primaryChannel,
   onOpenAdd,
   onChanged,
   onStatusRows,
@@ -1127,19 +1131,32 @@ const PlanScheduleSection: React.FC<{
           />
         </Suspense>
       ) : filteredRows.length === 0 ? (
-        <div className="text-center py-10 px-4 space-y-3">
-          <p className="spark-support mx-auto">
-            {rows.length === 0
-              ? "No stops or case drops on this plan yet. Add a single stop, pick stores from your Account Map, or paste a spreadsheet list."
-              : "No stops match those filters."}
-          </p>
-          {canEdit && rows.length === 0 ? (
-            <SparkPrimaryButton onClick={() => onOpenAdd()}>
-              <Plus size={15} aria-hidden="true" />
-              Add stops / drops
-            </SparkPrimaryButton>
-          ) : null}
-        </div>
+        <SparkEmptyState
+          illustration={
+            channelFilter !== "all"
+              ? PLAN_CHANNELS[channelFilter].illustration
+              : PLAN_CHANNELS[primaryChannel].illustration
+          }
+          illustrationSize="sm"
+          title={
+            rows.length === 0
+              ? "No stops or case drops yet"
+              : "No stops match those filters"
+          }
+          body={
+            rows.length === 0
+              ? "Add a single stop, pick stores from your Account Map, or paste a spreadsheet list."
+              : "Reset your channel, status, or search filters to view every stop on this plan."
+          }
+          action={
+            canEdit && rows.length === 0 ? (
+              <SparkPrimaryButton onClick={() => onOpenAdd()}>
+                <Plus size={15} aria-hidden="true" />
+                Add stops / drops
+              </SparkPrimaryButton>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="space-y-3">
           {canEdit && selected.size > 0 ? (
@@ -2546,6 +2563,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
   );
 
   const pureDrop = isPureCaseDropChannels(planChannels);
+  const primaryChannel: PlanChannelKey = planChannels[0] ?? "retail";
   const parsedBrief = useMemo(
     () => parsePlanStaffingBrief(plan?.conceptBrief),
     [plan?.conceptBrief],
@@ -2866,12 +2884,19 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
             </>
           }
           action={
-            <span
-              className="plans-health shrink-0"
-              style={{ color: health.color }}
-            >
-              {health.label}
-            </span>
+            <div className="flex items-center gap-3 shrink-0">
+              <SparkIllustration
+                kind={PLAN_CHANNELS[primaryChannel].illustration}
+                size="xs"
+                className="hidden sm:block shrink-0"
+              />
+              <span
+                className="plans-health shrink-0"
+                style={{ color: health.color }}
+              >
+                {health.label}
+              </span>
+            </div>
           }
         />
 
@@ -3368,6 +3393,7 @@ const PlanDetailInner: React.FC<{ uuid: string }> = ({ uuid }) => {
                 refreshKey={refreshKey}
                 canEdit={canEditPlan}
                 pureDrop={pureDrop}
+                primaryChannel={primaryChannel}
                 onOpenAdd={openAddDrawer}
                 onChanged={bump}
                 onStatusRows={setRosterRows}

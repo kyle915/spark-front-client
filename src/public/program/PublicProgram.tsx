@@ -47,6 +47,94 @@ function formatMetaDate(iso: string | null | undefined): string {
   });
 }
 
+export interface ProgramProofTriptychPhoto {
+  url: string;
+  caption?: string | null;
+}
+
+/**
+ * Above-the-fold 3-photo editorial proof triptych masthead strip for public
+ * program summaries. Gracefully omits when zero photos exist.
+ */
+export function ProgramProofTriptych({
+  photos,
+  totalCount,
+  onInspect,
+}: {
+  photos: readonly ProgramProofTriptychPhoto[];
+  totalCount: number;
+  onInspect: (idx: number) => void;
+}) {
+  const triptych = photos.slice(0, 3);
+  if (triptych.length === 0) return null;
+
+  const gridClass =
+    triptych.length === 1
+      ? "grid-cols-1 max-w-2xl"
+      : triptych.length === 2
+        ? "grid-cols-1 sm:grid-cols-2"
+        : "grid-cols-1 sm:grid-cols-3";
+
+  return (
+    <section
+      aria-label="In-store proof highlights"
+      data-testid="program-proof-triptych"
+      className="space-y-2.5"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+        <span
+          className="mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+          style={{ color: muted }}
+        >
+          Verified field proof
+        </span>
+        <span className="text-xs tab-num" style={{ color: muted }}>
+          {totalCount} {totalCount === 1 ? "photo" : "photos"} · click to zoom
+        </span>
+      </div>
+      <div className={`grid ${gridClass} gap-3`}>
+        {triptych.map((p, idx) => (
+          <button
+            key={`${p.url}-${idx}`}
+            type="button"
+            onClick={() => onInspect(idx)}
+            aria-label={p.caption || `Inspect field proof photo ${idx + 1}`}
+            className="group relative overflow-hidden editorial-photo-frame text-left p-0 bg-transparent cursor-zoom-in rounded-xl"
+            style={{
+              background: "#ffffff",
+              border: `1px solid ${border}`,
+            }}
+            title={p.caption || "Inspect field photo"}
+          >
+            <RecapPhotoImg
+              displayUrl={p.url}
+              rawUrl={p.url}
+              width={800}
+              preferDirectThumb
+              eager
+              alt={p.caption || `Field proof photo ${idx + 1}`}
+              className="w-full aspect-[16/10]"
+              imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+            />
+            {p.caption ? (
+              <span
+                className="block px-3 py-1.5 text-xs truncate"
+                style={{
+                  background: "#ffffff",
+                  color: muted,
+                  borderTop: `1px solid ${border}`,
+                }}
+              >
+                {p.caption}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Public, no-login live program microsite (/program/:token).
  * Editorial leave-behind with co-branded header, KPI strip, proportional
@@ -371,6 +459,14 @@ const PublicProgram: React.FC = () => {
             ) : null}
           </header>
 
+          {activePhotos.length > 0 ? (
+            <ProgramProofTriptych
+              photos={activePhotos}
+              totalCount={activePhotos.length}
+              onInspect={(idx) => setLightboxIdx(idx)}
+            />
+          ) : null}
+
           {stats.length > 0 ? (
             <section aria-label="Program totals">
               <RecapKpiStrip
@@ -486,23 +582,15 @@ const PublicProgram: React.FC = () => {
           ) : null}
 
           {topMarkets.length > 0 ? (
-            <div
-              className="rounded-[1.5rem] p-1.5"
+            <section
+              aria-label="Where we activated"
+              className="rounded-2xl p-5 sm:p-6"
               style={{
-                background: "rgba(20, 22, 15, 0.035)",
-                border: "1px solid rgba(20, 22, 15, 0.07)",
+                background: "#ffffff",
+                border: `1px solid ${border}`,
+                boxShadow: "0 1px 3px rgba(20, 22, 15, 0.04)",
               }}
             >
-              <section
-                aria-label="Where we activated"
-                className="rounded-[1.125rem] p-5 sm:p-6"
-                style={{
-                  background: "#ffffff",
-                  border: `1px solid ${border}`,
-                  boxShadow:
-                    "inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 24px -18px rgba(20,22,15,0.12)",
-                }}
-              >
               <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
                 <h2
                   className="display text-lg font-semibold m-0"
@@ -619,8 +707,7 @@ const PublicProgram: React.FC = () => {
                   );
                 })}
               </ul>
-              </section>
-            </div>
+            </section>
           ) : null}
 
           {token ? (

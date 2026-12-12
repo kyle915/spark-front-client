@@ -58,6 +58,7 @@ import SparkPageHeader from "@/shared/SparkPageHeader";
 import SparkPrimaryButton from "@/shared/SparkPrimaryButton";
 import SparkGhostButton from "@/shared/SparkGhostButton";
 import SparkEmptyState from "@/shared/SparkEmptyState";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import SparkFilterBar from "@/shared/SparkFilterBar";
 import TerritoryScopeBadge from "@/shared/TerritoryScopeBadge";
 import {
@@ -565,6 +566,21 @@ const PortfolioInner: React.FC<{
     ];
   }, [plans.length, rollup]);
 
+  const channelPlanCounts = useMemo(() => {
+    const counts: Record<PlanChannelKey, number> = {
+      retail: 0,
+      event_activation: 0,
+      field_sampling: 0,
+      product_seeding: 0,
+    };
+    for (const p of plans) {
+      for (const ch of planChannelKeys(p)) {
+        counts[ch] += 1;
+      }
+    }
+    return counts;
+  }, [plans]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     let rows: PlanRow[] = [...plans];
@@ -684,6 +700,55 @@ const PortfolioInner: React.FC<{
         </div>
       </div>
 
+      {/* Activation Channel Overview Strip */}
+      <div
+        role="group"
+        aria-label="Activation channels"
+        data-testid="plans-channel-overview"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+      >
+        {PLAN_CHANNEL_ORDER.map((ch) => {
+          const meta = PLAN_CHANNELS[ch];
+          const count = channelPlanCounts[ch];
+          const active = channelFilter === ch;
+          return (
+            <button
+              key={ch}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setChannelFilter((prev) => (prev === ch ? "all" : ch))}
+              className="rounded-xl px-3.5 py-3 text-left flex items-center gap-3 cursor-pointer transition"
+              style={{
+                background: active
+                  ? "var(--spark-surface-2)"
+                  : "var(--spark-surface)",
+                border: active
+                  ? "1px solid var(--spark-text)"
+                  : "1px solid var(--spark-border)",
+                color: "var(--spark-text)",
+              }}
+            >
+              <SparkIllustration
+                kind={meta.illustration}
+                size="xs"
+                className="shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate m-0">
+                  {meta.shortLabel}
+                </p>
+                <p
+                  className="text-[11px] tab-num mt-0.5 m-0"
+                  style={{ color: "var(--plan-muted)" }}
+                >
+                  {count} {count === 1 ? "plan" : "plans"}
+                </p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Filters & View Switcher */}
       <SparkFilterBar
         search={
@@ -779,11 +844,27 @@ const PortfolioInner: React.FC<{
       </SparkFilterBar>
 
       {filtered.length === 0 ? (
-        <div className="spark-card p-8 text-center">
-          <p className="text-sm" style={{ color: "var(--plan-muted)" }}>
-            No plans match these filters.
-          </p>
-        </div>
+        <SparkEmptyState
+          illustration={
+            channelFilter !== "all"
+              ? PLAN_CHANNELS[channelFilter].illustration
+              : "calendar"
+          }
+          illustrationSize="sm"
+          title="No plans match these filters"
+          body="Clear your search or channel filter to view all campaign plans."
+          action={
+            <SparkGhostButton
+              onClick={() => {
+                setSearch("");
+                setChannelFilter("all");
+                setWindowFilter("all");
+              }}
+            >
+              Reset filters
+            </SparkGhostButton>
+          }
+        />
       ) : viewMode === "cards" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filtered.map((plan) => (

@@ -8,6 +8,7 @@ import {
 const DISPLAY_DIMS: Readonly<
   Record<SparkIllustrationSize, { width: number; height: number }>
 > = {
+  xs: { width: 88, height: 66 },
   sm: { width: 136, height: 102 },
   md: { width: 176, height: 132 },
   lg: { width: 200, height: 150 },

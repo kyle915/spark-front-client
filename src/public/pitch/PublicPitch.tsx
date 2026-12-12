@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   SharedPhotoGallerySheet,
   type SharedPhotoGalleryItem,
@@ -389,6 +390,7 @@ export function PitchSlideFilmstrip({
   shelfConceptImageUrl,
   presenting = false,
   onTogglePresent,
+  stageTheme = "light",
 }: {
   slides: ReadonlyArray<PitchSlideDescriptor>;
   activeSlide: number;
@@ -398,10 +400,12 @@ export function PitchSlideFilmstrip({
   shelfConceptImageUrl?: string | null;
   presenting?: boolean;
   onTogglePresent?: () => void;
+  stageTheme?: "light" | "dark";
 }) {
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const clamped = Math.min(Math.max(0, activeSlide), Math.max(0, slides.length - 1));
   const current = slides[clamped];
+  const isDarkStage = stageTheme === "dark";
 
   useEffect(() => {
     const el = cardRefs.current[clamped];
@@ -416,28 +420,36 @@ export function PitchSlideFilmstrip({
 
   if (slides.length <= 1) return null;
 
+  const navBg = isDarkStage ? "rgba(255, 255, 255, 0.06)" : "#ffffff";
+  const navBorder = isDarkStage ? "rgba(255, 255, 255, 0.14)" : border;
+  const primaryText = isDarkStage ? "#f4f5ef" : ink;
+  const secondaryText = isDarkStage ? "rgba(244, 245, 239, 0.72)" : muted;
+  const ctrlBg = isDarkStage ? "rgba(255, 255, 255, 0.1)" : "#f6f6f2";
+
   return (
     <nav
       aria-label="Slide filmstrip"
       className="no-print print:hidden rounded-2xl p-3 space-y-2.5"
       style={{
-        background: "#ffffff",
-        border: `1px solid ${border}`,
-        boxShadow: "0 1px 3px rgba(20,22,15,0.04)",
+        background: navBg,
+        border: `1px solid ${navBorder}`,
+        boxShadow: isDarkStage
+          ? "0 12px 32px rgba(0, 0, 0, 0.45)"
+          : "0 1px 3px rgba(20,22,15,0.04)",
       }}
     >
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="mono text-[11px] font-semibold tab-num shrink-0"
-            style={{ color: ink }}
+            style={{ color: primaryText }}
           >
             {clamped + 1} / {slides.length}
           </span>
           {current ? (
             <span
               className="text-xs font-medium truncate"
-              style={{ color: muted }}
+              style={{ color: secondaryText }}
             >
               {current.title}
             </span>
@@ -446,7 +458,7 @@ export function PitchSlideFilmstrip({
         <div className="flex items-center gap-2.5 shrink-0">
           <span
             className="hidden sm:inline mono text-[10px]"
-            style={{ color: muted }}
+            style={{ color: secondaryText }}
           >
             Use ← → keys
           </span>
@@ -456,9 +468,23 @@ export function PitchSlideFilmstrip({
               onClick={onTogglePresent}
               className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-85 active:scale-[0.98] cursor-pointer"
               style={{
-                background: presenting ? "#14160f" : "#f6f6f2",
-                color: presenting ? "#ffffff" : ink,
-                border: `1px solid ${presenting ? "#14160f" : border}`,
+                background: presenting
+                  ? isDarkStage
+                    ? "#f4f5ef"
+                    : "#14160f"
+                  : ctrlBg,
+                color: presenting
+                  ? isDarkStage
+                    ? "#0e100c"
+                    : "#ffffff"
+                  : primaryText,
+                border: `1px solid ${
+                  presenting
+                    ? isDarkStage
+                      ? "#f4f5ef"
+                      : "#14160f"
+                    : navBorder
+                }`,
               }}
             >
               {presenting ? (
@@ -480,9 +506,9 @@ export function PitchSlideFilmstrip({
           onClick={() => onSelect(Math.max(0, clamped - 1))}
           className="inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 disabled:opacity-35 cursor-pointer transition hover:opacity-85"
           style={{
-            background: "#f6f6f2",
-            border: `1px solid ${border}`,
-            color: ink,
+            background: ctrlBg,
+            border: `1px solid ${navBorder}`,
+            color: primaryText,
           }}
         >
           <ChevronLeft size={15} />
@@ -509,9 +535,15 @@ export function PitchSlideFilmstrip({
                 className="shrink-0 w-[156px] sm:w-[168px] rounded-xl overflow-hidden text-left transition cursor-pointer flex flex-col focus:outline-none"
                 style={{
                   background: "#ffffff",
-                  border: active ? "2px solid #14160f" : "1px solid #e2e4d8",
+                  border: active
+                    ? isDarkStage
+                      ? `2px solid ${accentHex}`
+                      : "2px solid #14160f"
+                    : "1px solid #e2e4d8",
                   boxShadow: active
-                    ? "0 0 0 2px rgba(20, 22, 15, 0.14)"
+                    ? isDarkStage
+                      ? "0 0 0 2px rgba(255, 255, 255, 0.22)"
+                      : "0 0 0 2px rgba(20, 22, 15, 0.14)"
                     : "0 1px 2px rgba(20, 22, 15, 0.03)",
                 }}
               >
@@ -550,9 +582,9 @@ export function PitchSlideFilmstrip({
           onClick={() => onSelect(Math.min(slides.length - 1, clamped + 1))}
           className="inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 disabled:opacity-35 cursor-pointer transition hover:opacity-85"
           style={{
-            background: "#f6f6f2",
-            border: `1px solid ${border}`,
-            color: ink,
+            background: ctrlBg,
+            border: `1px solid ${navBorder}`,
+            color: primaryText,
           }}
         >
           <ChevronRight size={15} />
@@ -625,6 +657,7 @@ const PublicPitch: React.FC = () => {
   const [exportingPptx, setExportingPptx] = useState(false);
   const [pptxNotice, setPptxNotice] = useState<string | null>(null);
   const [presenting, setPresenting] = useState(false);
+  const [projectorFilmstripOpen, setProjectorFilmstripOpen] = useState(false);
   const deckStageRef = useRef<HTMLDivElement | null>(null);
   const deckSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const enteredFullscreenRef = useRef(false);
@@ -741,7 +774,7 @@ const PublicPitch: React.FC = () => {
   useEffect(() => {
     if (
       viewMode !== "deck" ||
-      slides.length <= 1 ||
+      (slides.length <= 1 && !presenting) ||
       lightboxIndex !== null ||
       galleryOpen
     ) {
@@ -757,15 +790,16 @@ const PublicPitch: React.FC = () => {
       ) {
         return;
       }
-      if (e.key === "ArrowRight" || e.key === "PageDown") {
+      if ((e.key === "ArrowRight" || e.key === "PageDown") && slides.length > 1) {
         e.preventDefault();
         setActiveSlide((i) => Math.min(slides.length - 1, i + 1));
-      } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      } else if ((e.key === "ArrowLeft" || e.key === "PageUp") && slides.length > 1) {
         e.preventDefault();
         setActiveSlide((i) => Math.max(0, i - 1));
       } else if (e.key === "Escape" && presenting) {
         e.preventDefault();
         setPresenting(false);
+        setProjectorFilmstripOpen(false);
         if (typeof document !== "undefined" && document.fullscreenElement) {
           void document.exitFullscreen?.().catch(() => {});
         }
@@ -800,11 +834,13 @@ const PublicPitch: React.FC = () => {
     if (presenting) {
       enteredFullscreenRef.current = false;
       setPresenting(false);
+      setProjectorFilmstripOpen(false);
       if (typeof document !== "undefined" && document.fullscreenElement) {
         void document.exitFullscreen?.().catch(() => {});
       }
       return;
     }
+    setProjectorFilmstripOpen(false);
     setPresenting(true);
     const stageEl = deckStageRef.current;
     if (stageEl && typeof stageEl.requestFullscreen === "function") {
@@ -920,29 +956,24 @@ const PublicPitch: React.FC = () => {
             ))}
           </div>
           <div
-            className="rounded-[1.5rem] p-1.5"
+            className="rounded-2xl p-5 sm:p-6 space-y-4"
             style={{
-              background: "rgba(20, 22, 15, 0.035)",
+              background: "#ffffff",
               border: `1px solid ${border}`,
             }}
           >
             <div
-              className="rounded-[1.125rem] p-6 space-y-4"
-              style={{ background: "#ffffff" }}
-            >
-              <div
-                className="skeleton-block rounded-lg w-full"
-                style={{ height: 220 }}
-              />
-              <div className="grid grid-cols-3 gap-3">
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="skeleton-block rounded-xl"
-                    style={{ aspectRatio: "4 / 3" }}
-                  />
-                ))}
-              </div>
+              className="skeleton-block rounded-lg w-full"
+              style={{ height: 220 }}
+            />
+            <div className="grid grid-cols-3 gap-3">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="skeleton-block rounded-xl"
+                  style={{ aspectRatio: "4 / 3" }}
+                />
+              ))}
             </div>
           </div>
         </main>
@@ -963,67 +994,93 @@ const PublicPitch: React.FC = () => {
   const brandDisplayName = data?.brandName || data?.brand?.name || null;
 
   if (data?.locked || (data?.requiresPasscode && !data.kpis)) {
+    const gateAccent = resolveDeckAccentHex(data);
     return (
       <RecapDocument page brandName={brandDisplayName} status="Buyer deck">
-        <main className="recap-doc-body max-w-md mx-auto space-y-4">
-          <p
-            className="text-xs font-semibold uppercase tracking-wider"
-            style={{ color: muted }}
-          >
-            {brandDisplayName || "Brand"} · Buyer Pitch Deck
-          </p>
-          <h1
-            className="display text-2xl font-bold"
-            style={{ color: ink, letterSpacing: "-0.025em" }}
-          >
-            {data.title || "Buyer Pitch Deck"}
-          </h1>
-          {data.subtitle ? (
-            <p style={{ color: muted }}>{data.subtitle}</p>
-          ) : null}
-          <p className="text-sm" style={{ color: muted }}>
-            This deck is passcode-protected. Enter the code from your brand
-            contact to view the slides, POS lift halo, and store photos.
-          </p>
-          {error ? (
-            <p className="text-sm font-medium" style={{ color: "#9c2d14" }}>
-              {error}
-            </p>
-          ) : null}
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setUnlocking(true);
-              load(passcode);
+        <main className="recap-doc-body max-w-md mx-auto py-4">
+          <div
+            data-testid="pitch-passcode-gate"
+            className="rounded-2xl overflow-hidden"
+            style={{
+              background: "#ffffff",
+              border: `1px solid ${border}`,
+              boxShadow: "0 1px 3px rgba(20, 22, 15, 0.05)",
             }}
           >
-            <input
-              type="password"
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              placeholder="Passcode"
-              className="w-full px-3 py-2.5 rounded-lg border text-sm"
-              style={{
-                borderColor: border,
-                color: ink,
-                background: "#ffffff",
-              }}
-              autoComplete="current-password"
-            />
-            <button
-              type="submit"
-              disabled={unlocking || passcode.trim().length < 4}
-              className="w-full px-4 py-2.5 rounded-lg text-sm font-semibold disabled:opacity-50"
-              style={{
-                background: ink,
-                color: "#ffffff",
-                border: `1px solid ${ink}`,
-              }}
-            >
-              {unlocking ? "Unlocking…" : "Unlock deck"}
-            </button>
-          </form>
+            <div className="h-1.5 w-full" style={{ background: gateAccent }} />
+            <div className="p-6 sm:p-8 space-y-4">
+              <SparkIllustration
+                kind="pitch-folio"
+                size="md"
+                className="mx-auto mb-2"
+              />
+              <p
+                className="mono text-[10px] font-semibold uppercase tracking-[0.18em] text-center"
+                style={{ color: muted }}
+              >
+                {brandDisplayName || "Brand"} · Private Client Dossier
+              </p>
+              <h1
+                className="editorial-serif text-2xl sm:text-3xl font-medium text-center"
+                style={{ color: ink, letterSpacing: "-0.02em", lineHeight: 1.12 }}
+              >
+                {data.title || "Buyer Pitch Deck"}
+              </h1>
+              {data.subtitle ? (
+                <p className="text-sm text-center" style={{ color: muted }}>
+                  {data.subtitle}
+                </p>
+              ) : null}
+              <p className="text-sm text-center leading-relaxed" style={{ color: muted }}>
+                This deck is passcode-protected. Enter the code from your brand
+                contact to view the slides, POS lift halo, and store photos.
+              </p>
+              {error ? (
+                <p
+                  role="alert"
+                  className="text-sm font-medium text-center"
+                  style={{ color: "#9c2d14" }}
+                >
+                  {error}
+                </p>
+              ) : null}
+              <form
+                className="space-y-3 pt-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setUnlocking(true);
+                  load(passcode);
+                }}
+              >
+                <input
+                  type="password"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder="Enter passcode"
+                  aria-label="Deck passcode"
+                  className="w-full px-3.5 py-2.5 rounded-lg border text-sm"
+                  style={{
+                    borderColor: border,
+                    color: ink,
+                    background: "#ffffff",
+                  }}
+                  autoComplete="current-password"
+                />
+                <button
+                  type="submit"
+                  disabled={unlocking || passcode.trim().length < 4}
+                  className="w-full px-4 py-2.5 rounded-lg text-sm font-semibold disabled:opacity-50 transition active:scale-[0.98] cursor-pointer"
+                  style={{
+                    background: ink,
+                    color: "#ffffff",
+                    border: `1px solid ${ink}`,
+                  }}
+                >
+                  {unlocking ? "Unlocking…" : "Unlock deck"}
+                </button>
+              </form>
+            </div>
+          </div>
         </main>
       </RecapDocument>
     );
@@ -1376,8 +1433,12 @@ const PublicPitch: React.FC = () => {
         } print:break-after-page`}
         style={{
           background: "#ffffff",
-          border: `1px solid ${border}`,
-          boxShadow: "0 1px 3px rgba(20,22,15,0.04)",
+          border: presenting
+            ? "1px solid rgba(255, 255, 255, 0.14)"
+            : `1px solid ${border}`,
+          boxShadow: presenting
+            ? "0 24px 64px -16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08)"
+            : "0 1px 3px rgba(20,22,15,0.04)",
         }}
       >
         <div className="h-1.5 w-full" style={{ background: accentHex }} />
@@ -1456,52 +1517,113 @@ const PublicPitch: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <>
-                  <div className="space-y-2.5">
-                    <p
-                      className="mono text-[11px] font-semibold uppercase tracking-widest"
-                      style={{ color: muted }}
-                    >
-                      {brandDisplayName || "Brand"} · Retail Buyer QBR
-                      {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
-                    </p>
-                    <h1
-                      className="editorial-serif text-3xl sm:text-5xl font-medium"
-                      style={{
-                        color: ink,
-                        letterSpacing: "-0.02em",
-                        lineHeight: 1.08,
-                      }}
-                    >
-                      {data.title || "Buyer Pitch Deck"}
-                    </h1>
-                    {data.subtitle ? (
-                      <p className="text-lg" style={{ color: muted }}>
-                        {data.subtitle}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="space-y-2.5">
+                      <p
+                        className="mono text-[11px] font-semibold uppercase tracking-widest"
+                        style={{ color: muted }}
+                      >
+                        {brandDisplayName || "Brand"} · Retail Buyer QBR
+                        {data.buyerName ? ` · Prepared for ${data.buyerName}` : ""}
                       </p>
+                      <h1
+                        className="editorial-serif text-3xl sm:text-5xl font-medium"
+                        style={{
+                          color: ink,
+                          letterSpacing: "-0.02em",
+                          lineHeight: 1.08,
+                        }}
+                      >
+                        {data.title || "Buyer Pitch Deck"}
+                      </h1>
+                      {data.subtitle ? (
+                        <p className="text-base sm:text-lg" style={{ color: muted }}>
+                          {data.subtitle}
+                        </p>
+                      ) : null}
+                      <p className="text-sm tab-num" style={{ color: muted }}>
+                        {[periodLabel, scopeLabel].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+
+                    {sellStory ? (
+                      <div
+                        className="rounded-xl p-5"
+                        style={{
+                          background: "#f8f8f4",
+                          border: `1px solid ${border}`,
+                        }}
+                      >
+                        <p
+                          className="text-[15px] sm:text-base leading-relaxed"
+                          style={{ color: ink }}
+                        >
+                          {sellStory}
+                        </p>
+                      </div>
                     ) : null}
-                    <p className="text-sm tab-num" style={{ color: muted }}>
-                      {[periodLabel, scopeLabel].filter(Boolean).join(" · ")}
-                    </p>
                   </div>
 
-                  {sellStory ? (
+                  {/* Clean architectural editorial fallback cover when no hero photo is set */}
+                  <div className="lg:col-span-5">
                     <div
-                      className="rounded-xl p-5"
+                      data-testid="public-pitch-editorial-fallback-cover"
+                      className="aspect-[16/10] w-full rounded-xl overflow-hidden flex flex-col justify-between p-5 sm:p-6"
                       style={{
-                        background: "#f8f8f4",
+                        backgroundColor: "#f7f7f2",
+                        backgroundImage:
+                          "linear-gradient(to right, rgba(20, 22, 15, 0.055) 1px, transparent 1px), linear-gradient(to bottom, rgba(20, 22, 15, 0.055) 1px, transparent 1px)",
+                        backgroundSize: "24px 24px",
                         border: `1px solid ${border}`,
                       }}
                     >
-                      <p
-                        className="text-[15px] sm:text-base leading-relaxed"
-                        style={{ color: ink }}
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="h-1.5 w-12 rounded-full"
+                          style={{ background: accentHex }}
+                        />
+                        <span
+                          className="mono text-[10px] font-semibold uppercase tracking-[0.18em]"
+                          style={{ color: muted }}
+                        >
+                          Field Proof Dossier
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5 py-2">
+                        <p
+                          className="editorial-serif text-2xl sm:text-3xl font-medium leading-tight"
+                          style={{ color: ink, letterSpacing: "-0.02em" }}
+                        >
+                          {brandDisplayName || data.title || "Brand Dossier"}
+                        </p>
+                        <p
+                          className="mono text-[10px] uppercase tracking-[0.16em]"
+                          style={{ color: muted }}
+                        >
+                          {[data.retailerFilter || "Retail Buyer QBR", data.marketFilter]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+
+                      <div
+                        className="pt-3 flex items-center justify-between gap-2 text-[11px] mono tab-num"
+                        style={{
+                          borderTop: `1px solid ${border}`,
+                          color: muted,
+                        }}
                       >
-                        {sellStory}
-                      </p>
+                        <span>
+                          {fmtPitchNum(kpis.storesActivated)} doors ·{" "}
+                          {fmtPitchNum(kpis.totalVisits)} demos
+                        </span>
+                        <span>{periodLabel || "Verified"}</span>
+                      </div>
                     </div>
-                  ) : null}
-                </>
+                  </div>
+                </div>
               )}
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
@@ -4572,6 +4694,8 @@ const PublicPitch: React.FC = () => {
                     }
                   : undefined
               }
+              data-testid={presenting ? "pitch-projector-stage" : undefined}
+              data-presenting={presenting ? "true" : "false"}
               className={
                 presenting
                   ? "fixed inset-0 z-50 overflow-y-auto p-4 sm:p-8 flex flex-col justify-between gap-4"
@@ -4579,27 +4703,44 @@ const PublicPitch: React.FC = () => {
               }
               style={
                 presenting
-                  ? { background: "var(--spark-bg, #f6f6f2)" }
+                  ? {
+                      background: "#0e100c",
+                      color: "#f4f5ef",
+                    }
                   : undefined
               }
             >
               {presenting ? (
-                <div className="no-print print:hidden w-full max-w-5xl mx-auto flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 min-w-0">
+                <div
+                  className="no-print print:hidden w-full max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 pb-2"
+                  style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.1)" }}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className="mono text-xs font-semibold tab-num"
-                      style={{ color: ink }}
+                      aria-hidden
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ background: accentHex }}
+                    />
+                    <span
+                      className="mono text-xs font-semibold tab-num shrink-0"
+                      style={{ color: "#f4f5ef" }}
                     >
                       {clampedSlide + 1} / {slides.length}
                     </span>
                     <span
                       className="text-xs font-medium truncate"
-                      style={{ color: muted }}
+                      style={{ color: "rgba(244, 245, 239, 0.72)" }}
                     >
                       {slides[clampedSlide]?.title || data.title || "Buyer Pitch Deck"}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className="hidden md:inline mono text-[10px] mr-1"
+                      style={{ color: "rgba(244, 245, 239, 0.56)" }}
+                    >
+                      ← / → · Esc
+                    </span>
                     {slides.length > 1 ? (
                       <>
                         <button
@@ -4607,11 +4748,11 @@ const PublicPitch: React.FC = () => {
                           aria-label="Previous slide"
                           disabled={clampedSlide <= 0}
                           onClick={() => setActiveSlide((i) => Math.max(0, i - 1))}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-full disabled:opacity-35 cursor-pointer"
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-full disabled:opacity-35 cursor-pointer transition hover:opacity-85"
                           style={{
-                            background: "#ffffff",
-                            border: `1px solid ${border}`,
-                            color: ink,
+                            background: "rgba(255, 255, 255, 0.1)",
+                            border: "1px solid rgba(255, 255, 255, 0.16)",
+                            color: "#f4f5ef",
                           }}
                         >
                           <ChevronLeft size={15} />
@@ -4623,25 +4764,44 @@ const PublicPitch: React.FC = () => {
                           onClick={() =>
                             setActiveSlide((i) => Math.min(slides.length - 1, i + 1))
                           }
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-full disabled:opacity-35 cursor-pointer"
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-full disabled:opacity-35 cursor-pointer transition hover:opacity-85"
                           style={{
-                            background: "#ffffff",
-                            border: `1px solid ${border}`,
-                            color: ink,
+                            background: "rgba(255, 255, 255, 0.1)",
+                            border: "1px solid rgba(255, 255, 255, 0.16)",
+                            color: "#f4f5ef",
                           }}
                         >
                           <ChevronRight size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-expanded={projectorFilmstripOpen}
+                          aria-controls="pitch-projector-filmstrip"
+                          onClick={() => setProjectorFilmstripOpen((v) => !v)}
+                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
+                          style={{
+                            background: projectorFilmstripOpen
+                              ? "rgba(255, 255, 255, 0.2)"
+                              : "rgba(255, 255, 255, 0.08)",
+                            color: "#f4f5ef",
+                            border: "1px solid rgba(255, 255, 255, 0.18)",
+                          }}
+                        >
+                          <LayoutGrid size={12.5} strokeWidth={2} aria-hidden="true" />
+                          <span>
+                            {projectorFilmstripOpen ? "Hide filmstrip" : "Show filmstrip"}
+                          </span>
                         </button>
                       </>
                     ) : null}
                     <button
                       type="button"
                       onClick={handleTogglePresent}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer transition hover:opacity-90 active:scale-[0.98]"
                       style={{
-                        background: "#14160f",
-                        color: "#ffffff",
-                        border: "1px solid #14160f",
+                        background: "#f4f5ef",
+                        color: "#0e100c",
+                        border: "1px solid #f4f5ef",
                       }}
                     >
                       <Minimize2 size={12.5} strokeWidth={2} aria-hidden="true" />
@@ -4654,7 +4814,7 @@ const PublicPitch: React.FC = () => {
               <div
                 className={
                   presenting
-                    ? "w-full max-w-5xl mx-auto my-auto space-y-6"
+                    ? "w-full max-w-6xl mx-auto my-auto space-y-6"
                     : "space-y-6"
                 }
               >
@@ -4679,8 +4839,13 @@ const PublicPitch: React.FC = () => {
                 </div>
               ) : null}
 
-              {viewMode === "deck" && slides.length > 1 ? (
-                <div className={presenting ? "w-full max-w-5xl mx-auto" : undefined}>
+              {viewMode === "deck" &&
+              slides.length > 1 &&
+              (!presenting || projectorFilmstripOpen) ? (
+                <div
+                  id={presenting ? "pitch-projector-filmstrip" : undefined}
+                  className={presenting ? "w-full max-w-6xl mx-auto" : undefined}
+                >
                   <PitchSlideFilmstrip
                     slides={slides}
                     activeSlide={clampedSlide}
@@ -4690,6 +4855,7 @@ const PublicPitch: React.FC = () => {
                     shelfConceptImageUrl={data.brand?.shelfConceptImageUrl}
                     presenting={presenting}
                     onTogglePresent={handleTogglePresent}
+                    stageTheme={presenting ? "dark" : "light"}
                   />
                 </div>
               ) : null}

@@ -2629,6 +2629,7 @@ const SubmissionsQueue: React.FC<{
   if (visible.length === 0) {
     return (
       <SparkEmptyState
+        illustration="receipts"
         title={`Nothing in ${TABS.find((t) => t.key === tab)?.label.toLowerCase()} right now.`}
       />
     );
@@ -2831,7 +2832,10 @@ const SubmissionsQueue: React.FC<{
       )}
 
       {displayed.length === 0 ? (
-        <SparkEmptyState title="No receipts match your current filter." />
+        <SparkEmptyState
+          illustration="receipts"
+          title="No receipts match your current filter."
+        />
       ) : viewMode === "split" ? (
         <ReceiptSplitInspector
           receipts={displayed}
@@ -3282,8 +3286,19 @@ const CampaignList: React.FC<{
   if (campaigns.length === 0) {
     return (
       <SparkEmptyState
+        illustration="receipts"
         title="No campaigns yet."
         body="Create one to start collecting consumer receipts and paying rewards."
+      />
+    );
+  }
+
+  if (filteredCampaigns.length === 0) {
+    return (
+      <SparkEmptyState
+        illustration="receipts"
+        title="No campaigns match your search."
+        body="Clear the search filter to view all rebate campaigns."
       />
     );
   }

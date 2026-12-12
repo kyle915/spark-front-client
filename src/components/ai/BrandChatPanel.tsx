@@ -275,14 +275,18 @@ function TurnView({
 }
 
 export default function BrandChatPanel({
+  open = true,
   tenantId,
   initialQuestion,
+  initialQuestionKey,
   routePrompts,
   onClose,
 }: {
+  open?: boolean;
   tenantId: string;
   origin?: JumpOrigin | null;
   initialQuestion?: string;
+  initialQuestionKey?: number;
   routePrompts?: readonly string[];
   onClose: () => void;
 }) {
@@ -290,11 +294,13 @@ export default function BrandChatPanel({
   const territoryScope = useActiveTerritoryScope();
   const [view, setView] = useState<View | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [turns, setTurns] = useState<PanelTurn[]>([]);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [threadsOpen, setThreadsOpen] = useState(false);
   const [switchingThread, setSwitchingThread] = useState(false);
+  const [deletingThreadId, setDeletingThreadId] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
@@ -308,6 +314,7 @@ export default function BrandChatPanel({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const threadsMenuRef = useRef<HTMLDivElement | null>(null);
   const consumedInitialRef = useRef<string | null>(null);
+  const loadedTenantRef = useRef<string>(tenantId);
   const streamAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -319,7 +326,7 @@ export default function BrandChatPanel({
   // Only auto-focus on desktop pointer devices so mobile viewports don't pop
   // the software keyboard over the thread when opening the panel.
   useEffect(() => {
-    if (!view || left === 0) return;
+    if (!open || !view || left === 0) return;
     if (
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
@@ -327,7 +334,7 @@ export default function BrandChatPanel({
     ) {
       textareaRef.current?.focus();
     }
-  }, [view, left]);
+  }, [open, view, left]);
 
   // Auto-grow the multiline composer textarea up to 144px.
   useEffect(() => {
@@ -385,8 +392,31 @@ export default function BrandChatPanel({
     [],
   );
 
+  const retryLoad = useCallback(() => {
+    setLoadError(null);
+    setLoadAttempt((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     let live = true;
+    if (loadedTenantRef.current !== tenantId) {
+      loadedTenantRef.current = tenantId;
+      streamAbortRef.current?.abort();
+      setView(null);
+      setTurns([]);
+      setSessions([]);
+      setConversationId(null);
+      setQuestion("");
+      setPending(null);
+      setStreamStatus(null);
+      setStreamText("");
+      setNotice(null);
+      setRetryPrompt(null);
+      setLeft(null);
+      setConfirmClear(false);
+      setThreadsOpen(false);
+    }
+    setLoadError(null);
     fetchQuery<BrandChatQueryType>(
       environment,
       BrandChatQuery,
@@ -412,7 +442,7 @@ export default function BrandChatPanel({
     return () => {
       live = false;
     };
-  }, [tenantId]);
+  }, [tenantId, loadAttempt]);
 
   const loadConversation = useCallback(
     (targetConversationId: string) => {
@@ -653,10 +683,11 @@ export default function BrandChatPanel({
   useEffect(() => {
     const seeded = (initialQuestion ?? "").trim();
     if (!seeded || !view || pending || left === 0) return;
-    if (consumedInitialRef.current === seeded) return;
-    consumedInitialRef.current = seeded;
+    const seedToken = `${initialQuestionKey ?? 0}:${seeded}`;
+    if (consumedInitialRef.current === seedToken) return;
+    consumedInitialRef.current = seedToken;
     ask(seeded);
-  }, [initialQuestion, view, pending, left, ask]);
+  }, [initialQuestion, initialQuestionKey, view, pending, left, ask]);
 
   const newChat = () => {
     setTurns([]);
@@ -666,6 +697,41 @@ export default function BrandChatPanel({
     setConfirmClear(false);
     setThreadsOpen(false);
   };
+
+  const deleteThread = useCallback(
+    (targetConversationId: string) => {
+      if (pending || deletingThreadId) return;
+      const prevSessions = sessions;
+      const wasActive = targetConversationId === conversationId;
+      setDeletingThreadId(targetConversationId);
+      setSessions((prev) =>
+        prev.filter((s) => s.conversationId !== targetConversationId),
+      );
+      if (wasActive) {
+        setTurns([]);
+        setConversationId(null);
+        setNotice(null);
+        setRetryPrompt(null);
+      }
+      commitMutation<BrandChatMutationsClearMutation>(environment, {
+        mutation: ClearBrandChatMutation,
+        variables: { tenantId, conversationId: targetConversationId },
+        onCompleted: (res) => {
+          setDeletingThreadId(null);
+          if (!res.clearBrandChat.ok) {
+            setSessions(prevSessions);
+            setNotice(res.clearBrandChat.reason || "Couldn't delete that thread.");
+          }
+        },
+        onError: () => {
+          setDeletingThreadId(null);
+          setSessions(prevSessions);
+          setNotice("Couldn't delete that thread. Try again.");
+        },
+      });
+    },
+    [pending, deletingThreadId, sessions, conversationId, tenantId],
+  );
 
   const clearAll = () => {
     commitMutation<BrandChatMutationsClearMutation>(environment, {
@@ -757,41 +823,68 @@ export default function BrandChatPanel({
                   {sessions.map((s) => {
                     const active = s.conversationId === conversationId;
                     const ts = formatSessionTimestamp(s.lastAt);
+                    const isDeleting = deletingThreadId === s.conversationId;
                     return (
-                      <button
+                      <div
                         key={s.conversationId}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => loadConversation(s.conversationId)}
-                        className="w-full flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer"
+                        className="w-full flex items-start gap-1 rounded-lg transition"
                         style={{
                           background: active
                             ? "var(--spark-surface-2)"
                             : "transparent",
-                          border: "none",
                         }}
                       >
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className="text-[11.5px] font-medium truncate m-0"
-                            style={TEXT}
-                          >
-                            {s.title || "Untitled chat"}
-                          </p>
-                          <p className="text-[10.5px] m-0 mt-0.5" style={META}>
-                            {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
-                            {ts ? ` · ${ts}` : ""}
-                          </p>
-                        </div>
-                        {active ? (
-                          <Check
-                            size={12}
-                            strokeWidth={2.2}
-                            className="shrink-0 mt-0.5"
-                            style={{ color: "var(--spark-text)" }}
-                          />
-                        ) : null}
-                      </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => loadConversation(s.conversationId)}
+                          className="flex-1 min-w-0 flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:opacity-90 cursor-pointer"
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                          }}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="text-[11.5px] font-medium truncate m-0"
+                              style={TEXT}
+                            >
+                              {s.title || "Untitled chat"}
+                            </p>
+                            <p className="text-[10.5px] m-0 mt-0.5 tab-num" style={META}>
+                              {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
+                              {ts ? ` · ${ts}` : ""}
+                            </p>
+                          </div>
+                          {active ? (
+                            <Check
+                              size={12}
+                              strokeWidth={2.2}
+                              className="shrink-0 mt-0.5"
+                              style={{ color: "var(--spark-text)" }}
+                            />
+                          ) : null}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`brand-chat-delete-thread-${s.conversationId}`}
+                          disabled={Boolean(pending) || isDeleting}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteThread(s.conversationId);
+                          }}
+                          className="shrink-0 mt-1 mr-1 inline-flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-[rgba(var(--spark-ink-rgb),0.08)] disabled:opacity-40 cursor-pointer"
+                          style={{
+                            background: "transparent",
+                            color: "var(--spark-text-meta)",
+                            border: "none",
+                          }}
+                          aria-label={`Delete thread ${s.title || "Untitled chat"}`}
+                          title="Delete thread"
+                        >
+                          <Trash2 size={12} strokeWidth={1.85} aria-hidden="true" />
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -870,6 +963,7 @@ export default function BrandChatPanel({
 
   return (
     <AskSparkPopoverFrame
+      open={open}
       title="Ask Spark"
       contextLabel={pageLabel}
       subtitle={`Grounded in ${brand}'s approved program data`}
@@ -882,9 +976,28 @@ export default function BrandChatPanel({
         aria-live="polite"
       >
         {loadError ? (
-          <p className="text-sm" style={META}>
-            {loadError}
-          </p>
+          <div
+            role="alert"
+            className="rounded-xl p-3.5 space-y-2.5"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+            }}
+          >
+            <p className="text-xs leading-relaxed" style={TEXT}>
+              {loadError}
+            </p>
+            <button
+              type="button"
+              data-testid="brand-chat-retry-btn"
+              onClick={retryLoad}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-[0.98] cursor-pointer"
+              style={askBtn}
+            >
+              <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          </div>
         ) : !view ? (
           <div className="space-y-2.5 pt-2">
             <SparkThinkingDots label="Loading your program context…" />

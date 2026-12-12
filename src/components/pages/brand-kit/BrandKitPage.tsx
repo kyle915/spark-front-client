@@ -483,9 +483,12 @@ const BrandKitBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
             </div>
 
             {kit.activeSkus.length === 0 ? (
-              <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-                No active SKUs configured for this workspace yet.
-              </p>
+              <SparkEmptyState
+                illustration="brand-setup"
+                illustrationSize="sm"
+                title="No active SKUs yet"
+                body="Configure active products for this workspace to unlock SKU scorecards, packshots, and buyer proof packs."
+              />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {kit.activeSkus.map((sku) => {
@@ -806,6 +809,7 @@ export default function BrandKitPage() {
           </Suspense>
         ) : (
           <SparkEmptyState
+            illustration="brand-setup"
             title="Select a workspace"
             body="Choose a brand workspace to view its Brand Kit, talking points, and BA prep materials."
           />

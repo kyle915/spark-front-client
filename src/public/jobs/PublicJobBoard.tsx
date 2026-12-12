@@ -38,6 +38,81 @@ import {
 const IGNITE_HOME = "https://igniteproductions.co";
 const FALLBACK_ACCENT = "#C4D82E";
 const ORANGE = "#EF5A2A";
+const BA_CONTACT_STORAGE_KEY = "spark_public_job_board_ba_contact";
+
+type SavedBaContact = {
+  name: string;
+  phone: string;
+  email: string;
+};
+
+function loadSavedBaContact(): SavedBaContact | null {
+  if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(BA_CONTACT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedBaContact> | null;
+    if (!parsed || typeof parsed !== "object") return null;
+    const name = typeof parsed.name === "string" ? parsed.name.trim() : "";
+    const phone = typeof parsed.phone === "string" ? formatPhone(parsed.phone) : "";
+    const email = typeof parsed.email === "string" ? parsed.email.trim() : "";
+    if (!name && !phone && !email) return null;
+    return { name, phone, email };
+  } catch {
+    return null;
+  }
+}
+
+function persistSavedBaContact(contact: SavedBaContact): boolean {
+  if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
+    return false;
+  }
+  try {
+    window.localStorage.setItem(BA_CONTACT_STORAGE_KEY, JSON.stringify(contact));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearSavedBaContact(): void {
+  if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
+    return;
+  }
+  try {
+    window.localStorage.removeItem(BA_CONTACT_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures (e.g., Safari private mode).
+  }
+}
+
+function resolveGigEstimatedPayout(gig: PublicGig): number | null {
+  if (
+    typeof gig.estimatedPayout === "number" &&
+    Number.isFinite(gig.estimatedPayout) &&
+    gig.estimatedPayout > 0
+  ) {
+    return gig.estimatedPayout;
+  }
+  if (
+    typeof gig.hourlyRate === "number" &&
+    Number.isFinite(gig.hourlyRate) &&
+    gig.hourlyRate > 0 &&
+    typeof gig.durationHours === "number" &&
+    Number.isFinite(gig.durationHours) &&
+    gig.durationHours > 0
+  ) {
+    return gig.hourlyRate * gig.durationHours;
+  }
+  return null;
+}
+
+function formatTotalEstimatedPayout(total: number): string {
+  const formatted = Number.isInteger(total) ? String(total) : total.toFixed(2);
+  return `Est. $${formatted} total`;
+}
 
 type Brand = {
   name: string;
@@ -1165,10 +1240,17 @@ export default function PublicJobBoard() {
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(Boolean(token));
   const [market, setMarket] = useState("");
+  const [openOnly, setOpenOnly] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const initialSavedContact = useMemo(() => loadSavedBaContact(), []);
+  const [name, setName] = useState(() => initialSavedContact?.name ?? "");
+  const [phone, setPhone] = useState(() => initialSavedContact?.phone ?? "");
+  const [email, setEmail] = useState(() => initialSavedContact?.email ?? "");
+  const [rememberContact, setRememberContact] = useState(true);
+  const [hasSavedContact, setHasSavedContact] = useState(() =>
+    Boolean(initialSavedContact),
+  );
   const [note, setNote] = useState("");
   const [website, setWebsite] = useState("");
   const [formError, setFormError] = useState("");
@@ -1343,11 +1425,55 @@ export default function PublicJobBoard() {
     }
   }, [activeReleaseToken, brandLabel]);
 
-  const gigs = useMemo(
-    () => (board?.gigs ?? []).filter((g) => !market || g.market === market),
-    [board, market],
+  const openShiftsCount = useMemo(
+    () => (board?.gigs ?? []).filter((g) => !g.full).length,
+    [board],
   );
-  const selectedGigs = (board?.gigs ?? []).filter((g) => selected.has(g.id));
+  const fullShiftsCount = (board?.gigs.length ?? 0) - openShiftsCount;
+
+  const gigs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return (board?.gigs ?? []).filter((g) => {
+      if (market && g.market !== market) return false;
+      if (openOnly && g.full) return false;
+      if (!q) return true;
+      const haystack = [
+        g.venue,
+        g.market,
+        g.dateLabel,
+        g.timeLabel,
+        g.typeLabel,
+        g.brief,
+        ...g.skus,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [board, market, openOnly, searchQuery]);
+
+  const selectedGigs = useMemo(
+    () => (board?.gigs ?? []).filter((g) => selected.has(g.id)),
+    [board, selected],
+  );
+
+  const selectedPayoutTotal = useMemo(() => {
+    let sum = 0;
+    let count = 0;
+    for (const g of selectedGigs) {
+      const p = resolveGigEstimatedPayout(g);
+      if (p != null) {
+        sum += p;
+        count += 1;
+      }
+    }
+    if (count === 0 || sum <= 0) return null;
+    return {
+      total: sum,
+      label: formatTotalEstimatedPayout(sum),
+    };
+  }, [selectedGigs]);
 
   const toggle = (gig: Gig) => {
     if (gig.full) return;
@@ -1405,6 +1531,17 @@ export default function PublicJobBoard() {
       }
       setResults(data.results ?? []);
       setBookedEmail(data.email || email.trim());
+      if (rememberContact) {
+        const saved = persistSavedBaContact({
+          name: name.trim(),
+          phone,
+          email: email.trim(),
+        });
+        if (saved) setHasSavedContact(true);
+      } else {
+        clearSavedBaContact();
+        setHasSavedContact(false);
+      }
       setSelected(new Set());
       window.scrollTo({ top: 0, behavior: "smooth" });
       void load();
@@ -1499,6 +1636,14 @@ export default function PublicJobBoard() {
           : prev,
       );
       setWaitlistGigId(null);
+      if (rememberContact) {
+        const saved = persistSavedBaContact({
+          name: name.trim(),
+          phone,
+          email: email.trim(),
+        });
+        if (saved) setHasSavedContact(true);
+      }
     } catch {
       setWaitlistError("Couldn't reach Spark. Check your connection and try again.");
     } finally {
@@ -1774,37 +1919,128 @@ export default function PublicJobBoard() {
                   </a>
                 </div>
               ) : null}
-              {board.markets.length > 1 ? (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }} role="group" aria-label="Filter by market">
-                  {["", ...board.markets].map((m) => {
-                    const active = market === m;
-                    return (
-                      <button
-                        key={m || "all"}
-                        type="button"
-                        onClick={() => setMarket(m)}
-                        aria-pressed={active}
+              {board.gigs.length > 0 ? (
+                <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                    <div style={{ position: "relative", flex: "1 1 220px", minWidth: 0 }}>
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search store, city, or date…"
+                        aria-label="Search shifts by store, city, or date"
                         style={{
-                          ...chip,
-                          background: active ? "#1c1917" : "#fff",
-                          color: active ? "#fff" : "#1c1917",
-                          borderColor: active ? "#1c1917" : "#e7e5e4",
+                          ...input,
+                          marginTop: 0,
+                          padding: "10px 36px 10px 12px",
+                          fontSize: 14,
+                          minHeight: 40,
                         }}
-                      >
-                        {m || "All markets"}
-                      </button>
-                    );
-                  })}
+                      />
+                      {searchQuery ? (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery("")}
+                          aria-label="Clear shift search"
+                          style={{
+                            position: "absolute",
+                            right: 8,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            border: "none",
+                            background: "transparent",
+                            color: "#57534e",
+                            fontSize: 16,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            padding: "2px 6px",
+                          }}
+                        >
+                          ×
+                        </button>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={openOnly}
+                      onClick={() => setOpenOnly((prev) => !prev)}
+                      style={{
+                        ...chip,
+                        background: openOnly ? "#1c1917" : "#ffffff",
+                        color: openOnly ? "#ffffff" : "#1c1917",
+                        borderColor: openOnly ? "#1c1917" : "#d6d3d1",
+                        fontSize: 13,
+                        minHeight: 40,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Open shifts only ({openShiftsCount})
+                    </button>
+                  </div>
+                  {board.markets.length > 1 ? (
+                    <div
+                      style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
+                      role="group"
+                      aria-label="Filter by market"
+                    >
+                      {["", ...board.markets].map((m) => {
+                        const active = market === m;
+                        return (
+                          <button
+                            key={m || "all"}
+                            type="button"
+                            onClick={() => setMarket(m)}
+                            aria-pressed={active}
+                            style={{
+                              ...chip,
+                              background: active ? "#1c1917" : "#fff",
+                              color: active ? "#fff" : "#1c1917",
+                              borderColor: active ? "#1c1917" : "#e7e5e4",
+                            }}
+                          >
+                            {m || "All markets"}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                  {openOnly && fullShiftsCount > 0 ? (
+                    <p style={{ margin: 0, fontSize: 12, color: "#57534e" }}>
+                      Hiding {fullShiftsCount} filled shift{fullShiftsCount === 1 ? "" : "s"}.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </section>
 
             {gigs.length === 0 ? (
               <div style={panel}>
-                <p style={{ margin: 0, fontWeight: 600 }}>No open gigs right now.</p>
-                <p style={{ ...support, marginTop: 6 }}>
-                  New {brandLabel} gigs show up here as they&apos;re booked. Check back soon.
-                </p>
+                {board.gigs.length > 0 && (searchQuery.trim() || openOnly || market) ? (
+                  <>
+                    <p style={{ margin: 0, fontWeight: 600 }}>No shifts match your filters.</p>
+                    <p style={{ ...support, marginTop: 6 }}>
+                      Try clearing your search or showing all shifts (including backup waitlist spots).
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setOpenOnly(false);
+                        setMarket("");
+                      }}
+                      style={{ ...secondaryBtn, marginTop: 12 }}
+                    >
+                      Clear filters
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p style={{ margin: 0, fontWeight: 600 }}>No open gigs right now.</p>
+                    <p style={{ ...support, marginTop: 6 }}>
+                      New {brandLabel} gigs show up here as they&apos;re booked. Check back soon.
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 12 }}>
@@ -1851,7 +2087,9 @@ export default function PublicJobBoard() {
                 <p style={eyebrow}>YOUR INFO</p>
                 <h2 style={{ fontSize: 20, fontWeight: 700, margin: "0 0 4px" }}>
                   {selectedGigs.length
-                    ? `Book ${selectedGigs.length} gig${selectedGigs.length === 1 ? "" : "s"}`
+                    ? `Book ${selectedGigs.length} gig${selectedGigs.length === 1 ? "" : "s"}${
+                        selectedPayoutTotal ? ` · ${selectedPayoutTotal.label}` : ""
+                      }`
                     : "Pick gigs above, then book"}
                 </h2>
                 {selectedGigs.length ? (
@@ -1897,6 +2135,66 @@ export default function PublicJobBoard() {
                     placeholder="Anything Ignite should know"
                   />
                 </label>
+                <div
+                  style={{
+                    marginTop: 14,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                      fontSize: 13,
+                      color: "#44403c",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={rememberContact}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setRememberContact(checked);
+                        if (!checked) {
+                          clearSavedBaContact();
+                          setHasSavedContact(false);
+                        }
+                      }}
+                      style={{ width: 16, height: 16, accentColor: "#1c1917" }}
+                    />
+                    <span>Remember my info on this device</span>
+                  </label>
+                  {hasSavedContact ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearSavedBaContact();
+                        setHasSavedContact(false);
+                        setName("");
+                        setPhone("");
+                        setEmail("");
+                      }}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        padding: 0,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: "#78716c",
+                        textDecoration: "underline",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Clear saved info
+                    </button>
+                  ) : null}
+                </div>
                 <div aria-hidden style={{ position: "absolute", left: -10000, width: 1, height: 1, overflow: "hidden" }}>
                   <label>
                     Website
@@ -1934,14 +2232,57 @@ export default function PublicJobBoard() {
             ) : null}
 
             {selectedGigs.length && !results ? (
-              <div style={stickyBar}>
-                <button
-                  type="button"
-                  style={{ ...primaryBtn, background: accent, color: ink, maxWidth: 600 }}
-                  onClick={() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              <div style={stickyBar} data-testid="public-job-board-sticky-bar">
+                <div
+                  style={{
+                    width: "100%",
+                    maxWidth: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
                 >
-                  {selectedGigs.length} selected · Add your info
-                </button>
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 700,
+                        color: "#1c1917",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {selectedGigs.length} shift{selectedGigs.length === 1 ? "" : "s"} selected
+                    </div>
+                    {selectedPayoutTotal ? (
+                      <div
+                        data-testid="public-job-board-payout-total"
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: "#166534",
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        {selectedPayoutTotal.label}
+                      </div>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    style={{
+                      ...primaryBtn,
+                      width: "auto",
+                      flexShrink: 0,
+                      padding: "12px 20px",
+                      background: accent,
+                      color: ink,
+                    }}
+                    onClick={() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  >
+                    Add your info
+                  </button>
+                </div>
               </div>
             ) : null}
           </>

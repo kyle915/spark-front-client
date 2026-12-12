@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { ArrowUpRight, CheckCheck, Clock, X } from "lucide-react";
 import { LAYER_PRIORITY, useEscapeClose } from "@/hooks/useEscapeClose";
 import {
+  isActionNeededNotification,
   postNotificationGql,
+  resolveNotificationHref,
   writeSeenAnnouncementsTimestamp,
+  type NotificationFeedItem,
 } from "./notificationBellApi";
 
 type PendingExtension = {
@@ -14,15 +19,6 @@ type PendingExtension = {
   createdAt: string;
 };
 
-type FeedItem = {
-  uuid: string;
-  title: string;
-  body: string;
-  kind: string;
-  createdAt: string;
-  read: boolean;
-};
-
 type AnnouncementItem = {
   uuid: string;
   title: string;
@@ -31,6 +27,8 @@ type AnnouncementItem = {
   publishedAt: string | null;
   createdByName: string;
 };
+
+type FilterTab = "all" | "unread" | "action";
 
 const ANNOUNCEMENT_FEED_Q = `query AnnFeed($tenantId: ID) {
   myAnnouncements(tenantId: $tenantId) {
@@ -43,12 +41,17 @@ const ANNOUNCEMENT_FEED_Q = `query AnnFeed($tenantId: ID) {
   }
 }`;
 
-const FEED_Q = `query {
-  pendingShiftExtensions(limit: 50) { uuid baName venue minutesRequested reason createdAt }
-  myNotifications(limit: 30) { uuid title body kind createdAt read }
+const FEED_Q = `query NotificationFeed {
+  myNotifications(limit: 30) { uuid title body kind dataJson createdAt read }
 }`;
 
-const MARK_READ_M = `mutation { markNotificationsRead }`;
+const ADMIN_EXTENSIONS_Q = `query PendingShiftExtensions {
+  pendingShiftExtensions(limit: 50) { uuid baName venue minutesRequested reason createdAt }
+}`;
+
+const MARK_READ_M = `mutation MarkNotificationsRead($uuids: [ID!]) {
+  markNotificationsRead(uuids: $uuids)
+}`;
 const DISMISS_M = `mutation Dismiss($uuids: [ID!]) { dismissNotifications(uuids: $uuids) }`;
 const RESOLVE_M = `mutation Resolve($input: ResolveShiftExtensionInput!) {
   resolveShiftExtension(input: $input) { success message extension { id status approvedMinutes } }
@@ -68,6 +71,7 @@ const ago = (iso: string) => {
 export interface NotificationBellPopoverProps {
   isAdmin: boolean;
   tenantId: string | number | null | undefined;
+  onClose?: () => void;
   onUnreadCleared: () => void;
   onRefreshCount: () => void;
   onBusyChange: (busy: boolean) => void;
@@ -76,15 +80,19 @@ export interface NotificationBellPopoverProps {
 export default function NotificationBellPopover({
   isAdmin,
   tenantId,
+  onClose,
   onUnreadCleared,
   onRefreshCount,
   onBusyChange,
 }: NotificationBellPopoverProps) {
+  const navigate = useNavigate();
   const [pending, setPending] = useState<PendingExtension[]>([]);
-  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [feed, setFeed] = useState<NotificationFeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [filter, setFilter] = useState<FilterTab>("all");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // Which pending row is being confirmed (+ which decision) and the required
   // reason note. Approve/Decline first reveal the note field — you can't
@@ -95,9 +103,9 @@ export default function NotificationBellPopover({
   const [reasonText, setReasonText] = useState("");
 
   useEffect(() => {
-    onBusyChange(Boolean(busy));
+    onBusyChange(Boolean(busy) || markingAllRead);
     return () => onBusyChange(false);
-  }, [busy, onBusyChange]);
+  }, [busy, markingAllRead, onBusyChange]);
 
   useEscapeClose(
     confirm !== null,
@@ -117,41 +125,94 @@ export default function NotificationBellPopover({
     setErr(null);
     try {
       const normalizedTenantId = tenantId ? String(tenantId) : null;
-      const [adminRes, annRes] = await Promise.all([
+      const [notifRes, extRes, annRes] = await Promise.all([
+        postNotificationGql<{ myNotifications: NotificationFeedItem[] }>(FEED_Q),
         isAdmin
           ? postNotificationGql<{
               pendingShiftExtensions: PendingExtension[];
-              myNotifications: FeedItem[];
-            }>(FEED_Q)
-          : Promise.resolve({ pendingShiftExtensions: [], myNotifications: [] }),
+            }>(ADMIN_EXTENSIONS_Q).catch(() => ({ pendingShiftExtensions: [] }))
+          : Promise.resolve({ pendingShiftExtensions: [] }),
         postNotificationGql<{ myAnnouncements: AnnouncementItem[] }>(
           ANNOUNCEMENT_FEED_Q,
           { tenantId: normalizedTenantId },
         ).catch(() => ({ myAnnouncements: [] })),
       ]);
-      setPending(adminRes.pendingShiftExtensions ?? []);
-      setFeed(adminRes.myNotifications ?? []);
+      setFeed(notifRes.myNotifications ?? []);
+      setPending(extRes.pendingShiftExtensions ?? []);
       setAnnouncements(annRes.myAnnouncements ?? []);
-      writeSeenAnnouncementsTimestamp(normalizedTenantId);
-      // Opening the panel clears the unread badge.
-      if (isAdmin) {
-        try {
-          await postNotificationGql(MARK_READ_M);
-        } catch {
-          /* non-fatal */
-        }
-      }
-      onUnreadCleared();
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, tenantId, onUnreadCleared]);
+  }, [isAdmin, tenantId]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const unreadCount = useMemo(
+    () => feed.filter((n) => !n.read).length,
+    [feed],
+  );
+
+  const actionFeed = useMemo(
+    () => feed.filter((n) => isActionNeededNotification(n)),
+    [feed],
+  );
+
+  const actionCount = (isAdmin ? pending.length : 0) + actionFeed.length;
+
+  const visibleFeed = useMemo(() => {
+    if (filter === "unread") return feed.filter((n) => !n.read);
+    if (filter === "action") return actionFeed;
+    return feed;
+  }, [feed, filter, actionFeed]);
+
+  const showPending = isAdmin && pending.length > 0 && filter !== "unread";
+  const showAnnouncements = announcements.length > 0 && filter === "all";
+
+  const markAllRead = async () => {
+    if (markingAllRead) return;
+    const prevFeed = feed;
+    const normalizedTenantId = tenantId ? String(tenantId) : null;
+    setMarkingAllRead(true);
+    setErr(null);
+    setFeed((rows) => rows.map((row) => (row.read ? row : { ...row, read: true })));
+    writeSeenAnnouncementsTimestamp(normalizedTenantId);
+    onUnreadCleared();
+    try {
+      await postNotificationGql(MARK_READ_M, { uuids: null });
+    } catch (e) {
+      setFeed(prevFeed);
+      setErr((e as Error).message);
+      onRefreshCount();
+    } finally {
+      setMarkingAllRead(false);
+    }
+  };
+
+  const handleNotificationClick = async (item: NotificationFeedItem) => {
+    const href = resolveNotificationHref(item, { isAdmin });
+    if (!item.read) {
+      setFeed((rows) =>
+        rows.map((row) =>
+          row.uuid === item.uuid ? { ...row, read: true } : row,
+        ),
+      );
+      void postNotificationGql(MARK_READ_M, { uuids: [item.uuid] })
+        .then(() => {
+          onRefreshCount();
+        })
+        .catch(() => {
+          onRefreshCount();
+        });
+    }
+    if (href) {
+      navigate(href);
+      onClose?.();
+    }
+  };
 
   const resolve = async (
     uuid: string,
@@ -198,240 +259,498 @@ export default function NotificationBellPopover({
     }
   };
 
+  const hasVisibleContent =
+    showPending || showAnnouncements || visibleFeed.length > 0;
+
+  const emptyMessage =
+    filter === "unread"
+      ? "No unread notifications."
+      : filter === "action"
+        ? "No items need action right now."
+        : "You're all caught up.";
+
   return (
-    <div
-      className="absolute right-0 mt-2 w-[360px] max-w-[90vw] rounded-xl overflow-hidden z-50"
-      style={{
-        background: "var(--spark-surface, #ffffff)",
-        border: "1px solid var(--spark-border)",
-        boxShadow: "var(--spark-elev-2, 0 18px 36px rgba(20, 22, 15, 0.12))",
-      }}
-    >
+    <>
+      {onClose ? (
+        <div
+          data-testid="notif-mobile-scrim"
+          aria-hidden="true"
+          onClick={onClose}
+          className="sm:hidden fixed inset-0 z-40"
+          style={{
+            background: "rgba(10, 11, 13, 0.44)",
+            backdropFilter: "blur(2px)",
+            WebkitBackdropFilter: "blur(2px)",
+          }}
+        />
+      ) : null}
+
       <div
-        className="px-4 py-3 flex items-center justify-between"
-        style={{ borderBottom: "1px solid var(--spark-border)" }}
+        role="dialog"
+        aria-label="Notifications"
+        data-testid="notification-bell-drawer"
+        className="fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:top-auto sm:mt-2 w-full sm:w-[396px] sm:max-w-[calc(100vw-2rem)] rounded-t-2xl sm:rounded-xl overflow-hidden z-50 pb-[env(safe-area-inset-bottom)] sm:pb-0 flex flex-col max-h-[82dvh] sm:max-h-none"
+        style={{
+          background: "var(--spark-surface)",
+          border: "1px solid var(--spark-border)",
+          boxShadow: "var(--spark-elev-2)",
+          color: "var(--spark-text)",
+        }}
       >
-        <span
-          className="mono text-[10px] font-semibold"
-          style={{ letterSpacing: "0.16em", color: "var(--spark-text-meta)" }}
+        {/* Mobile sheet drag-handle cue */}
+        <div
+          className="sm:hidden shrink-0 flex justify-center pt-2 pb-0.5"
+          aria-hidden="true"
         >
-          {isAdmin ? "NOTIFICATIONS" : "ANNOUNCEMENTS"}
-        </span>
-        <div className="flex items-center gap-3">
-          {feed.length > 0 && (
-            <button
-              onClick={() => void clear()}
-              className="text-[11px] font-medium hover:underline cursor-pointer"
-              style={{ color: "var(--spark-text-secondary)" }}
-            >
-              Clear all
-            </button>
-          )}
-          <button
-            onClick={() => void load()}
-            className="text-[11px] font-medium hover:underline cursor-pointer"
-            style={{ color: "var(--spark-text-secondary)" }}
-          >
-            Refresh
-          </button>
+          <span
+            className="block h-1 w-9 rounded-full"
+            style={{ background: "rgba(var(--spark-ink-rgb), 0.2)" }}
+          />
         </div>
-      </div>
 
-      <div className="max-h-[60vh] overflow-y-auto">
-        {err && (
-          <p className="px-4 py-3 text-[11px]" style={{ color: "var(--spark-orange)" }}>
-            {err}
-          </p>
-        )}
-
-        {/* Action needed — pending extension requests */}
-        {pending.length > 0 && (
-          <div className="px-3 pt-3">
-            <p className="label-mini px-1 mb-1">ACTION NEEDED</p>
-            {pending.map((p) => (
-              <div
-                key={p.uuid}
-                className="p-3 mb-2 rounded-xl"
-                style={{
-                  background: "var(--spark-surface-2, var(--spark-bg))",
-                  border: "1px solid var(--spark-border)",
-                }}
+        {/* Header */}
+        <div
+          className="px-4 py-3 space-y-2.5 shrink-0"
+          style={{ borderBottom: "1px solid var(--spark-border)" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="text-xs font-semibold tracking-tight"
+                style={{ color: "var(--spark-text)" }}
               >
-                <p className="text-sm font-semibold" style={{ color: "var(--spark-text)" }}>
-                  ⏱ {p.baName} · +{p.minutesRequested} min
-                </p>
-                <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-secondary)" }}>
-                  {p.venue} · {ago(p.createdAt)}
-                </p>
-                {p.reason ? (
-                  <p className="text-xs mt-1 italic" style={{ color: "var(--spark-text-secondary)" }}>
-                    “{p.reason}”
-                  </p>
-                ) : null}
-                {confirm?.uuid === p.uuid ? (
-                  <div className="mt-2">
-                    <textarea
-                      autoFocus
-                      rows={2}
-                      value={reasonText}
-                      onChange={(e) => setReasonText(e.target.value)}
-                      placeholder={
-                        confirm.decision === "approve"
-                          ? "Note to the BA (required) — e.g. Approved, finish the demo."
-                          : "Note to the BA (required) — e.g. Can't extend, store closes at 8."
-                      }
-                      className="w-full text-xs rounded-lg p-2"
-                      style={{
-                        background: "var(--spark-field-bg, var(--spark-surface))",
-                        border: "1px solid var(--spark-border)",
-                        color: "var(--spark-text)",
-                      }}
+                Notifications
+              </span>
+              {unreadCount > 0 && (
+                <span
+                  className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold tab-num"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-orange)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  {unreadCount} unread
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                data-testid="notif-mark-all-read"
+                disabled={markingAllRead || (unreadCount === 0 && announcements.length === 0)}
+                onClick={() => void markAllRead()}
+                className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
+                style={{ color: "var(--spark-text-secondary)" }}
+              >
+                <CheckCheck size={12} strokeWidth={2} aria-hidden="true" />
+                <span>Mark all read</span>
+              </button>
+              {feed.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void clear()}
+                  className="text-[11px] font-medium hover:underline cursor-pointer"
+                  style={{ color: "var(--spark-text-meta)" }}
+                >
+                  Clear all
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void load()}
+                className="text-[11px] font-medium hover:underline cursor-pointer"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Refresh
+              </button>
+              {onClose ? (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close notifications"
+                  className="sm:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg cursor-pointer transition hover:opacity-80"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    color: "var(--spark-text-secondary)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <X size={14} strokeWidth={2} />
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Segmented triage tabs */}
+          <div
+            data-testid="notif-filter-tabs"
+            className="pill-group w-full"
+            role="tablist"
+            aria-label="Filter notifications"
+          >
+            {(
+              [
+                { id: "all", label: "All", count: null },
+                { id: "unread", label: "Unread", count: unreadCount },
+                { id: "action", label: "Action needed", count: actionCount },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(tab.id)}
+                  className={`pill-btn flex-1 text-center text-[11.5px] py-1 px-2 ${active ? "on" : ""}`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count != null && tab.count > 0 ? (
+                    <span className="ml-1 tab-num opacity-75">
+                      ({tab.count})
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="max-h-[62dvh] sm:max-h-[60vh] overflow-y-auto spark-scroll-thin">
+          {err && (
+            <p
+              className="px-4 py-3 text-[11.5px]"
+              style={{ color: "var(--spark-orange)" }}
+            >
+              {err}
+            </p>
+          )}
+
+          {/* Action needed — admin-only pending shift extension requests */}
+          {showPending && (
+            <div className="px-3 pt-3">
+              <p
+                className="text-[11px] font-medium px-1 mb-1.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Shift extensions awaiting approval
+              </p>
+              {pending.map((p) => (
+                <div
+                  key={p.uuid}
+                  className="p-3 mb-2 rounded-xl"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <p
+                    className="text-sm font-semibold flex items-center gap-1.5"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    <Clock
+                      size={14}
+                      strokeWidth={2}
+                      className="shrink-0"
+                      style={{ color: "var(--spark-orange)" }}
+                      aria-hidden="true"
                     />
+                    <span className="truncate">
+                      {p.baName} · +{p.minutesRequested} min
+                    </span>
+                  </p>
+                  <p
+                    className="text-xs mt-0.5"
+                    style={{ color: "var(--spark-text-secondary)" }}
+                  >
+                    {p.venue} · {ago(p.createdAt)}
+                  </p>
+                  {p.reason ? (
+                    <p
+                      className="text-xs mt-1 italic"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      “{p.reason}”
+                    </p>
+                  ) : null}
+                  {confirm?.uuid === p.uuid ? (
+                    <div className="mt-2">
+                      <textarea
+                        autoFocus
+                        rows={2}
+                        value={reasonText}
+                        onChange={(e) => setReasonText(e.target.value)}
+                        placeholder={
+                          confirm.decision === "approve"
+                            ? "Note to the BA (required) — e.g. Approved, finish the demo."
+                            : "Note to the BA (required) — e.g. Can't extend, store closes at 8."
+                        }
+                        className="w-full text-xs rounded-lg p-2 outline-none"
+                        style={{
+                          background: "var(--spark-surface)",
+                          border: "1px solid var(--spark-border)",
+                          color: "var(--spark-text)",
+                        }}
+                      />
+                      <div className="flex gap-2 mt-2">
+                        <button
+                          type="button"
+                          disabled={busy === p.uuid || !reasonText.trim()}
+                          onClick={() =>
+                            void resolve(p.uuid, confirm.decision, reasonText)
+                          }
+                          className="flex-1 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                          style={
+                            confirm.decision === "approve"
+                              ? {
+                                  background: "var(--spark-lime)",
+                                  color: "var(--spark-on-accent)",
+                                }
+                              : {
+                                  background: "var(--spark-orange)",
+                                  color: "var(--spark-on-accent)",
+                                }
+                          }
+                        >
+                          {busy === p.uuid
+                            ? "…"
+                            : confirm.decision === "approve"
+                              ? `Confirm approve +${p.minutesRequested}m`
+                              : "Confirm decline"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy === p.uuid}
+                          onClick={() => {
+                            setConfirm(null);
+                            setReasonText("");
+                            setErr(null);
+                          }}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                          style={{
+                            background: "transparent",
+                            color: "var(--spark-text-secondary)",
+                            border: "1px solid var(--spark-border)",
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
                     <div className="flex gap-2 mt-2">
                       <button
-                        disabled={busy === p.uuid || !reasonText.trim()}
-                        onClick={() =>
-                          void resolve(p.uuid, confirm.decision, reasonText)
-                        }
-                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40"
-                        style={
-                          confirm.decision === "approve"
-                            ? { background: "var(--spark-lime)", color: "var(--spark-on-accent)" }
-                            : { background: "var(--spark-orange)", color: "var(--spark-on-accent)" }
-                        }
-                      >
-                        {busy === p.uuid
-                          ? "…"
-                          : confirm.decision === "approve"
-                            ? `Confirm approve +${p.minutesRequested}m`
-                            : "Confirm decline"}
-                      </button>
-                      <button
-                        disabled={busy === p.uuid}
+                        type="button"
                         onClick={() => {
-                          setConfirm(null);
+                          setConfirm({ uuid: p.uuid, decision: "approve" });
                           setReasonText("");
                           setErr(null);
                         }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                        style={{
+                          background: "var(--spark-lime)",
+                          color: "var(--spark-on-accent)",
+                        }}
+                      >
+                        {`Approve +${p.minutesRequested}m`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirm({ uuid: p.uuid, decision: "decline" });
+                          setReasonText("");
+                          setErr(null);
+                        }}
+                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                         style={{
                           background: "transparent",
-                          color: "var(--spark-text-secondary)",
+                          color: "var(--spark-orange)",
                           border: "1px solid var(--spark-border)",
                         }}
                       >
-                        Cancel
+                        Decline
                       </button>
                     </div>
-                  </div>
-                ) : (
-                  <div className="flex gap-2 mt-2">
-                    <button
-                      onClick={() => {
-                        setConfirm({ uuid: p.uuid, decision: "approve" });
-                        setReasonText("");
-                        setErr(null);
-                      }}
-                      className="flex-1 py-1.5 rounded-lg text-xs font-semibold"
-                      style={{ background: "var(--spark-lime)", color: "var(--spark-on-accent)" }}
-                    >
-                      {`Approve +${p.minutesRequested}m`}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setConfirm({ uuid: p.uuid, decision: "decline" });
-                        setReasonText("");
-                        setErr(null);
-                      }}
-                      className="flex-1 py-1.5 rounded-lg text-xs font-semibold"
-                      style={{
-                        background: "transparent",
-                        color: "var(--spark-orange)",
-                        border: "1px solid var(--spark-border)",
-                      }}
-                    >
-                      Decline
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Announcements feed (for both Brand Clients & Admins) */}
-        {announcements.length > 0 && (
-          <div className="px-3 pt-3">
-            <p className="label-mini px-1 mb-1">ANNOUNCEMENTS</p>
-            {announcements.slice(0, 8).map((a) => (
-              <div
-                key={a.uuid}
-                className="p-2.5 mb-2 rounded-xl"
-                style={{
-                  background: "var(--spark-surface-2, var(--spark-bg))",
-                  border: "1px solid var(--spark-border)",
-                }}
-              >
-                <p className="text-xs font-semibold" style={{ color: "var(--spark-text)" }}>
-                  {a.title}
-                </p>
-                {a.body ? (
-                  <p
-                    className="text-xs mt-1 whitespace-pre-wrap leading-snug"
-                    style={{ color: "var(--spark-text-secondary)" }}
-                  >
-                    {a.body}
-                  </p>
-                ) : null}
-                <p className="text-[10px] mt-1" style={{ color: "var(--spark-text-meta)" }}>
-                  {a.publishedAt ? ago(a.publishedAt) : "Published"}
-                  {a.createdByName ? ` · ${a.createdByName}` : ""}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Recent feed */}
-        <div className="px-3 py-3">
-          {(pending.length > 0 || announcements.length > 0) && feed.length > 0 && (
-            <p className="label-mini px-1 mb-1">RECENT</p>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
-          {loading ? (
-            <p className="px-1 py-6 text-center text-xs text-base-content/50">Loading…</p>
-          ) : feed.length === 0 && pending.length === 0 && announcements.length === 0 ? (
-            <p className="px-1 py-8 text-center text-xs text-base-content/50">
-              {isAdmin ? "You're all caught up." : "No announcements yet."}
-            </p>
-          ) : (
-            feed.map((n) => (
-              <div
-                key={n.uuid}
-                className="group flex gap-2.5 px-1 py-2"
-                style={{ borderBottom: "1px solid rgba(var(--spark-ink-rgb),0.04)" }}
+
+          {/* Announcements feed (for both Brand Clients & Admins) */}
+          {showAnnouncements && (
+            <div className="px-3 pt-3">
+              <p
+                className="text-[11px] font-medium px-1 mb-1.5"
+                style={{ color: "var(--spark-text-meta)" }}
               >
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold truncate">{n.title}</p>
-                  {n.body ? (
-                    <p className="text-xs mt-0.5" style={{ color: "var(--spark-text-secondary)" }}>
-                      {n.body}
+                Workspace announcements
+              </p>
+              {announcements.slice(0, 8).map((a) => (
+                <div
+                  key={a.uuid}
+                  className="p-2.5 mb-2 rounded-xl"
+                  style={{
+                    background: "var(--spark-surface-2)",
+                    border: "1px solid var(--spark-border)",
+                  }}
+                >
+                  <p
+                    className="text-xs font-semibold"
+                    style={{ color: "var(--spark-text)" }}
+                  >
+                    {a.title}
+                  </p>
+                  {a.body ? (
+                    <p
+                      className="text-xs mt-1 whitespace-pre-wrap leading-snug"
+                      style={{ color: "var(--spark-text-secondary)" }}
+                    >
+                      {a.body}
                     </p>
                   ) : null}
-                  <p className="text-[10px] mt-0.5 text-base-content/40">{ago(n.createdAt)}</p>
+                  <p
+                    className="text-[10.5px] mt-1"
+                    style={{ color: "var(--spark-text-meta)" }}
+                  >
+                    {a.publishedAt ? ago(a.publishedAt) : "Published"}
+                    {a.createdByName ? ` · ${a.createdByName}` : ""}
+                  </p>
                 </div>
-                <button
-                  onClick={() => void clear(n.uuid)}
-                  title="Clear this notification"
-                  aria-label="Clear notification"
-                  className="shrink-0 self-start w-5 h-5 rounded-full text-base-content/40 hover:text-error hover:bg-base-300/40 flex items-center justify-center leading-none"
-                >
-                  ×
-                </button>
-              </div>
-            ))
+              ))}
+            </div>
           )}
+
+          {/* Recent notifications feed */}
+          <div className="px-3 py-3">
+            {(showPending || showAnnouncements) && visibleFeed.length > 0 && (
+              <p
+                className="text-[11px] font-medium px-1 mb-1.5"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Recent
+              </p>
+            )}
+            {loading ? (
+              <p
+                className="px-1 py-6 text-center text-xs"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                Loading…
+              </p>
+            ) : !hasVisibleContent ? (
+              <p
+                className="px-1 py-8 text-center text-xs"
+                style={{ color: "var(--spark-text-meta)" }}
+              >
+                {emptyMessage}
+              </p>
+            ) : (
+              <div className="space-y-1">
+                {visibleFeed.map((n) => {
+                  const href = resolveNotificationHref(n, { isAdmin });
+                  const isUnread = !n.read;
+                  return (
+                    <div
+                      key={n.uuid}
+                      data-testid={`notif-row-${n.uuid}`}
+                      data-unread={isUnread ? "true" : "false"}
+                      className="group flex items-start gap-1.5 rounded-xl transition-colors"
+                      style={{
+                        background: isUnread
+                          ? "var(--spark-surface-2)"
+                          : "transparent",
+                        border: isUnread
+                          ? "1px solid var(--spark-border)"
+                          : "1px solid transparent",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleNotificationClick(n)}
+                        className="flex-1 min-w-0 flex items-start gap-2.5 px-2.5 py-2.5 text-left rounded-xl cursor-pointer transition-colors hover:bg-[rgba(var(--spark-ink-rgb),0.04)]"
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                        }}
+                      >
+                        <span
+                          className="mt-1.5 h-2 w-2 rounded-full shrink-0"
+                          aria-label={isUnread ? "Unread" : undefined}
+                          style={{
+                            background: isUnread
+                              ? "var(--spark-orange)"
+                              : "transparent",
+                          }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-1.5">
+                            <p
+                              className={`text-xs leading-snug ${isUnread ? "font-semibold" : "font-medium"}`}
+                              style={{
+                                color: isUnread
+                                  ? "var(--spark-text)"
+                                  : "var(--spark-text-secondary)",
+                              }}
+                            >
+                              {n.title}
+                            </p>
+                            {href ? (
+                              <ArrowUpRight
+                                size={13}
+                                strokeWidth={1.9}
+                                className="shrink-0 mt-0.5 opacity-60 group-hover:opacity-100 transition-opacity"
+                                style={{ color: "var(--spark-text-meta)" }}
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                          </div>
+                          {n.body ? (
+                            <p
+                              className="text-xs mt-0.5 leading-snug"
+                              style={{ color: "var(--spark-text-secondary)" }}
+                            >
+                              {n.body}
+                            </p>
+                          ) : null}
+                          <p
+                            className="text-[10.5px] mt-1 tab-num"
+                            style={{ color: "var(--spark-text-meta)" }}
+                          >
+                            {ago(n.createdAt)}
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid={`notif-dismiss-${n.uuid}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void clear(n.uuid);
+                        }}
+                        title="Dismiss notification"
+                        aria-label="Dismiss notification"
+                        className="shrink-0 self-start mt-1 mr-1 w-11 h-11 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.08)]"
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          color: "var(--spark-text-meta)",
+                        }}
+                      >
+                        <X size={14} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

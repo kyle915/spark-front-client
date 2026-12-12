@@ -27,7 +27,11 @@ const Card: React.FC<{
   const color = kindColor(m.kind);
   const readMins = Math.max(1, Math.round(m.body.split(/\s+/).filter(Boolean).length / 200));
   return (
-    <div className="spark-card hov p-5 cursor-pointer" onClick={onOpen}>
+    <button
+      type="button"
+      onClick={onOpen}
+      className="spark-card hov p-5 cursor-pointer text-left w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--spark-lime)]"
+    >
       <div className="flex items-center justify-between mb-2">
         <span
           className="mono text-[10px]"
@@ -61,7 +65,7 @@ const Card: React.FC<{
           ~{readMins} MIN READ
         </span>
       </div>
-    </div>
+    </button>
   );
 };
 
@@ -145,33 +149,35 @@ const AcademyInner: React.FC<{ tenantId: string; isAdmin: boolean }> = ({
         }
       />
 
-      <div className="spark-card p-4 flex flex-wrap items-center gap-2">
-        <span className="label-mini mr-2">KIND</span>
-        <button
-          onClick={() => setKindFilter("all")}
-          className="chip chip-muted"
-          style={
-            kindFilter === "all"
-              ? { outline: "1.5px solid currentColor" }
-              : undefined
-          }
+      <div className="spark-card p-4 flex flex-wrap items-center gap-3">
+        <span className="label-mini">KIND</span>
+        <div
+          className="pill-group flex-wrap"
+          role="tablist"
+          aria-label="Filter modules by kind"
         >
-          All
-        </button>
-        {kinds.map((k) => (
           <button
-            key={k}
-            onClick={() => setKindFilter(k)}
-            className="chip chip-lime"
-            style={
-              kindFilter === k
-                ? { outline: "1.5px solid currentColor" }
-                : undefined
-            }
+            type="button"
+            role="tab"
+            aria-selected={kindFilter === "all"}
+            onClick={() => setKindFilter("all")}
+            className={`pill-btn ${kindFilter === "all" ? "on" : ""}`}
           >
-            {kindLabel(k)}
+            All
           </button>
-        ))}
+          {kinds.map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={kindFilter === k}
+              onClick={() => setKindFilter(k)}
+              className={`pill-btn ${kindFilter === k ? "on" : ""}`}
+            >
+              {kindLabel(k)}
+            </button>
+          ))}
+        </div>
         <span className="flex-1" />
         <input
           value={search}
@@ -193,17 +199,23 @@ const AcademyInner: React.FC<{ tenantId: string; isAdmin: boolean }> = ({
         modules.length === 0 ? (
           isAdmin ? (
             <SparkEmptyState
+              illustration="academy"
               title="No modules yet"
               body='Build the first one on Manage — "Liquid Death · Brand 101" is a good start.'
             />
           ) : (
             <SparkEmptyState
+              illustration="academy"
               title="No modules yet"
               body="Your Ignite RMM hasn't published any training modules yet."
             />
           )
         ) : (
-          <SparkEmptyState title="No modules match these filters." />
+          <SparkEmptyState
+            illustration="academy"
+            illustrationSize="sm"
+            title="No modules match these filters."
+          />
         )
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -229,10 +241,16 @@ export default function SparkAcademy() {
       <Suspense
         fallback={
           <div
-            className="text-xs py-12"
-            style={{ color: "var(--spark-text-meta)" }}
+            className="space-y-4 max-w-5xl py-4"
+            aria-busy="true"
+            aria-label="Loading academy"
           >
-            Loading academy…
+            <div className="skeleton-block h-8 w-56 rounded-lg" />
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="skeleton-block h-36 rounded-xl" />
+              ))}
+            </div>
           </div>
         }
       >

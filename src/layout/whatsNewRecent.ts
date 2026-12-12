@@ -12,6 +12,17 @@ export { RECENT_CLIENT_WHATS_NEW } from "./whatsNewClientRecent";
  */
 export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s45o",
+    date: "December 11, 2026",
+    title: "Wave 15 Platform Reliability, Security, Ops Triage & Studio Assets: Case Drop 500 Fix, Hypercorn Async Unblocking, O(1) Crons, Compliance Triage Studio, Job Pay/Hours Persistence & Public Parity",
+    staffOnly: true,
+    items: [
+      "Backend Security, Stability & Hypercorn Concurrency: fixed the live Case Drop QR photo upload HTTP 500 (corrected `upload_bytes` argument order + pre-read size guard), replaced spoofable `X-Forwarded-For` IP reads in Training Hub & Pilot with trusted right-most `client_ip`, added per-IP/token 429 rate limits on public recap comments/sign-off and BI CSV exports, wrapped public approvals in `transaction.atomic()` + `select_for_update()`, removed raw exception leakage on public 500s, fast-pathed non-JWT requests in `django_jwt_middleware` off-thread, converted remaining sync public PDFs, 7 Cloud Tasks, OCR/HEIC/MCP, and cron views (plus async-aware `_heartbeat`) to `async def` + `run_offthread`, and batched shift SMS + walk-up draft reminders into O(1) queries with advisory locks and per-run opt-out memoization.",
+      "Ops Workflows, Admin AI & Job Management: added `UpdateJobInput` `hourlyRate` & `totalHours` persistence in `EditJobModal`, wired Applied/Accepted/Declined applicant filters, retired the localStorage-only Job Brief editor, stopped hardcoding 21+ TABC on non-alcohol brands, upgraded `SparkJobs` KPI filters and `PublicJobBoard` (Open shifts only, search, repeat-BA contact memory, estimated payout total), shipped `SparkComplianceQueue` Side-by-Side Preview Triage Studio + Bulk Verify/AI Scan + BA profile click-through, fixed `SparkPendingAmbassadors` mobile dock overlap & cards, persisted `SparkNewClient` AI Brand Kit notes + `linkedSheetUrl` + default RMM + 1-click Open Brand Workspace, fixed `SparkPeople` Light Mode report toggles, migrated `SparkAnnouncements` to `SparkOverlay` with audience filters, polished `SparkSettings`, and added admin-only `ops_ba_schedule_conflicts` + exact full-queryset SLA counts + Spark MCP distributor guards and Wave 14 forecast/driver parity.",
+      "Studio Visuals, Consumer Rebates & Leave-Behind Parity: shipped 11 bespoke transparent & editorial WebP artworks (consumer receipt scan, rebate reward, pitch passcode folio, BA verified credential seal, academy empty state, 4 activation channel miniatures, and 2 labeled Brand Kit Studio specimen plates), upgraded `CampaignUpload`/`ReceiptUpload` to a light-paper shell with auto-expanding `needs_eyes` optional fields, added a screenshot-ready Verified Brand Ambassador Credential Card on `TrainingHub`, upgraded `PublicPitch` Presentation Mode to a dark-stage projector frame, flattened the last 4 nested outer-frame public wrappers, and added editorial hero spreads, triptychs, skeletons, and `PublicDeadLink` across public leave-behinds and Academy.",
+    ],
+  },
+  {
     id: "2026-12-11s44o",
     date: "December 11, 2026",
     title: "Wave 14 Analytics & Perf: Distributor/Archive/Math Fixes, Off-Thread Caching, Goal Forecasts, Driver Chips, Banner-Normalized BA Leaderboard & Waterfall Elimination",
@@ -540,6 +551,8 @@ export const RECENT_STAFF_WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 export const RECENT_WHATS_NEW_ORDER: readonly string[] = [
+  "2026-12-11s45o",
+  "2026-12-11s45",
   "2026-12-11s44o",
   "2026-12-11s44",
   "2026-12-11s43o",

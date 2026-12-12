@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { ChevronDown } from "lucide-react";
 import useTenantPublic from "@/public/form/hooks/useTenantPublic";
 import { gqlRequest } from "@/public/api/graphqlClient";
 import { QUERY_PUBLIC_TENANT_THEME } from "@/public/api/queries/PublicThemeTenant.query";
+import PublicDeadLink from "@/public/PublicDeadLink";
+import { SparkIllustration } from "@/shared/SparkIllustration";
+import {
+  inkOnAccent,
+  safeButtonAccent,
+} from "@/components/pages/checkin/checkinStyles";
 import {
   RECEIPT_UPLOAD_PREP,
   prepareImageForUpload,
@@ -63,6 +70,7 @@ type CampaignInfo = {
 
 type PrecheckResult = {
   status?: string;
+  confidence?: number | null;
   summary?: string;
   storeName?: string;
   purchaseDate?: string;
@@ -170,6 +178,7 @@ const CampaignUpload: React.FC = () => {
   const [consumerName, setConsumerName] = useState("");
   const [consumerEmail, setConsumerEmail] = useState("");
   const [consumerPhone, setConsumerPhone] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   // Optional demo-attribution & stateless claim-status query params.
   const initialQuery = useMemo(() => {
@@ -262,7 +271,7 @@ const CampaignUpload: React.FC = () => {
     }
     let cancelled = false;
     async function loadTheme() {
-      for (const scheme of ["DARK", "LIGHT"]) {
+      for (const scheme of ["LIGHT", "DARK"]) {
         try {
           const result = await gqlRequest<{
             tenantThemePublic: { cssVariables: Record<string, string> } | null;
@@ -355,6 +364,7 @@ const CampaignUpload: React.FC = () => {
     setPurchaseDate("");
     setAmount("");
     setProduct("");
+    setDetailsOpen(false);
     syncClaimUrlParam(null);
   }, [syncClaimUrlParam]);
 
@@ -429,6 +439,15 @@ const CampaignUpload: React.FC = () => {
             filledAny = true;
           }
           setPrecheckAutoFilled(filledAny);
+          const lowConfidence =
+            pc.status === "needs_eyes" ||
+            pc.status === "low_confidence" ||
+            (typeof pc.confidence === "number" &&
+              Number.isFinite(pc.confidence) &&
+              pc.confidence < 0.7);
+          if (lowConfidence) {
+            setDetailsOpen(true);
+          }
         } catch {
           // Advisory only — never block submission if precheck fails on weak LTE.
         } finally {
@@ -539,28 +558,45 @@ const CampaignUpload: React.FC = () => {
     syncClaimUrlParam,
   ]);
 
+  const accentBg = safeButtonAccent(brandVars?.["--color-primary"] ?? "#14160f");
+  const accentInk = inkOnAccent(accentBg);
+
   // ── render ────────────────────────────────────────────────────────────
   if (loading) {
     return (
       <Shell>
-        <p className="text-sm text-stone-500">Loading…</p>
+        <div
+          aria-busy="true"
+          aria-label="Loading rebate"
+          className="space-y-5"
+        >
+          <div className="space-y-2.5">
+            <div className="skeleton-block h-3 w-28 rounded" />
+            <div className="skeleton-block h-7 w-3/4 rounded-md" />
+            <div className="skeleton-block h-4 w-full rounded" />
+            <div className="skeleton-block h-6 w-36 rounded-md" />
+          </div>
+          <div className="skeleton-block h-44 w-full rounded-xl" />
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="skeleton-block h-10 rounded-lg" />
+              <div className="skeleton-block h-10 rounded-lg" />
+            </div>
+            <div className="skeleton-block h-11 w-full rounded-lg" />
+          </div>
+          <div className="skeleton-block h-12 w-full rounded-lg" />
+        </div>
       </Shell>
     );
   }
 
   if (loadErr) {
     return (
-      <Shell>
-        <h1
-          className="display text-2xl font-bold mb-3"
-          style={{ letterSpacing: "-0.025em", color: "#14160f" }}
-        >
-          This rebate isn't available.
-        </h1>
-        <p className="text-sm" style={{ color: "rgba(20, 22, 15, 0.74)" }}>
-          {loadErr.message}
-        </p>
-      </Shell>
+      <PublicDeadLink
+        eyebrow="Consumer Rebate"
+        title="This rebate isn't available"
+        message={loadErr.message}
+      />
     );
   }
 
@@ -617,16 +653,20 @@ const CampaignUpload: React.FC = () => {
       <Shell
         logoUrl={resolvedLogoUrl}
         brand={campaign?.brandName}
-        brandVars={brandVars}
         heroImageUrl={campaign?.heroImage}
       >
+        {!isRejected && !claimErr ? (
+          <SparkIllustration
+            kind="rebate-reward"
+            size="md"
+            className="mx-auto mb-4"
+          />
+        ) : null}
         <div className="flex items-center justify-between gap-2 mb-2">
           <p
             className="mono text-[10px] font-semibold uppercase tracking-[0.18em]"
             style={{
-              color: isRejected
-                ? "#a8340f"
-                : pick(brandVars, "--color-success", "#2b4c08"),
+              color: isRejected ? "#a8340f" : "#2b4c08",
             }}
           >
             {isRejected
@@ -723,16 +763,8 @@ const CampaignUpload: React.FC = () => {
                     style={
                       complete
                         ? {
-                            background: pick(
-                              brandVars,
-                              "--color-primary",
-                              "#14160f",
-                            ),
-                            color: pick(
-                              brandVars,
-                              "--color-primary-content",
-                              "#ffffff",
-                            ),
+                            background: accentBg,
+                            color: accentInk,
                           }
                         : {
                             background: "#ffffff",
@@ -803,12 +835,8 @@ const CampaignUpload: React.FC = () => {
             style={
               isRejected
                 ? {
-                    background: pick(brandVars, "--color-primary", "#14160f"),
-                    color: pick(
-                      brandVars,
-                      "--color-primary-content",
-                      "#ffffff",
-                    ),
+                    background: accentBg,
+                    color: accentInk,
                   }
                 : {
                     background: "transparent",
@@ -835,11 +863,22 @@ const CampaignUpload: React.FC = () => {
         : "Upload your receipt");
   const description = rebateDescription(slug, campaign?.description);
 
+  const scannedSummaryParts = [storeName.trim(), amount.trim(), purchaseDate.trim()]
+    .filter(Boolean);
+  const hasAnyOptionalDetail = Boolean(
+    storeName.trim() ||
+      purchaseDate.trim() ||
+      amount.trim() ||
+      product.trim() ||
+      consumerName.trim() ||
+      consumerEmail.trim() ||
+      consumerPhone.trim(),
+  );
+
   return (
     <Shell
       logoUrl={resolvedLogoUrl}
       brand={brand}
-      brandVars={brandVars}
       heroImageUrl={campaign?.heroImage}
     >
       <div className="flex items-start justify-between gap-4 mb-4">
@@ -847,20 +886,19 @@ const CampaignUpload: React.FC = () => {
           <p
             className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-1"
             style={{
-              color: pick(brandVars, "--color-base-content", "#4a4e42"),
-              opacity: 0.65,
+              color: "#5c6154",
             }}
           >
             {brand ? `${brand} · ` : ""}REBATE
           </p>
           <h1
             className="display text-2xl font-bold mb-1"
-            style={{ letterSpacing: "-0.025em" }}
+            style={{ letterSpacing: "-0.025em", color: "#14160f" }}
           >
             {headline}
           </h1>
           {description && (
-            <p className="text-sm mb-2 leading-relaxed" style={{ opacity: 0.78 }}>
+            <p className="text-sm mb-2 leading-relaxed" style={{ color: "#4a4e42" }}>
               {description}
             </p>
           )}
@@ -869,8 +907,8 @@ const CampaignUpload: React.FC = () => {
             <div
               className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold tab-num"
               style={{
-                background: pick(brandVars, "--color-primary", "#14160f"),
-                color: pick(brandVars, "--color-primary-content", "#ffffff"),
+                background: accentBg,
+                color: accentInk,
               }}
             >
               {reward} reward
@@ -885,8 +923,8 @@ const CampaignUpload: React.FC = () => {
             alt={campaign?.product || "Product"}
             className="w-20 h-20 rounded-xl object-contain flex-shrink-0 p-1"
             style={{
-              background: pick(brandVars, "--color-base-100", "#ffffff"),
-              border: `1px solid ${pick(brandVars, "--color-neutral", "#dcddd5")}`,
+              background: "#ffffff",
+              border: "1px solid #dcddd5",
             }}
           />
         )}
@@ -929,9 +967,10 @@ const CampaignUpload: React.FC = () => {
           ) : (
             <div className="space-y-2">
               <label
-                className="flex flex-col items-center justify-center gap-2 rounded-xl py-10 cursor-pointer"
-                style={{ border: "2px dashed #c8cac0", background: "#f6f6f2" }}
+                className="flex flex-col items-center justify-center gap-2 rounded-xl py-7 px-4 cursor-pointer text-center"
+                style={{ border: "2px dashed #c8cac0", background: "#fafaf7" }}
               >
+                <SparkIllustration kind="receipts" size="md" className="mx-auto mb-1" />
                 <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
                   Choose from photo library
                 </span>
@@ -1037,9 +1076,9 @@ const CampaignUpload: React.FC = () => {
                   style={
                     active
                       ? {
-                          background: pick(brandVars, "--color-primary", "#14160f"),
-                          color: pick(brandVars, "--color-primary-content", "#ffffff"),
-                          border: `1px solid ${pick(brandVars, "--color-primary", "#14160f")}`,
+                          background: accentBg,
+                          color: accentInk,
+                          border: `1px solid ${accentBg}`,
                         }
                       : {
                           background: "#ffffff",
@@ -1070,77 +1109,131 @@ const CampaignUpload: React.FC = () => {
           </Field>
         </div>
 
-        <TextField
-          label="Store"
-          value={storeName}
-          onChange={(v) => {
-            touchedFieldsRef.current.add("storeName");
-            setStoreName(v);
+        <div
+          className="rounded-xl overflow-hidden"
+          style={{
+            background: "#fafaf7",
+            border: "1px solid #e4e5dd",
           }}
-          placeholder="Where did you buy it?"
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Purchase date">
-            <input
-              type="date"
-              value={purchaseDate}
-              onChange={(e) => {
-                touchedFieldsRef.current.add("purchaseDate");
-                setPurchaseDate(e.target.value);
-              }}
-              className={CONTROL_CLS}
-            />
-          </Field>
-          <TextField
-            label="Amount"
-            value={amount}
-            onChange={(v) => {
-              touchedFieldsRef.current.add("amount");
-              setAmount(v);
-            }}
-            placeholder="$0.00"
-          />
-        </div>
-        <TextField
-          label="Product"
-          value={product}
-          onChange={(v) => {
-            touchedFieldsRef.current.add("product");
-            setProduct(v);
-          }}
-          placeholder="What did you buy?"
-        />
-
-        <div className="pt-3" style={{ borderTop: "1px solid #ecece6" }}>
-          <p className={LABEL_CLS + " mt-1 mb-2"}>Your details (optional)</p>
-          <div className="space-y-3">
-            <TextField
-              label="Name"
-              value={consumerName}
-              onChange={setConsumerName}
-              placeholder="Your name"
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Email">
-                <input
-                  type="email"
-                  value={consumerEmail}
-                  onChange={(e) => setConsumerEmail(e.target.value)}
-                  placeholder="you@email.com"
-                  className={CONTROL_CLS}
-                />
-              </Field>
-              <Field label="Phone">
-                <input
-                  type="tel"
-                  value={consumerPhone}
-                  onChange={(e) => setConsumerPhone(e.target.value)}
-                  placeholder="(555) 555-5555"
-                  className={CONTROL_CLS}
-                />
-              </Field>
+        >
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            aria-controls="campaign-optional-details"
+            onClick={() => setDetailsOpen((prev) => !prev)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer"
+            style={{ background: "transparent", color: "#14160f" }}
+          >
+            <div className="min-w-0">
+              <span className="block text-sm font-semibold">
+                {precheckAutoFilled || hasAnyOptionalDetail
+                  ? "Edit scanned details"
+                  : "Add optional details"}
+              </span>
+              <span
+                className="block text-xs mt-0.5 truncate"
+                style={{ color: "#5c6154" }}
+              >
+                {scannedSummaryParts.length > 0
+                  ? scannedSummaryParts.join(" · ")
+                  : "Store, date, amount, product & contact (optional)"}
+              </span>
             </div>
-          </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={2}
+              aria-hidden
+              className="shrink-0 transition-transform"
+              style={{
+                color: "#5c6154",
+                transform: detailsOpen ? "rotate(180deg)" : "rotate(0deg)",
+              }}
+            />
+          </button>
+
+          {detailsOpen ? (
+            <div
+              id="campaign-optional-details"
+              className="px-4 pb-4 pt-3 space-y-4"
+              style={{
+                background: "#ffffff",
+                borderTop: "1px solid #e4e5dd",
+              }}
+            >
+              <TextField
+                label="Store"
+                value={storeName}
+                onChange={(v) => {
+                  touchedFieldsRef.current.add("storeName");
+                  setStoreName(v);
+                }}
+                placeholder="Where did you buy it?"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Purchase date">
+                  <input
+                    type="date"
+                    value={purchaseDate}
+                    onChange={(e) => {
+                      touchedFieldsRef.current.add("purchaseDate");
+                      setPurchaseDate(e.target.value);
+                    }}
+                    className={CONTROL_CLS}
+                  />
+                </Field>
+                <TextField
+                  label="Amount"
+                  value={amount}
+                  onChange={(v) => {
+                    touchedFieldsRef.current.add("amount");
+                    setAmount(v);
+                  }}
+                  placeholder="$0.00"
+                />
+              </div>
+              <TextField
+                label="Product"
+                value={product}
+                onChange={(v) => {
+                  touchedFieldsRef.current.add("product");
+                  setProduct(v);
+                }}
+                placeholder="What did you buy?"
+              />
+
+              <div className="pt-3" style={{ borderTop: "1px solid #ecece6" }}>
+                <p className={LABEL_CLS + " mt-1 mb-2"}>Your details (optional)</p>
+                <div className="space-y-3">
+                  <TextField
+                    label="Name"
+                    value={consumerName}
+                    onChange={setConsumerName}
+                    placeholder="Your name"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Field label="Email">
+                      <input
+                        type="email"
+                        value={consumerEmail}
+                        onChange={(e) => setConsumerEmail(e.target.value)}
+                        placeholder="you@email.com"
+                        className={CONTROL_CLS}
+                      />
+                    </Field>
+                    <Field label="Phone">
+                      <input
+                        type="tel"
+                        value={consumerPhone}
+                        onChange={(e) => setConsumerPhone(e.target.value)}
+                        placeholder="(555) 555-5555"
+                        className={CONTROL_CLS}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {submitErr && (
@@ -1161,8 +1254,8 @@ const CampaignUpload: React.FC = () => {
           disabled={submitting || preparing || !file || !payoutHandle.trim()}
           className="w-full px-5 py-3 rounded-lg text-sm font-semibold transition cursor-pointer"
           style={{
-            background: pick(brandVars, "--color-primary", "#14160f"),
-            color: pick(brandVars, "--color-primary-content", "#ffffff"),
+            background: accentBg,
+            color: accentInk,
             opacity: submitting || preparing || !file || !payoutHandle.trim() ? 0.42 : 1,
           }}
         >
@@ -1222,19 +1315,6 @@ function formatReward(raw: string | null | undefined): string {
   return trimmed;
 }
 
-// Resolve a brand color as a real value, never a CSS var() fallback: the app
-// ships a site-wide DaisyUI default theme (src/index.css, near-black) that
-// always defines --color-base-200 etc. at :root, so var(--color-x, <literal>)
-// never actually falls through — it silently resolves to Spark's own dark
-// admin-console theme instead of this page's intended neutral stone/white.
-function pick(
-  vars: Record<string, string> | null | undefined,
-  key: string,
-  fallback: string,
-): string {
-  return vars?.[key] || fallback;
-}
-
 const LABEL_CLS =
   "block mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#4a4e42] mb-1.5";
 const CONTROL_CLS =
@@ -1271,15 +1351,23 @@ const Shell: React.FC<{
   children: React.ReactNode;
   logoUrl?: string | null;
   brand?: string;
-  brandVars?: Record<string, string> | null;
   heroImageUrl?: string | null;
-}> = ({ children, logoUrl, brand, brandVars, heroImageUrl }) => (
+}> = ({ children, logoUrl, brand, heroImageUrl }) => (
   <div
-    data-theme="spark-v2"
+    data-theme="light"
     data-spark-mode="light"
     className="min-h-dvh"
     style={{
-      background: pick(brandVars, "--color-base-200", "#f6f6f2"),
+      ["--spark-bg" as string]: "#fafaf7",
+      ["--spark-surface" as string]: "#ffffff",
+      ["--spark-surface-2" as string]: "#f4f4ee",
+      ["--spark-ink" as string]: "#14160f",
+      ["--spark-text" as string]: "#14160f",
+      ["--spark-text-secondary" as string]: "#4a4e42",
+      ["--spark-text-meta" as string]: "#5c6154",
+      ["--spark-border" as string]: "#dcddd5",
+      background: "#fafaf7",
+      color: "#14160f",
       colorScheme: "light",
       paddingBottom: "env(safe-area-inset-bottom, 0px)",
     }}
@@ -1308,7 +1396,7 @@ const Shell: React.FC<{
         ) : (
           <p
             className="mono text-[11px] uppercase tracking-[0.2em] font-semibold"
-            style={{ color: pick(brandVars, "--color-base-content", "#4a4e42") }}
+            style={{ color: "#4a4e42" }}
           >
             {brand || ""}
           </p>
@@ -1317,9 +1405,9 @@ const Shell: React.FC<{
       <div
         className="rounded-xl p-6 sm:p-8"
         style={{
-          background: pick(brandVars, "--color-base-100", "#ffffff"),
-          border: `1px solid ${pick(brandVars, "--color-neutral", "#dcddd5")}`,
-          color: pick(brandVars, "--color-base-content", "#14160f"),
+          background: "#ffffff",
+          border: "1px solid #dcddd5",
+          color: "#14160f",
         }}
       >
         {children}
@@ -1327,8 +1415,7 @@ const Shell: React.FC<{
       <p
         className="mt-6 text-xs text-center"
         style={{
-          color: pick(brandVars, "--color-base-content", "#5c6154"),
-          opacity: 0.68,
+          color: "#5c6154",
         }}
       >
         <a

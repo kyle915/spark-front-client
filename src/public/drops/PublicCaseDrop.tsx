@@ -9,6 +9,8 @@ import {
   PackageCheck,
   Truck,
 } from "lucide-react";
+import PublicDeadLink from "@/public/PublicDeadLink";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   RECEIPT_UPLOAD_PREP,
   prepareImageForUpload,
@@ -97,8 +99,10 @@ export const CaseDropCardView: React.FC<{
 
   return (
     <main
+      data-theme="spark-v2"
+      data-spark-mode="light"
       className="min-h-[100dvh] flex items-start justify-center px-4 py-8 sm:py-12"
-      style={{ background: "#faf7f1", color: "#14160f" }}
+      style={{ background: "#f6f6f2", color: "#14160f", colorScheme: "light" }}
     >
       <div
         data-testid="public-case-drop-card"
@@ -109,27 +113,30 @@ export const CaseDropCardView: React.FC<{
         }}
       >
         <div
-          className="px-5 py-4 space-y-1"
+          className="px-5 py-4 flex items-center justify-between gap-3"
           style={{
             borderBottom: "1px solid #e2e4d8",
             background: "#f5f6f0",
           }}
         >
-          <p
-            className="text-[11px] font-semibold uppercase tracking-[0.14em] m-0"
-            style={{ color: accent }}
-          >
-            {info.brandName || "Spark"} · Case Drop Delivery
-          </p>
-          <h1 className="text-xl font-bold leading-snug m-0">
-            {info.venueName}
-          </h1>
-          {locationLine ? (
-            <p className="text-xs flex items-start gap-1.5 m-0 pt-0.5" style={{ color: "#5c6154" }}>
-              <MapPin size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{locationLine}</span>
+          <div className="space-y-1 min-w-0">
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.14em] m-0"
+              style={{ color: accent }}
+            >
+              {info.brandName || "Spark"} · Case Drop Delivery
             </p>
-          ) : null}
+            <h1 className="text-xl font-bold leading-snug m-0">
+              {info.venueName}
+            </h1>
+            {locationLine ? (
+              <p className="text-xs flex items-start gap-1.5 m-0 pt-0.5" style={{ color: "#5c6154" }}>
+                <MapPin size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{locationLine}</span>
+              </p>
+            ) : null}
+          </div>
+          <SparkIllustration kind="channel-field" size="xs" className="shrink-0" />
         </div>
 
         <div className="p-5 space-y-4">
@@ -585,30 +592,52 @@ const PublicCaseDrop: React.FC = () => {
   if (loading) {
     return (
       <main
-        className="min-h-[100dvh] flex items-center justify-center px-4"
-        style={{ background: "#faf7f1", color: "#5c6154" }}
+        data-theme="spark-v2"
+        data-spark-mode="light"
+        className="min-h-[100dvh] flex items-start justify-center px-4 py-8 sm:py-12"
+        style={{ background: "#f6f6f2", color: "#14160f", colorScheme: "light" }}
+        aria-busy="true"
+        aria-label="Loading delivery card"
       >
-        <p className="text-sm">Loading delivery card…</p>
+        <div
+          className="w-full max-w-md rounded-2xl overflow-hidden"
+          style={{ background: "#ffffff", border: "1px solid #e2e4d8" }}
+        >
+          <div
+            className="px-5 py-4 space-y-2"
+            style={{ borderBottom: "1px solid #e2e4d8", background: "#f5f6f0" }}
+          >
+            <div className="skeleton-block rounded" style={{ height: 11, width: 150 }} />
+            <div className="skeleton-block rounded-md" style={{ height: 24, width: "72%" }} />
+            <div className="skeleton-block rounded" style={{ height: 12, width: "58%" }} />
+          </div>
+          <div className="p-5 space-y-4">
+            <div className="flex gap-2">
+              <div className="skeleton-block rounded-full" style={{ height: 24, width: 84 }} />
+              <div className="skeleton-block rounded-full" style={{ height: 24, width: 112 }} />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="skeleton-block rounded-xl" style={{ height: 40 }} />
+              <div className="skeleton-block rounded-xl" style={{ height: 40 }} />
+            </div>
+            <div className="space-y-2.5">
+              <div className="skeleton-block rounded-xl" style={{ height: 40 }} />
+              <div className="skeleton-block rounded-xl" style={{ height: 40 }} />
+            </div>
+            <div className="skeleton-block rounded-xl" style={{ height: 48 }} />
+          </div>
+        </div>
       </main>
     );
   }
 
   if (loadError || !info) {
     return (
-      <main
-        className="min-h-[100dvh] flex items-center justify-center px-4"
-        style={{ background: "#faf7f1", color: "#14160f" }}
-      >
-        <div
-          className="max-w-sm w-full rounded-2xl p-6 text-center space-y-2"
-          style={{ background: "#ffffff", border: "1px solid #e2e4d8" }}
-        >
-          <h1 className="text-lg font-bold m-0">Delivery link unavailable</h1>
-          <p className="text-xs m-0" style={{ color: "#5c6154" }}>
-            {loadError || "This link could not be loaded."}
-          </p>
-        </div>
-      </main>
+      <PublicDeadLink
+        eyebrow="Case Drop Delivery"
+        title="Delivery link unavailable."
+        message={loadError || "This link could not be loaded."}
+      />
     );
   }
 

@@ -22,6 +22,10 @@ const AskAiModal = lazy(loadAskAiModal);
  * authenticated layout shell. Available to BOTH Brand Clients and Ignite Admins
  * on every page, and triggered via the floating pill, ⌘J / Ctrl+J, Jump (⌘K),
  * the mobile dock, StoreSheet, or any contextual Ask Spark link.
+ *
+ * Once opened, the active panel stays mounted (hidden via CSS when minimized)
+ * so toggling ⌘J preserves half-typed composer drafts, scroll position, and the
+ * active thread without triggering redundant network-only reloads.
  */
 export default function AskSparkHost() {
   const location = useLocation();
@@ -30,14 +34,22 @@ export default function AskSparkHost() {
   const handoffTimerRef = useRef<number | null>(null);
   const [state, setState] = useState<{
     open: boolean;
+    hasOpened: boolean;
     question?: string;
+    questionSeq: number;
     overrideTenantId?: string;
-    requestKey: number;
-  }>({ open: false, requestKey: 0 });
+  }>({ open: false, hasOpened: false, questionSeq: 0 });
 
   const warmPopup = useCallback(() => {
     void (isClient ? loadBrandChatPanel() : loadAskAiModal()).catch(() => {});
   }, [isClient]);
+
+  // Clear any transient tenant override when the active workspace switches.
+  useEffect(() => {
+    setState((prev) =>
+      prev.overrideTenantId ? { ...prev, overrideTenantId: undefined } : prev,
+    );
+  }, [tenantId]);
 
   const openPopup = useCallback(
     (detail: OpenAskSparkDetail = {}) => {
@@ -53,12 +65,21 @@ export default function AskSparkHost() {
 
       const openNow = () => {
         handoffTimerRef.current = null;
-        setState((prev) => ({
-          open: true,
-          question: detail.question,
-          overrideTenantId: detail.tenantId,
-          requestKey: prev.requestKey + 1,
-        }));
+        setState((prev) => {
+          const nextQuestion = detail.question?.trim() || undefined;
+          const nextOverrideTenantId =
+            detail.tenantId !== undefined ? detail.tenantId : prev.overrideTenantId;
+          const hasExplicitQuestion = Boolean(nextQuestion);
+          return {
+            open: true,
+            hasOpened: true,
+            question: hasExplicitQuestion ? nextQuestion : prev.question,
+            questionSeq: hasExplicitQuestion
+              ? prev.questionSeq + 1
+              : prev.questionSeq,
+            overrideTenantId: nextOverrideTenantId,
+          };
+        });
       };
 
       if (handoffTimerRef.current != null) {
@@ -92,21 +113,17 @@ export default function AskSparkHost() {
     };
   }, [openPopup]);
 
-  // Global ⌘J / Ctrl+J toggle for Ask Spark anywhere in the app.
+  // Global ⌘J / Ctrl+J toggle for Ask Spark anywhere in the app (preserves state).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "j") {
         e.preventDefault();
         warmPopup();
-        setState((prev) => {
-          if (prev.open) return { ...prev, open: false };
-          return {
-            open: true,
-            question: undefined,
-            overrideTenantId: undefined,
-            requestKey: prev.requestKey + 1,
-          };
-        });
+        setState((prev) => ({
+          ...prev,
+          open: !prev.open,
+          hasOpened: true,
+        }));
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -126,6 +143,7 @@ export default function AskSparkHost() {
   const launcherBottomClass = onChatPage ? "bottom-20" : "bottom-6";
 
   const canRenderPopup = Boolean(activeTenantId) || !isClient;
+  const shouldMountPanel = state.hasOpened && (isClient ? Boolean(activeTenantId) : true);
 
   return (
     <>
@@ -176,18 +194,21 @@ export default function AskSparkHost() {
       ) : null}
 
       <Suspense fallback={null}>
-        {state.open && (isClient ? Boolean(activeTenantId) : true) ? (
+        {shouldMountPanel ? (
           isClient ? (
             <BrandChatPanel
-              key={`client-${state.requestKey}`}
+              key="client-ask-spark"
+              open={state.open}
               tenantId={activeTenantId!}
               initialQuestion={state.question}
+              initialQuestionKey={state.questionSeq}
               routePrompts={routePrompts}
               onClose={close}
             />
           ) : (
             <AskAiModal
-              key={`admin-${state.requestKey}`}
+              key="admin-ask-spark"
+              open={state.open}
               tenantId={activeTenantId || ""}
               tenantName={
                 activeTenantId
@@ -199,6 +220,7 @@ export default function AskSparkHost() {
               }
               scope="tenant"
               initialQuestion={state.question}
+              initialQuestionKey={state.questionSeq}
               routePrompts={routePrompts}
               onClose={close}
             />

@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLazyLoadQuery, useRelayEnvironment } from "react-relay/hooks";
 import { fetchQuery } from "relay-runtime";
 import { useNavigate } from "react-router";
-import { Copy, Download } from "lucide-react";
+import { Check, Copy, Download, Link2 } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkPageHeader from "@/shared/SparkPageHeader";
@@ -13,11 +13,25 @@ import type { JobsQuery as JobsQueryType } from "@api/queries/__generated__/Jobs
 import { useAuthStore } from "@/store/authStore";
 import { useAlertStore } from "@/store/alertStore";
 import useSparkRole from "@/hooks/useSparkRole";
+import { jobBoardUrl } from "@/utils/publicHosts";
+import { postGql } from "@/field/fieldMarketingGql";
 import {
   downloadCsvFile,
   escapeCsvCell,
   sanitizeCsvFilename,
 } from "@/public/pitch/pitchCsvExport";
+
+const PUBLIC_JOB_BOARD_LINK_QUERY = `
+  query JobBoardShareLink($tenantId: ID) {
+    jobBoard(tenantId: $tenantId) {
+      available
+      token
+      url
+    }
+  }
+`;
+
+type JobFilterKey = "all" | "open" | "filling" | "confirmed" | "today";
 
 const DeleteJobModal = lazy(() => import("./DeleteJobModal"));
 
@@ -114,7 +128,7 @@ const JobsInner: React.FC<{
   const showAlert = useAlertStore((s) => s.showAlert);
   const { tenantId } = useAuthStore();
   const { isAdmin } = useSparkRole();
-  const [statusFilter, setStatusFilter] = useState<"all" | JobRow["status"]>("all");
+  const [statusFilter, setStatusFilter] = useState<JobFilterKey>("all");
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
 
@@ -266,8 +280,13 @@ const JobsInner: React.FC<{
 
   const visibleJobs = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const today = todayYmd();
     return jobs.filter((j) => {
-      if (statusFilter !== "all" && j.status !== statusFilter) return false;
+      if (statusFilter === "today") {
+        if (!isJobOnDate(j, today)) return false;
+      } else if (statusFilter !== "all" && j.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         j.venue.toLowerCase().includes(q) ||
@@ -278,43 +297,88 @@ const JobsInner: React.FC<{
     });
   }, [jobs, statusFilter, search]);
 
+  const toggleKpiFilter = (key: JobFilterKey) => {
+    setStatusFilter((prev) => (key === "all" ? "all" : prev === key ? "all" : key));
+  };
+
   const statsStrip = (
-    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-      <div className="spark-card p-4">
-        <p className="label-mini">OPEN</p>
-        <p
-          className="tab-num text-3xl font-bold mt-1"
-          style={{ color: "var(--spark-orange)" }}
-        >
-          {stats.open}
-        </p>
-      </div>
-      <div className="spark-card p-4">
-        <p className="label-mini">FILLING</p>
-        <p className="tab-num text-3xl font-bold mt-1">{stats.filling}</p>
-      </div>
-      <div className="spark-card p-4">
-        <p className="label-mini">CONFIRMED</p>
-        <p
-          className="tab-num text-3xl font-bold mt-1"
-          style={{ color: "var(--spark-ok-ink)" }}
-        >
-          {stats.confirmed}
-        </p>
-      </div>
-      <div className="spark-card p-4">
-        <p className="label-mini">TODAY</p>
-        <p className="tab-num text-3xl font-bold mt-1">{stats.todayCount}</p>
-      </div>
-      <div className="spark-card p-4">
-        <p className="label-mini">FILL RATE</p>
-        <p
-          className="tab-num text-3xl font-bold mt-1"
-          style={{ color: "var(--spark-ok-ink)" }}
-        >
-          {stats.fillRate}
-        </p>
-      </div>
+    <div
+      className="grid grid-cols-2 lg:grid-cols-5 gap-3"
+      role="group"
+      aria-label="Triage jobs by KPI summary"
+    >
+      {(
+        [
+          {
+            key: "open" as const,
+            label: "OPEN",
+            value: stats.open,
+            color: "var(--spark-orange)",
+            sub: "Needs BA",
+          },
+          {
+            key: "filling" as const,
+            label: "FILLING",
+            value: stats.filling,
+            color: undefined,
+            sub: "In progress",
+          },
+          {
+            key: "confirmed" as const,
+            label: "CONFIRMED",
+            value: stats.confirmed,
+            color: "var(--spark-ok-ink)",
+            sub: "Filled shifts",
+          },
+          {
+            key: "today" as const,
+            label: "TODAY",
+            value: stats.todayCount,
+            color: undefined,
+            sub: "Running today",
+          },
+          {
+            key: "all" as const,
+            label: "FILL RATE",
+            value: stats.fillRate,
+            color: "var(--spark-ok-ink)",
+            sub: `All ${jobs.length} shifts`,
+          },
+        ] as const
+      ).map((tile) => {
+        const active = statusFilter === tile.key;
+        return (
+          <button
+            key={tile.label}
+            type="button"
+            aria-pressed={active}
+            onClick={() => toggleKpiFilter(tile.key)}
+            className="spark-card hov p-4 text-left cursor-pointer transition"
+            style={
+              active
+                ? {
+                    borderColor: "var(--spark-lime)",
+                    boxShadow: "0 0 0 1px var(--spark-lime)",
+                  }
+                : undefined
+            }
+          >
+            <p className="label-mini">{tile.label}</p>
+            <p
+              className="tab-num text-3xl font-bold mt-1"
+              style={tile.color ? { color: tile.color } : undefined}
+            >
+              {tile.value}
+            </p>
+            <p
+              className="text-[11px] mt-1"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              {tile.sub}
+            </p>
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -322,7 +386,7 @@ const JobsInner: React.FC<{
     return (
       <div className="space-y-6">
         {statsStrip}
-        <SparkEmptyState title="No jobs posted yet." />
+        <SparkEmptyState illustration="calendar" title="No jobs posted yet." />
       </div>
     );
   }
@@ -335,6 +399,7 @@ const JobsInner: React.FC<{
           {(
             [
               ["all", `All (${jobs.length})`],
+              ["today", `Today (${stats.todayCount})`],
               ["open", `Open (${stats.open})`],
               ["filling", `Filling (${stats.filling})`],
               ["confirmed", `Confirmed (${stats.confirmed})`],
@@ -539,10 +604,97 @@ const JobsInner: React.FC<{
 
 export default function SparkJobs() {
   const navigate = useNavigate();
+  const { tenantId } = useAuthStore();
+  const showAlert = useAlertStore((s) => s.showAlert);
   // Keep fetchKey above Suspense so a suspending refetch after delete cannot
   // remount JobsInner and reset the key back to 0.
   const [fetchKey, setFetchKey] = useState(0);
+  const [publicBoardUrl, setPublicBoardUrl] = useState<string | null>(null);
+  const [copyingBoardLink, setCopyingBoardLink] = useState(false);
+  const [copiedBoardLink, setCopiedBoardLink] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
   const handleRefresh = useCallback(() => setFetchKey((k) => k + 1), []);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current != null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPublicBoardUrl(null);
+    setCopiedBoardLink(false);
+    if (!tenantId) return undefined;
+    void postGql<{
+      jobBoard?: { available?: boolean; token?: string | null; url?: string | null } | null;
+    }>(PUBLIC_JOB_BOARD_LINK_QUERY, { tenantId })
+      .then((res) => {
+        if (cancelled) return;
+        const tok = res?.jobBoard?.token?.trim();
+        const url = tok ? jobBoardUrl(tok) : res?.jobBoard?.url?.trim() || null;
+        setPublicBoardUrl(url);
+      })
+      .catch(() => {
+        // Non-blocking preload; click handler will report errors if needed.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId]);
+
+  const handleCopyPublicJobBoardLink = useCallback(async () => {
+    if (copyingBoardLink) return;
+    let url = publicBoardUrl;
+    if (!url) {
+      if (!tenantId) {
+        showAlert("Select a brand workspace first to copy its public job board link.", "warning");
+        return;
+      }
+      setCopyingBoardLink(true);
+      try {
+        const res = await postGql<{
+          jobBoard?: { available?: boolean; token?: string | null; url?: string | null } | null;
+        }>(PUBLIC_JOB_BOARD_LINK_QUERY, { tenantId });
+        const tok = res?.jobBoard?.token?.trim();
+        url = tok ? jobBoardUrl(tok) : res?.jobBoard?.url?.trim() || null;
+        if (url) setPublicBoardUrl(url);
+      } catch (err) {
+        showAlert(
+          err instanceof Error ? err.message : "Could not load public job board link.",
+          "error",
+        );
+        return;
+      } finally {
+        setCopyingBoardLink(false);
+      }
+    }
+
+    if (!url) {
+      showAlert(
+        "Public job board isn't enabled for this workspace yet. Enable it under Field Marketing → Job Board.",
+        "warning",
+      );
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedBoardLink(true);
+      showAlert("Public job board link copied.", "success");
+      if (copiedTimerRef.current != null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedBoardLink(false);
+      }, 2000);
+    } catch {
+      showAlert(`Couldn't access clipboard. Link: ${url}`, "warning");
+    }
+  }, [copyingBoardLink, publicBoardUrl, showAlert, tenantId]);
+
   return (
     <Layout>
       <div className="space-y-6 w-full max-w-[1600px]">
@@ -551,9 +703,33 @@ export default function SparkJobs() {
           title="Job board"
           support="Open shifts posted to the Brand Ambassador board for applicants."
           action={
-            <SparkPrimaryButton onClick={() => navigate("/requests/create")}>
-              + Post new job
-            </SparkPrimaryButton>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={copyingBoardLink}
+                onClick={() => void handleCopyPublicJobBoardLink()}
+                className="spark-btn-ghost !py-2 !px-3.5 !text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {copiedBoardLink ? (
+                  <>
+                    <Check size={13.5} aria-hidden />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 size={13.5} aria-hidden />
+                    <span>
+                      {copyingBoardLink
+                        ? "Fetching link…"
+                        : "Copy public job board link"}
+                    </span>
+                  </>
+                )}
+              </button>
+              <SparkPrimaryButton onClick={() => navigate("/requests/create")}>
+                + Post new job
+              </SparkPrimaryButton>
+            </div>
           }
         />
 

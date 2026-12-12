@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { ChevronDown } from "lucide-react";
+import PublicDeadLink from "@/public/PublicDeadLink";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   RECEIPT_UPLOAD_PREP,
   prepareImageForUpload,
@@ -99,6 +102,7 @@ const ReceiptUpload: React.FC = () => {
   const [consumerName, setConsumerName] = useState("");
   const [consumerEmail, setConsumerEmail] = useState("");
   const [consumerPhone, setConsumerPhone] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
@@ -221,27 +225,46 @@ const ReceiptUpload: React.FC = () => {
   if (loading) {
     return (
       <Shell>
-        <p className="text-sm text-stone-500">Loading…</p>
+        <div
+          aria-busy="true"
+          aria-label="Loading receipt upload"
+          className="space-y-5"
+        >
+          <div className="space-y-2.5">
+            <div className="skeleton-block h-3 w-32 rounded" />
+            <div className="skeleton-block h-7 w-4/5 rounded-md" />
+            <div className="skeleton-block h-4 w-2/3 rounded" />
+          </div>
+          <div className="skeleton-block h-44 w-full rounded-xl" />
+          <div className="skeleton-block h-12 w-full rounded-lg" />
+          <div className="skeleton-block h-12 w-full rounded-lg" />
+        </div>
       </Shell>
     );
   }
 
   if (loadErr) {
     return (
-      <Shell>
-        <h1 className="display text-2xl font-bold mb-3" style={{ letterSpacing: "-0.025em", color: "#14160f" }}>
-          {loadErr.error === "expired"
-            ? "This link has expired."
-            : "We couldn't open this link."}
-        </h1>
-        <p className="text-sm" style={{ color: "rgba(20, 22, 15, 0.74)" }}>{loadErr.message}</p>
-      </Shell>
+      <PublicDeadLink
+        eyebrow="Receipt Upload"
+        title={
+          loadErr.error === "expired"
+            ? "This link has expired"
+            : "We couldn't open this link"
+        }
+        message={loadErr.message}
+      />
     );
   }
 
   if (done) {
     return (
       <Shell>
+        <SparkIllustration
+          kind="rebate-reward"
+          size="md"
+          className="mx-auto mb-4"
+        />
         <p className="mono text-[10px] font-semibold uppercase tracking-[0.18em] mb-2" style={{ color: "#2b4c08" }}>
           Receipt received
         </p>
@@ -311,9 +334,10 @@ const ReceiptUpload: React.FC = () => {
           ) : (
             <div className="space-y-2">
               <label
-                className="flex flex-col items-center justify-center gap-2 rounded-xl py-10 cursor-pointer"
-                style={{ border: "2px dashed #c8cac0", background: "#f6f6f2" }}
+                className="flex flex-col items-center justify-center gap-2 rounded-xl py-7 px-4 cursor-pointer text-center"
+                style={{ border: "2px dashed #c8cac0", background: "#fafaf7" }}
               >
+                <SparkIllustration kind="receipts" size="md" className="mx-auto mb-1" />
                 <span className="text-sm font-semibold" style={{ color: "#14160f" }}>
                   Choose from photo library
                 </span>
@@ -362,45 +386,95 @@ const ReceiptUpload: React.FC = () => {
           )}
         </div>
 
-        <TextField label="Store" value={storeName} onChange={setStoreName} placeholder="Where did you buy it?" />
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Purchase date">
-            <input
-              type="date"
-              value={purchaseDate}
-              onChange={(e) => setPurchaseDate(e.target.value)}
-              className={CONTROL_CLS}
-            />
-          </Field>
-          <TextField label="Amount" value={amount} onChange={setAmount} placeholder="$0.00" />
-        </div>
-        <TextField label="Product" value={product} onChange={setProduct} placeholder="What did you buy?" />
-
-        <div className="pt-3" style={{ borderTop: "1px solid #ecece6" }}>
-          <p className={LABEL_CLS + " mt-1 mb-2"}>Your details (optional)</p>
-          <div className="space-y-3">
-            <TextField label="Name" value={consumerName} onChange={setConsumerName} placeholder="Your name" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Email">
-                <input
-                  type="email"
-                  value={consumerEmail}
-                  onChange={(e) => setConsumerEmail(e.target.value)}
-                  placeholder="you@email.com"
-                  className={CONTROL_CLS}
-                />
-              </Field>
-              <Field label="Phone">
-                <input
-                  type="tel"
-                  value={consumerPhone}
-                  onChange={(e) => setConsumerPhone(e.target.value)}
-                  placeholder="(555) 555-5555"
-                  className={CONTROL_CLS}
-                />
-              </Field>
+        <div
+          className="rounded-xl overflow-hidden"
+          style={{
+            background: "#fafaf7",
+            border: "1px solid #e4e5dd",
+          }}
+        >
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            aria-controls="receipt-optional-details"
+            onClick={() => setDetailsOpen((prev) => !prev)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer"
+            style={{ background: "transparent", color: "#14160f" }}
+          >
+            <div className="min-w-0">
+              <span className="block text-sm font-semibold">
+                Add optional details
+              </span>
+              <span
+                className="block text-xs mt-0.5 truncate"
+                style={{ color: "#5c6154" }}
+              >
+                Store, date, amount, product &amp; contact (optional)
+              </span>
             </div>
-          </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={2}
+              aria-hidden
+              className="shrink-0 transition-transform"
+              style={{
+                color: "#5c6154",
+                transform: detailsOpen ? "rotate(180deg)" : "rotate(0deg)",
+              }}
+            />
+          </button>
+
+          {detailsOpen ? (
+            <div
+              id="receipt-optional-details"
+              className="px-4 pb-4 pt-3 space-y-4"
+              style={{
+                background: "#ffffff",
+                borderTop: "1px solid #e4e5dd",
+              }}
+            >
+              <TextField label="Store" value={storeName} onChange={setStoreName} placeholder="Where did you buy it?" />
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Purchase date">
+                  <input
+                    type="date"
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value)}
+                    className={CONTROL_CLS}
+                  />
+                </Field>
+                <TextField label="Amount" value={amount} onChange={setAmount} placeholder="$0.00" />
+              </div>
+              <TextField label="Product" value={product} onChange={setProduct} placeholder="What did you buy?" />
+
+              <div className="pt-3" style={{ borderTop: "1px solid #ecece6" }}>
+                <p className={LABEL_CLS + " mt-1 mb-2"}>Your details (optional)</p>
+                <div className="space-y-3">
+                  <TextField label="Name" value={consumerName} onChange={setConsumerName} placeholder="Your name" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Field label="Email">
+                      <input
+                        type="email"
+                        value={consumerEmail}
+                        onChange={(e) => setConsumerEmail(e.target.value)}
+                        placeholder="you@email.com"
+                        className={CONTROL_CLS}
+                      />
+                    </Field>
+                    <Field label="Phone">
+                      <input
+                        type="tel"
+                        value={consumerPhone}
+                        onChange={(e) => setConsumerPhone(e.target.value)}
+                        placeholder="(555) 555-5555"
+                        className={CONTROL_CLS}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {submitErr && (
@@ -471,11 +545,19 @@ const TextField: React.FC<{
 
 const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div
-    data-theme="spark-v2"
+    data-theme="light"
     data-spark-mode="light"
     className="min-h-dvh"
     style={{
-      background: "#f6f6f2",
+      ["--spark-bg" as string]: "#fafaf7",
+      ["--spark-surface" as string]: "#ffffff",
+      ["--spark-surface-2" as string]: "#f4f4ee",
+      ["--spark-ink" as string]: "#14160f",
+      ["--spark-text" as string]: "#14160f",
+      ["--spark-text-secondary" as string]: "#4a4e42",
+      ["--spark-text-meta" as string]: "#5c6154",
+      ["--spark-border" as string]: "#dcddd5",
+      background: "#fafaf7",
       color: "#14160f",
       colorScheme: "light",
       paddingBottom: "env(safe-area-inset-bottom, 0px)",

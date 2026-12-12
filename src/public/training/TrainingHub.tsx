@@ -23,7 +23,9 @@ import {
   type ReactNode,
 } from "react";
 import { useParams } from "react-router";
+import { ShieldCheck } from "lucide-react";
 import PublicDeadLink from "@/public/PublicDeadLink";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import {
   RECEIPT_UPLOAD_PREP,
   prepareImageForUpload,
@@ -221,6 +223,233 @@ function writeSavedIdentity(val: { name: string; email: string; phone: string })
   } catch {
     /* ignore */
   }
+}
+
+function formatCredentialDate(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+export interface BaVerifiedCredentialCardProps {
+  ambassadorName: string;
+  brandName: string;
+  moduleTitle: string;
+  quizVersion: number;
+  certifiedAt?: string | null;
+  expiresAt?: string | null;
+  scoreCorrect?: number | null;
+  scoreTotal?: number | null;
+  scorePct?: number | null;
+  credentialId?: string | null;
+  theme: TrainingHubTheme;
+}
+
+/**
+ * Screenshot-ready archival Verified Brand Ambassador Credential Card rendered
+ * on TrainingHub once a BA has completed / passed brand readiness training.
+ */
+export function BaVerifiedCredentialCard({
+  ambassadorName,
+  brandName,
+  moduleTitle,
+  quizVersion,
+  certifiedAt,
+  expiresAt,
+  scoreCorrect,
+  scoreTotal,
+  scorePct,
+  credentialId,
+  theme,
+}: BaVerifiedCredentialCardProps) {
+  const dark = theme.isLiquidDeath;
+  const completedLabel = formatCredentialDate(certifiedAt);
+  const expiresLabel = formatCredentialDate(expiresAt);
+  const hasScore =
+    scoreCorrect != null && scoreTotal != null && scoreTotal > 0;
+  const verifyInk = dark ? "#86efac" : "#2b4c08";
+  const verifyBg = dark ? "rgba(22, 163, 74, 0.16)" : "#ebf3e1";
+  const verifyBorder = dark
+    ? "rgba(134, 239, 172, 0.34)"
+    : "rgba(43, 76, 8, 0.24)";
+  const shortCode = credentialId
+    ? credentialId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase()
+    : "";
+
+  return (
+    <section
+      aria-label="Verified Brand Ambassador Credential"
+      data-testid="ba-verified-credential-card"
+      style={{
+        border: `1.5px solid ${verifyBorder}`,
+        background: theme.cardBg,
+        borderRadius: dark ? 2 : 16,
+        overflow: "hidden",
+        boxShadow: dark
+          ? "0 10px 28px rgba(0, 0, 0, 0.35)"
+          : "0 2px 12px rgba(20, 22, 15, 0.05)",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          flexWrap: "wrap",
+          padding: "11px 18px",
+          background: verifyBg,
+          borderBottom: `1px solid ${verifyBorder}`,
+        }}
+      >
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            fontFamily: MONO,
+            fontSize: 10.5,
+            fontWeight: 700,
+            letterSpacing: "0.14em",
+            textTransform: "uppercase",
+            color: verifyInk,
+          }}
+        >
+          <ShieldCheck size={14} strokeWidth={2.2} aria-hidden="true" />
+          Verified Brand Ambassador
+        </span>
+        <span
+          style={{
+            fontFamily: MONO,
+            fontSize: 10.5,
+            fontWeight: 700,
+            letterSpacing: "0.1em",
+            textTransform: "uppercase",
+            color: verifyInk,
+          }}
+        >
+          Certified · v{quizVersion}
+        </span>
+      </div>
+
+      <div
+        style={{
+          padding: "20px 18px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 18,
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+          <div
+            style={{
+              fontFamily: MONO,
+              fontSize: 10,
+              letterSpacing: "0.16em",
+              textTransform: "uppercase",
+              color: theme.muted,
+              marginBottom: 4,
+            }}
+          >
+            {brandName || "Brand"} · Brand Readiness Credential
+          </div>
+          <h3
+            style={{
+              fontFamily: theme.displayFont,
+              fontSize: "clamp(22px, 5vw, 28px)",
+              lineHeight: 1.08,
+              margin: "0 0 6px",
+              color: theme.text,
+              letterSpacing: "-0.02em",
+            }}
+          >
+            {ambassadorName.trim() || "Brand Ambassador"}
+          </h3>
+          <p
+            style={{
+              margin: "0 0 12px",
+              fontSize: 14,
+              fontWeight: 600,
+              color: theme.description,
+              lineHeight: 1.4,
+            }}
+          >
+            {moduleTitle}
+          </p>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "8px 16px",
+              fontFamily: MONO,
+              fontSize: 11,
+              color: theme.muted,
+            }}
+          >
+            {completedLabel ? (
+              <span>
+                Completed{" "}
+                <strong style={{ color: theme.text }}>{completedLabel}</strong>
+              </span>
+            ) : (
+              <span>
+                Status <strong style={{ color: verifyInk }}>Verified</strong>
+              </span>
+            )}
+            {hasScore ? (
+              <span>
+                Score{" "}
+                <strong style={{ color: theme.text }}>
+                  {scoreCorrect}/{scoreTotal}
+                  {scorePct != null ? ` (${scorePct}%)` : ""}
+                </strong>
+              </span>
+            ) : null}
+            {expiresLabel ? (
+              <span>
+                Valid through{" "}
+                <strong style={{ color: theme.text }}>{expiresLabel}</strong>
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <SparkIllustration
+          kind="ba-certified"
+          size="sm"
+          className="shrink-0"
+        />
+      </div>
+
+      <div
+        style={{
+          padding: "10px 18px",
+          borderTop: `1px solid ${theme.cardBorder}`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          flexWrap: "wrap",
+          fontFamily: MONO,
+          fontSize: 10,
+          letterSpacing: "0.14em",
+          textTransform: "uppercase",
+          color: theme.muted,
+        }}
+      >
+        <span>Spark by Ignite Productions</span>
+        <span>{shortCode ? `ID · ${shortCode}` : "Archival Field Credential"}</span>
+      </div>
+    </section>
+  );
 }
 
 function ResourceCard({
@@ -688,11 +917,14 @@ export default function TrainingHub() {
   const theme = trainingHubTheme(hub?.brandName);
   const shell = (children: ReactNode) => (
     <div
+      data-theme="spark-v2"
+      data-spark-mode={theme.isLiquidDeath ? "dark" : "light"}
       style={{
         minHeight: "100dvh",
         background: theme.bg,
         color: theme.text,
         fontFamily: BODY,
+        colorScheme: theme.isLiquidDeath ? "dark" : "light",
         padding: "0 0 calc(72px + env(safe-area-inset-bottom, 0px))",
       }}
     >
@@ -704,18 +936,72 @@ export default function TrainingHub() {
 
   if (loading) {
     return shell(
-      <p
+      <main
+        aria-busy="true"
+        aria-label="Loading brand training hub"
         style={{
-          fontFamily: MONO,
-          fontSize: 12,
-          letterSpacing: "0.18em",
-          textTransform: "uppercase",
-          color: theme.muted,
-          paddingTop: 80,
+          paddingTop: 44,
+          display: "flex",
+          flexDirection: "column",
+          gap: 18,
         }}
       >
-        Loading…
-      </p>,
+        <header style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div
+            className="skeleton-block"
+            style={{ height: 12, width: 168, borderRadius: 6 }}
+          />
+          <div
+            className="skeleton-block"
+            style={{ height: 38, width: "min(72%, 380px)", borderRadius: 10 }}
+          />
+          <div
+            className="skeleton-block"
+            style={{ height: 16, width: "min(56%, 280px)", borderRadius: 6 }}
+          />
+        </header>
+        <div style={{ display: "flex", gap: 8 }}>
+          <div
+            className="skeleton-block"
+            style={{ height: 40, width: 118, borderRadius: 10 }}
+          />
+          <div
+            className="skeleton-block"
+            style={{ height: 40, width: 146, borderRadius: 10 }}
+          />
+          <div
+            className="skeleton-block"
+            style={{ height: 40, width: 158, borderRadius: 10 }}
+          />
+        </div>
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            style={{
+              border: `1px solid ${theme.cardBorder}`,
+              background: theme.cardBg,
+              borderRadius: theme.isLiquidDeath ? 0 : 14,
+              padding: 18,
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+            }}
+          >
+            <div
+              className="skeleton-block"
+              style={{ height: 18, width: "42%", borderRadius: 6 }}
+            />
+            <div
+              className="skeleton-block"
+              style={{ height: 14, width: "86%", borderRadius: 6 }}
+            />
+            <div
+              className="skeleton-block"
+              style={{ height: 14, width: "68%", borderRadius: 6 }}
+            />
+          </div>
+        ))}
+      </main>,
     );
   }
 
@@ -1508,6 +1794,34 @@ export default function TrainingHub() {
       {/* TAB 3: READINESS QUIZ, CERTIFICATION & COMPLIANCE CREDENTIALS */}
       {activeTab === "check" && quiz ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {baStatus?.certified || quizResult?.passed ? (
+            <BaVerifiedCredentialCard
+              ambassadorName={baName}
+              brandName={hub.brandName}
+              moduleTitle={hub.title}
+              quizVersion={
+                quizResult?.certification?.quizVersion ??
+                baStatus?.quizVersion ??
+                quiz.version
+              }
+              certifiedAt={
+                quizResult?.certification?.certifiedAt ??
+                baStatus?.certifiedAt ??
+                null
+              }
+              expiresAt={
+                quizResult?.certification?.expiresAt ??
+                baStatus?.expiresAt ??
+                null
+              }
+              scoreCorrect={quizResult?.passed ? quizResult.scoreCorrect : null}
+              scoreTotal={quizResult?.passed ? quizResult.scoreTotal : null}
+              scorePct={quizResult?.passed ? quizResult.scorePct : null}
+              credentialId={quizResult?.certification?.uuid ?? null}
+              theme={theme}
+            />
+          ) : null}
+
           <section style={cardSurface} aria-label="Your details">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
               <h2 style={{ fontFamily: theme.displayFont, fontSize: 18, margin: 0 }}>

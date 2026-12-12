@@ -13,8 +13,8 @@ import { Link, useSearchParams } from "react-router";
 import { Check, ChevronLeft, ChevronRight, Columns2, Download, FileDown, Layers, LayoutGrid, Link2, Maximize2, Pin, X } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
-import { SparkIllustration } from "@/shared/SparkIllustration";
 import { LAYER_PRIORITY, useDismissableLayer } from "@/hooks/useEscapeClose";
 import { tenantLogoCandidates } from "@/layout/tenantLogo";
 import {
@@ -219,17 +219,15 @@ const Grid: React.FC<{
 
   if (g.total === 0) {
     return (
-      <div className="spark-empty">
-        <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
-        <h2 className="spark-title text-2xl font-semibold">
-          {view.view === "best" ? "No best photos match." : "No photos match."}
-        </h2>
-        <p className="spark-support mt-2 mx-auto">
-          {view.view === "best"
+      <SparkEmptyState
+        illustration="photos"
+        title={view.view === "best" ? "No best photos match." : "No photos match."}
+        body={
+          view.view === "best"
             ? "Best photos are picked once a recap is approved. Choose All photos to see everything, or try a wider date range."
-            : "Photos appear here once a recap is approved. Try a wider date range or clear the filters."}
-        </p>
-      </div>
+            : "Photos appear here once a recap is approved. Try a wider date range or clear the filters."
+        }
+      />
     );
   }
 
@@ -539,17 +537,15 @@ const TerritoryPhotoGrid: React.FC<{
 
   if (lib.total === 0 || visiblePhotos.length === 0) {
     return (
-      <div className="spark-empty">
-        <SparkIllustration kind="photos" size="md" className="mx-auto mb-3" />
-        <h2 className="spark-title text-2xl font-semibold">
-          {view.view === "best"
+      <SparkEmptyState
+        illustration="photos"
+        title={
+          view.view === "best"
             ? `No best photos in ${scope.summaryLabel || "My Territory"}.`
-            : `No photos in ${scope.summaryLabel || "My Territory"}.`}
-        </h2>
-        <p className="spark-support mt-2 mx-auto">
-          Switch to All National to view approved photos outside your pinned territory, or try a wider date range.
-        </p>
-        <div className="mt-4">
+            : `No photos in ${scope.summaryLabel || "My Territory"}.`
+        }
+        body="Switch to All National to view approved photos outside your pinned territory, or try a wider date range."
+        action={
           <button
             type="button"
             onClick={onResetToNational}
@@ -557,8 +553,8 @@ const TerritoryPhotoGrid: React.FC<{
           >
             Switch to All National
           </button>
-        </div>
-      </div>
+        }
+      />
     );
   }
 
@@ -1491,9 +1487,11 @@ const SparkPhotoGallery: React.FC = () => {
             </div>
           </Suspense>
         ) : (
-          <p className="text-sm" style={{ color: "var(--spark-text-meta)" }}>
-            Choose a client to see its photos.
-          </p>
+          <SparkEmptyState
+            illustration="photos"
+            title="Select a brand workspace"
+            body="Choose a client to see its photos."
+          />
         )}
 
         {/* Floating Bottom Filmstrip Selection Dock */}

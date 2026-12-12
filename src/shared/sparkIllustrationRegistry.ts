@@ -8,9 +8,18 @@ export type SparkIllustrationKind =
   | "billing"
   | "talent"
   | "reports-pos"
-  | "brand-setup";
+  | "brand-setup"
+  | "receipts"
+  | "rebate-reward"
+  | "pitch-folio"
+  | "ba-certified"
+  | "academy"
+  | "channel-retail"
+  | "channel-event"
+  | "channel-field"
+  | "channel-seeding";
 
-export type SparkIllustrationSize = "sm" | "md" | "lg";
+export type SparkIllustrationSize = "xs" | "sm" | "md" | "lg";
 
 export interface SparkIllustrationSpec {
   readonly src: string;
@@ -70,5 +79,67 @@ export const SPARK_ILLUSTRATIONS: Readonly<
     src: "/illustrations/empty-brand-setup.webp",
     intrinsicWidth: 400,
     intrinsicHeight: 300,
+  },
+  receipts: {
+    src: "/illustrations/receipt-scan.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+  "rebate-reward": {
+    src: "/illustrations/rebate-reward.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+  "pitch-folio": {
+    src: "/illustrations/pitch-passcode-folio.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+  "ba-certified": {
+    src: "/illustrations/ba-certified-seal.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+  academy: {
+    src: "/illustrations/empty-academy.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+  "channel-retail": {
+    src: "/illustrations/channel-retail.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+  "channel-event": {
+    src: "/illustrations/channel-event.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+  "channel-field": {
+    src: "/illustrations/channel-field.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+  "channel-seeding": {
+    src: "/illustrations/channel-seeding.webp",
+    intrinsicWidth: 400,
+    intrinsicHeight: 300,
+  },
+};
+
+export type SparkStudioSpecimenKind = "tasting-table" | "shelf-concept";
+
+export const SPARK_STUDIO_SPECIMENS: Readonly<
+  Record<SparkStudioSpecimenKind, SparkIllustrationSpec>
+> = {
+  "tasting-table": {
+    src: "/illustrations/studio-specimen-tasting-table.webp",
+    intrinsicWidth: 800,
+    intrinsicHeight: 600,
+  },
+  "shelf-concept": {
+    src: "/illustrations/studio-specimen-shelf-concept.webp",
+    intrinsicWidth: 960,
+    intrinsicHeight: 540,
   },
 };

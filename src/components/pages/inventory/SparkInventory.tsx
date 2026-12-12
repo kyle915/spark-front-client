@@ -430,6 +430,7 @@ const InventoryBody: React.FC<{ tenantId: string }> = ({ tenantId }) => {
   if (!ws) {
     return (
       <SparkEmptyState
+        illustration="inventory"
         title="Inventory unavailable"
         body="Select a brand workspace to manage market storage stock and reusable demo kits."
       />
@@ -2462,6 +2463,7 @@ export const SparkInventory: React.FC = () => {
       <div className="w-full max-w-[1600px] spark-scale">
         {!tenantId ? (
           <SparkEmptyState
+            illustration="inventory"
             title="Select a brand workspace"
             body="Choose a brand in the workspace picker to view its market storage sample stock and demo kit custody."
           />

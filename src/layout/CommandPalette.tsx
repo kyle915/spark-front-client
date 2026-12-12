@@ -44,12 +44,17 @@ import {
   DollarSign,
   Eye,
   Images,
+  Layers,
+  Loader2,
   Megaphone,
   Package,
+  Palette,
+  Plug,
   ShieldCheck,
   Ticket,
   TrendingUp,
   UserPlus,
+  X,
 } from "lucide-react";
 import { showsMissingRecaps } from "@/field/missingRecaps";
 import { fetchSwitchableTenants } from "@/hooks/useAdoptRecordTenant";
@@ -136,10 +141,19 @@ const ENTRIES: CommandEntry[] = [
   { id: "recaps-this-week", label: "This week", hint: "Recaps from the last 7 days", to: "/recaps/list?range=week", Icon: Calendar, keywords: "this week recaps filter" },
   { id: "templates", label: "Recap Templates", hint: "Custom recap shapes", to: "/recaps/templates", Icon: Star, keywords: "templates", adminOnly: true },
   { id: "reports", label: "Reports", hint: "Analytics dashboards", to: "/reports", Icon: BarChart3, keywords: "analytics charts" },
+  { id: "retailer-pos", label: "Retailer POS & ROI", hint: "Retailer POS sales lift, velocity & ROI", to: "/retailer-pos", Icon: TrendingUp, keywords: "retailer pos sales lift velocity roi spinned scans", hideForAgency: true },
+  { id: "roi-pacing", label: "Budget Pacing & ROI", hint: "Spend pacing, budget utilization & ROI forecast", to: "/roi-pacing", Icon: BarChart3, keywords: "roi pacing budget spend forecast utilization burn", hideForAgency: true },
+  { id: "campaign-cost", label: "Campaign Cost", hint: "Per-brand labor, spend & campaign margin", to: "/campaign-cost", Icon: DollarSign, keywords: "campaign cost margin spend labor economics", adminOnly: true },
+  { id: "weekly-summaries", label: "Weekly Summaries", hint: "Client weekly digest & written narration", to: "/weekly-summaries", Icon: FileText, keywords: "weekly summaries digest narration client email report", adminOnly: true },
+  { id: "portfolio", label: "Portfolio", hint: "Multi-brand portfolio rollup & comparison", to: "/portfolio", Icon: Layers, keywords: "portfolio multi-brand group compare rollup", hideForAgency: true },
   { id: "sku-scorecard", label: "SKU Scorecard", hint: "Flavor launch conversion & shopper feedback", to: "/reports/sku-scorecard", Icon: BarChart3, keywords: "sku scorecard flavor launch conversion taste" },
   { id: "brand-kit", label: "Brand Kit", hint: "Live SKUs, target MSRP, talking points & BA prep", to: "/brand-kit", Icon: BookOpen, keywords: "brand kit talking points msrp faqs prep pdf" },
   { id: "inbox", label: "Inbox & Activity", hint: "Needs you, recent activity & client feedback", to: "/inbox", Icon: Bell, keywords: "inbox activity alerts notifications feedback messages" },
+  { id: "announcements", label: "Announcements", hint: "Broadcast workspace updates & notices", to: "/announcements", Icon: Megaphone, keywords: "announcements broadcast notices updates release", adminOnly: true },
+  { id: "ai-connector", label: "AI Connector", hint: "Connect Claude, ChatGPT & Google Sheets data sync", to: "/ai-connector", Icon: Plug, keywords: "ai connector mcp claude chatgpt google sheets sync bi feeds" },
+  { id: "setup-guide", label: "Setup Guide", hint: "Onboarding checklist & workspace setup", to: "/setup-guide", Icon: BookOpen, keywords: "setup guide onboarding checklist getting started help" },
   { id: "settings", label: "Settings", hint: "Workspace + integrations", to: "/settings", Icon: Settings, keywords: "preferences workspace" },
+  { id: "customize-theme", label: "Brand Theme", hint: "Customize brand colors, logo & portal look", to: "/customize-theme", Icon: Palette, keywords: "customize theme brand colors styling logo portal", adminOnly: true },
   { id: "cal-sync", label: "Calendar Sync", hint: "Google Calendar integration", to: "/settings/calendar", Icon: CalendarClock, keywords: "google sync" },
   { id: "upcoming", label: "Upcoming", hint: "Next 7 days of events", to: "/upcoming", Icon: Calendar, keywords: "upcoming next week schedule events" },
   { id: "staffing", label: "Staffing Board", hint: "Who's on which shift this week", to: "/schedule", Icon: Users, keywords: "staffing board schedule assign shifts unstaffed", adminOnly: true },
@@ -263,6 +277,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [ghostQuery, setGhostQuery] = useState("");
   const prevQuery = useRef("");
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const optionRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const keyboardNavRef = useRef(false);
 
   useEscapeClose(open, () => setOpen(false), { priority: LAYER_PRIORITY.TOP });
 
@@ -322,13 +338,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   // Single composite GraphQL search replacing 6 parallel queries per keystroke.
   const [searchBuckets, setSearchBuckets] = useState<SearchBuckets>(EMPTY_BUCKETS);
+  const [searching, setSearching] = useState(false);
   useEffect(() => {
     const q = query.trim();
     if (!open || q.length < 2) {
+      setSearching(false);
       setSearchBuckets(EMPTY_BUCKETS);
       return;
     }
     let cancelled = false;
+    setSearching(true);
     const timer = window.setTimeout(() => {
       fetchQuery<JumpSearchQueryType>(environment, JumpSearchQuery, {
         q,
@@ -338,6 +357,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         .toPromise()
         .then((data) => {
           if (cancelled) return;
+          setSearching(false);
           const payload = data?.jumpSearch;
           if (!payload) {
             setSearchBuckets(EMPTY_BUCKETS);
@@ -479,7 +499,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           });
         })
         .catch(() => {
-          if (!cancelled) setSearchBuckets(EMPTY_BUCKETS);
+          if (!cancelled) {
+            setSearching(false);
+            setSearchBuckets(EMPTY_BUCKETS);
+          }
         });
     }, 200);
     return () => {
@@ -930,24 +953,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const smartHandoffs: CommandEntry[] = [];
     const trimmedPrompt = query.trim();
     if (trimmedPrompt.length >= 3) {
+      const canAskSpark = Boolean(tenantId) || !isClient;
       smartHandoffs.push({
         id: "action-ask-spark-query",
         label: `Ask Spark: “${trimmedPrompt}”`,
         hint: tenantId
           ? "Open docked Ask Spark side-panel · grounded in your program data"
-          : "Select a brand workspace first to ask Spark",
+          : !isClient
+            ? "Open Ask Spark in Ops · All Brands mode across every active brand"
+            : "Select a brand workspace first to ask Spark",
         to: "",
         Icon: MessageSquare,
         keywords: `ask spark ai question ${trimmedPrompt}`,
         actionBadge: "↵ Ask",
         run: () => {
-          if (!tenantId) {
+          if (!canAskSpark) {
             useAlertStore
               .getState()
               .showAlert("Select a brand workspace first to ask Spark.", "info");
             return;
           }
-          dispatchOpenAskSpark({ question: trimmedPrompt, tenantId });
+          dispatchOpenAskSpark({
+            question: trimmedPrompt,
+            tenantId: tenantId || undefined,
+          });
         },
       });
       smartHandoffs.push({
@@ -1081,14 +1110,29 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     setOpen(false);
   };
 
+  useEffect(() => {
+    if (!open) return;
+    setActive((prev) =>
+      filtered.length === 0 ? 0 : Math.min(prev, filtered.length - 1),
+    );
+  }, [open, filtered.length]);
+
+  useEffect(() => {
+    if (!open || !keyboardNavRef.current) return;
+    const el = optionRefs.current.get(active);
+    el?.scrollIntoView?.({ block: "nearest" });
+  }, [open, active, filtered.length]);
+
   const onKey: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
+      keyboardNavRef.current = true;
       setActive((a) =>
         filtered.length === 0 ? 0 : Math.min(filtered.length - 1, a + 1),
       );
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
+      keyboardNavRef.current = true;
       setActive((a) => Math.max(0, a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
@@ -1149,25 +1193,76 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           transformOrigin: jumpOriginCss(origin),
         }}
       >
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setActive(0);
-          }}
-          onKeyDown={onKey}
-          placeholder="Jump anywhere, ask Spark a question, or schedule in plain English…"
-          className="w-full text-base"
-          style={{
-            background: "transparent",
-            border: "none",
-            outline: "none",
-            color: "var(--spark-text)",
-            padding: "0.95rem 1.15rem",
-            fontFamily: "Space Grotesk, sans-serif",
-          }}
-        />
+        <div className="flex items-center gap-2 pr-2.5 sm:pr-3">
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => {
+              keyboardNavRef.current = false;
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={onKey}
+            placeholder="Jump anywhere, ask Spark a question, or schedule in plain English…"
+            className="flex-1 min-w-0 text-base"
+            style={{
+              background: "transparent",
+              border: "none",
+              outline: "none",
+              color: "var(--spark-text)",
+              padding: "0.95rem 0.5rem 0.95rem 1.15rem",
+              fontFamily: "Space Grotesk, sans-serif",
+            }}
+          />
+          {searching ? (
+            <span
+              data-testid="cmd-palette-searching"
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 text-xs shrink-0"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+              <span className="hidden sm:inline">Searching…</span>
+            </span>
+          ) : null}
+          {query.length > 0 ? (
+            <button
+              type="button"
+              data-testid="cmd-palette-clear"
+              aria-label="Clear search"
+              title="Clear search"
+              onClick={() => {
+                keyboardNavRef.current = false;
+                setQuery("");
+                setActive(0);
+                inputRef.current?.focus();
+              }}
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer hover:bg-[rgba(var(--spark-ink-rgb),0.08)]"
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "var(--spark-text-meta)",
+              }}
+            >
+              <X size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            data-testid="cmd-palette-mobile-close"
+            aria-label="Close command palette"
+            onClick={() => setOpen(false)}
+            className="sm:hidden inline-flex h-8 px-2.5 shrink-0 items-center justify-center rounded-lg text-xs font-medium cursor-pointer transition-colors"
+            style={{
+              background: "var(--spark-surface-2)",
+              border: "1px solid var(--spark-border)",
+              color: "var(--spark-text-secondary)",
+            }}
+          >
+            Close
+          </button>
+        </div>
         {ghostQuery ? (
           <span className="spark-ops-query-ghost" aria-hidden>
             {ghostQuery}
@@ -1182,12 +1277,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           className="max-h-[60vh] overflow-y-auto p-2 hide-scroll space-y-3"
           style={{ scrollbarWidth: "none" }}
         >
-          {filtered.length === 0 && (
+          {filtered.length === 0 && !searching && (
             <p
               className="px-4 py-6 text-center text-sm"
               style={{ color: "var(--spark-text-meta)" }}
             >
               No matching pages or records.
+            </p>
+          )}
+          {filtered.length === 0 && searching && (
+            <p
+              className="px-4 py-6 text-center text-sm inline-flex w-full items-center justify-center gap-2"
+              style={{ color: "var(--spark-text-meta)" }}
+            >
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+              <span>Searching pages and records…</span>
             </p>
           )}
           {grouped.map((group) => (
@@ -1201,8 +1305,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   return (
                     <Fragment key={entry.id}>
                       <button
+                        ref={(el) => {
+                          if (el) {
+                            optionRefs.current.set(i, el);
+                          } else {
+                            optionRefs.current.delete(i);
+                          }
+                        }}
                         type="button"
-                        onMouseEnter={() => setActive(i)}
+                        data-active={on ? "true" : "false"}
+                        onMouseEnter={() => {
+                          keyboardNavRef.current = false;
+                          setActive(i);
+                        }}
                         onClick={() => select(entry)}
                         className="spark-inset-row w-full text-left transition-colors duration-75"
                         style={{
@@ -1285,7 +1400,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ))}
         </div>
         <div
-          className="flex items-center justify-between px-4 py-2 text-xs"
+          data-testid="cmd-palette-footer"
+          className="hidden sm:flex items-center justify-between px-4 py-2 text-xs"
           style={{
             borderTop: "1px solid var(--spark-hairline, rgba(var(--spark-ink-rgb),0.08))",
             background: "rgba(var(--spark-ink-rgb),0.02)",

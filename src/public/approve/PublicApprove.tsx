@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
+import PublicDeadLink from "@/public/PublicDeadLink";
 import { SparkMark } from "@/recap/SparkMark";
 import {
   isUsableApiImage,
@@ -309,7 +310,14 @@ const PublicApprove: React.FC = () => {
 
   // Fetch request details on mount.
   useEffect(() => {
-    if (!endpoint) return;
+    if (!endpoint) {
+      setErr({
+        error: "invalid_link",
+        message: "This approval link isn't valid. Double-check it or ask for a new one.",
+      });
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     fetch(endpoint)
@@ -433,15 +441,16 @@ const PublicApprove: React.FC = () => {
   // the same string appears in logs and on the screen.
   if (err && !data) {
     return (
-      <Shell>
-        <h1 className="display text-2xl font-bold mb-3" style={{ letterSpacing: "-0.025em", color: "#14160f" }}>
-          {err.error === "expired" ? "This link has expired." : "We couldn't open this link."}
-        </h1>
-        <p className="text-sm mb-6" style={{ color: "rgba(20, 22, 15, 0.74)" }}>{err.message}</p>
-        <p className="text-xs" style={{ color: "rgba(20, 22, 15, 0.58)" }}>
-          Ask the requestor or your Ignite contact to resend the approval email.
-        </p>
-      </Shell>
+      <PublicDeadLink
+        eyebrow="Activation approval"
+        title={
+          err.error === "expired"
+            ? "This link has expired."
+            : "We couldn't open this link."
+        }
+        message={err.message}
+        nextStep="Ask the requestor or your Ignite contact to resend the approval email. This page will not sign you into Spark."
+      />
     );
   }
 

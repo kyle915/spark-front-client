@@ -176,6 +176,21 @@ function formatEntityChipLabel(label: string, url: string): string {
   return clean;
 }
 
+function formatSessionTimestamp(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "";
+  const diffMin = Math.max(0, Math.round((Date.now() - ms) / 60_000));
+  if (diffMin < 1) return "just now";
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return new Date(ms).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
 function CopyReplyButton({ text }: { text: string }) {
   return (
     <CopyMorphButton
@@ -191,6 +206,7 @@ function CopyReplyButton({ text }: { text: string }) {
 }
 
 export const AskAiModal: React.FC<{
+  open?: boolean;
   tenantId: string;
   tenantName?: string;
   scope: AskAiScope;
@@ -199,9 +215,11 @@ export const AskAiModal: React.FC<{
   subjectLabel?: string;
   origin?: JumpOrigin | null;
   initialQuestion?: string;
+  initialQuestionKey?: number;
   routePrompts?: readonly string[];
   onClose: () => void;
 }> = ({
+  open = true,
   tenantId,
   tenantName,
   scope,
@@ -209,6 +227,7 @@ export const AskAiModal: React.FC<{
   eventId,
   subjectLabel,
   initialQuestion,
+  initialQuestionKey,
   routePrompts,
   onClose,
 }) => {
@@ -236,6 +255,7 @@ export const AskAiModal: React.FC<{
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [threadsOpen, setThreadsOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [turnMetaById, setTurnMetaById] = useState<
     Record<string, TurnEvidenceMeta>
   >({});
@@ -307,6 +327,7 @@ export const AskAiModal: React.FC<{
     setConversationId(null);
     setSessions([]);
     setThreadsOpen(false);
+    setConfirmClear(false);
     setTurnMetaById({});
     setDataTurns(loadAdminAskThread(threadKey));
   }, [threadKey]);
@@ -360,6 +381,7 @@ export const AskAiModal: React.FC<{
     (targetId: string) => {
       if (!tenantId || pendingData) return;
       setThreadsOpen(false);
+      setConfirmClear(false);
       setNotice(null);
       setRetryPrompt(null);
       fetchQuery<BrandChatQueryType>(
@@ -403,6 +425,19 @@ export const AskAiModal: React.FC<{
     question.trim().length > 0 &&
     !isBusy &&
     (Boolean(tenantId) || scope === "tenant");
+
+  // Only auto-focus on desktop pointer devices so mobile viewports don't pop
+  // the software keyboard over the thread when opening the panel.
+  useEffect(() => {
+    if (!open || isBusy) return;
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: fine)").matches
+    ) {
+      textareaRef.current?.focus();
+    }
+  }, [open, isBusy]);
 
   useEffect(() => {
     if (dataTurns.length === 0 && !pendingData && streamText.length === 0) return;
@@ -692,12 +727,13 @@ export const AskAiModal: React.FC<{
 
   useEffect(() => {
     const seeded = (initialQuestion ?? "").trim();
-    if (!seeded || (!tenantId && scope !== "tenant") || consumedInitialRef.current === seeded) {
+    const seedToken = `${initialQuestionKey ?? 0}:${seeded}`;
+    if (!seeded || (!tenantId && scope !== "tenant") || consumedInitialRef.current === seedToken) {
       return;
     }
-    consumedInitialRef.current = seeded;
+    consumedInitialRef.current = seedToken;
     void ask(seeded);
-  }, [initialQuestion, tenantId, scope, ask]);
+  }, [initialQuestion, initialQuestionKey, tenantId, scope, ask]);
 
   const copy = scopeCopy(scope, tenantName, subjectLabel, isOpsAllBrands);
   const pageLabel = copy.contextBadge || routeContextLabel(location.pathname);
@@ -753,26 +789,30 @@ export const AskAiModal: React.FC<{
                     boxShadow: "var(--spark-elev-2)",
                   }}
                 >
-                  {sessions.map((s) => (
-                    <button
-                      key={s.conversationId}
-                      type="button"
-                      onClick={() => loadSavedThread(s.conversationId)}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] transition hover:bg-[var(--spark-surface-2)] cursor-pointer border-0 bg-transparent"
-                      style={{
-                        color:
-                          s.conversationId === conversationId
-                            ? "var(--spark-text)"
-                            : "var(--spark-text-secondary)",
-                        fontWeight: s.conversationId === conversationId ? 600 : 500,
-                      }}
-                    >
-                      <div className="truncate">{s.title || "Conversation"}</div>
-                      <div className="text-[10px]" style={META}>
-                        {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
-                      </div>
-                    </button>
-                  ))}
+                  {sessions.map((s) => {
+                    const ts = formatSessionTimestamp(s.lastAt);
+                    return (
+                      <button
+                        key={s.conversationId}
+                        type="button"
+                        onClick={() => loadSavedThread(s.conversationId)}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] transition hover:bg-[var(--spark-surface-2)] cursor-pointer border-0 bg-transparent"
+                        style={{
+                          color:
+                            s.conversationId === conversationId
+                              ? "var(--spark-text)"
+                              : "var(--spark-text-secondary)",
+                          fontWeight: s.conversationId === conversationId ? 600 : 500,
+                        }}
+                      >
+                        <div className="truncate">{s.title || "Conversation"}</div>
+                        <div className="text-[10px] tab-num" style={META}>
+                          {s.turnCount} {s.turnCount === 1 ? "turn" : "turns"}
+                          {ts ? ` · ${ts}` : ""}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : null}
             </>
@@ -790,6 +830,7 @@ export const AskAiModal: React.FC<{
                 setDataTurns([]);
                 setNotice(null);
                 setRetryPrompt(null);
+                setConfirmClear(false);
                 setThreadsOpen(false);
               }}
               disabled={isBusy}
@@ -806,37 +847,68 @@ export const AskAiModal: React.FC<{
           ) : null}
         </div>
         {dataTurns.length > 0 ? (
-          <button
-            type="button"
-            onClick={() => {
-              clearAdminAskThread(threadKey);
-              setDataTurns([]);
-              setNotice(null);
-              setRetryPrompt(null);
-              if (scope === "tenant" && tenantId && conversationId) {
-                commitMutation<BrandChatMutationsClearMutation>(environment, {
-                  mutation: ClearBrandChatMutation,
-                  variables: { tenantId, conversationId },
-                  onCompleted: () => {
-                    setSessions((prev) =>
-                      prev.filter((s) => s.conversationId !== conversationId),
-                    );
-                    setConversationId(null);
-                  },
-                });
-              }
-            }}
-            disabled={isBusy}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
-            style={{
-              background: "transparent",
-              color: "var(--spark-text-meta)",
-              border: "1px solid var(--spark-border)",
-            }}
-          >
-            <RotateCcw size={11} strokeWidth={1.9} />
-            <span>Clear</span>
-          </button>
+          confirmClear ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px]" style={META}>
+              <button
+                type="button"
+                data-testid="ask-ai-confirm-clear-btn"
+                disabled={isBusy}
+                onClick={() => {
+                  setConfirmClear(false);
+                  clearAdminAskThread(threadKey);
+                  setDataTurns([]);
+                  setNotice(null);
+                  setRetryPrompt(null);
+                  if (scope === "tenant" && tenantId && conversationId) {
+                    const targetCid = conversationId;
+                    commitMutation<BrandChatMutationsClearMutation>(environment, {
+                      mutation: ClearBrandChatMutation,
+                      variables: { tenantId, conversationId: targetCid },
+                      onCompleted: () => {
+                        setSessions((prev) =>
+                          prev.filter((s) => s.conversationId !== targetCid),
+                        );
+                        setConversationId(null);
+                      },
+                    });
+                  }
+                }}
+                className="rounded-md px-2 py-0.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45"
+                style={{
+                  background: "rgba(210,72,27,0.12)",
+                  color: "var(--spark-flag-ink, #a8340f)",
+                  border: "none",
+                }}
+              >
+                Clear thread
+              </button>
+              <button
+                type="button"
+                data-testid="ask-ai-cancel-clear-btn"
+                onClick={() => setConfirmClear(false)}
+                className="text-[11px] underline cursor-pointer"
+                style={{ ...META, background: "transparent", border: "none", padding: 0 }}
+              >
+                Keep
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              data-testid="ask-ai-clear-btn"
+              onClick={() => setConfirmClear(true)}
+              disabled={isBusy}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-45 cursor-pointer"
+              style={{
+                background: "transparent",
+                color: "var(--spark-text-meta)",
+                border: "1px solid var(--spark-border)",
+              }}
+            >
+              <RotateCcw size={11} strokeWidth={1.9} />
+              <span>Clear</span>
+            </button>
+          )
         ) : null}
       </div>
         ) : null}
@@ -845,6 +917,7 @@ export const AskAiModal: React.FC<{
 
   return (
     <AskSparkPopoverFrame
+      open={open}
       title="Ask Spark"
       contextLabel={pageLabel}
       roleBadge={isAdmin ? (isOpsAllBrands ? "Ops · All Brands" : "Admin · Ops") : null}
@@ -1191,7 +1264,6 @@ export const AskAiModal: React.FC<{
               }
             }}
             disabled={isBusy}
-            autoFocus
             placeholder={copy.placeholder}
             aria-label="Ask Spark"
             className="flex-1 min-w-0 max-h-36 resize-none bg-transparent py-1 text-[13.5px] leading-snug outline-none disabled:opacity-60"

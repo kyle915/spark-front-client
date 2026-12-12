@@ -335,6 +335,7 @@ export const ReadinessRosterTab: React.FC<{ tenantId: string }> = ({ tenantId })
 
       {visibleRows.length === 0 ? (
         <SparkEmptyState
+          illustration="talent"
           title={
             roster.rows.length === 0
               ? `No booked ambassadors in the next ${daysAhead} days`

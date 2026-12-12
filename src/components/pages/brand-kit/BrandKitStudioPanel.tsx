@@ -19,7 +19,12 @@ import {
   Upload,
 } from "lucide-react";
 import { useAlertStore } from "@/store/alertStore";
+import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkThumb from "@/shared/SparkThumb";
+import {
+  SPARK_STUDIO_SPECIMENS,
+  type SparkStudioSpecimenKind,
+} from "@/shared/sparkIllustrationRegistry";
 import RecapPhotoImg from "@/recap/RecapPhotoImg";
 import { directThumbUrl } from "@/utils/thumb";
 import {
@@ -163,6 +168,75 @@ const ALPHA_GRID_BG: React.CSSProperties = {
     "linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%)",
   backgroundSize: "16px 16px",
   backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
+};
+
+const StudioSpecimenPlate: React.FC<{
+  specimen: SparkStudioSpecimenKind;
+  aspectClass: string;
+  objectPosition?: string;
+  figLabel: string;
+  caption: string;
+  alt: string;
+  compact?: boolean;
+}> = ({
+  specimen,
+  aspectClass,
+  objectPosition = "object-center",
+  figLabel,
+  caption,
+  alt,
+  compact = false,
+}) => {
+  const spec = SPARK_STUDIO_SPECIMENS[specimen];
+  return (
+    <figure
+      data-studio-specimen={specimen}
+      className="m-0 rounded-xl overflow-hidden"
+      style={{
+        background: "var(--spark-surface-2)",
+        border: "1px solid var(--spark-border)",
+      }}
+    >
+      <div className={`relative ${aspectClass} w-full overflow-hidden bg-black/5`}>
+        <img
+          src={spec.src}
+          width={spec.intrinsicWidth}
+          height={spec.intrinsicHeight}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          className={`w-full h-full object-cover ${objectPosition} block`}
+        />
+        <span
+          className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full mono text-[10px] font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
+          style={{ border: "1px solid rgba(255,255,255,0.18)" }}
+        >
+          Example specimen
+        </span>
+      </div>
+      <figcaption className={compact ? "p-2.5 space-y-0.5" : "p-3 flex flex-wrap items-center justify-between gap-2"}>
+        <div className="flex-1 min-w-[160px] space-y-0.5">
+          <span
+            className="block mono text-[10px] tab-num"
+            style={{ color: "var(--spark-text-meta)" }}
+          >
+            {figLabel}
+          </span>
+          <p
+            className="text-xs m-0 leading-snug"
+            style={{ color: "var(--spark-text-secondary)" }}
+          >
+            {caption}
+          </p>
+        </div>
+        {!compact ? (
+          <span className="chip chip-sm chip-muted shrink-0">
+            Not yet generated
+          </span>
+        ) : null}
+      </figcaption>
+    </figure>
+  );
 };
 
 const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
@@ -784,16 +858,12 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
           </div>
 
           {activeSkus.length === 0 ? (
-            <p
-              className="text-sm rounded-xl p-4"
-              style={{
-                background: "var(--spark-surface-2)",
-                color: "var(--spark-text-meta)",
-              }}
-            >
-              Add at least one active SKU to your workspace first to generate
-              studio packshots.
-            </p>
+            <SparkEmptyState
+              illustration="brand-setup"
+              illustrationSize="sm"
+              title="No active SKUs yet"
+              body="Add at least one active SKU to your workspace first to generate transparent studio packshots."
+            />
           ) : (
             <form onSubmit={(e) => void handleGeneratePackshot(e)} className="space-y-4">
               <div className="space-y-1.5">
@@ -1092,7 +1162,7 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                       </button>
                     </div>
                     <div
-                      className="aspect-square rounded-lg overflow-hidden flex items-center justify-center p-2"
+                      className="relative aspect-square rounded-lg overflow-hidden flex items-center justify-center"
                       style={{
                         ...(showAlphaGrid ? ALPHA_GRID_BG : STUDIO_MAT_BG),
                         border: "1px solid var(--spark-border)",
@@ -1102,23 +1172,48 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                         <img
                           src={packshotResult.imageUrl}
                           alt={`${packshotResult.productName} studio packshot`}
-                          className="w-full h-full object-contain"
+                          className="w-full h-full object-contain p-2"
                           onError={(e) => {
                             e.currentTarget.style.display = "none";
                           }}
                         />
                       ) : (
-                        <span
-                          className="text-xs text-center px-2"
-                          style={{ color: "var(--spark-text-meta)" }}
-                        >
-                          640×640 RGBA cutout saves straight onto the SKU
-                        </span>
+                        <>
+                          <img
+                            src={SPARK_STUDIO_SPECIMENS["tasting-table"].src}
+                            width={SPARK_STUDIO_SPECIMENS["tasting-table"].intrinsicWidth}
+                            height={SPARK_STUDIO_SPECIMENS["tasting-table"].intrinsicHeight}
+                            alt="Example studio packshot specimen"
+                            loading="lazy"
+                            decoding="async"
+                            data-studio-specimen="tasting-table"
+                            className="w-full h-full object-cover object-[50%_58%] opacity-90"
+                          />
+                          <span
+                            className="absolute top-2 left-2 px-2 py-0.5 rounded-full mono text-[9px] font-semibold uppercase tracking-[0.12em] bg-[rgba(10,13,9,0.78)] text-white"
+                            style={{ border: "1px solid rgba(255,255,255,0.18)" }}
+                          >
+                            Example specimen
+                          </span>
+                          <span className="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-md text-[10px] leading-tight bg-[rgba(10,13,9,0.78)] text-white">
+                            640×640 RGBA cutout saves straight onto the SKU
+                          </span>
+                        </>
                       )}
                     </div>
                   </div>
                 </div>
-              ) : null}
+              ) : (
+                <StudioSpecimenPlate
+                  specimen="tasting-table"
+                  aspectClass="aspect-[4/3]"
+                  objectPosition="object-[50%_58%]"
+                  figLabel="Example specimen · Transparent SKU Cutout Preview"
+                  caption="Upload a phone photo above to replace this illustrative example with a clean 640×640 RGBA packshot for your SKU."
+                  alt="Example SKU studio packshot output specimen"
+                  compact
+                />
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <button
@@ -1319,24 +1414,13 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
               </figcaption>
             </figure>
           ) : (
-            <div
-              className="rounded-xl p-5 text-center space-y-1.5"
-              style={{
-                background: "var(--spark-surface-2)",
-                border: "1px dashed var(--spark-border)",
-              }}
-            >
-              <p className="text-xs font-semibold m-0">
-                No Ideal Tasting Table Setup photo published yet
-              </p>
-              <p
-                className="text-[11px] m-0"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                Give ambassadors an exact visual blueprint for cloth, ice bucket,
-                cup layout, and forward-facing SKU alignment before every shift.
-              </p>
-            </div>
+            <StudioSpecimenPlate
+              specimen="tasting-table"
+              aspectClass="aspect-[4/3]"
+              figLabel="Example specimen · Ideal Tasting Table Blueprint (4:3)"
+              caption="Illustrative layout only — generate below to build a custom tasting table reference card with your brand's active SKUs."
+              alt="Example specimen of an ideal tasting table setup reference card"
+            />
           )}
 
           <form onSubmit={(e) => void handleGenerateIdealSetup(e)} className="space-y-3.5">
@@ -1502,23 +1586,14 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   </figcaption>
                 </figure>
               ) : (
-                <div
-                  className="aspect-[16/9] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-1.5"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    border: "1px dashed var(--spark-border)",
-                  }}
-                >
-                  <p className="text-xs font-semibold m-0">
-                    No Buyer Proof Pack cover generated yet
-                  </p>
-                  <p
-                    className="text-[11px] m-0 max-w-md"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    Create a magazine-grade 16:9 hero banner showcasing your brand&apos;s real cans or bottles to elevate every shared retail buyer pitch link.
-                  </p>
-                </div>
+                <StudioSpecimenPlate
+                  specimen="tasting-table"
+                  aspectClass="aspect-[16/9]"
+                  objectPosition="object-[50%_42%]"
+                  figLabel="Example specimen · Buyer Cover Plate (16:9)"
+                  caption="Illustrative editorial framing — generate a bespoke 16:9 hero banner showcasing your brand's real cans or bottles for shared retail buyer pitch decks."
+                  alt="Example specimen of a 16:9 buyer proof pack cover banner"
+                />
               )}
             </div>
 
@@ -1692,25 +1767,13 @@ const BrandKitStudioPanel: React.FC<BrandKitStudioPanelProps> = ({
                   </figcaption>
                 </figure>
               ) : (
-                <div
-                  className="aspect-[16/9] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-1.5"
-                  style={{
-                    background: "var(--spark-surface-2)",
-                    border: "1px dashed var(--spark-border)",
-                  }}
-                >
-                  <p className="text-xs font-semibold m-0">
-                    No retailer shelf placement concept generated yet
-                  </p>
-                  <p
-                    className="text-[11px] m-0 max-w-md"
-                    style={{ color: "var(--spark-text-meta)" }}
-                  >
-                    Generate a photorealistic 16:9 cold-box or endcap mockup
-                    with your real SKU labels so category buyers can picture
-                    your brand block on day one.
-                  </p>
-                </div>
+                <StudioSpecimenPlate
+                  specimen="shelf-concept"
+                  aspectClass="aspect-[16/9]"
+                  figLabel="Example specimen · Retail Fixture Schematic (16:9)"
+                  caption="Illustrative cold-box mockup — generate below to render a bespoke 16:9 shelf placement concept featuring your brand's real SKU labels."
+                  alt="Example specimen of a 16:9 retailer cold-box shelf placement concept"
+                />
               )}
             </div>
 

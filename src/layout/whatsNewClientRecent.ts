@@ -14,6 +14,16 @@ export type WhatsNewEntry = {
 
 export const RECENT_CLIENT_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11s45",
+    date: "December 11, 2026",
+    title: "Live Notification Triage, Persistent Ask Spark & Faster Command Search, Projector-Ready Pitch Mode, Richer Shared Leave-Behinds & Upgraded Rebate Uploads",
+    items: [
+      "The notification bell now brings brand users live workspace updates with 1-click navigation straight to each recap, approval, store, or request, segmented All / Unread / Action needed tabs, and an explicit Mark all read control so unread alerts never disappear just because you opened the drawer.",
+      "Ask Spark (⌘J) now preserves your in-progress draft and conversation when you toggle the drawer closed and back open, adds 1-click retry and single-thread delete, and surfaces annual goal pace forecasts and conversion change drivers in assistant responses; Quick Jump (⌘K) adds instant arrow-key scrolling, live searching feedback, and shortcuts to Portfolio, ROI Pacing, Demo Cost, Retailer POS, and Theme customization, while the Workspace Picker gains full keyboard navigation.",
+      "Shared Buyer Pitch decks add a dark-stage Presentation Mode with a collapsible slide filmstrip and a refined passcode folio, Brand Kit Visual Studio shows clearly labeled example specimens before your first custom generation, consumer rebate upload pages adopt a crisp light-paper layout with collapsible optional receipt details, and shared Photo Albums, Store Dossiers, Program Reports, Plans, Field Marketing, Calendar, Inventory, and Academy receive editorial photo spreads, activation channel visuals, and unified loading and empty states.",
+    ],
+  },
+  {
     id: "2026-12-11s44",
     date: "December 11, 2026",
     title: "Richer Interactive Charts, Click-to-Drill-Down Maps & Heatmaps, Goal Pace Forecasts, Faster Dashboards & Upgraded Portfolio View",

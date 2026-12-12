@@ -18,16 +18,18 @@ describe("Phase 3 Polish — Showcase Craft, Scroll Performance & UI Hygiene", (
     }
   });
 
-  it("upgrades PublicPitch, PublicProgram, and PublicCampaignReport with skeletons, Double-Bezel shells, and Button-in-Button CTAs", () => {
+  it("upgrades PublicPitch, PublicProgram, and PublicCampaignReport with skeletons, single-layer editorial shells, and Button-in-Button CTAs", () => {
     const pitch = read("src/public/pitch/PublicPitch.tsx");
     expect(pitch).toContain("skeleton-block");
-    expect(pitch).toContain("rounded-[1.5rem] p-1.5");
+    expect(pitch).toContain("rounded-2xl p-5 sm:p-6");
+    expect(pitch).not.toContain("rounded-[1.5rem] p-1.5");
     expect(pitch).toContain("active:scale-[0.98]");
     expect(pitch).not.toContain("Loading Buyer Pitch Deck…");
 
     const program = read("src/public/program/PublicProgram.tsx");
     expect(program).toContain("skeleton-block");
-    expect(program).toContain("rounded-[1.5rem] p-1.5");
+    expect(program).toContain("rounded-2xl p-5 sm:p-6");
+    expect(program).not.toContain("rounded-[1.5rem] p-1.5");
 
     const report = read("src/public/reports/PublicCampaignReport.tsx");
     expect(report).toContain("ArrowDownToLine");

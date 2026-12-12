@@ -1,6 +1,7 @@
 import { useEffect, useState, Suspense, lazy } from "react";
 import { Link } from "react-router";
 import { useLazyLoadQuery, useMutation } from "react-relay/hooks";
+import { Circle, Diamond, LayoutGrid } from "lucide-react";
 import Layout from "@/layout/Layout";
 import SparkPageHeader from "@/shared/SparkPageHeader";
 import { useAuthStore } from "@/store/authStore";
@@ -23,10 +24,10 @@ import type { SetMyPreferencesMutation as SetMyPreferencesMutationType } from "@
  */
 
 const ACTIVATION_TYPES = [
-  { id: "retail", label: "Retail Sampling", icon: "▦" },
-  { id: "onprem", label: "On-Premise", icon: "○" },
-  { id: "event", label: "Event", icon: "◇" },
-];
+  { id: "retail", label: "Retail Sampling", Icon: LayoutGrid },
+  { id: "onprem", label: "On-Premise", Icon: Circle },
+  { id: "event", label: "Event", Icon: Diamond },
+] as const;
 
 const TZ_OPTIONS = [
   "America/Chicago",
@@ -100,8 +101,8 @@ const LinkedSheetRow: React.FC = () => {
         border: "1px solid var(--spark-border)",
       }}
     >
-      <div className="flex items-center gap-3 py-3 px-3">
-        <div className="flex-1 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 py-3 px-3">
+        <div className="flex-1 min-w-[200px]">
           <p className="text-sm font-medium">Linked Google Sheet</p>
           <p
             className="text-xs truncate"
@@ -117,7 +118,7 @@ const LinkedSheetRow: React.FC = () => {
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+            className="px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0"
             style={{
               background: "rgba(95,184,239,0.12)",
               color: "var(--spark-sky)",
@@ -129,8 +130,9 @@ const LinkedSheetRow: React.FC = () => {
           </a>
         )}
         <button
+          type="button"
           onClick={() => setEditing((v) => !v)}
-          className="px-3 py-2 rounded-xl text-xs font-semibold"
+          className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
           style={{
             background: "transparent",
             color: "var(--spark-text)",
@@ -175,7 +177,7 @@ const LinkedSheetRow: React.FC = () => {
 };
 
 export default function SparkSettings() {
-  const { tenantMeta } = useAuthStore();
+  const { tenantMeta, tenantId } = useAuthStore();
   const { isAdmin } = useSparkRole();
   const showAlert = useAlertStore((s) => s.showAlert);
 
@@ -270,6 +272,32 @@ export default function SparkSettings() {
 
         {/* Workspace card */}
         <div className="spark-card p-6 space-y-5">
+          {isAdmin ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs m-0" style={{ color: "var(--spark-text-meta)" }}>
+                Workspace name and slug are managed on the brand client record.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={
+                    tenantId
+                      ? `/clients/${encodeURIComponent(tenantId)}`
+                      : "/clients"
+                  }
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline"
+                >
+                  Client profile →
+                </Link>
+                <Link
+                  to="/customize-theme"
+                  className="spark-btn-ghost !py-1.5 !px-3 !text-xs font-semibold no-underline"
+                >
+                  Customize theme →
+                </Link>
+              </div>
+            </div>
+          ) : null}
+
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="label-mini block mb-1.5">Workspace name</label>
@@ -344,14 +372,14 @@ export default function SparkSettings() {
                     }}
                   >
                     <span
-                      className="mono w-8 h-8 rounded-lg flex items-center justify-center"
+                      className="mono w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                       style={{
                         background: "rgba(var(--spark-accent-rgb),0.10)",
                         border: "1px solid rgba(var(--spark-accent-rgb),0.25)",
                         color: "var(--spark-lime)",
                       }}
                     >
-                      {t.icon}
+                      <t.Icon size={14} strokeWidth={1.75} aria-hidden />
                     </span>
                     <span className="flex-1 text-sm font-medium">{t.label}</span>
                     <button
@@ -376,13 +404,13 @@ export default function SparkSettings() {
         <div className="spark-card p-6 space-y-3">
           <h3 className="font-bold mb-1">Integrations</h3>
           <div
-            className="flex items-center gap-3 py-3 px-3 rounded-xl"
+            className="flex flex-wrap items-center justify-between gap-3 py-3 px-3 rounded-xl"
             style={{
               background: "rgba(var(--spark-ink-rgb),0.025)",
               border: "1px solid var(--spark-border)",
             }}
           >
-            <div className="flex-1">
+            <div className="flex-1 min-w-[200px]">
               <p className="text-sm font-medium">Google Calendar</p>
               <p
                 className="text-xs"
@@ -393,7 +421,7 @@ export default function SparkSettings() {
             </div>
             <Link
               to="/settings/calendar"
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+              className="px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0"
               style={{
                 background: "transparent",
                 color: "var(--spark-text)",
@@ -405,13 +433,13 @@ export default function SparkSettings() {
           </div>
 
           <div
-            className="flex items-center gap-3 py-3 px-3 rounded-xl"
+            className="flex flex-wrap items-center justify-between gap-3 py-3 px-3 rounded-xl"
             style={{
               background: "rgba(var(--spark-ink-rgb),0.025)",
               border: "1px solid var(--spark-border)",
             }}
           >
-            <div className="flex-1">
+            <div className="flex-1 min-w-[200px]">
               <p className="text-sm font-medium">AI Connector (MCP) &amp; Outbound Webhooks</p>
               <p
                 className="text-xs"
@@ -422,7 +450,7 @@ export default function SparkSettings() {
             </div>
             <Link
               to="/ai-connector"
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+              className="px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0"
               style={{
                 background: "transparent",
                 color: "var(--spark-text)",
@@ -436,13 +464,13 @@ export default function SparkSettings() {
           {isAdmin ? (
             <>
               <div
-                className="flex items-center gap-3 py-3 px-3 rounded-xl"
+                className="flex flex-wrap items-center justify-between gap-3 py-3 px-3 rounded-xl"
                 style={{
                   background: "rgba(var(--spark-ink-rgb),0.025)",
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <div className="flex-1">
+                <div className="flex-1 min-w-[200px]">
                   <p className="text-sm font-medium">
                     Brand Theme &amp; Public Page Styling
                   </p>
@@ -455,7 +483,7 @@ export default function SparkSettings() {
                 </div>
                 <Link
                   to="/customize-theme"
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0"
                   style={{
                     background: "transparent",
                     color: "var(--spark-text)",
@@ -467,13 +495,13 @@ export default function SparkSettings() {
               </div>
 
               <div
-                className="flex items-center gap-3 py-3 px-3 rounded-xl"
+                className="flex flex-wrap items-center justify-between gap-3 py-3 px-3 rounded-xl"
                 style={{
                   background: "rgba(var(--spark-ink-rgb),0.025)",
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <div className="flex-1">
+                <div className="flex-1 min-w-[200px]">
                   <p className="text-sm font-medium">
                     Legal Acceptances &amp; Compliance Audit
                   </p>
@@ -486,7 +514,7 @@ export default function SparkSettings() {
                 </div>
                 <Link
                   to="/legal-acceptances"
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0"
                   style={{
                     background: "transparent",
                     color: "var(--spark-text)",
@@ -498,13 +526,13 @@ export default function SparkSettings() {
               </div>
 
               <div
-                className="flex items-center gap-3 py-3 px-3 rounded-xl"
+                className="flex flex-wrap items-center justify-between gap-3 py-3 px-3 rounded-xl"
                 style={{
                   background: "rgba(var(--spark-ink-rgb),0.025)",
                   border: "1px solid var(--spark-border)",
                 }}
               >
-                <div className="flex-1">
+                <div className="flex-1 min-w-[200px]">
                   <p className="text-sm font-medium">
                     Sample Brand Sandbox (Admin Preview)
                   </p>
@@ -517,7 +545,7 @@ export default function SparkSettings() {
                 </div>
                 <Link
                   to="/sandbox"
-                  className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0"
                   style={{
                     background: "transparent",
                     color: "var(--spark-text)",

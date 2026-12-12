@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import SparkEmptyState from "@/shared/SparkEmptyState";
 import SparkHubTabs from "@/shared/SparkHubTabs";
 import { LeafTabs } from "@/motion/LeafTabs";
 import { SCHEDULE_HUB_TABS } from "@/shared/sparkHubNav";
@@ -1204,9 +1205,20 @@ const SparkCalendarInner: React.FC<{
 
   const activeLiveShift = peekUuid ? (signals.get(peekUuid)?.liveShift ?? null) : null;
   const canReschedule = !isClient;
+  const hasCalendarFilters = Boolean(searchQuery.trim()) || unstaffedOnly;
 
   return (
     <>
+      {hasCalendarFilters && orderedShifts.length === 0 ? (
+        <div className="mb-4">
+          <SparkEmptyState
+            illustration="calendar"
+            illustrationSize="sm"
+            title="No shifts match these filters"
+            body="Clear your search or unstaffed filter to see every scheduled activation in this window."
+          />
+        </div>
+      ) : null}
       {view === "month" ? (
         <MonthGrid
           anchor={anchor}
@@ -1270,13 +1282,22 @@ const SparkCalendarInner: React.FC<{
               </button>
             </div>
             {orderedShifts.length === 0 ? (
-              <p
-                className="px-4 py-6 text-xs m-0"
-                style={{ color: "var(--spark-text-meta)" }}
-              >
-                No activations scheduled on this day yet. Click any time slot to schedule a
-                demo.
-              </p>
+              <SparkEmptyState
+                illustration="calendar"
+                illustrationSize="xs"
+                title="No activations scheduled"
+                body="No activations scheduled on this day yet. Click any time slot to schedule a demo."
+                className="!border-0 !bg-transparent !py-6 !px-4"
+                action={
+                  <button
+                    type="button"
+                    onClick={() => handleScheduleSlot(anchor)}
+                    className="spark-btn-ghost text-xs px-3 py-1.5 rounded-lg cursor-pointer"
+                  >
+                    + Schedule demo
+                  </button>
+                }
+              />
             ) : (
               <ul className="m-0 p-0 list-none max-h-[620px] overflow-y-auto">
                 {orderedShifts.map((s, idx) => (

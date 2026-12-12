@@ -16,9 +16,135 @@ import {
   type RawPhotoAlbumPayload,
 } from "./publicPhotoAlbumHelpers";
 
+type NormalizedPhotoAlbumItem = NormalizedPhotoAlbum["photos"][number];
+
 const INK = "var(--recap-text, #14160f)";
 const MUTED = "var(--recap-muted, #5c6154)";
 const BORDER = "var(--recap-border, #e2e4d8)";
+
+/**
+ * Asymmetric editorial lookbook hero spread for shared photo albums:
+ * - 3+ photos: 2-column hero plate on the left + 2 stacked proof stills on the right (md+).
+ * - 2 photos: balanced 2-column editorial spread.
+ * - 1 photo: wide single feature plate.
+ * Every still triggers the parent PhotoLightbox at its exact index.
+ */
+export function PublicPhotoAlbumHeroSpread({
+  photos,
+  onOpen,
+}: {
+  photos: readonly NormalizedPhotoAlbumItem[];
+  onOpen: (idx: number) => void;
+}) {
+  const lead = photos.slice(0, 3);
+  if (lead.length === 0) return null;
+
+  const renderTile = (
+    p: NormalizedPhotoAlbumItem,
+    idx: number,
+    options: { aspectClass: string; prominent?: boolean; className?: string },
+  ) => (
+    <article
+      key={p.id || `${p.url}-${idx}`}
+      className={`rounded-2xl overflow-hidden flex flex-col editorial-photo-frame break-inside-avoid ${options.className ?? ""}`.trim()}
+      style={{
+        background: "#ffffff",
+        border: `1px solid ${BORDER}`,
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => onOpen(idx)}
+        aria-label={p.caption || p.store || p.retailer || `Inspect field photo ${idx + 1}`}
+        className="group block w-full flex-1 text-left cursor-zoom-in p-0 border-0 overflow-hidden"
+        style={{ background: "#f2f3ec" }}
+      >
+        <RecapPhotoImg
+          displayUrl={p.url}
+          rawUrl={p.url}
+          width={options.prominent ? "full" : 800}
+          preferDirectThumb
+          eager
+          alt={p.caption || p.store || p.retailer || "Field photo"}
+          className={`w-full ${options.aspectClass}`}
+          imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+        />
+      </button>
+      <div
+        className={options.prominent ? "p-4 space-y-1 text-xs" : "p-3 space-y-0.5 text-xs"}
+        style={{ borderTop: `1px solid ${BORDER}` }}
+      >
+        <p
+          className={options.prominent ? "font-semibold text-sm m-0" : "font-semibold m-0 truncate"}
+          style={{ color: INK }}
+        >
+          {p.store || p.retailer || p.category || "Verified door"}
+        </p>
+        <p className="m-0 tab-num truncate" style={{ color: MUTED }}>
+          {[p.market, p.eventDate, p.category].filter(Boolean).join(" · ")}
+        </p>
+        {p.caption ? (
+          <p
+            className="m-0 pt-1 leading-snug line-clamp-2"
+            style={{ color: INK }}
+          >
+            {p.caption}
+          </p>
+        ) : null}
+      </div>
+    </article>
+  );
+
+  if (lead.length === 1) {
+    return (
+      <section
+        aria-label="Editorial highlight spread"
+        data-testid="public-photo-album-hero-spread"
+        className="max-w-3xl"
+      >
+        {renderTile(lead[0], 0, {
+          aspectClass: "aspect-[16/10]",
+          prominent: true,
+        })}
+      </section>
+    );
+  }
+
+  if (lead.length === 2) {
+    return (
+      <section
+        aria-label="Editorial highlight spread"
+        data-testid="public-photo-album-hero-spread"
+        className="grid grid-cols-1 md:grid-cols-2 gap-4"
+      >
+        {lead.map((p, idx) =>
+          renderTile(p, idx, {
+            aspectClass: "aspect-[4/3]",
+            prominent: idx === 0,
+          }),
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section
+      aria-label="Editorial highlight spread"
+      data-testid="public-photo-album-hero-spread"
+      className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch"
+    >
+      {renderTile(lead[0], 0, {
+        aspectClass: "aspect-[4/3] md:h-full md:aspect-auto md:min-h-[340px]",
+        prominent: true,
+        className: "md:col-span-2",
+      })}
+      <div className="grid grid-cols-2 md:grid-cols-1 gap-4">
+        {renderTile(lead[1], 1, { aspectClass: "aspect-[4/3]" })}
+        {renderTile(lead[2], 2, { aspectClass: "aspect-[4/3]" })}
+      </div>
+    </section>
+  );
+}
 
 function apiOrigin(): string {
   const graphql = import.meta.env.VITE_GRAPHQL_ENDPOINT as string | undefined;
@@ -426,56 +552,71 @@ export const PublicPhotoAlbum: React.FC = () => {
             No photos match the selected filter.
           </div>
         ) : (
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {visiblePhotos.map((p, idx) => (
-              <article
-                key={p.id || `${p.url}-${idx}`}
-                className="rounded-xl overflow-hidden flex flex-col editorial-photo-frame break-inside-avoid"
-                style={{
-                  background: "#ffffff",
-                  border: `1px solid ${BORDER}`,
-                }}
+          <div className="space-y-5">
+            <PublicPhotoAlbumHeroSpread
+              photos={visiblePhotos}
+              onOpen={(idx) => setLightboxIdx(idx)}
+            />
+
+            {visiblePhotos.length > 3 ? (
+              <section
+                aria-label="Additional field photos"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
               >
-                <button
-                  type="button"
-                  onClick={() => setLightboxIdx(idx)}
-                  className="block w-full text-left cursor-zoom-in p-0 border-0"
-                  style={{ background: "#f2f3ec" }}
-                >
-                  <RecapPhotoImg
-                    displayUrl={p.url}
-                    rawUrl={p.url}
-                    width={800}
-                    preferDirectThumb
-                    eager={idx < 9}
-                    alt={p.caption || p.store || p.retailer || "Field photo"}
-                    className="w-full aspect-[4/3]"
-                  />
-                </button>
-                <div
-                  className="p-3.5 space-y-1 text-xs"
-                  style={{ borderTop: `1px solid ${BORDER}` }}
-                >
-                  <p className="font-semibold m-0" style={{ color: INK }}>
-                    {p.store || p.retailer || p.category || "Verified door"}
-                  </p>
-                  <p className="m-0 tab-num" style={{ color: MUTED }}>
-                    {[p.market, p.eventDate, p.category]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  {p.caption ? (
-                    <p
-                      className="m-0 pt-1 leading-snug"
-                      style={{ color: INK }}
+                {visiblePhotos.slice(3).map((p, offsetIdx) => {
+                  const idx = offsetIdx + 3;
+                  return (
+                    <article
+                      key={p.id || `${p.url}-${idx}`}
+                      className="rounded-xl overflow-hidden flex flex-col editorial-photo-frame break-inside-avoid"
+                      style={{
+                        background: "#ffffff",
+                        border: `1px solid ${BORDER}`,
+                      }}
                     >
-                      {p.caption}
-                    </p>
-                  ) : null}
-                </div>
-              </article>
-            ))}
-          </section>
+                      <button
+                        type="button"
+                        onClick={() => setLightboxIdx(idx)}
+                        className="block w-full text-left cursor-zoom-in p-0 border-0"
+                        style={{ background: "#f2f3ec" }}
+                      >
+                        <RecapPhotoImg
+                          displayUrl={p.url}
+                          rawUrl={p.url}
+                          width={800}
+                          preferDirectThumb
+                          eager={idx < 9}
+                          alt={p.caption || p.store || p.retailer || "Field photo"}
+                          className="w-full aspect-[4/3]"
+                        />
+                      </button>
+                      <div
+                        className="p-3.5 space-y-1 text-xs"
+                        style={{ borderTop: `1px solid ${BORDER}` }}
+                      >
+                        <p className="font-semibold m-0" style={{ color: INK }}>
+                          {p.store || p.retailer || p.category || "Verified door"}
+                        </p>
+                        <p className="m-0 tab-num" style={{ color: MUTED }}>
+                          {[p.market, p.eventDate, p.category]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        {p.caption ? (
+                          <p
+                            className="m-0 pt-1 leading-snug"
+                            style={{ color: INK }}
+                          >
+                            {p.caption}
+                          </p>
+                        ) : null}
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            ) : null}
+          </div>
         )}
 
         <footer

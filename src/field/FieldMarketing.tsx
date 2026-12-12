@@ -2,7 +2,10 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useS
 import { Link, useSearchParams } from "react-router";
 import { MoreHorizontal } from "lucide-react";
 import Layout from "@/layout/Layout";
+import SparkEmptyState from "@/shared/SparkEmptyState";
+import { SparkIllustration } from "@/shared/SparkIllustration";
 import SparkPageHeader from "@/shared/SparkPageHeader";
+import type { SparkIllustrationKind } from "@/shared/sparkIllustrationRegistry";
 import { useAuthStore } from "@/store/authStore";
 import {
   PLAN_ACTIVITIES,
@@ -263,6 +266,12 @@ function parseSortKeyParam(raw: string | null): FieldPlanSortKey | null {
     return raw as FieldPlanSortKey;
   }
   return null;
+}
+
+function fieldTacticIllustration(tacticId: string): SparkIllustrationKind {
+  if (tacticId === "event_activation") return "channel-event";
+  if (tacticId === "product_seeding") return "channel-seeding";
+  return "channel-field";
 }
 
 export default function FieldMarketing() {
@@ -855,6 +864,7 @@ export default function FieldMarketing() {
   };
 
   const confirmCopy = confirmRow ? deleteConfirmCopy(confirmRow) : null;
+  const activeChannelIllustration = fieldTacticIllustration(tactic);
 
   return (
     <Layout>
@@ -863,6 +873,13 @@ export default function FieldMarketing() {
           eyebrow="Torch THC · Plans"
           title="Plans"
           infoTip="Filter by market, RMM, or month and push rows to Ignite to execute. Retail sampling stays on Master Tracker."
+          action={
+            <SparkIllustration
+              kind={activeChannelIllustration}
+              size="xs"
+              className="hidden sm:block shrink-0"
+            />
+          }
         />
         <ProgramSwitch active="field" />
 
@@ -1354,32 +1371,42 @@ export default function FieldMarketing() {
               <tbody>
                 {visibleEvents.length === 0 && !loading ? (
                   <tr>
-                    <td
-                      colSpan={13}
-                      className="px-4 py-10 text-center text-sm"
-                      style={{ color: "var(--spark-text-meta)" }}
-                    >
+                    <td colSpan={13} className="p-4">
                       {events.length > 0 && hasLocalFilter ? (
-                        <div className="inline-flex flex-col items-center gap-2">
-                          <span>No plan rows match that search or status filter.</span>
-                          <button
-                            type="button"
-                            className="spark-btn-ghost !px-3 !py-1 !text-xs"
-                            onClick={() => {
-                              setSearchQuery("");
-                              setStatusFilter("all");
-                            }}
-                          >
-                            Reset filters
-                          </button>
-                        </div>
+                        <SparkEmptyState
+                          illustration={activeChannelIllustration}
+                          illustrationSize="sm"
+                          title="No matching plan rows"
+                          body="No plan rows match that search or status filter."
+                          action={
+                            <button
+                              type="button"
+                              className="spark-btn-ghost !px-3 !py-1.5 !text-xs"
+                              onClick={() => {
+                                setSearchQuery("");
+                                setStatusFilter("all");
+                              }}
+                            >
+                              Reset filters
+                            </button>
+                          }
+                        />
                       ) : (
-                        <>
-                          No plan rows
-                          {month ? " for this month" : ""}
-                          {marketFilter ? " and market" : ""}
-                          {tactic ? " and tactic" : ""}. Add to plan to start.
-                        </>
+                        <SparkEmptyState
+                          illustration="channel-field"
+                          illustrationSize="sm"
+                          title="No field activations planned yet"
+                          body={`No plan rows${month ? " for this month" : ""}${marketFilter ? " and market" : ""}${tactic ? " and tactic" : ""}. Add to plan to start.`}
+                          action={
+                            <button
+                              type="button"
+                              className="spark-btn-primary"
+                              onClick={openNewForm}
+                            >
+                              + Add to plan
+                            </button>
+                          }
+                        />
                       )}
                     </td>
                   </tr>
